@@ -2741,7 +2741,7 @@ static std::string webExportOff(const State& st) {
 
 // The disc as Export builds it, in a scratch folder, then the player folder
 // around it (splash::writePlayer), or with `web` the web export
-// (splash::writeWeb), in the background.
+// (splash::writeWeb, or splash::writeWebLink with Play::webLink), in the background.
 static void buildPlayer(State& st, const editor::Document& doc, const std::filesystem::path& out, bool web = false) {
     State::Play& p = st.play;
     p.playerOut = out;
@@ -2752,7 +2752,7 @@ static void buildPlayer(State& st, const editor::Document& doc, const std::files
     const editor::PlayTools tools = editor::withDefaults(p.tools, p.bundleDir);
     p.player = std::async(std::launch::async, [files = std::move(files), open = openSceneFile(doc), scene = doc.scene(), root = doc.projectRoot(),
                                                engine = tools.disc, redux = web ? tools.reduxWeb : tools.redux, out,
-                                               title = playerTitle(doc), web,
+                                               title = playerTitle(doc), web, link = web && p.webLink,
                                                stub = p.bundleDir.empty() ? std::filesystem::path() : p.bundleDir / splash::kLauncherStub] {
         State::Play::PlayerExport x;
         if (const std::string e = web ? splash::webDirError(out) : splash::playerDirError(out); !e.empty()) {
@@ -2777,7 +2777,8 @@ static void buildPlayer(State& st, const editor::Document& doc, const std::files
         if (const std::string n = editor::engineLoaderNote(exe, true); x.disc.exported.ok() && !n.empty())
             x.disc.exported.warnings.push_back(n);
         if (x.disc.exported.ok() && web) {
-            if (std::string e = splash::writeWeb(bin, redux, out, title); !e.empty()) x.disc.exported.errors.push_back(std::move(e));
+            if (std::string e = link ? splash::writeWebLink(bin, out, title) : splash::writeWeb(bin, redux, out, title); !e.empty())
+                x.disc.exported.errors.push_back(std::move(e));
             x.launcher = out / "index.html";
         } else if (x.disc.exported.ok()) {
             // player.json: the name, the launcher's icon and details, pcsx-redux's settings.
@@ -2804,7 +2805,7 @@ static void buildPlayer(State& st, const editor::Document& doc, const std::files
 static void startPlayerExport(State& st, const editor::Document& doc, bool web = false) {
     State::Play& p = st.play;
     if (p.player.valid() || doc.projectRoot().empty()) return;
-    if (const std::string off = web ? webExportOff(st) : playerExportOff(st); !off.empty()) {
+    if (const std::string off = !web ? playerExportOff(st) : p.webLink ? std::string() : webExportOff(st); !off.empty()) {
         notify(st, off, true);
         return;
     }
@@ -2835,11 +2836,71 @@ static void updatePlayerExport(State& st) {
         return;
     }
     scriptLine(nullptr, (p.playerWeb ? "web: " : "player: ") + utf8(x.launcher));
+    const char* next = !p.playerWeb ? " (zip the folder to hand it out)"
+                       : p.webLink  ? " (put the folder on a web host that sends Access-Control-Allow-Origin)"
+                                    : " (put the folder on a web host)";
     notify(st, (p.playerWeb ? "Web export written: " : "Standalone player written: ") + utf8(x.launcher.filename()) + " in " +
-                   utf8(p.playerOut.filename()) + (p.playerWeb ? " (put the folder on a web host)" : " (zip the folder to hand it out)"),
+                   utf8(p.playerOut.filename()) + next,
            false);
     st.noticeReveal = x.launcher;
     st.noticeUntil = ImGui::GetTime() + 20;
+}
+
+// Export for the Web's choice before the folder: bundle the pcsx-redux web
+// build (needs one in Build > Tools), or link to tools.psx.dev. Export goes
+// on to the folder, as Export Standalone Player does.
+static void webExportModal(State& st, const editor::Document& doc, ImVec2 size) {
+    State::Play& p = st.play;
+    const char* id = "##webexport";
+    if (p.openWebExport) {
+        p.openWebExport = false;
+        ImGui::OpenPopup(id);
+    }
+    const float w = 480;
+    ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.42f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(w, 0));
+    pushPopupStyle();
+    const bool open = ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove);
+    ImGui::PopStyleVar(4);
+    ImGui::PopStyleColor(2);
+    if (!open) return;
+    Fonts& f = fonts();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 o = ImGui::GetCursorScreenPos();
+    const float inner = w - space::lg * 2;
+    float y = o.y;
+    text(dl, ImVec2(o.x, y), f.semibold, type::title, color::text, "Export for the Web");
+    y += 34;
+    p.webLink = segmented("web.mode", ImVec2(o.x, y), {"Bundle the emulator", "Link to tools.psx.dev"}, p.webLink ? 1 : 0) == 1;
+    y += size::field + space::md;
+    const std::string off = p.webLink ? std::string() : webExportOff(st);
+    const std::string about =
+        !off.empty() ? off
+        : p.webLink  ? "The disc and a page that opens it in pcsx-redux on tools.psx.dev. Nothing else to host, but the host must send "
+                       "Access-Control-Allow-Origin so tools.psx.dev can fetch the disc (GitHub Pages and itch.io do)."
+                     : "The disc, the pcsx-redux web build and a page that plays the game in the browser, all on your host.";
+    dl->AddText(f.regular, type::label, ImVec2(o.x, y), off.empty() ? color::textDim : color::warn, about.c_str(), nullptr, inner);
+    y += f.regular->CalcTextSizeA(type::label, FLT_MAX, inner, about.c_str()).y + 20;
+    // Without a web build to bundle, the primary button opens Build > Tools to set one.
+    const char* go = off.empty() ? "Export..." : "Tools...";
+    const bool close = button("web.export", ImVec2(o.x + inner - buttonWidth(nullptr, go), y), nullptr, go, ButtonKind::Primary) ||
+                       ImGui::IsKeyPressed(ImGuiKey_Enter, false);
+    if (button("web.cancel", ImVec2(o.x, y), nullptr, "Cancel", ButtonKind::Ghost) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+        ImGui::CloseCurrentPopup();
+        ImGui::EndPopup();
+        return;
+    }
+    y += size::field + 6;
+    ImGui::SetCursorScreenPos(o);
+    ImGui::Dummy(ImVec2(inner, y - o.y));
+    if (close) ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+    if (close && off.empty()) {
+        startPlayerExport(st, doc, true);
+    } else if (close) {
+        p.setupFor = 3;
+        p.openSetup = true;
+    }
 }
 
 // Opens `file` as the document. The scene is parsed first, so a file that does
@@ -4010,12 +4071,10 @@ static std::vector<MenuEntry> menuEntries(int which, State& st, editor::Document
                 m.back().tip = off.empty() ? "A folder to zip and hand out: the disc, a copy of pcsx-redux and a launcher. "
                                              "It runs on this system only (the pcsx-redux Play uses)."
                                            : off;
-                const std::string webOff = webExportOff(st);
-                m.push_back(item("Export for the Web...", "", webOff.empty() && !st.play.player.valid(),
-                                 [&] { startPlayerExport(st, doc, true); }));
-                m.back().tip = webOff.empty() ? "A folder to put on a web host: the disc, the pcsx-redux web build and a page "
-                                                "that plays the game in the browser."
-                                              : webOff;
+                m.push_back(item("Export for the Web...", "", !st.play.player.valid(),
+                                 [&] { st.play.openWebExport = true; }));
+                m.back().tip = "A folder to put on a web host: the disc and a page that plays the game in the browser, with the "
+                               "pcsx-redux web build beside it or from tools.psx.dev.";
             }
             {
                 std::error_code ec;
@@ -18651,6 +18710,7 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
         request(st, doc, State::Pending::Quit);
     }
     unsavedPrompt(st, doc, size);
+    webExportModal(st, doc, size);
     newProjectModal(st, doc, size);
     newSceneModal(st, doc, size);
     unityImportModal(st, doc, size);

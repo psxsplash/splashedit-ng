@@ -126,16 +126,59 @@ if (self.crossOriginIsolated) {
 )html";
 }
 
-std::string writeWeb(const fs::path& bin, const fs::path& reduxWebDir, const fs::path& out, const std::string& title) {
+std::string webLinkPage(const std::string& title, const std::string& cue) {
+    const std::string t = htmlEscaped(title);
+    return R"html(<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>)html" + t + R"html(</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+html, body { margin: 0; height: 100%; background: #000; }
+body { display: flex; flex-direction: column; justify-content: center; align-items: center; color: #aaa; font: 16px sans-serif; }
+a { color: #ccc; }
+#host { font-size: 13px; color: #777; }
+</style>
+</head>
+<body>
+<p id="note">)html" + t + R"html( opens in pcsx-redux on tools.psx.dev: <a id="go" href=")html" + kReduxWebUrl +
+           R"html(">play it there</a>.</p>
+<p id="host">The game is fetched from this page's host, which must send Access-Control-Allow-Origin.</p>
+<script>
+var cue = )html" + jsString(cue) +
+           R"html(;
+// tools.psx.dev fetches the disc from here: the .cue, then the files it names beside it.
+var url = ')html" + kReduxWebUrl +
+           R"html(?cue=' + encodeURIComponent(new URL('game/' + encodeURIComponent(cue), location.href).href);
+var go = document.getElementById('go');
+if (location.protocol === 'file:') {
+  go.removeAttribute('href');
+  document.getElementById('note').textContent = 'This game needs to be opened from a web server: tools.psx.dev cannot fetch it from a file.';
+} else {
+  go.href = url;
+  location.replace(url);
+}
+</script>
+</body>
+</html>
+)html";
+}
+
+namespace {
+
+// writeWeb, or writeWebLink with no `reduxWebDir`.
+std::string writeExport(const fs::path& bin, const fs::path* reduxWebDir, const fs::path& out, const std::string& title) {
     std::error_code ec;
-    for (const char* f : kReduxWebFiles)
-        if (!fs::is_regular_file(reduxWebDir / f, ec))
-            return "the pcsx-redux web build in " + utf8(reduxWebDir) + " has no " + f;
+    if (reduxWebDir)
+        for (const char* f : kReduxWebFiles)
+            if (!fs::is_regular_file(*reduxWebDir / f, ec))
+                return "the pcsx-redux web build in " + utf8(*reduxWebDir) + " has no " + f;
     fs::path cue = bin;
     cue.replace_extension(".cue");
     if (!fs::is_regular_file(bin, ec) || !fs::is_regular_file(cue, ec)) return "disc image not found: " + utf8(bin);
     if (std::string e = webDirError(out); !e.empty()) return e;
-    if (fs::exists(out, ec) && fs::equivalent(out, reduxWebDir, ec))
+    if (reduxWebDir && fs::exists(out, ec) && fs::equivalent(out, *reduxWebDir, ec))
         return "the web export folder " + utf8(out) + " is the pcsx-redux web build it copies: pick another folder";
     const fs::path inBin = fs::weakly_canonical(bin, ec), inOut = fs::weakly_canonical(out, ec);
     if (std::mismatch(inOut.begin(), inOut.end(), inBin.begin(), inBin.end()).first == inOut.end())
@@ -144,10 +187,11 @@ std::string writeWeb(const fs::path& bin, const fs::path& reduxWebDir, const fs:
         fs::create_directories(out);
         removeExported(out, kWebMarker);
         std::string marker;
-        for (const char* f : kReduxWebFiles) {
-            fs::copy_file(reduxWebDir / f, out / f, fs::copy_options::overwrite_existing);
-            marker += std::string(f) + "\n";
-        }
+        if (reduxWebDir)
+            for (const char* f : kReduxWebFiles) {
+                fs::copy_file(*reduxWebDir / f, out / f, fs::copy_options::overwrite_existing);
+                marker += std::string(f) + "\n";
+            }
         fs::create_directories(out / "game");
         fs::copy_file(bin, out / "game" / bin.filename(), fs::copy_options::overwrite_existing);
         fs::copy_file(cue, out / "game" / cue.filename(), fs::copy_options::overwrite_existing);
@@ -157,12 +201,23 @@ std::string writeWeb(const fs::path& bin, const fs::path& reduxWebDir, const fs:
             f.close();
             if (!f) throw std::runtime_error("cannot write " + utf8(file));
         };
-        write(out / "index.html", webPage(title, utf8(cue.filename())));
+        const std::string name = utf8(cue.filename());
+        write(out / "index.html", reduxWebDir ? webPage(title, name) : webLinkPage(title, name));
         write(out / kWebMarker, marker + "game\nindex.html\n");
     } catch (const std::exception& e) {
         return e.what();
     }
     return {};
+}
+
+}  // namespace
+
+std::string writeWeb(const fs::path& bin, const fs::path& reduxWebDir, const fs::path& out, const std::string& title) {
+    return writeExport(bin, &reduxWebDir, out, title);
+}
+
+std::string writeWebLink(const fs::path& bin, const fs::path& out, const std::string& title) {
+    return writeExport(bin, nullptr, out, title);
 }
 
 }  // namespace splash

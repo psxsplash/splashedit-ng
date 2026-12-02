@@ -9,6 +9,11 @@
 // the headers and reloads the page once. Service workers only run on https
 // or localhost: opened as a file:// or over plain http from elsewhere the
 // page does not start the emulator, and says so in place of "Loading...".
+//
+// Or with no emulator in it (writeWebLink): the disc and a page that sends
+// the visitor to pcsx-redux's own web build on tools.psx.dev, which fetches
+// the disc from where the page is hosted (splashedit-ng#406). The host must
+// send Access-Control-Allow-Origin for that; GitHub Pages and itch.io do.
 #pragma once
 
 #include <filesystem>
@@ -32,6 +37,15 @@ std::string webDirError(const std::filesystem::path& out);
 // /disc and starts pcsx-redux with -kiosk -run -iso /disc/<cue>.
 std::string webPage(const std::string& title, const std::string& cue);
 
+// Where the link page sends the visitor, ahead of ?cue=<the .cue's URL>.
+inline constexpr const char* kReduxWebUrl = "https://tools.psx.dev/redux/";
+
+// The link page: `title` (escaped for HTML) in <title>, and a script that
+// replaces the page with kReduxWebUrl?cue= the absolute URL of game/<cue>
+// next to it, worked out from location.href, with a plain link to it as
+// well. Opened as a file:// it says it needs a web server instead.
+std::string webLinkPage(const std::string& title, const std::string& cue);
+
 // Writes into `out`:
 //   kReduxWebFiles        copied from `reduxWebDir`;
 //   game/<bin and cue>    `bin` and the .cue beside it, under their names;
@@ -42,5 +56,9 @@ std::string webPage(const std::string& title, const std::string& cue);
 // `reduxWebDir`. Returns "" when it was written, else why not.
 std::string writeWeb(const std::filesystem::path& bin, const std::filesystem::path& reduxWebDir,
                      const std::filesystem::path& out, const std::string& title);
+
+// writeWeb without the emulator: game/<bin and cue>, index.html as
+// webLinkPage and the marker, under the same checks.
+std::string writeWebLink(const std::filesystem::path& bin, const std::filesystem::path& out, const std::string& title);
 
 }  // namespace splash

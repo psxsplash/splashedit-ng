@@ -130,13 +130,14 @@ static int usage() {
                  "  settings, and <title>.bat, .command or .sh starts the game in pcsx-redux's kiosk mode; the\n"
                  "  player runs on the system that pcsx-redux is for; --title (default the first scene's file\n"
                  "  name) names the launcher and the disc; <dir> must be empty, missing or a player export\n"
-                 "usage: splashpack-cli web <scene>... --engine <psxsplash.ps-exe> --redux-web <dir> -o <dir>\n"
+                 "usage: splashpack-cli web <scene>... --engine <psxsplash.ps-exe> (--redux-web <dir> | --link) -o <dir>\n"
                  "    [--title <name>] [--project <dir>]\n"
                  "  writes the game for a web host: <dir>/game holds the disc image (built as player does),\n"
                  "  beside the files of the pcsx-redux web build in --redux-web (pcsx-redux.js, .wasm, .data,\n"
-                 "  enable-threads.js) and an index.html that plays it in the browser; --title (default the\n"
-                 "  first scene's file name) names the page and the disc; <dir> must be empty, missing or a\n"
-                 "  web export\n"
+                 "  enable-threads.js) and an index.html that plays it in the browser; with --link instead, no\n"
+                 "  emulator: the index.html sends the visitor to pcsx-redux on tools.psx.dev, which fetches the\n"
+                 "  disc from the host (it must send Access-Control-Allow-Origin); --title (default the first\n"
+                 "  scene's file name) names the page and the disc; <dir> must be empty, missing or a web export\n"
                  "usage: splashpack-cli licence --out <file> [--tmd <file>] [--top <text>] [--bottom <text>]\n"
                  "    [--from <file|psxsplash>] [--region japan|america|europe]\n"
                  "  builds a 12-sector licence file (28032 bytes, for --licence) from a TMD logo (flat\n"
@@ -867,10 +868,11 @@ static int discCmd(int argc, char** argv) {
 // The folder this program is in (defined at the end, after windows.h).
 static fs::path selfDir(const char* argv0);
 
-// player, or web with `web`: the same arguments but --redux-web for --redux.
+// player, or web with `web`: the same arguments but --redux-web, or --link, for --redux.
 static int playerCmd(int argc, char** argv, bool web) {
     std::vector<std::string> scenePaths;
     std::string outPath, project, engine, redux, title;
+    bool link = false;
     for (int i = 2; i < argc; i++) {
         std::string a = argv[i];
         if (a == "-o" && i + 1 < argc)
@@ -881,6 +883,8 @@ static int playerCmd(int argc, char** argv, bool web) {
             engine = argv[++i];
         else if (a == (web ? "--redux-web" : "--redux") && i + 1 < argc)
             redux = argv[++i];
+        else if (web && a == "--link")
+            link = true;
         else if (a == "--title" && i + 1 < argc)
             title = argv[++i];
         else if (!a.empty() && a[0] != '-')
@@ -888,7 +892,7 @@ static int playerCmd(int argc, char** argv, bool web) {
         else
             return usage();
     }
-    if (scenePaths.empty() || outPath.empty() || engine.empty() || redux.empty()) return usage();
+    if (scenePaths.empty() || outPath.empty() || engine.empty() || redux.empty() == !link) return usage();
     // Refused before anything is built.
     if (std::string e = web ? splash::webDirError(outPath) : splash::playerDirError(outPath); !e.empty()) {
         std::fprintf(stderr, "error: %s\n", e.c_str());
@@ -935,7 +939,7 @@ static int playerCmd(int argc, char** argv, bool web) {
             return 1;
         }
         if (web) {
-            const std::string e = splash::writeWeb(bin, redux, outPath, title);
+            const std::string e = link ? splash::writeWebLink(bin, outPath, title) : splash::writeWeb(bin, redux, outPath, title);
             fs::remove_all(scratch, ec);
             if (!e.empty()) {
                 std::fprintf(stderr, "error: %s\n", e.c_str());

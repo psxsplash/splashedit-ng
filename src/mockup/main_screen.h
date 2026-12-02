@@ -276,6 +276,10 @@ struct State {
         std::future<PlayerExport> player;
         std::filesystem::path playerOut;
         bool playerWeb = false;  // the export running or last run is Export for the Web
+        // Export for the Web's choice: a page linking to tools.psx.dev
+        // (splash::writeWebLink) rather than one bundling the emulator.
+        bool webLink = false;
+        bool openWebExport = false;  // open Export for the Web's popup next frame
         int setupFor = 0;  // which action the setup popup is for: 0 Play, 1 Export, 2 Run on hardware
         // Run on hardware (Ctrl+F5): the export it uploads, then the serial session.
         std::future<splash::ExportResult> hwBuild;

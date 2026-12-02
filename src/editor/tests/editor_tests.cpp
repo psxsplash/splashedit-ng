@@ -25840,7 +25840,8 @@ void testPlayerWindow() {
 }
 
 // splash::writeWeb with a stand-in pcsx-redux web build: what is copied, the
-// page, a missing file, the folders it refuses and a previous export written over.
+// page, a missing file, the folders it refuses and a previous export written
+// over; then splash::writeWebLink, the form with no emulator.
 void testWebExport() {
     namespace fs = std::filesystem;
     const fs::path dir = g_outDir / "web";
@@ -25917,6 +25918,44 @@ void testWebExport() {
         CHECK(read(out / "keep.txt") == "mine");
         const std::string page = read(out / "index.html");
         CHECK(page.find("<title>Second</title>") != std::string::npos && page.find("var cue = \"Other.cue\";") != std::string::npos);
+    }
+    // writeWebLink: the game and a page sending the visitor to tools.psx.dev
+    // with the .cue's URL worked out where it is hosted; no emulator files.
+    {
+        const fs::path out = dir / "link";
+        CHECK(splash::writeWebLink(bin, out, "Tom & \"Jerry's\" <Game>").empty());
+        bool none = true;
+        for (const char* f : splash::kReduxWebFiles) none = none && !fs::exists(out / f);
+        CHECK(none);
+        CHECK(read(out / "game" / "My Game.bin") == "raw sectors" &&
+              read(out / "game" / "My Game.cue") == "FILE \"My Game.bin\" BINARY\n");
+        const std::string page = read(out / "index.html");
+        CHECK(page.find("<title>Tom &amp; &quot;Jerry&#39;s&quot; &lt;Game&gt;</title>") != std::string::npos);
+        CHECK(page.find("<p id=\"note\">Tom &amp; &quot;Jerry&#39;s&quot; &lt;Game&gt; opens") != std::string::npos);
+        CHECK(page.find("var cue = \"My Game.cue\";") != std::string::npos);
+        CHECK(page.find("'https://tools.psx.dev/redux/?cue=' + encodeURIComponent(new URL('game/' + encodeURIComponent(cue), "
+                        "location.href).href)") != std::string::npos);
+        CHECK(page.find("location.replace(url)") != std::string::npos && page.find("<a id=\"go\"") != std::string::npos);
+        CHECK(page.find("Access-Control-Allow-Origin") != std::string::npos);
+        CHECK(page.find("pcsx-redux.js") == std::string::npos && page.find("enable-threads.js") == std::string::npos);
+        CHECK(read(out / splash::kWebMarker) == "game\nindex.html\n");
+        // A hostile title and file name stay text: no tag, quote or script end gets through.
+        const std::string bad = splash::webLinkPage("</title><script>x()</script>", "a\"\\</script>'.cue");
+        CHECK(bad.find("<script>x()") == std::string::npos && bad.find("&lt;/title&gt;&lt;script&gt;x()") != std::string::npos);
+        CHECK(bad.find("var cue = \"a\\u0022\\u005c\\u003c/script\\u003e'.cue\";") != std::string::npos);
+        CHECK(bad.find("</script>'.cue") == std::string::npos);
+        // A missing disc and a folder of other things are refused, nothing written.
+        CHECK(splash::writeWebLink(dir / "disc" / "gone.bin", dir / "link-nodisc", "My Game").find("disc image not found") !=
+                  std::string::npos &&
+              !fs::exists(dir / "link-nodisc"));
+        CHECK(splash::writeWebLink(bin, dir / "busy", "My Game").find("holds no web export") != std::string::npos &&
+              !fs::exists(dir / "busy" / "index.html") && !fs::exists(dir / "busy" / "game"));
+        // Over a bundled export: its emulator files go, what else is there stays.
+        CHECK(fs::exists(dir / "out" / "pcsx-redux.wasm") && splash::writeWebLink(dir / "disc2" / "Other.bin", dir / "out", "Third").empty());
+        bool gone = true;
+        for (const char* f : splash::kReduxWebFiles) gone = gone && !fs::exists(dir / "out" / f);
+        CHECK(gone && read(dir / "out" / "keep.txt") == "mine" && read(dir / "out" / "game" / "Other.bin") == "other sectors");
+        CHECK(read(dir / "out" / "index.html").find("tools.psx.dev") != std::string::npos);
     }
 }
 
