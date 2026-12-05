@@ -28,7 +28,7 @@ constexpr size_t kSpuRamCapacity = 512 * 1024;
 // built engine's __heap_start is another (tools/engineheapcheck.sh). The
 // -nologo builds start about 48 KB lower and fit more; the -perf and -rooms
 // debug builds start up to about 6 KB higher.
-constexpr uint32_t kEngineHeapStart = 0x800c3838;
+constexpr uint32_t kEngineHeapStart = 0x800c4838;
 // psyqo's allocator hands out nothing past this.
 constexpr uint32_t kEngineHeapTop = 0x801ffff8;
 constexpr size_t kEngineHeapBytes = kEngineHeapTop - kEngineHeapStart;
