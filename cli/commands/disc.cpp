@@ -31,6 +31,7 @@
 #include "unity_import.hh"
 
 #include "../common.h"
+#include "../parser.h"
 #include "commands.h"
 
 namespace fs = std::filesystem;
@@ -38,40 +39,47 @@ namespace fs = std::filesystem;
 namespace cli {
 
 int cmdDisc(int argc, char** argv) {
-    std::vector<std::string> scenePaths;
-    std::string outPath, project, engine, licence, volume;
+    Parser p("disc", "Builds a bootable disc image (.bin + .cue) of the scenes, numbered in the order given (the game "
+                     "starts in the first). With --project, the volume, licence and music tracks come from "
+                     "<dir>/disc.json; the options override it.");
+    args::PositionalList<std::string> scenesArg(p.args, "scene", "the scenes, the first one first");
+    args::ValueFlag<std::string> engineArg(p.args, "psxsplash.ps-exe", "the engine, a LOADER=cdrom build", {"engine"});
+    args::ValueFlag<std::string> outArg(p.args, "out.bin", "the image to write", {'o'});
+    args::ValueFlag<std::string> projectArg(p.args, "dir", "the project (default: the directory holding the first scene)",
+                                            {"project"});
+    args::ValueFlag<std::string> licenceArg(p.args, "file|psxsplash|none",
+                                            "sectors 0-15: a licence file, the built-in psxsplash one (the default), "
+                                            "or none",
+                                            {"licence"});
+    args::ValueFlag<std::string> volumeArg(p.args, "name", "the volume name (default: the first scene's file name)",
+                                           {"volume"});
+    args::ValueFlagList<std::string> trackArg(p.args, "audio file",
+                                              "adds a CD-DA music track, 2 and up in the order given; any --track "
+                                              "replaces disc.json's list",
+                                              {"track"});
+    args::ValueFlagList<std::string> movieArg(p.args, "str file",
+                                              "adds a psxavenc movie (or its .srt subtitles) as MOVIES/<NAME>.STR; any "
+                                              "--movie replaces disc.json's list",
+                                              {"movie"});
+    args::Flag singleSpeedArg(p.args, "single-speed", "has the engine read the whole disc at single speed, for burned discs",
+                              {"single-speed"});
+    args::Flag archiveArg(p.args, "archive",
+                          "writes the scenes' files into one LZ4 archive at LBA 23, for a LOADER=archive engine",
+                          {"archive"});
+    if (const int rc = p.parse(argc, argv); rc >= 0) return rc;
+    const std::vector<std::string> scenePaths = args::get(scenesArg);
+    const std::string outPath = args::get(outArg), project = args::get(projectArg), engine = args::get(engineArg),
+                      licence = args::get(licenceArg), volume = args::get(volumeArg);
     std::vector<std::string> tracks, movies;
-    bool hasLicence = false, hasVolume = false, singleSpeed = false, archive = false;
-    for (int i = 2; i < argc; i++) {
-        std::string a = argv[i];
-        if (a == "-o" && i + 1 < argc)
-            outPath = argv[++i];
-        else if (a == "--archive")
-            archive = true;
-        else if (a == "--licence" && i + 1 < argc) {
-            licence = argv[++i];
-            hasLicence = true;
-        } else if (a == "--track" && i + 1 < argc) {
-            std::u8string u = fs::absolute(fs::path(argv[++i])).u8string();
-            tracks.push_back(std::string(u.begin(), u.end()));
-        } else if (a == "--single-speed") {
-            singleSpeed = true;
-        } else if (a == "--movie" && i + 1 < argc) {
-            std::u8string u = fs::absolute(fs::path(argv[++i])).u8string();
-            movies.push_back(std::string(u.begin(), u.end()));
-        } else if (a == "--volume" && i + 1 < argc) {
-            volume = argv[++i];
-            hasVolume = true;
-        }
-        else if (a == "--project" && i + 1 < argc)
-            project = argv[++i];
-        else if (a == "--engine" && i + 1 < argc)
-            engine = argv[++i];
-        else if (!a.empty() && a[0] != '-')
-            scenePaths.push_back(a);
-        else
-            return usage();
+    for (const std::string& t : args::get(trackArg)) {
+        std::u8string u = fs::absolute(fs::path(t)).u8string();
+        tracks.push_back(std::string(u.begin(), u.end()));
     }
+    for (const std::string& m : args::get(movieArg)) {
+        std::u8string u = fs::absolute(fs::path(m)).u8string();
+        movies.push_back(std::string(u.begin(), u.end()));
+    }
+    const bool hasLicence = licenceArg, hasVolume = volumeArg, singleSpeed = singleSpeedArg, archive = archiveArg;
     if (scenePaths.empty() || outPath.empty() || engine.empty()) return usage();
     std::vector<splash::Scene> scenes;
     std::vector<std::string> names;

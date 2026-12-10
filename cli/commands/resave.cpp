@@ -31,6 +31,7 @@
 #include "unity_import.hh"
 
 #include "../common.h"
+#include "../parser.h"
 #include "commands.h"
 
 namespace fs = std::filesystem;
@@ -38,13 +39,17 @@ namespace fs = std::filesystem;
 namespace cli {
 
 int cmdResave(int argc, char** argv) {
-    if (argc != 4) return usage();
+    Parser p("resave", "Loads and saves a scene or mesh file.");
+    args::Positional<std::string> inArg(p.args, "in", "the .scene or .mesh file");
+    args::Positional<std::string> outArg(p.args, "out", "the file to write");
+    if (const int rc = p.parse(argc, argv); rc >= 0) return rc;
+    if (!inArg || !outArg) return usage();
     try {
-        fs::path in = argv[2];
+        fs::path in = args::get(inArg);
         if (in.extension() == ".mesh")
-            splash::saveMesh(splash::loadMesh(in), argv[3]);
+            splash::saveMesh(splash::loadMesh(in), args::get(outArg));
         else
-            splash::saveScene(splash::loadScene(in), argv[3]);
+            splash::saveScene(splash::loadScene(in), args::get(outArg));
         return 0;
     } catch (const std::exception& e) {
         std::fprintf(stderr, "error: %s\n", e.what());

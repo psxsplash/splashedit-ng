@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <random>
 #include <stdexcept>
 #include <vector>
@@ -31,6 +32,7 @@
 #include "unity_import.hh"
 
 #include "../common.h"
+#include "../parser.h"
 #include "commands.h"
 
 namespace fs = std::filesystem;
@@ -39,28 +41,38 @@ namespace cli {
 
 // player, or web with `web`: the same arguments but --redux-web for --redux.
 int cmdPlayer(int argc, char** argv, bool web) {
-    std::vector<std::string> scenePaths;
-    std::string outPath, project, engine, redux, title;
-    bool link = false;
-    for (int i = 2; i < argc; i++) {
-        std::string a = argv[i];
-        if (a == "-o" && i + 1 < argc)
-            outPath = argv[++i];
-        else if (a == "--project" && i + 1 < argc)
-            project = argv[++i];
-        else if (a == "--engine" && i + 1 < argc)
-            engine = argv[++i];
-        else if (a == (web ? "--redux-web" : "--redux") && i + 1 < argc)
-            redux = argv[++i];
-        else if (a == "--title" && i + 1 < argc)
-            title = argv[++i];
-        else if (web && a == "--link")
-            link = true;
-        else if (!a.empty() && a[0] != '-')
-            scenePaths.push_back(a);
-        else
-            return usage();
-    }
+    Parser p(web ? "web" : "player",
+             web ? "Writes the game for a web host: <dir>/game holds the disc image (built as player does), beside the "
+                   "files of the pcsx-redux web build and an index.html that plays it in the browser."
+                 : "Writes a standalone player to hand out: <dir>/game holds the disc image (built as disc does, "
+                   "disc.json from --project), <dir>/redux a copy of the pcsx-redux install, and a launcher that starts "
+                   "the game in pcsx-redux's kiosk mode.");
+    args::PositionalList<std::string> scenesArg(p.args, "scene", "the scenes, the first one first");
+    args::ValueFlag<std::string> engineArg(p.args, "psxsplash.ps-exe", "the engine", {"engine"});
+    args::ValueFlag<std::string> reduxArg(p.args, web ? "dir" : "pcsx-redux",
+                                          web ? "the pcsx-redux web build (pcsx-redux.js, .wasm, .data, enable-threads.js)"
+                                              : "the pcsx-redux install (the folder of a .exe, the .app, the AppDir of an "
+                                                "AppRun, or an AppImage on its own)",
+                                          {web ? "redux-web" : "redux"});
+    args::ValueFlag<std::string> outArg(p.args, "dir", "the folder to write: empty, missing or an earlier export", {'o'});
+    args::ValueFlag<std::string> titleArg(p.args, "name", "names the launcher or page and the disc (default: the first "
+                                                          "scene's file name)",
+                                          {"title"});
+    args::ValueFlag<std::string> projectArg(p.args, "dir", "the project (default: the directory holding the first scene)",
+                                            {"project"});
+    // web only: --link instead of --redux-web.
+    std::optional<args::Flag> linkArg;
+    if (web)
+        linkArg.emplace(p.args, "link",
+                        "instead of --redux-web: index.html sends the browser to the pcsx-redux build at "
+                        "https://tools.psx.dev/redux/, so the host has to send Access-Control-Allow-Origin",
+                        args::Matcher{"link"});
+    if (const int rc = p.parse(argc, argv); rc >= 0) return rc;
+    const std::vector<std::string> scenePaths = args::get(scenesArg);
+    const std::string outPath = args::get(outArg), project = args::get(projectArg), engine = args::get(engineArg),
+                      redux = args::get(reduxArg);
+    std::string title = args::get(titleArg);
+    const bool link = linkArg && *linkArg;
     if (scenePaths.empty() || outPath.empty() || engine.empty() || redux.empty() == !link) return usage();
     // Refused before anything is built.
     if (std::string e = web ? splash::webDirError(outPath) : splash::playerDirError(outPath); !e.empty()) {

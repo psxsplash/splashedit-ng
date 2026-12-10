@@ -31,6 +31,7 @@
 #include "unity_import.hh"
 
 #include "../common.h"
+#include "../parser.h"
 #include "commands.h"
 
 namespace fs = std::filesystem;
@@ -38,18 +39,24 @@ namespace fs = std::filesystem;
 namespace cli {
 
 int cmdGpudump(int argc, char** argv) {
-    std::string in, vramOut, ownerOut, namesFrom;
-    bool list = false, redux = false;
-    for (int i = 2; i < argc; i++) {
-        std::string a = argv[i];
-        if (a == "--vram" && i + 1 < argc) vramOut = argv[++i];
-        else if (a == "--owner" && i + 1 < argc) ownerOut = argv[++i];
-        else if (a == "--list") list = true;
-        else if (a == "--names" && i + 1 < argc) namesFrom = argv[++i];
-        else if (a == "--redux") redux = true;
-        else if (in.empty() && a[0] != '-') in = a;
-        else return usage();
-    }
+    Parser p("gpudump", "Replays a GPU dump in the frame debugger's rasterizer and prints its packet, command and "
+                        "primitive counts.");
+    args::Positional<std::string> inArg(p.args, "capture.gpd", "the GPU dump");
+    args::ValueFlag<std::string> vramArg(p.args, "out.raw", "writes the final 1024x512 VRAM (16-bit little endian)",
+                                         {"vram"});
+    args::ValueFlag<std::string> ownerArg(p.args, "out.raw", "writes the command index that last wrote each pixel (32-bit)",
+                                          {"owner"});
+    args::Flag listArg(p.args, "list", "prints one line per drawing command, with psxsplash capture tags", {"list"});
+    args::Flag reduxArg(p.args, "redux",
+                        "renders as pcsx-redux's software GPU does instead of as psx-spx describes the hardware",
+                        {"redux"});
+    args::ValueFlag<std::string> namesArg(p.args, "scene.splashpack",
+                                          "takes the tags' object names from the pack the captured scene was exported to",
+                                          {"names"});
+    if (const int rc = p.parse(argc, argv); rc >= 0) return rc;
+    const std::string in = args::get(inArg), vramOut = args::get(vramArg), ownerOut = args::get(ownerArg),
+                      namesFrom = args::get(namesArg);
+    const bool list = listArg, redux = reduxArg;
     if (in.empty()) return usage();
     gpudump::Dump dump;
     std::string err;

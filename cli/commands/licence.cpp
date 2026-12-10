@@ -31,6 +31,7 @@
 #include "unity_import.hh"
 
 #include "../common.h"
+#include "../parser.h"
 #include "commands.h"
 
 namespace fs = std::filesystem;
@@ -38,29 +39,35 @@ namespace fs = std::filesystem;
 namespace cli {
 
 int cmdLicence(int argc, char** argv) {
-    std::string out, tmdPath, from = "psxsplash", top, bottom, regionName = "japan", simOut, fonts, model, tmdOut, logoSize;
-    bool hasTop = false, hasBottom = false, hasRegion = false;
-    for (int i = 2; i < argc; i++) {
-        std::string a = argv[i];
-        if (a == "--out" && i + 1 < argc) out = argv[++i];
-        else if (a == "--tmd" && i + 1 < argc) tmdPath = argv[++i];
-        else if (a == "--model" && i + 1 < argc) model = argv[++i];
-        else if (a == "--logo-size" && i + 1 < argc) logoSize = argv[++i];
-        else if (a == "--tmd-out" && i + 1 < argc) tmdOut = argv[++i];
-        else if (a == "--from" && i + 1 < argc) from = argv[++i];
-        else if (a == "--top" && i + 1 < argc) {
-            top = argv[++i];
-            hasTop = true;
-        } else if (a == "--bottom" && i + 1 < argc) {
-            bottom = argv[++i];
-            hasBottom = true;
-        } else if (a == "--region" && i + 1 < argc) {
-            regionName = argv[++i];
-            hasRegion = true;
-        } else if (a == "--preview-sim" && i + 1 < argc) simOut = argv[++i];
-        else if (a == "--fonts" && i + 1 < argc) fonts = argv[++i];
-        else return usage();
-    }
+    Parser p("licence", "Builds a 12-sector licence file (28032 bytes, for disc --licence) from a TMD logo and two text "
+                        "lines; what is not given comes from the --from licence.");
+    args::ValueFlag<std::string> outArg(p.args, "file", "the licence file to write", {"out"});
+    args::ValueFlag<std::string> tmdArg(p.args, "file", "the logo: a TMD (flat triangles, at most 14336 bytes)", {"tmd"});
+    args::ValueFlag<std::string> topArg(p.args, "text", "the top text line (at most 32 printable ASCII bytes)", {"top"});
+    args::ValueFlag<std::string> bottomArg(p.args, "text",
+                                           "the bottom text line (at most 32 bytes, 38 for america and europe)",
+                                           {"bottom"});
+    args::ValueFlag<std::string> fromArg(p.args, "file|psxsplash", "the licence the rest comes from (default psxsplash)",
+                                         {"from"}, "psxsplash");
+    args::ValueFlag<std::string> regionArg(p.args, "japan|america|europe", "the sector layout (default japan)",
+                                           {"region"}, "japan");
+    args::ValueFlag<std::string> modelArg(p.args, "file",
+                                          "instead of --tmd: a model (glTF, FBX, OBJ, .blend) turned into the logo, "
+                                          "simplified when it does not fit",
+                                          {"model"});
+    args::ValueFlag<std::string> logoSizeArg(p.args, "percent", "scales the --model logo (10..200, default 100)",
+                                             {"logo-size"});
+    args::ValueFlag<std::string> tmdOutArg(p.args, "file", "writes the logo TMD used", {"tmd-out"});
+    args::ValueFlag<std::string> simOutArg(p.args, "out.png",
+                                           "instead renders the --from licence's boot screen in software (640x480)",
+                                           {"preview-sim"});
+    args::ValueFlag<std::string> fontsArg(p.args, "dir", "for --preview-sim: Inter's directory, else no text", {"fonts"});
+    if (const int rc = p.parse(argc, argv); rc >= 0) return rc;
+    const std::string out = args::get(outArg), tmdPath = args::get(tmdArg), from = args::get(fromArg),
+                      regionName = args::get(regionArg), simOut = args::get(simOutArg), fonts = args::get(fontsArg),
+                      model = args::get(modelArg), tmdOut = args::get(tmdOutArg), logoSize = args::get(logoSizeArg);
+    std::string top = args::get(topArg), bottom = args::get(bottomArg);
+    const bool hasTop = topArg, hasBottom = bottomArg, hasRegion = regionArg;
     if (out.empty() && simOut.empty()) return usage();
     splash::LicenceRegion region = splash::LicenceRegion::Japan;
     if (!splash::parseLicenceRegion(regionName, region)) {
