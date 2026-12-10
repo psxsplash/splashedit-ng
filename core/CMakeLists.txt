@@ -103,7 +103,15 @@ add_library(splashcore STATIC
     worldstream.cpp
     luacompile.cpp
     luascan.cpp
-    import.cpp
+    import/common.cpp
+    import/geometry.cpp
+    import/rig.cpp
+    import/finish.cpp
+    import/gltf.cpp
+    import/ufbx.cpp
+    import/model.cpp
+    import/settings.cpp
+    import/detail.cpp
     simplify.cpp
     decal.cpp
     unity_import.cpp
