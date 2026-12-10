@@ -18,6 +18,8 @@ import json, os, re, shutil, struct, subprocess, tempfile, zlib
 from support import TESTS as here
 from support.editor import ENV, launch
 from support.png import read_png_rgb as png_rgb
+from support.scenejson import courtyard_scene as scene, names
+from support.timeline import fx
 
 
 # At 1600x960 with the Project panel at its default height.
@@ -64,24 +66,12 @@ TEXTURES_TILE = '726,812'
 ROOT_FILE_TILE = '922,812'
 
 
-def fx(frame):
-    return round(532 + frame * (1224 - 532 - 28) / 150)
-
-
 # A one-quad OBJ, never imported yet: the drag imports it.
 QUAD_OBJ = 'v -0.5 0 -0.5\nv 0.5 0 -0.5\nv 0.5 0 0.5\nv -0.5 0 0.5\nf 1 2 3 4\n'
 
 
 def search(text):
     return ['--click', SEARCH + ',0', '--text', text, '--wait', '5']
-
-
-def scene(project):
-    return json.load(open(os.path.join(project, 'courtyard.scene'), encoding='utf-8'))
-
-
-def names(objects):
-    return [o['name'] for o in objects]
 
 
 def find(objects, name):

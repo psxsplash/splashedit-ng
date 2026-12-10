@@ -10,15 +10,8 @@ import os, re, shutil, struct, subprocess, tempfile, zlib
 from support import TESTS as here
 from support.editor import ENV, launch
 from support.png import read_png_rgb as png_rgb
+from support.script import click, typed
 
-
-
-def click(name):
-    return ['--click', '@' + name, '--wait', '3']
-
-
-def typed(name, text):
-    return ['--dblclick', '@' + name, '--wait', '3', '--key', 'ctrl+a', '--text', text, '--key', 'enter', '--wait', '3']
 
 
 def tree(lines):

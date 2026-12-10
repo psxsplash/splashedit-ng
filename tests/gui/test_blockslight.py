@@ -18,6 +18,7 @@
 import json, os, shutil, subprocess, sys, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.blocks import chip, drop
 
 
 EDIT_SCRIPT = '1410,419'  # Game Logic's "Edit script" button at 1600x960 (as in test_blockseditor.py)
@@ -36,15 +37,6 @@ def light(name, runtime, active=True, x=0.0):
 
 
 out = ''  # the last run's output
-
-
-def chip(c):
-    return ['--click', '@blocks.category.' + c, '--wait', '5']
-
-
-def drop(name, rect, x, y):
-    """Drag control `name` (drawn at `rect`) so its top left lands on x, y."""
-    return ['--drag', '@%s,0,0,%d,%d' % (name, x - rect[0], y - rect[1]), '--wait', '5']
 
 
 def picks(c):

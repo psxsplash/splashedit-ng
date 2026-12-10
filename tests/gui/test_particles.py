@@ -12,40 +12,11 @@
 # and the status bar's RAM line. Every run saves with Ctrl+S; the check reads
 # the saved scene and exports it with splashpack-cli to compare the meters
 # with what the export writes.
-import json, os, re, shutil, struct, subprocess, tempfile, zlib
+import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
-
-
-def png_rgb(path):
-    """(width, height, rows of RGB bytes) of an 8-bit RGBA or RGB PNG."""
-    data = open(path, 'rb').read()
-    pos, idat, w = 8, b'', 0
-    while pos < len(data):
-        n, kind = struct.unpack('>I4s', data[pos:pos + 8])
-        body = data[pos + 8:pos + 8 + n]
-        if kind == b'IHDR':
-            w, h, depth, ctype = struct.unpack('>IIBB', body[:10])
-            bpp = 4 if ctype == 6 else 3
-        elif kind == b'IDAT':
-            idat += body
-        pos += 12 + n
-    raw, stride, rows, prev = zlib.decompress(idat), w * bpp, [], bytearray(w * bpp)
-    for y in range(h):
-        f, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
-        for i in range(stride):
-            a = line[i - bpp] if i >= bpp else 0
-            b, c = prev[i], prev[i - bpp] if i >= bpp else 0
-            if f == 1: line[i] = (line[i] + a) & 255
-            elif f == 2: line[i] = (line[i] + b) & 255
-            elif f == 3: line[i] = (line[i] + (a + b) // 2) & 255
-            elif f == 4:
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        rows.append(bytes(line[i] for i in range(stride) if i % bpp < 3))
-        prev = line
-    return w, h, rows
+from support.png import read_png_rgb as png_rgb
+from support.script import click_scrolled as click, typed_scrolled as typed, W
 
 
 def comp(objs, name, kind='particles'):
@@ -78,7 +49,6 @@ def test_particles(editor, check):
     cli = os.path.join(os.path.dirname(editor), 'cli', 'splashpack-cli')
     src = os.path.join(here, 'particles')
     courtyard = os.path.join(here, '..', 'examples', 'courtyard')
-    W = lambda n: ['--wait', str(n)]
 
     def fixture(edit=None):
         project = os.path.join(tempfile.mkdtemp(), 'pt')
@@ -121,13 +91,6 @@ def test_particles(editor, check):
         s = json.load(open(os.path.join(project, 'particles.scene'), encoding='utf-8'))
         objs = {o['name']: o for o in s['objects']}
         return objs, lines, rects, shot, project
-
-    def typed(name, text):
-        return ['--scroll-to', '@' + name] + W(3) + ['--dblclick', '@' + name] + W(3) + ['--key', 'ctrl+a', '--text', text,
-                                                                                         '--key', 'enter'] + W(3)
-
-    def click(name):
-        return (['--scroll-to', '@' + name] + W(3) if '/' not in name else []) + ['--click', '@' + name] + W(4)
 
     def export_stats(project):
         out = os.path.join(project, 'out.splashpack')

@@ -12,6 +12,7 @@
 # was before Apply.
 import json, os, re, shutil, subprocess, tempfile
 from support.editor import ENV
+from support.script import W
 
 
 def tree(d):
@@ -58,7 +59,6 @@ def test_meterfixsimplify(editor, keep, check):
                 o.write('f %d/%d/1 %d/%d/1 %d/%d/1\n' % (a, a, b, b, c, c))
                 o.write('f %d/%d/1 %d/%d/1 %d/%d/1\n' % (a, a, c, c, d, d))
 
-    W = lambda n: ['--wait', str(n)]
     base = [editor, '--size', '1600x960', '--project', project, '--scene', 'grid.scene']
     out1 = run(base + W(5) + ['--drop-now', grid + '@800,400'] + W(10) + ['--wait-import'] + W(5) + ['--key', 'ctrl+s'] + W(5) +
                ['--screenshot', os.path.join(root, 'placed.png')])

@@ -8,27 +8,16 @@
 import json, os, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.timeline import fx, key_plain as key, lane
 
 
 # Layout at 1600x960 with the timeline open (as test_timeline.py): frame f
 # on the ruler at x 532 + f * 4.4267 (150 frames fitted), lane i centred at
 # y 700 + 40 i; the audio lane comes after the three tracks.
-def fx(frame):
-    return round(532 + frame * (1224 - 532 - 28) / 150)
-
-
-def lane(i):
-    return 700 + 40 * i
-
-
 RULER_Y = 668
 
 
 MENU_GONG = '1120,806'
-
-
-def key(frame, value):
-    return {'frame': frame, 'value': value}
 
 
 def frames(cs):

@@ -9,14 +9,7 @@
 import os, shutil, stat, subprocess, tempfile
 from support import TESTS as here
 from support.editor import launch
-
-
-def after(lines, want, start):
-    """Index of the first `want` in `lines` at or after `start`, or -1."""
-    for i in range(start, len(lines)):
-        if lines[i] == want:
-            return i
-    return -1
+from support.logs import after
 
 
 def clearFilter():

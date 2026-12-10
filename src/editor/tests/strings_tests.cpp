@@ -156,6 +156,20 @@ static void testStringsBake() {
     CHECK(nt.library.empty() && has(nt.warnings, "no string table"));
 }
 
+// Every default-language text fits its element: the bake warns about the other language only.
+static void testStringsNoDefaultWarnings() {
+    using namespace stringstest;
+    splash::Scene scene;
+    splash::UICanvas cv;
+    cv.name = "Menu";
+    cv.elements = {textElement("Start", "menu.start"), textElement("Score", "hud.score")};
+    scene.canvases.push_back(cv);
+    auto read = [](const std::string& p) -> std::string { throw std::runtime_error("no " + p); };
+    splash::StringsBake b = splash::bakeStrings(scene, table2(), {}, read);
+    CHECK(!has(b.warnings, "language 'en'"));
+    CHECK(has(b.warnings, "key 'hud.score', language 'fr'"));
+}
+
 static void testStringsExport() {
     using namespace stringstest;
     const fs::path project = g_outDir / "strings-export";
@@ -318,6 +332,7 @@ static void testStringsReorder() {
 TEST(Strings, testStringTable) { testStringTable(); }
 TEST(Strings, testStringScan) { testStringScan(); }
 TEST(Strings, testStringsBake) { testStringsBake(); }
+TEST(Strings, testStringsNoDefaultWarnings) { testStringsNoDefaultWarnings(); }
 TEST(Strings, testStringsExport) { testStringsExport(); }
 TEST(Strings, testStringsBlocks) { testStringsBlocks(); }
 TEST(Strings, testStringsDoc) { testStringsDoc(); }

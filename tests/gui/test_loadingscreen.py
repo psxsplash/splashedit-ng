@@ -10,16 +10,13 @@
 import json, os, shutil, subprocess, sys, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.script import click
 
 
 def element(type_, name, **kw):
     e = {'type': type_, 'name': name, 'rect': [20, 20, 100, 16]}
     e.update(kw)
     return e
-
-
-def click(name):
-    return ['--click', '@' + name, '--wait', '3']
 
 
 def pick(item):

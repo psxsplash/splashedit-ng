@@ -11,6 +11,8 @@
 import json, os, re, shutil, struct, subprocess, tempfile, zlib
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.png import read_png_planes as readpng
+from support.scenejson import font_of
 
 
 def inkSpan(shot, r):
@@ -22,46 +24,6 @@ def inkSpan(shot, r):
           if rows[y][x * bpp] > 240 and rows[y][x * bpp + 1] > 240 and rows[y][x * bpp + 2] > 240]
     k = 2 if inkRows(shot, r) > 12 * 1.1 else 1
     return (max(xs) - min(xs) + 1) / k if xs else 0
-
-
-def font_of(scene, element):
-    for e in scene['canvases'][0]['elements']:
-        if e['name'] == element:
-            return e.get('font') or ''  # the system font is saved as null
-    return None
-
-
-def readpng(path):
-    """8-bit RGB or RGBA PNG: width, height, bytes per pixel, rows."""
-    d = open(path, 'rb').read()
-    p, idat = 8, b''
-    while p < len(d):
-        n, = struct.unpack_from('>I', d, p)
-        t = d[p + 4:p + 8]
-        if t == b'IHDR':
-            w, h, depth, ctype = struct.unpack_from('>IIBB', d, p + 8)
-            assert depth == 8 and ctype in (2, 6), (depth, ctype)
-            bpp = 3 if ctype == 2 else 4
-        if t == b'IDAT':
-            idat += d[p + 8:p + 8 + n]
-        p += 12 + n
-    raw, stride, rows, prev = zlib.decompress(idat), w * bpp, [], bytearray(w * bpp)
-    for y in range(h):
-        f, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
-        if f == 1:
-            for i in range(bpp, stride): line[i] = (line[i] + line[i - bpp]) & 255
-        elif f == 2:
-            for i in range(stride): line[i] = (line[i] + prev[i]) & 255
-        elif f == 3:
-            for i in range(stride): line[i] = (line[i] + ((line[i - bpp] if i >= bpp else 0) + prev[i]) // 2) & 255
-        elif f == 4:
-            for i in range(stride):
-                a, b, c = line[i - bpp] if i >= bpp else 0, prev[i], prev[i - bpp] if i >= bpp else 0
-                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
-                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        rows.append(bytes(line))
-        prev = line
-    return w, h, bpp, rows
 
 
 def white(shot, r):

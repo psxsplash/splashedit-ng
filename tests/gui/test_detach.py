@@ -32,6 +32,7 @@ import os, shutil, stat, struct, subprocess, tempfile, zlib
 from support import TESTS as here
 from support.editor import launch
 from support.png import read_png_rgb as png_rgb
+from support.logs import last_prefix_or_empty as last
 
 
 def detach(title):
@@ -58,11 +59,6 @@ def has_bars(cs):
     green = any(r < 60 and g > 150 and b < 60 for r, g, b in cs)
     blue = any(r < 60 and g < 60 and b > 150 for r, g, b in cs)
     return yellow and green and blue
-
-
-def last(lines, prefix):
-    got = [l for l in lines if l.startswith(prefix)]
-    return got[-1] if got else ''
 
 
 def main_controls(c):

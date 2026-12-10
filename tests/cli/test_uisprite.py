@@ -16,27 +16,7 @@
 import json, os, struct, subprocess
 from support import TESTS as here
 from support.png import read_png
-from support.splashpack import cstr, field
-
-
-def read_vram(v):
-    """The .vram file uploaded into a 1024x512 word array, as scenemanager does."""
-    mem = [[0] * 1024 for _ in range(512)]
-    atlases, cluts = struct.unpack_from('<HH', v, 2)
-    pos = 8
-    for _ in range(atlases):
-        x, y, w, h = struct.unpack_from('<4H', v, pos)
-        pos += 8
-        words = struct.unpack_from('<%dH' % (w * h), v, pos)
-        for r in range(h):
-            mem[y + r][x:x + w] = words[r * w:(r + 1) * w]
-        pos += (w * h * 2 + 3) & ~3
-    for _ in range(cluts):
-        cx, cy, n, _z = struct.unpack_from('<4H', v, pos)
-        pos += 8
-        mem[cy][cx * 16:cx * 16 + n] = struct.unpack_from('<%dH' % n, v, pos)
-        pos += (n * 2 + 3) & ~3
-    return mem
+from support.splashpack import cstr, field, read_vram
 
 
 def texel(mem, img, u, v):

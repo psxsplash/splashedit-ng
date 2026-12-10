@@ -12,27 +12,13 @@
 import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.script import click_inview as click, typed_inview as typed
 
 
 H = 960
 
 
 mid = None
-
-
-def inview(name):
-    """Scrolls the inspector until the control is inside it (not for popup items, "a/b")."""
-    return [] if '/' in name else ['--scroll-to', '@' + name]
-
-
-def click(name):
-    return inview(name) + ['--click', '@' + name, '--wait', '3']
-
-
-def typed(name, text):
-    """Double-click a number field, replace its text, Enter."""
-    return inview(name) + ['--dblclick', '@' + name, '--wait', '3', '--key', 'ctrl+a', '--text', text, '--key', 'enter', '--wait',
-                           '3']
 
 
 def summary(sheets):

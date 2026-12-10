@@ -10,6 +10,7 @@
 import json, os, re, shutil, struct, subprocess, tempfile, zlib
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.rects import centre_pair as centre
 
 
 H = 960
@@ -31,10 +32,6 @@ def png(path, rgb):
         return struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
     open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 32, 32, 8, 6, 0, 0, 0)) +
                            chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
-
-
-def centre(r):
-    return ((r[0] + r[2]) // 2, (r[1] + r[3]) // 2)
 
 
 def test_spritesheetdrop(editor, keep, check):

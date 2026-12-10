@@ -5,13 +5,10 @@
 import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.script import click
 
 
 mid = None  # with SAVE_MID in the script: the settings as saved at that point
-
-
-def click(name):
-    return ['--click', '@' + name, '--wait', '3']
 
 
 def test_videomode(editor, check):

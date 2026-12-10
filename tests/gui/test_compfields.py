@@ -11,6 +11,7 @@
 import json, os, shutil, struct, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.script import click, typed
 
 
 def obj(name, components):
@@ -35,15 +36,6 @@ def comp(scene, name, kind):
                     if c['type'] == kind:
                         return c
     return None
-
-
-def click(name):
-    return ['--click', '@' + name, '--wait', '3']
-
-
-def typed(name, text):
-    """Double-click a number field, replace its text, Enter."""
-    return ['--dblclick', '@' + name, '--wait', '3', '--key', 'ctrl+a', '--text', text, '--key', 'enter', '--wait', '3']
 
 
 # Interactable. Start: Cross (14), repeatable, 30 frames, no prompt.

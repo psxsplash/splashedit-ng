@@ -11,9 +11,11 @@
 # Texture field again shows the new shared palette, the one a fresh run on the
 # edited project shows.
 # splashpack-cli is taken from beside the editor (build/cli/splashpack-cli).
-import json, os, re, shutil, struct, subprocess, tempfile, zlib
+import json, os, re, shutil, struct, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.png import read_png_rgba as png_rgba, write_png_rgba
+from support.script import W
 
 
 KEEP = ('Floor', 'Back Wall')
@@ -43,44 +45,6 @@ def groups(d):
 
 
 # --- stone.png rewritten in place, then dragged onto Floor's Texture field again ---
-def png_rgba(path):
-    """(width, height, RGBA bytes) of an 8-bit RGBA PNG."""
-    data = open(path, 'rb').read()
-    pos, idat = 8, b''
-    while pos < len(data):
-        n, kind = struct.unpack('>I4s', data[pos:pos + 8])
-        body = data[pos + 8:pos + 8 + n]
-        if kind == b'IHDR':
-            w, h, depth, ctype = struct.unpack('>IIBB', body[:10])
-            assert depth == 8 and ctype == 6, path
-        elif kind == b'IDAT':
-            idat += body
-        pos += 12 + n
-    raw, stride, out, prev = zlib.decompress(idat), w * 4, bytearray(), bytearray(w * 4)
-    for y in range(h):
-        f, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
-        for i in range(stride):
-            a = line[i - 4] if i >= 4 else 0
-            b, c = prev[i], prev[i - 4] if i >= 4 else 0
-            if f == 1: line[i] = (line[i] + a) & 255
-            elif f == 2: line[i] = (line[i] + b) & 255
-            elif f == 3: line[i] = (line[i] + (a + b) // 2) & 255
-            elif f == 4:
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        out += line
-        prev = line
-    return w, h, bytes(out)
-
-
-def write_png_rgba(path, w, h, px):
-    chunk = lambda kind, body: struct.pack('>I', len(body)) + kind + body + struct.pack('>I', zlib.crc32(kind + body))
-    rows = b''.join(b'\0' + px[y * w * 4:(y + 1) * w * 4] for y in range(h))
-    open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)) +
-                           chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b''))
-
-
 def c15(px):
     return len({(px[i] >> 3, px[i + 1] >> 3, px[i + 2] >> 3) for i in range(0, len(px), 4) if px[i + 3]})
 
@@ -88,7 +52,6 @@ def c15(px):
 def test_palgroup(editor, keep, check):
     cli = os.path.join(os.path.dirname(editor), 'cli', 'splashpack-cli')
     example = os.path.join(here, '..', 'examples', 'courtyard')
-    W = lambda n: ['--wait', str(n)]
 
     rects = {}  # the last run's named controls
 

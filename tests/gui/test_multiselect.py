@@ -16,41 +16,13 @@
 # a click turns it on for all of them. Start active is one of them (#364):
 # LampB starts off, so with all three it reads "mixed".
 # keep-dir, when given, receives inspector-mixed.png and gizmo-centre.png.
-import json, os, re, shutil, struct, subprocess, tempfile, zlib
+import json, os, re, shutil, subprocess, tempfile
 import math
 from support import TESTS as here
 from support.editor import ENV, launch
-
-
-def png_rgb(path):
-    """(width, height, rows of RGB bytes) of an 8-bit RGBA or RGB PNG."""
-    data = open(path, 'rb').read()
-    pos, idat, w = 8, b'', 0
-    while pos < len(data):
-        n, kind = struct.unpack('>I4s', data[pos:pos + 8])
-        body = data[pos + 8:pos + 8 + n]
-        if kind == b'IHDR':
-            w, h, depth, ctype = struct.unpack('>IIBB', body[:10])
-            bpp = 4 if ctype == 6 else 3
-        elif kind == b'IDAT':
-            idat += body
-        pos += 12 + n
-    raw, stride, rows, prev = zlib.decompress(idat), w * bpp, [], bytearray(w * bpp)
-    for y in range(h):
-        f, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
-        for i in range(stride):
-            a = line[i - bpp] if i >= bpp else 0
-            b, c = prev[i], prev[i - bpp] if i >= bpp else 0
-            if f == 1: line[i] = (line[i] + a) & 255
-            elif f == 2: line[i] = (line[i] + b) & 255
-            elif f == 3: line[i] = (line[i] + (a + b) // 2) & 255
-            elif f == 4:
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        rows.append(bytes(line[i] for i in range(stride) if i % bpp < 3))
-        prev = line
-    return w, h, rows
+from support.logs import shown_last as shown, selections, near_vec as near
+from support.png import read_png_rgb as png_rgb
+from support.script import typed, W
 
 
 mid = None  # with SAVE_MID in the script: the lamps as saved at that point
@@ -66,27 +38,6 @@ saved_names = None  # the top-level object names as saved at the end
 
 
 saved_start = None  # name -> Start active of each lamp as saved at the end
-
-
-def near(a, b, eps=1e-3):
-    return a is not None and b is not None and len(a) == len(b) and all(abs(x - y) <= eps for x, y in zip(a, b))
-
-
-def selections(lines):
-    """The 'selection:' lines, in order, as (count, primary, [all])."""
-    out = []
-    for l in lines:
-        m = re.match(r'selection: (\d+)(?: primary=(.*?))? all=(.*)$', l)
-        if m: out.append((int(m.group(1)), m.group(2), [n for n in m.group(3).split(';') if n]))
-    return out
-
-
-def shown(lines, field):
-    """What the multi inspector last reported for `field`."""
-    v = None
-    for l in lines:
-        if l.startswith('inspector: ' + field + ' '): v = l[len('inspector: ' + field + ' '):]
-    return v
 
 
 # The rotate gizmo with two selected: LampA (0,1,2) and LampB (2,3,2) turn
@@ -121,8 +72,6 @@ def test_multiselect(editor, keep, check):
             if 'startActive' in l: s['objects'][-1]['startActive'] = l['startActive']
         json.dump(s, open(scene, 'w', encoding='utf-8'), indent=2)
         return project
-
-    W = lambda n: ['--wait', str(n)]
 
     def lamps(s):
         """name -> (position, scale, intensity, range) of each lamp in a saved scene."""
@@ -173,9 +122,6 @@ def test_multiselect(editor, keep, check):
 
     def shift(name):
         return ['--keydown', 'shift'] + W(2) + tree(name) + ['--keyup', 'shift'] + W(3)
-
-    def typed(name, text):
-        return ['--dblclick', '@' + name] + W(3) + ['--key', 'ctrl+a', '--text', text, '--key', 'enter'] + W(3)
 
     ALL3 = shift('LampC')  # from LampA (selected at start) to LampC
     UNDO = ['--key', 'ctrl+z'] + W(3)

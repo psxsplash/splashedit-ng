@@ -5,13 +5,10 @@
 import json, os, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.scenejson import names
 
 
 GROUP = 'Crates'  # a top-level group with three children
-
-
-def names(objects):
-    return [o['name'] for o in objects]
 
 
 def children(objects, name):

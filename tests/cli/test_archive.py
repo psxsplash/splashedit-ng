@@ -12,15 +12,10 @@
 # disc for an archive engine is an archive disc without it.
 import json, os, struct, subprocess
 from support import TESTS as here
+from support.discimage import engine
 
 
 # Stand-in engines: a PS-X EXE header and the strings each loader carries.
-def engine(path, marker):
-    body = b'PS-X EXE' + bytes(2040) + b'code' * 300 + marker + b'\0' + bytes(100)
-    open(path, 'wb').write(body)
-    return body
-
-
 # A movie as psxavenc writes it (2336 bytes a sector, subheader twice): seven
 # video sectors then one XA audio sector, and a movie texture (.sbs).
 SECTORS = 16

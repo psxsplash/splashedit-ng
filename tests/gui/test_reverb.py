@@ -7,11 +7,7 @@
 import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
-
-
-def obj(name, pos, components, rot=(0, 0, 0, 1)):
-    return {'name': name, 'active': True, 'transform': {'position': list(pos), 'rotation': list(rot), 'scale': [1, 1, 1]},
-            'components': components, 'children': []}
+from support.scenejson import obj
 
 
 mid = None

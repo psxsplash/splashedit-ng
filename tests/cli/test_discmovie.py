@@ -5,15 +5,7 @@
 # not a movie, and a name the disc cannot hold, are errors and write no image.
 import json, os, struct, subprocess
 from support import TESTS as here
-
-
-def edc(data):
-    c = 0
-    for b in data:
-        c ^= b
-        for _ in range(8):
-            c = (c >> 1) ^ (0xD8018001 if c & 1 else 0)
-    return c
+from support.discimage import edc
 
 
 SECTORS = 16

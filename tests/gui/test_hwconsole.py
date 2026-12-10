@@ -12,6 +12,7 @@
 import os, shutil, socket, struct, subprocess, tempfile, threading, time
 from support import TESTS as here
 from support.editor import launch
+from support.logs import after
 
 
 def recv(conn, n):
@@ -22,14 +23,6 @@ def recv(conn, n):
             raise EOFError('host closed the link')
         out += b
     return out
-
-
-def after(lines, want, start):
-    """Index of the first `want` in `lines` at or after `start`, or -1."""
-    for i in range(start, len(lines)):
-        if lines[i] == want:
-            return i
-    return -1
 
 
 def test_hwconsole(editor, keep, check):

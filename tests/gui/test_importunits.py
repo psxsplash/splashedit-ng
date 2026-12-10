@@ -6,6 +6,7 @@
 import json, os, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV
+from support.script import W
 
 
 def near(got, want):
@@ -18,7 +19,6 @@ def test_importunits(editor, keep, check):
     root = tempfile.mkdtemp()
     src = os.path.join(root, 'unit_cm.fbx')
     shutil.copyfile(os.path.join(here, 'fixtures', 'unity-models', 'Assets', 'Units', 'unit_cm_on1.fbx'), src)
-    W = lambda n: ['--wait', str(n)]
 
     def run(name, args):
         """The drop on a fresh copy of the courtyard, then `args`: the editor's

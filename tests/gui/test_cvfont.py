@@ -5,26 +5,10 @@
 # instead of the system font. Opens a copy of tests/ui/ui.scene with --ui and
 # reads the editor's scripted lines ("uicanvas: default font ...",
 # "uicanvas: element font ...") and the saved scene. Needs a display (xvfb-run -a).
-import json, os, re, shutil, subprocess, tempfile
-from support import TESTS as here
+import json, os, re, subprocess
 from support.editor import ENV, launch
-
-
-def project():
-    """tests/ui/ui.scene as a project of its own, its fonts and texture copied in."""
-    d = os.path.join(tempfile.mkdtemp(), 'ui')
-    os.makedirs(os.path.join(d, 'fonts'))
-    os.makedirs(os.path.join(d, 'textures'))
-    s = json.load(open(os.path.join(here, 'ui', 'ui.scene'), encoding='utf-8'))
-    for f in s['fonts']:
-        shutil.copy(os.path.join(here, 'ui', f['source']), os.path.join(d, 'fonts'))
-        f['source'] = 'fonts/' + os.path.basename(f['source'])
-    for e in s['canvases'][0]['elements']:
-        if 'texture' in e:
-            shutil.copy(os.path.join(here, 'ui', e['texture']), os.path.join(d, 'textures'))
-            e['texture'] = 'textures/' + os.path.basename(e['texture'])
-    json.dump(s, open(os.path.join(d, 'ui.scene'), 'w'), indent=1)
-    return d
+from support.projects import ui_project_dir as project
+from support.scenejson import font_of
 
 
 def said(out, what):
@@ -34,13 +18,6 @@ def said(out, what):
 def element_fonts(out):
     """The 'uicanvas: element font <shown> width <px>' lines: (shown, px)."""
     return [(m.group(1), int(m.group(2))) for m in re.finditer(r'^uicanvas: element font (.*) width (\d+)$', out, re.M)]
-
-
-def font_of(scene, element):
-    for e in scene['canvases'][0]['elements']:
-        if e['name'] == element:
-            return e.get('font') or ''  # the system font is saved as null
-    return None
 
 
 def test_cvfont(editor, check):

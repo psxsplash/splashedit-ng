@@ -17,48 +17,14 @@
 #  - The VRAM window shows all 1024 x 512 at 1x, live, the frame's pixels at
 #    y 0 and at y 256.
 #  - The toggles are saved in the play settings (--play-settings).
-import os, re, shutil, stat, struct, subprocess, tempfile, zlib
+import os, re, shutil, stat, subprocess, tempfile
 from support import TESTS as here
 from support.editor import launch
+from support.pixels import px
+from support.png import read_png_rgb as png_rgb
 
 
 # The PNG reader test_safearea.py uses (no third-party modules).
-def png_rgb(path):
-    """(width, height, rows of RGB bytes) of an 8-bit RGBA or RGB PNG."""
-    data = open(path, 'rb').read()
-    pos, idat, w = 8, b'', 0
-    while pos < len(data):
-        n, kind = struct.unpack('>I4s', data[pos:pos + 8])
-        body = data[pos + 8:pos + 8 + n]
-        if kind == b'IHDR':
-            w, h, depth, ctype = struct.unpack('>IIBB', body[:10])
-            bpp = 4 if ctype == 6 else 3
-        elif kind == b'IDAT':
-            idat += body
-        pos += 12 + n
-    raw, stride, rows, prev = zlib.decompress(idat), w * bpp, [], bytearray(w * bpp)
-    for y in range(h):
-        f, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
-        for i in range(stride):
-            a = line[i - bpp] if i >= bpp else 0
-            b, c = prev[i], prev[i - bpp] if i >= bpp else 0
-            if f == 1: line[i] = (line[i] + a) & 255
-            elif f == 2: line[i] = (line[i] + b) & 255
-            elif f == 3: line[i] = (line[i] + (a + b) // 2) & 255
-            elif f == 4:
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        rows.append(bytes(line[i] for i in range(stride) if i % bpp < 3))
-        prev = line
-    return w, h, rows
-
-
-def px(img, x, y):
-    w, h, rows = img
-    return tuple(rows[y][x * 3:x * 3 + 3])
-
-
 def rgb555(v):
     c = lambda s: ((v >> s) & 31) << 3 | ((v >> s) & 31) >> 2
     return (c(0), c(5), c(10))

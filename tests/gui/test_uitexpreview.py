@@ -10,60 +10,14 @@
 # re-quantize the PS1 pane (and leave the Source pane alone); turning Cutout
 # off must change the transparent quarter of the PS1 pane. Needs a display
 # (xvfb-run -a).
-import json, os, re, shutil, struct, subprocess, tempfile, zlib
+import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.pixels import region
+from support.png import read_png_planes as readpng, write_png_rgba as writepng
 
 
 TEX = 32
-
-
-def writepng(path, w, h, rgba):
-    def chunk(t, data):
-        return struct.pack('>I', len(data)) + t + data + struct.pack('>I', zlib.crc32(t + data) & 0xffffffff)
-    raw = b''.join(b'\0' + bytes(rgba[y * w * 4:(y + 1) * w * 4]) for y in range(h))
-    with open(path, 'wb') as f:
-        f.write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)) +
-                chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
-
-
-def readpng(path):
-    """8-bit RGB or RGBA PNG: width, height, bytes per pixel, rows."""
-    d = open(path, 'rb').read()
-    p, idat = 8, b''
-    while p < len(d):
-        n, = struct.unpack_from('>I', d, p)
-        t = d[p + 4:p + 8]
-        if t == b'IHDR':
-            w, h, depth, ctype = struct.unpack_from('>IIBB', d, p + 8)
-            assert depth == 8 and ctype in (2, 6), (depth, ctype)
-            bpp = 3 if ctype == 2 else 4
-        if t == b'IDAT':
-            idat += d[p + 8:p + 8 + n]
-        p += 12 + n
-    raw, stride, rows, prev = zlib.decompress(idat), w * bpp, [], bytearray(w * bpp)
-    for y in range(h):
-        f, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
-        if f == 1:
-            for i in range(bpp, stride): line[i] = (line[i] + line[i - bpp]) & 255
-        elif f == 2:
-            for i in range(stride): line[i] = (line[i] + prev[i]) & 255
-        elif f == 3:
-            for i in range(stride): line[i] = (line[i] + ((line[i - bpp] if i >= bpp else 0) + prev[i]) // 2) & 255
-        elif f == 4:
-            for i in range(stride):
-                a, b, c = line[i - bpp] if i >= bpp else 0, prev[i], prev[i - bpp] if i >= bpp else 0
-                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
-                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        rows.append(bytes(line))
-        prev = line
-    return w, h, bpp, rows
-
-
-def region(shot, x0, y0, x1, y1):
-    """The pixels of screenshot rows y0..y1 and columns x0..x1 (exclusive), as RGB tuples."""
-    w, h, bpp, rows = shot
-    return [tuple(rows[y][x * bpp:x * bpp + 3]) for y in range(y0, y1) for x in range(x0, x1)]
 
 
 def differ(a, b):

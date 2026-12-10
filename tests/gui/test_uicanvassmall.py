@@ -3,25 +3,9 @@
 # without overlapping the resolution and hint text it shares the bar with, and
 # the screen must fit at a better than 25% scale. The editor prints the header
 # layout (and the canvas transform) with --ui; we read the rectangles back.
-import json, os, re, shutil, subprocess, tempfile
-from support import TESTS as here
+import os, re, subprocess
 from support.editor import ENV, launch
-
-
-def project():
-    d = os.path.join(tempfile.mkdtemp(), 'ui')
-    os.makedirs(os.path.join(d, 'fonts'))
-    os.makedirs(os.path.join(d, 'textures'))
-    s = json.load(open(os.path.join(here, 'ui', 'ui.scene'), encoding='utf-8'))
-    for f in s['fonts']:
-        shutil.copy(os.path.join(here, 'ui', f['source']), os.path.join(d, 'fonts'))
-        f['source'] = 'fonts/' + os.path.basename(f['source'])
-    for e in s['canvases'][0]['elements']:
-        if 'texture' in e:
-            shutil.copy(os.path.join(here, 'ui', e['texture']), os.path.join(d, 'textures'))
-            e['texture'] = 'textures/' + os.path.basename(e['texture'])
-    json.dump(s, open(os.path.join(d, 'ui.scene'), 'w'), indent=1)
-    return d
+from support.projects import ui_project_dir as project
 
 
 def spans(out):

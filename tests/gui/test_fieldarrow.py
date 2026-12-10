@@ -6,26 +6,9 @@
 # selects the 'title' text (at 8, 8, 300 wide) by its list row, double-clicks
 # its Position X, Tabs on into Position Y, presses Up and Down there, Tabs on
 # into Size W and types, then Ctrl+S, and reads the saved element's rect.
-import json, os, re, shutil, subprocess, tempfile
-from support import TESTS as here
+import json, os, re, subprocess
 from support.editor import ENV, launch
-
-
-def project():
-    """tests/ui/ui.scene as a project of its own, its fonts and textures copied in."""
-    d = os.path.join(tempfile.mkdtemp(), 'ui')
-    os.makedirs(os.path.join(d, 'fonts'))
-    os.makedirs(os.path.join(d, 'textures'))
-    s = json.load(open(os.path.join(here, 'ui', 'ui.scene'), encoding='utf-8'))
-    for f in s['fonts']:
-        shutil.copy(os.path.join(here, 'ui', f['source']), os.path.join(d, 'fonts'))
-        f['source'] = 'fonts/' + os.path.basename(f['source'])
-    for e in s['canvases'][0]['elements']:
-        if 'texture' in e:
-            shutil.copy(os.path.join(here, 'ui', e['texture']), os.path.join(d, 'textures'))
-            e['texture'] = 'textures/' + os.path.basename(e['texture'])
-    json.dump(s, open(os.path.join(d, 'ui.scene'), 'w'), indent=1)
-    return d
+from support.projects import ui_project_dir as project
 
 
 def rect(cv, name='title'):

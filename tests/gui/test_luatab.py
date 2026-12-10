@@ -5,9 +5,11 @@
 # with the completion list up takes the completion and the editor keeps the
 # keyboard; Tab in the Find bar still moves to Replace. Drives the editor
 # headless on copies of the courtyard example.
-import os, shutil, struct, subprocess, tempfile, zlib
+import os, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.logs import read_if_exists as read
+from support.png import read_png_flat as readpng
 
 
 MARK = 'zz_mark '
@@ -20,39 +22,6 @@ CODE = '700,500'  # the script editor's text, below a short script
 
 
 SCENE_PANEL = (6, 274, 75, 880)  # x0, x1, y0, y1: the Scene panel's filter and object rows
-
-
-def readpng(path):
-    """(width, rows of bytes, bytes per pixel) of an 8-bit RGB or RGBA PNG."""
-    data = open(path, 'rb').read()
-    pos, idat = 8, b''
-    while pos < len(data):
-        n, kind = struct.unpack('>I4s', data[pos:pos + 8])
-        body = data[pos + 8:pos + 8 + n]
-        if kind == b'IHDR': w, h, depth, ctype = struct.unpack('>IIBB', body[:10])
-        if kind == b'IDAT': idat += body
-        pos += 12 + n
-    bpp = {2: 3, 6: 4}[ctype]
-    raw, rows, prev = zlib.decompress(idat), [], bytearray(w * bpp)
-    for y in range(h):
-        f, line = raw[y * (w * bpp + 1)], bytearray(raw[y * (w * bpp + 1) + 1:(y + 1) * (w * bpp + 1)])
-        for i in range(len(line)):
-            a, b = line[i - bpp] if i >= bpp else 0, prev[i]
-            c = prev[i - bpp] if i >= bpp else 0
-            if f == 1: line[i] = (line[i] + a) & 255
-            elif f == 2: line[i] = (line[i] + b) & 255
-            elif f == 3: line[i] = (line[i] + (a + b) // 2) & 255
-            elif f == 4:
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        rows.append(line)
-        prev = line
-    return w, rows, bpp
-
-
-def read(path):
-    return open(path, encoding='utf-8').read() if os.path.exists(path) else None
 
 
 def keys(*names):

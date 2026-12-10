@@ -15,14 +15,7 @@
 import json, os, shutil, subprocess, sys, tempfile
 from support import TESTS as here
 from support.editor import ENV
-
-
-def click(name):
-    return ['--click', '@' + name, '--wait', '3']
-
-
-def typed(field, text):
-    return click(field) + ['--text', text, '--wait', '3']
+from support.script import click, typed_field as typed
 
 
 def controls(lines):

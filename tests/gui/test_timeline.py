@@ -6,29 +6,15 @@
 import json, os, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.timeline import fx, key, lane
 
 
 # Layout at 1600x960: the panel is 320 px tall under the Scene, lanes 40 px
 # from y 680, frame f at x 532 + f * 4.4267 (150 frames fitted).
-def fx(frame):
-    return round(532 + frame * (1224 - 532 - 28) / 150)
-
-
-def lane(i):
-    return 700 + 40 * i
-
-
 RULER_Y = 668
 
 
 EDIT_IN_TIMELINE = '1522,311'  # the scene inspector's first "Edit in timeline"
-
-
-def key(frame, value, interp=None):
-    k = {'frame': frame, 'value': value}
-    if interp:
-        k['interp'] = interp
-    return k
 
 
 def frames(scene, track):

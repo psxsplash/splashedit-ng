@@ -7,14 +7,11 @@
 import json, os, shutil, struct, subprocess, tempfile
 from support import TESTS as here
 from support.editor import launch
+from support.script import click
 
 
 def disc_json(movies):
     return {'disc.json': json.dumps({'volume': '', 'licence': '', 'movies': movies}).encode()}
-
-
-def click(name):
-    return ['--click', '@' + name, '--wait', '3']
 
 
 # Subtitles: an .srt beside its movie says how many it shows and how many the player leaves out; one with no

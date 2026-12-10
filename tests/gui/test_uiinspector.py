@@ -12,6 +12,7 @@
 import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV
+from support.scenejson import elements
 
 
 def project():
@@ -31,10 +32,6 @@ def project():
     shutil.copy(os.path.join(d, 'textures', 'crate.png'), os.path.join(d, 'textures', 'other.png'))
     json.dump(s, open(os.path.join(d, 'ui.scene'), 'w'), indent=1)
     return d
-
-
-def elements(cv):
-    return {e['name']: e for e in cv['elements']}
 
 
 def control(out, name):

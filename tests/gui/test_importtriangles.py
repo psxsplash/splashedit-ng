@@ -5,43 +5,14 @@
 # the 2000 in-view guide turns from bad to good, the sidecar keeps the target
 # and the count it started from, and the baked mesh on disk has at most 800.
 # Then Bake lost detail, off at first, is switched on and the sidecar keeps it.
-import json, os, re, shutil, struct, subprocess, tempfile, zlib
+import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.png import read_png_rgb as png_rgb
+from support.script import W
 
 
 GOOD = (0x46, 0xc9, 0x8a)  # color::good
-
-
-def png_rgb(path):
-    """(width, height, rows of RGB bytes) of an 8-bit RGBA or RGB PNG."""
-    data = open(path, 'rb').read()
-    pos, idat, w = 8, b'', 0
-    while pos < len(data):
-        n, kind = struct.unpack('>I4s', data[pos:pos + 8])
-        body = data[pos + 8:pos + 8 + n]
-        if kind == b'IHDR':
-            w, h, depth, ctype = struct.unpack('>IIBB', body[:10])
-            bpp = 4 if ctype == 6 else 3
-        elif kind == b'IDAT':
-            idat += body
-        pos += 12 + n
-    raw, stride, rows, prev = zlib.decompress(idat), w * bpp, [], bytearray(w * bpp)
-    for y in range(h):
-        f, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
-        for i in range(stride):
-            a = line[i - bpp] if i >= bpp else 0
-            b, c = prev[i], prev[i - bpp] if i >= bpp else 0
-            if f == 1: line[i] = (line[i] + a) & 255
-            elif f == 2: line[i] = (line[i] + b) & 255
-            elif f == 3: line[i] = (line[i] + (a + b) // 2) & 255
-            elif f == 4:
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        rows.append(bytes(line[i] for i in range(stride) if i % bpp < 3))
-        prev = line
-    return w, h, rows
 
 
 def test_importtriangles(editor, keep, check):
@@ -63,7 +34,6 @@ def test_importtriangles(editor, keep, check):
                 o.write('f %d/%d/1 %d/%d/1 %d/%d/1\n' % (a, a, b, b, c, c))
                 o.write('f %d/%d/1 %d/%d/1 %d/%d/1\n' % (a, a, c, c, d, d))
     shot = os.path.join(root, 'shot.png')
-    W = lambda n: ['--wait', str(n)]
     # The drop imports in the background: the row is there once it is done.
     cmd = [editor, '--size', '1600x960', '--project', project] + W(5) + ['--drop-now', grid + '@800,400'] + W(10) + ['--wait-import'] + W(10) + \
           ['--dblclick', '@itris'] + W(3) + ['--key', 'ctrl+a', '--text', '800', '--key', 'enter'] + W(10) + \

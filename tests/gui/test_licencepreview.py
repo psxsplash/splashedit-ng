@@ -10,51 +10,11 @@
 # 'disc: licence preview <w>x<h> <status>', status ok, simulated (no BIOS set,
 # or OpenBIOS: nothing runs, the screen is re-rendered in software) or
 # failed:<why>.
-import json, os, re, shutil, stat, struct, subprocess, sys, tempfile, zlib
+import json, os, re, shutil, stat, subprocess, sys, tempfile
 from support import TESTS as here
 from support.editor import launch
-
-
-def png_rgba(path):
-    """(width, height, RGBA bytes) of an 8-bit RGBA PNG."""
-    data = open(path, 'rb').read()
-    pos, idat = 8, b''
-    while pos < len(data):
-        n, kind = struct.unpack('>I4s', data[pos:pos + 8])
-        body = data[pos + 8:pos + 8 + n]
-        if kind == b'IHDR':
-            w, h, depth, ctype = struct.unpack('>IIBB', body[:10])
-            assert depth == 8 and ctype == 6, path
-        elif kind == b'IDAT':
-            idat += body
-        pos += 12 + n
-    raw, stride, out, prev = zlib.decompress(idat), w * 4, bytearray(), bytearray(w * 4)
-    for y in range(h):
-        f, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
-        for i in range(stride):
-            a = line[i - 4] if i >= 4 else 0
-            b, c = prev[i], prev[i - 4] if i >= 4 else 0
-            if f == 1: line[i] = (line[i] + a) & 255
-            elif f == 2: line[i] = (line[i] + b) & 255
-            elif f == 3: line[i] = (line[i] + (a + b) // 2) & 255
-            elif f == 4:
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        out += line
-        prev = line
-    return w, h, bytes(out)
-
-
-def write_png_rgba(path, w, h, px):
-    chunk = lambda kind, body: struct.pack('>I', len(body)) + kind + body + struct.pack('>I', zlib.crc32(kind + body))
-    rows = b''.join(b'\0' + px[y * w * 4:(y + 1) * w * 4] for y in range(h))
-    open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)) +
-                           chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b''))
-
-
-def previews(discs):
-    return [l for l in discs if l.startswith('disc: licence preview ')]
+from support.logs import previews
+from support.png import read_png_rgba as png_rgba, write_png_rgba
 
 
 def test_licencepreview(editor, keep, check):
@@ -185,9 +145,10 @@ open(os.path.join(out, 'preview.txt'), 'w').write('%%d %%d %%s\\n' %% (W, H, mod
     else:
         check('the 24-bit frame is drawn', False, sorted(n for n in rects if n.startswith('disc.licence')))
 
-    # No BIOS set, or OpenBIOS: redux does not run; the frame is simulated
-    # instead (tests/gui/test_licencesim.py) and the section says why.
-    for name, bios in (('no BIOS', None), ('OpenBIOS', OPEN)):
+    # OpenBIOS: redux does not run; the frame is simulated instead
+    # (tests/gui/test_licencesim.py) and the section says why. The same with no
+    # BIOS set is test_licencesim.py's first run.
+    for name, bios in (('OpenBIOS', OPEN),):
         discs, rects, shot, pdir = run(PREVIEW, bios=bios)
         check(name + ': the preview reports simulated', previews(discs) == ['disc: licence preview 640x480 simulated'], previews(discs))
         check(name + ': redux is not run', not os.path.exists(os.path.join(pdir, 'argv.json')), pdir)

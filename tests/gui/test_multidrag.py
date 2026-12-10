@@ -11,6 +11,8 @@
 import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.logs import selections
+from support.script import W
 
 
 def obj(name, pos, components=()):
@@ -25,15 +27,6 @@ def layout(s):
     holder = next((o for o in s['objects'] if o['name'] == 'Holder'), {'children': []})
     kids = [(c['name'], [round(float(v), 4) for v in c['transform']['position']]) for c in holder['children']]
     return top, kids
-
-
-def selections(lines):
-    """The 'selection:' lines, in order, as (count, primary, [all])."""
-    out = []
-    for l in lines:
-        m = re.match(r'selection: (\d+)(?: primary=(.*?))? all=(.*)$', l)
-        if m: out.append((int(m.group(1)), m.group(2), [n for n in m.group(3).split(';') if n]))
-    return out
 
 
 def test_multidrag(editor, keep, check):
@@ -53,7 +46,6 @@ def test_multidrag(editor, keep, check):
         json.dump(s, open(scene, 'w', encoding='utf-8'), indent=2)
         return project
 
-    W = lambda n: ['--wait', str(n)]
     UNDO = ['--key', 'ctrl+z'] + W(3)
     SAVE_MID = ['--key', 'ctrl+s'] + W(10) + ['--copy-file', '{scene}@{snap}'] + W(2)
 

@@ -12,6 +12,7 @@
 import os, shutil, stat, subprocess, tempfile
 from support import TESTS as here
 from support.editor import launch
+from support.logs import last_prefix_or_empty as last
 
 
 EDIT_SCRIPT = '1410,419'  # Game Logic's "Edit script" button at 1600x960 (as in test_scripttabs.py)
@@ -20,11 +21,6 @@ EDIT_SCRIPT = '1410,419'  # Game Logic's "Edit script" button at 1600x960 (as in
 def beside(a, b):
     """Rect a wholly right of or below rect b, no overlap."""
     return a[0] >= b[2] or a[1] >= b[3]
-
-
-def last(lines, prefix):
-    got = [l for l in lines if l.startswith(prefix)]
-    return got[-1] if got else ''
 
 
 def test_gamedock(editor, keep, check):

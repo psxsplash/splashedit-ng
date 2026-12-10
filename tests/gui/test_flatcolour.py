@@ -8,6 +8,7 @@
 import os, re, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.script import W
 
 
 OBJ = 'plane_2x2 (8)'
@@ -15,7 +16,6 @@ OBJ = 'plane_2x2 (8)'
 
 def test_flatcolour(editor, cli, keep, check):
     unity = os.path.join(here, 'fixtures', 'unity-models')
-    W = lambda n: ['--wait', str(n)]
 
     def project():
         dest = os.path.join(tempfile.mkdtemp(), 'imported')

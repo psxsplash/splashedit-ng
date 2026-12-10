@@ -10,20 +10,14 @@
 import json, os, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.logs import read_text as read
+from support.scenejson import courtyard_scene as scene
 
 
 OUTLINER = '140,750'  # empty Scene panel: takes the keyboard from the script tab
 
 
 ASSETS_EMPTY = '1150,880'  # empty space in the Project panel's file grid at 1600x960
-
-
-def read(path):
-    try:
-        with open(path, 'rb') as f:
-            return f.read().decode('utf-8')
-    except OSError:
-        return None
 
 
 def hats(path):
@@ -35,10 +29,6 @@ def hats(path):
     except ValueError:
         return 'not JSON: ' + text[:60]
     return [[b['op'] for b in s['blocks']] for s in doc['stacks']]
-
-
-def scene(project):
-    return json.load(open(os.path.join(project, 'courtyard.scene'), encoding='utf-8'))
 
 
 def logic(project):

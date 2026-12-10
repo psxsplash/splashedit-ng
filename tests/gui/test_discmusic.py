@@ -8,14 +8,11 @@
 import json, os, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.script import click
 
 
 def disc_json(tracks):
     return {'disc.json': json.dumps({'volume': '', 'licence': '', 'tracks': tracks}).encode()}
-
-
-def click(name):
-    return ['--click', '@' + name, '--wait', '3']
 
 
 def test_discmusic(editor, keep, check):

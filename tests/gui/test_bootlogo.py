@@ -17,44 +17,15 @@
 # The engines are fakes in a temp folder (SPLASHEDIT_PSXSPLASH,
 # SPLASHEDIT_DISC_ENGINE) with different bytes, so the file that was used
 # is known. Menu items and controls are clicked by name.
-import json, os, re, shutil, struct, subprocess, tempfile
+import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import launch
+from support.discimage import iso_files
 
 
 def cd_engine(tag):
     """A stand-in CD-ROM psxsplash (as disccheck.py makes it) whose code is `tag` repeated."""
     return b'PS-X EXE' + bytes(2040) + tag * 300 + b'SCENE%d/SCENE_%d.SPK;1\0' + bytes(100)
-
-
-def iso_files(path):
-    """name -> bytes for every file on a raw Mode 2 Form 1 disc image (test_exportflip.py's reader)."""
-    raw = open(path, 'rb').read()
-    sec = [raw[i * 2352 + 24:i * 2352 + 24 + 2048] for i in range(len(raw) // 2352)]
-
-    def read(lba, size):
-        return b''.join(sec[lba:lba + (size + 2047) // 2048])[:size]
-
-    def walk(lba, size, prefix):
-        data, i, out = read(lba, size), 0, {}
-        while i < len(data):
-            n = data[i]
-            if n == 0:
-                i = (i // 2048 + 1) * 2048
-                continue
-            ext, sz = struct.unpack_from('<I', data, i + 2)[0], struct.unpack_from('<I', data, i + 10)[0]
-            name = data[i + 33:i + 33 + data[i + 32]]
-            if name not in (b'\0', b'\1'):
-                full = prefix + name.decode()
-                if data[i + 25] & 2:
-                    out.update(walk(ext, sz, full + '/'))
-                else:
-                    out[full] = read(ext, sz)
-            i += n
-        return out
-
-    root = sec[16][156:156 + 34]
-    return walk(struct.unpack_from('<I', root, 2)[0], struct.unpack_from('<I', root, 10)[0], '')
 
 
 def boots(lines):

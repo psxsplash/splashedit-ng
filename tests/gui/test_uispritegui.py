@@ -9,9 +9,10 @@
 # and the cell with two Ctrl+Z. Picking None makes it a plain image again,
 # saved without "sheet"/"cell". The canvas must show only the cell: its pixels
 # in the screenshot are those of hero's cell 6. Needs a display (xvfb-run -a).
-import json, os, re, shutil, struct, subprocess, tempfile, zlib
+import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.png import read_png_planes as readpng
 
 
 IMG = (100, 100, 32, 32)  # the image's rect on the 320x240 canvas
@@ -31,38 +32,6 @@ def project():
          'color': [0.5, 0.5, 0.5], 'texture': None, 'bitDepth': 8, 'cutout': True}]}]
     json.dump(s, open(os.path.join(d, 'hud.scene'), 'w'), indent=1)
     return d
-
-
-def readpng(path):
-    """8-bit RGB or RGBA PNG: width, height, bytes per pixel, rows."""
-    d = open(path, 'rb').read()
-    p, idat = 8, b''
-    while p < len(d):
-        n, = struct.unpack_from('>I', d, p)
-        t = d[p + 4:p + 8]
-        if t == b'IHDR':
-            w, h, depth, ctype = struct.unpack_from('>IIBB', d, p + 8)
-            assert depth == 8 and ctype in (2, 6), (depth, ctype)
-            bpp = 3 if ctype == 2 else 4
-        if t == b'IDAT':
-            idat += d[p + 8:p + 8 + n]
-        p += 12 + n
-    raw, stride, rows, prev = zlib.decompress(idat), w * bpp, [], bytearray(w * bpp)
-    for y in range(h):
-        f, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
-        for i in range(stride):
-            a = line[i - bpp] if i >= bpp else 0
-            b, c = prev[i], prev[i - bpp] if i >= bpp else 0
-            if f == 1: line[i] = (line[i] + a) & 255
-            elif f == 2: line[i] = (line[i] + b) & 255
-            elif f == 3: line[i] = (line[i] + (a + b) // 2) & 255
-            elif f == 4:
-                p_ = a + b - c
-                pa, pb, pc = abs(p_ - a), abs(p_ - b), abs(p_ - c)
-                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        rows.append(bytes(line))
-        prev = line
-    return w, h, bpp, rows
 
 
 def said(out):

@@ -14,6 +14,8 @@
 import json, os, re, shutil, struct, subprocess, tempfile, zlib
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.pixels import brightness
+from support.script import W
 
 
 # At 1600x960 with the Project panel at its default height (test_materials.py's).
@@ -28,49 +30,6 @@ def write_png(path, w, h, pixel):
     chunk = lambda kind, body: struct.pack('>I', len(body)) + kind + body + struct.pack('>I', zlib.crc32(kind + body))
     open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) +
                            chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
-
-
-def read_png(path):
-    """(width, height, rows of RGB bytes) of an 8-bit RGBA or RGB PNG."""
-    data = open(path, 'rb').read()
-    pos, idat, w, h, bpp = 8, b'', 0, 0, 3
-    while pos < len(data):
-        n, kind = struct.unpack('>I4s', data[pos:pos + 8])
-        body = data[pos + 8:pos + 8 + n]
-        if kind == b'IHDR':
-            w, h, depth, ctype = struct.unpack('>IIBB', body[:10])
-            bpp = 4 if ctype == 6 else 3
-        elif kind == b'IDAT':
-            idat += body
-        pos += 12 + n
-    raw, stride, rows, prev = zlib.decompress(idat), w * bpp, [], bytearray(w * bpp)
-    for y in range(h):
-        f, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
-        for i in range(stride):
-            a = line[i - bpp] if i >= bpp else 0
-            b, c = prev[i], prev[i - bpp] if i >= bpp else 0
-            if f == 1: line[i] = (line[i] + a) & 255
-            elif f == 2: line[i] = (line[i] + b) & 255
-            elif f == 3: line[i] = (line[i] + (a + b) // 2) & 255
-            elif f == 4:
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        rows.append(bytes(line[i] for i in range(stride) if i % bpp < 3))
-        prev = line
-    return w, h, rows
-
-
-def brightness(path, box):
-    """Mean of R+G+B over the box (x0, y0, x1, y1) of a screenshot."""
-    _, _, rows = read_png(path)
-    x0, y0, x1, y1 = box
-    s = n = 0
-    for y in range(y0, y1):
-        for x in range(x0, x1):
-            s += sum(rows[y][3 * x:3 * x + 3])
-            n += 1
-    return s / max(n, 1)
 
 
 def sky(x, y):
@@ -99,7 +58,6 @@ def test_shine(editor, keep, check):
     before = os.path.join(root, 'before.png')
     mid = os.path.join(root, 'mid.png')
     shot = keep_shot or os.path.join(root, 'after.png')
-    W = lambda n: ['--wait', str(n)]
     START = ['--wait-export', '--move', '800,400'] + W(3) + ['--key', 'f'] + W(20) + ['--scroll-to', '@obj.shine'] + W(5) + \
             ['--move', '760,940'] + W(3)
 

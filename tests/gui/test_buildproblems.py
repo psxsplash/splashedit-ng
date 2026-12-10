@@ -8,10 +8,7 @@
 import json, os, re, shutil, subprocess, sys, tempfile
 from support import TESTS as here
 from support.editor import launch
-
-
-def tagged(lines, prefix):
-    return [l for l in lines if l.startswith(prefix)]
+from support.logs import tagged
 
 
 def test_buildproblems(editor, keep, check):

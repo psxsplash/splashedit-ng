@@ -10,18 +10,13 @@ import json, os, re, shutil, subprocess, tempfile
 import splashdiff
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.scenejson import crate_mesh
 
 
 CRATE_ITEM = 'obj.uvoff/Materials 2 and 4 (crate.png)'
 
 
 STONE_ITEM = 'obj.uvoff/Material 3 (stone.png)'
-
-
-def crate_mesh(d):
-    crates = next(o for o in d['objects'] if o['name'] == 'Crates')
-    crate = next(o for o in crates['children'] if o['name'] == 'Crate')
-    return next(c for c in crate['components'] if c['type'] == 'mesh')
 
 
 def test_uvoffset(editor, cli, keep, check):

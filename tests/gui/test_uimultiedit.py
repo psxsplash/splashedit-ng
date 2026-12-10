@@ -9,6 +9,7 @@
 import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.rects import centre_xy as centre
 
 
 def project():
@@ -35,11 +36,6 @@ def shown(out, field):
     for l in out.splitlines():
         if l.startswith('uicanvas: multi ' + field + ' '): v = l[len('uicanvas: multi ' + field + ' '):]
     return v
-
-
-def centre(r, button=None):
-    s = '%d,%d' % ((r[0] + r[2]) // 2, (r[1] + r[3]) // 2)
-    return s if button is None else s + ',%d' % button
 
 
 def test_uimultiedit(editor, keep, check):

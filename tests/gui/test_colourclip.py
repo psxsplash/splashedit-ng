@@ -7,6 +7,8 @@
 import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.projects import light_project
+from support.rects import centre_xy as centre
 
 
 def ui_project():
@@ -24,17 +26,6 @@ def ui_project():
             e['texture'] = 'textures/' + os.path.basename(e['texture'])
     json.dump(s, open(os.path.join(d, 'ui.scene'), 'w'), indent=1)
     return d, os.path.join(d, 'ui.scene')
-
-
-def light_project():
-    d = os.path.join(tempfile.mkdtemp(), 'light')
-    shutil.copytree(os.path.join(here, 'light'), d)
-    return d, os.path.join(d, 'light.scene')
-
-
-def centre(r, button=None):
-    s = '%d,%d' % ((r[0] + r[2]) // 2, (r[1] + r[3]) // 2)
-    return s if button is None else s + ',%d' % button
 
 
 def q(c):

@@ -38,7 +38,12 @@ test that can keep a screenshot writes it (the old scripts' optional last argume
 the scripts repeated: `ENV` (no real emulator or engine), `launch(cmd)` and
 `run_editor(editor, project, *flags)`, which run the editor with a timeout and return the result
 with `.out` (stdout and stderr together). Scratch folders made with `tempfile.mkdtemp()` land under
-the test's `tmp_path`. `gui/test_discmovielist.py` needs a display 1300 tall (its own CI step).
+the test's `tmp_path`. The other helpers the GUI checks used to copy are one module per concern in
+`support/`: `script` (the `--click`/`--dblclick`/`--text` flag lists), `pixels`, `rects`, `logs`
+(picking lines out of the output), `scenejson`, `projects` (temp projects), `timeline`, `blocks`
+and `discimage`; `support.png` also has the PNG readers and writers. A test that needs one
+imports it, under its old name where the file uses that (`read_png_rgb as png_rgb`).
+`gui/test_discmovielist.py` needs a display 1300 tall (its own CI step).
 
 ## Format check against Unity SplashEdit 2.4.0
 

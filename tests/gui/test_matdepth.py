@@ -7,12 +7,7 @@
 import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
-
-
-def crate_mesh(d):
-    crates = next(o for o in d['objects'] if o['name'] == 'Crates')
-    crate = next(o for o in crates['children'] if o['name'] == 'Crate')
-    return next(c for c in crate['components'] if c['type'] == 'mesh')
+from support.scenejson import crate_mesh
 
 
 mid = None  # the Crate's materials as saved by SAVE_MID

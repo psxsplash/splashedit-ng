@@ -14,10 +14,8 @@
 import json, math, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
-
-
-def of(lines, prefix):
-    return [l for l in lines if l.startswith(prefix)]
+from support.logs import tagged as of
+from support.script import W
 
 
 INDOOR = 'player bake: preset indoor method watershed area 8/20 simplify 1.3 edge 12 detail 6/0.025 plane 0.15'
@@ -28,7 +26,6 @@ TERRAIN = 'player bake: preset terrain method monotone area 4/6 simplify 0.4 edg
 
 def test_navadv(editor, check):
     example = os.path.join(here, '..', 'examples', 'courtyard')
-    W = lambda n: ['--wait', str(n)]
     OPEN = ['--click', '@obj.pbakedetails'] + W(3) + ['--wheel', '1420,500,-10'] + W(3)
 
     def fixture():
