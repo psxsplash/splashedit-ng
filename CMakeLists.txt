@@ -61,14 +61,22 @@ FetchContent_Declare(meshoptimizer
     GIT_REPOSITORY https://github.com/zeux/meshoptimizer.git
     GIT_TAG 9e1f07b159d3cb777f1c67ed31fc11fd117986f4)  # v1.3
 set(MESHOPT_INSTALL OFF CACHE BOOL "" FORCE)
-# LZ4 (BSD) compresses the entries of an archive disc (core/disc.cpp). Fetch
+# LZ4 (BSD) compresses the entries of an archive disc (core/disc/archive.cpp). Fetch
 # only; core/CMakeLists.txt builds lib/lz4.c and lib/lz4hc.c.
 FetchContent_Declare(lz4
     GIT_REPOSITORY https://github.com/lz4/lz4.git
     GIT_TAG v1.10.0
     GIT_SHALLOW TRUE
     SOURCE_SUBDIR none)
-FetchContent_MakeAvailable(stb nlohmann_json recastnavigation psxlua psxavenc dr_libs cgltf ufbx meshoptimizer lz4)
+# GoogleTest runs editor_tests, one CTest entry per case.
+FetchContent_Declare(googletest
+    GIT_REPOSITORY https://github.com/google/googletest.git
+    GIT_TAG v1.18.0
+    GIT_SHALLOW TRUE)
+set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(stb nlohmann_json recastnavigation psxlua psxavenc dr_libs cgltf ufbx meshoptimizer lz4 googletest)
 
 option(SPLASHEDIT_BUILD_EDITOR "Build the editor (needs SDL3, FreeType, OpenGL)" ON)
 
@@ -119,13 +127,23 @@ endif()
 # The editor's document model (history, picking): no SDL or GL, so it builds
 # and tests headless, also with SPLASHEDIT_BUILD_EDITOR off.
 add_library(splasheditdoc STATIC
-    src/editor/asset_browser.cpp
+    src/editor/asset_browser/apply.cpp
+    src/editor/asset_browser/common.cpp
+    src/editor/asset_browser/index.cpp
+    src/editor/asset_browser/plan.cpp
+    src/editor/asset_browser/references.cpp
     src/editor/asset_fields.cpp
-    src/editor/blocks_edit.cpp
+    src/editor/blocks/edit_layout.cpp
+    src/editor/blocks/edit_model.cpp
+    src/editor/blocks/edit_ops.cpp
+    src/editor/blocks/edit_variables.cpp
     src/editor/catalog.cpp
     src/editor/memcard.cpp
     src/editor/strings_edit.cpp
-    src/editor/document.cpp
+    src/editor/document/core.cpp
+    src/editor/document/edit.cpp
+    src/editor/document/prefab.cpp
+    src/editor/document/tree.cpp
     src/editor/pick.cpp
     src/editor/gizmo.cpp
     src/editor/live_export.cpp
@@ -133,15 +151,30 @@ add_library(splasheditdoc STATIC
     src/editor/pivot.cpp
     src/editor/mesh_bounds.cpp
     src/editor/player_view.cpp
-    src/editor/lua_editor.cpp
-    src/editor/play.cpp
+    src/editor/lua_editor/api.cpp
+    src/editor/lua_editor/buffer.cpp
+    src/editor/lua_editor/common.cpp
+    src/editor/lua_editor/completion.cpp
+    src/editor/lua_editor/find.cpp
+    src/editor/lua_editor/script.cpp
+    src/editor/lua_editor/syntax.cpp
+    src/editor/play/build.cpp
+    src/editor/play/engine.cpp
+    src/editor/play/tools.cpp
     src/editor/panel_window.cpp
     src/editor/host_input.cpp
     src/editor/luadebug.cpp
     src/editor/linkplay.cpp
-    src/editor/relay.cpp
+    src/editor/relay/hub.cpp
+    src/editor/relay/server.cpp
+    src/editor/relay/wire.cpp
     src/editor/model_import.cpp
-    src/editor/project.cpp
+    src/editor/project/assets.cpp
+    src/editor/project/models.cpp
+    src/editor/project/reimport.cpp
+    src/editor/project/scenes.cpp
+    src/editor/project/settings.cpp
+    src/editor/project/watcher.cpp
     src/editor/jumplist.cpp
     src/editor/file_swaps.cpp
     src/editor/skin_clips.cpp
@@ -149,7 +182,10 @@ add_library(splasheditdoc STATIC
     src/editor/sprites.cpp
     src/editor/terrain_edit.cpp
     src/editor/tilemap.cpp
-    src/editor/timeline.cpp
+    src/editor/timeline/common.cpp
+    src/editor/timeline/edit.cpp
+    src/editor/timeline/rename.cpp
+    src/editor/timeline/sample.cpp
     src/editor/hardware.cpp
     src/editor/log_view.cpp
     src/editor/psxmon.cpp
@@ -158,7 +194,12 @@ add_library(splasheditdoc STATIC
     src/editor/frame_rate.cpp
     src/editor/palette_edit.cpp
     src/editor/unirom.cpp
-    src/editor/ui_canvas.cpp
+    src/editor/ui_canvas/common.cpp
+    src/editor/ui_canvas/edit.cpp
+    src/editor/ui_canvas/fonts.cpp
+    src/editor/ui_canvas/layout.cpp
+    src/editor/ui_canvas/problems.cpp
+    src/editor/ui_canvas/render.cpp
     src/editor/vertex_ao.cpp
     src/editor/vertex_paint.cpp)
 target_include_directories(splasheditdoc PUBLIC src)
@@ -187,15 +228,76 @@ else()
 endif()
 
 enable_testing()
-add_executable(editor_tests src/editor/tests/editor_tests.cpp)
-target_link_libraries(editor_tests PRIVATE splasheditdoc)
-target_compile_definitions(editor_tests PRIVATE SPLASHEDIT_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_executable(editor_tests
+    src/editor/tests/asset_browser_tests.cpp
+    src/editor/tests/audio_tests.cpp
+    src/editor/tests/bake_tests.cpp
+    src/editor/tests/blocks_2_tests.cpp
+    src/editor/tests/blocks_tests.cpp
+    src/editor/tests/decal_tests.cpp
+    src/editor/tests/disc_2_tests.cpp
+    src/editor/tests/disc_tests.cpp
+    src/editor/tests/document_2_tests.cpp
+    src/editor/tests/document_tests.cpp
+    src/editor/tests/export_2_tests.cpp
+    src/editor/tests/export_tests.cpp
+    src/editor/tests/fixed_camera_tests.cpp
+    src/editor/tests/font_tests.cpp
+    src/editor/tests/game_view_tests.cpp
+    src/editor/tests/gizmo_tests.cpp
+    src/editor/tests/gpu_2_tests.cpp
+    src/editor/tests/gpu_tests.cpp
+    src/editor/tests/hardware_tests.cpp
+    src/editor/tests/log_view_tests.cpp
+    src/editor/tests/lua_debug_tests.cpp
+    src/editor/tests/lua_editor_tests.cpp
+    src/editor/tests/materials_tests.cpp
+    src/editor/tests/meter_fixes_tests.cpp
+    src/editor/tests/model_import_2_tests.cpp
+    src/editor/tests/model_import_tests.cpp
+    src/editor/tests/model_place_tests.cpp
+    src/editor/tests/nav_tests.cpp
+    src/editor/tests/panels_tests.cpp
+    src/editor/tests/particles_tests.cpp
+    src/editor/tests/path_tests.cpp
+    src/editor/tests/pivot_tests.cpp
+    src/editor/tests/play_tests.cpp
+    src/editor/tests/player_2_tests.cpp
+    src/editor/tests/player_tests.cpp
+    src/editor/tests/prefab_tests.cpp
+    src/editor/tests/project_tests.cpp
+    src/editor/tests/relay_2_tests.cpp
+    src/editor/tests/relay_tests.cpp
+    src/editor/tests/rooms_tests.cpp
+    src/editor/tests/scripts_tests.cpp
+    src/editor/tests/selection_tests.cpp
+    src/editor/tests/skin_clips_tests.cpp
+    src/editor/tests/sprites_2_tests.cpp
+    src/editor/tests/sprites_tests.cpp
+    src/editor/tests/strings_tests.cpp
+    src/editor/tests/terrain_tests.cpp
+    src/editor/tests/test_helpers.cpp
+    src/editor/tests/texture_tests.cpp
+    src/editor/tests/tilemap_tests.cpp
+    src/editor/tests/timeline_2_tests.cpp
+    src/editor/tests/timeline_3_tests.cpp
+    src/editor/tests/timeline_tests.cpp
+    src/editor/tests/ui_canvas_2_tests.cpp
+    src/editor/tests/ui_canvas_tests.cpp
+    src/editor/tests/unity_import_tests.cpp
+    src/editor/tests/vertex_paint_tests.cpp
+    src/editor/tests/widgets_tests.cpp
+    src/editor/tests/world_tests.cpp)
+target_link_libraries(editor_tests PRIVATE splasheditdoc GTest::gtest_main)
+target_compile_definitions(editor_tests PRIVATE SPLASHEDIT_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+    EDITOR_TESTS_OUT_DIR="$<TARGET_FILE_DIR:editor_tests>/editor_tests_out")
 if(MSVC)
     target_compile_options(editor_tests PRIVATE /W4 /utf-8)
 else()
     target_compile_options(editor_tests PRIVATE -Wall -Wextra)
 endif()
-add_test(NAME editor_tests COMMAND editor_tests)
+include(GoogleTest)
+gtest_discover_tests(editor_tests TEST_PREFIX "editor_tests." DISCOVERY_TIMEOUT 60)
 if(WIN32)
     # The icon test (testPlayerExeIcon) works on a copy of the launcher.
     add_dependencies(editor_tests splashedit-player-launcher)
@@ -258,26 +360,84 @@ add_test(NAME emulator_tests COMMAND emulator_tests)
 
 add_executable(splashedit
     src/main.cpp
+    src/app/window.cpp
+    src/app/script.cpp
     src/emulator.cpp
     src/game_view.cpp
     src/gl.cpp
     src/ui/brand.cpp
     src/ui/theme.cpp
     src/ui/splash.cpp
-    src/ui/widgets.cpp
+    src/ui/widgets/basic.cpp
+    src/ui/widgets/edit.cpp
+    src/ui/widgets/number.cpp
+    src/ui/widgets/menus.cpp
+    src/ui/widgets/picker.cpp
+    src/ui/widgets/misc.cpp
     src/ui/file_dialog.cpp
     src/ui/texture_image.cpp
-    src/viewport/ps1view.cpp
+    src/viewport/ps1view/mat4.cpp
+    src/viewport/ps1view/shaders.cpp
+    src/viewport/ps1view/textures.cpp
+    src/viewport/ps1view/rebuild.cpp
+    src/viewport/ps1view/render.cpp
+    src/viewport/ps1view/bake.cpp
+    src/viewport/ps1view/camera.cpp
     src/mockup/main_screen.cpp
-    src/editor/lua_editor_view.cpp
-    src/editor/blocks_view.cpp
-    src/editor/timeline_view.cpp
+    src/mockup/assets/placement.cpp
+    src/mockup/chrome/title_bar.cpp
+    src/mockup/gizmos/gizmo_move.cpp
+    src/mockup/gizmos/gizmo_rotate_scale.cpp
+    src/mockup/inspector/inspector.cpp
+    src/mockup/inspector/multi_inspector.cpp
+    src/mockup/inspector/scene_inspector.cpp
+    src/mockup/menus/menu_bar.cpp
+    src/mockup/modals/file_actions.cpp
+    src/mockup/modals/file_pickers.cpp
+    src/mockup/modals/new_project.cpp
+    src/mockup/modals/unity_import.cpp
+    src/mockup/objects/object_commands.cpp
+    src/mockup/panels/output_panels.cpp
+    src/mockup/panels/status_bar.cpp
+    src/mockup/panels/strings_window.cpp
+    src/mockup/play/play_control.cpp
+    src/mockup/play/play_update.cpp
+    src/mockup/project_settings/helpers.cpp
+    src/mockup/project_settings/project_settings.cpp
+    src/mockup/scene/scene_look.cpp
+    src/mockup/scene/scene_tree.cpp
+    src/mockup/viewport/game_panel.cpp
+    src/mockup/viewport/overlays.cpp
+    src/mockup/viewport/preview_paint.cpp
+    src/mockup/viewport/view_input.cpp
+    src/mockup/viewport/viewport_panel.cpp
+    src/editor/lua_editor_view/draw.cpp
+    src/editor/lua_editor_view/helpers.cpp
+    src/editor/lua_editor_view/tabs.cpp
+    src/editor/blocks/view_column.cpp
+    src/editor/blocks/view_common.cpp
+    src/editor/blocks/view_draw.cpp
+    src/editor/timeline/view.cpp
+    src/editor/timeline/view_common.cpp
+    src/editor/timeline/view_header.cpp
+    src/editor/timeline/view_lanes.cpp
+    src/editor/timeline/view_rows.cpp
     src/editor/about_view.cpp
     src/editor/frame_view.cpp
     src/editor/debugger_view.cpp
-    src/editor/asset_browser_view.cpp
-    src/editor/ui_canvas_view.cpp
-    src/editor/texture_preview_view.cpp
+    src/editor/asset_browser/view.cpp
+    src/editor/asset_browser/view_browse.cpp
+    src/editor/asset_browser/view_common.cpp
+    src/editor/asset_browser/view_dialogs.cpp
+    src/editor/ui_canvas/view.cpp
+    src/editor/ui_canvas/view_actions.cpp
+    src/editor/ui_canvas/view_canvas.cpp
+    src/editor/ui_canvas/view_common.cpp
+    src/editor/ui_canvas/view_element.cpp
+    src/editor/ui_canvas/view_fonts.cpp
+    src/editor/ui_canvas/view_multi.cpp
+    src/editor/texture_preview/palette.cpp
+    src/editor/texture_preview/preview.cpp
     src/editor/tilemap_view.cpp)
 target_include_directories(splashedit PRIVATE src)
 target_include_directories(splashedit SYSTEM PRIVATE ${stb_SOURCE_DIR})

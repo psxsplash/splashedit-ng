@@ -73,40 +73,87 @@ else()
     target_compile_options(stbvorbis PRIVATE -w)
 endif()
 
-# LZ4's block compressor, for archive discs (disc.cpp): the library alone.
+# LZ4's block compressor, for archive discs (disc/archive.cpp): the library alone.
 add_library(lz4 STATIC ${lz4_SOURCE_DIR}/lib/lz4.c ${lz4_SOURCE_DIR}/lib/lz4hc.c)
 target_include_directories(lz4 PUBLIC ${lz4_SOURCE_DIR}/lib)
 
 add_library(splashcore STATIC
     audio.cpp
     blend.cpp
-    blocks.cpp
-    disc.cpp
-    player.cpp
+    blocks/catalogue.cpp
+    blocks/json.cpp
+    blocks/lua.cpp
+    disc/archive.cpp
+    disc/export.cpp
+    disc/image.cpp
+    disc/iso.cpp
+    disc/licence.cpp
+    disc/movie.cpp
+    disc/sector.cpp
+    disc/settings.cpp
+    player/player.cpp
+    player/exe.cpp
     webexport.cpp
     font.cpp
     licencesim.cpp
     licencetmd.cpp
-    scene.cpp
-    path.cpp
+    scene/common.cpp
+    scene/components.cpp
+    scene/object.cpp
+    scene/settings.cpp
+    scene/ui.cpp
+    scene/cutscene.cpp
+    scene/scene.cpp
+    scene/prefab.cpp
+    scene/mesh.cpp
+    scene/vram.cpp
+    path/curve.cpp
+    path/bake.cpp
     particles.cpp
     strings.cpp
     terrain.cpp
     skin.cpp
-    texture.cpp
+    texture/quantize.cpp
+    texture/convert.cpp
+    texture/palette.cpp
     vrampacker.cpp
     background.cpp
     bvh.cpp
     navregion.cpp
     rooms.cpp
-    splashpack.cpp
+    splashpack/agent.cpp
+    splashpack/baked.cpp
+    splashpack/budget.cpp
+    splashpack/checks.cpp
+    splashpack/export.cpp
+    splashpack/lighting.cpp
+    splashpack/mesh.cpp
+    splashpack/sequences.cpp
+    splashpack/streaming.cpp
+    splashpack/ui.cpp
+    splashpack/util.cpp
     worldstream.cpp
     luacompile.cpp
     luascan.cpp
-    import.cpp
+    import/common.cpp
+    import/geometry.cpp
+    import/rig.cpp
+    import/finish.cpp
+    import/gltf.cpp
+    import/ufbx.cpp
+    import/model.cpp
+    import/settings.cpp
+    import/detail.cpp
     simplify.cpp
     decal.cpp
-    unity_import.cpp
+    unity_import/yaml.cpp
+    unity_import/project.cpp
+    unity_import/builtin_meshes.cpp
+    unity_import/scene_build.cpp
+    unity_import/assets.cpp
+    unity_import/ui.cpp
+    unity_import/convert.cpp
+    unity_import/project_import.cpp
     gpudump.cpp
     gpu_raster.cpp
     ${ufbx_SOURCE_DIR}/ufbx.c

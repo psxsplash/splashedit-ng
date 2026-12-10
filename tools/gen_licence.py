@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Regenerates core/licence_psxsplash.inc, the "psxsplash" disc licence
-(LBA 0-11 in mkpsxiso's 2336-byte sector format) that core/disc.cpp embeds.
+(LBA 0-11 in mkpsxiso's 2336-byte sector format) that core/disc/licence.cpp embeds.
 
 The source is Data/SPLASHLICENSE.DAT from the Unity splashedit package
 (MIT, psxsplash), the file Unity builds licensed every disc with.

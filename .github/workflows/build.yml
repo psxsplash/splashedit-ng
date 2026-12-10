@@ -118,7 +118,7 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=ON -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON
       - name: Build
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --config Release --parallel 4
       # The sample games pinned in templates/samples.lock, so the checks
       # below (and New Project's) see them as the package ships them.
       - name: Fetch samples
@@ -172,7 +172,7 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           cmake -S . -B build-debug -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=ON -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON
-          cmake --build build-debug --config Debug --parallel --target splashedit editor_tests
+          cmake --build build-debug --config Debug --parallel 4 --target splashedit editor_tests
       - name: Editor tests (MSVC Debug)
         if: runner.os == 'Windows'
         run: ctest --test-dir build-debug -C Debug -R editor_tests --output-on-failure

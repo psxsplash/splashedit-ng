@@ -1,0 +1,235 @@
+#include "scene/internal.hh"
+
+namespace splash::sceneimpl {
+
+json writeMaterial(const Material& mat) {
+    json mj;
+    mj["texture"] = mat.texture.empty() ? json(nullptr) : json(mat.texture);
+    mj["color"] = json::array({mat.color[0], mat.color[1], mat.color[2], mat.color[3]});
+    if (mat.bitDepth) mj["bitDepth"] = int(*mat.bitDepth);
+    if (!mat.paletteGroup.empty()) mj["paletteGroup"] = mat.paletteGroup;
+    if (!mat.shine.texture.empty())
+        mj["shine"] = {{"texture", mat.shine.texture},
+                       {"strength", mat.shine.strength},
+                       {"blend", mat.shine.blend == ShineBlend::Half ? "half" : "add"}};
+    putExtras(mj, mat.extra);
+    return mj;
+}
+
+json writeMesh(const MeshComponent& m) {
+    json mats = json::array();
+    for (const Material& mat : m.materials) mats.push_back(writeMaterial(mat));
+    json j = {{"type", "mesh"},
+              {"mesh", m.mesh},
+              {"materials", mats},
+              {"bitDepth", int(m.bitDepth)},
+              {"vertexColors", enumTo(m.vertexColors, kColorModes)},
+              {"flatColor", json::array({m.flatColor[0], m.flatColor[1], m.flatColor[2]})},
+              {"smoothNormals", m.smoothNormals},
+              {"uvOffsetMaterial", m.uvOffsetMaterial},
+              {"dynamicLighting", enumTo(m.dynamicLighting, kDynamicLighting)}};
+    // Written only when not the default, so scenes without shadows keep their bytes.
+    const MeshComponent def;
+    if (m.shadow != def.shadow) j["shadow"] = enumTo(m.shadow, kShadowModes);
+    if (m.shadowSize != def.shadowSize) j["shadowSize"] = m.shadowSize;
+    if (m.shadowDarkness != def.shadowDarkness) j["shadowDarkness"] = m.shadowDarkness;
+    // The painted layer, rrggbb hex per vertex (encodeVertexPaint); only once painted.
+    if (!m.paint.empty()) j["paintColors"] = encodeVertexPaint(m.paint);
+    if (m.keep3dInFixedCameras) j["keep3dInFixedCameras"] = true;
+    putExtras(j, m.extra);
+    return j;
+}
+
+json writeSkin(const SkinComponent& sk) {
+    json j = {{"type", "skin"}, {"clips", sk.clips}, {"fps", sk.fps}};
+    // Only when set, so scenes from before it keep their bytes.
+    if (!sk.clipSources.empty()) j["clipSources"] = sk.clipSources;
+    putExtras(j, sk.extra);
+    return j;
+}
+
+json writeCollider(const ColliderComponent& c) {
+    json j = {{"type", "collider"}, {"kind", enumTo(c.kind, kColliderKinds)}, {"platform", c.platform}};
+    putExtras(j, c.extra);
+    return j;
+}
+
+json writeScript(const ScriptComponent& sc) {
+    json j = {{"type", "script"}, {"lua", sc.lua}};
+    putExtras(j, sc.extra);
+    return j;
+}
+
+json writeLight(const LightComponent& l) {
+    json j = {{"type", "light"},
+              {"kind", enumTo(l.kind, kLightKinds)},
+              {"color", json::array({l.color[0], l.color[1], l.color[2]})},
+              {"intensity", l.intensity},
+              {"range", l.range},
+              {"spotAngle", l.spotAngle},
+              {"innerSpotAngle", l.innerSpotAngle},
+              {"enabled", l.enabled},
+              {"runtime", l.runtime}};
+    putExtras(j, l.extra);
+    return j;
+}
+
+json writePlayer(const PlayerComponent& pc) {
+    json j = {{"type", "player"},
+              {"playerHeight", pc.playerHeight},
+              {"playerRadius", pc.playerRadius},
+              {"moveSpeed", pc.moveSpeed},
+              {"sprintSpeed", pc.sprintSpeed}};
+    writeNav(j, pc.nav);
+    j["jumpHeight"] = pc.jumpHeight;
+    j["gravity"] = pc.gravity;
+    putExtras(j, pc.extra);
+    return j;
+}
+
+json writeNavigation(const NavigationComponent& nc) {
+    json j = {{"type", "navigation"}, {"agentHeight", nc.agentHeight}, {"agentRadius", nc.agentRadius}};
+    writeNav(j, nc.nav);
+    j["spawnAnchor"] = nc.spawnAnchor.empty() ? json(nullptr) : json(nc.spawnAnchor);
+    putExtras(j, nc.extra);
+    return j;
+}
+
+json writeTrigger(const TriggerComponent& t) {
+    json j = {{"type", "trigger"}, {"size", vec3(t.size)}, {"lua", t.lua.empty() ? json(nullptr) : json(t.lua)}};
+    putReverb(j, t.reverb);
+    putExtras(j, t.extra);
+    return j;
+}
+
+json writeRoom(const RoomComponent& r) {
+    json j = {{"type", "room"}, {"size", vec3(r.size)}, {"offset", vec3(r.offset)}};
+    putReverb(j, r.reverb);
+    putExtras(j, r.extra);
+    return j;
+}
+
+json writeWalkoff(const WalkoffComponent& w) {
+    json j = {{"type", "walkoff"}, {"size", vec3(w.size)}};
+    putExtras(j, w.extra);
+    return j;
+}
+
+json writeFixedCamera(const FixedCameraComponent& fc) {
+    json j = {{"type", "fixedCamera"},
+              {"h", fc.h},
+              {"layers", fc.layers},
+              {"bitDepth", int(fc.bitDepth)},
+              {"showAtStart", fc.showAtStart},
+              {"bake", fc.bake.empty() ? json(nullptr) : json(fc.bake)}};
+    putExtras(j, fc.extra);
+    return j;
+}
+
+json writePortal(const PortalComponent& p) {
+    json j = {{"type", "portal"}, {"roomA", p.roomA}, {"roomB", p.roomB}, {"width", p.width}, {"height", p.height}};
+    putExtras(j, p.extra);
+    return j;
+}
+
+json writeInteractable(const InteractableComponent& it) {
+    json j = {{"type", "interactable"},       {"radius", it.radius},
+              {"button", it.button},           {"repeatable", it.repeatable},
+              {"cooldownFrames", it.cooldownFrames}, {"showPrompt", it.showPrompt},
+              {"promptCanvas", it.promptCanvas}, {"lineOfSight", it.lineOfSight},
+              {"facingAngle", it.facingAngle}};
+    putExtras(j, it.extra);
+    return j;
+}
+
+json writeAgent(const AgentComponent& ag) {
+    json wps = json::array();
+    for (const Vec3& p : ag.waypoints) wps.push_back(vec3(p));
+    json clips = json::object();
+    for (int i = 0; i < kAgentStates; i++)
+        if (ag.stateClips[size_t(i)] >= 0) clips[kAgentStateNames[i]] = ag.stateClips[size_t(i)];
+    json j = {{"type", "agent"},
+              {"startEnabled", ag.startEnabled},
+              {"moveSpeed", ag.moveSpeed},
+              {"stopDistance", ag.stopDistance},
+              {"vision", ag.vision},
+              {"visionRange", ag.visionRange},
+              {"fov", ag.fov},
+              {"visionRegionDepth", ag.visionRegionDepth},
+              {"hearingRange", ag.hearingRange},
+              {"alertTimeout", ag.alertTimeout},
+              {"waypoints", wps},
+              {"stateClips", clips}};
+    putExtras(j, ag.extra);
+    return j;
+}
+
+json writePath(const PathComponent& p) {
+    json pts = json::array();
+    for (const Vec3& v : p.points) pts.push_back(vec3(v));
+    json j = {{"type", "path"},   {"points", pts},     {"closed", p.closed},
+              {"speed", p.speed}, {"mode", enumTo(p.mode, kPathModes)}, {"autostart", p.autostart}};
+    putExtras(j, p.extra);
+    return j;
+}
+
+json writeFollowPath(const FollowPathComponent& f) {
+    json j = {{"type", "followPath"}, {"path", f.path}, {"speed", f.speed}, {"startOffset", f.startOffset},
+              {"faceAlong", f.faceAlong}};
+    putExtras(j, f.extra);
+    return j;
+}
+
+json writeParticles(const ParticleEmitterComponent& p) {
+    json j = {{"type", "particles"},
+              {"sheet", p.sheet},
+              {"anim", p.anim},
+              {"cell", p.cell},
+              {"rate", p.rate},
+              {"burst", p.burst},
+              {"lifetime", p.lifetime},
+              {"velocity", vec3(p.velocity)},
+              {"spread", vec3(p.spread)},
+              {"gravity", p.gravity},
+              {"startColor", json::array({p.startColor[0], p.startColor[1], p.startColor[2]})},
+              {"endColor", json::array({p.endColor[0], p.endColor[1], p.endColor[2]})},
+              {"size", p.size},
+              {"maxParticles", p.maxParticles},
+              {"loop", p.loop},
+              {"autoplay", p.autoplay},
+              {"duration", p.duration}};
+    putExtras(j, p.extra);
+    return j;
+}
+
+json writeTerrain(const TerrainComponent& t) {
+    json j = {{"type", "terrain"}, {"data", t.data}, {"sizeX", t.sizeX}, {"sizeZ", t.sizeZ}, {"tileCells", t.tileCells}};
+    putExtras(j, t.extra);
+    return j;
+}
+
+json writeDecal(const DecalComponent& d) {
+    json j = {{"type", "decal"},
+              {"texture", d.texture.empty() ? json(nullptr) : json(d.texture)},
+              {"width", d.width},
+              {"height", d.height},
+              {"depth", d.depth},
+              {"color", {d.color[0], d.color[1], d.color[2]}}};
+    putExtras(j, d.extra);
+    return j;
+}
+
+json writeAudio(const AudioComponent& a) {
+    json j = {{"type", "audio"},
+              {"clip", a.clip.empty() ? json(nullptr) : json(a.clip)},
+              {"clipName", a.clipName},
+              {"sampleRate", a.sampleRate},
+              {"loop", a.loop},
+              {"defaultVolume", a.defaultVolume},
+              {"trimLeadingSilence", a.trimLeadingSilence}};
+    if (!a.reverbSend) j["reverbSend"] = false;
+    putExtras(j, a.extra);
+    return j;
+}
+
+}  // namespace splash::sceneimpl
