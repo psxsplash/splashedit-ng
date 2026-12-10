@@ -2,3 +2,5 @@ build/
 shots/
 __pycache__/
 templates/lamplighter/
+.pytest_cache/
+.venv-tests/

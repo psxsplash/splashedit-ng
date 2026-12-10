@@ -49,7 +49,7 @@ using namespace app::detail;
 
 // --dump-texture-preview <image> <4|8|16> <out.png> [--cutout]: writes the
 // inspector's PS1 preview of an image and prints its numbers, no window
-// (tests/quantpreviewcheck.py compares it with what psxsplash uploads).
+// (Texture.testTexturePreview in editor_tests compares it with the export).
 static int dumpTexturePreview(int argc, char** argv) {
     if (argc < 5) {
         std::fprintf(stderr, "usage: splashedit --dump-texture-preview <image> <4|8|16> <out.png> [--cutout]\n");

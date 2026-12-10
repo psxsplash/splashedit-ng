@@ -11,7 +11,7 @@
 # the root moved 30 cm along X, which FBX does not ignore, so its control
 # points sit 30 cm short of where they end up. Both give the same vertices.
 # rig_host, rig_nod and rig_alien (.gltf and .fbx) are variations for adding
-# clips from other files (see EXTRA and multiclipcheck.py); skin_saved.scene
+# clips from other files (see EXTRA and cli/test_multiclip.py); skin_saved.scene
 # is tests/skin/skin.scene as the editor saved it before skins had clipSources.
 # Regenerate with: python3 make_rig.py
 import base64, json, math, os, struct
@@ -81,7 +81,7 @@ def axis_angle(ax, deg):
 
 def gltf(anims=('Wave', 'Nod/Big'), mesh=True, tail=False, names=('Upper', 'Lower')):
     """The rig as glTF. Other files for importing clips onto it (see
-    multiclipcheck.py): `anims` picks the animations, without `mesh` it is the
+    cli/test_multiclip.py): `anims` picks the animations, without `mesh` it is the
     armature alone (no mesh, no skin, as Mixamo's "Without Skin"), `tail` adds
     joint "Tail" under Lower that Nod/Big turns 30 degrees about Z, and
     `names` renames Upper and Lower."""
@@ -306,7 +306,7 @@ Connections:  {
 ''' % (objects, ''.join('\tC: %s\n' % l for l in links))
 
 
-# The files multiclipcheck.py imports clips from: the host with Wave alone,
+# The files cli/test_multiclip.py imports clips from: the host with Wave alone,
 # Nod/Big alone on the armature (no mesh) with an extra joint the host lacks,
 # and an armature whose joints are named otherwise.
 EXTRA = {
