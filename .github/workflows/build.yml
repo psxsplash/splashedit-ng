@@ -130,8 +130,11 @@ jobs:
           cli=build/cli/splashpack-cli
           [ -f build/cli/Release/splashpack-cli.exe ] && cli=build/cli/Release/splashpack-cli.exe
           py=python3; command -v python3 >/dev/null || py=python
-          "$py" -m pip install pytest
-          "$py" -m pytest tests/cli --cli "$cli" -v
+          # A venv: macOS's Homebrew python refuses a system-wide pip install (PEP 668).
+          "$py" -m venv --system-site-packages .venv-tests
+          vpy=.venv-tests/bin/python; [ -x "$vpy" ] || vpy=.venv-tests/Scripts/python.exe
+          "$vpy" -m pip install pytest
+          "$vpy" -m pytest tests/cli --cli "$cli" -v
       - name: Editor tests
         run: ctest --test-dir build -C Release --output-on-failure
       # The Release build above never compiles a TU with MSVC's Debug
