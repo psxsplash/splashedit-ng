@@ -258,6 +258,8 @@ add_test(NAME emulator_tests COMMAND emulator_tests)
 
 add_executable(splashedit
     src/main.cpp
+    src/app/window.cpp
+    src/app/script.cpp
     src/emulator.cpp
     src/game_view.cpp
     src/gl.cpp
