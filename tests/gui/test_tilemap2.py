@@ -4,16 +4,15 @@
 # Fill as a bucket (right button: flood erase), Shift and Alt working in every
 # tool, and one Ctrl+Z a flood. Each lands in the saved scene and prints one
 # "tiles:" line. Controls and cells are clicked by name (--click @tiles.tool.fill).
-import json, os, re, shutil, struct, subprocess, tempfile, zlib
+import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.logs import last_match as last
+from support.png import read_png_planes as readpng
+from support.script import click
 
 
 mid = None
-
-
-def click(name):
-    return ['--click', '@' + name, '--wait', '3']
 
 
 def rclick(name):
@@ -28,38 +27,6 @@ def stroke(a, b, mods=(), button=0):
                    '--wait', '2', '--mouseup', str(button), '--wait', '3'] + up
 
 
-def readpng(path):
-    """8-bit RGB or RGBA PNG: width, height, bytes per pixel, rows."""
-    d = open(path, 'rb').read()
-    p, idat = 8, b''
-    while p < len(d):
-        n, = struct.unpack_from('>I', d, p)
-        t = d[p + 4:p + 8]
-        if t == b'IHDR':
-            w, h, depth, ctype = struct.unpack_from('>IIBB', d, p + 8)
-            assert depth == 8 and ctype in (2, 6), (depth, ctype)
-            bpp = 3 if ctype == 2 else 4
-        if t == b'IDAT':
-            idat += d[p + 8:p + 8 + n]
-        p += 12 + n
-    raw, stride, rows, prev = zlib.decompress(idat), w * bpp, [], bytearray(w * bpp)
-    for y in range(h):
-        f, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
-        for i in range(stride):
-            a = line[i - bpp] if i >= bpp else 0
-            b, c = prev[i], prev[i - bpp] if i >= bpp else 0
-            if f == 1: line[i] = (line[i] + a) & 255
-            elif f == 2: line[i] = (line[i] + b) & 255
-            elif f == 3: line[i] = (line[i] + (a + b) // 2) & 255
-            elif f == 4:
-                p_ = a + b - c
-                pa, pb, pc = abs(p_ - a), abs(p_ - b), abs(p_ - c)
-                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        rows.append(bytes(line))
-        prev = line
-    return w, h, bpp, rows
-
-
 def pixel(png, x, y):
     w, h, bpp, rows = png
     return tuple(rows[y][x * bpp:x * bpp + 3])
@@ -68,11 +35,6 @@ def pixel(png, x, y):
 def rows(t):
     """The cells as lists of ints: the scene keeps one string a row (" 0  1 -1")."""
     return [[int(v) for v in r.split()] for r in t['cells']] if t else None
-
-
-def last(pattern, out):
-    found = re.findall(pattern, out, re.M)
-    return found[-1] if found else None
 
 
 def lines(prefix, out):

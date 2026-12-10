@@ -13,22 +13,12 @@
 import json, math, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.logs import last_prefix_or_none as last
+from support.scenejson import find, mesh_of
+from support.script import typed, W
 
 
 mid = None  # with SAVE_MID in the script: the scene as saved at that point
-
-
-def find(objs, name):
-    for o in objs:
-        if o['name'] == name: return o
-        c = find(o.get('children', []), name)
-        if c: return c
-    return None
-
-
-def mesh_of(scene, name):
-    o = find(scene['objects'], name) if scene else None
-    return next((c for c in o.get('components', []) if c.get('type') == 'mesh'), None) if o else None
 
 
 def layer(scene, name):
@@ -36,13 +26,6 @@ def layer(scene, name):
     m = mesh_of(scene, name)
     s = m.get('paintColors') if m else None
     return [s[i:i + 6].lower() for i in range(0, len(s), 6)] if s is not None else None
-
-
-def last(lines, prefix):
-    v = None
-    for l in lines:
-        if l.startswith(prefix): v = l
-    return v
 
 
 def seg_dist(p, a, b):
@@ -55,8 +38,6 @@ def seg_dist(p, a, b):
 
 def test_vertexpaint(editor, keep, check):
     example = os.path.join(here, '..', 'examples', 'courtyard')
-
-    W = lambda n: ['--wait', str(n)]
 
     def run(name, args, select='Floor'):
         """A fresh copy with `select` selected, then `args` and Ctrl+S; returns
@@ -81,9 +62,6 @@ def test_vertexpaint(editor, keep, check):
             m = re.match(r'control (\S+) at (-?\d+),(-?\d+) (-?\d+),(-?\d+)$', l)
             if m: rects[m.group(1)] = tuple(int(v) for v in m.groups()[1:])
         return json.load(open(scene, encoding='utf-8')), lines, rects, shot
-
-    def typed(name, text):
-        return ['--dblclick', '@' + name] + W(3) + ['--key', 'ctrl+a', '--text', text, '--key', 'enter'] + W(3)
 
     SAVE_MID = ['--key', 'ctrl+s'] + W(10) + ['--copy-file', '{scene}@{snap}'] + W(2)
     UNDO = ['--key', 'ctrl+z'] + W(4)

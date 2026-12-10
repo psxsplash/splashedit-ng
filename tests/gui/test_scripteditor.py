@@ -10,9 +10,12 @@
 # edits, else the Reload / Keep mine bar; one deleted on disk: "(deleted)" on
 # its tab and a Save / Close bar. Drives the editor headless on copies of the
 # courtyard example.
-import json, os, shutil, struct, subprocess, tempfile, zlib
+import json, os, subprocess
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.logs import read_if_exists as read
+from support.png import read_png_flat as readpng
+from support.projects import copy_courtyard as project_copy
 
 
 MARK = 'zz_typed_marker = 1 '
@@ -48,39 +51,6 @@ NEW_TRIGGER_SCRIPT = '@newtlua'  # Game Logic's Trigger box "New Lua", with a tr
 CHANGED = '-- changed elsewhere\nfunction onCreate(self)\n  print("hi")\nend\n'
 
 
-def readpng(path):
-    """(width, rows of bytes, bytes per pixel) of an 8-bit RGB or RGBA PNG."""
-    data = open(path, 'rb').read()
-    pos, idat = 8, b''
-    while pos < len(data):
-        n, kind = struct.unpack('>I4s', data[pos:pos + 8])
-        body = data[pos + 8:pos + 8 + n]
-        if kind == b'IHDR': w, h, depth, ctype = struct.unpack('>IIBB', body[:10])
-        if kind == b'IDAT': idat += body
-        pos += 12 + n
-    bpp = {2: 3, 6: 4}[ctype]
-    raw, rows, prev = zlib.decompress(idat), [], bytearray(w * bpp)
-    for y in range(h):
-        f, line = raw[y * (w * bpp + 1)], bytearray(raw[y * (w * bpp + 1) + 1:(y + 1) * (w * bpp + 1)])
-        for i in range(len(line)):
-            a, b = line[i - bpp] if i >= bpp else 0, prev[i]
-            c = prev[i - bpp] if i >= bpp else 0
-            if f == 1: line[i] = (line[i] + a) & 255
-            elif f == 2: line[i] = (line[i] + b) & 255
-            elif f == 3: line[i] = (line[i] + (a + b) // 2) & 255
-            elif f == 4:
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        rows.append(line)
-        prev = line
-    return w, rows, bpp
-
-
-def read(path):
-    return open(path, encoding='utf-8').read() if os.path.exists(path) else None
-
-
 def scene_script(project):
     return json.load(open(os.path.join(project, 'courtyard.scene'), encoding='utf-8'))['settings']['script']
 
@@ -109,11 +79,6 @@ def test_scripteditor(editor, check):
     MATCH_CASE, REGEX, IN_SELECTION = '1046,103', '1100,103', '1181,103'  # the find row's "Aa", ".*" and in-selection toggles
     RELOAD, KEEP_MINE = '1105,100', '1186,100'  # the changed-on-disk bar
     SAVE_DELETED, CLOSE_DELETED = '1138,100', '1200,100'  # the deleted-on-disk bar
-
-    def project_copy():
-        project = os.path.join(tempfile.mkdtemp(), 'courtyard')
-        shutil.copytree(example, project)
-        return project
 
     def editor_run(project, args):
         cmd = [editor, '--size', '1600x960', '--project', project] + args + ['--wait', '30', '--screenshot',

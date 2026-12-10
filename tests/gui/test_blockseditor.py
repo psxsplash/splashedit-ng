@@ -25,6 +25,7 @@
 import json, os, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.blocks import chip, drop
 
 
 EDIT_SCRIPT = '1410,419'  # Game Logic's "Edit script" button at 1600x960 (as in test_scripteditor.py)
@@ -69,15 +70,6 @@ WANT_LUA = '''function onInteract(self)
     Entity.SetActive(%s, false)
 end
 '''
-
-
-def chip(c):
-    return ['--click', '@blocks.category.' + c, '--wait', '5']
-
-
-def drop(name, rect, x, y):
-    """Drag control `name` (drawn at `rect`) so its top left lands on x, y."""
-    return ['--drag', '@%s,0,0,%d,%d' % (name, x - rect[0], y - rect[1]), '--wait', '5']
 
 
 WANT_DOOR_LUA = '''local opened = false

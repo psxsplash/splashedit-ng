@@ -11,16 +11,12 @@
 import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
-
-
-def inside(rects, name):
-    r, p = rects.get(name), rects.get('obj.panel')
-    return r is not None and p is not None and p[0] <= r[0] and r[2] <= p[2] and p[1] <= r[1] and r[3] <= p[3]
+from support.rects import inside_panel as inside
+from support.script import W
 
 
 def test_cliploop(editor, keep, check):
     fixture = os.path.join(here, 'skin')
-    W = lambda n: ['--wait', str(n)]
     # Scrolls the inspector to its end, where the Agent section is: to its last
     # control, as Arm's Flat colour row makes the inspector taller.
     DOWN = ['--scroll-to', '@obj.aglua'] + W(4)

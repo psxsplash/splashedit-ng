@@ -8,8 +8,9 @@
 # the saved scene has 4 bpp on both the image and the sheet (one fix for the
 # one copy) and nothing else changed, the sheet-backed image included; after
 # Ctrl+Z both are 16 bpp again and the meter is back where it started.
-import json, os, re, struct, subprocess, tempfile, zlib
+import json, os, re, subprocess, tempfile
 from support.editor import ENV, launch
+from support.png import write_png_rgb_px as write_png
 
 
 def depths(path):
@@ -29,13 +30,6 @@ def depths(path):
 
 def test_meterfixui(editor, keep, check):
     shots = keep
-    def write_png(path, w, h, px):
-        """An 8-bit RGB PNG; px(x, y) -> (r, g, b) 0..255, y = 0 at the top."""
-        raw = b''.join(b'\x00' + bytes(c for x in range(w) for c in px(x, y)) for y in range(h))
-        chunk = lambda k, d: struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d) & 0xffffffff)
-        open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 2, 0, 0, 0)) +
-                               chunk(b'IDAT', zlib.compress(raw, 6)) + chunk(b'IEND', b''))
-
     def project():
         root = tempfile.mkdtemp()
         os.makedirs(os.path.join(root, 'meshes'))

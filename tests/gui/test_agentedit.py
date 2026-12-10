@@ -15,14 +15,12 @@ import json, os, re, shutil, struct, subprocess, tempfile, zlib
 from support import TESTS as here
 from support.editor import ENV, launch
 from support.png import read_png_rgb as png_rgb
+from support.logs import near_colour as near
+from support.script import typed, W
 
 
 PINK = (0xff, 0x5f, 0xa0)
 
-
-
-def near(p, c, tol=40):
-    return all(abs(p[i] - c[i]) <= tol for i in range(3))
 
 
 def inside(rect, panel):
@@ -35,7 +33,6 @@ names = ('s_agent', 'obj.agspeed', 'obj.agstop', 'obj.agrange', 'obj.agfov', 'ob
 
 def test_agentedit(editor, keep, check):
     example = os.path.join(here, '..', 'examples', 'courtyard')
-    W = lambda n: ['--wait', str(n)]
 
     def fixture():
         project = os.path.join(tempfile.mkdtemp(), 'courtyard')
@@ -73,9 +70,6 @@ def test_agentedit(editor, keep, check):
         guard_pos[0] = g.get('transform', {}).get('position')
         agent = next((c for c in g.get('components', []) if c.get('type') == 'agent'), None)
         return agent, [l for l in lines if l.startswith('agent: ')], rects, shot
-
-    def typed(name, text):
-        return ['--dblclick', '@' + name] + W(3) + ['--key', 'ctrl+a', '--text', text, '--key', 'enter'] + W(3)
 
     ADD = ['--click', '@obj.addcomp'] + W(3) + ['--text', 'agent npc'] + W(2) + ['--key', 'enter'] + W(5)
     WPS = ['--click', '@agaddobj'] + W(4) + ['--click', '@agaddview'] + W(4)

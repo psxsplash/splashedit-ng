@@ -12,6 +12,8 @@
 import json, os, re, shutil, struct, subprocess, tempfile, wave
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.logs import shown_last as shown
+from support.script import typed, W
 
 
 # At 1600x960 with the Project panel at its default height (test_assetbrowser.py's).
@@ -30,14 +32,6 @@ def write_wav(path, frames):
 
 
 mid = None  # with SAVE_MID in the script: the props as saved at that point
-
-
-def shown(lines, field):
-    """What the multi inspector last reported for `field`."""
-    v = None
-    for l in lines:
-        if l.startswith('inspector: ' + field + ' '): v = l[len('inspector: ' + field + ' '):]
-    return v
 
 
 def centre(rects, n):
@@ -80,8 +74,6 @@ def test_multicomp(editor, keep, check):
         json.dump(s, open(scene, 'w', encoding='utf-8'), indent=2)
         return project
 
-    W = lambda n: ['--wait', str(n)]
-
     def props(s):
         """name -> {field: value} of each prop's mesh, script and audio in a saved scene."""
         out = {}
@@ -121,9 +113,6 @@ def test_multicomp(editor, keep, check):
 
     def tree(name):
         return ['--click', '@tree.' + name] + W(3)
-
-    def typed(name, text):
-        return ['--dblclick', '@' + name] + W(3) + ['--key', 'ctrl+a', '--text', text, '--key', 'enter'] + W(3)
 
     def click(name, dx=0, dy=0):
         return ['--click', '@%s,%d,%d' % (name, dx, dy)] + W(4)

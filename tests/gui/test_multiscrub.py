@@ -15,6 +15,8 @@
 import json, math, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.logs import near_vec as near
+from support.script import typed, W
 
 
 def obj(name, pos, rot=(0.0, 0.0, 0.0, 1.0), components=(), children=()):
@@ -26,10 +28,6 @@ def obj(name, pos, rot=(0.0, 0.0, 0.0, 1.0), components=(), children=()):
 def yaw(q):
     """Degrees about Y of a quaternion turned about Y alone."""
     return math.degrees(2 * math.atan2(q[1], q[3]))
-
-
-def near(a, b, eps=1e-3):
-    return a is not None and b is not None and len(a) == len(b) and all(abs(x - y) <= eps for x, y in zip(a, b))
 
 
 def shown(lines, field):
@@ -60,7 +58,6 @@ def test_multiscrub(editor, keep, check):
         json.dump(s, open(scene, 'w', encoding='utf-8'), indent=2)
         return project
 
-    W = lambda n: ['--wait', str(n)]
     UNDO = ['--key', 'ctrl+z'] + W(3)
     SAVE_MID = ['--key', 'ctrl+s'] + W(10) + ['--copy-file', '{scene}@{snap}'] + W(2)
 
@@ -111,9 +108,6 @@ def test_multiscrub(editor, keep, check):
         out = ['--keydown', 'ctrl'] + W(2)
         for n in names: out += tree(n)
         return out + ['--keyup', 'ctrl'] + W(3)
-
-    def typed(name, text):
-        return ['--dblclick', '@' + name] + W(3) + ['--key', 'ctrl+a', '--text', text, '--key', 'enter'] + W(3)
 
     def scrub(name, dx):
         return ['--scroll-to', '@' + name, '--drag', '@%s,0,0,%d,0' % (name, dx)] + W(5)

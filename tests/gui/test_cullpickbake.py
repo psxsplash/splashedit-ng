@@ -11,6 +11,7 @@ from support import TESTS as here
 # The project and PNG helpers from test_cull.py, without running its checks.
 from test_cull import project, read_png
 from support.editor import ENV, launch
+from support.script import W
 
 
 BAKE = 'bakes/cull-Cam.bgbake'
@@ -25,7 +26,6 @@ def rects(lines):
 
 
 def test_cullpickbake(editor, check):
-    W = lambda n: ['--wait', str(n)]
 
 
     def run(root, args, shot):

@@ -10,11 +10,7 @@
 import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV
-
-
-def inside(rects, name):
-    r, p = rects.get(name), rects.get('obj.panel')
-    return r is not None and p is not None and p[0] <= r[0] and r[2] <= p[2] and p[1] <= r[1] and r[3] <= p[3]
+from support.rects import inside_panel as inside
 
 
 def test_skininfo(editor, keep, check):

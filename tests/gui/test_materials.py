@@ -9,6 +9,7 @@
 import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.scenejson import crate_mesh
 
 
 # At 1600x960 with the Project panel at its default height (test_assetbrowser.py's).
@@ -16,12 +17,6 @@ SEARCH = '880,731'  # the panel's search field
 
 
 TILE = '530,812'    # the first file in the grid
-
-
-def crate_mesh(d):
-    crates = next(o for o in d['objects'] if o['name'] == 'Crates')
-    crate = next(o for o in crates['children'] if o['name'] == 'Crate')
-    return next(c for c in crate['components'] if c['type'] == 'mesh')
 
 
 mid = None  # with SAVE_MID in the script: the Crate's materials as saved at that point

@@ -9,10 +9,10 @@
 # one undoable click. The section also holds Play's consoles and relay, the
 # Players list's own settings: picking them there saves them to the play
 # settings file (each run gets its own) and the toolbar's list agrees.
-import json, os, shutil, subprocess, tempfile
+import json, os, shutil, subprocess
 import splashdiff
-from support import TESTS as here
 from support.editor import ENV, launch
+from support.projects import copy_courtyard as copy
 
 
 def unity_hash(s):
@@ -40,13 +40,6 @@ def typed(text):
 
 
 def test_netid(editor, cli, keep, check):
-    example = os.path.join(here, '..', 'examples', 'courtyard')
-
-    def copy():
-        project = os.path.join(tempfile.mkdtemp(), 'courtyard')
-        shutil.copytree(example, project)
-        return project
-
     def run(project, args):
         """Runs the editor on `project` (the scene inspector shows), scrolls the
     inspector to its end, then `args`. Returns the network: lines, all

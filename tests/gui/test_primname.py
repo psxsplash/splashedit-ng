@@ -8,40 +8,10 @@
 # on the image at 1x pick a back wall, side wall, crate and floor triangle and
 # one the engine left untagged (no names: nothing new shown). Without a pack
 # beside it the same capture shows the raw object indices.
-import os, re, shutil, struct, subprocess, tempfile, zlib
+import os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
-
-
-def png_rgb(path):
-    """(width, height, rows of RGB bytes) of an 8-bit RGBA or RGB PNG."""
-    data = open(path, 'rb').read()
-    pos, idat, w, h, bpp = 8, b'', 0, 0, 3
-    while pos < len(data):
-        n, kind = struct.unpack('>I4s', data[pos:pos + 8])
-        body = data[pos + 8:pos + 8 + n]
-        if kind == b'IHDR':
-            w, h, depth, ctype = struct.unpack('>IIBB', body[:10])
-            bpp = 4 if ctype == 6 else 3
-        elif kind == b'IDAT':
-            idat += body
-        pos += 12 + n
-    raw, stride, rows, prev = zlib.decompress(idat), w * bpp, [], bytearray(w * bpp)
-    for y in range(h):
-        f, line = raw[y * (stride + 1)], bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
-        for i in range(stride):
-            a = line[i - bpp] if i >= bpp else 0
-            b, c = prev[i], prev[i - bpp] if i >= bpp else 0
-            if f == 1: line[i] = (line[i] + a) & 255
-            elif f == 2: line[i] = (line[i] + b) & 255
-            elif f == 3: line[i] = (line[i] + (a + b) // 2) & 255
-            elif f == 4:
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        rows.append(bytes(line[i] for i in range(stride) if i % bpp < 3))
-        prev = line
-    return w, h, rows
+from support.png import read_png_rgb as png_rgb
 
 
 def pick(x, y):

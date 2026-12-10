@@ -10,13 +10,7 @@
 import json, os, shutil, struct, subprocess, tempfile, zlib
 from support import TESTS as here
 from support.editor import ENV, launch
-
-
-def key(frame, value, interp=None):
-    k = {'frame': frame, 'value': value}
-    if interp:
-        k['interp'] = interp
-    return k
+from support.timeline import fx as fx_x, key
 
 
 def cutscenes(d):
@@ -43,10 +37,6 @@ def anim_fx(s):
 
 # Layout at 1600x960 with the timeline open (as test_timelinepreview.py): frame
 # f of a 150-frame cutscene on the ruler at x 532 + f * 4.4267.
-def fx_x(frame):
-    return round(532 + frame * (1224 - 532 - 28) / 150)
-
-
 RULER_Y = 668
 
 

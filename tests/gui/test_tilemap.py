@@ -9,13 +9,11 @@
 import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.logs import last_match as last
+from support.script import click
 
 
 mid = None
-
-
-def click(name):
-    return ['--click', '@' + name, '--wait', '3']
 
 
 def stroke(a, b, mods=()):
@@ -35,11 +33,6 @@ def painted(t):
     """{(x, y): brush} of the painted cells."""
     if not t: return None
     return {(x, y): b for y, row in enumerate(rows(t)) for x, b in enumerate(row) if b != -1}
-
-
-def last(pattern, out):
-    found = re.findall(pattern, out, re.M)
-    return found[-1] if found else None
 
 
 def test_tilemap(editor, keep, check):

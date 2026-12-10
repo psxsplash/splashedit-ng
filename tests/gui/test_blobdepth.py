@@ -18,6 +18,7 @@ import copy, json, os, re, shutil, struct, subprocess, tempfile, zlib
 from support import TESTS as here
 from support.editor import ENV, launch
 from support.png import read_png_rgb as read_png
+from support.script import W
 
 
 
@@ -81,7 +82,6 @@ def test_blobdepth(editor, keep, check):
 
     hidden, off = os.path.join(root, 'hidden.png'), os.path.join(root, 'off.png')
     shot = keep_shot or os.path.join(root, 'blob.png')
-    W = lambda n: ['--wait', str(n)]
     # The mouse rests on the back wall, off the gizmo, so the wheel reaches the
     # view (it backs the camera off until the table's front corners are in it).
     # The object's on/off switch has no name of its own: it is level with the

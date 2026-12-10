@@ -11,19 +11,9 @@
 import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
-
-
-def find(objs, name):
-    for o in objs:
-        if o['name'] == name: return o
-        c = find(o.get('children', []), name)
-        if c: return c
-    return None
-
-
-def mesh_of(scene, name):
-    o = find(scene['objects'], name) if scene else None
-    return next((c for c in o.get('components', []) if c.get('type') == 'mesh'), None) if o else None
+from support.logs import last_prefix_or_none as last
+from support.scenejson import find, mesh_of
+from support.script import typed, W
 
 
 def layer(scene, name):
@@ -33,21 +23,12 @@ def layer(scene, name):
     return [tuple(int(s[i + k:i + k + 2], 16) for k in (0, 2, 4)) for i in range(0, len(s), 6)] if s is not None else None
 
 
-def last(lines, prefix):
-    v = None
-    for l in lines:
-        if l.startswith(prefix): v = l
-    return v
-
-
 def bright(lay, idx):
     return sum(sum(lay[i]) for i in idx) / (3.0 * len(idx)) if lay and idx else None
 
 
 def test_aobake(editor, keep, check):
     example = os.path.join(here, '..', 'examples', 'courtyard')
-
-    W = lambda n: ['--wait', str(n)]
 
     def run(name, args, select='Floor'):
         """A fresh copy with `select` selected, then `args` and Ctrl+S; returns
@@ -63,9 +44,6 @@ def test_aobake(editor, keep, check):
         missing = [l for l in lines if 'no such control drawn' in l or 'no object named' in l]
         check(name + ': every control the script names was drawn', not missing, missing)
         return json.load(open(scene, encoding='utf-8')), lines, shot
-
-    def typed(name, text):
-        return ['--dblclick', '@' + name] + W(3) + ['--key', 'ctrl+a', '--text', text, '--key', 'enter'] + W(3)
 
     ORIG = json.load(open(os.path.join(example, 'courtyard.scene'), encoding='utf-8'))
     ORIG_FLOOR = mesh_of(ORIG, 'Floor')

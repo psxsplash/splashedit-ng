@@ -13,6 +13,7 @@
 import json, os, re, shutil, subprocess, sys, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.script import W
 
 
 NOD = 'models/rig_host/clips/rig_nod_gltf/Nod_Big.anim'
@@ -28,7 +29,6 @@ def anim_name(project, rel):
 def test_multiclipgui(editor, keep, check):
     rigdir = os.path.join(here, 'skinimport')
     cli = os.path.join(os.path.dirname(editor), 'cli', 'splashpack-cli')
-    W = lambda n: ['--wait', str(n)]
 
     def project_copy():
         """rig_host.gltf imported (by splashpack-cli, beside this editor) with a sidecar, Hero drawing it."""

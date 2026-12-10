@@ -7,17 +7,15 @@
 # clip is gone drawn red in its lane beside a good one. Each run saves with
 # Ctrl+S and the check reads the saved scene; the previews compare Scene
 # view pixels at two scrub frames and must leave the scene file alone.
-import json, os, shutil, struct, subprocess, tempfile, zlib
+import json, os, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.png import read_png_top as read_png
+from support.timeline import fx, key_plain as key, differing
 
 
 # Layout at 1600x960 with the timeline open (as test_timeline.py): frame f
 # on the ruler at x 532 + f * 4.4267, lanes 40 px from y 680.
-def fx(frame):
-    return round(532 + frame * (1224 - 532 - 28) / 150)
-
-
 RULER_Y = 668
 
 
@@ -57,10 +55,6 @@ DUPLICATE_TO = '345,780'         # the lane menu's Duplicate to, under Drive ins
 DUPLICATE_CRATE2 = '435,913'     # Crate (2) in its submenu
 
 
-def key(frame, value):
-    return {'frame': frame, 'value': value}
-
-
 script_after = None  # with `lua`: the script as the run left it
 
 
@@ -69,64 +63,6 @@ last_rc = None  # the last run's exit code
 
 def names(data):
     return [c['name'] for c in json.loads(data).get('cutscenes', [])]
-
-
-def read_png(path, rows=None):
-    """RGB rows of an 8-bit RGB/RGBA PNG (no interlace), the first `rows` only."""
-    data = open(path, 'rb').read()
-    assert data[:8] == b'\x89PNG\r\n\x1a\n'
-    pos, idat, w = 8, [], 0
-    while pos < len(data):
-        n, typ = struct.unpack('>I4s', data[pos:pos + 8])
-        body = data[pos + 8:pos + 8 + n]
-        if typ == b'IHDR':
-            w, h, depth, ctype, _, _, interlace = struct.unpack('>IIBBBBB', body)
-            assert depth == 8 and ctype in (2, 6) and not interlace, (depth, ctype, interlace)
-            bpp = 3 if ctype == 2 else 4
-        elif typ == b'IDAT':
-            idat.append(body)
-        pos += 12 + n
-    raw = zlib.decompress(b''.join(idat))
-    stride = w * bpp
-    out, prev = [], bytearray(stride)
-    for y in range(min(h, rows or h)):
-        f = raw[y * (stride + 1)]
-        line = bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
-        if f == 1:
-            for i in range(bpp, stride):
-                line[i] = (line[i] + line[i - bpp]) & 255
-        elif f == 2:
-            line = bytearray((a + b) & 255 for a, b in zip(line, prev))
-        elif f == 3:
-            for i in range(stride):
-                left = line[i - bpp] if i >= bpp else 0
-                line[i] = (line[i] + ((left + prev[i]) >> 1)) & 255
-        elif f == 4:
-            for i in range(stride):
-                a = line[i - bpp] if i >= bpp else 0
-                b = prev[i]
-                c = prev[i - bpp] if i >= bpp else 0
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        out.append(bytes(line) if bpp == 3 else bytes(b for i, b in enumerate(line) if i % 4 != 3))
-        prev = line
-    return w, out
-
-
-def differing(a, b, box):
-    """Pixels inside `box` (x0, y0, x1, y1) whose RGB differs by more than 24 in sum."""
-    x0, y0, x1, y1 = box
-    _, ra = read_png(a, y1)
-    _, rb = read_png(b, y1)
-    n = 0
-    for y in range(y0, y1):
-        la, lb = ra[y], rb[y]
-        for x in range(x0, x1):
-            i = 3 * x
-            if abs(la[i] - lb[i]) + abs(la[i + 1] - lb[i + 1]) + abs(la[i + 2] - lb[i + 2]) > 24:
-                n += 1
-    return n
 
 
 def rename_in_inspector(name):

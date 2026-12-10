@@ -10,6 +10,7 @@
 import json, os, re, shutil, struct, subprocess, sys, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.rects import inside_panel as inside
 
 
 def write_wav(path, rate, channels, frames):
@@ -45,11 +46,6 @@ def comp(scene, name, kind):
     for o in scene['objects']:
         if o['name'] == name:
             return next(c for c in o['components'] if c['type'] == kind)
-
-
-def inside(rects, name):
-    r, p = rects.get(name), rects.get('obj.panel')
-    return r is not None and p is not None and p[0] <= r[0] and r[2] <= p[2] and p[1] <= r[1] and r[3] <= p[3]
 
 
 MISSING = 'mesh: colours missing meshes/crate.mesh'

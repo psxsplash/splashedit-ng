@@ -7,6 +7,7 @@
 import json, os, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV
+from support.script import W
 
 
 MESH = 'models/pivotcube/Cube.mesh'
@@ -25,7 +26,6 @@ def test_pivot(editor, keep, check):
 "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3","min":[0,0,0],"max":[1,1,0]}],
 "bufferViews":[{"buffer":0,"byteLength":36}],
 "buffers":[{"byteLength":36,"uri":"data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAA"}]}''')
-    W = lambda n: ['--wait', str(n)]
 
     def run(name, args):
         """The drop on a fresh copy of the courtyard, then `args`: the editor's

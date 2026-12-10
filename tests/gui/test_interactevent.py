@@ -14,20 +14,13 @@
 import json, os, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.logs import read_text as read
 
 
 OUTLINER = '140,750'  # empty Scene panel: takes the keyboard from the script tab
 
 
 STUB = 'function onInteract(self)'
-
-
-def read(path):
-    try:
-        with open(path, 'rb') as f:
-            return f.read().decode('utf-8')
-    except OSError:
-        return None
 
 
 def components(project, name):

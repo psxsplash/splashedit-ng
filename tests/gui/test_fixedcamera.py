@@ -12,6 +12,7 @@
 import json, os, re, shutil, struct, subprocess, tempfile, zlib
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.script import W
 
 
 BAKE = 'bakes/courtyard-Yard_cam.bgbake'
@@ -90,7 +91,6 @@ def edges(g):
 
 def test_fixedcamera(editor, keep, check):
     example = os.path.join(here, '..', 'examples', 'courtyard')
-    W = lambda n: ['--wait', str(n)]
 
     def fixture():
         project = os.path.join(tempfile.mkdtemp(), 'courtyard')

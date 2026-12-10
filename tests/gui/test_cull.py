@@ -8,21 +8,12 @@
 # viewport shows red and no blue; with the toolbar's vp.cull clicked, or
 # --no-cull, both; clicked twice, red only again. vp.wire draws the edges: far
 # fewer red pixels than the filled quad, still no blue.
-import json, os, re, struct, subprocess, tempfile, zlib
+import json, os, re, subprocess, tempfile
 from support.editor import ENV, launch
-from support.png import read_png_rgb as read_png
+from support.png import read_png_rgb as read_png, write_png_px as write_png
 
 
 GREEN = (0x20, 0xc0, 0x40)
-
-
-def write_png(path, w, h, px):
-    """8-bit RGBA PNG; px(x, y) -> (r, g, b, a), y = 0 the top row."""
-    raw = b''.join(b'\0' + bytes(c for x in range(w) for c in px(x, y)) for y in range(h))
-    chunk = lambda k, d: struct.pack('>I', len(d)) + k + d + struct.pack('>I', zlib.crc32(k + d) & 0xffffffff)
-    open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)) +
-                           chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
-
 
 
 def project():

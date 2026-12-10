@@ -11,10 +11,7 @@
 import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
-
-
-def inside(r, size):
-    return r[0] >= 0 and r[1] >= 0 and r[2] <= size[0] and r[3] <= size[1]
+from support.rects import inside_window as inside
 
 
 def test_tilepop(editor, keep, check):

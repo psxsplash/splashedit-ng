@@ -20,6 +20,7 @@ import json, os, re, shutil, struct, subprocess, tempfile, zlib
 from support import TESTS as here
 from support.editor import ENV, launch
 from support.png import read_png_rgb as read_png
+from support.script import W
 
 
 SEARCH = '880,731'      # the Project panel's search field (test_assetbrowser.py)
@@ -47,7 +48,6 @@ def cyan(path, box):
 
 def test_decal(editor, cli, keep, check):
     example = os.path.join(here, '..', 'examples', 'courtyard')
-    W = lambda n: ['--wait', str(n)]
 
     def write_png(path, w, h, px):
         """px(x, y) -> (r, g, b, a); an 8-bit RGBA PNG."""

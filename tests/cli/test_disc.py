@@ -7,26 +7,12 @@
 # splashpack-cli licence building one with its own text, and a disc of it.
 import json, os, struct, subprocess
 from support import TESTS as here
+from support.discimage import engine, edc
 
 
 # Stand-in engines: a PS-X EXE header and the file-name format each loader
 # carries (psxsplash src/fileloader.cpp).
-def engine(path, marker):
-    body = b'PS-X EXE' + bytes(2040) + b'code' * 300 + marker + b'\0' + bytes(100)
-    open(path, 'wb').write(body)
-    return body
-
-
 # EDC: CRC-32 polynomial 0xD8018001, reflected, bit at a time.
-def edc(data):
-    c = 0
-    for b in data:
-        c ^= b
-        for _ in range(8):
-            c = (c >> 1) ^ (0xD8018001 if c & 1 else 0)
-    return c
-
-
 def bcd(v):
     return (v // 10) * 16 + v % 10
 

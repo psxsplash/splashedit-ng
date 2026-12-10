@@ -10,6 +10,8 @@
 import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
+from support.projects import light_project
+from support.rects import inside_window as inside
 
 
 def ui_project():
@@ -27,16 +29,6 @@ def ui_project():
             e['texture'] = 'textures/' + os.path.basename(e['texture'])
     json.dump(s, open(os.path.join(d, 'ui.scene'), 'w'), indent=1)
     return d, os.path.join(d, 'ui.scene')
-
-
-def light_project():
-    d = os.path.join(tempfile.mkdtemp(), 'light')
-    shutil.copytree(os.path.join(here, 'light'), d)
-    return d, os.path.join(d, 'light.scene')
-
-
-def inside(r, size):
-    return r[0] >= 0 and r[1] >= 0 and r[2] <= size[0] and r[3] <= size[1]
 
 
 def test_colourpop(editor, keep, check):

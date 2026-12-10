@@ -10,25 +10,11 @@
 import json, os, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
-
-
-def key(frame, value, interp=None):
-    k = {'frame': frame, 'value': value}
-    if interp:
-        k['interp'] = interp
-    return k
+from support.script import click, typed
+from support.timeline import key
 
 
 mid = None  # with SAVE_MID in the script: the cutscene as saved at that point
-
-
-def click(name):
-    return ['--click', '@' + name, '--wait', '3']
-
-
-def typed(name, text):
-    """Double-click a number field, replace its text, Enter."""
-    return ['--dblclick', '@' + name, '--wait', '3', '--key', 'ctrl+a', '--text', text, '--key', 'enter', '--wait', '3']
 
 
 def menu(item):
