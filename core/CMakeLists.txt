@@ -123,7 +123,14 @@ add_library(splashcore STATIC
     import.cpp
     simplify.cpp
     decal.cpp
-    unity_import.cpp
+    unity_import/yaml.cpp
+    unity_import/project.cpp
+    unity_import/builtin_meshes.cpp
+    unity_import/scene_build.cpp
+    unity_import/assets.cpp
+    unity_import/ui.cpp
+    unity_import/convert.cpp
+    unity_import/project_import.cpp
     gpudump.cpp
     gpu_raster.cpp
     ${ufbx_SOURCE_DIR}/ufbx.c
