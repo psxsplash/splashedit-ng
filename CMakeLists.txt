@@ -398,6 +398,17 @@ add_executable(splashedit
     src/mockup/inspector/inspector.cpp
     src/mockup/inspector/multi_inspector.cpp
     src/mockup/inspector/scene_inspector.cpp
+    src/mockup/inspector/scene_sections/bvh_nav.cpp
+    src/mockup/inspector/scene_sections/memcard_network_controllers.cpp
+    src/mockup/inspector/scene_sections/script_fog_loading.cpp
+    src/mockup/inspector/sections/agent_path.cpp
+    src/mockup/inspector/sections/camera_particles_decal.cpp
+    src/mockup/inspector/sections/collider_light_script.cpp
+    src/mockup/inspector/sections/interact_audio_skin.cpp
+    src/mockup/inspector/sections/mesh.cpp
+    src/mockup/inspector/sections/player_nav_room.cpp
+    src/mockup/inspector/sections/prefab_import.cpp
+    src/mockup/inspector/sections/terrain_walkoff_portal.cpp
     src/mockup/menus/menu_bar.cpp
     src/mockup/modals/file_actions.cpp
     src/mockup/modals/file_pickers.cpp
@@ -410,6 +421,9 @@ add_executable(splashedit
     src/mockup/play/play_control.cpp
     src/mockup/play/play_update.cpp
     src/mockup/project_settings/helpers.cpp
+    src/mockup/project_settings/project_files/build_list_vram.cpp
+    src/mockup/project_settings/project_files/disc.cpp
+    src/mockup/project_settings/project_files/standalone_player.cpp
     src/mockup/project_settings/project_settings.cpp
     src/mockup/scene/scene_look.cpp
     src/mockup/scene/scene_tree.cpp
