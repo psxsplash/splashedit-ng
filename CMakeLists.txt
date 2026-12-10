@@ -121,7 +121,10 @@ endif()
 add_library(splasheditdoc STATIC
     src/editor/asset_browser.cpp
     src/editor/asset_fields.cpp
-    src/editor/blocks_edit.cpp
+    src/editor/blocks/edit_layout.cpp
+    src/editor/blocks/edit_model.cpp
+    src/editor/blocks/edit_ops.cpp
+    src/editor/blocks/edit_variables.cpp
     src/editor/catalog.cpp
     src/editor/memcard.cpp
     src/editor/strings_edit.cpp
@@ -270,7 +273,9 @@ add_executable(splashedit
     src/viewport/ps1view.cpp
     src/mockup/main_screen.cpp
     src/editor/lua_editor_view.cpp
-    src/editor/blocks_view.cpp
+    src/editor/blocks/view_column.cpp
+    src/editor/blocks/view_common.cpp
+    src/editor/blocks/view_draw.cpp
     src/editor/timeline_view.cpp
     src/editor/about_view.cpp
     src/editor/frame_view.cpp
