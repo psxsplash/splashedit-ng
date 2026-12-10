@@ -3,7 +3,9 @@
   python -m pytest tests/cli --cli build/cli/splashpack-cli -v
 
 --cli      the splashpack-cli binary the tests under tests/cli drive
---editor   the splashedit binary (unused so far; for the GUI suites)
+--editor   the splashedit binary the tests under tests/gui drive (they skip without it)
+--emulator-tests  the emulator_tests binary, the stand-in pcsx-redux some GUI tests start
+--keep     where a GUI test may leave its screenshots (the old scripts' optional last argument)
 """
 import os
 import shutil
@@ -25,7 +27,9 @@ _STASH = pytest.StashKey[SoftChecks]()
 
 def pytest_addoption(parser):
     parser.addoption('--cli', default=None, help='path to the splashpack-cli binary')
-    parser.addoption('--editor', default=None, help='path to the splashedit binary (unused so far)')
+    parser.addoption('--editor', default=None, help='path to the splashedit binary')
+    parser.addoption('--emulator-tests', default=None, help='path to the emulator_tests binary (the stand-in pcsx-redux)')
+    parser.addoption('--keep', default=None, help='GUI tests: keep screenshots here')
     parser.addoption('--templates', default=None, help='test_sample only: the templates folder to check (default: templates/)')
     parser.addoption('--allow-missing-samples', action='store_true', help='test_sample only: skip samples that are not fetched')
     parser.addoption('--boot', nargs=3, default=None, metavar=('REDUX', 'ENGINE', 'PNG'),
@@ -43,7 +47,22 @@ def cli(request):
 @pytest.fixture(scope='session')
 def editor(request):
     path = request.config.getoption('--editor')
-    return os.path.abspath(path) if path else None
+    if not path:
+        pytest.skip('--editor <path to splashedit> not given')
+    return os.path.abspath(path)
+
+
+@pytest.fixture(scope='session')
+def emulator_tests(request):
+    path = request.config.getoption('--emulator-tests')
+    if not path:
+        pytest.skip('--emulator-tests <path to emulator_tests> not given')
+    return os.path.abspath(path)
+
+
+@pytest.fixture
+def keep(request):
+    return request.config.getoption('--keep')
 
 
 @pytest.fixture
