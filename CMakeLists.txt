@@ -127,7 +127,11 @@ endif()
 # The editor's document model (history, picking): no SDL or GL, so it builds
 # and tests headless, also with SPLASHEDIT_BUILD_EDITOR off.
 add_library(splasheditdoc STATIC
-    src/editor/asset_browser.cpp
+    src/editor/asset_browser/apply.cpp
+    src/editor/asset_browser/common.cpp
+    src/editor/asset_browser/index.cpp
+    src/editor/asset_browser/plan.cpp
+    src/editor/asset_browser/references.cpp
     src/editor/asset_fields.cpp
     src/editor/blocks_edit.cpp
     src/editor/catalog.cpp
@@ -416,7 +420,10 @@ add_executable(splashedit
     src/editor/about_view.cpp
     src/editor/frame_view.cpp
     src/editor/debugger_view.cpp
-    src/editor/asset_browser_view.cpp
+    src/editor/asset_browser/view.cpp
+    src/editor/asset_browser/view_browse.cpp
+    src/editor/asset_browser/view_common.cpp
+    src/editor/asset_browser/view_dialogs.cpp
     src/editor/ui_canvas/view.cpp
     src/editor/ui_canvas/view_actions.cpp
     src/editor/ui_canvas/view_canvas.cpp
@@ -424,7 +431,8 @@ add_executable(splashedit
     src/editor/ui_canvas/view_element.cpp
     src/editor/ui_canvas/view_fonts.cpp
     src/editor/ui_canvas/view_multi.cpp
-    src/editor/texture_preview_view.cpp
+    src/editor/texture_preview/palette.cpp
+    src/editor/texture_preview/preview.cpp
     src/editor/tilemap_view.cpp)
 target_include_directories(splashedit PRIVATE src)
 target_include_directories(splashedit SYSTEM PRIVATE ${stb_SOURCE_DIR})
