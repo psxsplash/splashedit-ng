@@ -15,6 +15,18 @@ struct NumberRow {
     }
 };
 
+// A caption under a section's rows, wrapped to the card, named `id` for
+// scripted tests; y moves past it.
+inline void namedCaption(ImDrawList* dl, Fonts& f, float x0, float x1, float& y, const std::string& id, const std::string& t,
+                         ImU32 col) {
+    const float tx = x0 + space::sm, w = x1 - space::sm - tx;
+    const ImVec2 at(tx, y + space::xs);
+    const ImVec2 ts = f.regular->CalcTextSizeA(type::caption, FLT_MAX, w, t.c_str());
+    dl->AddText(f.regular, type::caption, at, col, t.c_str(), nullptr, w);
+    nameRect(id, ImRect(at, at + ts));
+    y += ts.y + space::xs + space::sm;
+}
+
 // The object inspector's locals and row helpers, as its sections (one
 // component each, in inspector/sections/) read and advance them. Each
 // member refers to inspector()'s own local or holds its lambda; the ones

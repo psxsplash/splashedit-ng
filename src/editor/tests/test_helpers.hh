@@ -216,6 +216,27 @@ struct ScopedTmpdir {
 
 std::set<std::string> importTemps();
 std::string fileBytes(const std::filesystem::path& p);
+// True when a and b hold the same points (to 1e-4) and are not empty; prints both lists to stderr when not.
+bool samePoints(const std::vector<splash::Vec3>& a, const std::vector<splash::Vec3>& b);
+// A w x h image whose pixel (x, y) is px(x, y) with y counted from the top.
+template <typename Px>
+splash::Image imageTopFirst(int w, int h, Px px) {
+    splash::Image img;
+    img.width = w, img.height = h;
+    img.pixels.resize(size_t(w) * h);
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) img.pixels[size_t(y) * w + x] = px(x, h - 1 - y);  // top row first
+    return img;
+}
+// Writes `text` to `p`, making its folder first.
+void makeTextFile(const std::filesystem::path& p, const std::string& text);
+// How many of the generated block scripts `sources` compile for the PS1; each that does not is printed.
+int compiledBlocks(const std::vector<std::string>& sources);
+// The first object named `name` in `sc`'s tree, depth first; null when none is.
+splash::Object* findNamed(splash::Scene& sc, const std::string& name);
+// tests/sprite copied afresh into `project` and its scene loaded, each mesh
+// pointed at the courtyard's crate mesh and texture.
+splash::Scene spriteTestScene(const std::filesystem::path& project);
 // ---- Texture preview (inspector side-by-side)
 
 // The VRAM image an export's .vram file describes: atlases and CLUTs placed.

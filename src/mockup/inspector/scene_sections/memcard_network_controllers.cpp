@@ -157,13 +157,7 @@ void memoryCardSection(SceneInspector& cx) {
         y += space::xs;
         // Off: dimmed like other settings that do nothing yet, still editable.
         if (!mc.enabled) dl->AddRectFilled(ImVec2(x0 + space::sm, dimTop), ImVec2(x1 - space::sm, y), rgb(0x1b1e24, 150));
-        if (!open) {
-            ImGui::PopClipRect();
-            y = stop + 34 + space::md;
-        } else {
-            dl->AddRect(ImVec2(x0, stop), ImVec2(x1, y + space::sm), rgb(0xffffff, 10), radius::card);
-            y += space::sm + space::md;
-        }
+        endSectionCard(dl, open, x0, x1, stop, y);
 
         // What the export would refuse or warn about, each with its fix.
         if (mc.enabled) {
@@ -282,13 +276,7 @@ void networkSection(SceneInspector& cx) {
         scriptLine("scene.play", "scene: play " + std::to_string(play.tools.players) + (play.tools.relay ? " relay on" : " relay off") +
                                      (editor::usesRelay(play.tools) ? " via relay" : ""));
         y += space::xs;
-        if (!open) {
-            ImGui::PopClipRect();
-            y = stop + 34 + space::md;
-        } else {
-            dl->AddRect(ImVec2(x0, stop), ImVec2(x1, y + space::sm), rgb(0xffffff, 10), radius::card);
-            y += space::sm + space::md;
-        }
+        endSectionCard(dl, open, x0, x1, stop, y);
     }
 }
 
@@ -360,13 +348,7 @@ void controllersSection(SceneInspector& cx) {
                 color::textFaint);
         scriptLine("scene.controllers", line);
         y += space::xs;
-        if (!open) {
-            ImGui::PopClipRect();
-            y = stop + 34 + space::md;
-        } else {
-            dl->AddRect(ImVec2(x0, stop), ImVec2(x1, y + space::sm), rgb(0xffffff, 10), radius::card);
-            y += space::sm + space::md;
-        }
+        endSectionCard(dl, open, x0, x1, stop, y);
     }
 }
 

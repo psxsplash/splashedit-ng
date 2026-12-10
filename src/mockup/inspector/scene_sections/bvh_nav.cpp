@@ -39,13 +39,7 @@ void bvhSection(SceneInspector& cx) {
         float dv = float(shownDepth);
         FieldEdit fe = numberField("bvhdepth", dr, std::to_string(shownDepth).c_str(), nullptr, 0, nullptr, &dv);
         if (fe.changed) st.bvhDepth = std::clamp(int(std::lround(dv)), 0, maxDepth);
-        if (!open) {
-            ImGui::PopClipRect();
-            y = stop + 34 + space::md;
-        } else {
-            dl->AddRect(ImVec2(x0, stop), ImVec2(x1, y + space::sm), rgb(0xffffff, 10), radius::card);
-            y += space::sm + space::md;
-        }
+        endSectionCard(dl, open, x0, x1, stop, y);
     }
 }
 
@@ -129,13 +123,7 @@ void navBakeSection(SceneInspector& cx) {
             for (int k = 0; k < 3 + kNavPortalLines; k++) line("", 0);
         }
         nameRect("nav.details", ImRect(ImVec2(x0 + space::sm + lw, detailTop), ImVec2(x1 - space::sm, y)));
-        if (!open) {
-            ImGui::PopClipRect();
-            y = stop + 34 + space::md;
-        } else {
-            dl->AddRect(ImVec2(x0, stop), ImVec2(x1, y + space::sm), rgb(0xffffff, 10), radius::card);
-            y += space::sm + space::md;
-        }
+        endSectionCard(dl, open, x0, x1, stop, y);
     }
 }
 

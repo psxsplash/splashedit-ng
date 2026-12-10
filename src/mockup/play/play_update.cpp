@@ -2,6 +2,20 @@
 
 namespace mockup {
 
+// The engine a finished build boots, with its logo and loader notes, and the
+// version note against the folder `dir()` gives, added to a good build's warnings.
+static std::filesystem::path engineWithNotes(const editor::PlayTools& eff, splash::ExportResult& r, std::filesystem::path (*dir)()) {
+    std::string logoNote;
+    const std::filesystem::path engine = editor::engineFor(eff, &logoNote);
+    if (r.ok() && !logoNote.empty()) r.warnings.push_back(logoNote);
+    if (const std::string n = editor::engineLoaderNote(engine, false); r.ok() && !n.empty()) r.warnings.push_back(n);
+    if (r.ok()) {
+        const std::string versionNote = editor::engineVersionNote(engine, dir());
+        if (!versionNote.empty()) r.warnings.push_back(versionNote);
+    }
+    return engine;
+}
+
 void updatePlay(State& st, const editor::Document& doc) {
     State::Play& p = st.play;
     pollLicencePreview(p.licencePreview);
@@ -9,14 +23,7 @@ void updatePlay(State& st, const editor::Document& doc) {
     if (p.hwBuild.valid() && p.hwBuild.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         splash::ExportResult r = p.hwBuild.get();
         const editor::PlayTools eff = editor::withDefaults(p.tools, p.bundleDir);
-        std::string logoNote;
-        const std::filesystem::path engine = editor::engineFor(eff, &logoNote);
-        if (r.ok() && !logoNote.empty()) r.warnings.push_back(logoNote);
-        if (const std::string n = editor::engineLoaderNote(engine, false); r.ok() && !n.empty()) r.warnings.push_back(n);
-        if (r.ok()) {
-            const std::string versionNote = editor::engineVersionNote(engine, hardwareDir());
-            if (!versionNote.empty()) r.warnings.push_back(versionNote);
-        }
+        const std::filesystem::path engine = engineWithNotes(eff, r, hardwareDir);
         reportBuild(st, "Run on hardware", p.hwLaunch, r);
         if (!r.ok()) p.message = editor::buildFailure("Run on hardware", r);
         else {
@@ -145,14 +152,7 @@ void updatePlay(State& st, const editor::Document& doc) {
     if (!p.build.valid() || p.build.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
     splash::ExportResult r = p.build.get();
     const editor::PlayTools eff = editor::withDefaults(p.tools, p.bundleDir);
-    std::string logoNote;
-    const std::filesystem::path engine = editor::engineFor(eff, &logoNote);
-    if (r.ok() && !logoNote.empty()) r.warnings.push_back(logoNote);
-    if (const std::string n = editor::engineLoaderNote(engine, false); r.ok() && !n.empty()) r.warnings.push_back(n);
-    if (r.ok()) {
-        const std::string versionNote = editor::engineVersionNote(engine, playDir());
-        if (!versionNote.empty()) r.warnings.push_back(versionNote);
-    }
+    const std::filesystem::path engine = engineWithNotes(eff, r, playDir);
     reportBuild(st, "Play", p.playLaunch, r);
     if (!r.ok()) {
         p.message = editor::buildFailure("Play", r);
@@ -293,6 +293,16 @@ void pushPopupStyle() {
     ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, radius::card);
     ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 1.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(space::sm, space::sm));
+}
+
+bool beginModal(const char* id, ImVec2 size, float w, float fy) {
+    ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * fy), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(w, 0));
+    pushPopupStyle();
+    const bool open = ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove);
+    ImGui::PopStyleVar(4);
+    ImGui::PopStyleColor(2);
+    return open;
 }
 
 // Shown when Play is missing a program: where each one is, and a way to point at it.

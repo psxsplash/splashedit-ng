@@ -582,10 +582,7 @@ void testBuildScenes() {
         CHECK(fs::exists(dir / (std::string("scene_1") + ext)));
         CHECK(!fs::exists(dir / (std::string("scene_2") + ext)));
     }
-    auto bytes = [&](const char* name) {
-        std::ifstream in(dir / name, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    };
+    auto bytes = [&](const char* name) { return fileBytes(dir / name); };
     std::error_code ec;
     CHECK(fs::file_size(dir / "scene_0.splashpack", ec) == r.stats.splashpackBytes);
     CHECK(!bytes("scene_1.splashpack").empty() && bytes("scene_1.splashpack") != bytes("scene_0.splashpack"));

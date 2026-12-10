@@ -77,11 +77,7 @@ void treeMenu(State& st, editor::Document& doc) {
     // than the window scrolls.
     const ImVec2 at(st.treeMenuRight ? st.treeMenuPos.x - w : st.treeMenuPos.x, st.treeMenuPos.y);
     placeMenu(at, st.treeMenuPos, w, &h);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-    ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0f);
-    const bool open = ImGui::BeginPopup(id, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                                                ImGuiWindowFlags_NoSavedSettings);
-    ImGui::PopStyleVar(2);
+    const bool open = beginMenuPopup(id);
     if (!open) return;
     // Named treemenu/<label> for scripted tests (--click "@treemenu/Create Prefab").
     std::function<void()> run = menuRows(entries, w, h, "treemenu");

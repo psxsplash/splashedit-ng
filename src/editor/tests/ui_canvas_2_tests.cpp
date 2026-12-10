@@ -209,10 +209,7 @@ void testUiBlendSaveLoad() {
     const fs::path dir = g_outDir / "uiblend";
     fs::remove_all(dir);
     fs::create_directories(dir);
-    auto slurp = [](const fs::path& f) {
-        std::ifstream in(f, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    };
+    auto slurp = [](const fs::path& f) { return fileBytes(f); };
     auto count = [](const std::string& text, const std::string& what) {
         int n = 0;
         for (size_t at = text.find(what); at != std::string::npos; at = text.find(what, at + 1)) n++;

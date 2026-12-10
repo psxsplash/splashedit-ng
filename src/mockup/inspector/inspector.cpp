@@ -185,14 +185,8 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
         if (folded) ImGui::PushClipRect(ImVec2(0, 0), ImVec2(0, 0), false);
     };
     auto sectionEnd = [&](float top) {
-        if (folded) {
-            ImGui::PopClipRect();
-            folded = false;
-            y = top + 34 + space::md;
-            return;
-        }
-        dl->AddRect(ImVec2(x0, top), ImVec2(x1, y + space::sm), rgb(0xffffff, 10), radius::card);
-        y += space::sm + space::md;
+        endSectionCard(dl, !folded, x0, x1, top, y);
+        folded = false;
     };
     // Returns true on the frame its fix button is clicked. Named obj.<id>,
     // its fix button obj.<id>.fix, for scripted tests.
@@ -654,17 +648,7 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
         st.openAddComponent = false;
     }
     ImGui::PopClipRect();
-    {
-        const float content = bottom + space::xl - (top0 - scroll), view = r.Max.y - top0;
-        const float maxScroll = std::max(0.0f, content - view);
-        if (maxScroll > 0 && ImGui::IsMouseHoveringRect(r.Min, r.Max) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId))
-            scroll -= ImGui::GetIO().MouseWheel * 48.0f;
-        scroll = std::clamp(scroll, 0.0f, maxScroll);
-        if (maxScroll > 0) {
-            const float bh = view * view / content, t = top0 + (view - bh) * (scroll / maxScroll);
-            dl->AddRectFilled(ImVec2(r.Max.x - 5, t + 2), ImVec2(r.Max.x - 2, t + bh - 2), rgb(0xffffff, 40), 2);
-        }
-    }
+    scrollPanelBody(dl, r, top0, bottom + space::xl - (top0 - scroll), scroll);
 
     // The Add component picker, under the button. Components already on the
     // object are left out; ones it cannot take yet show why.

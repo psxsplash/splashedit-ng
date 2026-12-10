@@ -271,17 +271,8 @@ void testUiSprite() {
 
 void testSpriteSheets() {
     using namespace roomtest;
-    const fs::path src = SPLASHEDIT_SOURCE_DIR;
     const fs::path project = g_outDir / "sprites";
-    fs::remove_all(project);
-    fs::create_directories(project);
-    fs::copy(src / "tests" / "sprite", project, fs::copy_options::recursive);
-    splash::Scene scene = splash::loadScene(project / "sprite.scene");
-    for (splash::Object& o : scene.objects)
-        if (o.mesh) {
-            o.mesh->mesh = (src / "examples" / "courtyard" / "meshes" / "crate.mesh").string();
-            for (splash::Material& m : o.mesh->materials) m.texture = (src / "examples" / "courtyard" / "textures" / "crate.png").string();
-        }
+    splash::Scene scene = spriteTestScene(project);
     CHECK(scene.spriteSheets.size() == 2 && scene.spriteSheets[0].anims.size() == 2 && scene.spriteSheets[1].anims.size() == 1);
 
     // JSON: what was read comes back, a second save is byte for byte the

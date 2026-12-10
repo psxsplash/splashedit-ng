@@ -214,14 +214,7 @@ void testUvOffsetSlots() {
 // word 0 (what the GPU skips); an image without one exports as before.
 void testMeshAlpha() {
     namespace fs = std::filesystem;
-    auto image = [](int w, int h, auto px) {
-        splash::Image img;
-        img.width = w, img.height = h;
-        img.pixels.resize(size_t(w) * h);
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++) img.pixels[size_t(y) * w + x] = px(x, h - 1 - y);  // top row first
-        return img;
-    };
+    auto image = [](int w, int h, auto px) { return imageTopFirst(w, h, px); };
     // Top-left texel a hole, the next one opaque black, the rest a gradient.
     const splash::Image holed = image(16, 16, [](int x, int y) {
         if (x == 0 && y == 0) return splash::Image::Px{1, 1, 1, 0};

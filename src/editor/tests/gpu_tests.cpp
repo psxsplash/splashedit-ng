@@ -344,20 +344,8 @@ void testShadows() {
     fs::remove_all(dir);
     fs::create_directories(dir);
     const splash::Scene base = splash::loadScene(project / "courtyard.scene");
-    auto find = [](splash::Scene& sc, const std::string& name) -> splash::Object* {
-        std::function<splash::Object*(std::vector<splash::Object>&)> walk = [&](std::vector<splash::Object>& v) -> splash::Object* {
-            for (splash::Object& o : v) {
-                if (o.name == name) return &o;
-                if (splash::Object* c = walk(o.children)) return c;
-            }
-            return nullptr;
-        };
-        return walk(sc.objects);
-    };
-    auto slurp = [](const fs::path& p) {
-        std::ifstream in(p, std::ios::binary);
-        return std::string(std::istreambuf_iterator<char>(in), {});
-    };
+    auto find = [](splash::Scene& sc, const std::string& name) { return findNamed(sc, name); };
+    auto slurp = [](const fs::path& p) { return fileBytes(p); };
     using roomtest::rd16;
     using roomtest::rd32;
 
@@ -540,20 +528,8 @@ void testShine() {
     fs::remove_all(dir);
     fs::create_directories(dir);
     const splash::Scene base = splash::loadScene(project / "courtyard.scene");
-    auto find = [](splash::Scene& sc, const std::string& name) -> splash::Object* {
-        std::function<splash::Object*(std::vector<splash::Object>&)> walk = [&](std::vector<splash::Object>& v) -> splash::Object* {
-            for (splash::Object& o : v) {
-                if (o.name == name) return &o;
-                if (splash::Object* c = walk(o.children)) return c;
-            }
-            return nullptr;
-        };
-        return walk(sc.objects);
-    };
-    auto slurp = [](const fs::path& p) {
-        std::ifstream in(p, std::ios::binary);
-        return std::string(std::istreambuf_iterator<char>(in), {});
-    };
+    auto find = [](splash::Scene& sc, const std::string& name) { return findNamed(sc, name); };
+    auto slurp = [](const fs::path& p) { return fileBytes(p); };
     using roomtest::rd16;
     using roomtest::rd32;
 

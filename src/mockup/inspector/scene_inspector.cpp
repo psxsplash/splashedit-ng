@@ -166,13 +166,7 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
                     color::textFaint);
         }
     }
-    if (!renderOpen) {
-        ImGui::PopClipRect();
-        y = top + 34 + space::md;
-    } else {
-        dl->AddRect(ImVec2(x0, top), ImVec2(x1, y + space::sm), rgb(0xffffff, 10), radius::card);
-        y += space::sm + space::md;
-    }
+    endSectionCard(dl, renderOpen, x0, x1, top, y);
 
     // The exported BVH, which psxsplash culls static geometry with. Its
     // boxes can be drawn in the viewport, down to a chosen depth.
@@ -261,13 +255,7 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
             const long long saved = stats->streamRamSaved();
             if (saved > 0) caption("Saves " + kb(size_t(saved)) + " KB of RAM", color::accentHover);
         }
-        if (!open) {
-            ImGui::PopClipRect();
-            y = stop + 34 + space::md;
-        } else {
-            dl->AddRect(ImVec2(x0, stop), ImVec2(x1, y + space::sm), rgb(0xffffff, 10), radius::card);
-            y += space::sm + space::md;
-        }
+        endSectionCard(dl, open, x0, x1, stop, y);
         if (set.streamWorld && stats)
             for (size_t i = 0; i < stats->streamWarnings.size(); i++) {
                 const splash::StreamWarning& sw = stats->streamWarnings[i];
@@ -323,16 +311,7 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
          color::textFaint, hint);
     ImGui::PopClipRect();
 
-    const float content = y + space::lg + hs.y + space::xl - (top0 - scroll), view = r.Max.y - top0;
-    const float maxScroll = std::max(0.0f, content - view);
-    if (maxScroll > 0 && ImGui::IsMouseHoveringRect(r.Min, r.Max) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId))
-        scroll -= ImGui::GetIO().MouseWheel * 48.0f;
-    scroll = std::clamp(scroll, 0.0f, maxScroll);
-    if (maxScroll > 0) {
-        // A thin bar at the right edge: where the view sits in the settings.
-        const float h = view * view / content, t = top0 + (view - h) * (scroll / maxScroll);
-        dl->AddRectFilled(ImVec2(r.Max.x - 5, t + 2), ImVec2(r.Max.x - 2, t + h - 2), rgb(0xffffff, 40), 2);
-    }
+    scrollPanelBody(dl, r, top0, y + space::lg + hs.y + space::xl - (top0 - scroll), scroll);
 }
 
 }  // namespace mockup

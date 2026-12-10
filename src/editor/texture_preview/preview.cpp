@@ -40,20 +40,6 @@ const char* bppLabel(splash::BitDepth d) {
     return "";
 }
 
-// Uploads an RGBA8 top-down image into `tex` (created on first use), nearest
-// filtering so a magnified PS1 texel stays a hard square.
-void uploadPreview(unsigned& tex, int w, int h, const std::vector<uint8_t>& rgba) {
-    if (!tex) glGenTextures(1, &tex);
-    glBindTexture(GL_TEXTURE_2D, tex);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
-    glBindTexture(GL_TEXTURE_2D, 0);
-}
-
 }  // namespace
 
 namespace texpreview::detail {
@@ -100,8 +86,8 @@ float texturePreview(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
     // Upload the newest result once; keep the old one on the GPU meanwhile.
     const bool newResult = p && p->error.empty() && tp.previewer.generation() != tp.shownGen;
     if (newResult) {
-        uploadPreview(tp.srcTex, p->width, p->height, p->source);
-        uploadPreview(tp.ps1Tex, p->width, p->height, p->ps1);
+        ui::uploadNearest(tp.srcTex, p->width, p->height, p->source);
+        ui::uploadNearest(tp.ps1Tex, p->width, p->height, p->ps1);
         tp.shownGen = tp.previewer.generation();
         tp.ps1Palette.clear();
     }
@@ -118,7 +104,7 @@ float texturePreview(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
         if (now != tp.ps1Palette || tp.ps1PaletteGen != tp.shownGen) {
             tp.ps1Palette = std::move(now);
             tp.ps1PaletteGen = tp.shownGen;
-            uploadPreview(tp.ps1Tex, p->width, p->height, editor::palettedRgba(p->indices, tp.ps1Palette));
+            ui::uploadNearest(tp.ps1Tex, p->width, p->height, editor::palettedRgba(p->indices, tp.ps1Palette));
         }
     }
     const bool haveShown = p && p->error.empty() && p->key == key && tp.srcTex && tp.ps1Tex;

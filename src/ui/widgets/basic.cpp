@@ -60,6 +60,25 @@ float centerY(ImFont* font, float size, float y0, float y1) {
     float h = measure(font, size, "Ag").y;
     return std::floor(y0 + (y1 - y0 - h) * 0.5f);
 }
+
+void pushBareInputStyle(ImFont* font, float size, float padY) {
+    ImGui::PushFont(font, size);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0, padY));
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
+    ImGui::PushStyleColor(ImGuiCol_FrameBg, 0u);
+    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, 0u);
+    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, 0u);
+    ImGui::PushStyleColor(ImGuiCol_Text, color::text);
+    ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, rgb(0x8b7bff, 110));
+    ImGui::PushStyleColor(ImGuiCol_InputTextCursor, color::accentHover);
+    ImGui::PushStyleColor(ImGuiCol_NavCursor, 0u);
+}
+
+void popBareInputStyle() {
+    ImGui::PopStyleColor(7);
+    ImGui::PopStyleVar(2);
+    ImGui::PopFont();
+}
 }  // namespace detail
 
 void textCentered(ImDrawList* dl, ImRect r, ImFont* font, float size, ImU32 col, const char* t) {
@@ -264,16 +283,7 @@ bool searchField(const char* id, ImRect r, const char* placeholder, const char* 
         const float right = hasText ? clear.Min.x : r.Max.x - space::sm;
         float padY = centerY(f.regular, type::body, r.Min.y, r.Max.y) - r.Min.y;
         ImGui::SetCursorScreenPos(ImVec2(textX, r.Min.y));
-        ImGui::PushFont(f.regular, type::body);
-        ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0, padY));
-        ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
-        ImGui::PushStyleColor(ImGuiCol_FrameBg, 0u);
-        ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, 0u);
-        ImGui::PushStyleColor(ImGuiCol_FrameBgActive, 0u);
-        ImGui::PushStyleColor(ImGuiCol_Text, color::text);
-        ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, rgb(0x8b7bff, 110));
-        ImGui::PushStyleColor(ImGuiCol_InputTextCursor, color::accentHover);
-        ImGui::PushStyleColor(ImGuiCol_NavCursor, 0u);
+        pushBareInputStyle(f.regular, type::body, padY);
         ImGui::SetNextItemWidth(std::max(8.0f, right - textX));
         if (focus) ImGui::SetKeyboardFocusHere();
         ImGui::PushID(id);
@@ -282,9 +292,7 @@ bool searchField(const char* id, ImRect r, const char* placeholder, const char* 
                          ImGuiInputTextFlags_CallbackResize | ImGuiInputTextFlags_EscapeClearsAll, resizeString, query);
         interactiveRects().push_back(r);
         ImGui::PopID();
-        ImGui::PopStyleColor(7);
-        ImGui::PopStyleVar(2);
-        ImGui::PopFont();
+        popBareInputStyle();
         editing = ImGui::GetActiveID() == inputId;
     }
     if (!query || (query->empty() && !editing))

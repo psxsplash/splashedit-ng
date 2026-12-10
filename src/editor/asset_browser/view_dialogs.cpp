@@ -16,6 +16,7 @@
 #include "ui/texture_image.h"
 #include "ui/theme.h"
 #include "ui/widgets.h"
+#include "editor/prompt_modal.hh"
 #include "editor/asset_browser/view_internal.hh"
 
 namespace ui {
@@ -146,11 +147,7 @@ void AssetBrowser::menu(editor::Document& doc) {
     float w, h;
     menuSize(items, &w, &h);
     placeMenu(m_menuPos, m_menuPos, w, &h);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-    ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0f);
-    const bool shown = ImGui::BeginPopup(id, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                                                 ImGuiWindowFlags_NoSavedSettings);
-    ImGui::PopStyleVar(2);
+    const bool shown = beginMenuPopup(id);
     if (!shown) return;
     std::function<void()> run = menuRows(items, w, h, "assets.menu");
     if (run || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) ImGui::CloseCurrentPopup();
@@ -168,17 +165,7 @@ void AssetBrowser::prompt(editor::Document& doc) {
     if (m_ask == Ask::None) return;
     const AssetEntry* e = m_index.find(m_askFor);
     const float w = 460;
-    ImVec2 d = ImGui::GetIO().DisplaySize;
-    ImGui::SetNextWindowPos(ImVec2(d.x * 0.5f, d.y * 0.42f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(w, 0));
-    ImGui::PushStyleColor(ImGuiCol_PopupBg, color::raised);
-    ImGui::PushStyleColor(ImGuiCol_Border, color::borderStrong);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(space::lg, space::lg));
-    ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, radius::card);
-    ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 1.0f);
-    const bool shown = ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove);
-    ImGui::PopStyleVar(3);
-    ImGui::PopStyleColor(2);
+    const bool shown = beginPromptModal(id, w);
     if (!shown) {
         m_ask = Ask::None;
         return;
@@ -223,29 +210,7 @@ void AssetBrowser::prompt(editor::Document& doc) {
     text(dl, ImVec2(o.x, y), f.semibold, type::title, color::text, fit(f.semibold, type::title, title, inner).c_str());
     y += 26;
     // The body wraps at the prompt's width.
-    {
-        std::string line, word;
-        auto flush = [&]() {
-            text(dl, ImVec2(o.x, y), f.regular, type::label, color::textDim, line.c_str());
-            y += 18;
-            line.clear();
-        };
-        for (size_t i = 0; i <= body.size(); ++i) {
-            if (i == body.size() || body[i] == ' ') {
-                const std::string next = line.empty() ? word : line + " " + word;
-                if (!line.empty() && measure(f.regular, type::label, next.c_str()).x > inner) {
-                    flush();
-                    line = word;
-                } else {
-                    line = next;
-                }
-                word.clear();
-            } else {
-                word += body[i];
-            }
-        }
-        if (!line.empty()) flush();
-    }
+    promptBody(dl, f, o.x, y, inner, body);
     if (!lines.empty()) {
         y += space::xs;
         const size_t maxLines = 6;

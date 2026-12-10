@@ -386,10 +386,7 @@ void testUiFontSpacing() {
     CHECK(advances(given) == gv);
 
     // The scene file: defaults left out, others kept and read back.
-    auto slurp = [](const fs::path& f) {
-        std::ifstream in(f, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    };
+    auto slurp = [](const fs::path& f) { return fileBytes(f); };
     splash::Scene sc;
     sc.fonts.push_back(uf);
     splash::saveScene(sc, dir / "plain.scene");

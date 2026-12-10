@@ -83,15 +83,7 @@ int cmdDisc(int argc, char** argv) {
     if (scenePaths.empty() || outPath.empty() || engine.empty()) return usage();
     std::vector<splash::Scene> scenes;
     std::vector<std::string> names;
-    for (const std::string& path : scenePaths) {
-        try {
-            scenes.push_back(splash::loadScene(path));
-            names.push_back(fs::path(path).stem().string());
-        } catch (const std::exception& e) {
-            std::fprintf(stderr, "error: %s: %s\n", path.c_str(), e.what());
-            return 1;
-        }
-    }
+    if (!loadScenes(scenePaths, scenes, names)) return 1;
     try {
         std::vector<const splash::Scene*> ptrs;
         for (const splash::Scene& s : scenes) ptrs.push_back(&s);

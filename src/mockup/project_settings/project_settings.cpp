@@ -75,15 +75,7 @@ void projectSettings(State& st, ImDrawList* dl, ImRect r, float y, editor::Docum
     }
     ImGui::PopClipRect();
 
-    const float content = y + space::xl - (top0 - scroll), view = r.Max.y - top0;
-    const float maxScroll = std::max(0.0f, content - view);
-    if (maxScroll > 0 && ImGui::IsMouseHoveringRect(r.Min, r.Max) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId))
-        scroll -= ImGui::GetIO().MouseWheel * 48.0f;
-    scroll = std::clamp(scroll, 0.0f, maxScroll);
-    if (maxScroll > 0) {
-        const float h = view * view / content, t = top0 + (view - h) * (scroll / maxScroll);
-        dl->AddRectFilled(ImVec2(r.Max.x - 5, t + 2), ImVec2(r.Max.x - 2, t + h - 2), rgb(0xffffff, 40), 2);
-    }
+    scrollPanelBody(dl, r, top0, y + space::xl - (top0 - scroll), scroll);
 }
 
 }  // namespace mockup

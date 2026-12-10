@@ -12,14 +12,8 @@ void testStandalonePlayer() {
     const fs::path dir = g_outDir / "player";
     fs::remove_all(dir);
     fs::create_directories(dir / "disc");
-    auto write = [](const fs::path& p, const std::string& text) {
-        fs::create_directories(p.parent_path());
-        std::ofstream(p, std::ios::binary) << text;
-    };
-    auto read = [](const fs::path& p) {
-        std::ifstream in(p, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(in)), {});
-    };
+    auto write = [](const fs::path& p, const std::string& text) { makeTextFile(p, text); };
+    auto read = [](const fs::path& p) { return fileBytes(p); };
     auto executable = [](const fs::path& p) {
 #ifdef _WIN32
         (void)p;
@@ -218,14 +212,8 @@ void testPlayerOptions() {
     namespace fs = std::filesystem;
     const fs::path dir = g_outDir / "player-options";
     fs::remove_all(dir);
-    auto write = [](const fs::path& p, const std::string& text) {
-        fs::create_directories(p.parent_path());
-        std::ofstream(p, std::ios::binary) << text;
-    };
-    auto read = [](const fs::path& p) {
-        std::ifstream in(p, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(in)), {});
-    };
+    auto write = [](const fs::path& p, const std::string& text) { makeTextFile(p, text); };
+    auto read = [](const fs::path& p) { return fileBytes(p); };
     // Not const: a missing key reads as null, so a CHECK fails rather than the json asserting.
     auto parse = [](const std::string& t) { return nlohmann::json::parse(t, nullptr, false); };
 
@@ -414,14 +402,8 @@ void testPlayerWindow() {
     namespace fs = std::filesystem;
     const fs::path dir = g_outDir / "player-window";
     fs::remove_all(dir);
-    auto write = [](const fs::path& p, const std::string& text) {
-        fs::create_directories(p.parent_path());
-        std::ofstream(p, std::ios::binary) << text;
-    };
-    auto read = [](const fs::path& p) {
-        std::ifstream in(p, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(in)), {});
-    };
+    auto write = [](const fs::path& p, const std::string& text) { makeTextFile(p, text); };
+    auto read = [](const fs::path& p) { return fileBytes(p); };
     auto parse = [](const std::string& t) { return nlohmann::json::parse(t, nullptr, false); };
     auto be32 = [](uint32_t v) {
         std::string s;
@@ -543,14 +525,8 @@ void testWebExport() {
     namespace fs = std::filesystem;
     const fs::path dir = g_outDir / "web";
     fs::remove_all(dir);
-    auto write = [](const fs::path& p, const std::string& text) {
-        fs::create_directories(p.parent_path());
-        std::ofstream(p, std::ios::binary) << text;
-    };
-    auto read = [](const fs::path& p) {
-        std::ifstream in(p, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(in)), {});
-    };
+    auto write = [](const fs::path& p, const std::string& text) { makeTextFile(p, text); };
+    auto read = [](const fs::path& p) { return fileBytes(p); };
     const fs::path redux = dir / "redux-web", bin = dir / "disc" / "My Game.bin";
     for (const char* f : splash::kReduxWebFiles) write(redux / f, std::string("web ") + f);
     write(bin, "raw sectors");
@@ -624,14 +600,8 @@ void testWebLinkExport() {
     namespace fs = std::filesystem;
     const fs::path dir = g_outDir / "weblink";
     fs::remove_all(dir);
-    auto write = [](const fs::path& p, const std::string& text) {
-        fs::create_directories(p.parent_path());
-        std::ofstream(p, std::ios::binary) << text;
-    };
-    auto read = [](const fs::path& p) {
-        std::ifstream in(p, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(in)), {});
-    };
+    auto write = [](const fs::path& p, const std::string& text) { makeTextFile(p, text); };
+    auto read = [](const fs::path& p) { return fileBytes(p); };
     auto has = [](const std::string& s, const std::string& what) { return s.find(what) != std::string::npos; };
     const fs::path bin = dir / "disc" / "My Game.bin";
     write(bin, "raw sectors");

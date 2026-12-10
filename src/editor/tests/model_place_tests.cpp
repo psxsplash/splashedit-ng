@@ -146,14 +146,7 @@ void testPlaceOneNodeModel() {
                 if (fo.object == &o->children[c]) out.push_back(fo.worldPosition);
         return out;
     };
-    auto same = [](const std::vector<splash::Vec3>& a, const std::vector<splash::Vec3>& b) {
-        bool ok = !a.empty() && a.size() == b.size();
-        for (size_t i = 0; ok && i < a.size(); ++i) ok = nearV(a[i], b[i], 1e-4f);
-        if (!ok)
-            for (size_t i = 0; i < a.size() && i < b.size(); ++i)
-                std::fprintf(stderr, "  %zu: (%g %g %g) vs (%g %g %g)\n", i, a[i].x, a[i].y, a[i].z, b[i].x, b[i].y, b[i].z);
-        return ok;
-    };
+    auto same = [](const std::vector<splash::Vec3>& a, const std::vector<splash::Vec3>& b) { return samePoints(a, b); };
 
     // (a) Dropped at (4, 5, 6): the node's transform on top of the drop point.
     const splash::Vec3 drop{4, 5, 6};

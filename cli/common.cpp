@@ -1,4 +1,5 @@
 #include <cstdio>
+#include <exception>
 
 #include "common.h"
 
@@ -126,6 +127,20 @@ void printRaised(const splash::ExportStats& st) {
     std::printf("render buffers: scene 0 raised to ordering_table=%u bump=%u (alone %u, %u): psxsplash allocates them "
                 "once, from scene 0, so it carries the largest of the build\n",
                 st.orderingTableSize, st.bumpAllocatorSize, st.ownOrderingTableSize, st.ownBumpAllocatorSize);
+}
+
+bool loadScenes(const std::vector<std::string>& paths, std::vector<splash::Scene>& scenes, std::vector<std::string>& names) {
+    namespace fs = std::filesystem;
+    for (const std::string& path : paths) {
+        try {
+            scenes.push_back(splash::loadScene(path));
+            names.push_back(fs::path(path).stem().string());
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "error: %s: %s\n", path.c_str(), e.what());
+            return false;
+        }
+    }
+    return true;
 }
 
 }  // namespace cli

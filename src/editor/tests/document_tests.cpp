@@ -151,10 +151,7 @@ void testSceneEdgeFade() {
     const fs::path dir = g_outDir / "edgefade";
     fs::remove_all(dir);
     fs::create_directories(dir);
-    auto slurp = [](const fs::path& f) {
-        std::ifstream in(f, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    };
+    auto slurp = [](const fs::path& f) { return fileBytes(f); };
     editor::Document d;
     d.reset(sample(), dir, "edge");
     CHECK(!d.save());
@@ -227,10 +224,7 @@ void testReverb() {
     fs::copy_file(fs::path(SPLASHEDIT_SOURCE_DIR) / "tests" / "audio" / "noise22.wav", dir / "audio" / "noise.wav");
     for (const char* sub : {"meshes", "textures", "scripts"})
         fs::copy(project / sub, dir / sub, fs::copy_options::recursive);
-    auto slurp = [](const fs::path& f) {
-        std::ifstream in(f, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    };
+    auto slurp = [](const fs::path& f) { return fileBytes(f); };
     auto object = [](const char* name, splash::Vec3 pos) {
         splash::Object o;
         o.name = name;
@@ -436,14 +430,7 @@ void testMemCard() {
     const std::filesystem::path root = g_outDir / "memcard";
     std::filesystem::remove_all(root, ec);
     std::filesystem::create_directories(root / "textures", ec);
-    auto image = [](int w, int h, auto px) {
-        splash::Image img;
-        img.width = w, img.height = h;
-        img.pixels.resize(size_t(w) * h);
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++) img.pixels[size_t(y) * w + x] = px(x, h - 1 - y);  // top row first
-        return img;
-    };
+    auto image = [](int w, int h, auto px) { return imageTopFirst(w, h, px); };
     splash::savePng(image(16, 16,
                           [](int x, int y) {
                               if (x == 0 && y == 0) return splash::Image::Px{0, 0, 0, 0};

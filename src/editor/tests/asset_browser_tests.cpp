@@ -165,10 +165,7 @@ void testAssetBrowser() {
         rescan();
         return o;
     };
-    auto slurp = [](const fs::path& p) {
-        std::ifstream in(p, std::ios::binary);
-        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-    };
+    auto slurp = [](const fs::path& p) { return fileBytes(p); };
     auto wallTexture = [&] { return doc.object({0})->mesh->materials[0].texture; };
 
     // Rename a referenced file: the file moves and the open scene's reference

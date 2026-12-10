@@ -14,6 +14,7 @@
 #include "ui/icons.h"
 #include "ui/theme.h"
 #include "ui/widgets.h"
+#include "editor/prompt_modal.hh"
 #include "editor/lua_editor_view/internal.hh"
 
 namespace ui {
@@ -332,17 +333,7 @@ void ScriptTabs::closePrompt() {
     }
     if (m_closing < 0 || m_closing >= (int)m_tabs.size()) return;
     const float w = 420;
-    ImVec2 d = ImGui::GetIO().DisplaySize;
-    ImGui::SetNextWindowPos(ImVec2(d.x * 0.5f, d.y * 0.42f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(w, 0));
-    ImGui::PushStyleColor(ImGuiCol_PopupBg, color::raised);
-    ImGui::PushStyleColor(ImGuiCol_Border, color::borderStrong);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(space::lg, space::lg));
-    ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, radius::card);
-    ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 1.0f);
-    const bool open = ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove);
-    ImGui::PopStyleVar(3);
-    ImGui::PopStyleColor(2);
+    const bool open = beginPromptModal(id, w);
     if (!open) {
         m_closing = -1;
         return;
@@ -410,11 +401,7 @@ void ScriptTabs::tabMenu() {
     float w, h;
     menuSize(items, &w, &h);
     placeMenu(m_menuPos, m_menuPos, w, &h);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-    ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0f);
-    const bool shown = ImGui::BeginPopup(id, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                                                 ImGuiWindowFlags_NoSavedSettings);
-    ImGui::PopStyleVar(2);
+    const bool shown = beginMenuPopup(id);
     if (!shown) return;
     std::function<void()> run = menuRows(items, w, h, "tabs.menu");
     if (run || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) ImGui::CloseCurrentPopup();
@@ -437,17 +424,7 @@ void ScriptTabs::convertPrompt() {
         return;
     }
     const float w = 460;
-    ImVec2 d = ImGui::GetIO().DisplaySize;
-    ImGui::SetNextWindowPos(ImVec2(d.x * 0.5f, d.y * 0.42f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(w, 0));
-    ImGui::PushStyleColor(ImGuiCol_PopupBg, color::raised);
-    ImGui::PushStyleColor(ImGuiCol_Border, color::borderStrong);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(space::lg, space::lg));
-    ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, radius::card);
-    ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 1.0f);
-    const bool open = ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove);
-    ImGui::PopStyleVar(3);
-    ImGui::PopStyleColor(2);
+    const bool open = beginPromptModal(id, w);
     if (!open) {
         m_converting = -1;
         return;
@@ -465,27 +442,7 @@ void ScriptTabs::convertPrompt() {
     {
         const std::string body = "The blocks become a Lua script and every reference to the script follows. "
                                  "The editor can't turn Lua back into blocks; Ctrl+Z undoes this.";
-        std::string line, word;
-        auto flush = [&]() {
-            text(dl, ImVec2(o.x, y), f.regular, type::label, color::textDim, line.c_str());
-            y += 18;
-            line.clear();
-        };
-        for (size_t k = 0; k <= body.size(); ++k) {
-            if (k == body.size() || body[k] == ' ') {
-                const std::string next = line.empty() ? word : line + " " + word;
-                if (!line.empty() && measure(f.regular, type::label, next.c_str()).x > inner) {
-                    flush();
-                    line = word;
-                } else {
-                    line = next;
-                }
-                word.clear();
-            } else {
-                word += body[k];
-            }
-        }
-        if (!line.empty()) flush();
+        promptBody(dl, f, o.x, y, inner, body);
     }
     y += 16;
     auto width = [&](const char* l) { return space::md * 2 + measure(f.medium, type::body, l).x; };

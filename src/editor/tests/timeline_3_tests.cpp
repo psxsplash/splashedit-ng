@@ -95,10 +95,7 @@ void testTimelinePreview() {
     d.reset(sc);
     const std::filesystem::path dir = g_outDir / "timeline_preview";
     std::filesystem::create_directories(dir);
-    auto bytes = [](const std::filesystem::path& f) {
-        std::ifstream in(f, std::ios::binary);
-        return std::string(std::istreambuf_iterator<char>(in), {});
-    };
+    auto bytes = [](const std::filesystem::path& f) { return fileBytes(f); };
     splash::saveScene(d.scene(), dir / "before.scene");
     const unsigned rev = d.revision();
     const size_t hist = d.historySize();

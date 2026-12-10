@@ -303,10 +303,7 @@ void testLuaScriptFile() {
     CHECK(s.dirty() && s.title() == "door.lua");  // not on disk yet
     s.buffer.insert("function onCreate(self)\nend\n");
     CHECK(s.save(&err) && !s.dirty());
-    auto slurp = [](const fs::path& p) {
-        std::ifstream in(p, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    };
+    auto slurp = [](const fs::path& p) { return fileBytes(p); };
     CHECK(slurp(file) == "function onCreate(self)\nend\n");
     s.buffer.moveTo({1, 3});
     s.buffer.insert(" -- done");

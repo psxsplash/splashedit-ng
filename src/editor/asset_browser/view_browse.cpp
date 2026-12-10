@@ -93,11 +93,7 @@ void AssetBrowser::header(ImDrawList* dl, ImRect h) {
         // is no room below (the docked panel sits at the bottom of the
         // window), and no taller than the window, its rows scrolling.
         placeMenu(ImVec2(tf.Max.x - mw, tf.Max.y + space::xs), ImVec2(tf.Max.x, tf.Min.y - space::xs), mw, &mh);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-        ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0f);
-        const bool shown = ImGui::BeginPopup("##typefilter", ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoDecoration |
-                                                                 ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
-        ImGui::PopStyleVar(2);
+        const bool shown = beginMenuPopup("##typefilter");
         if (shown) {
             std::function<void()> run = menuRows(items, mw, mh, "project.types");
             if (run || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) ImGui::CloseCurrentPopup();

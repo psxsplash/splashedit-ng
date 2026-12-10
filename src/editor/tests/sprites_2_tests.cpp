@@ -205,17 +205,8 @@ void testUiBlendTexturedExport() {
 // so a set is n animations named in increasing-yaw order, one after another.
 void testSpriteDirectionSets() {
     using namespace roomtest;
-    const fs::path src = SPLASHEDIT_SOURCE_DIR;
     const fs::path project = g_outDir / "spritedirs";
-    fs::remove_all(project);
-    fs::create_directories(project);
-    fs::copy(src / "tests" / "sprite", project, fs::copy_options::recursive);
-    splash::Scene scene = splash::loadScene(project / "sprite.scene");
-    for (splash::Object& o : scene.objects)
-        if (o.mesh) {
-            o.mesh->mesh = (src / "examples" / "courtyard" / "meshes" / "crate.mesh").string();
-            for (splash::Material& m : o.mesh->materials) m.texture = (src / "examples" / "courtyard" / "textures" / "crate.png").string();
-        }
+    splash::Scene scene = spriteTestScene(project);
     // hero: walk 0+4, jump 4+4 on 8 cells; fx: spark 2+5 on 8 cells.
     CHECK(scene.spriteSheets.size() == 2 && scene.spriteSheets[0].anims.size() == 2 && scene.spriteSheets[1].anims.size() == 1);
 

@@ -638,13 +638,7 @@ static void spriteSheetsSection(State& st, ImDrawList* dl, editor::Document& doc
         scriptLine("spritepreview", "scene: sprite preview " + previewLine);
     }
 
-    if (!open) {
-        ImGui::PopClipRect();
-        y = stop + 34 + space::md;
-    } else {
-        dl->AddRect(ImVec2(x0, stop), ImVec2(x1, y + space::sm), rgb(0xffffff, 10), radius::card);
-        y += space::sm + space::md;
-    }
+    endSectionCard(dl, open, x0, x1, stop, y);
 }
 
 // The scene inspector's Tilemap section: the scene's one tilemap (psxsplash's
@@ -1010,13 +1004,7 @@ static void tilemapSection(State& st, ImDrawList* dl, editor::Document& doc, flo
         scriptLine("tilemapexport", "scene: tilemap export " + ex);
     }
 
-    if (!open) {
-        ImGui::PopClipRect();
-        y = stop + 34 + space::md;
-    } else {
-        dl->AddRect(ImVec2(x0, stop), ImVec2(x1, y + space::sm), rgb(0xffffff, 10), radius::card);
-        y += space::sm + space::md;
-    }
+    endSectionCard(dl, open, x0, x1, stop, y);
 }
 
 }  // namespace mockup

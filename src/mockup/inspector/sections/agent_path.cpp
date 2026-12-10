@@ -32,14 +32,7 @@ void agentSection(ObjectInspector& cx) {
         top = y;
         compSection("s_agent", editor::ComponentKind::Agent);
         // Wrapped text across the section from its left edge, named for scripted tests.
-        auto caption = [&](const std::string& id, const std::string& t, ImU32 col) {
-            const float tx = x0 + space::sm, w = x1 - space::sm - tx;
-            const ImVec2 at(tx, y + space::xs);
-            const ImVec2 ts = f.regular->CalcTextSizeA(type::caption, FLT_MAX, w, t.c_str());
-            dl->AddText(f.regular, type::caption, at, col, t.c_str(), nullptr, w);
-            nameRect(id, ImRect(at, at + ts));
-            y += ts.y + space::xs + space::sm;
-        };
+        auto caption = [&](const std::string& id, const std::string& t, ImU32 col) { namedCaption(dl, f, x0, x1, y, id, t, col); };
         toggleRow("agenabled", "Start enabled", "On, the agent runs from the moment the scene loads. Off, it waits for Agent.SetEnabled(self, true).",
                   ag.startEnabled, [](splash::Object& ob) { ob.agent->startEnabled = !ob.agent->startEnabled; });
         number("agspeed", "Move speed", "How fast it walks, in metres per second (stored per frame at 30 fps).", ag.moveSpeed, "m/s",
@@ -264,14 +257,7 @@ void pathSection(ObjectInspector& cx) {
         const std::string name = o->name;
         top = y;
         compSection("s_path", editor::ComponentKind::Path);
-        auto caption = [&](const std::string& id, const std::string& t, ImU32 col) {
-            const float tx = x0 + space::sm, w = x1 - space::sm - tx;
-            const ImVec2 at(tx, y + space::xs);
-            const ImVec2 ts = f.regular->CalcTextSizeA(type::caption, FLT_MAX, w, t.c_str());
-            dl->AddText(f.regular, type::caption, at, col, t.c_str(), nullptr, w);
-            nameRect(id, ImRect(at, at + ts));
-            y += ts.y + space::xs + space::sm;
-        };
+        auto caption = [&](const std::string& id, const std::string& t, ImU32 col) { namedCaption(dl, f, x0, x1, y, id, t, col); };
         // This object as the scene places it: the curve, and world <-> object space for new points.
         const splash::Object* self = doc.object(path);
         splash::FlatObject me{};
@@ -418,14 +404,7 @@ void followPathSection(ObjectInspector& cx) {
         const std::string name = o->name;
         top = y;
         compSection("s_followpath", editor::ComponentKind::FollowPath);
-        auto caption = [&](const std::string& id, const std::string& t, ImU32 col) {
-            const float tx = x0 + space::sm, w = x1 - space::sm - tx;
-            const ImVec2 at(tx, y + space::xs);
-            const ImVec2 ts = f.regular->CalcTextSizeA(type::caption, FLT_MAX, w, t.c_str());
-            dl->AddText(f.regular, type::caption, at, col, t.c_str(), nullptr, w);
-            nameRect(id, ImRect(at, at + ts));
-            y += ts.y + space::xs + space::sm;
-        };
+        auto caption = [&](const std::string& id, const std::string& t, ImU32 col) { namedCaption(dl, f, x0, x1, y, id, t, col); };
         std::vector<std::string> paths;
         for (const splash::FlatObject& fo : splash::flatten(doc.scene()))
             if (fo.object->path && fo.object != o) paths.push_back(fo.object->name);

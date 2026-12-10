@@ -18,8 +18,6 @@ namespace splash {
 namespace fs = std::filesystem;
 using json = nlohmann::ordered_json;
 
-namespace {
-
 std::set<std::string> trackTargets(const Scene& scene) {
     std::set<std::string> out;
     auto add = [&](const std::vector<CutsceneTrack>& tracks) {
@@ -32,6 +30,8 @@ std::set<std::string> trackTargets(const Scene& scene) {
     for (const Animation& a : scene.animations) add(a.tracks);
     return out;
 }
+
+namespace {
 
 bool staticMesh(const FlatObject& fo, const std::set<std::string>& moved) {
     if (!fo.activeInHierarchy) return false;

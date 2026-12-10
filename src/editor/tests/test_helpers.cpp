@@ -164,6 +164,59 @@ std::string fileBytes(const std::filesystem::path& p) {
     return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
 }
 
+void makeTextFile(const std::filesystem::path& p, const std::string& text) {
+    std::filesystem::create_directories(p.parent_path());
+    std::ofstream(p, std::ios::binary) << text;
+}
+
+int compiledBlocks(const std::vector<std::string>& sources) {
+    int compiled = 0;
+    for (const std::string& src : sources) {
+        try {
+            splash::compileLua(src, "blocks.lua");
+            compiled++;
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "  blocks: does not compile: %s\n%s", e.what(), src.c_str());
+        }
+    }
+    return compiled;
+}
+
+bool samePoints(const std::vector<splash::Vec3>& a, const std::vector<splash::Vec3>& b) {
+    bool ok = !a.empty() && a.size() == b.size();
+    for (size_t i = 0; ok && i < a.size(); ++i) ok = nearV(a[i], b[i], 1e-4f);
+    if (!ok)
+        for (size_t i = 0; i < a.size() && i < b.size(); ++i)
+            std::fprintf(stderr, "  %zu: (%g %g %g) vs (%g %g %g)\n", i, a[i].x, a[i].y, a[i].z, b[i].x, b[i].y, b[i].z);
+    return ok;
+}
+
+splash::Object* findNamed(splash::Scene& sc, const std::string& name) {
+    std::function<splash::Object*(std::vector<splash::Object>&)> walk = [&](std::vector<splash::Object>& v) -> splash::Object* {
+        for (splash::Object& o : v) {
+            if (o.name == name) return &o;
+            if (splash::Object* c = walk(o.children)) return c;
+        }
+        return nullptr;
+    };
+    return walk(sc.objects);
+}
+
+splash::Scene spriteTestScene(const std::filesystem::path& project) {
+    namespace fs = std::filesystem;
+    const fs::path src = SPLASHEDIT_SOURCE_DIR;
+    fs::remove_all(project);
+    fs::create_directories(project);
+    fs::copy(src / "tests" / "sprite", project, fs::copy_options::recursive);
+    splash::Scene scene = splash::loadScene(project / "sprite.scene");
+    for (splash::Object& o : scene.objects)
+        if (o.mesh) {
+            o.mesh->mesh = (src / "examples" / "courtyard" / "meshes" / "crate.mesh").string();
+            for (splash::Material& m : o.mesh->materials) m.texture = (src / "examples" / "courtyard" / "textures" / "crate.png").string();
+        }
+    return scene;
+}
+
 std::vector<uint16_t> vramFromFile(const std::filesystem::path& file) {
     std::vector<uint16_t> vram(1024 * 512, 0);
     std::ifstream in(file, std::ios::binary);

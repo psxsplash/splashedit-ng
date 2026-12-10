@@ -4,6 +4,17 @@ using namespace edtest;
 
 namespace fs = std::filesystem;
 
+// A w x h image whose pixel (x, y) is px(x, y), rows in the order splash::Image keeps them.
+template <typename Px>
+static splash::Image gridImage(int w, int h, Px px) {
+    splash::Image img;
+    img.width = w, img.height = h;
+    img.pixels.resize(size_t(w) * h);
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) img.pixels[size_t(y) * w + x] = px(x, y);
+    return img;
+}
+
 // Meter fixes (#194): every one-click fix's saving is the meters' change once
 // it is applied to the document, measured by exporting the edited scene; undo
 // puts the scene and the meters back. A texture shared by two meshes drops for
@@ -17,14 +28,7 @@ void testMeterFixes() {
     fs::remove_all(dir, ec);
     fs::create_directories(dir / "textures", ec);
     fs::create_directories(dir / "meshes", ec);
-    auto image = [](int w, int h, auto px) {
-        splash::Image img;
-        img.width = w, img.height = h;
-        img.pixels.resize(size_t(w) * h);
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++) img.pixels[size_t(y) * w + x] = px(x, y);
-        return img;
-    };
+    auto image = [](int w, int h, auto px) { return gridImage(w, h, px); };
     // a: a 128x128 gradient (many colours), b: 64x64 in 10 colours.
     splash::savePng(image(128, 128, [](int x, int y) { return splash::Image::Px{x / 127.f, y / 127.f, 0.4f, 1}; }),
                     dir / "textures/a.png");
@@ -169,14 +173,7 @@ void testMeterFixCarriers() {
     fs::remove_all(dir, ec);
     fs::create_directories(dir / "textures", ec);
     fs::create_directories(dir / "meshes", ec);
-    auto image = [](int w, int h, auto px) {
-        splash::Image img;
-        img.width = w, img.height = h;
-        img.pixels.resize(size_t(w) * h);
-        for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++) img.pixels[size_t(y) * w + x] = px(x, y);
-        return img;
-    };
+    auto image = [](int w, int h, auto px) { return gridImage(w, h, px); };
     // 256x256 each: one atlas of its own at any depth, so every drop frees one.
     splash::savePng(image(256, 256, [](int x, int y) { return splash::Image::Px{x / 255.f, y / 255.f, 0.3f, 1}; }), dir / "textures/u.png");
     splash::savePng(image(256, 256, [](int x, int y) { return splash::Image::Px{0.5f, x / 255.f, y / 255.f, 1}; }), dir / "textures/s.png");

@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <functional>
 #include <map>
+#include <set>
 #include <optional>
 #include <string>
 #include <vector>
@@ -37,6 +38,10 @@ constexpr int kBgMaxLayerTiles = 1024;
 using ScriptNames = std::map<std::string, std::string>;
 ScriptNames scriptNamedObjects(const Scene& scene, const std::vector<FlatObject>& flats,
                                const std::function<std::string(const std::string&)>& luaSource);
+
+// Names of the objects a cutscene or animation track moves, turns, switches
+// or scrolls the UVs of.
+std::set<std::string> trackTargets(const Scene& scene);
 
 // Objects the game stops drawing while a background shows, because the bake
 // drew them: active static meshes with no script, skin, agent, player or

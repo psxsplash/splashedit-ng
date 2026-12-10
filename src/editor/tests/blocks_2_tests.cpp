@@ -263,15 +263,7 @@ void testBlocksPlayers() {
         }
     CHECK(files >= 8 && same == files && v1 == files);
 
-    int compiled = 0;
-    for (const std::string& src : generated) {
-        try {
-            splash::compileLua(src, "blocks.lua");
-            compiled++;
-        } catch (const std::exception& e) {
-            std::fprintf(stderr, "  blocks: does not compile: %s\n%s", e.what(), src.c_str());
-        }
-    }
+    const int compiled = compiledBlocks(generated);
     CHECK(generated.size() >= 20 && compiled == int(generated.size()));
 }
 
@@ -301,10 +293,7 @@ void testSeqRenameBlocks() {
     std::error_code ec;
     fs::remove_all(dir, ec);
     fs::create_directories(dir / "scripts", ec);
-    auto get = [&](const char* p) {
-        std::ifstream in(dir / p, std::ios::binary);
-        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-    };
+    auto get = [&](const char* p) { return fileBytes(dir / p); };
     std::ofstream(dir / "scripts/door.blocks", std::ios::binary) << text;
     std::ofstream(dir / "scripts/bad.blocks", std::ios::binary) << "{ \"intro\"";
     splash::Scene sc;
@@ -341,10 +330,7 @@ void testBlocksConvert() {
     fs::remove_all(proj.parent_path(), ec);
     fs::create_directories(proj / "scripts", ec);
     auto write = [&](const std::string& rel, const std::string& text) { std::ofstream(proj / rel, std::ios::binary) << text; };
-    auto slurp = [](const fs::path& p) {
-        std::ifstream in(p, std::ios::binary);
-        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-    };
+    auto slurp = [](const fs::path& p) { return fileBytes(p); };
     const std::string door = splash::saveBlocks(blockScript({{"opened", "0"}}, {{blk("on_create"), blk("log", "", {bnum("1")})}}));
     const std::string broken = splash::saveBlocks(blockScript({}, {{blk("on_create"), blk("hide")}}));
     const splash::LuaGen gen = splash::blocksToLua(splash::parseBlocks(door, "scripts/door.blocks"));

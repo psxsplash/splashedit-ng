@@ -283,6 +283,9 @@ std::function<void()> menuRows(const std::vector<MenuItem>& items, float w, floa
 // and its bottom on `flip.y` when there is none below, inside the window
 // (ui::popupAt). `*h` becomes the height it gets; menuRows scrolls the rest.
 void placeMenu(ImVec2 at, ImVec2 flip, float w, float* h);
+// Begins the popup `id` as menuRows draws one: no padding, border, background
+// or decoration of ImGui's own, not movable. ImGui::EndPopup() when true.
+bool beginMenuPopup(const char* id);
 
 // The broadcast safe areas over a picture shown in `frame` (editor/tv_preview.hh):
 // action-safe (the central 90%) and title-safe (80%), 1-pixel lines on whole

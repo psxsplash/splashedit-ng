@@ -176,6 +176,10 @@ float buttonWidth(const char* ic, const char* label);
 
 void pushPopupStyle();
 
+// Opens the centred modal `id` (no title bar, not movable) `w` wide, its
+// centre at fy of the window's height, in the popup style. True while open.
+bool beginModal(const char* id, ImVec2 size, float w, float fy);
+
 void playSetup(State& st, const editor::Document& doc, ImVec2 size);
 
 extern ImRect g_menuRects[7];
@@ -893,6 +897,16 @@ int reverbCombo(const char* id, ImRect r, int current, const char* zeroLabel);
 std::string reverbTip(const char* lead);
 
 const char* reverbKey(int id);
+
+// Closes a settings card section() opened at `top`: a folded one pops the
+// empty clip rect its body ran under and puts y back under the header; an
+// open one gets its outline and the gap below it.
+void endSectionCard(ImDrawList* dl, bool open, float x0, float x1, float top, float& y);
+
+// A settings panel's body (from `top0` down `r`) taller than the panel: the
+// wheel scrolls it and a thin bar at the right edge shows where the view
+// sits. `content` is the body's height as measured at the current `scroll`.
+void scrollPanelBody(ImDrawList* dl, ImRect r, float top0, float content, float& scroll);
 
 void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Document& doc);
 

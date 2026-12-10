@@ -40,18 +40,6 @@ void say(const char* tag, const std::string& line) {
     std::fflush(stdout);
 }
 
-void upload(unsigned& tex, int w, int h, const std::vector<uint8_t>& rgba) {
-    if (!tex) glGenTextures(1, &tex);
-    glBindTexture(GL_TEXTURE_2D, tex);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
-    glBindTexture(GL_TEXTURE_2D, 0);
-}
-
 const char* blendName(int mode) {
     static const char* names[4] = {"B/2 + F/2", "B + F", "B - F", "B + F/4"};
     return names[mode & 3];
@@ -205,8 +193,8 @@ void FramePanel::sync() {
     const size_t target = replayTarget();
     if (m_gpu.done != target) gpuraster::replay(m_list, target, m_gpu);
     if (m_uploaded == target && m_tex && m_vramTex) return;
-    upload(m_tex, m_areaW, m_areaH, gpuraster::rgba(m_gpu, m_areaX, m_areaY, m_areaW, m_areaH));
-    upload(m_vramTex, gpuraster::kVramWidth, gpuraster::kVramHeight,
+    ui::uploadNearest(m_tex, m_areaW, m_areaH, gpuraster::rgba(m_gpu, m_areaX, m_areaY, m_areaW, m_areaH));
+    ui::uploadNearest(m_vramTex, gpuraster::kVramWidth, gpuraster::kVramHeight,
            gpuraster::rgba(m_gpu, 0, 0, gpuraster::kVramWidth, gpuraster::kVramHeight));
     m_uploaded = target;
 }

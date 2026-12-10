@@ -167,13 +167,7 @@ void standalonePlayerSection(ProjectSettings& cx) {
                 std::fflush(stdout);
             }
         }
-        if (!sOpen) {
-            ImGui::PopClipRect();
-            y = stop + 34 + space::md;
-        } else {
-            dl->AddRect(ImVec2(x0, stop), ImVec2(x1, y + space::sm), rgb(0xffffff, 10), radius::card);
-            y += space::sm + space::md;
-        }
+        endSectionCard(dl, sOpen, x0, x1, stop, y);
     }
 
 }

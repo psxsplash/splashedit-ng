@@ -116,20 +116,6 @@ static float importStatus(ImDrawList* dl, ImRect bar, float x, State& st) {
     return r.Max.x + space::xl;
 }
 
-// Uploads an RGBA8 top-down image into `tex` (made on first use), nearest
-// filtered so a PS1 texel stays a hard square when magnified.
-static void uploadNearest(unsigned& tex, int w, int h, const std::vector<uint8_t>& rgba) {
-    if (!tex) glGenTextures(1, &tex);
-    glBindTexture(GL_TEXTURE_2D, tex);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
-    glBindTexture(GL_TEXTURE_2D, 0);
-}
-
 // What a fix saves on meter `m`, as the list shows it.
 static std::string fixSaving(editor::FixMeter m, long long bytes) {
     char b[48];
@@ -270,11 +256,11 @@ void meterFixPanel(State& st, editor::Document& doc) {
             mf.after.request(ka);
             std::shared_ptr<const editor::TexturePreview> pb = mf.before.latest(), pa = mf.after.latest();
             if (pb && pb->error.empty() && mf.before.generation() != mf.beforeGen) {
-                uploadNearest(mf.beforeTex, pb->width, pb->height, pb->ps1);
+                ui::uploadNearest(mf.beforeTex, pb->width, pb->height, pb->ps1);
                 mf.beforeGen = mf.before.generation();
             }
             if (pa && pa->error.empty() && mf.after.generation() != mf.afterGen) {
-                uploadNearest(mf.afterTex, pa->width, pa->height, pa->ps1);
+                ui::uploadNearest(mf.afterTex, pa->width, pa->height, pa->ps1);
                 mf.afterGen = mf.after.generation();
             }
             y += space::xs;
