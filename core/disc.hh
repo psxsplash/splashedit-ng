@@ -191,10 +191,25 @@ struct DiscTrack {
     uint32_t sectors = 0;
 };
 
+// An archive entry as writeArchiveImage laid it out. `size` is the file's
+// bytes (what the engine gets back), `sectors` what it takes on the disc;
+// `lz4Sequences` counts the sequences (token, literals, match) of an LZ4
+// entry, each a turn of the engine's decompression loop.
+struct ArchiveEntryInfo {
+    std::string name;
+    uint32_t lba = 0;
+    uint32_t sectors = 0;
+    uint32_t size = 0;
+    bool lz4 = false;
+    bool stream = false;
+    uint32_t lz4Sequences = 0;
+};
+
 struct DiscInfo {
     uint32_t sectors = 0;      // every sector in the .bin: data, trailing gap, pregaps and audio
     uint32_t dataSectors = 0;  // the data track (track 1), trailing gap included
     std::vector<DiscTrack> tracks;  // disc tracks 2, 3, ...
+    std::vector<ArchiveEntryInfo> entries;  // an archive disc's entries in disc order; none for an ISO disc
 };
 
 // CD-DA: 2352 bytes of 16-bit stereo per sector, 75 sectors a second.
@@ -236,6 +251,10 @@ DiscInfo writeLicenceImage(const std::vector<LicenceSector>& licence, const std:
 // psyqo-paths' archive key for a file name: 64-bit DJB2 (h = h * 33 ^ c from
 // 5381), as psyqo's djb::hash<uint64_t>.
 uint64_t archiveHash(const std::string& name);
+
+// The sequences in an LZ4 block (token, literals, match; the last has no
+// match): the turns psyqo-paths' lz4_decompress_block takes over it.
+uint32_t lz4Sequences(const uint8_t* block, size_t size);
 
 // The archive index sits here; psxsplash's archive loader reads it by LBA.
 constexpr uint32_t kArchiveLba = 23;

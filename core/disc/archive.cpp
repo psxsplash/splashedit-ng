@@ -26,6 +26,37 @@ uint64_t archiveHash(const std::string& name) {
     return h;
 }
 
+uint32_t lz4Sequences(const uint8_t* block, size_t size) {
+    // lz4_Block_format.md: token, literal length bytes, literals, then (but
+    // not after the last literals) a 2-byte offset and match length bytes.
+    uint32_t count = 0;
+    size_t i = 0;
+    while (i < size) {
+        const uint8_t token = block[i++];
+        count++;
+        size_t literals = token >> 4;
+        if (literals == 15) {
+            uint8_t b;
+            do {
+                if (i >= size) return count;
+                b = block[i++];
+                literals += b;
+            } while (b == 255);
+        }
+        i += literals;
+        if (i >= size) break;  // the last sequence has no match
+        i += 2;
+        if ((token & 15) == 15) {
+            uint8_t b;
+            do {
+                if (i >= size) return count;
+                b = block[i++];
+            } while (b == 255);
+        }
+    }
+    return count;
+}
+
 DiscInfo writeArchiveImage(const std::vector<ArchiveFile>& files, const std::vector<uint8_t>& exe,
                            const std::string& volume, const fs::path& bin, const std::vector<LicenceSector>& licence,
                            const std::vector<std::vector<int16_t>>& tracks, uint32_t tail) {
@@ -40,7 +71,7 @@ DiscInfo writeArchiveImage(const std::vector<ArchiveFile>& files, const std::vec
     constexpr uint32_t kMaxMargin = 4095;
     struct Packed {
         uint64_t hash = 0;
-        uint32_t size = 0, padding = 0, sectors = 0, method = kMethodStored, lba = 0;
+        uint32_t size = 0, padding = 0, sectors = 0, method = kMethodStored, lba = 0, sequences = 0;
         std::vector<uint8_t> bytes;  // what goes on the disc, front padding included
     };
     std::vector<Packed> packed;
@@ -81,6 +112,7 @@ DiscInfo writeArchiveImage(const std::vector<ArchiveFile>& files, const std::vec
                 p.padding = sectors * uint32_t(kSector) - uint32_t(n);
                 p.bytes.assign(p.padding, 0);
                 p.bytes.insert(p.bytes.end(), out.begin(), out.begin() + n);
+                p.sequences = lz4Sequences(out.data(), size_t(n));
                 // LZ4's in-place margin (lz4.h LZ4_DECOMPRESS_INPLACE_MARGIN).
                 margin = std::max(margin, (uint32_t(n) >> 8) + 32);
             }
@@ -173,7 +205,11 @@ DiscInfo writeArchiveImage(const std::vector<ArchiveFile>& files, const std::vec
     if (w.lba() != exeLba) throw std::runtime_error("archive layout drifted at PSX.EXE");
     w.emitRun(exe.data(), exe.size(), exeSectors);
     while (w.lba() < total) w.emit(nullptr, 0);
-    return w.finish(tracks);
+    DiscInfo info = w.finish(tracks);
+    for (const Packed& p : packed)
+        info.entries.push_back({names[p.hash], p.lba, p.sectors, p.size, p.method == kMethodLz4,
+                                p.method == kMethodStream, p.sequences});
+    return info;
 }
 
 }  // namespace splash
