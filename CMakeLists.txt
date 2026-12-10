@@ -158,7 +158,12 @@ add_library(splasheditdoc STATIC
     src/editor/frame_rate.cpp
     src/editor/palette_edit.cpp
     src/editor/unirom.cpp
-    src/editor/ui_canvas.cpp
+    src/editor/ui_canvas/common.cpp
+    src/editor/ui_canvas/edit.cpp
+    src/editor/ui_canvas/fonts.cpp
+    src/editor/ui_canvas/layout.cpp
+    src/editor/ui_canvas/problems.cpp
+    src/editor/ui_canvas/render.cpp
     src/editor/vertex_ao.cpp
     src/editor/vertex_paint.cpp)
 target_include_directories(splasheditdoc PUBLIC src)
@@ -303,7 +308,13 @@ add_executable(splashedit
     src/editor/frame_view.cpp
     src/editor/debugger_view.cpp
     src/editor/asset_browser_view.cpp
-    src/editor/ui_canvas_view.cpp
+    src/editor/ui_canvas/view.cpp
+    src/editor/ui_canvas/view_actions.cpp
+    src/editor/ui_canvas/view_canvas.cpp
+    src/editor/ui_canvas/view_common.cpp
+    src/editor/ui_canvas/view_element.cpp
+    src/editor/ui_canvas/view_fonts.cpp
+    src/editor/ui_canvas/view_multi.cpp
     src/editor/texture_preview_view.cpp
     src/editor/tilemap_view.cpp)
 target_include_directories(splashedit PRIVATE src)
