@@ -91,7 +91,8 @@ add_library(splashcore STATIC
     disc/movie.cpp
     disc/sector.cpp
     disc/settings.cpp
-    player.cpp
+    player/player.cpp
+    player/exe.cpp
     webexport.cpp
     font.cpp
     licencesim.cpp
@@ -106,12 +107,15 @@ add_library(splashcore STATIC
     scene/prefab.cpp
     scene/mesh.cpp
     scene/vram.cpp
-    path.cpp
+    path/curve.cpp
+    path/bake.cpp
     particles.cpp
     strings.cpp
     terrain.cpp
     skin.cpp
-    texture.cpp
+    texture/quantize.cpp
+    texture/convert.cpp
+    texture/palette.cpp
     vrampacker.cpp
     background.cpp
     bvh.cpp
