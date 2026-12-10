@@ -432,6 +432,8 @@ add_executable(splashedit
     src/mockup/viewport/preview_paint.cpp
     src/mockup/viewport/view_input.cpp
     src/mockup/viewport/viewport_panel.cpp
+    src/mockup/viewport/viewport_panel_tools.cpp
+    src/editor/lua_editor_view/bars.cpp
     src/editor/lua_editor_view/draw.cpp
     src/editor/lua_editor_view/helpers.cpp
     src/editor/lua_editor_view/tabs.cpp

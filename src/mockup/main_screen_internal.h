@@ -676,6 +676,15 @@ GizmoFrame gizmoFrame(const viewport::Ps1View& view, ImRect r, const splash::Fla
 
 bool gizmoMayHover(bool active, ImRect r);
 
+// Pieces of viewportPanel (viewport_panel_tools.cpp).
+void agentWaypointDrag(State& st, editor::Document& doc, viewport::Ps1View& view, ImRect r, ImVec2 mn, ImVec2 sz,
+                       const splash::Object* sel, bool previewing);
+void pathPointDrag(State& st, editor::Document& doc, viewport::Ps1View& view, ImRect r, ImVec2 mn, ImVec2 sz,
+                   const splash::Object* sel, bool previewing);
+void terrainBrushes(State& st, ImDrawList* dl, editor::Document& doc, viewport::Ps1View& view, ImRect r, ImVec2 mn,
+                    ImVec2 sz, ImVec2 p, const splash::Object* sel, bool previewing,
+                    const std::vector<splash::FlatObject>& flats, int kScene, int kChrome);
+
 float length(ImVec2 v);
 
 void gizmoLabel(ImDrawList* dl, ImRect r, ImVec2 c, ImVec2 at, const char* tag, ImU32 tagCol, const char* value);
