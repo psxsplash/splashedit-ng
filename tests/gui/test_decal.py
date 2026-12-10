@@ -22,7 +22,7 @@ from support.editor import ENV, launch
 from support.png import read_png_rgb as read_png
 
 
-SEARCH = '880,731'      # the Project panel's search field (assetbrowsercheck.py)
+SEARCH = '880,731'      # the Project panel's search field (test_assetbrowser.py)
 
 
 TILE = '530,812'        # the first file in its grid

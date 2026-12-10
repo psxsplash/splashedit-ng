@@ -89,7 +89,7 @@ static int fakeRedux(int argc, char** argv) {
     if (!mem) return 1;
     mem[2] = 64;          // headerSize
     mem[3] = vramOffset;  // vramOffset
-    // SPLASHEDIT_FAKE_REDUX=<w>x<h> (tests/safeareacheck.py): one frame of
+    // SPLASHEDIT_FAKE_REDUX=<w>x<h> (tests/gui/test_safearea.py): one frame of
     // that size, 75% colour bars over the top two thirds, black below with a
     // white line every 32 pixels. Any other value: no frame.
     int fw = 0, fh = 0;
@@ -106,7 +106,7 @@ static int fakeRedux(int argc, char** argv) {
     mem[0] = 0x44535850;  // magic "PXSD", last so a reader never sees a half header
     std::printf("fake redux up\n");
     std::fflush(stdout);
-    // SPLASHEDIT_FAKE_REDUX_FLIP=<n> (tests/gameviewcheck.py): vblanks at 60
+    // SPLASHEDIT_FAKE_REDUX_FLIP=<n> (tests/gui/test_gameview.py): vblanks at 60
     // a second, the frame copied to y 256 and the display area moved between
     // y 0 and y 256 every n of them, as a game showing 60/n frames a second.
     // While pause.flag is in the console directory (-portable, else

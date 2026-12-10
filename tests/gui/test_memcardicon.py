@@ -14,7 +14,7 @@ from support.editor import ENV, launch
 H = 960
 
 
-SEARCH = '880,731'  # the Project panel's search field at 1600x960 (as assetbrowsercheck.py)
+SEARCH = '880,731'  # the Project panel's search field at 1600x960 (as test_assetbrowser.py)
 
 
 TILE = '530,812'    # the first file the search shows

@@ -2,7 +2,7 @@
 # field (#158): before, ImGui's keyboard navigation took them and moved the
 # focus to another item. Tab still moves from field to field, and typing into a
 # field Tab reached still replaces its value (#158's first fix).
-# Opens a copy of tests/ui/ui.scene with --ui (as uiinspectorcheck.py does),
+# Opens a copy of tests/ui/ui.scene with --ui (as test_uiinspector.py does),
 # selects the 'title' text (at 8, 8, 300 wide) by its list row, double-clicks
 # its Position X, Tabs on into Position Y, presses Up and Down there, Tabs on
 # into Size W and types, then Ctrl+S, and reads the saved element's rect.

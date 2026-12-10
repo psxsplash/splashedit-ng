@@ -13,7 +13,7 @@ from support.editor import ENV, launch
 MARK = 'zz_mark '
 
 
-EDIT_SCRIPT = '1410,419'  # Game Logic's "Edit script" button at 1600x960 (as in scripteditorcheck.py)
+EDIT_SCRIPT = '1410,419'  # Game Logic's "Edit script" button at 1600x960 (as in test_scripteditor.py)
 
 
 CODE = '700,500'  # the script editor's text, below a short script

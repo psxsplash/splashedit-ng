@@ -16,7 +16,7 @@ from support import TESTS as here
 from support.editor import ENV, launch
 
 
-EDIT_SCRIPT = '1410,419'  # Game Logic's "Edit script" button at 1600x960 (as in blockseditorcheck.py)
+EDIT_SCRIPT = '1410,419'  # Game Logic's "Edit script" button at 1600x960 (as in test_blockseditor.py)
 
 
 WANT_LUA = ('function onButtonPress(self, button, byPlayer)\n'

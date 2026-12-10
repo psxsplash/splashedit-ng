@@ -1,5 +1,5 @@
 # The Game view, Play's Console, the Scene, the Inspector, the Project panel
-# and the Timeline out in OS windows of their own (#345), driven through the GUI. Play runs the fake pcsx-redux gamedockcheck.py uses
+# and the Timeline out in OS windows of their own (#345), driven through the GUI. Play runs the fake pcsx-redux test_gamedock.py uses
 # (emulator_tests with SPLASHEDIT_FAKE_REDUX=320x240: colour bars).
 #  - View > Panels > Game View in Own Window while a game runs opens a second window
 #    with the game's picture in it (not blank: the bars), and the main

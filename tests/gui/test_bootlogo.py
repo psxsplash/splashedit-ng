@@ -28,7 +28,7 @@ def cd_engine(tag):
 
 
 def iso_files(path):
-    """name -> bytes for every file on a raw Mode 2 Form 1 disc image (exportflipcheck.py's reader)."""
+    """name -> bytes for every file on a raw Mode 2 Form 1 disc image (test_exportflip.py's reader)."""
     raw = open(path, 'rb').read()
     sec = [raw[i * 2352 + 24:i * 2352 + 24 + 2048] for i in range(len(raw) // 2352)]
 
