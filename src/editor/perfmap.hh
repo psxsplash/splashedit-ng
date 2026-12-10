@@ -89,10 +89,14 @@ struct PerfMapRun {
 // largest average render over its facings), `regionRender[r]` the worst of
 // region r's points; -1 where no pose reported. min, median and max are over
 // every pose reading, in microseconds; poses is how many there were.
+// paintMin and paintMax bound what is painted (the points' worst facings),
+// the ends of the colour ramp: a facing into a wall a step away renders
+// almost nothing and would leave the ramp's low end unused.
 struct PerfMapResult {
     std::vector<int64_t> pointRender;
     std::vector<int64_t> regionRender;
     uint32_t min = 0, median = 0, max = 0;
+    uint32_t paintMin = 0, paintMax = 0;
     int poses = 0;
     int worstPoint = -1, worstYaw = -1;  // the single slowest pose
     bool empty() const { return poses == 0; }

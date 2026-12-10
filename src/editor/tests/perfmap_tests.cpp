@@ -82,6 +82,8 @@ static void testPerfMapLines() {
     CHECK(r.pointRender.size() == 3 && r.pointRender[0] == 30000 && r.pointRender[1] == 12000 && r.pointRender[2] == -1);
     CHECK(r.regionRender.size() == 3 && r.regionRender[0] == -1 && r.regionRender[1] == 30000 && r.regionRender[2] == -1);
     CHECK(r.worstPoint == 0 && r.worstYaw == 1);
+    // The ramp spans the painted values: the points' worst facings, 12 and 30 ms.
+    CHECK(r.paintMin == 12000 && r.paintMax == 30000);
     // A pose naming a point the map does not have is dropped; no poses, empty.
     editor::PerfLine stray = run.poses[0];
     stray.point = 7;

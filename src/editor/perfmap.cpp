@@ -260,6 +260,13 @@ PerfMapResult aggregatePerfMap(const std::vector<PerfMapPoint>& points, const st
     r.max = all.back();
     const size_t m = all.size() / 2;
     r.median = all.size() % 2 ? all[m] : uint32_t((uint64_t(all[m - 1]) + all[m]) / 2);
+    r.paintMin = r.max;
+    r.paintMax = r.min;
+    for (int64_t v : r.pointRender)
+        if (v >= 0) {
+            r.paintMin = std::min(r.paintMin, uint32_t(v));
+            r.paintMax = std::max(r.paintMax, uint32_t(v));
+        }
     return r;
 }
 
