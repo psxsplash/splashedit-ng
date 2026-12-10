@@ -14,6 +14,7 @@
 #include "editor/blocks_view.hh"
 #include "editor/lua_editor.hh"
 #include "editor/lua_editor_view.hh"
+#include "ui/theme.h"
 
 namespace ui {
 
@@ -90,6 +91,11 @@ void openCompletion(ScriptTabs::Tab& t, bool forced);
 void acceptCompletion(ScriptTabs::Tab& t);
 void gotoDefinition(ScriptTabs::Tab& t, lua::Pos p, double now);
 const char* kindBadge(lua::ItemKind k, ImU32* col);
+void drawFindBar(ImDrawList* dl, ImGuiIO& io, ScriptTabs::Tab& t, lua::Buffer& b, theme::Fonts& f, const ImRect& body,
+                 const ImRect& area, const std::vector<std::pair<lua::Pos, lua::Pos>>& found,
+                 std::string& notice, bool& noticeBad);
+void drawStatusLine(ImDrawList* dl, theme::Fonts& f, ScriptTabs::Tab& t, lua::Buffer& b, const ImRect& status,
+                    const lua::Diagnostic& diag, const lua::Pos& cur);
 
 }  // namespace lua_view
 
