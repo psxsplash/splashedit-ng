@@ -68,7 +68,15 @@ FetchContent_Declare(lz4
     GIT_TAG v1.10.0
     GIT_SHALLOW TRUE
     SOURCE_SUBDIR none)
-FetchContent_MakeAvailable(stb nlohmann_json recastnavigation psxlua psxavenc dr_libs cgltf ufbx meshoptimizer lz4)
+# GoogleTest runs editor_tests, one CTest entry per case.
+FetchContent_Declare(googletest
+    GIT_REPOSITORY https://github.com/google/googletest.git
+    GIT_TAG v1.18.0
+    GIT_SHALLOW TRUE)
+set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
+set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(stb nlohmann_json recastnavigation psxlua psxavenc dr_libs cgltf ufbx meshoptimizer lz4 googletest)
 
 option(SPLASHEDIT_BUILD_EDITOR "Build the editor (needs SDL3, FreeType, OpenGL)" ON)
 
@@ -213,15 +221,76 @@ else()
 endif()
 
 enable_testing()
-add_executable(editor_tests src/editor/tests/editor_tests.cpp)
-target_link_libraries(editor_tests PRIVATE splasheditdoc)
-target_compile_definitions(editor_tests PRIVATE SPLASHEDIT_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
+add_executable(editor_tests
+    src/editor/tests/asset_browser_tests.cpp
+    src/editor/tests/audio_tests.cpp
+    src/editor/tests/bake_tests.cpp
+    src/editor/tests/blocks_2_tests.cpp
+    src/editor/tests/blocks_tests.cpp
+    src/editor/tests/decal_tests.cpp
+    src/editor/tests/disc_2_tests.cpp
+    src/editor/tests/disc_tests.cpp
+    src/editor/tests/document_2_tests.cpp
+    src/editor/tests/document_tests.cpp
+    src/editor/tests/export_2_tests.cpp
+    src/editor/tests/export_tests.cpp
+    src/editor/tests/fixed_camera_tests.cpp
+    src/editor/tests/font_tests.cpp
+    src/editor/tests/game_view_tests.cpp
+    src/editor/tests/gizmo_tests.cpp
+    src/editor/tests/gpu_2_tests.cpp
+    src/editor/tests/gpu_tests.cpp
+    src/editor/tests/hardware_tests.cpp
+    src/editor/tests/log_view_tests.cpp
+    src/editor/tests/lua_debug_tests.cpp
+    src/editor/tests/lua_editor_tests.cpp
+    src/editor/tests/materials_tests.cpp
+    src/editor/tests/meter_fixes_tests.cpp
+    src/editor/tests/model_import_2_tests.cpp
+    src/editor/tests/model_import_tests.cpp
+    src/editor/tests/model_place_tests.cpp
+    src/editor/tests/nav_tests.cpp
+    src/editor/tests/panels_tests.cpp
+    src/editor/tests/particles_tests.cpp
+    src/editor/tests/path_tests.cpp
+    src/editor/tests/pivot_tests.cpp
+    src/editor/tests/play_tests.cpp
+    src/editor/tests/player_2_tests.cpp
+    src/editor/tests/player_tests.cpp
+    src/editor/tests/prefab_tests.cpp
+    src/editor/tests/project_tests.cpp
+    src/editor/tests/relay_2_tests.cpp
+    src/editor/tests/relay_tests.cpp
+    src/editor/tests/rooms_tests.cpp
+    src/editor/tests/scripts_tests.cpp
+    src/editor/tests/selection_tests.cpp
+    src/editor/tests/skin_clips_tests.cpp
+    src/editor/tests/sprites_2_tests.cpp
+    src/editor/tests/sprites_tests.cpp
+    src/editor/tests/strings_tests.cpp
+    src/editor/tests/terrain_tests.cpp
+    src/editor/tests/test_helpers.cpp
+    src/editor/tests/texture_tests.cpp
+    src/editor/tests/tilemap_tests.cpp
+    src/editor/tests/timeline_2_tests.cpp
+    src/editor/tests/timeline_3_tests.cpp
+    src/editor/tests/timeline_tests.cpp
+    src/editor/tests/ui_canvas_2_tests.cpp
+    src/editor/tests/ui_canvas_tests.cpp
+    src/editor/tests/unity_import_tests.cpp
+    src/editor/tests/vertex_paint_tests.cpp
+    src/editor/tests/widgets_tests.cpp
+    src/editor/tests/world_tests.cpp)
+target_link_libraries(editor_tests PRIVATE splasheditdoc GTest::gtest_main)
+target_compile_definitions(editor_tests PRIVATE SPLASHEDIT_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+    EDITOR_TESTS_OUT_DIR="$<TARGET_FILE_DIR:editor_tests>/editor_tests_out")
 if(MSVC)
     target_compile_options(editor_tests PRIVATE /W4 /utf-8)
 else()
     target_compile_options(editor_tests PRIVATE -Wall -Wextra)
 endif()
-add_test(NAME editor_tests COMMAND editor_tests)
+include(GoogleTest)
+gtest_discover_tests(editor_tests TEST_PREFIX "editor_tests." DISCOVERY_TIMEOUT 60)
 if(WIN32)
     # The icon test (testPlayerExeIcon) works on a copy of the launcher.
     add_dependencies(editor_tests splashedit-player-launcher)
