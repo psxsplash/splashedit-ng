@@ -1,0 +1,304 @@
+#include "viewport/ps1view.h"
+#include "viewport/ps1view/internal.hh"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
+#include <filesystem>
+#include <cstring>
+#include <fstream>
+#include <iterator>
+#include <set>
+
+#include <stb_image.h>
+
+#include "editor/document.hh"
+#include "editor/palette_edit.hh"
+#include "editor/pick.hh"
+#include "gl.h"
+#include "scene.hh"
+#include "decal.hh"
+#include "splashpack.hh"
+#include "terrain.hh"
+#include "unitymath.hh"
+
+namespace viewport {
+
+using namespace gl;
+using namespace detail;
+
+void Ps1View::rebuild() {
+    m_verts.clear();
+    m_batches.clear();
+    m_shineSrc.clear();
+    m_shineBatches.clear();
+    m_pick.clear();
+    m_decalInfo.clear();
+    m_posed.reset();
+    if (!m_doc) {
+        // No scene: the screen-space sky fills the background on its own.
+        m_built = true;
+        return;
+    }
+
+    // A preview poses a copy; picking indexes it in the same flatten order.
+    if (!m_preview.empty()) {
+        m_posed = m_doc->scene();
+        editor::applyPreview(*m_posed, m_preview);
+    }
+    const splash::Scene& scene = m_posed ? *m_posed : m_doc->scene();
+    std::vector<splash::FlatObject> flats = splash::flatten(scene);
+    for (auto& [key, c] : m_cycling) c.used = false;
+    m_cycleSeen.clear();
+
+    // Collect geometry into per-texture buckets.
+    std::map<unsigned, std::vector<Vertex>> buckets;
+    std::map<std::pair<unsigned, bool>, std::vector<ShineVert>> shineBuckets;
+    std::map<std::string, splash::Mesh>& meshCache = m_meshCache;
+    if (m_doc->loadId() != m_meshCacheLoad || m_doc->assetsId() != m_meshCacheAssets) {
+        meshCache.clear();
+        // An import may have rewritten a texture under the same name.
+        if (m_doc->assetsId() != m_meshCacheAssets)
+            for (auto& [path, id] : m_texCache)
+                if (id != m_white && id != m_fallback) glDeleteTextures(1, &id);
+        if (m_doc->assetsId() != m_meshCacheAssets) {
+            m_texCache.clear();
+            for (auto& [key, c] : m_cycling)
+                if (c.id) glDeleteTextures(1, &c.id);
+            m_cycling.clear();
+        }
+        m_meshCacheLoad = m_doc->loadId();
+        m_meshCacheAssets = m_doc->assetsId();
+    }
+    auto meshCacheKey = [](const std::string& p) { return p; };
+    m_pick.clear();
+    std::set<std::string> uvPosed;
+    std::vector<splash::DecalSurface> decalSurfaces;  // every drawn mesh, for the decals below
+    const bool prefabUnlit = m_doc->inPrefabMode() && std::none_of(flats.begin(), flats.end(), [](const splash::FlatObject& fo) {
+        return fo.activeInHierarchy && fo.object->light && fo.object->light->enabled;
+    });
+    for (size_t fi = 0; fi < flats.size(); ++fi) {
+        const splash::FlatObject& fo = flats[fi];
+        // Inactive objects ship switched off and the runtime skips them until a
+        // script turns them on; their lights still bake, so only meshes drop out.
+        if (!fo.activeInHierarchy || !fo.object->active || !fo.object->mesh) continue;
+        if (m_include && (fi >= m_include->size() || !(*m_include)[fi])) continue;
+        const splash::MeshComponent& mc = *fo.object->mesh;
+        if ((mc.mesh.empty() && !fo.object->terrain) || mc.materials.empty()) continue;
+        const splash::Mesh* mesh = nullptr;
+        splash::Mesh terrainMesh;
+        auto mit = meshCache.find(meshCacheKey(mc.mesh));
+        if (fo.object->terrain) {
+            // Built from the grid every rebuild (the exporter's builder), so a
+            // brush stroke shows as it is painted.
+            const splash::TerrainComponent* t = &*fo.object->terrain;
+            splash::TerrainComponent fromFile;
+            if (!splash::terrainLoaded(*t) && !t->data.empty()) {
+                fromFile = *t;
+                try {
+                    splash::loadTerrainData(fromFile, m_doc->resolve(t->data));
+                } catch (const std::exception&) {
+                }
+                t = &fromFile;
+            }
+            terrainMesh = splash::buildTerrainMesh(*t, int(mc.materials.size()));
+            mesh = &terrainMesh;
+        } else if (mit != meshCache.end()) {
+            mesh = &mit->second;
+        } else {
+            try {
+                splash::Mesh m = splash::loadMesh(m_doc->resolve(mc.mesh));
+                mesh = &(meshCache[meshCacheKey(mc.mesh)] = std::move(m));
+            } catch (const std::exception& e) {
+                std::fprintf(stderr, "viewport: cannot load mesh %s: %s\n", mc.mesh.c_str(), e.what());
+                continue;
+            }
+        }
+        if (mesh->positions.empty() || mesh->normals.size() != mesh->positions.size()) continue;
+
+        // World positions (Unity space); render space negates Z.
+        std::vector<splash::Vec3> wp(mesh->positions.size());
+        // A skin pose bends the mesh with the bones psxsplash computes for it:
+        // each vertex moved by its one bone, in the exporter's 4.12 GTE space.
+        std::vector<splash::BoneMatrix> bones;
+        const SkinBake* bake = nullptr;
+        if (auto pit = m_preview.objects.find(fo.object->name);
+            pit != m_preview.objects.end() && pit->second.skin && fo.object->skin && mesh->skin) {
+            bake = &skinBake(fo, mc.mesh, *mesh->skin);
+            if (!bake->ok || bake->vertexBone.size() != mesh->positions.size() ||
+                !splash::skinPose(bake->clips, bake->bind, editor::skinPlay(*pit->second.skin, bake->clips), bones))
+                bake = nullptr;
+        }
+        const float gte = scene.settings.gteScaling;
+        for (size_t i = 0; i < mesh->positions.size(); ++i) {
+            splash::Vec3 p = mesh->positions[i];
+            if (bake) {
+                size_t b = size_t(bake->vertexBone[i]);
+                p = splash::skinVertex(bones[b < bones.size() ? b : 0], p, fo.lossyScale, gte);
+            }
+            wp[i] = fo.localToWorld.point(p);
+        }
+        const bool haveUv = mesh->uv.size() == mesh->positions.size();
+        // A UV offset track: texels added to the triangles the exporter flags,
+        // those whose texture index (splash::uvTextureSlot) is uvOffsetMaterial.
+        std::optional<std::array<float, 2>> uvOff;
+        if (auto pit = m_preview.objects.find(fo.object->name); pit != m_preview.objects.end() && pit->second.uvOffset &&
+                                                              uvPosed.insert(fo.object->name).second)
+            uvOff = pit->second.uvOffset;
+        std::vector<splash::Vec3> colors = splash::exportVertexColors(flats, fo, *mesh);
+        // A prefab edited on its own seldom carries a light, and baked
+        // lighting without one is black: drawn at the neutral colour instead.
+        if (prefabUnlit) colors.clear();
+        decalSurfaces.push_back(splash::decalSurface(int(fi), *mesh, fo.localToWorld, colors, splash::decalExclusion(*fo.object)));
+
+        for (size_t sub = 0; sub < mesh->submeshes.size(); ++sub) {
+            const splash::Material& mat = mc.materials[std::min(sub, mc.materials.size() - 1)];
+            bool textured = !mat.texture.empty();
+            // The export ignores a sidecar on a texture in a palette group (they share one CLUT).
+            const splash::BitDepth matDepth = splash::materialDepth(mc, mat);
+            unsigned tex = textured && matDepth != splash::BitDepth::Bpp16 && splash::materialPaletteGroup(mc, mat).empty()
+                               ? cyclingTextureFor(mat.texture, matDepth)
+                               : 0;
+            if (!tex) tex = textureFor(mat.texture);
+            splash::Vec2 duv{0, 0};
+            if (uvOff && textured && splash::uvTextureSlot(mc, std::min(sub, mc.materials.size() - 1)) == mc.uvOffsetMaterial) {
+                // PSX u = uv.x * (w - 1), v = (1 - uv.y) * (h - 1).
+                auto ts = m_texSize.find(tex);
+                if (ts != m_texSize.end() && ts->second.first > 1 && ts->second.second > 1)
+                    duv = {(*uvOff)[0] / float(ts->second.first - 1), -(*uvOff)[1] / float(ts->second.second - 1)};
+            }
+            std::vector<Vertex>& bucket = buckets[tex];
+            const std::vector<int> tri = editor::exportOrder(*mesh, mesh->submeshes[sub]);
+            // The same triangles in Unity world space for picking, tagged with the object.
+            const size_t firstTri = m_pick.positions.size() / 3;
+            for (size_t k = 0; k + 2 < tri.size(); k += 3)
+                for (size_t j = 0; j < 3; ++j) m_pick.positions.push_back(wp[(size_t)tri[k + j]]);
+            m_pick.ranges.push_back({(int)fi, firstTri, m_pick.positions.size() / 3 - firstTri});
+            const size_t firstVertex = bucket.size();
+            for (int idx : tri) {
+                size_t i = (size_t)idx;
+                // The exporter's colour, so this view lights the scene the way the game does.
+                Vec3 col = i < colors.size() ? Vec3{colors[i].x, colors[i].y, colors[i].z} : Vec3{0.5f, 0.5f, 0.5f};
+                if (!textured) col = {col.x * mat.color[0], col.y * mat.color[1], col.z * mat.color[2]};
+                splash::Vec2 uv = haveUv ? mesh->uv[i] : splash::Vec2{};
+                uv = {uv.x + duv.x, uv.y + duv.y};
+                bucket.push_back({wp[i].x, wp[i].y, -wp[i].z, uv.x, uv.y, col.x, col.y, col.z});
+            }
+            if (m_bakeCam) bakeClip(fo, *mesh, tri, &bucket[firstVertex]);
+            // Shine: the same corners with their normals, in render space.
+            // A normal goes through the object's rotation and the inverse of
+            // its scale (localToWorld is R * S: R * S^-1 n = M * S^-2 n).
+            if (!m_bakeCam && !mat.shine.texture.empty()) {
+                std::vector<ShineVert>& sb =
+                    shineBuckets[{textureFor(mat.shine.texture), mat.shine.blend == splash::ShineBlend::Half}];
+                const splash::Vec3 s = fo.lossyScale;
+                const float grey = std::clamp(mat.shine.strength, 0.0f, 1.0f) * 0.5f;
+                for (int idx : tri) {
+                    const splash::Vec3 n = mesh->normals[(size_t)idx];
+                    const splash::Vec3 q{s.x != 0 ? n.x / (s.x * s.x) : 0.f, s.y != 0 ? n.y / (s.y * s.y) : 0.f,
+                                         s.z != 0 ? n.z / (s.z * s.z) : 0.f};
+                    const splash::Mat34& m = fo.localToWorld;
+                    Vec3 wn = normalize(Vec3{m.m[0][0] * q.x + m.m[0][1] * q.y + m.m[0][2] * q.z,
+                                             m.m[1][0] * q.x + m.m[1][1] * q.y + m.m[1][2] * q.z,
+                                             -(m.m[2][0] * q.x + m.m[2][1] * q.y + m.m[2][2] * q.z)});
+                    const splash::Vec3& p = wp[(size_t)idx];
+                    sb.push_back({p.x, p.y, -p.z, wn.x, wn.y, wn.z, grey});
+                }
+            }
+        }
+    }
+
+    // Decals: the exporter's pieces (core/decal.hh) on the meshes drawn above,
+    // pickable as the decal object.
+    std::map<unsigned, std::vector<Vertex>> decalBuckets;
+    for (size_t fi = 0; fi < flats.size(); ++fi) {
+        const splash::FlatObject& fo = flats[fi];
+        if (!fo.activeInHierarchy || !fo.object->active || !fo.object->decal) continue;
+        const splash::DecalComponent& d = *fo.object->decal;
+        const splash::DecalBuild b = splash::buildDecal(d, fo.worldPosition, fo.worldRotation, fo.lossyScale, decalSurfaces);
+        DecalInfo& info = m_decalInfo[fo.object];
+        info.triangles = b.coveredTriangles();
+        for (const splash::DecalCoverage& c : b.covered) info.covered.push_back({flats[size_t(c.object)].object->name, c.triangles});
+        for (int x : b.excludedHit)
+            info.excluded.push_back({flats[size_t(x)].object->name, splash::decalExclusion(*flats[size_t(x)].object)});
+        if (d.texture.empty() || fo.object->skin) continue;
+        info.pieces = int(b.pieces.size());
+        std::vector<Vertex>& bucket = decalBuckets[textureFor(d.texture)];
+        const size_t firstTri = m_pick.positions.size() / 3;
+        for (const splash::DecalPiece& p : b.pieces)
+            for (const splash::DecalCorner& c : p.c) {
+                bucket.push_back({c.world.x, c.world.y, -c.world.z, c.uv.x, c.uv.y, c.color.x, c.color.y, c.color.z});
+                m_pick.positions.push_back(c.world);
+            }
+        m_pick.ranges.push_back({(int)fi, firstTri, m_pick.positions.size() / 3 - firstTri});
+    }
+
+    // One batch per texture; the sky is drawn separately in screen space.
+    for (auto& [tex, verts] : buckets) {
+        if (verts.empty()) continue;
+        int start = (int)m_verts.size();
+        m_verts.insert(m_verts.end(), verts.begin(), verts.end());
+        m_batches.push_back({tex, start, (int)verts.size()});
+    }
+    for (auto& [key, verts] : shineBuckets) {
+        if (verts.empty()) continue;
+        int start = (int)m_shineSrc.size();
+        m_shineSrc.insert(m_shineSrc.end(), verts.begin(), verts.end());
+        m_shineBatches.push_back({key.first, key.second, start, (int)verts.size()});
+    }
+    for (auto& [tex, verts] : decalBuckets) {
+        if (verts.empty()) continue;
+        int start = (int)m_verts.size();
+        m_verts.insert(m_verts.end(), verts.begin(), verts.end());
+        m_batches.push_back({tex, start, (int)verts.size(), true});
+    }
+
+    // Frame the scene bounds from the current eye direction so any scene fits.
+    splash::Bounds bounds;
+    bool any = false;
+    for (const Batch& b : m_batches) {
+        for (int i = b.start; i < b.start + b.count; ++i) {
+            Vec3 gp{m_verts[(size_t)i].px, m_verts[(size_t)i].py, m_verts[(size_t)i].pz};
+            if (!any) {
+                bounds = splash::Bounds({gp.x, gp.y, gp.z}, {0, 0, 0});
+                any = true;
+            } else {
+                bounds.encapsulate({gp.x, gp.y, gp.z});
+            }
+        }
+    }
+    m_haveSceneBounds = any;
+    if (any) m_sceneBounds = bounds;
+    // Frame once per loaded scene; edits must not move the camera.
+    if (any && m_framedLoad != m_doc->loadId()) {
+        m_framedLoad = m_doc->loadId();
+        Vec3 center{bounds.center.x, bounds.center.y, bounds.center.z};
+        float radius = std::sqrt(splash::sqrMagnitude(bounds.extents));
+        radius = std::max(radius, 1.0f);
+        // Keep the old courtyard's eye direction. The distance is a fixed
+        // multiple of the bounding radius: it crops a large flat floor the way
+        // the original tuned camera did, while scaling to frame other scenes.
+        Vec3 dir = normalize(Vec3{7.6f, 5.2f, 9.2f} - Vec3{-0.9f, 0.9f, -2.0f});
+        float dist = radius * 1.15f;
+        m_target = center;
+        m_eye = center + dir * dist;
+    }
+
+    // Cycling textures no object draws any more.
+    for (auto it = m_cycling.begin(); it != m_cycling.end();) {
+        if (it->second.used) {
+            ++it;
+            continue;
+        }
+        if (it->second.id) {
+            m_texSize.erase(it->second.id);
+            glDeleteTextures(1, &it->second.id);
+        }
+        it = m_cycling.erase(it);
+    }
+    m_built = true;
+}
+
+}  // namespace viewport

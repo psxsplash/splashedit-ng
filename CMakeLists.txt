@@ -274,7 +274,13 @@ add_executable(splashedit
     src/ui/widgets/misc.cpp
     src/ui/file_dialog.cpp
     src/ui/texture_image.cpp
-    src/viewport/ps1view.cpp
+    src/viewport/ps1view/mat4.cpp
+    src/viewport/ps1view/shaders.cpp
+    src/viewport/ps1view/textures.cpp
+    src/viewport/ps1view/rebuild.cpp
+    src/viewport/ps1view/render.cpp
+    src/viewport/ps1view/bake.cpp
+    src/viewport/ps1view/camera.cpp
     src/mockup/main_screen.cpp
     src/editor/lua_editor_view.cpp
     src/editor/blocks_view.cpp
