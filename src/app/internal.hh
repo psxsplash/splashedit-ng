@@ -32,7 +32,7 @@ extern ImU32 g_mouseUnscaledFrom;
 
 void scaleQueuedMouse(float c, ImU32& unscaledFrom = g_mouseUnscaledFrom);
 
-// A panel out of the main window (#345, mockup::panelWindowWanted): its OS
+// A panel out of the main window (#345, mainscreen::panelWindowWanted): its OS
 // window with a GL context sharing the main one's objects (the game's
 // texture, the Scene view's), and an ImGui context of its own sharing the main one's fonts. Its
 // draw data goes through the main context's renderer, as ImGui's own

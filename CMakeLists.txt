@@ -4,7 +4,7 @@ project(splashedit-ng LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
-# MSVC's default COFF section limit is too small for src/mockup/main_screen.cpp
+# MSVC's default COFF section limit is too small for src/main_screen/main_screen.cpp
 # and editor_tests.cpp in a Debug build (error C1128).
 if(MSVC)
     add_compile_options(/bigobj)
@@ -390,49 +390,49 @@ add_executable(splashedit
     src/viewport/ps1view/render.cpp
     src/viewport/ps1view/bake.cpp
     src/viewport/ps1view/camera.cpp
-    src/mockup/main_screen.cpp
-    src/mockup/assets/placement.cpp
-    src/mockup/chrome/title_bar.cpp
-    src/mockup/gizmos/gizmo_move.cpp
-    src/mockup/gizmos/gizmo_rotate_scale.cpp
-    src/mockup/inspector/inspector.cpp
-    src/mockup/inspector/multi_inspector.cpp
-    src/mockup/inspector/scene_inspector.cpp
-    src/mockup/inspector/scene_sections/bvh_nav.cpp
-    src/mockup/inspector/scene_sections/memcard_network_controllers.cpp
-    src/mockup/inspector/scene_sections/script_fog_loading.cpp
-    src/mockup/inspector/sections/agent_path.cpp
-    src/mockup/inspector/sections/camera_particles_decal.cpp
-    src/mockup/inspector/sections/collider_light_script.cpp
-    src/mockup/inspector/sections/interact_audio_skin.cpp
-    src/mockup/inspector/sections/mesh.cpp
-    src/mockup/inspector/sections/player_nav_room.cpp
-    src/mockup/inspector/sections/prefab_import.cpp
-    src/mockup/inspector/sections/terrain_walkoff_portal.cpp
-    src/mockup/menus/menu_bar.cpp
-    src/mockup/modals/file_actions.cpp
-    src/mockup/modals/file_pickers.cpp
-    src/mockup/modals/new_project.cpp
-    src/mockup/modals/unity_import.cpp
-    src/mockup/objects/object_commands.cpp
-    src/mockup/panels/output_panels.cpp
-    src/mockup/panels/status_bar.cpp
-    src/mockup/panels/strings_window.cpp
-    src/mockup/play/play_control.cpp
-    src/mockup/play/play_update.cpp
-    src/mockup/project_settings/helpers.cpp
-    src/mockup/project_settings/project_files/build_list_vram.cpp
-    src/mockup/project_settings/project_files/disc.cpp
-    src/mockup/project_settings/project_files/standalone_player.cpp
-    src/mockup/project_settings/project_settings.cpp
-    src/mockup/scene/scene_look.cpp
-    src/mockup/scene/scene_tree.cpp
-    src/mockup/viewport/game_panel.cpp
-    src/mockup/viewport/overlays.cpp
-    src/mockup/viewport/preview_paint.cpp
-    src/mockup/viewport/view_input.cpp
-    src/mockup/viewport/viewport_panel.cpp
-    src/mockup/viewport/viewport_panel_tools.cpp
+    src/main_screen/main_screen.cpp
+    src/main_screen/assets/placement.cpp
+    src/main_screen/chrome/title_bar.cpp
+    src/main_screen/gizmos/gizmo_move.cpp
+    src/main_screen/gizmos/gizmo_rotate_scale.cpp
+    src/main_screen/inspector/inspector.cpp
+    src/main_screen/inspector/multi_inspector.cpp
+    src/main_screen/inspector/scene_inspector.cpp
+    src/main_screen/inspector/scene_sections/bvh_nav.cpp
+    src/main_screen/inspector/scene_sections/memcard_network_controllers.cpp
+    src/main_screen/inspector/scene_sections/script_fog_loading.cpp
+    src/main_screen/inspector/sections/agent_path.cpp
+    src/main_screen/inspector/sections/camera_particles_decal.cpp
+    src/main_screen/inspector/sections/collider_light_script.cpp
+    src/main_screen/inspector/sections/interact_audio_skin.cpp
+    src/main_screen/inspector/sections/mesh.cpp
+    src/main_screen/inspector/sections/player_nav_room.cpp
+    src/main_screen/inspector/sections/prefab_import.cpp
+    src/main_screen/inspector/sections/terrain_walkoff_portal.cpp
+    src/main_screen/menus/menu_bar.cpp
+    src/main_screen/modals/file_actions.cpp
+    src/main_screen/modals/file_pickers.cpp
+    src/main_screen/modals/new_project.cpp
+    src/main_screen/modals/unity_import.cpp
+    src/main_screen/objects/object_commands.cpp
+    src/main_screen/panels/output_panels.cpp
+    src/main_screen/panels/status_bar.cpp
+    src/main_screen/panels/strings_window.cpp
+    src/main_screen/play/play_control.cpp
+    src/main_screen/play/play_update.cpp
+    src/main_screen/project_settings/helpers.cpp
+    src/main_screen/project_settings/project_files/build_list_vram.cpp
+    src/main_screen/project_settings/project_files/disc.cpp
+    src/main_screen/project_settings/project_files/standalone_player.cpp
+    src/main_screen/project_settings/project_settings.cpp
+    src/main_screen/scene/scene_look.cpp
+    src/main_screen/scene/scene_tree.cpp
+    src/main_screen/viewport/game_panel.cpp
+    src/main_screen/viewport/overlays.cpp
+    src/main_screen/viewport/preview_paint.cpp
+    src/main_screen/viewport/view_input.cpp
+    src/main_screen/viewport/viewport_panel.cpp
+    src/main_screen/viewport/viewport_panel_tools.cpp
     src/editor/lua_editor_view/bars.cpp
     src/editor/lua_editor_view/draw.cpp
     src/editor/lua_editor_view/helpers.cpp
