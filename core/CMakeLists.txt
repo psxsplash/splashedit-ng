@@ -82,7 +82,8 @@ add_library(splashcore STATIC
     blend.cpp
     blocks.cpp
     disc.cpp
-    player.cpp
+    player/player.cpp
+    player/exe.cpp
     webexport.cpp
     font.cpp
     licencesim.cpp
