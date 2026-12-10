@@ -1,5 +1,5 @@
 # The Game view on every tab and the docked console (#345), driven through
-# the GUI. Play runs the fake pcsx-redux gameviewcheck.py uses (emulator_tests
+# the GUI. Play runs the fake pcsx-redux test_gameview.py uses (emulator_tests
 # with SPLASHEDIT_FAKE_REDUX=320x240), which prints "fake redux up".
 #  - On the UI tab and on a script tab the Game view stays beside the tab,
 #    right of or below it, not over it.
@@ -14,7 +14,7 @@ from support import TESTS as here
 from support.editor import launch
 
 
-EDIT_SCRIPT = '1410,419'  # Game Logic's "Edit script" button at 1600x960 (as in scripttabscheck.py)
+EDIT_SCRIPT = '1410,419'  # Game Logic's "Edit script" button at 1600x960 (as in test_scripttabs.py)
 
 
 def beside(a, b):

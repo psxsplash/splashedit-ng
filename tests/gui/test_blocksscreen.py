@@ -14,7 +14,7 @@ from support import TESTS as here
 from support.editor import ENV, launch
 
 
-EDIT_SCRIPT = '1410,419'  # Game Logic's "Edit script" button at 1600x960 (as in blockseditorcheck.py)
+EDIT_SCRIPT = '1410,419'  # Game Logic's "Edit script" button at 1600x960 (as in test_blockseditor.py)
 
 
 HAT_AT = (40, 40)  # where the hat is dropped, in canvas coordinates

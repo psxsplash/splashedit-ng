@@ -8,7 +8,7 @@
 # edit and the unpacked copy keeps its three crates. The saved scene holds the
 # instance as a link only. Controls are clicked by name (--click @obj.prefabopen),
 # the drag and the search field by position (the Project panel at its default
-# height, as assetbrowsercheck.py has them).
+# height, as test_assetbrowser.py has them).
 import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch

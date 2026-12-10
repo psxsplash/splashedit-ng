@@ -1,5 +1,5 @@
 # Picking and a Fixed camera's bake keep the Scene view's back-face cull
-# (#386 follow-ups). The cullcheck project: Front (red, normals toward the
+# (#386 follow-ups). The test_cull.py project: Front (red, normals toward the
 # camera) at x = -3 and Back (blue, normals away) at x = 3, both 4 x 4 quads
 # of the same corners. Pick: a click where Back would be selects nothing
 # while culling is on (it is not drawn) and Back with --no-cull; a click on

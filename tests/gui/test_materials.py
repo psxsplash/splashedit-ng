@@ -11,7 +11,7 @@ from support import TESTS as here
 from support.editor import ENV, launch
 
 
-# At 1600x960 with the Project panel at its default height (assetbrowsercheck's).
+# At 1600x960 with the Project panel at its default height (test_assetbrowser.py's).
 SEARCH = '880,731'  # the panel's search field
 
 

@@ -1,5 +1,5 @@
 # Writes frame.gpd beside this script: a hand-built GPU dump for
-# framedebugcheck.py. A 64x48 drawing area at 0,0; the restore part uploads a
+# test_framedebug.py. A 64x48 drawing area at 0,0; the restore part uploads a
 # 16-entry CLUT at 0,500 and a 16x16 4-bit texture at 64,0 (texel = (u + v)
 # mod 16, entry 0 transparent); the frame then draws, in order:
 #   #0 fill 64x48 (20,30,40)          #3 rect16, 4-bit raw texture, at 4,30

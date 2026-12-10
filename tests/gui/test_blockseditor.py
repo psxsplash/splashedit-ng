@@ -27,7 +27,7 @@ from support import TESTS as here
 from support.editor import ENV, launch
 
 
-EDIT_SCRIPT = '1410,419'  # Game Logic's "Edit script" button at 1600x960 (as in scripteditorcheck.py)
+EDIT_SCRIPT = '1410,419'  # Game Logic's "Edit script" button at 1600x960 (as in test_scripteditor.py)
 
 
 HAT_AT = (40, 40)  # where the hat is dropped, in canvas coordinates
@@ -95,7 +95,7 @@ end
 SCENE_ROOT = '90,127'        # the scene's row at the top of the tree: the inspector shows the scene
 
 
-INSPECTOR_NAME = '1301,301'  # its first cutscene's name (as in timelineeditcheck.py)
+INSPECTOR_NAME = '1301,301'  # its first cutscene's name (as in test_timelineedit.py)
 
 
 def test_blockseditor(editor, cli, check):

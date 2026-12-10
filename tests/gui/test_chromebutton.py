@@ -2,7 +2,7 @@
 """Window chrome check (#162): the maximize button shows the restore icon
 while the window is maximized.
 
-Usage: chromebuttoncheck.py <splashedit> [out.png]
+Usage: python3 -m pytest tests/gui/test_chromebutton.py --editor <splashedit> [--keep out.png]
 Reads the button name, the window state (--hittest) and the drawn glyph in
 a normal window and in one drawn as maximized."""
 import os, shutil, struct, subprocess, tempfile, zlib

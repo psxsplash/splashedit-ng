@@ -22,7 +22,7 @@ from support import TESTS as here
 from support.editor import launch
 
 
-# The PNG reader safeareacheck.py uses (no third-party modules).
+# The PNG reader test_safearea.py uses (no third-party modules).
 def png_rgb(path):
     """(width, height, rows of RGB bytes) of an 8-bit RGBA or RGB PNG."""
     data = open(path, 'rb').read()

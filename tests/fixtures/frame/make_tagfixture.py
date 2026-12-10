@@ -1,4 +1,4 @@
-# Writes tagged.gpd beside this script, the fixture of primnamecheck.py: one
+# Writes tagged.gpd beside this script, the fixture of test_primname.py: one
 # frame of examples/courtyard captured through the editor's Play + Capture
 # frame with psxsplash's capture tags on (psxsplash src/capturetag.hh; 571
 # primitives, 249 of them tagged: the engine leaves the rest untagged when its

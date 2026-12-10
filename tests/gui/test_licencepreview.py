@@ -186,7 +186,7 @@ open(os.path.join(out, 'preview.txt'), 'w').write('%%d %%d %%s\\n' %% (W, H, mod
         check('the 24-bit frame is drawn', False, sorted(n for n in rects if n.startswith('disc.licence')))
 
     # No BIOS set, or OpenBIOS: redux does not run; the frame is simulated
-    # instead (tests/licencesimcheck.py) and the section says why.
+    # instead (tests/gui/test_licencesim.py) and the section says why.
     for name, bios in (('no BIOS', None), ('OpenBIOS', OPEN)):
         discs, rects, shot, pdir = run(PREVIEW, bios=bios)
         check(name + ': the preview reports simulated', previews(discs) == ['disc: licence preview 640x480 simulated'], previews(discs))

@@ -20,7 +20,7 @@ from support import TESTS as here
 from support.editor import ENV
 
 
-EDIT_SCRIPT = '1410,419'  # Game Logic's "Edit script" button at 1600x960 (as in scripteditorcheck.py)
+EDIT_SCRIPT = '1410,419'  # Game Logic's "Edit script" button at 1600x960 (as in test_scripteditor.py)
 
 
 CHUNK = 'scripts/game_logic.lua'
