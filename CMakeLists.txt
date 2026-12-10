@@ -133,7 +133,13 @@ add_library(splasheditdoc STATIC
     src/editor/pivot.cpp
     src/editor/mesh_bounds.cpp
     src/editor/player_view.cpp
-    src/editor/lua_editor.cpp
+    src/editor/lua_editor/api.cpp
+    src/editor/lua_editor/buffer.cpp
+    src/editor/lua_editor/common.cpp
+    src/editor/lua_editor/completion.cpp
+    src/editor/lua_editor/find.cpp
+    src/editor/lua_editor/script.cpp
+    src/editor/lua_editor/syntax.cpp
     src/editor/play.cpp
     src/editor/panel_window.cpp
     src/editor/host_input.cpp
@@ -269,7 +275,9 @@ add_executable(splashedit
     src/ui/texture_image.cpp
     src/viewport/ps1view.cpp
     src/mockup/main_screen.cpp
-    src/editor/lua_editor_view.cpp
+    src/editor/lua_editor_view/draw.cpp
+    src/editor/lua_editor_view/helpers.cpp
+    src/editor/lua_editor_view/tabs.cpp
     src/editor/blocks_view.cpp
     src/editor/timeline_view.cpp
     src/editor/about_view.cpp
