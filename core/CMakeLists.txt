@@ -94,7 +94,16 @@ add_library(splashcore STATIC
     font.cpp
     licencesim.cpp
     licencetmd.cpp
-    scene.cpp
+    scene/common.cpp
+    scene/components.cpp
+    scene/object.cpp
+    scene/settings.cpp
+    scene/ui.cpp
+    scene/cutscene.cpp
+    scene/scene.cpp
+    scene/prefab.cpp
+    scene/mesh.cpp
+    scene/vram.cpp
     path.cpp
     particles.cpp
     strings.cpp
@@ -120,7 +129,15 @@ add_library(splashcore STATIC
     worldstream.cpp
     luacompile.cpp
     luascan.cpp
-    import.cpp
+    import/common.cpp
+    import/geometry.cpp
+    import/rig.cpp
+    import/finish.cpp
+    import/gltf.cpp
+    import/ufbx.cpp
+    import/model.cpp
+    import/settings.cpp
+    import/detail.cpp
     simplify.cpp
     decal.cpp
     unity_import/yaml.cpp
