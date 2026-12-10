@@ -24,7 +24,7 @@ mode = os.environ.get('MOCK_BLENDER_MODE', 'ok')
 if mode == 'fail':
     print('Read blend: ' + args[1])
     sys.stderr.write('Traceback (most recent call last):\nRuntimeError: mock exporter exploded 4711\n')
-    check.stop()
+    sys.exit(1)
 expr = args[args.index('--python-expr') + 1]
 m = re.search(r"filepath='((?:[^'\\]|\\.)*)'", expr)
 out = ast.literal_eval(m.group(0)[len('filepath='):])
