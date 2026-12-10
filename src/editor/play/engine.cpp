@@ -54,6 +54,16 @@ fs::path overlayEngine(const fs::path& engine, bool perf, bool rooms, bool nolog
     return engine.parent_path() / name;
 }
 
+fs::path profilerEngine(const fs::path& engine) {
+    if (engine.empty()) return engine;
+    std::string stem = utf8(engine.stem());
+    dropSuffix(stem, {"-nologo"});
+    dropSuffix(stem, {"-perf-rooms", "-perf", "-rooms", "-profiler"});
+    fs::path name = fromUtf8(stem + "-profiler");
+    name += engine.extension();
+    return engine.parent_path() / name;
+}
+
 fs::path discEngine(const fs::path& disc, bool nologo) {
     if (!nologo || disc.empty()) return disc;
     std::string stem = utf8(disc.stem());

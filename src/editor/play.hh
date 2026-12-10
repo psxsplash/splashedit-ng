@@ -139,6 +139,12 @@ PlayTools withDefaults(PlayTools tools, const std::filesystem::path& bundle = {}
 // as the plain build; with none, `engine` is returned as it is.
 std::filesystem::path overlayEngine(const std::filesystem::path& engine, bool perf, bool rooms, bool nologo = false);
 
+// Build > Performance Map's engine: <stem>-profiler beside `engine` (a
+// PROFILER=1 PCdrv build, psxsplash-profiler.ps-exe), for `engine` or any
+// of its overlay or -nologo variants; empty for an empty `engine`. Its
+// walk prints the readings the map paints (editor/perfmap.hh).
+std::filesystem::path profilerEngine(const std::filesystem::path& engine);
+
 // The same for the disc build: <stem>-nologo beside `disc` with `nologo`
 // (psxsplash-cdrom-nologo.ps-exe, also for a -nologo `disc`), else `disc`.
 std::filesystem::path discEngine(const std::filesystem::path& disc, bool nologo);
