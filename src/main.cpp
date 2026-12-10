@@ -35,7 +35,7 @@
 #include "editor/texture_preview.hh"
 #include "emulator.h"
 #include "gl.h"
-#include "mockup/main_screen.h"
+#include "main_screen/main_screen.h"
 #include "ui/brand.h"
 #include "ui/file_dialog.h"
 #include "ui/splash.h"
@@ -193,7 +193,7 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "viewport init failed\n");
         return 1;
     }
-    mockup::State state;
+    mainscreen::State state;
     state.viewMode = args.viewMode;
     state.gizmos = args.overlays;
     state.cullBack = args.cullBack;
@@ -299,9 +299,9 @@ int main(int argc, char** argv) {
             PanelOs& po = g_panels[size_t(k)];
             const editor::DetachPanel panel = editor::DetachPanel(k);
             const char* name = editor::detachPanelName(panel);
-            const bool want = mockup::panelWindowWanted(state, panel);
+            const bool want = mainscreen::panelWindowWanted(state, panel);
             if (!want && po.win) {
-                mockup::panelWindow(state, panel).rect = windowRectOf(po.win);
+                mainscreen::panelWindow(state, panel).rect = windowRectOf(po.win);
                 ImGui::SetCurrentContext(po.ctx);
                 ImGui_ImplSDL3_Shutdown();
                 ImGui::DestroyContext(po.ctx);
@@ -315,7 +315,7 @@ int main(int argc, char** argv) {
                 if (args.screenshot) std::printf("panel window %s: closed\n", name);
             }
             if (want && !po.win) {
-                const editor::WindowRect r = editor::placePanelWindow(panel, mockup::panelWindow(state, panel).rect, displayRects());
+                const editor::WindowRect r = editor::placePanelWindow(panel, mainscreen::panelWindow(state, panel).rect, displayRects());
                 const std::string title = std::string(editor::detachPanelTitle(panel)) + " - SplashEdit";
                 po.win = SDL_CreateWindow(title.c_str(), r.w, r.h, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
                 if (po.win) {
@@ -332,7 +332,7 @@ int main(int argc, char** argv) {
                     if (po.win) SDL_DestroyWindow(po.win);
                     po = PanelOs{};
                     SDL_GL_MakeCurrent(window, ctx);
-                    mockup::setPanelDetached(state, panel, false);
+                    mainscreen::setPanelDetached(state, panel, false);
                     continue;
                 }
                 SDL_GL_SetSwapInterval(0);  // the main window's swap paces the loop
@@ -361,7 +361,7 @@ int main(int argc, char** argv) {
                 SDL_ShowWindow(po.win);
                 if (raise) SDL_RaiseWindow(po.win);
                 else SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "1");
-                mockup::panelWindow(state, panel).rect = windowRectOf(po.win);
+                mainscreen::panelWindow(state, panel).rect = windowRectOf(po.win);
                 if (args.screenshot) {
                     int pw, ph;
                     SDL_GetWindowSizeInPixels(po.win, &pw, &ph);
@@ -392,7 +392,7 @@ int main(int argc, char** argv) {
             std::vector<ImRect> mainInteractive = std::move(ui::interactiveRects());
             ui::namedRects().clear();
             ui::interactiveRects().clear();
-            mockup::drawPanelWindow(state, doc, view, panel, pio.DisplaySize);
+            mainscreen::drawPanelWindow(state, doc, view, panel, pio.DisplaySize);
             po.named = std::move(ui::namedRects());
             ui::namedRects() = std::move(mainNamed);
             ui::interactiveRects() = std::move(mainInteractive);
@@ -437,7 +437,7 @@ int main(int argc, char** argv) {
     // An open meter fixes list (#194) also holds it until its fixes are
     // measured for this revision and the before/after thumbnails converted.
     const auto fixesBehind = [&] {
-        const mockup::State::MeterFixes& mf = state.meterFixes;
+        const mainscreen::State::MeterFixes& mf = state.meterFixes;
         if (mf.open < 0) return false;
         const editor::MeterFixFinder::State fs = mf.finder.state();
         return !fs.done || fs.revision != doc.revision() || mf.before.busy() || mf.after.busy();
@@ -471,7 +471,7 @@ int main(int argc, char** argv) {
                 }
             if (const int k = e.type >= SDL_EVENT_WINDOW_FIRST && e.type <= SDL_EVENT_WINDOW_LAST ? panelOfWindow(e.window.windowID) : -1; k >= 0) {
                 const editor::DetachPanel panel = editor::DetachPanel(k);
-                editor::PanelWindow& pw = mockup::panelWindow(state, panel);
+                editor::PanelWindow& pw = mainscreen::panelWindow(state, panel);
                 if (e.type == SDL_EVENT_WINDOW_MOVED || e.type == SDL_EVENT_WINDOW_RESIZED) pw.rect = windowRectOf(g_panels[size_t(k)].win);
                 // Out, the game has the keyboard only while its window has the focus.
                 if (panel == editor::DetachPanel::Game && e.type == SDL_EVENT_WINDOW_FOCUS_GAINED) state.play.gameWindowFocused = true;
@@ -481,7 +481,7 @@ int main(int argc, char** argv) {
                 // Its close button puts the panel back in the main window.
                 if (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
                     pw.rect = windowRectOf(g_panels[size_t(k)].win);
-                    mockup::setPanelDetached(state, panel, false);
+                    mainscreen::setPanelDetached(state, panel, false);
                 }
                 continue;
             }
@@ -715,7 +715,7 @@ int main(int argc, char** argv) {
         state.maximized = args.assumeMaximized ||
                           (SDL_GetWindowFlags(SDL_GL_GetCurrentWindow()) & SDL_WINDOW_MAXIMIZED) != 0;
         const ImRect titleBar =
-            splash::covering() ? ImRect() : mockup::drawMainScreen(state, doc, view, io.DisplaySize);
+            splash::covering() ? ImRect() : mainscreen::drawMainScreen(state, doc, view, io.DisplaySize);
         g_hit.titleBar = chromeRect(titleBar);
         g_hit.scale = g_uiScale;
         splash::draw(io.DisplaySize, args.screenshot ? frame * 1000.0 / 60.0 : double(SDL_GetTicks()));
@@ -772,7 +772,7 @@ int main(int argc, char** argv) {
             for (int k = 0; k < editor::kDetachPanels; ++k) {
                 const PanelOs& po = g_panels[size_t(k)];
                 const char* name = editor::detachPanelName(editor::DetachPanel(k));
-                const editor::PanelWindow& pw = mockup::panelWindow(state, editor::DetachPanel(k));
+                const editor::PanelWindow& pw = mainscreen::panelWindow(state, editor::DetachPanel(k));
                 if (!po.win) {
                     std::printf("panel window %s: %s\n", name, pw.detached ? "detached, not open" : "attached");
                     continue;
@@ -797,7 +797,7 @@ int main(int argc, char** argv) {
         PanelOs& po = g_panels[size_t(k)];
         if (!po.win) continue;
         panelsOpen = true;
-        mockup::panelWindow(state, editor::DetachPanel(k)).rect = windowRectOf(po.win);
+        mainscreen::panelWindow(state, editor::DetachPanel(k)).rect = windowRectOf(po.win);
         ImGui::SetCurrentContext(po.ctx);
         ImGui_ImplSDL3_Shutdown();
         ImGui::DestroyContext(po.ctx);
