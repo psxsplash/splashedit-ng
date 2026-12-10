@@ -61,7 +61,7 @@ FetchContent_Declare(meshoptimizer
     GIT_REPOSITORY https://github.com/zeux/meshoptimizer.git
     GIT_TAG 9e1f07b159d3cb777f1c67ed31fc11fd117986f4)  # v1.3
 set(MESHOPT_INSTALL OFF CACHE BOOL "" FORCE)
-# LZ4 (BSD) compresses the entries of an archive disc (core/disc.cpp). Fetch
+# LZ4 (BSD) compresses the entries of an archive disc (core/disc/archive.cpp). Fetch
 # only; core/CMakeLists.txt builds lib/lz4.c and lib/lz4hc.c.
 FetchContent_Declare(lz4
     GIT_REPOSITORY https://github.com/lz4/lz4.git

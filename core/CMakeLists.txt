@@ -73,7 +73,7 @@ else()
     target_compile_options(stbvorbis PRIVATE -w)
 endif()
 
-# LZ4's block compressor, for archive discs (disc.cpp): the library alone.
+# LZ4's block compressor, for archive discs (disc/archive.cpp): the library alone.
 add_library(lz4 STATIC ${lz4_SOURCE_DIR}/lib/lz4.c ${lz4_SOURCE_DIR}/lib/lz4hc.c)
 target_include_directories(lz4 PUBLIC ${lz4_SOURCE_DIR}/lib)
 
