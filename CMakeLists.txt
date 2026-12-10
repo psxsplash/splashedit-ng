@@ -266,7 +266,12 @@ add_executable(splashedit
     src/ui/brand.cpp
     src/ui/theme.cpp
     src/ui/splash.cpp
-    src/ui/widgets.cpp
+    src/ui/widgets/basic.cpp
+    src/ui/widgets/edit.cpp
+    src/ui/widgets/number.cpp
+    src/ui/widgets/menus.cpp
+    src/ui/widgets/picker.cpp
+    src/ui/widgets/misc.cpp
     src/ui/file_dialog.cpp
     src/ui/texture_image.cpp
     src/viewport/ps1view.cpp
