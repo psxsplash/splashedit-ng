@@ -133,7 +133,10 @@ add_library(splasheditdoc STATIC
     src/editor/asset_browser/plan.cpp
     src/editor/asset_browser/references.cpp
     src/editor/asset_fields.cpp
-    src/editor/blocks_edit.cpp
+    src/editor/blocks/edit_layout.cpp
+    src/editor/blocks/edit_model.cpp
+    src/editor/blocks/edit_ops.cpp
+    src/editor/blocks/edit_variables.cpp
     src/editor/catalog.cpp
     src/editor/memcard.cpp
     src/editor/strings_edit.cpp
@@ -411,7 +414,9 @@ add_executable(splashedit
     src/editor/lua_editor_view/draw.cpp
     src/editor/lua_editor_view/helpers.cpp
     src/editor/lua_editor_view/tabs.cpp
-    src/editor/blocks_view.cpp
+    src/editor/blocks/view_column.cpp
+    src/editor/blocks/view_common.cpp
+    src/editor/blocks/view_draw.cpp
     src/editor/timeline/view.cpp
     src/editor/timeline/view_common.cpp
     src/editor/timeline/view_header.cpp

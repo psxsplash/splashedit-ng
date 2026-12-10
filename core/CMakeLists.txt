@@ -80,7 +80,9 @@ target_include_directories(lz4 PUBLIC ${lz4_SOURCE_DIR}/lib)
 add_library(splashcore STATIC
     audio.cpp
     blend.cpp
-    blocks.cpp
+    blocks/catalogue.cpp
+    blocks/json.cpp
+    blocks/lua.cpp
     disc/archive.cpp
     disc/export.cpp
     disc/image.cpp
