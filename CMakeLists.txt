@@ -369,6 +369,7 @@ add_executable(splashedit
     src/main.cpp
     src/app/window.cpp
     src/app/script.cpp
+    src/app/cli_tools.cpp
     src/emulator.cpp
     src/game_view.cpp
     src/gl.cpp

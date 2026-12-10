@@ -145,4 +145,10 @@ std::filesystem::path baseDir();
 std::string resourceDir(const char* rel, const char* compiled);
 void openDocument(editor::Document& doc, const Args& args);
 
+// --dump-texture-preview (cli_tools.cpp): no window, returns the exit code.
+int dumpTexturePreview(int argc, char** argv);
+#ifdef _WIN32
+void attachParentConsole();
+#endif
+
 }  // namespace app::detail
