@@ -5,7 +5,7 @@ using namespace edtest;
 void testUiLayout() {
     using namespace editor::uic;
     const Screen s;
-    // tests/ui/ui.scene's anchored elements, where uicheck.py expects them.
+    // tests/ui/ui.scene's anchored elements, where tests/cli/test_ui.py expects them.
     splash::UIElement bar = uiBox("bar", 0, -20, 0, 20);
     bar.anchorMin = {0, 1};
     bar.anchorMax = {1, 1};

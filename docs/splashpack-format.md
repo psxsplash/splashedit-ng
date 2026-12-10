@@ -352,7 +352,7 @@ This exporter (`core/splashpack.cpp`, `writeUi`) writes the same records with th
 - Anchors are still bytes read as `byte * res >> 8`, so 1.0 lands 2 px short at 320 wide. The
   rounding error of each anchor at the project resolution is added to x/w (y/h), and the element
   lands on the pixel the scene asks for: a bar anchored 0..1 at 320 wide resolves to 320 px, where
-  2.4.0's bake gives 318 (tests/uicheck.py, which fails with the correction removed).
+  2.4.0's bake gives 318 (tests/cli/test_ui.py, which fails with the correction removed).
 - Line endpoints are written as i16 in both the layout and the type data.
 - More than 24 canvases, 256 elements, 255 elements in one canvas or 3 fonts fails the export; the
   loader would drop the rest.

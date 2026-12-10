@@ -25,7 +25,7 @@ jobs:
           submodules: recursive
       # The editor compiles Lua on the host and every engine here is NOPARSER, so the psxlua
       # CMakeLists.txt pins must be the one this psxsplash's nugget records, or the shipped
-      # engines would misread the editor's bytecode while tests/luacheck.py stays green.
+      # engines would misread the editor's bytecode while tests/cli/test_lua.py stays green.
       - uses: actions/checkout@v4
         with:
           path: editor
@@ -130,40 +130,8 @@ jobs:
           cli=build/cli/splashpack-cli
           [ -f build/cli/Release/splashpack-cli.exe ] && cli=build/cli/Release/splashpack-cli.exe
           py=python3; command -v python3 >/dev/null || py=python
-          "$py" tests/roundtrip.py "$cli"
-          "$py" tests/luacheck.py "$cli"
-          "$py" tests/blockscheck.py "$cli"
-          "$py" tests/audiocheck.py "$cli"
-          "$py" tests/audioformatcheck.py "$cli"
-          "$py" tests/uicheck.py "$cli"
-          "$py" tests/stringscheck.py "$cli"
-          "$py" tests/cutscenecheck.py "$cli"
-          "$py" tests/skincheck.py "$cli"
-          "$py" tests/animcheck.py "$cli"
-          "$py" tests/multiclipcheck.py "$cli"
-          "$py" tests/lightcheck.py "$cli"
-          "$py" tests/interactcheck.py "$cli"
-          "$py" tests/agentcheck.py "$cli"
-          "$py" tests/memcardcheck.py "$cli"
-          "$py" tests/spritecheck.py "$cli"
-          "$py" tests/uispritecheck.py "$cli"
-          "$py" tests/importcheck.py "$cli"
-          "$py" tests/unityimportcheck.py "$cli"
-          "$py" tests/renderbufferscheck.py "$cli"
-          "$py" tests/blendcheck.py "$cli"
-          "$py" tests/disccheck.py "$cli"
-          "$py" tests/playercheck.py "$cli"
-          "$py" tests/discmoviecheck.py "$cli"
-          "$py" tests/cddacheck.py "$cli"
-          "$py" tests/archivecheck.py "$cli"
-          "$py" tests/templatecheck.py "$cli"
-          "$py" tests/samplecheck.py "$cli"
-          "$py" tests/bvhstatscheck.py "$cli"
-          "$py" tests/navstatscheck.py "$cli"
-          "$py" tests/splashdiffcheck.py "$cli"
-          "$py" tests/fogmaskcheck.py "$cli"
-          "$py" tests/iconcheck.py
-          "$py" tests/luadefscheck.py
+          "$py" -m pip install pytest
+          "$py" -m pytest tests/cli --cli "$cli" -v
       - name: Editor tests
         run: ctest --test-dir build -C Release --output-on-failure
       # The Release build above never compiles a TU with MSVC's Debug

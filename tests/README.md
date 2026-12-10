@@ -1,5 +1,28 @@
 # Tests
 
+## Running the CLI checks
+
+The checks that drive `splashpack-cli` (everything under `cli/`) run under pytest; CI runs them on
+Linux, macOS and Windows:
+
+    python -m pip install pytest
+    python -m pytest tests/cli --cli build/cli/splashpack-cli -v
+
+`--cli` is the `splashpack-cli` binary (`--editor` takes the `splashedit` binary and is unused so far).
+One test file per old script, `cli/test_<name>.py`, one test function each (`test_blend.py` has four,
+where the old script's arms are independent and skip separately). A check is
+`check(name, ok, detail)`, the same shape as before, but a soft assert: the test goes on after a failed
+check and fails at the end listing every failed check by name. The run ends with a
+`named checks: N run, M failed` line. `conftest.py` holds the fixtures (`cli`, `check`,
+`courtyard_copy` for a fresh copy of `examples/courtyard`, pytest's own `tmp_path` for scratch space,
+removed afterwards); `support/` has what the scripts used to repeat: PNG reading and writing
+(`support.png`), and `field(d, 'agentCount')` / `cstr()` for reading the splashpack header at the
+offsets in `docs/splashpack-format.md` (`support.splashpack`). Run one file with
+`python -m pytest tests/cli/test_audio.py --cli <splashpack-cli>`.
+
+The GUI checks (`*check.py` run under `xvfb-run` against `splashedit`) are still plain scripts,
+described below.
+
 ## Format check against Unity SplashEdit 2.4.0
 
 The exporter is not a port of 2.4.0 and does not try to match its output where 2.4.0 does worse
@@ -11,7 +34,7 @@ scene file (`unity/README.md` has the setup). `splashpack-cli` exports the dump,
 v27 by version, as the psxsplash reader does (2.4.0 writes v23, or v24 with point lights; this
 exporter writes v27), including the room block (rooms, portals, room triangle refs, cells). Packs of
 different versions are compared on the header fields both carry, and the version is reported as a
-difference. Sections it does not decode are reported as not compared. `splashdiffcheck.py` checks it
+difference. Sections it does not decode are reported as not compared. `cli/test_splashdiff.py` checks it
 on a scene with rooms and on a v23 pack (`splashdiff/v23.*`).
 
     splashpack-cli export <out>/<case>/ir/scene.scene -o cpp/<case>.splashpack \
@@ -87,20 +110,11 @@ palette minimises OKLab distance.
 
 The inspector shows a texture's source next to what the console will draw (`src/editor/
 texture_preview.*`: the same `splash::convertTexture` the exporter calls, decoded back to colour).
-`quantpreviewcheck.py` proves that preview is what psxsplash actually uploads. It exports a scene
-to a CD-ROM image, boots it in pcsx-redux headless (`boot/vramdump.lua` saves a state at a frame),
-lifts the GPU's 1 MB VRAM out of the uncompressed save state, reads each texture back through its
-atlas and CLUT exactly as the GPU samples it, and compares the 15-bit texels with the editor's
-`splashedit --dump-texture-preview` output for the same image, bit depth and cutout.
-
-    python3 quantpreviewcheck.py <splashedit> <splashpack-cli> <engine.ps-exe> <pcsx-redux> <bios.bin> [scene] [frame]
-
-The engine is a CD-ROM build of psxsplash (`make LOADER=cdrom`); scene defaults to
-`quantpreview/quantpreview.scene` (one crate per bit depth, textured with a dithering-heavy
-gradient) and frame to 1500 (past the boot splash, once the scene's atlases are uploaded). On the
-fixture every texel matches: 12288 compared, 0 differing, at 4, 8 and 16 bpp. Needs the BIOS, so it
-is **not in CI**. The editor-side unit test (`testTexturePreview` in `editor_tests`) makes the same
-comparison against the exported `.vram` file and **is** in CI.
+`Texture.testTexturePreview` in `editor_tests` proves that preview is what the export writes: it
+exports one crate per bit depth with `tests/quantpreview/gradient.png`, reads each texture back out of
+the `.vram` file through its atlas and CLUT, and compares the 15-bit texels with the preview's. It is
+in CI. (An older script, `quantpreviewcheck.py`, made the same comparison against the VRAM of a real
+pcsx-redux boot; it needed the BIOS, was never in CI, and is gone.)
 
 ## Boot check
 
@@ -119,24 +133,24 @@ psxsplash, `make LOADER=cdrom`), booted from its .cue through the BIOS and SYSTE
 
 Courtyard at frame 900 is pixel-identical between the disc and the PCdrv boot.
 
-`disccheck.py` builds a disc of the courtyard example with stand-in engines and reads it back: sync,
+`cli/test_disc.py` builds a disc of the courtyard example with stand-in engines and reads it back: sync,
 BCD address, subheader, EDC on every sector, P/Q parity on a sample (recomputed in Python from the
 Reed-Solomon generator), the ISO 9660 tree, SYSTEM.CNF in the first root sector, and the scene files
 byte-equal to `export --lua-bytecode`. A PCdrv engine must be refused. A second disc of two scenes
 (the courtyard, then a copy with fog on) must hold each under `SCENE<i>/SCENE_<i>.*`, byte-equal to
 that scene's own export, and no `SCENE2`.
 
-    python3 disccheck.py <splashpack-cli>
+    python3 -m pytest cli/test_disc.py --cli <splashpack-cli>
 
-`discmoviecheck.py` puts psxavenc's three STR layouts and a .sbs on a disc and reads them back as a
+`cli/test_discmovie.py` puts psxavenc's three STR layouts and a .sbs on a disc and reads them back as a
 drive does: every sector's subheader as it went in, Form 2 sectors kept Form 2 with their EDC, 2048
 bytes a sector in the directory. What is no movie, and a name the disc cannot hold, write no image.
 `discmovielistcheck.py` drives the Disc section's Movies list through the GUI, in a display 1300 tall.
 
-    python3 discmoviecheck.py <splashpack-cli>
+    python3 -m pytest cli/test_discmovie.py --cli <splashpack-cli>
     xvfb-run -a -s "-screen 0 1600x1300x24" python3 discmovielistcheck.py <splashedit>
 
-`archivecheck.py` builds `disc --archive` of the courtyard and a streamed copy with a CD-DA track
+`cli/test_archive.py` builds `disc --archive` of the courtyard and a streamed copy with a CD-DA track
 and a stand-in archive engine, then reads it as psxsplash's archive loader does: the root at LBA 22
 lists SYSTEM.CNF and PSX.EXE, the PSX-ARC1 index at 23 is sorted by DJB2 hash with one entry per
 file `build` exports, at absolute LBAs in load order, each LZ4 (decoded in Python) or stored
@@ -145,14 +159,14 @@ zero sectors closing the data track, a movie as a STREAM entry keeping each sect
 its .sbs as a plain entry. `--archive` must refuse a CD-ROM engine; without it, an archive engine
 still gets an archive disc.
 
-    python3 archivecheck.py <splashpack-cli>
+    python3 -m pytest cli/test_archive.py --cli <splashpack-cli>
 
-`bvhstatscheck.py` exports the courtyard example with `--stats` and reads the
+`cli/test_bvhstats.py` exports the courtyard example with `--stats` and reads the
 `bvh nodes=N leaves=L depth=D refs=R` line: nodes and refs must match the splashpack header, refs the
 triangle count, leaves (N + 1) / 2 (every inner node has two children) and the depth at least
 log2(L). A copy without objects must print an empty BVH.
 
-    python3 bvhstatscheck.py <splashpack-cli>
+    python3 -m pytest cli/test_bvhstats.py --cli <splashpack-cli>
 
 Without nav regions psxsplash does not attach the camera to the player, so the camera stays at the
 origin facing +Z and the player start in the file has no effect. Put the objects at positive Z.
@@ -184,16 +198,16 @@ CLUT padding (half the pixels exact, half one dither step off). Against the wron
 
 ## Load and save
 
-`roundtrip.py` resaves scene and mesh files with `splashpack-cli resave` and checks that known values
+`cli/test_roundtrip.py` resaves scene and mesh files with `splashpack-cli resave` and checks that known values
 and unknown keys survive. Bad versions and malformed mesh arrays must fail to load. Sprite sheets
 come back with their defaults filled in and their unknown keys, and a scene without them writes no
 `spriteSheets` key.
 
-    python3 roundtrip.py <splashpack-cli>
+    python3 -m pytest cli/test_roundtrip.py --cli <splashpack-cli>
 
 ## Model import
 
-`importcheck.py` builds small glTF files (a .glb with an embedded texture, a .gltf with a data-URI
+`cli/test_import.py` builds small glTF files (a .glb with an embedded texture, a .gltf with a data-URI
 buffer, an external texture, no normals and a mirrored node), an OBJ+MTL whose texture is found by
 bare name in a Textures/ folder (and a missing one that only warns) and an ASCII FBX in Z-up
 centimetres (texture found in tex/), imports them with
@@ -206,15 +220,15 @@ FBX: each node's transform (X mirrored, rotation (x, y, z, w) -> (x, -y, -z, w))
 the tree over its own models/<stem>/<node>.mesh must give the baked mesh within 1e-4. A scene
 using the imports must export.
 
-    python3 importcheck.py <splashpack-cli>
+    python3 -m pytest cli/test_import.py --cli <splashpack-cli>
 
-`blendcheck.py` imports a .blend through a mock Blender (a Python script on PATH or named by
+`cli/test_blend.py` imports a .blend through a mock Blender (a Python script on PATH or named by
 SPLASHEDIT_BLENDER) that writes a GLB made from `skinimport/rig.gltf` where the export script
 asks, and checks the import writes the same files as that GLB imported directly, that a sidecar
 beside the .blend applies, and the errors when Blender fails, writes nothing or is not found. The
 mock arms print SKIP on Windows, where a shebang script cannot run.
 
-    python3 blendcheck.py <splashpack-cli>
+    python3 -m pytest cli/test_blend.py --cli <splashpack-cli>
 
 `blendasynccheck.py` drops a .blend in the editor with SPLASHEDIT_BLENDER naming a mock Blender
 that waits until the check lets it finish. Blender runs on a worker thread, so 60 frames after the
@@ -265,7 +279,7 @@ report to `<destDir>/import-report.txt`.
 whose `m_Children` order differs from the file order, a cube with a PSXObjectExporter and Lua, a
 quad with a material and PNG, a prefab instance with a renamed and moved root, an overridden child
 field and an object the scene added under it (through a stripped transform), a UI canvas, a camera
-and an OBJ model. `unityimportcheck.py` imports it and checks the tree, the copied files, the
+and an OBJ model. `cli/test_unityimport.py` imports it and checks the tree, the copied files, the
 report, the summary and the refusals (a folder that is not empty, an unknown scene, a folder
 inside the Unity project), and exports the imported scene. When `/home/pixel/sources/psxsus` (or
 `$PSXSUS`) is there it also imports psxsus's five game scenes in the game's order and exports
@@ -273,7 +287,7 @@ each; otherwise it prints SKIP for that part. The unit tests (`testUnity*` in
 `editor_tests.cpp`) cover the YAML reader, the guid index, the hierarchy order, prefab
 overrides, the built-in meshes and the report.
 
-    python3 unityimportcheck.py <splashpack-cli>
+    python3 -m pytest cli/test_unityimport.py --cli <splashpack-cli>
 
 `unityimportguicheck.py` drives the dialog by control name: the form's controls, Import off while
 the new project's folder is not empty, a scene switched on and moved first (it must come first in
@@ -284,12 +298,12 @@ a display (CI runs it under xvfb on Linux).
 
 ## Lua compiler
 
-`luacheck.py` compiles every `lua/*.lua` with `splashpack-cli luac` and compares the result with
+`cli/test_lua.py` compiles every `lua/*.lua` with `splashpack-cli luac` and compares the result with
 `lua/expected/*.luac` byte for byte. The expected files come from psxsplash's `tools/luac_psx`
 running in pcsx-redux, so CI checks the host compiler without an emulator. The script also checks
 that a changed source gives different bytes and that a syntax error is reported.
 
-    python3 luacheck.py <splashpack-cli>
+    python3 -m pytest cli/test_lua.py --cli <splashpack-cli>
     splashpack-cli luac in.lua -o out.luac
 
 The files cover constant folding with 32-bit overflow, division and modulo by negative constants, hex, leading-zero and
@@ -317,33 +331,33 @@ is the one psxsplash's nugget records.
 
 ## Audio
 
-`audiocheck.py` encodes the WAVs in `audio/` at their own rate and compares the ADPCM with
+`cli/test_audio.py` encodes the WAVs in `audio/` at their own rate and compares the ADPCM with
 `audio/expected/`, which psxavenc (`-t spu -f <rate>`, plus `-L` for the looped files) wrote from the
 same 16-bit mono PCM. The encoder is libpsxav's, as in psxavenc, so these match byte for byte.
 Resampling is our own windowed sinc; psxavenc's goes through ffmpeg, so resampled clips differ.
 
-    python3 audiocheck.py <splashpack-cli>
+    python3 -m pytest cli/test_audio.py --cli <splashpack-cli>
 
 `splashpack-cli audio <in.wav> -o <out> --rate <hz> [--loop] [--trim] --pcm <src.wav>` writes the
 PCM it starts from, which is what was fed to psxavenc to make the expected files.
 
 Clips can also be AIFF, MP3, Ogg Vorbis or FLAC. `audio/formats/` holds a 440 Hz tone as `tone.wav`
-and the same tone encoded to each (sox, lame, oggenc, flac). `audioformatcheck.py` decodes each
+and the same tone encoded to each (sox, lame, oggenc, flac). `cli/test_audioformat.py` decodes each
 through `splashpack-cli audio` and matches it against the WAV (the MP3 at its best lag, for the
 encoder delay), and exports an Audio source with the Ogg clip; `audiofilecheck.py` checks the
 inspector's Source row for Ogg and MP3 clips.
 
-    python3 audioformatcheck.py <splashpack-cli>
+    python3 -m pytest cli/test_audioformat.py --cli <splashpack-cli>
     xvfb-run -a python3 audiofilecheck.py <splashedit> [ogg.png]
 
 ## Cutscenes
 
-`cutscenecheck.py` exports `cutscene/cutscene.scene` with extra tracks and reads the cutscene table
+`cli/test_cutscene.py` exports `cutscene/cutscene.scene` with extra tracks and reads the cutscene table
 back the way psxsplash's loader does: per-type key encodings, key and audio event order, the
 `uiPosition` anchor correction, and that unknown targets and clips, too many tracks, repeated names
 and frames past 8191 fail the export.
 
-    python3 cutscenecheck.py <splashpack-cli>
+    python3 -m pytest cli/test_cutscene.py --cli <splashpack-cli>
 
 `cutscene/cutscene.scene` booted with `boot/boot.sh` (its script plays the cutscene in a loop) moves
 the crate right while the progress bar fills: at frames 300, 337 and 374 the crate's centre is at
@@ -351,7 +365,7 @@ x 127, 141 and 156.5 and the bar is 48, 96 and 141 px long.
 
 ## Skinned meshes
 
-`skincheck.py` exports `skin/skin.scene` (a two-joint arm from `skin/make_arm.py`) and reads the
+`cli/test_skin.py` exports `skin/skin.scene` (a two-joint arm from `skin/make_arm.py`) and reads the
 skinned-mesh table back the way psxsplash's loader does. It applies each baked bone matrix to the
 exported vertices the way the renderer does and compares with the clip's pose computed separately,
 for every frame, a child joint under a moving parent and a non-uniformly scaled object. It also
@@ -362,9 +376,9 @@ loop=0|1 <object>/<clip>` lines must match that table: bone, triangle, clip and 
 bytes from its name length byte through its last matrix, its loop flag, and a scene without skins prints
 none.
 
-    python3 skincheck.py <splashpack-cli>
+    python3 -m pytest cli/test_skin.py --cli <splashpack-cli>
 
-`agentcheck.py` exports `skin/skin.scene` with Agent components on the skinned Arm, on two mesh-less
+`cli/test_agent.py` exports `skin/skin.scene` with Agent components on the skinned Arm, on two mesh-less
 objects and on an inactive one, and reads the agent records back the way psxsplash's loader does
 (agentCount at header offset 114, 28-byte records right after the interactables, then the waypoints).
 Every field is compared with the conversions of `docs/splashpack-format.md` 2.7 computed in the check:
@@ -377,14 +391,14 @@ regions; none with the courtyard's nav bake), the `--stats` `agent object=G wayp
 clips=State:index,...|- <object>` lines (the clip written per state, `-` for none),
 refused bad values and that `resave` keeps the component.
 
-    python3 agentcheck.py <splashpack-cli>
+    python3 -m pytest cli/test_agent.py --cli <splashpack-cli>
 
 `skin/skin.scene` booted with `boot/boot.sh` (its script loops `bend`) shows the upper box swinging
 about the elbow.
 
 ## Memory card
 
-`memcardcheck.py` exports scenes with `settings.memCard` and reads the table back the way
+`cli/test_memcard.py` exports scenes with `settings.memCard` and reads the table back the way
 psxsplash's `splashpack.cpp` does: the header word at 120 (0 when saves are off, and then the same
 bytes as a scene without `memCard`), then the 464-byte record field by field at the loader's
 offsets. The three icon frames (made by the script as PNGs) must decode through the one shared CLUT
@@ -393,11 +407,11 @@ also checks the defaults, a 32-character title, the refused values (a 33-charact
 11-character product code, an empty product code, a one-letter region, a non-ASCII title, 4 frames,
 a 32x32 icon, a missing icon) and that `resave` keeps the fields and leaves defaults out.
 
-    python3 memcardcheck.py <splashpack-cli>
+    python3 -m pytest cli/test_memcard.py --cli <splashpack-cli>
 
 ## Sprite sheets
 
-`spritecheck.py` exports `sprite/sprite.scene` (two sheets made by `sprite/make_sheets.py`: `hero`
+`cli/test_sprite.py` exports `sprite/sprite.scene` (two sheets made by `sprite/make_sheets.py`: `hero`
 at 4 bpp in 16x16 cells, `fx` at 8 bpp in 12x8 cells; three animations) and reads the sprite table
 back the way psxsplash's `SpriteSystem` does: the header words at 128 (offset, 4-aligned), 132
 (sheets) and 134 (animations), the 20-byte sheet and 12-byte animation records in scene order and
@@ -419,7 +433,7 @@ image (not the loading canvas's) prints, in canvas order:
 
     ui image sheet=<sheet>|- cell=N <canvas>/<element>
 
-`uispritecheck.py` exports the same scene with a canvas of HUD sprites (UI images backed by a cell
+`cli/test_uisprite.py` exports the same scene with a canvas of HUD sprites (UI images backed by a cell
 of a sheet: hero cell 6, fx cell 5) and a plain image, and reads each image's 16 type-data bytes
 back the way `uisystem.cpp` does: page, CLUT and bit depth must be the sheet's, cellW/cellH/cols
 and baseU/baseV the sheet record's grid and u0/v0, u0..u1/v0..v1 the authored cell (inclusive last
@@ -428,9 +442,9 @@ fetches there through the `.vram` file that cell of the PNG, also after UI.SetFr
 another cell. Each sheet texture is in VRAM once; the plain image keeps bytes 11..15 zero; colour
 0.5 is 128. Export refuses a sheet the scene does not have and a cell past the sheet's last.
 
-    python3 uispritecheck.py <splashpack-cli>
+    python3 -m pytest cli/test_uisprite.py --cli <splashpack-cli>
 
-    python3 spritecheck.py <splashpack-cli>
+    python3 -m pytest cli/test_sprite.py --cli <splashpack-cli>
 
 Booted on psxsplash (pcdrv, e.g. psxsplash's `tests/boot/boot.sh` on the exported `scene_0.*` with
 token `SPRITE OK`), `sprite/sprite.lua` looks both sheets and the three animations up by name,
@@ -439,7 +453,7 @@ and prints `SPRITE OK` when `Sprite.Count()` is 2, else `SPRITE FAIL` and `BOOT 
 
 ## UI
 
-`uicheck.py` exports `ui/ui.scene`, reads the UI table back the way `uisystem.cpp` does and resolves
+`cli/test_ui.py` exports `ui/ui.scene`, reads the UI table back the way `uisystem.cpp` does and resolves
 each element with the engine's `resolveLayout` at 320x240: a bar anchored 0..1 must cover x 0-319
 and a box anchored to the right edge must end at x 319. It also checks font indices, line endpoints
 past 255, the font sheets in the .vram file (in the x = 960 column, one page each, clear of the
@@ -449,7 +463,7 @@ blends set, a box, bar or line carries the code in bits 1-3 (Subtract box 0x07, 
 hidden Add line 0x04, Half box 0x03) while text in the system font with a blend in the scene still
 exports 0x01, and an unknown blend name fails the export.
 
-    python3 uicheck.py <splashpack-cli>
+    python3 -m pytest cli/test_ui.py --cli <splashpack-cli>
 
 `splashpack-cli font <font.ttf> --size <px> -o sheet.png` (or `<bitmap.png> --cell <w>x<h>`) writes
 the glyph sheet export builds and prints its cell size and VRAM cost.
@@ -682,12 +696,12 @@ Needs a display (CI runs it under `xvfb-run`).
 
     python3 statusbudgetcheck.py <splashedit> [screenshot dir]
 
-`fogmaskcheck.py` exports a fogged scene with a 4, an 8 and a 16 bpp cutout quad and checks the
+`cli/test_fogmask.py` exports a fogged scene with a 4, an 8 and a 16 bpp cutout quad and checks the
 fog mask CLUTs: header words at offsets 58 and 66 set, one 16 and one 256 entry CLUT
 `{0x0000, 0xFFFF, ...}` at those positions after the texture CLUTs in the `.vram`, and no two CLUTs
 overlapping. The same scene with fog off is the control (both words 0, no extra CLUT).
 
-    python3 fogmaskcheck.py <splashpack-cli>
+    python3 -m pytest cli/test_fogmask.py --cli <splashpack-cli>
 
 `gamekeys.sh` starts Play against a stand-in pcsx-redux (`emulator_tests` with
 `SPLASHEDIT_FAKE_REDUX` set publishes an empty display block), then presses arrows and Enter in
@@ -974,20 +988,20 @@ system. Needs a display.
 
     python3 projectmenucheck.py <splashedit>
 
-`templatecheck.py` checks the shipped templates (`templates/<id>/`, made by `make_templates`): each
+`cli/test_template.py` checks the shipped templates (`templates/<id>/`, made by `make_templates`): each
 template.json has a name, description and order, and each scene exports with the CLI without warnings,
 has a Player and nav regions, and attaches at least one Lua and one blocks script, the blocks
 converting to Lua; Third person's Lua camera script takes the camera over.
 
-    python3 templatecheck.py <splashpack-cli>
+    python3 -m pytest cli/test_template.py --cli <splashpack-cli>
 
-`samplecheck.py` checks the sample games pinned in `templates/samples.lock`, as `tools/fetch-samples.sh`
+`cli/test_sample.py` checks the sample games pinned in `templates/samples.lock`, as `tools/fetch-samples.sh`
 copies them into a templates folder (the tree's by default): Lamplighter's template.json is one New
 Project lists, by the name Lamplighter; its four scenes are at the top and its `scenes.list` starts on
 title.scene; each exports with the CLI and leaves the template untouched. A sample not fetched fails
-unless `--allow-missing` is given.
+unless `--allow-missing-samples` is given (the test then skips).
 
-    python3 samplecheck.py <splashpack-cli> [<templates-dir>] [--allow-missing]
+    python3 -m pytest cli/test_sample.py --cli <splashpack-cli> [--templates <templates-dir>] [--allow-missing-samples]
 
 `buildproblemscheck.py` presses F5 on courtyard copies whose `scenes.list` adds `level2.scene` (memory
 card warnings), `level3.scene` (memory card errors) or `zbroken.scene` (not a scene), with pcsx-redux and
