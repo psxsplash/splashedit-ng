@@ -125,7 +125,10 @@ add_library(splasheditdoc STATIC
     src/editor/catalog.cpp
     src/editor/memcard.cpp
     src/editor/strings_edit.cpp
-    src/editor/document.cpp
+    src/editor/document/core.cpp
+    src/editor/document/edit.cpp
+    src/editor/document/prefab.cpp
+    src/editor/document/tree.cpp
     src/editor/pick.cpp
     src/editor/gizmo.cpp
     src/editor/live_export.cpp
@@ -141,7 +144,12 @@ add_library(splasheditdoc STATIC
     src/editor/linkplay.cpp
     src/editor/relay.cpp
     src/editor/model_import.cpp
-    src/editor/project.cpp
+    src/editor/project/assets.cpp
+    src/editor/project/models.cpp
+    src/editor/project/reimport.cpp
+    src/editor/project/scenes.cpp
+    src/editor/project/settings.cpp
+    src/editor/project/watcher.cpp
     src/editor/jumplist.cpp
     src/editor/file_swaps.cpp
     src/editor/skin_clips.cpp
