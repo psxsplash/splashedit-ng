@@ -99,7 +99,17 @@ add_library(splashcore STATIC
     bvh.cpp
     navregion.cpp
     rooms.cpp
-    splashpack.cpp
+    splashpack/agent.cpp
+    splashpack/baked.cpp
+    splashpack/budget.cpp
+    splashpack/checks.cpp
+    splashpack/export.cpp
+    splashpack/lighting.cpp
+    splashpack/mesh.cpp
+    splashpack/sequences.cpp
+    splashpack/streaming.cpp
+    splashpack/ui.cpp
+    splashpack/util.cpp
     worldstream.cpp
     luacompile.cpp
     luascan.cpp
