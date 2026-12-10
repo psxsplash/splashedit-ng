@@ -269,6 +269,33 @@ add_executable(splashedit
     src/ui/texture_image.cpp
     src/viewport/ps1view.cpp
     src/mockup/main_screen.cpp
+    src/mockup/assets/placement.cpp
+    src/mockup/chrome/title_bar.cpp
+    src/mockup/gizmos/gizmo_move.cpp
+    src/mockup/gizmos/gizmo_rotate_scale.cpp
+    src/mockup/inspector/inspector.cpp
+    src/mockup/inspector/multi_inspector.cpp
+    src/mockup/inspector/scene_inspector.cpp
+    src/mockup/menus/menu_bar.cpp
+    src/mockup/modals/file_actions.cpp
+    src/mockup/modals/file_pickers.cpp
+    src/mockup/modals/new_project.cpp
+    src/mockup/modals/unity_import.cpp
+    src/mockup/objects/object_commands.cpp
+    src/mockup/panels/output_panels.cpp
+    src/mockup/panels/status_bar.cpp
+    src/mockup/panels/strings_window.cpp
+    src/mockup/play/play_control.cpp
+    src/mockup/play/play_update.cpp
+    src/mockup/project_settings/helpers.cpp
+    src/mockup/project_settings/project_settings.cpp
+    src/mockup/scene/scene_look.cpp
+    src/mockup/scene/scene_tree.cpp
+    src/mockup/viewport/game_panel.cpp
+    src/mockup/viewport/overlays.cpp
+    src/mockup/viewport/preview_paint.cpp
+    src/mockup/viewport/view_input.cpp
+    src/mockup/viewport/viewport_panel.cpp
     src/editor/lua_editor_view.cpp
     src/editor/blocks_view.cpp
     src/editor/timeline_view.cpp
