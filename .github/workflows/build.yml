@@ -5,6 +5,12 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+  # The engine job builds psxsplash at its main tip, so a psxsplash or nugget
+  # change can break the heap and psxlua-pin checks here with no splashedit-ng
+  # commit. A daily run of the engine job alone catches that.
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
 
 jobs:
   # psxsplash.ps-exe is MIPS code, identical on every OS, so it is built once
@@ -99,6 +105,7 @@ jobs:
 
   build:
     needs: engine
+    if: github.event_name != 'schedule'
     strategy:
       fail-fast: false
       matrix:
