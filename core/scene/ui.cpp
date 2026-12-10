@@ -1,0 +1,362 @@
+#include "scene/internal.hh"
+
+namespace splash::sceneimpl {
+
+namespace {
+
+const std::initializer_list<std::pair<const char*, UIElementType>> kUITypes = {
+    {"image", UIElementType::Image}, {"box", UIElementType::Box},  {"text", UIElementType::Text},
+    {"progress", UIElementType::Progress}, {"line", UIElementType::Line}};
+
+const std::initializer_list<std::pair<const char*, UIBlend>> kUIBlends = {
+    {"opaque", UIBlend::Opaque}, {"half", UIBlend::Half}, {"add", UIBlend::Add},
+    {"subtract", UIBlend::Subtract}, {"addQuarter", UIBlend::AddQuarter}};
+
+json rgb(const std::array<float, 3>& c) { return json::array({c[0], c[1], c[2]}); }
+
+void readRgb(const json& j, const char* key, std::array<float, 3>& c) {
+    if (j.contains(key))
+        for (int i = 0; i < 3; i++) c[size_t(i)] = f(j[key].at(size_t(i)));
+}
+
+template <size_t N>
+void readInts(const json& j, const char* key, std::array<int, N>& v) {
+    if (j.contains(key))
+        for (size_t i = 0; i < N; i++) v[i] = j[key].at(i).get<int>();
+}
+
+}  // namespace
+
+json writeFont(const UIFont& fo) {
+    json j = {{"name", fo.name}};
+    if (!fo.bitmap.empty()) {
+        j["bitmap"] = fo.bitmap;
+        j["glyphWidth"] = fo.glyphWidth;
+        j["glyphHeight"] = fo.glyphHeight;
+        if (fo.monospace) j["monospace"] = true;
+        if (fo.gap != 1) j["gap"] = fo.gap;
+        if (!fo.advances.empty()) j["advances"] = fo.advances;
+    } else {
+        j["source"] = fo.source;
+        j["size"] = fo.size;
+    }
+    if (fo.greyLevels) j["greyLevels"] = true;
+    putExtras(j, fo.extra);
+    return j;
+}
+
+UIFont readFont(const json& j) {
+    UIFont fo;
+    fo.name = j.value("name", "");
+    fo.source = j.value("source", "");
+    fo.size = j.value("size", fo.size);
+    fo.bitmap = j.value("bitmap", "");
+    fo.glyphWidth = j.value("glyphWidth", fo.glyphWidth);
+    fo.glyphHeight = j.value("glyphHeight", fo.glyphHeight);
+    fo.monospace = j.value("monospace", fo.monospace);
+    fo.gap = j.value("gap", fo.gap);
+    if (j.contains("advances")) fo.advances = j["advances"].get<std::vector<int>>();
+    fo.greyLevels = j.value("greyLevels", false);
+    if (fo.source.empty() == fo.bitmap.empty()) fail("font '" + fo.name + "': set exactly one of source and bitmap");
+    if (!fo.source.empty() && (fo.size < 4 || fo.size > 64)) fail("font '" + fo.name + "': size must be 4..64");
+    if (!fo.bitmap.empty() && (fo.glyphWidth < 1 || fo.glyphWidth > 64 || fo.glyphHeight < 1 || fo.glyphHeight > 64))
+        fail("font '" + fo.name + "': glyphWidth and glyphHeight must be 1..64");
+    if (fo.gap < 0 || fo.gap > 16) fail("font '" + fo.name + "': gap must be 0..16");
+    if (!fo.advances.empty() && fo.advances.size() != 96) fail("font '" + fo.name + "': advances needs 96 entries");
+    fo.extra = extrasOf(j, writeFont(fo));
+    return fo;
+}
+
+namespace {
+
+json writeSpriteAnim(const SpriteAnim& a) {
+    json j = {{"name", a.name},
+              {"firstFrame", a.firstFrame},
+              {"frameCount", a.frameCount},
+              {"frameDuration", a.frameDuration},
+              {"loop", a.loop}};
+    putExtras(j, a.extra);
+    return j;
+}
+
+SpriteAnim readSpriteAnim(const json& j) {
+    SpriteAnim a;
+    a.name = j.value("name", a.name);
+    a.firstFrame = j.value("firstFrame", a.firstFrame);
+    a.frameCount = j.value("frameCount", a.frameCount);
+    a.frameDuration = j.value("frameDuration", a.frameDuration);
+    a.loop = j.value("loop", a.loop);
+    a.extra = extrasOf(j, writeSpriteAnim(a));
+    return a;
+}
+
+}  // namespace
+
+// Sheets read as written: out-of-range cells and frames load and are
+// reported by the export, so the editor can show and fix them.
+json writeSpriteSheet(const SpriteSheet& s) {
+    json anims = json::array();
+    for (const SpriteAnim& a : s.anims) anims.push_back(writeSpriteAnim(a));
+    json j = {{"name", s.name},
+              {"texture", s.texture},
+              {"bitDepth", int(s.bitDepth)},
+              {"cellWidth", s.cellW},
+              {"cellHeight", s.cellH},
+              {"anims", anims}};
+    if (s.semiTransparent) j["semiTransparent"] = true;
+    putExtras(j, s.extra);
+    return j;
+}
+
+SpriteSheet readSpriteSheet(const json& j) {
+    SpriteSheet s;
+    s.name = j.value("name", "");
+    s.texture = j.value("texture", "");
+    int bd = j.value("bitDepth", int(s.bitDepth));
+    if (bd != 4 && bd != 8 && bd != 16) fail("sprite sheet '" + s.name + "': bitDepth must be 4, 8 or 16");
+    s.bitDepth = BitDepth(bd);
+    s.cellW = j.value("cellWidth", s.cellW);
+    s.cellH = j.value("cellHeight", s.cellH);
+    s.semiTransparent = j.value("semiTransparent", false);
+    for (const json& aj : j.value("anims", json::array())) s.anims.push_back(readSpriteAnim(aj));
+    s.extra = extrasOf(j, writeSpriteSheet(s));
+    return s;
+}
+
+namespace {
+
+json writeTileBrush(const TileBrush& b) {
+    json j = {{"name", b.name}, {"cell", b.cell}, {"walkable", b.walkable}, {"kind", b.kind}, {"id", b.id}, {"color", rgb(b.color)}};
+    putExtras(j, b.extra);
+    return j;
+}
+
+TileBrush readTileBrush(const json& j) {
+    TileBrush b;
+    b.name = j.value("name", b.name);
+    b.cell = j.value("cell", b.cell);
+    b.walkable = j.value("walkable", b.walkable);
+    b.kind = j.value("kind", b.kind);
+    b.id = j.value("id", b.id);
+    readRgb(j, "color", b.color);
+    b.extra = extrasOf(j, writeTileBrush(b));
+    return b;
+}
+
+}  // namespace
+
+// The cells as one string a row, top row first: the brush indices separated
+// by spaces and right-aligned to the widest, so a map reads (and diffs) as a
+// grid, " 0  0  1 -1". Read back split on any whitespace; the earlier array of
+// number arrays still reads. Brush indices read as written (one past the
+// brushes is reported by the export); the grid is made width x height, cells
+// past the end of a row or the rows read empty.
+json writeTilemap(const Tilemap& t) {
+    json brushes = json::array(), kinds = json::array(), rows = json::array();
+    for (const TileBrush& b : t.brushes) brushes.push_back(writeTileBrush(b));
+    for (const std::string& k : t.kindNames) kinds.push_back(k);
+    size_t w = 1;
+    for (int c : t.cells) w = std::max(w, std::to_string(c).size());
+    for (int y = 0; y < t.height; y++) {
+        std::string row;
+        for (int x = 0; x < t.width; x++) {
+            const std::string v = std::to_string(t.at(x, y));
+            row += (x ? " " : "") + std::string(w - v.size(), ' ') + v;
+        }
+        rows.push_back(row);
+    }
+    json j = {{"tileset", t.tileset}, {"width", t.width},     {"height", t.height},
+              {"brushes", brushes},   {"kindNames", kinds}, {"cells", rows}};
+    putExtras(j, t.extra);
+    return j;
+}
+
+Tilemap readTilemap(const json& j) {
+    Tilemap t;
+    t.tileset = j.value("tileset", "");
+    t.width = std::clamp(j.value("width", t.width), 1, Tilemap::kMaxSide);
+    t.height = std::clamp(j.value("height", t.height), 1, Tilemap::kMaxSide);
+    for (const json& bj : j.value("brushes", json::array())) t.brushes.push_back(readTileBrush(bj));
+    if (j.contains("kindNames")) t.kindNames = j["kindNames"].get<std::vector<std::string>>();
+    t.cells.assign(size_t(t.width * t.height), -1);
+    const json rows = j.value("cells", json::array());
+    for (int y = 0; y < t.height && y < int(rows.size()); y++) {
+        const json& row = rows[size_t(y)];
+        std::vector<int> v;
+        if (row.is_string()) {
+            std::istringstream in(row.get<std::string>());
+            for (std::string tok; in >> tok;) {
+                int n = 0;
+                const auto [end, ec] = std::from_chars(tok.data(), tok.data() + tok.size(), n);
+                if (ec != std::errc() || end != tok.data() + tok.size())
+                    fail("tilemap row " + std::to_string(y + 1) + ": '" + tok + "' is not a brush index");
+                v.push_back(n);
+            }
+        } else {
+            for (const json& c : row) v.push_back(c.get<int>());
+        }
+        for (int x = 0; x < t.width && x < int(v.size()); x++) t.cells[size_t(y * t.width + x)] = v[size_t(x)];
+    }
+    t.extra = extrasOf(j, writeTilemap(t));
+    return t;
+}
+
+namespace {
+
+json writeElement(const UIElement& e) {
+    if (!e.unknown.empty()) return json::parse(e.unknown);
+    json j = {{"type", enumTo(e.type, kUITypes)}, {"name", e.name}, {"visible", e.visible}};
+    if (e.type == UIElementType::Line) {
+        j["from"] = json::array({e.from[0], e.from[1]});
+        j["to"] = json::array({e.to[0], e.to[1]});
+    } else {
+        j["rect"] = json::array({e.rect[0], e.rect[1], e.rect[2], e.rect[3]});
+        j["anchorMin"] = json::array({e.anchorMin[0], e.anchorMin[1]});
+        j["anchorMax"] = json::array({e.anchorMax[0], e.anchorMax[1]});
+    }
+    j["color"] = rgb(e.color);
+    // Written only when not opaque, so scenes without blending keep their bytes.
+    if (e.blend != UIBlend::Opaque) j["blend"] = enumTo(e.blend, kUIBlends);
+    switch (e.type) {
+    case UIElementType::Text:
+        j["text"] = e.text;
+        j["font"] = e.font.empty() ? json(nullptr) : json(e.font);
+        if (!e.textKey.empty()) j["textKey"] = e.textKey;
+        break;
+    case UIElementType::Progress:
+        j["background"] = rgb(e.background);
+        j["value"] = e.value;
+        break;
+    case UIElementType::Image:
+        j["texture"] = e.texture.empty() ? json(nullptr) : json(e.texture);
+        j["bitDepth"] = int(e.bitDepth);
+        j["cutout"] = e.cutout;
+        if (!e.sheet.empty()) {
+            j["sheet"] = e.sheet;
+            j["cell"] = e.cell;
+        }
+        break;
+    default:
+        break;
+    }
+    putExtras(j, e.extra);
+    return j;
+}
+
+UIElement readElement(const json& j, const std::string& canvas) {
+    UIElement e;
+    std::string type = j.at("type").get<std::string>();
+    if (std::none_of(kUITypes.begin(), kUITypes.end(), [&](const auto& t) { return type == t.first; })) {
+        e.name = j.value("name", "");
+        e.unknown = j.dump();
+        return e;
+    }
+    e.type = enumFrom(j.at("type"), kUITypes);
+    e.name = j.value("name", "");
+    e.visible = j.value("visible", true);
+    readInts(j, "rect", e.rect);
+    if (j.contains("anchorMin"))
+        for (size_t i = 0; i < 2; i++) e.anchorMin[i] = f(j["anchorMin"].at(i));
+    if (j.contains("anchorMax"))
+        for (size_t i = 0; i < 2; i++) e.anchorMax[i] = f(j["anchorMax"].at(i));
+    for (size_t i = 0; i < 2; i++)
+        if (e.anchorMin[i] < 0 || e.anchorMax[i] > 1 || e.anchorMin[i] > e.anchorMax[i])
+            fail("canvas '" + canvas + "', element '" + e.name + "': anchors must satisfy 0 <= min <= max <= 1");
+    readRgb(j, "color", e.color);
+    if (j.contains("blend")) e.blend = enumFrom(j["blend"], kUIBlends);
+    e.text = j.value("text", "");
+    if (j.contains("font") && !j["font"].is_null()) e.font = j["font"].get<std::string>();
+    if (j.contains("textKey") && j["textKey"].is_string()) e.textKey = j["textKey"].get<std::string>();
+    readInts(j, "from", e.from);
+    readInts(j, "to", e.to);
+    readRgb(j, "background", e.background);
+    e.value = j.value("value", 0);
+    if (e.value < 0 || e.value > 100) fail("canvas '" + canvas + "', element '" + e.name + "': value must be 0..100");
+    if (j.contains("texture") && !j["texture"].is_null()) e.texture = j["texture"].get<std::string>();
+    int bd = j.value("bitDepth", int(e.bitDepth));
+    if (bd != 4 && bd != 8 && bd != 16) fail("canvas '" + canvas + "', element '" + e.name + "': bitDepth must be 4, 8 or 16");
+    e.bitDepth = BitDepth(bd);
+    e.cutout = j.value("cutout", e.cutout);
+    if (e.type == UIElementType::Image && j.contains("sheet") && !j["sheet"].is_null()) {
+        e.sheet = j["sheet"].get<std::string>();
+        e.cell = j.value("cell", 0);
+        if (e.cell < 0 || e.cell > 255) fail("canvas '" + canvas + "', element '" + e.name + "': cell must be 0..255");
+    }
+    json written = writeElement(e);
+    // "blend" is the element's own even when it says "opaque" (not written back).
+    written["blend"] = nullptr;
+    e.extra = extrasOf(j, written);
+    return e;
+}
+
+}  // namespace
+
+json writeCanvas(const UICanvas& c) {
+    json els = json::array();
+    for (const UIElement& e : c.elements) els.push_back(writeElement(e));
+    json j = {{"name", c.name}, {"visible", c.visible}, {"sortOrder", c.sortOrder},
+              {"defaultFont", c.defaultFont.empty() ? json(nullptr) : json(c.defaultFont)}, {"elements", els}};
+    putExtras(j, c.extra);
+    return j;
+}
+
+UICanvas readCanvas(const json& j) {
+    UICanvas c;
+    c.name = j.value("name", "");
+    c.visible = j.value("visible", true);
+    c.sortOrder = j.value("sortOrder", 0);
+    if (c.sortOrder < 0 || c.sortOrder > 255) fail("canvas '" + c.name + "': sortOrder must be 0..255");
+    if (j.contains("defaultFont") && !j["defaultFont"].is_null()) c.defaultFont = j["defaultFont"].get<std::string>();
+    for (const json& ej : j.value("elements", json::array())) c.elements.push_back(readElement(ej, c.name));
+    c.extra = extrasOf(j, writeCanvas(c));
+    return c;
+}
+
+}  // namespace splash::sceneimpl
+
+namespace splash {
+
+using namespace sceneimpl;
+
+namespace {
+constexpr const char* kUIElementsMarker = "splashedit-ui-elements";
+constexpr int kUIElementsVersion = 1;
+}  // namespace
+
+const std::string& effectiveFont(const UICanvas& canvas, const UIElement& e) {
+    return e.font.empty() ? canvas.defaultFont : e.font;
+}
+
+bool blendable(const UICanvas& canvas, const UIElement& e) {
+    return e.type != UIElementType::Text || !effectiveFont(canvas, e).empty();
+}
+
+std::string writeUIElementsText(const std::vector<UIElement>& elements) {
+    json j;
+    j[kUIElementsMarker] = kUIElementsVersion;
+    json els = json::array();
+    for (const UIElement& e : elements) els.push_back(writeElement(e));
+    j["elements"] = els;
+    return j.dump(2);
+}
+
+std::optional<std::vector<UIElement>> readUIElementsText(const std::string& text) {
+    json j = json::parse(text, nullptr, false);
+    if (j.is_discarded() || !j.is_object()) return std::nullopt;
+    auto marker = j.find(kUIElementsMarker);
+    if (marker == j.end() || !marker->is_number_integer() || marker->get<std::int64_t>() != kUIElementsVersion) return std::nullopt;
+    auto els = j.find("elements");
+    if (els == j.end() || !els->is_array() || els->empty()) return std::nullopt;
+    std::vector<UIElement> out;
+    try {
+        for (const json& ej : *els) {
+            if (!ej.is_object()) return std::nullopt;
+            out.push_back(readElement(ej, "clipboard"));
+        }
+    } catch (const std::exception&) {
+        return std::nullopt;
+    }
+    return out;
+}
+
+}  // namespace splash

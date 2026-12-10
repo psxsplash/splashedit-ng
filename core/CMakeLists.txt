@@ -87,7 +87,16 @@ add_library(splashcore STATIC
     font.cpp
     licencesim.cpp
     licencetmd.cpp
-    scene.cpp
+    scene/common.cpp
+    scene/components.cpp
+    scene/object.cpp
+    scene/settings.cpp
+    scene/ui.cpp
+    scene/cutscene.cpp
+    scene/scene.cpp
+    scene/prefab.cpp
+    scene/mesh.cpp
+    scene/vram.cpp
     path.cpp
     particles.cpp
     strings.cpp
