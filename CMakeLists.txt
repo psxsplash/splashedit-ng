@@ -137,12 +137,16 @@ add_library(splasheditdoc STATIC
     src/editor/mesh_bounds.cpp
     src/editor/player_view.cpp
     src/editor/lua_editor.cpp
-    src/editor/play.cpp
+    src/editor/play/build.cpp
+    src/editor/play/engine.cpp
+    src/editor/play/tools.cpp
     src/editor/panel_window.cpp
     src/editor/host_input.cpp
     src/editor/luadebug.cpp
     src/editor/linkplay.cpp
-    src/editor/relay.cpp
+    src/editor/relay/hub.cpp
+    src/editor/relay/server.cpp
+    src/editor/relay/wire.cpp
     src/editor/model_import.cpp
     src/editor/project/assets.cpp
     src/editor/project/models.cpp
