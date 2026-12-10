@@ -1,2 +1,19 @@
-add_executable(splashpack-cli main.cpp)
+add_executable(splashpack-cli
+    main.cpp
+    common.cpp
+    commands/audio.cpp
+    commands/blocks.cpp
+    commands/build.cpp
+    commands/disc.cpp
+    commands/export.cpp
+    commands/font.cpp
+    commands/gpudump.cpp
+    commands/import.cpp
+    commands/import_clips.cpp
+    commands/import_unity.cpp
+    commands/licence.cpp
+    commands/luac.cpp
+    commands/player.cpp
+    commands/resave.cpp
+    commands/texstats.cpp)
 target_link_libraries(splashpack-cli PRIVATE splashcore)
