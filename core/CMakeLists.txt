@@ -81,7 +81,14 @@ add_library(splashcore STATIC
     audio.cpp
     blend.cpp
     blocks.cpp
-    disc.cpp
+    disc/archive.cpp
+    disc/export.cpp
+    disc/image.cpp
+    disc/iso.cpp
+    disc/licence.cpp
+    disc/movie.cpp
+    disc/sector.cpp
+    disc/settings.cpp
     player.cpp
     webexport.cpp
     font.cpp
