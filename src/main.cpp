@@ -453,6 +453,10 @@ int main(int argc, char** argv) {
     // and where the frame before last drew the Cancel.
     std::optional<std::chrono::steady_clock::time_point> aimSince;
     ImRect cancelSeen;
+    // An action's @name (or --drag-into end) not drawn yet on its first frame
+    // holds the script, from when and on which frame, before it misses.
+    std::chrono::steady_clock::time_point targetSince;
+    int targetFrame = -1;
     while (running) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
@@ -523,7 +527,7 @@ int main(int argc, char** argv) {
             io.DisplaySize = ImVec2(io.DisplaySize.x / c, io.DisplaySize.y / c);
             io.DisplayFramebufferScale = ImVec2(io.DisplayFramebufferScale.x * c, io.DisplayFramebufferScale.y * c);
         }
-        bool aimHeld = false;
+        bool aimHeld = false, targetHeld = false;
         if (args.screenshot) {
             io.DeltaTime = 1.0f / 60.0f;
             // The import Cancel where the last two frames drew it: settled once
@@ -542,8 +546,39 @@ int main(int argc, char** argv) {
                 for (PanelOs& po : g_panels)
                     if (po.ctx) po.ctx->IO.AddKeyEvent(ImGuiMod_Ctrl, true);
             }
+            // A control drawn by async work (an import, an export, a build) can
+            // be missing on its action's first frame only because that work is
+            // late under load. The script then holds, the frame counter frozen as
+            // for --click-import-cancel, up to kTargetWait of wall clock, looking
+            // again each frame; nothing timed by the frame counter moves meanwhile
+            // (ImGui's own clock ticks on, as in the other holds), so the hold
+            // only lets async work catch up. None of the actions
+            // starting on this frame plays until it ends; after it, a control still
+            // missing is reported and the action aims off-screen as without it.
+            constexpr auto kTargetWait = std::chrono::seconds(10);
+            if (!held) {
+                bool missing = false;
+                for (size_t i = 0; i < args.actions.size(); ++i) {
+                    const Action& a = args.actions[i];
+                    if (frame != actionStart[i]) continue;
+                    const bool inPanel = a.panel >= 0 && a.kind != Action::CloseWindow && a.kind != Action::FocusWindow;
+                    if (inPanel && !g_panels[size_t(a.panel)].ctx) continue;
+                    const std::map<std::string, ImRect>& targets = inPanel ? g_panels[size_t(a.panel)].named : ui::namedRects();
+                    if (!a.target.empty() && !targets.contains(a.target)) missing = true;
+                    if (a.endPanel >= 0) {
+                        const PanelOs& po = g_panels[size_t(a.endPanel)];
+                        if (!po.win || !po.named.contains(a.endTarget)) missing = true;
+                    }
+                }
+                if (missing) {
+                    const auto now = std::chrono::steady_clock::now();
+                    if (targetFrame != frame) targetSince = now, targetFrame = frame;
+                    targetHeld = now - targetSince < kTargetWait;
+                }
+            }
             for (size_t i = 0; i < args.actions.size(); ++i) {
                 Action& a = args.actions[i];
+                if (targetHeld && frame == actionStart[i]) continue;
                 if (a.importCancel && frame == actionStart[i] && !held) {
                     // Holds the script (up to 90 s) while an import runs and the bar settles.
                     const auto now = std::chrono::steady_clock::now();
@@ -715,7 +750,7 @@ int main(int argc, char** argv) {
             endHeld = now - *endHeldSince < std::chrono::seconds(90);
             if (!endHeld) std::fprintf(stderr, "--screenshot: still importing after 90 s\n");
         }
-        if (args.screenshot && !held && !aimHeld && !endHeld && ++frame >= args.frames) {
+        if (args.screenshot && !held && !aimHeld && !targetHeld && !endHeld && ++frame >= args.frames) {
             if (!writeShot(window, args.screenshot)) return 1;
             // For scripted checks: menus and pickers left open by the input.
             std::printf("popups open: %s\n", ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) ? "yes" : "no");
