@@ -423,6 +423,7 @@ add_executable(splashedit
     src/main_screen/panels/strings_window.cpp
     src/main_screen/play/play_control.cpp
     src/main_screen/play/play_update.cpp
+    src/main_screen/play/perf_map.cpp
     src/main_screen/project_settings/helpers.cpp
     src/main_screen/project_settings/project_files/build_list_vram.cpp
     src/main_screen/project_settings/project_files/disc.cpp
