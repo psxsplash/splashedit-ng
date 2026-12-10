@@ -22,6 +22,9 @@ jobs:
   # feature in the engine Makefile's ALL_FEATURES but bootlogo): Play and Run on
   # hardware boot those with Build > Boot Logo in Test Runs off, and Export puts
   # psxsplash-cdrom-nologo on the disc when the project's Boot logo is Off.
+  # psxsplash-profiler (PROFILER=1, PCdrv, logo build only) is what Build >
+  # Performance Map boots: it walks the poses in perfmap.pos and prints their
+  # render times.
   engine:
     runs-on: ubuntu-24.04
     steps:
@@ -80,12 +83,17 @@ jobs:
             if [ -z "$logo" ]; then bash editor/tools/engineheapcheck.sh psxsplash.elf editor/core/budget.hh; fi
             mv psxsplash.ps-exe "$out/psxsplash$logo"
           done
+          # Build > Performance Map's engine: the profiler build, whose walk prints "psxsplash: perf ..." lines.
+          mk PROFILER=1
+          grep -q "psxsplash: perf begin" psxsplash.ps-exe || { echo "not a profiler build"; exit 1; }
+          mv psxsplash.ps-exe "$out/psxsplash-profiler"
           for v in "" -cdrom -perf -rooms -perf-rooms; do
             for logo in "" -nologo; do
               mv "$out/psxsplash$v$logo" psxsplash$v$logo.ps-exe
               test -f psxsplash$v$logo.ps-exe
             done
           done
+          mv "$out/psxsplash-profiler" psxsplash-profiler.ps-exe
           # The two must differ: a -nologo build that kept the logo would be the same bytes.
           if cmp -s psxsplash.ps-exe psxsplash-nologo.ps-exe; then echo "the -nologo build is the logo build"; exit 1; fi
       - uses: actions/upload-artifact@v4
@@ -97,6 +105,7 @@ jobs:
             psxsplash-perf.ps-exe
             psxsplash-rooms.ps-exe
             psxsplash-perf-rooms.ps-exe
+            psxsplash-profiler.ps-exe
             psxsplash-nologo.ps-exe
             psxsplash-cdrom-nologo.ps-exe
             psxsplash-perf-nologo.ps-exe
@@ -232,6 +241,7 @@ jobs:
           test -f pkg/engine/psxsplash-perf.ps-exe
           test -f pkg/engine/psxsplash-rooms.ps-exe
           test -f pkg/engine/psxsplash-perf-rooms.ps-exe
+          test -f pkg/engine/psxsplash-profiler.ps-exe
           test -f pkg/engine/psxsplash-nologo.ps-exe
           test -f pkg/engine/psxsplash-cdrom-nologo.ps-exe
           test -f pkg/engine/psxsplash-perf-nologo.ps-exe
