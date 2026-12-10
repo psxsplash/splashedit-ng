@@ -386,15 +386,7 @@ void testBlocks() {
     CHECK(splash::blockButtons().size() == 18 && splash::blockButtons().front() == "CROSS" && splash::blockButtons().back() == "MOUSE_RIGHT");
 
     // Every script generated above compiles for the PS1.
-    int compiled = 0;
-    for (const std::string& src : generated) {
-        try {
-            splash::compileLua(src, "blocks.lua");
-            compiled++;
-        } catch (const std::exception& e) {
-            std::fprintf(stderr, "  blocks: does not compile: %s\n%s", e.what(), src.c_str());
-        }
-    }
+    const int compiled = compiledBlocks(generated);
     CHECK(generated.size() >= 50 && compiled == int(generated.size()));
 }
 

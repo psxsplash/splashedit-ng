@@ -18,10 +18,7 @@ static void testParticles() {
     const fs::path dir = g_outDir / "particles";
     fs::remove_all(dir);
     fs::create_directories(dir);
-    auto slurp = [](const fs::path& p) {
-        std::ifstream in(p, std::ios::binary);
-        return std::string(std::istreambuf_iterator<char>(in), {});
-    };
+    auto slurp = [](const fs::path& p) { return fileBytes(p); };
     auto find = [](splash::Scene& sc, const std::string& name) -> splash::Object* {
         for (splash::Object& o : sc.objects)
             if (o.name == name) return &o;

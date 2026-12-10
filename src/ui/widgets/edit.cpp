@@ -224,16 +224,7 @@ TextEdit textEdit(const char* id, ImRect field, ImFont* font, float size, float 
     // Frame padding puts ImGui's text exactly where the static text sits.
     float padY = centerY(font, size, field.Min.y, field.Max.y) - field.Min.y;
     ImGui::SetCursorScreenPos(ImVec2(textX, field.Min.y));
-    ImGui::PushFont(font, size);
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0, padY));
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
-    ImGui::PushStyleColor(ImGuiCol_FrameBg, 0u);
-    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, 0u);
-    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, 0u);
-    ImGui::PushStyleColor(ImGuiCol_Text, color::text);
-    ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, rgb(0x8b7bff, 110));
-    ImGui::PushStyleColor(ImGuiCol_InputTextCursor, color::accentHover);
-    ImGui::PushStyleColor(ImGuiCol_NavCursor, 0u);
+    pushBareInputStyle(font, size, padY);
     ImGui::SetNextItemWidth(std::max(8.0f, textRight - textX));
     if (s.frames == 0) ImGui::SetKeyboardFocusHere();
     ImGui::PushID(id);
@@ -252,9 +243,7 @@ TextEdit textEdit(const char* id, ImRect field, ImFont* font, float size, float 
     // take over the editor before this one has stored its text.
     const bool tabbed = active && ImGui::IsKeyPressed(ImGuiKey_Tab, false);
     ImGui::PopID();
-    ImGui::PopStyleColor(7);
-    ImGui::PopStyleVar(2);
-    ImGui::PopFont();
+    popBareInputStyle();
     ++s.frames;
     if (enter || deactivated || tabbed || (s.frames > 2 && !active)) {
         *out = s.buf;

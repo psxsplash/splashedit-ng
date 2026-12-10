@@ -40,13 +40,7 @@ void sceneScriptSection(SceneInspector& cx) {
                 doc.editSettings([](splash::SceneSettings& s) { s.script.clear(); });
         }
         y += size::field + space::sm;
-        if (!open) {
-            ImGui::PopClipRect();
-            y = stop + 34 + space::md;
-        } else {
-            dl->AddRect(ImVec2(x0, stop), ImVec2(x1, y + space::sm), rgb(0xffffff, 10), radius::card);
-            y += space::sm + space::md;
-        }
+        endSectionCard(dl, open, x0, x1, stop, y);
     }
 }
 
@@ -63,13 +57,7 @@ void sceneTimelinesSection(SceneInspector& cx) {
                                   "Cutscenes and animations", true, true, false);
         if (!open) ImGui::PushClipRect(ImVec2(0, 0), ImVec2(0, 0), false);
         y = st.timeline.sequenceList(dl, x0 + space::sm, x1 - space::sm, y + 34 + space::xs, doc);
-        if (!open) {
-            ImGui::PopClipRect();
-            y = stop + 34 + space::md;
-        } else {
-            dl->AddRect(ImVec2(x0, stop), ImVec2(x1, y + space::sm), rgb(0xffffff, 10), radius::card);
-            y += space::sm + space::md;
-        }
+        endSectionCard(dl, open, x0, x1, stop, y);
     }
 }
 
@@ -231,13 +219,7 @@ void sceneFogSection(SceneInspector& cx) {
                 std::fflush(stdout);
             }
         }
-        if (!open) {
-            ImGui::PopClipRect();
-            y = stop + 34 + space::md;
-        } else {
-            dl->AddRect(ImVec2(x0, stop), ImVec2(x1, y + space::sm), rgb(0xffffff, 10), radius::card);
-            y += space::sm + space::md;
-        }
+        endSectionCard(dl, open, x0, x1, stop, y);
     }
 }
 
@@ -323,13 +305,7 @@ void loadingScreenSection(SceneInspector& cx) {
             std::fflush(stdout);
         }
         if (isPick && chosen != pickName) doc.editSettings([chosen](splash::SceneSettings& s) { s.loadingCanvas = chosen; });
-        if (!open) {
-            ImGui::PopClipRect();
-            y = stop + 34 + space::md;
-        } else {
-            dl->AddRect(ImVec2(x0, stop), ImVec2(x1, y + space::sm), rgb(0xffffff, 10), radius::card);
-            y += space::sm + space::md;
-        }
+        endSectionCard(dl, open, x0, x1, stop, y);
     }
 }
 

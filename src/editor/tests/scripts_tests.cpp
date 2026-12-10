@@ -79,10 +79,7 @@ void testNewScript() {
 void testExternalEditorSetup() {
     namespace fs = std::filesystem;
     std::error_code ec;
-    auto slurp = [](const fs::path& p) {
-        std::ifstream in(p, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(in)), {});
-    };
+    auto slurp = [](const fs::path& p) { return fileBytes(p); };
     const std::string committed = slurp(fs::path(SPLASHEDIT_SOURCE_DIR) / "src" / "editor" / "psxsplash.d.lua");
     CHECK(!committed.empty() && editor::lua::luaDefinitions() == committed);
     CHECK(editor::lua::luarcJson().find("\"runtime.version\": \"Lua 5.2\"") != std::string_view::npos);
@@ -195,10 +192,7 @@ void testScriptDefinesCallback() {
 void testNewBlocksScript() {
     namespace fs = std::filesystem;
     std::error_code ec;
-    auto read = [](const fs::path& p) {
-        std::ifstream in(p, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(in)), {});
-    };
+    auto read = [](const fs::path& p) { return fileBytes(p); };
     fs::path proj = g_outDir / "newblocks";
     fs::remove_all(proj, ec);
     fs::create_directories(proj, ec);
@@ -272,10 +266,7 @@ void testAdoptAsset() {
     fs::create_directories(proj / "textures", ec);
     fs::create_directories(outside, ec);
     auto write = [](const fs::path& p, const std::string& bytes) { std::ofstream(p, std::ios::binary) << bytes; };
-    auto read = [](const fs::path& p) {
-        std::ifstream in(p, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(in)), {});
-    };
+    auto read = [](const fs::path& p) { return fileBytes(p); };
 
     // Inside the project: used where it is, never copied.
     write(proj / "textures" / "rock.png", "rock");

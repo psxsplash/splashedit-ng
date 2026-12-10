@@ -10,6 +10,12 @@ namespace ui::detail {
 // Vertical position that centres a line of `size` text inside [y0, y1].
 float centerY(ImFont* font, float size, float y0, float y1);
 
+// An ImGui InputText drawn over a custom field: `font` at `size`, no frame or
+// border of its own, padY down so its text sits where the static text does.
+// popBareInputStyle() takes it off again.
+void pushBareInputStyle(ImFont* font, float size, float padY);
+void popBareInputStyle();
+
 void well(ImDrawList* dl, ImRect r, float hover);
 
 // Tab (or Enter) landed on the item `gid` just drawn as Inputable: the

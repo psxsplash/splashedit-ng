@@ -95,16 +95,7 @@ int picker(const char* id, ImVec2 pos, float width, const char* placeholder, std
         text(dl, ImVec2(tx, centerY(f.regular, type::body, sr.Min.y, sr.Max.y)), f.regular, type::body, color::textFaint, placeholder);
     float padY = centerY(f.regular, type::body, sr.Min.y, sr.Max.y) - sr.Min.y;
     ImGui::SetCursorScreenPos(ImVec2(tx, sr.Min.y));
-    ImGui::PushFont(f.regular, type::body);
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(0, padY));
-    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.0f);
-    ImGui::PushStyleColor(ImGuiCol_FrameBg, 0u);
-    ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, 0u);
-    ImGui::PushStyleColor(ImGuiCol_FrameBgActive, 0u);
-    ImGui::PushStyleColor(ImGuiCol_Text, color::text);
-    ImGui::PushStyleColor(ImGuiCol_TextSelectedBg, rgb(0x8b7bff, 110));
-    ImGui::PushStyleColor(ImGuiCol_InputTextCursor, color::accentHover);
-    ImGui::PushStyleColor(ImGuiCol_NavCursor, 0u);
+    pushBareInputStyle(f.regular, type::body, padY);
     ImGui::SetNextItemWidth(std::max(8.0f, sr.Max.x - space::sm - tx));
     if (appearing) ImGui::SetKeyboardFocusHere();
     // CallbackHistory makes the field own Up/Down, so they move the highlight
@@ -112,9 +103,7 @@ int picker(const char* id, ImVec2 pos, float width, const char* placeholder, std
     bool enter = ImGui::InputText("##search", s.buf, sizeof s.buf,
                                   ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackHistory,
                                   [](ImGuiInputTextCallbackData*) { return 0; });
-    ImGui::PopStyleColor(7);
-    ImGui::PopStyleVar(2);
-    ImGui::PopFont();
+    popBareInputStyle();
     if (*query != s.buf) {
         *query = s.buf;
         s.hi = 0;  // the list is re-ranked next frame; its best match is first
@@ -222,11 +211,7 @@ AssetAction assetMenu(const char* id, ImRect r, bool hovered, const char* menuNa
         float w, mh;
         menuSize(items, &w, &mh);
         placeMenu(menuPos, ImVec2(menuPos.x, r.Min.y - space::xs), w, &mh);  // no room below: above the field
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-        ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0f);
-        const bool shown = ImGui::BeginPopup(popup, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoDecoration |
-                                                        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
-        ImGui::PopStyleVar(2);
+        const bool shown = beginMenuPopup(popup);
         if (shown) {
             const std::string name = std::string(menuName ? menuName : id) + ".menu";
             std::function<void()> run = menuRows(items, w, mh, name.c_str());

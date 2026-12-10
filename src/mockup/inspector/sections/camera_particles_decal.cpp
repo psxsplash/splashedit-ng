@@ -149,14 +149,7 @@ void particlesSection(ObjectInspector& cx) {
         const std::string name = o->name;
         top = y;
         compSection("s_particles", editor::ComponentKind::Particles);
-        auto caption = [&](const std::string& id, const std::string& t, ImU32 col) {
-            const float tx = x0 + space::sm, w = x1 - space::sm - tx;
-            const ImVec2 at(tx, y + space::xs);
-            const ImVec2 ts = f.regular->CalcTextSizeA(type::caption, FLT_MAX, w, t.c_str());
-            dl->AddText(f.regular, type::caption, at, col, t.c_str(), nullptr, w);
-            nameRect(id, ImRect(at, at + ts));
-            y += ts.y + space::xs + space::sm;
-        };
+        auto caption = [&](const std::string& id, const std::string& t, ImU32 col) { namedCaption(dl, f, x0, x1, y, id, t, col); };
         const std::vector<splash::SpriteSheet>& sheets = doc.scene().spriteSheets;
         const auto sit = std::find_if(sheets.begin(), sheets.end(), [&](const splash::SpriteSheet& s) { return s.name == pe.sheet; });
         {
@@ -326,14 +319,7 @@ void decalSection(ObjectInspector& cx) {
         const std::string name = o->name;
         top = y;
         compSection("s_decal", editor::ComponentKind::Decal);
-        auto caption = [&](const std::string& id, const std::string& t, ImU32 col) {
-            const float tx = x0 + space::sm, w = x1 - space::sm - tx;
-            const ImVec2 at(tx, y + space::xs);
-            const ImVec2 ts = f.regular->CalcTextSizeA(type::caption, FLT_MAX, w, t.c_str());
-            dl->AddText(f.regular, type::caption, at, col, t.c_str(), nullptr, w);
-            nameRect(id, ImRect(at, at + ts));
-            y += ts.y + space::xs + space::sm;
-        };
+        auto caption = [&](const std::string& id, const std::string& t, ImU32 col) { namedCaption(dl, f, x0, x1, y, id, t, col); };
         const bool found = !dc.texture.empty() && doc.fileExists(dc.texture);
         const ImRect texRow = row("ldtex", "Texture",
                                   "The image projected onto the surfaces under the box. Texels under half alpha are "

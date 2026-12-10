@@ -175,11 +175,7 @@ void testProjectTemplates() {
     const fs::path root = g_outDir / "templates";
     fs::remove_all(root, ec);
     const fs::path lib = root / "lib";
-    auto write = [](const fs::path& p, const std::string& text) {
-        fs::create_directories(p.parent_path());
-        std::ofstream out(p, std::ios::binary);
-        out << text;
-    };
+    auto write = [](const fs::path& p, const std::string& text) { makeTextFile(p, text); };
     // An empty or missing templates folder still offers Empty.
     std::vector<editor::TemplateInfo> none = editor::listTemplates(root / "missing");
     CHECK(none.size() == 1 && none[0].id == "empty" && none[0].dir.empty() && !none[0].name.empty());

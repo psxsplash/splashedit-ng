@@ -54,10 +54,7 @@ void testClipLoopImportAndEdit() {
     if (!fs::exists(walk) || !fs::exists(attack)) return;
     CHECK(splash::loadAnim(walk).loop && !splash::loadAnim(attack).loop);
 
-    auto bytes = [](const fs::path& f) {
-        std::ifstream in(f, std::ios::binary);
-        return std::string(std::istreambuf_iterator<char>(in), {});
-    };
+    auto bytes = [](const fs::path& f) { return fileBytes(f); };
     const std::string before = bytes(attack);
     const splash::AnimClip was = splash::loadAnim(attack);
     const size_t steps = doc.historySize();
@@ -198,10 +195,7 @@ void testSkinClipSources() {
     fs::create_directories(proj, ec);
     const fs::path rigs = fs::path(SPLASHEDIT_SOURCE_DIR) / "tests" / "skinimport";
     for (const char* n : {"rig_host.gltf", "rig_nod.gltf", "rig_alien.gltf"}) fs::copy_file(rigs / n, dir / n, ec);
-    auto bytes = [](const fs::path& f) {
-        std::ifstream in(f, std::ios::binary);
-        return std::string(std::istreambuf_iterator<char>(in), {});
-    };
+    auto bytes = [](const fs::path& f) { return fileBytes(f); };
     auto nameOf = [&](const std::string& rel) {
         try {
             return splash::loadAnim(proj / rel).name;

@@ -31,10 +31,7 @@ void testLinkPlay() {
     { std::ofstream(c1 / "capture.flag") << "1"; }
     std::string err;
     CHECK(editor::prepareConsole(c1, true, 41234, &err) && err.empty());
-    auto slurp = [](const fs::path& f) {
-        std::ifstream in(f, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    };
+    auto slurp = [](const fs::path& f) { return fileBytes(f); };
     CHECK(slurp(c1 / "pcsx.json") == server);
     CHECK(slurp(c1 / "capturedir.lua").find("SplashEditCaptureDir = [==[" + c1.generic_string() + "]==]") != std::string::npos);
     CHECK(!fs::exists(c1 / "capture.flag"));

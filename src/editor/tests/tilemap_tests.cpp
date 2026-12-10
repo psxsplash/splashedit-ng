@@ -105,17 +105,8 @@ void testTilemapModel() {
 // frame, and only when the scene has them: a plain scene keeps the estimate
 // origin/main gave it.
 void testBumpNeedScreenLayers() {
-    const fs::path src = SPLASHEDIT_SOURCE_DIR;
     const fs::path project = g_outDir / "bumpneed";
-    fs::remove_all(project);
-    fs::create_directories(project);
-    fs::copy(src / "tests" / "sprite", project, fs::copy_options::recursive);
-    splash::Scene base = splash::loadScene(project / "sprite.scene");
-    for (splash::Object& o : base.objects)
-        if (o.mesh) {
-            o.mesh->mesh = (src / "examples" / "courtyard" / "meshes" / "crate.mesh").string();
-            for (splash::Material& m : o.mesh->materials) m.texture = (src / "examples" / "courtyard" / "textures" / "crate.png").string();
-        }
+    splash::Scene base = spriteTestScene(project);
     auto need = [&](const splash::Scene& sc, const char* name) {
         splash::ExportResult r = splash::exportSplashpack(sc, project, project / (std::string(name) + ".splashpack"));
         for (const std::string& e : r.errors) std::fprintf(stderr, "bumpneed %s: %s\n", name, e.c_str());
@@ -248,17 +239,8 @@ void testBumpNeedUiBlendAndCutoutFog() {
 // problem export refuses it for.
 void testTilemapExport() {
     using namespace roomtest;
-    const fs::path src = SPLASHEDIT_SOURCE_DIR;
     const fs::path project = g_outDir / "tilemap";
-    fs::remove_all(project);
-    fs::create_directories(project);
-    fs::copy(src / "tests" / "sprite", project, fs::copy_options::recursive);
-    splash::Scene scene = splash::loadScene(project / "sprite.scene");
-    for (splash::Object& o : scene.objects)
-        if (o.mesh) {
-            o.mesh->mesh = (src / "examples" / "courtyard" / "meshes" / "crate.mesh").string();
-            for (splash::Material& m : o.mesh->materials) m.texture = (src / "examples" / "courtyard" / "textures" / "crate.png").string();
-        }
+    splash::Scene scene = spriteTestScene(project);
     // fx.png: 48x16 in 12x8 cells, so 8 cells; the second sheet, so index 1.
     splash::Tilemap t;
     t.tileset = "fx";

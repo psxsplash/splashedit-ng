@@ -172,14 +172,8 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
         if (folded) ImGui::PushClipRect(ImVec2(0, 0), ImVec2(0, 0), false);
     };
     auto sectionEnd = [&](float top) {
-        if (folded) {
-            ImGui::PopClipRect();
-            folded = false;
-            y = top + 34 + space::md;
-            return;
-        }
-        dl->AddRect(ImVec2(x0, top), ImVec2(x1, y + space::sm), rgb(0xffffff, 10), radius::card);
-        y += space::sm + space::md;
+        endSectionCard(dl, !folded, x0, x1, top, y);
+        folded = false;
     };
     // The three fields of a Vec3 row, named obj.<id>.x/y/z.
     auto nameVec3 = [&](const char* id, ImRect rr) {
@@ -707,17 +701,7 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
         }
     }
     ImGui::PopClipRect();
-    {
-        const float content = y + space::xl - (top0 - scroll), view = r.Max.y - top0;
-        const float maxScroll = std::max(0.0f, content - view);
-        if (maxScroll > 0 && ImGui::IsMouseHoveringRect(r.Min, r.Max) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId))
-            scroll -= ImGui::GetIO().MouseWheel * 48.0f;
-        scroll = std::clamp(scroll, 0.0f, maxScroll);
-        if (maxScroll > 0) {
-            const float bh = view * view / content, t = top0 + (view - bh) * (scroll / maxScroll);
-            dl->AddRectFilled(ImVec2(r.Max.x - 5, t + 2), ImVec2(r.Max.x - 2, t + bh - 2), rgb(0xffffff, 40), 2);
-        }
-    }
+    scrollPanelBody(dl, r, top0, y + space::xl - (top0 - scroll), scroll);
 }
 
 }  // namespace mockup

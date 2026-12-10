@@ -2,6 +2,18 @@
 
 namespace mockup {
 
+// A file the picker returned, as disc.json keeps it: relative to the project
+// when inside it, absolute (generic separators) otherwise.
+static std::string discPath(const std::filesystem::path& root, const std::string& picked) {
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    const fs::path abs = fs::weakly_canonical(fs::path(std::u8string(picked.begin(), picked.end())), ec);
+    const fs::path base = fs::weakly_canonical(root, ec);
+    const fs::path rel = abs.lexically_relative(base);
+    const std::u8string u = (!rel.empty() && *rel.begin() != "..") ? rel.generic_u8string() : abs.generic_u8string();
+    return std::string(u.begin(), u.end());
+}
+
 void discSettingsSection(ProjectSettings& cx) {
     auto& st = cx.st;
     auto& dl = cx.dl;
@@ -49,13 +61,8 @@ void discSettingsSection(ProjectSettings& cx) {
             }
             if (picked && !root.empty()) {
                 // Inside the project it is kept relative, so the project can move.
-                std::error_code ec;
-                const fs::path abs = fs::weakly_canonical(fs::path(std::u8string(picked->begin(), picked->end())), ec);
-                const fs::path base = fs::weakly_canonical(root, ec);
-                const fs::path rel = abs.lexically_relative(base);
-                const std::u8string u = (!rel.empty() && *rel.begin() != "..") ? rel.generic_u8string() : abs.generic_u8string();
                 splash::DiscSettings next = ds;
-                next.licence = std::string(u.begin(), u.end());
+                next.licence = discPath(root, *picked);
                 save(std::move(next));
             }
         }
@@ -427,13 +434,8 @@ void discSettingsSection(ProjectSettings& cx) {
                 picked.swap(g_trackPicked);
             }
             if (picked && !root.empty()) {
-                std::error_code ec;
-                const fs::path abs = fs::weakly_canonical(fs::path(std::u8string(picked->begin(), picked->end())), ec);
-                const fs::path base = fs::weakly_canonical(root, ec);
-                const fs::path rel = abs.lexically_relative(base);
-                const std::u8string u = (!rel.empty() && *rel.begin() != "..") ? rel.generic_u8string() : abs.generic_u8string();
                 splash::DiscSettings next = ds;
-                next.tracks.push_back(std::string(u.begin(), u.end()));
+                next.tracks.push_back(discPath(root, *picked));
                 save(std::move(next));
             }
         }
@@ -557,13 +559,8 @@ void discSettingsSection(ProjectSettings& cx) {
                 picked.swap(g_moviePicked);
             }
             if (picked && !root.empty()) {
-                std::error_code ec;
-                const fs::path abs = fs::weakly_canonical(fs::path(std::u8string(picked->begin(), picked->end())), ec);
-                const fs::path base = fs::weakly_canonical(root, ec);
-                const fs::path rel = abs.lexically_relative(base);
-                const std::u8string u = (!rel.empty() && *rel.begin() != "..") ? rel.generic_u8string() : abs.generic_u8string();
                 splash::DiscSettings next = ds;
-                next.movies.push_back(std::string(u.begin(), u.end()));
+                next.movies.push_back(discPath(root, *picked));
                 save(std::move(next));
             }
         }
@@ -715,13 +712,7 @@ void discSettingsSection(ProjectSettings& cx) {
             report(reportedLicence, "disc: licence " + (cur == 0 ? std::string("none") : cur == 1 ? std::string("psxsplash") : licenceFile));
             report(reportedError, licenceError.empty() ? std::string() : "disc: licence error " + licenceError);
         }
-        if (!sOpen) {
-            ImGui::PopClipRect();
-            y = stop + 34 + space::md;
-        } else {
-            dl->AddRect(ImVec2(x0, stop), ImVec2(x1, y + space::sm), rgb(0xffffff, 10), radius::card);
-            y += space::sm + space::md;
-        }
+        endSectionCard(dl, sOpen, x0, x1, stop, y);
     }
 
 }

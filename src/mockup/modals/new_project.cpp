@@ -22,12 +22,7 @@ void newProjectModal(State& st, editor::Document& doc, ImVec2 size) {
         ImGui::OpenPopup(id);
     }
     const float w = 680;
-    ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.42f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(w, 0));
-    pushPopupStyle();
-    const bool open = ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove);
-    ImGui::PopStyleVar(4);
-    ImGui::PopStyleColor(2);
+    const bool open = beginModal(id, size, w, 0.42f);
     np.shown = open;
     if (!open) return;
     Fonts& f = fonts();
@@ -214,12 +209,7 @@ void newSceneModal(State& st, editor::Document& doc, ImVec2 size) {
         ImGui::OpenPopup(id);
     }
     const float w = 520;
-    ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.42f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(w, 0));
-    pushPopupStyle();
-    const bool open = ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove);
-    ImGui::PopStyleVar(4);
-    ImGui::PopStyleColor(2);
+    const bool open = beginModal(id, size, w, 0.42f);
     ns.shown = open;
     if (!open) return;
     Fonts& f = fonts();

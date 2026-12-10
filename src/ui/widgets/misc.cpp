@@ -84,11 +84,7 @@ ColorFieldHit colorField(const char* id, ImRect r, const std::array<float, 3>& v
         float w, mh;
         menuSize(items, &w, &mh);
         placeMenu(menuPos, ImVec2(menuPos.x, r.Min.y - space::xs), w, &mh);  // no room below: above the field
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-        ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0f);
-        const bool shown = ImGui::BeginPopup(popup, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoDecoration |
-                                                        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
-        ImGui::PopStyleVar(2);
+        const bool shown = beginMenuPopup(popup);
         if (shown) {
             const std::string menuName = std::string(name ? name : id) + ".menu";
             std::function<void()> run = menuRows(items, w, mh, menuName.c_str());
@@ -241,6 +237,15 @@ void placeMenu(ImVec2 at, ImVec2 flip, float w, float* h) {
     *h = p.h;
     ImGui::SetNextWindowPos(ImVec2(p.x, p.y));
     ImGui::SetNextWindowSize(ImVec2(w, p.h));
+}
+
+bool beginMenuPopup(const char* id) {
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+    ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0f);
+    const bool shown = ImGui::BeginPopup(id, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                                                 ImGuiWindowFlags_NoSavedSettings);
+    ImGui::PopStyleVar(2);
+    return shown;
 }
 
 void menuSize(const std::vector<MenuItem>& items, float* w, float* h) {

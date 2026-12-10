@@ -452,6 +452,7 @@ add_executable(splashedit
     src/editor/asset_browser/view_browse.cpp
     src/editor/asset_browser/view_common.cpp
     src/editor/asset_browser/view_dialogs.cpp
+    src/editor/prompt_modal.cpp
     src/editor/ui_canvas/view.cpp
     src/editor/ui_canvas/view_actions.cpp
     src/editor/ui_canvas/view_canvas.cpp

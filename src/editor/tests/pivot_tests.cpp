@@ -39,10 +39,7 @@ void testSetPivot() {
     const std::string node = "models/cube/Cube.mesh", baked = "models/cube.mesh";
     editor::Document doc;
     doc.reset(splash::Scene{}, proj, "game");
-    auto bytes = [](const fs::path& f) {
-        std::ifstream in(f, std::ios::binary);
-        return std::string(std::istreambuf_iterator<char>(in), {});
-    };
+    auto bytes = [](const fs::path& f) { return fileBytes(f); };
     // Where an object's mesh (and, with `kids`, its children) is in the world.
     auto world = [&](const editor::ObjectPath& path, bool kids = false) {
         std::vector<splash::Vec3> out;
@@ -57,14 +54,7 @@ void testSetPivot() {
                 if (fo.object == &o->children[c]) out.push_back(fo.worldPosition);
         return out;
     };
-    auto same = [](const std::vector<splash::Vec3>& a, const std::vector<splash::Vec3>& b) {
-        bool ok = !a.empty() && a.size() == b.size();
-        for (size_t i = 0; ok && i < a.size(); ++i) ok = nearV(a[i], b[i], 1e-4f);
-        if (!ok)
-            for (size_t i = 0; i < a.size() && i < b.size(); ++i)
-                std::fprintf(stderr, "  %zu: (%g %g %g) vs (%g %g %g)\n", i, a[i].x, a[i].y, a[i].z, b[i].x, b[i].y, b[i].z);
-        return ok;
-    };
+    auto same = [](const std::vector<splash::Vec3>& a, const std::vector<splash::Vec3>& b) { return samePoints(a, b); };
     auto bounds = [&](const std::string& mesh) { return splash::loadMesh(proj / mesh).bounds(); };
     auto sameTransform = [](const splash::Transform& a, const splash::Transform& b) {
         return a.position == b.position && a.scale == b.scale && a.rotation.x == b.rotation.x && a.rotation.y == b.rotation.y &&

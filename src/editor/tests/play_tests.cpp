@@ -185,10 +185,7 @@ void testPlayMusic() {
             if (cmd[i] == "-iso") return cmd[i + 1];
         return {};
     };
-    auto slurp = [](const fs::path& f) {
-        std::ifstream in(f, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(in)), {});
-    };
+    auto slurp = [](const fs::path& f) { return fileBytes(f); };
     const fs::path cue = play / splash::kPlayMusicCue, bin = play / splash::kPlayMusicImage;
     const std::string cueText = std::string((const char*)(play / splash::kPlayMusicCue).u8string().c_str());
 
@@ -476,10 +473,7 @@ void testPlayPcdrvNet() {
     std::string err;
     const fs::path c2 = editor::consoleDir(dir, 1);
     CHECK(editor::prepareConsole(c2, false, 41234, &err, !w.pcdrvNet));
-    auto slurp = [](const fs::path& f) {
-        std::ifstream in(f, std::ios::binary);
-        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    };
+    auto slurp = [](const fs::path& f) { return fileBytes(f); };
     const std::string net = slurp(c2 / "pcsx.json");
     CHECK(net == editor::noLinkSettings() && net.find("\"SIO1Client\":false") != std::string::npos &&
           net.find("SIO1ClientPort") == std::string::npos);

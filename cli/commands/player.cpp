@@ -89,15 +89,7 @@ int cmdPlayer(int argc, char** argv, bool web) {
     }
     std::vector<splash::Scene> scenes;
     std::vector<std::string> names;
-    for (const std::string& path : scenePaths) {
-        try {
-            scenes.push_back(splash::loadScene(path));
-            names.push_back(fs::path(path).stem().string());
-        } catch (const std::exception& e) {
-            std::fprintf(stderr, "error: %s: %s\n", path.c_str(), e.what());
-            return 1;
-        }
-    }
+    if (!loadScenes(scenePaths, scenes, names)) return 1;
     if (title.empty()) title = names.front();
     // The disc is built in a scratch folder, then copied into the player.
     std::error_code ec;

@@ -11,6 +11,7 @@
 #include "audio.hh"
 #include "blocks.hh"
 #include "editor/document.hh"
+#include "editor/file_swaps.hh"
 #include "editor/asset_browser/internal.hh"
 #include "import.hh"
 
@@ -64,28 +65,6 @@ void pruneEmpty(const fs::path& stop, fs::path dir) {
     }
 }
 
-bool readFile(const fs::path& file, std::string* out) {
-    FILE* f = std::fopen(utf8(file).c_str(), "rb");
-    if (!f) return false;
-    out->clear();
-    char buf[8192];
-    for (size_t n; (n = std::fread(buf, 1, sizeof buf, f)) > 0;) out->append(buf, n);
-    std::fclose(f);
-    return true;
-}
-
-// Writes `text` over `file` through a hidden temporary beside it.
-bool writeFile(const fs::path& file, const std::string& text) {
-    const fs::path tmp = file.parent_path() / fromUtf8("." + utf8(file.filename()) + ".writing");
-    FILE* f = std::fopen(utf8(tmp).c_str(), "wb");
-    if (!f) return false;
-    const bool ok = std::fwrite(text.data(), 1, text.size(), f) == text.size();
-    if (std::fclose(f) != 0 || !ok) return false;
-    std::error_code ec;
-    fs::rename(tmp, file, ec);
-    return !ec;
-}
-
 std::string g_historyError;
 
 // The files a plan moved (and the saved scenes it rewrote), and the open
@@ -113,9 +92,9 @@ class AssetFilesCommand : public Command {
     void apply(Document& doc) override {
         if (!m_first) {
             if (std::string why = moveAll(root, moves); !why.empty()) g_historyError = "Redo: " + why;
-            if (swap && !writeFile(root / fromUtf8(swap->path), swap->after)) g_historyError = "Redo: could not write " + swap->path;
+            if (swap && !writeBytes(root / fromUtf8(swap->path), swap->after)) g_historyError = "Redo: could not write " + swap->path;
             for (const SceneFile& s : scenes)
-                if (!writeFile(root / fromUtf8(s.path), s.after)) g_historyError = "Redo: could not write " + s.path;
+                if (!writeBytes(root / fromUtf8(s.path), s.after)) g_historyError = "Redo: could not write " + s.path;
         }
         m_first = false;
         if (sceneChanged) doc.sceneMut() = after;
@@ -126,8 +105,8 @@ class AssetFilesCommand : public Command {
     }
     void revert(Document& doc) override {
         for (const SceneFile& s : scenes)
-            if (!writeFile(root / fromUtf8(s.path), s.before)) g_historyError = "Undo: could not write " + s.path;
-        if (swap && !writeFile(root / fromUtf8(swap->path), swap->before)) g_historyError = "Undo: could not write " + swap->path;
+            if (!writeBytes(root / fromUtf8(s.path), s.before)) g_historyError = "Undo: could not write " + s.path;
+        if (swap && !writeBytes(root / fromUtf8(swap->path), swap->before)) g_historyError = "Undo: could not write " + swap->path;
         if (std::string why = moveAll(root, reversed(moves)); !why.empty()) g_historyError = "Undo: " + why;
         // A trashed file back home leaves its trash folder empty.
         for (const auto& [from, to] : moves) pruneEmpty(root / ".trash", (root / fromUtf8(to)).parent_path());
@@ -176,7 +155,7 @@ AssetOp applyPlan(Document& doc, const AssetIndex& index, const std::string& ope
             AssetFilesCommand::SceneFile sf;
             sf.path = movedPath(e.path, plan.moves);  // a scene inside a moved folder is rewritten where it lands
             const fs::path file = root / fromUtf8(e.path);
-            if (!readFile(file, &sf.before)) {
+            if (!readBytes(file, &sf.before)) {
                 r.error = "could not read " + e.path;
                 return r;
             }
@@ -197,7 +176,7 @@ AssetOp applyPlan(Document& doc, const AssetIndex& index, const std::string& ope
                 r.error = "could not update " + e.path + ": " + ex.what();
                 return r;
             }
-            const bool read = readFile(tmp, &sf.after);
+            const bool read = readBytes(tmp, &sf.after);
             std::error_code ec;
             fs::remove(tmp, ec);
             if (!read) {
@@ -215,18 +194,18 @@ AssetOp applyPlan(Document& doc, const AssetIndex& index, const std::string& ope
         r.error = why;
         return r;
     }
-    if (cmd->swap && !writeFile(root / fromUtf8(cmd->swap->path), cmd->swap->after)) {
+    if (cmd->swap && !writeBytes(root / fromUtf8(cmd->swap->path), cmd->swap->after)) {
         moveAll(root, reversed(plan.moves));
         r.error = "could not write " + cmd->swap->path;
         return r;
     }
     for (const AssetFilesCommand::SceneFile& s : cmd->scenes)
-        if (!writeFile(root / fromUtf8(s.path), s.after)) {
+        if (!writeBytes(root / fromUtf8(s.path), s.after)) {
             for (const AssetFilesCommand::SceneFile& w : cmd->scenes) {
                 if (&w == &s) break;
-                writeFile(root / fromUtf8(w.path), w.before);
+                writeBytes(root / fromUtf8(w.path), w.before);
             }
-            if (cmd->swap) writeFile(root / fromUtf8(cmd->swap->path), cmd->swap->before);
+            if (cmd->swap) writeBytes(root / fromUtf8(cmd->swap->path), cmd->swap->before);
             moveAll(root, reversed(plan.moves));
             r.error = "could not write " + s.path;
             return r;
@@ -258,7 +237,7 @@ AssetOp convertBlocksToLua(Document& doc, const AssetIndex& index, const std::st
     const AssetEntry* e = index.find(from);
     if (!e) return refuse(from + " is not in the project any more");
     AssetFilesCommand::Swap swap;
-    if (!readFile(root / fromUtf8(from), &swap.before)) return refuse("could not read " + from);
+    if (!readBytes(root / fromUtf8(from), &swap.before)) return refuse("could not read " + from);
     try {
         splash::LuaGen gen = splash::blocksToLua(splash::parseBlocks(swap.before, from));
         if (!gen.errors.empty()) return refuse(gen.errors.front());
@@ -290,7 +269,7 @@ std::string setAnimLoop(Document& doc, const std::string& animPath, bool loop) {
     const fs::path root = doc.projectRoot(), file = root / fromUtf8(animPath);
     AssetFilesCommand::Swap swap;
     swap.path = normal(animPath);
-    if (!readFile(file, &swap.before)) return "could not read " + animPath;
+    if (!readBytes(file, &swap.before)) return "could not read " + animPath;
     // Through loadAnim/saveAnim, so only the loop changes in what it says.
     const fs::path tmp = file.parent_path() / fromUtf8("." + utf8(file.filename()) + ".loop");
     try {
@@ -301,11 +280,11 @@ std::string setAnimLoop(Document& doc, const std::string& animPath, bool loop) {
     } catch (const std::exception& ex) {
         return std::string("could not change ") + animPath + ": " + ex.what();
     }
-    const bool read = readFile(tmp, &swap.after);
+    const bool read = readBytes(tmp, &swap.after);
     std::error_code ec;
     fs::remove(tmp, ec);
     if (!read) return "could not change " + animPath;
-    if (!writeFile(file, swap.after)) return "could not write " + animPath;
+    if (!writeBytes(file, swap.after)) return "could not write " + animPath;
     auto cmd = std::make_unique<AssetFilesCommand>();
     cmd->root = root;
     cmd->swap = std::move(swap);

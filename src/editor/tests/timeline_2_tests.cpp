@@ -53,10 +53,7 @@ void testSeqRenameScripts() {
     fs::remove_all(dir, ec);
     fs::create_directories(dir / "scripts", ec);
     auto put = [&](const char* p, const std::string& text) { std::ofstream(dir / p, std::ios::binary) << text; };
-    auto get = [&](const char* p) {
-        std::ifstream in(dir / p, std::ios::binary);
-        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-    };
+    auto get = [&](const char* p) { return fileBytes(dir / p); };
     const std::string obj = "function onCreate(self)\r\n  Cutscene.Play(\"intro\")\r\nend\r\n";
     const std::string trig = "function onTriggerEnter(e) Cutscene.Play('intro') Animation.Play('intro') end\n";
     const std::string scn = "function onSceneCreationEnd() Animation.Play(\"spin\") end\n";
@@ -128,10 +125,7 @@ void testSeqRenameScriptVars() {
     fs::remove_all(dir, ec);
     fs::create_directories(dir / "scripts", ec);
     auto put = [&](const char* p, const std::string& text) { std::ofstream(dir / p, std::ios::binary) << text; };
-    auto get = [&](const char* p) {
-        std::ifstream in(dir / p, std::ios::binary);
-        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-    };
+    auto get = [&](const char* p) { return fileBytes(dir / p); };
     const std::string scn =
         "local seq = \"intro\"\n"                            // 1 local, played: rewritten
         "Cutscene.Play(seq)\n"                               // 2

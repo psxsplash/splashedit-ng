@@ -14,15 +14,7 @@ void planStreaming(const Scene& scene, std::vector<ExpObject>& exporters, std::v
     const std::string pre = "World streaming: ";
 
     // Anything a script, track or interaction can reach keeps its triangles in RAM.
-    std::set<std::string> trackTargets;
-    auto addTracks = [&](const std::vector<CutsceneTrack>& tracks) {
-        for (const CutsceneTrack& t : tracks)
-            if (t.type == TrackType::ObjectPosition || t.type == TrackType::ObjectRotation ||
-                t.type == TrackType::ObjectActive || t.type == TrackType::ObjectUVOffset)
-                trackTargets.insert(t.target);
-    };
-    for (const Cutscene& c : scene.cutscenes) addTracks(c.tracks);
-    for (const Animation& a : scene.animations) addTracks(a.tracks);
+    const std::set<std::string> trackTargets = splash::trackTargets(scene);
     auto namedInLua = [&](const std::string& name) {
         for (const std::string& src : luaSources)
             if (src.find('"' + name + '"') != std::string::npos || src.find('\'' + name + '\'') != std::string::npos)

@@ -258,4 +258,27 @@ const char* reverbKey(int id) {
     return id >= 0 && id < splash::kReverbPresetCount ? splash::kReverbPresets[id].key : "?";
 }
 
+void endSectionCard(ImDrawList* dl, bool open, float x0, float x1, float top, float& y) {
+    if (!open) {
+        ImGui::PopClipRect();
+        y = top + 34 + space::md;
+    } else {
+        dl->AddRect(ImVec2(x0, top), ImVec2(x1, y + space::sm), rgb(0xffffff, 10), radius::card);
+        y += space::sm + space::md;
+    }
+}
+
+void scrollPanelBody(ImDrawList* dl, ImRect r, float top0, float content, float& scroll) {
+    const float view = r.Max.y - top0;
+    const float maxScroll = std::max(0.0f, content - view);
+    if (maxScroll > 0 && ImGui::IsMouseHoveringRect(r.Min, r.Max) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId))
+        scroll -= ImGui::GetIO().MouseWheel * 48.0f;
+    scroll = std::clamp(scroll, 0.0f, maxScroll);
+    if (maxScroll > 0) {
+        // A thin bar at the right edge: where the view sits in the settings.
+        const float h = view * view / content, t = top0 + (view - h) * (scroll / maxScroll);
+        dl->AddRectFilled(ImVec2(r.Max.x - 5, t + 2), ImVec2(r.Max.x - 2, t + h - 2), rgb(0xffffff, 40), 2);
+    }
+}
+
 }  // namespace mockup
