@@ -1,0 +1,237 @@
+#include "splashpack/internal.hh"
+#include "splashpack/templates.hh"
+
+namespace splash {
+
+ExportResult exportSplashpack(const Scene& scene, const fs::path& root, const fs::path& out,
+                              const ExportOptions& options) {
+    // Localised strings first: keyed UI texts take the default language, and
+    // the scene's keys become the strings library.
+    const StringTable table = readStringTable(stringTablePath(root));
+    StringsBake sb = bakeStrings(scene, table, root, [&](const std::string& p) {
+        std::string src = readFile(root / p);
+        if (fs::path(p).extension() == ".blocks") src = blocksFileToLua(src, p);
+        return src;
+    });
+    ExportResult res = exportSplashpackPaths(sb.scene, root, out, options, sb);
+    if (!sb.library.empty()) res.stats.stringsLuaBytes = sb.luaHeapBytes;
+    res.warnings.insert(res.warnings.begin(), sb.warnings.begin(), sb.warnings.end());
+    return res;
+}
+
+namespace splashpack_detail {
+
+ExportResult exportSplashpackPaths(const Scene& scene, const fs::path& root, const fs::path& out,
+                                          const ExportOptions& options, const StringsBake& sb) {
+    GeneratedLua strings;
+    if (!sb.library.empty()) {
+        strings.files[sb.libraryPath] = sb.library;
+        strings.strings = sb.libraryPath;
+    }
+    const GeneratedLua* str = sb.library.empty() ? nullptr : &strings;
+    if (!sceneUsesPaths(scene)) return exportSplashpackBaked(scene, root, out, options, str);
+    PathBake pb = bakePaths(scene, [&](const std::string& p) { return readFile(root / p); });
+    GeneratedLua gen{pb.files, pb.libraryPath, pb.hostPath, pb.hostUserScript, strings.strings};
+    gen.files.insert(strings.files.begin(), strings.files.end());
+    ExportResult res;
+    if (pb.errors.empty()) res = exportSplashpackBaked(pb.scene, root, out, options, &gen);
+    // An agent walks the nav regions: points of its path off them it can only get near.
+    if (!res.stats.navOutlines.empty())
+        for (const auto& [agent, route] : pb.agentRoutes) {
+            int off = 0;
+            for (const Vec3& p : route) {
+                bool in = false;
+                for (const std::vector<Vec3>& poly : res.stats.navOutlines) {
+                    bool c = false;
+                    for (size_t i = 0, j = poly.size() - 1; i < poly.size(); j = i++)
+                        if ((poly[i].z > p.z) != (poly[j].z > p.z) &&
+                            p.x < (poly[j].x - poly[i].x) * (p.z - poly[i].z) / (poly[j].z - poly[i].z) + poly[i].x)
+                            c = !c;
+                    if (c) {
+                        in = true;
+                        break;
+                    }
+                }
+                off += !in;
+            }
+            if (off > 0)
+                res.warnings.push_back("'" + agent + "' follows a path that leaves the nav regions at " + std::to_string(off) + " of its " +
+                                       std::to_string(route.size()) + " points: it walks only as near as the nav allows there");
+        }
+    res.errors.insert(res.errors.begin(), pb.errors.begin(), pb.errors.end());
+    res.warnings.insert(res.warnings.begin(), pb.warnings.begin(), pb.warnings.end());
+    return res;
+}
+
+}  // namespace splashpack_detail
+
+std::vector<ExportResult> exportBuild(const std::vector<const Scene*>& scenes, const fs::path& root,
+                                      const std::function<fs::path(size_t)>& out, const ExportOptions& options) {
+    std::vector<ExportResult> res(scenes.size());
+    // One scene, its render buffers set when `ot`/`bump` are not 0.
+    auto one = [&](size_t i, uint32_t ot, uint32_t bump) {
+        ExportResult r;
+        try {
+            Scene scene = *scenes[i];
+            r.errors = resolvePrefabs(scene, root);
+            if (!r.ok()) return r;
+            if (ot) scene.settings.orderingTableSize = int(ot);
+            if (bump) scene.settings.bumpAllocatorSize = int(bump);
+            const fs::path spk = out(i);
+            r = exportSplashpack(scene, root, spk, options);
+            if (r.ok() && !scene.settings.loadingCanvas.empty()) {
+                ExportResult lr = exportLoaderPack(scene, root, fs::path(spk).replace_extension(".loading"), options);
+                r.errors.insert(r.errors.end(), lr.errors.begin(), lr.errors.end());
+                r.warnings.insert(r.warnings.end(), lr.warnings.begin(), lr.warnings.end());
+            }
+        } catch (const std::exception& e) {
+            r.errors.push_back(e.what());
+        }
+        return r;
+    };
+    // The later scenes first: what they need is what scene 0 has to allocate.
+    uint32_t maxOt = 0, maxBump = 0;
+    for (size_t i = 1; i < scenes.size(); ++i) {
+        res[i] = one(i, 0, 0);
+        maxOt = std::max(maxOt, res[i].stats.orderingTableSize);
+        maxBump = std::max(maxBump, res[i].stats.bumpAllocatorSize);
+    }
+    if (scenes.empty()) return res;
+    res[0] = one(0, 0, 0);
+    const ExportStats& alone = res[0].stats;
+    if (res[0].ok() && (alone.orderingTableSize < maxOt || alone.bumpAllocatorSize < maxBump)) {
+        const uint32_t ownOt = alone.orderingTableSize, ownBump = alone.bumpAllocatorSize;
+        res[0] = one(0, std::max(ownOt, maxOt), std::max(ownBump, maxBump));
+        res[0].stats.ownOrderingTableSize = ownOt;
+        res[0].stats.ownBumpAllocatorSize = ownBump;
+    }
+    return res;
+}
+
+ExportResult exportLoaderPack(const Scene& scene, const fs::path& root, const fs::path& out,
+                              const ExportOptions& options) {
+    ExportResult res;
+    const std::string& lc = scene.settings.loadingCanvas;
+    if (lc.empty()) {
+        if (!options.dryRun) {
+            std::error_code ec;
+            fs::remove(out, ec);
+        }
+        return res;
+    }
+    auto found = std::find_if(scene.canvases.begin(), scene.canvases.end(), [&](const UICanvas& c) { return c.name == lc; });
+    if (found == scene.canvases.end()) {
+        res.errors.push_back("loading screen: no canvas named '" + lc + "'");
+        return res;
+    }
+    std::vector<UICanvas> canvases{*found};
+    stripUnknownElements(canvases, res);
+    for (const UIElement& e : canvases[0].elements)
+        if (e.type == UIElementType::Line)
+            res.warnings.push_back("loading screen '" + lc + "', element '" + e.name +
+                                   "': psxsplash does not draw lines on the loading screen");
+
+    // Only the fonts this canvas uses, in scene order.
+    Scene fontScene;
+    fontScene.spriteSheets = scene.spriteSheets;  // for sheet-backed images
+    for (const UIFont& f : scene.fonts)
+        for (const UIElement& e : canvases[0].elements)
+            if (e.type == UIElementType::Text && effectiveFont(canvases[0], e) == f.name) {
+                fontScene.fonts.push_back(f);
+                break;
+            }
+
+    std::map<std::string, Image> images;
+    auto imageFor = [&](const std::string& p) -> const Image& {
+        auto it = images.find(p);
+        if (it == images.end()) it = images.emplace(p, loadImage(root / p)).first;
+        return it->second;
+    };
+    std::deque<PsxTexture> store;
+    std::vector<std::vector<PsxTexture*>> uiTextures(1);
+    std::vector<std::vector<int>> uiSheets(1);
+    std::vector<FontSheet> sheets;
+    std::vector<std::array<int, 2>> fontVram;
+    std::map<std::string, int> fontIndex;
+    prepareUi(fontScene, canvases, root, options.vram, imageFor, store, uiTextures, uiSheets, false, sheets, fontVram, fontIndex,
+              res);
+    if (!res.ok()) return res;
+    std::vector<PsxTexture*> all;
+    for (PsxTexture* t : uiTextures[0])
+        if (t) all.push_back(t);
+    VramLayout vram = packVram(all, options.vram, res.errors);
+    if (!res.ok()) return res;
+    // A sheet-backed image steps through its cells with 8-bit texture
+    // coordinates, as a sprite does: its copy of the sheet must sit in one page.
+    for (size_t ei = 0; ei < uiTextures[0].size(); ei++)
+        if (const PsxTexture* t = uiTextures[0][ei]; t && uiSheets[0][ei] >= 0) {
+            const std::string e = spriteSheetPageError(fontScene.spriteSheets[size_t(uiSheets[0][ei])].name,
+                                                       t->packingX * (16 / int(t->bitDepth)), t->packingY, t->width, t->height);
+            if (!e.empty()) res.errors.push_back("loading screen: " + e);
+        }
+    if (!res.ok()) return res;
+    const std::vector<const PsxTexture*>& cluts = vram.cluts;
+    if (vram.atlases.size() > 255 || cluts.size() > 255 || sheets.size() > 255) {
+        res.errors.push_back("loading screen '" + lc + "': too many textures");
+        return res;
+    }
+
+    // Header (LoaderPackHeader, 16 bytes), atlas and CLUT records, then the
+    // 4-aligned pixel, CLUT and font blobs, then the splashpack's UI table.
+    BinWriter w;
+    w.u8('L');
+    w.u8('P');
+    w.u16(2);
+    w.u8(uint8_t(sheets.size()));
+    w.u8(1);
+    w.u16(uint16_t(options.vram.resolutionX));
+    w.u16(uint16_t(options.vram.resolutionY));
+    w.u8(uint8_t(vram.atlases.size()));
+    w.u8(uint8_t(cluts.size()));
+    const size_t tableOffsetPos = w.pos();
+    w.u32(0);
+    std::vector<size_t> atlasPos, clutPos;
+    for (const Atlas& a : vram.atlases) {
+        atlasPos.push_back(w.pos());
+        w.u32(0);
+        w.u16(uint16_t(a.width));
+        w.u16(uint16_t(Atlas::kHeight));
+        w.u16(uint16_t(a.positionX));
+        w.u16(uint16_t(a.positionY));
+    }
+    for (const PsxTexture* t : cluts) {
+        clutPos.push_back(w.pos());
+        w.u32(0);
+        w.u16(t->clutPackingX);
+        w.u16(t->clutPackingY);
+        w.u16(uint16_t(t->palette.size()));
+        w.u16(0);
+    }
+    for (size_t i = 0; i < vram.atlases.size(); i++) {
+        w.align4();
+        w.patchU32(atlasPos[i], uint32_t(w.pos()));
+        for (uint16_t px : vram.atlases[i].pixels) w.u16(px);
+    }
+    for (size_t i = 0; i < cluts.size(); i++) {
+        w.align4();
+        w.patchU32(clutPos[i], uint32_t(w.pos()));
+        for (uint16_t c : cluts[i]->palette) w.u16(c);
+    }
+    std::vector<uint32_t> fontOffsets;
+    for (const FontSheet& sh : sheets) {
+        w.align4();
+        fontOffsets.push_back(uint32_t(w.pos()));
+        std::vector<uint8_t> px = sh.vramBytes();
+        w.bytes(px.data(), px.size());
+    }
+    writeUi(w, tableOffsetPos, canvases, uiTextures, sheets, fontVram, fontIndex, options.vram, uiSheets, fontScene.spriteSheets, {},
+            &fontOffsets);
+    // The pack sits in RAM next to the old scene until it is drawn.
+    if (w.pos() > 128 * 1024)
+        res.warnings.push_back("loading screen '" + lc + "' is " + std::to_string(w.pos() / 1024) +
+                               " KB; it shares RAM with the previous scene while loading, keep it small");
+    if (!options.dryRun) w.save(out);
+    return res;
+}
+
+}  // namespace splash
