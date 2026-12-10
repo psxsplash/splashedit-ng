@@ -88,7 +88,8 @@ add_library(splashcore STATIC
     licencesim.cpp
     licencetmd.cpp
     scene.cpp
-    path.cpp
+    path/curve.cpp
+    path/bake.cpp
     particles.cpp
     strings.cpp
     terrain.cpp
