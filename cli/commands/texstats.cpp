@@ -31,6 +31,7 @@
 #include "unity_import.hh"
 
 #include "../common.h"
+#include "../parser.h"
 #include "commands.h"
 
 namespace fs = std::filesystem;
@@ -38,28 +39,23 @@ namespace fs = std::filesystem;
 namespace cli {
 
 int cmdTexstats(int argc, char** argv) {
-    std::string path;
+    Parser p("texstats", "Converts one image the way export does and prints its error against the source.");
+    args::Positional<std::string> pathArg(p.args, "image", "the image");
+    args::ValueFlag<std::string> bppArg(p.args, "4|8|16", "the bit depth (default 8)", {"bpp"});
+    args::Flag cutoutArg(p.args, "cutout", "converts as a cutout texture", {"cutout"});
+    args::ValueFlag<std::string> outArg(p.args, "decoded.png", "writes the converted texture, decoded", {"out"});
+    if (const int rc = p.parse(argc, argv); rc >= 0) return rc;
+    const std::string path = args::get(pathArg);
     splash::BitDepth depth = splash::BitDepth::Bpp8;
-    bool cutout = false;
-    std::string outPng;
-    for (int i = 2; i < argc; i++) {
-        std::string a = argv[i];
-        if (a == "--bpp" && i + 1 < argc) {
-            std::string v = argv[++i];
-            if (v == "4") depth = splash::BitDepth::Bpp4;
-            else if (v == "8") depth = splash::BitDepth::Bpp8;
-            else if (v == "16") depth = splash::BitDepth::Bpp16;
-            else return usage();
-        } else if (a == "--out" && i + 1 < argc) {
-            outPng = argv[++i];
-        } else if (a == "--cutout") {
-            cutout = true;
-        } else if (path.empty()) {
-            path = a;
-        } else {
-            return usage();
-        }
+    if (bppArg) {
+        std::string v = args::get(bppArg);
+        if (v == "4") depth = splash::BitDepth::Bpp4;
+        else if (v == "8") depth = splash::BitDepth::Bpp8;
+        else if (v == "16") depth = splash::BitDepth::Bpp16;
+        else return usage();
     }
+    const bool cutout = cutoutArg;
+    const std::string outPng = args::get(outArg);
     if (path.empty()) return usage();
     try {
         splash::Image img = splash::loadImage(path);

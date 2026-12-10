@@ -68,6 +68,13 @@ FetchContent_Declare(lz4
     GIT_TAG v1.10.0
     GIT_SHALLOW TRUE
     SOURCE_SUBDIR none)
+# args (header-only) reads splashpack-cli's command line. Fetch only; cli/CMakeLists.txt
+# puts args.hxx on splashpack-cli's include path.
+FetchContent_Declare(args
+    GIT_REPOSITORY https://github.com/Taywee/args.git
+    GIT_TAG 6.6.1
+    GIT_SHALLOW TRUE
+    SOURCE_SUBDIR none)
 # GoogleTest runs editor_tests, one CTest entry per case.
 FetchContent_Declare(googletest
     GIT_REPOSITORY https://github.com/google/googletest.git
@@ -76,7 +83,7 @@ FetchContent_Declare(googletest
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
 set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
-FetchContent_MakeAvailable(stb nlohmann_json recastnavigation psxlua psxavenc dr_libs cgltf ufbx meshoptimizer lz4 googletest)
+FetchContent_MakeAvailable(stb nlohmann_json recastnavigation psxlua psxavenc dr_libs cgltf ufbx meshoptimizer lz4 args googletest)
 
 option(SPLASHEDIT_BUILD_EDITOR "Build the editor (needs SDL3, FreeType, OpenGL)" ON)
 

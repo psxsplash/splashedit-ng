@@ -31,6 +31,7 @@
 #include "unity_import.hh"
 
 #include "../common.h"
+#include "../parser.h"
 #include "commands.h"
 
 namespace fs = std::filesystem;
@@ -42,16 +43,18 @@ namespace cli {
 // settings, into models/<x>/clips/<file>/, as the editor's Add clips from
 // model does. The model's own clips' names are taken.
 int cmdImportClips(int argc, char** argv) {
-    if (argc < 6) return usage();
+    Parser p("import-clips", "Writes the file's animations for the skeleton of models/<name>.mesh, by joint name and "
+                             "with the model's import settings, into models/<name>/clips/<file>/, as the editor's Add "
+                             "clips does.");
+    args::Positional<std::string> sourceArg(p.args, "file", "the model file holding the animations");
+    args::ValueFlag<std::string> projectArg(p.args, "dir", "the project", {"project"});
+    args::ValueFlag<std::string> modelArg(p.args, "models/name.ext", "the model whose skeleton takes the clips",
+                                          {"model"});
+    if (const int rc = p.parse(argc, argv); rc >= 0) return rc;
+    if (!sourceArg) return usage();
     try {
-        const fs::path source = argv[2];
-        fs::path project, model;
-        for (int i = 3; i < argc; i++) {
-            std::string a = argv[i];
-            if (a == "--project" && i + 1 < argc) project = argv[++i];
-            else if (a == "--model" && i + 1 < argc) model = argv[++i];
-            else return usage();
-        }
+        const fs::path source = args::get(sourceArg);
+        const fs::path project = args::get(projectArg), model = args::get(modelArg);
         if (project.empty() || model.empty()) return usage();
         const fs::path modelFile = project / model;
         const splash::ImportSettings s = splash::loadImportSettings(modelFile);

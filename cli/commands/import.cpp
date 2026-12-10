@@ -31,6 +31,7 @@
 #include "unity_import.hh"
 
 #include "../common.h"
+#include "../parser.h"
 #include "commands.h"
 
 namespace fs = std::filesystem;
@@ -38,32 +39,41 @@ namespace fs = std::filesystem;
 namespace cli {
 
 int cmdImport(int argc, char** argv) {
-    if (argc < 5) return usage();
+    Parser p("import", "Writes models/<name>.mesh and its textures into the project, as the editor does. The settings "
+                       "start from <model>.import.json beside the model when there is one.");
+    args::Positional<std::string> modelArg(p.args, "model", "the model (glTF, FBX, OBJ or .blend)");
+    args::ValueFlag<std::string> projectArg(p.args, "dir", "the project", {"project"});
+    args::ValueFlag<std::string> scaleArg(p.args, "f", "the import scale", {"scale"});
+    args::ValueFlag<std::string> upArg(p.args, "file|y|z", "the up axis", {"up"});
+    args::ValueFlag<std::string> normalsArg(p.args, "import|recompute", "the normals", {"normals"});
+    args::ValueFlag<std::string> smoothingArg(p.args, "deg", "the smoothing angle", {"smoothing"});
+    args::Flag mergeArg(p.args, "merge", "merges the meshes into one", {"merge"});
+    args::ValueFlag<std::string> trianglesArg(p.args, "n", "simplifies to this many triangles", {"triangles"});
+    args::Flag bakeLostArg(p.args, "bake-lost", "shades the textures with the detail simplifying to --triangles removed",
+                           {"bake-lost"});
+    if (const int rc = p.parse(argc, argv); rc >= 0) return rc;
+    if (!modelArg) return usage();
     try {
-        const fs::path model = argv[2];
+        const fs::path model = args::get(modelArg);
         splash::ImportSettings s = splash::loadImportSettings(model);
-        std::string project;
-        for (int i = 3; i < argc; i++) {
-            std::string a = argv[i];
-            const bool more = i + 1 < argc;
-            if (a == "--project" && more) project = argv[++i];
-            else if (a == "--scale" && more) s.scale = std::strtof(argv[++i], nullptr);
-            else if (a == "--smoothing" && more) s.smoothingAngle = std::strtof(argv[++i], nullptr);
-            else if (a == "--merge") s.mergeMeshes = true;
-            else if (a == "--bake-lost") s.bakeLost = true;
-            else if (a == "--triangles" && more) { const int t = std::atoi(argv[++i]); s.targetTriangles = t > 0 ? t : 0; }
-            else if (a == "--up" && more) {
-                std::string v = argv[++i];
-                if (v == "file") s.up = splash::UpAxis::File;
-                else if (v == "y") s.up = splash::UpAxis::YUp;
-                else if (v == "z") s.up = splash::UpAxis::ZUp;
-                else return usage();
-            } else if (a == "--normals" && more) {
-                std::string v = argv[++i];
-                if (v == "import") s.normals = splash::Normals::Import;
-                else if (v == "recompute") s.normals = splash::Normals::Recompute;
-                else return usage();
-            } else return usage();
+        const std::string project = args::get(projectArg);
+        if (scaleArg) s.scale = std::strtof(args::get(scaleArg).c_str(), nullptr);
+        if (smoothingArg) s.smoothingAngle = std::strtof(args::get(smoothingArg).c_str(), nullptr);
+        if (mergeArg) s.mergeMeshes = true;
+        if (bakeLostArg) s.bakeLost = true;
+        if (trianglesArg) { const int t = std::atoi(args::get(trianglesArg).c_str()); s.targetTriangles = t > 0 ? t : 0; }
+        if (upArg) {
+            std::string v = args::get(upArg);
+            if (v == "file") s.up = splash::UpAxis::File;
+            else if (v == "y") s.up = splash::UpAxis::YUp;
+            else if (v == "z") s.up = splash::UpAxis::ZUp;
+            else return usage();
+        }
+        if (normalsArg) {
+            std::string v = args::get(normalsArg);
+            if (v == "import") s.normals = splash::Normals::Import;
+            else if (v == "recompute") s.normals = splash::Normals::Recompute;
+            else return usage();
         }
         if (project.empty()) return usage();
         static const char* const ups[] = {"file", "y", "z"};

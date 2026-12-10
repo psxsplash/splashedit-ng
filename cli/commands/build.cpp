@@ -31,6 +31,7 @@
 #include "unity_import.hh"
 
 #include "../common.h"
+#include "../parser.h"
 #include "commands.h"
 
 namespace fs = std::filesystem;
@@ -39,16 +40,19 @@ namespace cli {
 
 // splashpack-cli build <scene>... -o <dir> [--project <dir>] [--lua-bytecode]
 int cmdBuild(int argc, char** argv) {
-    std::vector<std::string> scenePaths;
-    std::string outDir, project;
-    for (int i = 2; i < argc; i++) {
-        std::string a = argv[i];
-        if (a == "-o" && i + 1 < argc) outDir = argv[++i];
-        else if (a == "--project" && i + 1 < argc) project = argv[++i];
-        else if (a == "--lua-bytecode") continue;  // always on: kept so older command lines still work
-        else if (!a.empty() && a[0] != '-') scenePaths.push_back(a);
-        else return usage();
-    }
+    Parser p("build", "Exports the scenes as one build: <dir>/scene_<i>.{splashpack,vram,spu,loading}, the files "
+                      "psxsplash's PCdrv loader opens (the game boots in scene 0), and <dir>/psxsplash.bin, the same "
+                      "files as the image psxsplash's archive loader reads over PCdrv, as Play does.");
+    args::PositionalList<std::string> scenesArg(p.args, "scene", "the scenes, scene 0 first");
+    args::ValueFlag<std::string> outArg(p.args, "dir", "the folder to write", {'o'});
+    args::ValueFlag<std::string> projectArg(p.args, "dir", "the project (default: the directory holding the first scene)",
+                                            {"project"});
+    // always on: kept so older command lines still work
+    args::Flag luaBytecodeArg(p.args, "lua-bytecode", "changes nothing: Lua is always stored compiled here",
+                              {"lua-bytecode"});
+    if (const int rc = p.parse(argc, argv); rc >= 0) return rc;
+    const std::vector<std::string> scenePaths = args::get(scenesArg);
+    const std::string outDir = args::get(outArg), project = args::get(projectArg);
     if (scenePaths.empty() || outDir.empty()) return usage();
     std::vector<splash::Scene> scenes;
     for (const std::string& path : scenePaths) {

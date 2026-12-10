@@ -31,6 +31,7 @@
 #include "unity_import.hh"
 
 #include "../common.h"
+#include "../parser.h"
 #include "commands.h"
 
 namespace fs = std::filesystem;
@@ -40,17 +41,17 @@ namespace cli {
 int cmdFont(int argc, char** argv) {
     splash::UIFont f;
     f.name = "font";
-    std::string in, out;
-    for (int i = 2; i < argc; i++) {
-        std::string a = argv[i];
-        if (a == "-o" && i + 1 < argc) out = argv[++i];
-        else if (a == "--size" && i + 1 < argc) f.size = std::atoi(argv[++i]);
-        else if (a == "--grey") f.greyLevels = true;
-        else if (a == "--cell" && i + 1 < argc) {
-            if (std::sscanf(argv[++i], "%dx%d", &f.glyphWidth, &f.glyphHeight) != 2) return usage();
-        } else if (in.empty()) in = a;
-        else return usage();
-    }
+    Parser p("font", "Builds one UI font sheet the way export does and prints its cell size and height.");
+    args::Positional<std::string> inArg(p.args, "font", "a TrueType font (with --size) or a bitmap font PNG (with --cell)");
+    args::ValueFlag<std::string> outArg(p.args, "sheet.png", "the sheet to write", {'o'});
+    args::ValueFlag<std::string> sizeArg(p.args, "px", "the pixel size of a TrueType font", {"size"});
+    args::ValueFlag<std::string> cellArg(p.args, "WxH", "the cell size of a bitmap font", {"cell"});
+    args::Flag greyArg(p.args, "grey", "greyLevels: anti-aliased glyphs", {"grey"});
+    if (const int rc = p.parse(argc, argv); rc >= 0) return rc;
+    const std::string in = args::get(inArg), out = args::get(outArg);
+    if (sizeArg) f.size = std::atoi(args::get(sizeArg).c_str());
+    if (greyArg) f.greyLevels = true;
+    if (cellArg && std::sscanf(args::get(cellArg).c_str(), "%dx%d", &f.glyphWidth, &f.glyphHeight) != 2) return usage();
     if (in.empty() || out.empty()) return usage();
     (fs::path(in).extension() == ".png" ? f.bitmap : f.source) = fs::absolute(in).string();
     try {

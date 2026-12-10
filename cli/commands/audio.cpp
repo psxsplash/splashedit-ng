@@ -31,6 +31,7 @@
 #include "unity_import.hh"
 
 #include "../common.h"
+#include "../parser.h"
 #include "commands.h"
 
 namespace fs = std::filesystem;
@@ -58,20 +59,20 @@ static void writeWav16(const std::string& path, const std::vector<int16_t>& pcm,
 }
 
 int cmdAudio(int argc, char** argv) {
-    std::string in, out, pcmOut, decodedOut;
-    int rate = 22050;
-    bool loop = false, trim = false;
-    for (int i = 2; i < argc; i++) {
-        std::string a = argv[i];
-        if (a == "-o" && i + 1 < argc) out = argv[++i];
-        else if (a == "--rate" && i + 1 < argc) rate = std::atoi(argv[++i]);
-        else if (a == "--pcm" && i + 1 < argc) pcmOut = argv[++i];
-        else if (a == "--decoded" && i + 1 < argc) decodedOut = argv[++i];
-        else if (a == "--loop") loop = true;
-        else if (a == "--trim") trim = true;
-        else if (in.empty()) in = a;
-        else return usage();
-    }
+    Parser p("audio", "Encodes one clip the way export does and prints its SNR against the source.");
+    args::Positional<std::string> inArg(p.args, "in", "the clip (WAV, AIFF, MP3, Ogg Vorbis or FLAC)");
+    args::ValueFlag<std::string> outArg(p.args, "out.adpcm", "the SPU-ADPCM file to write", {'o'});
+    args::ValueFlag<std::string> rateArg(p.args, "hz", "the sample rate to encode at (default 22050)", {"rate"});
+    args::Flag loopArg(p.args, "loop", "encodes the clip to loop", {"loop"});
+    args::Flag trimArg(p.args, "trim", "trims the leading silence", {"trim"});
+    args::ValueFlag<std::string> pcmArg(p.args, "src.wav",
+                                        "writes the 16-bit mono WAV the encoder starts from, before resampling", {"pcm"});
+    args::ValueFlag<std::string> decodedArg(p.args, "out.wav", "writes the decoded ADPCM as a WAV", {"decoded"});
+    if (const int rc = p.parse(argc, argv); rc >= 0) return rc;
+    const std::string in = args::get(inArg), out = args::get(outArg), pcmOut = args::get(pcmArg),
+                      decodedOut = args::get(decodedArg);
+    const int rate = rateArg ? std::atoi(args::get(rateArg).c_str()) : 22050;
+    const bool loop = loopArg, trim = trimArg;
     if (in.empty() || out.empty() || rate <= 0) return usage();
     try {
         splash::MonoAudio src = splash::loadAudioMono(in);

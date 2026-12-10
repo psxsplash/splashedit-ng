@@ -31,6 +31,7 @@
 #include "unity_import.hh"
 
 #include "../common.h"
+#include "../parser.h"
 #include "commands.h"
 
 namespace fs = std::filesystem;
@@ -55,27 +56,26 @@ static std::vector<std::string> readNameTable(const std::string& path) {
 }
 
 int cmdExport(int argc, char** argv) {
-    std::string scenePath, outPath, project, orderFrom;
-    bool luaBytecode = false, luaDebug = false, stats = false;
-    for (int i = 2; i < argc; i++) {
-        std::string a = argv[i];
-        if (a == "-o" && i + 1 < argc)
-            outPath = argv[++i];
-        else if (a == "--project" && i + 1 < argc)
-            project = argv[++i];
-        else if (a == "--order-from" && i + 1 < argc)
-            orderFrom = argv[++i];
-        else if (a == "--lua-debug")
-            luaBytecode = luaDebug = true;
-        else if (a == "--lua-bytecode")
-            luaBytecode = true;
-        else if (a == "--stats")
-            stats = true;
-        else if (scenePath.empty())
-            scenePath = a;
-        else
-            return usage();
-    }
+    Parser p("export", "Exports a scene to a splashpack. Writes .vram and .spu next to it, and .loading when the "
+                       "scene has a loading canvas.");
+    args::Positional<std::string> sceneArg(p.args, "scene", "the scene file");
+    args::ValueFlag<std::string> outArg(p.args, "out.splashpack", "the splashpack to write", {'o'});
+    args::ValueFlag<std::string> projectArg(p.args, "dir", "the project (default: the directory holding the scene)",
+                                            {"project"});
+    args::ValueFlag<std::string> orderFromArg(p.args, "ref.splashpack",
+                                              "(parity tests) orders objects like the name table of ref", {"order-from"});
+    args::Flag luaBytecodeArg(p.args, "lua-bytecode", "stores Lua scripts compiled (as luac_psx would) instead of as source",
+                              {"lua-bytecode"});
+    args::Flag luaDebugArg(p.args, "lua-debug",
+                           "as --lua-bytecode, keeping line numbers and local names, for Lua breakpoints", {"lua-debug"});
+    args::Flag statsArg(p.args, "stats",
+                        "prints what the export takes in VRAM, SPU RAM and main RAM, and a texture line per packed "
+                        "texture with its VRAM and CLUT position",
+                        {"stats"});
+    if (const int rc = p.parse(argc, argv); rc >= 0) return rc;
+    const std::string scenePath = args::get(sceneArg), outPath = args::get(outArg), project = args::get(projectArg),
+                      orderFrom = args::get(orderFromArg);
+    const bool luaBytecode = luaBytecodeArg || luaDebugArg, luaDebug = luaDebugArg, stats = statsArg;
     if (scenePath.empty() || outPath.empty()) return usage();
     try {
         splash::Scene scene = splash::loadScene(scenePath);
