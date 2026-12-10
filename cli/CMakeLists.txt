@@ -1,6 +1,7 @@
 add_executable(splashpack-cli
     main.cpp
     common.cpp
+    self_dir.cpp
     commands/audio.cpp
     commands/blocks.cpp
     commands/build.cpp
