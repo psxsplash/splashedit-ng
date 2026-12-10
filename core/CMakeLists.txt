@@ -123,6 +123,13 @@ add_library(splashcore STATIC
     rooms.cpp
     splashpack/agent.cpp
     splashpack/baked.cpp
+    splashpack/baked/features.cpp
+    splashpack/baked/files.cpp
+    splashpack/baked/header.cpp
+    splashpack/baked/objects.cpp
+    splashpack/baked/tables.cpp
+    splashpack/baked/textures.cpp
+    splashpack/baked/world.cpp
     splashpack/budget.cpp
     splashpack/checks.cpp
     splashpack/export.cpp
