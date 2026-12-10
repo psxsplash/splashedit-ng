@@ -93,7 +93,9 @@ add_library(splashcore STATIC
     strings.cpp
     terrain.cpp
     skin.cpp
-    texture.cpp
+    texture/quantize.cpp
+    texture/convert.cpp
+    texture/palette.cpp
     vrampacker.cpp
     background.cpp
     bvh.cpp
