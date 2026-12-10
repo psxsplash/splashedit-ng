@@ -208,6 +208,11 @@ struct ExportStats {
     int particleEmitters = 0, particleMax = 0;
     uint32_t particlePoolBytes = 0, particleBumpBytes = 0;
     bool navIslands = false;
+    // The scene's GTE scaling (metres per GTE unit) and the player height the
+    // header carries, in PS1 units: where psxsplash puts the eye above the
+    // nav floor (Build > Performance Map turns floor points into eye points).
+    float gteScaling = 1.f;
+    int playerHeightPsx = 0;
     // Nav walk-off zones on active objects, in flatten order: the boundary
     // edges each one opened (an edge inside two counts for the first).
     struct WalkoffInfo {

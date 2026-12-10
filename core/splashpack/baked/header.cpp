@@ -89,6 +89,8 @@ void writeHeader(BakedExport& bk) {
     w.i16(toFixed12(euler.y / 180.f));
     w.i16(toFixed12(euler.z / 180.f));
     w.u16(uint16_t(toPsxCoord(playerHeight, gte)));
+    res.stats.gteScaling = gte;
+    res.stats.playerHeightPsx = toPsxCoord(playerHeight, gte);
     w.i16(scene.settings.script.empty() ? int16_t(-1) : luaIndex(scene.settings.script));
     w.u16(uint16_t(std::min<size_t>(bvh.nodes.size(), 65535)));
     res.stats.bvhTriangleRefs = uint32_t(std::min<size_t>(bvh.refs.size(), 65535));
