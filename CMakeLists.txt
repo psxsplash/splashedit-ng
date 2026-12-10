@@ -266,16 +266,29 @@ add_test(NAME emulator_tests COMMAND emulator_tests)
 
 add_executable(splashedit
     src/main.cpp
+    src/app/window.cpp
+    src/app/script.cpp
     src/emulator.cpp
     src/game_view.cpp
     src/gl.cpp
     src/ui/brand.cpp
     src/ui/theme.cpp
     src/ui/splash.cpp
-    src/ui/widgets.cpp
+    src/ui/widgets/basic.cpp
+    src/ui/widgets/edit.cpp
+    src/ui/widgets/number.cpp
+    src/ui/widgets/menus.cpp
+    src/ui/widgets/picker.cpp
+    src/ui/widgets/misc.cpp
     src/ui/file_dialog.cpp
     src/ui/texture_image.cpp
-    src/viewport/ps1view.cpp
+    src/viewport/ps1view/mat4.cpp
+    src/viewport/ps1view/shaders.cpp
+    src/viewport/ps1view/textures.cpp
+    src/viewport/ps1view/rebuild.cpp
+    src/viewport/ps1view/render.cpp
+    src/viewport/ps1view/bake.cpp
+    src/viewport/ps1view/camera.cpp
     src/mockup/main_screen.cpp
     src/mockup/assets/placement.cpp
     src/mockup/chrome/title_bar.cpp
