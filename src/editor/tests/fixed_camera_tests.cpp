@@ -588,7 +588,126 @@ void testFixedCameraPack() {
     CHECK(std::any_of(none.warnings.begin(), none.warnings.end(), [](const std::string& w) { return w.find("is not baked") != std::string::npos; }));
 }
 
+// Bake quality (#200): saved as bakeQuality, a camera saved before it loads
+// as ps1, a new one is Full; Full changes the scene hash and Ps1 does not
+// add to it. The Full render's helpers: the lights it takes (the exporter's)
+// and the filter down to 320x240.
+void testFixedCameraBakeQuality() {
+    namespace fs = std::filesystem;
+    const fs::path dir = g_outDir / "fixedcamquality";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    splash::Object fresh;
+    CHECK(editor::addComponent(fresh, editor::ComponentKind::FixedCamera) && fresh.fixedCamera->quality == splash::BakeQuality::Full);
+
+    splash::Scene s;
+    splash::Object cam;
+    cam.name = "Cam";
+    cam.fixedCamera.emplace();
+    cam.fixedCamera->quality = splash::BakeQuality::Ps1;
+    s.objects.push_back(cam);
+    splash::saveScene(s, dir / "a.scene");
+    std::string text = bgtest::slurp(dir / "a.scene");
+    CHECK(text.find("\"bakeQuality\": \"ps1\"") != std::string::npos);
+    CHECK(splash::loadScene(dir / "a.scene").objects[0].fixedCamera->quality == splash::BakeQuality::Ps1);
+    s.objects[0].fixedCamera->quality = splash::BakeQuality::Full;
+    splash::saveScene(s, dir / "b.scene");
+    const std::string full = bgtest::slurp(dir / "b.scene");
+    CHECK(full.find("\"bakeQuality\": \"full\"") != std::string::npos);
+    const splash::Scene fb = splash::loadScene(dir / "b.scene");
+    CHECK(fb.objects[0].fixedCamera->quality == splash::BakeQuality::Full && fb.objects[0].fixedCamera->extra.empty());
+    // Saved before the option: the bake it has was made the PS1 way.
+    std::string old = text;
+    const size_t q = old.find("\"bakeQuality\": \"ps1\",");
+    CHECK(q != std::string::npos);
+    old.erase(q, std::strlen("\"bakeQuality\": \"ps1\","));
+    { std::ofstream(dir / "c.scene", std::ios::binary) << old; }
+    CHECK(splash::loadScene(dir / "c.scene").objects[0].fixedCamera->quality == splash::BakeQuality::Ps1);
+    std::string bad = text;
+    bad.replace(bad.find("\"ps1\""), 5, "\"best\"");
+    { std::ofstream(dir / "d.scene", std::ios::binary) << bad; }
+    bool threw = false;
+    try {
+        splash::loadScene(dir / "d.scene");
+    } catch (const std::exception&) {
+        threw = true;
+    }
+    CHECK(threw);
+
+    // The hash: Full differs, back to Ps1 is the value again.
+    auto hashOf = [&](splash::BakeQuality bq) {
+        s.objects[0].fixedCamera->quality = bq;
+        const std::vector<splash::FlatObject> flats = splash::flatten(s);
+        return splash::bakeHash(s, flats, flats[0], {}, [](const std::string&) { return 0u; });
+    };
+    const uint32_t ps1 = hashOf(splash::BakeQuality::Ps1), fullHash = hashOf(splash::BakeQuality::Full);
+    CHECK(ps1 != fullHash);
+    CHECK(hashOf(splash::BakeQuality::Ps1) == ps1);
+
+    // Lights: on, active in the hierarchy, runtime ones too; colour times
+    // intensity; the spot's inner cone 0.8 of the outer unless set.
+    splash::Scene ls;
+    auto light = [](const char* n, splash::LightKind k) {
+        splash::Object o;
+        o.name = n;
+        o.light.emplace();
+        o.light->kind = k;
+        return o;
+    };
+    splash::Object sun = light("Sun", splash::LightKind::Directional);
+    sun.light->color = {1, 0.5f, 0.25f};
+    sun.light->intensity = 2;
+    ls.objects.push_back(sun);
+    splash::Object off = light("Off", splash::LightKind::Point);
+    off.light->enabled = false;
+    ls.objects.push_back(off);
+    splash::Object rt = light("Runtime", splash::LightKind::Point);
+    rt.light->runtime = true;
+    rt.transform.position = {1, 2, 3};
+    ls.objects.push_back(rt);
+    splash::Object parent;
+    parent.name = "Parent";
+    parent.active = false;
+    parent.children.push_back(light("Hidden", splash::LightKind::Point));
+    ls.objects.push_back(parent);
+    splash::Object spot = light("Spot", splash::LightKind::Spot);
+    spot.light->spotAngle = 60;
+    ls.objects.push_back(spot);
+    splash::Object spot2 = light("Spot2", splash::LightKind::Spot);
+    spot2.light->spotAngle = 60;
+    spot2.light->innerSpotAngle = 20;
+    ls.objects.push_back(spot2);
+    const std::vector<splash::BgLight> lights = splash::bgBakeLights(splash::flatten(ls));
+    CHECK(lights.size() == 4);
+    if (lights.size() == 4) {
+        CHECK(lights[0].kind == splash::LightKind::Directional && lights[0].color.x == 2 && lights[0].color.y == 1 && lights[0].color.z == 0.5f);
+        CHECK(std::abs(lights[0].forward.z - 1) < 1e-6f);
+        CHECK(lights[1].kind == splash::LightKind::Point && lights[1].position.x == 1 && lights[1].position.y == 2 && lights[1].position.z == 3);
+        CHECK(std::abs(lights[2].cosOuter - std::cos(30 * 0.0174532924f)) < 1e-6f);
+        CHECK(std::abs(lights[2].cosInner - std::cos(24 * 0.0174532924f)) < 1e-6f);
+        CHECK(std::abs(lights[3].cosInner - std::cos(10 * 0.0174532924f)) < 1e-6f);
+    }
+
+    // The filter: each 4x4 block's mean, rounded, clamped to 0..1.
+    std::vector<float> px(size_t(8) * 4 * 4, 0.f);
+    for (int y = 0; y < 4; y++)
+        for (int x = 0; x < 8; x++) {
+            float* p = &px[(size_t(y) * 8 + x) * 4];
+            p[0] = x < 4 ? 1.f : 0.f;       // left block white, right black
+            p[1] = (x + y) % 2 ? 1.f : 0.f;  // a checker: half
+            p[2] = x < 4 ? 2.f : -1.f;      // out of range: clamped
+            p[3] = 0.25f;                   // alpha is not kept
+        }
+    px[(size_t(3) * 8 + 7) * 4] = 1.f;  // one of 16: 255 / 16 = 15.9
+    const std::vector<uint8_t> small = splash::bgDownsample(px, 8, 4, 4);
+    CHECK(small == (std::vector<uint8_t>{255, 128, 255, 255, 16, 128, 0, 255}));
+    CHECK(splash::bgDownsample(px, 8, 4, 3).empty());
+    CHECK(splash::bgDownsample(px, 8, 8, 4).empty());
+    CHECK(splash::bgDownsample(px, 8, 4, 1).size() == size_t(8) * 4 * 4);
+}
+
 TEST(FixedCamera, testFixedCameraModel) { testFixedCameraModel(); }
+TEST(FixedCamera, testFixedCameraBakeQuality) { testFixedCameraBakeQuality(); }
 TEST(FixedCamera, testFixedCameraBakedSet) { testFixedCameraBakedSet(); }
 TEST(FixedCamera, testFixedCameraProjection) { testFixedCameraProjection(); }
 TEST(FixedCamera, testFixedCameraLayers) { testFixedCameraLayers(); }

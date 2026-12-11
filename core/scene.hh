@@ -332,11 +332,17 @@ struct FollowPathComponent {
 // that instead of drawing the scene's static meshes (Background.Show).
 // Looks along the object's +Z.
 constexpr int kFixedCameraMaxLayers = 8;
+// How a Fixed camera's bake is rendered. Ps1: as the Scene view draws it,
+// lit by the exporter's vertex colours at the console's 320x240. Full: lit
+// per pixel by every light with soft shadows, supersampled and filtered
+// down to 320x240 (src/viewport/ps1view/bake.cpp).
+enum class BakeQuality : uint8_t { Ps1, Full };
 struct FixedCameraComponent {
     int h = 120;                         // projection distance (GTE H): 120 = 90 degrees tall
     int layers = 4;                      // most layer tiles per 16x16 cell (depth slices), 0..8; 0 = image only
     BitDepth bitDepth = BitDepth::Bpp16; // 16 or 8
     bool showAtStart = false;
+    BakeQuality quality = BakeQuality::Full;
     std::string bake;                    // project-relative bake file (.bgbake), empty = not baked
     ExtraKeys extra;
 };
