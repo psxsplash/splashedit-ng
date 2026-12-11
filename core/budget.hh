@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "reverb.hh"
 #include "splashpack.hh"
@@ -112,6 +113,39 @@ inline size_t objectLoadBytes(const ExportStats& s) {
     return (n + 1) * kAgentStateBytes + n * kLuaObjectBytes + luaRegistryPeakBytes(n);
 }
 
+// What psxsplash allocates per scene for its UI, collision and memory card
+// (psxsplash#169; before it all three were static, in the BSS below the heap,
+// used or not). Each is sizeof of the engine's structs on the PS1:
+// - UISystem::loadFromSplashpack: one block, a UICanvas (16 bytes) per canvas
+//   and per element a UIElement (108) and its PendingText slot (12), at most
+//   24 canvases and 256 elements; nothing without canvases.
+// - CollisionSystem::init: with any Dynamic collider, the SpatialGrid (512
+//   cells of 36 bytes) and 32 CollisionResults (20 each), then a CollisionData
+//   (52) per collider; a TriggerBoxData (28) and a TriggerPair (8) per Trigger
+//   box. At most 64 colliders and 32 boxes; nothing with neither.
+// - MemoryCardManager: the 16 KB save buffer, from the scene's first
+//   MemCard.Save or MemCard.Load (ExportStats::memCardUse) until it unloads.
+constexpr size_t kUiCanvasBytes = 16;
+constexpr size_t kUiElementBytes = 108 + 12;
+constexpr int kEngineUiCanvases = 24, kEngineUiElements = 256;
+constexpr size_t kCollisionGridBytes = 512 * 36 + 32 * 20;
+constexpr size_t kColliderBytes = 52;
+constexpr size_t kTriggerBoxBytes = 28 + 8;
+constexpr int kEngineColliders = 64;
+constexpr size_t kMemCardBufferBytes = 16384;
+
+inline size_t uiPoolBytes(const ExportStats& s) {
+    const int canvases = std::clamp(s.uiCanvases, 0, kEngineUiCanvases);
+    if (!canvases) return 0;
+    return size_t(canvases) * kUiCanvasBytes + size_t(std::clamp(s.uiElements, 0, kEngineUiElements)) * kUiElementBytes;
+}
+inline size_t collisionBytes(const ExportStats& s) {
+    const int colliders = std::clamp(s.colliders, 0, kEngineColliders);
+    const int boxes = std::clamp(s.triggerBoxes, 0, kEngineTriggerBoxes);
+    return (colliders ? kCollisionGridBytes + size_t(colliders) * kColliderBytes : 0) + size_t(boxes) * kTriggerBoxBytes;
+}
+inline size_t memCardBytes(const ExportStats& s) { return s.memCardUse.empty() ? 0 : kMemCardBufferBytes; }
+
 // Renderer::Configure allocates two ordering tables and two bump allocators
 // on the heap, sized from the splashpack (ExportStats::rendererBytes), and the
 // frustum culling output, one entry per BVH triangle reference. LoadScene
@@ -121,12 +155,30 @@ inline size_t objectLoadBytes(const ExportStats& s) {
 // the per-object allocations above and the rest of what loading makes.
 // The localised strings the scene carries stay on the Lua heap
 // (stringsLuaHeapBytes, measured in Redux). Particle emitters take one block
-// for their pools (ExportStats::particlePoolBytes).
+// for their pools (ExportStats::particlePoolBytes). UI, collision and the
+// memory card buffer are above. Each part is a line of the RAM meter's
+// tooltip; ramBudget is their sum.
+struct RamPart {
+    const char* name;
+    size_t bytes;
+};
+inline std::vector<RamPart> ramParts(const ExportStats& s) {
+    return {{"Scene files", std::max({s.splashpackBytes, s.vramFileBytes, s.spuFileBytes})},
+            {"Renderer buffers", s.rendererBytes()},
+            {"Visible triangles", s.visibleListBytes()},
+            {"Streaming slots", s.streamPoolBytes()},
+            {"Objects", objectLoadBytes(s)},
+            {"Engine and Lua", kEngineLoadBytes},
+            {"Strings", s.stringsLuaBytes},
+            {"Particles", s.particlePoolBytes},
+            {"UI", uiPoolBytes(s)},
+            {"Collision", collisionBytes(s)},
+            {"Memory card", memCardBytes(s)}};
+}
 inline Budget ramBudget(const ExportStats& s) {
-    return {s.rendererBytes() + s.visibleListBytes() + s.streamPoolBytes() +
-                std::max({s.splashpackBytes, s.vramFileBytes, s.spuFileBytes}) + objectLoadBytes(s) + kEngineLoadBytes +
-                s.stringsLuaBytes + s.particlePoolBytes,
-            kEngineRamCapacity};
+    size_t used = 0;
+    for (const RamPart& p : ramParts(s)) used += p.bytes;
+    return {used, kEngineRamCapacity};
 }
 
 // True when the scene does not fit and would without its per-object cost:

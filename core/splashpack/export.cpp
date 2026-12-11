@@ -15,6 +15,10 @@ ExportResult exportSplashpack(const Scene& scene, const fs::path& root, const fs
     });
     ExportResult res = exportSplashpackPaths(sb.scene, root, out, options, sb);
     if (!sb.library.empty()) res.stats.stringsLuaBytes = sb.luaHeapBytes;
+    // Remember language on memory card: the library loads it with MemCard.Load
+    // when the game starts (core/strings.cpp), so the card buffer is allocated.
+    if (!sb.library.empty() && table.rememberOnCard && res.stats.memCardUse.empty())
+        res.stats.memCardUse = sb.libraryPath + ": loads the language from the card";
     res.warnings.insert(res.warnings.begin(), sb.warnings.begin(), sb.warnings.end());
     return res;
 }
