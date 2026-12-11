@@ -88,6 +88,12 @@ std::optional<ExportResult> loadScriptsAndAudio(BakedExport& bk) {
             // The bundled engines have no Lua compiler: text loaded at run time fails there.
             std::string runtime = runtimeLuaWarning(p, runtimeLuaUses(src));
             if (!runtime.empty()) res.warnings.push_back(std::move(runtime));
+            // The first save or load makes psxsplash allocate its card buffer (budget.hh).
+            if (res.stats.memCardUse.empty())
+                for (const MemCardUse& u : memCardUses(src)) {
+                    res.stats.memCardUse = p + " line " + std::to_string(u.line) + ": " + u.call;
+                    break;
+                }
             // A literal sheet name the scene does not have: magenta or -1 on the console.
             for (std::string& w : spriteSheetRefWarnings(p, spriteSheetRefs(src), sheetNames)) res.warnings.push_back(std::move(w));
             luaSources.push_back(src);
@@ -281,6 +287,13 @@ void prepareTableCounts(BakedExport& bk) {
     clutCount = int(vram.cluts.size());
     for (ExpObject& e : exporters)
         if (e.obj->collider && e.obj->collider->kind == ColliderKind::Dynamic) colliderCount++;
+    // What psxsplash sizes the scene's UI and collision blocks by (budget.hh).
+    ExportStats& st = bk.res.stats;
+    st.colliders = colliderCount;
+    st.triggerBoxes = int(bk.triggers.size());
+    st.uiCanvases = int(bk.canvases.size());
+    st.uiElements = 0;
+    for (const UICanvas& cv : bk.canvases) st.uiElements += int(cv.elements.size());
 }
 
 }  // namespace baked_export

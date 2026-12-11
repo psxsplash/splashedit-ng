@@ -181,6 +181,39 @@ std::vector<RuntimeLuaUse> runtimeLuaUses(const std::string& source) {
     return uses;
 }
 
+std::vector<MemCardUse> memCardUses(const std::string& source) {
+    const std::vector<Tok> t = tokens(source);
+    std::vector<MemCardUse> uses;
+    for (long k = 0; k < long(t.size()); k++) {
+        if (t[size_t(k)].kind != Tok::Name || isPunct(t, k - 1, ".") || isPunct(t, k - 1, ":")) continue;
+        const int line = t[size_t(k)].line;
+        // The field named after `MemCard`: .Save, ["Save"], or "" for none.
+        std::string field;
+        bool named = false;
+        if (isPunct(t, k + 1, ".") && k + 2 < long(t.size()) && t[size_t(k + 2)].kind == Tok::Name) {
+            field = t[size_t(k + 2)].text;
+            named = true;
+        } else if (isPunct(t, k + 1, "[") && k + 2 < long(t.size()) && t[size_t(k + 2)].text == "string" &&
+                   isPunct(t, k + 3, "]")) {
+            field = t[size_t(k + 2)].value;
+            named = true;
+        }
+        if (isWord(t, k, "MemCard")) {
+            if (field == "Save" || field == "Load") uses.push_back({"MemCard." + field, line});
+            // The table itself handed on (local mc = MemCard): it may save. A
+            // test that it exists (if MemCard then, MemCard ~= nil) is not.
+            else if (!named && !isPunct(t, k + 1, "[") && !isPunct(t, k + 1, ":") && !isPunct(t, k + 1, "=") &&
+                     !isPunct(t, k + 1, "==") && !isPunct(t, k + 1, "~=") && !isWord(t, k + 1, "then") &&
+                     !isWord(t, k + 1, "and") && !isWord(t, k + 1, "or") && !isWord(t, k - 1, "not") &&
+                     !isWord(t, k - 1, "local") && !isWord(t, k - 1, "function"))
+                uses.push_back({"MemCard", line});
+        } else if (isWord(t, k, "Strings") && field == "Save") {
+            uses.push_back({"Strings.Save", line});
+        }
+    }
+    return uses;
+}
+
 std::vector<SheetNameRef> spriteSheetRefs(const std::string& source) {
     struct Call {
         const char* table;

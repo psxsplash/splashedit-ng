@@ -21,6 +21,19 @@ struct RuntimeLuaUse {
 // (local load, function load, load = ...) is not reported anywhere in it.
 std::vector<RuntimeLuaUse> runtimeLuaUses(const std::string& source);
 
+// What makes psxsplash allocate its 16 KB memory card buffer for the scene
+// (psxsplash#169): MemCard.Save or MemCard.Load, called or passed as a value
+// (pcall(MemCard.Save, ...), MemCard["Load"]), Strings.Save, which the
+// strings library does with MemCard.Save (the "save language to card" block),
+// and the MemCard table itself handed on (local mc = MemCard), which may.
+// MemCard's other functions, fields (t.MemCard.Save), strings and comments
+// are not uses.
+struct MemCardUse {
+    std::string call;  // "MemCard.Save", "MemCard.Load", "Strings.Save" or "MemCard"
+    int line = 0;      // from 1
+};
+std::vector<MemCardUse> memCardUses(const std::string& source);
+
 // A call that names a sprite sheet with a string literal as its first
 // argument: UI.DrawTexturedTriangle("sheet", ...), Sprite.Create("sheet"),
 // Sprite.SheetIndex("sheet"). A computed name (a variable, "a" .. b) is not

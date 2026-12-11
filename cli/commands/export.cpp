@@ -106,6 +106,8 @@ int cmdExport(int argc, char** argv) {
                         st.clutBytes, st.fontBytes, st.vramBytes(), st.spuEnd, st.triangles);
             std::printf("ram=%zu ordering_table=%u bump=%u\n", splash::ramBudget(st).used, st.orderingTableSize,
                         st.bumpAllocatorSize);
+            std::printf("ram_parts ui=%zu collision=%zu memcard=%zu\n", splash::uiPoolBytes(st), splash::collisionBytes(st),
+                        splash::memCardBytes(st));
             if (st.particleEmitters)
                 std::printf("particles emitters=%d max=%d pool=%u bump=%u\n", st.particleEmitters, st.particleMax,
                             st.particlePoolBytes, st.particleBumpBytes);

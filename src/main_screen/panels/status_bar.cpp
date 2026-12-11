@@ -349,11 +349,19 @@ void statusBar(ImDrawList* dl, ImVec2 size, const editor::Document& doc, State& 
              space::xl;
         scriptLine("statusbar.reverb", std::string("statusbar: spu reverb ") + reverbKey(s.reverbPreset) + " " +
                                            std::to_string(s.reverbBytes) + " clips " + std::to_string(s.spuEnd));
-        x += fixable(editor::FixMeter::Ram, r.fraction(),
-                     "Scene data, the renderer's buffers, its visible-triangle list, the world streaming slots and what "
-                     "psxsplash and Lua allocate for each object, in psxsplash's heap at the peak of loading.",
-                     "m_ram", icon::hardDrive, "RAM", rs) +
-             space::xl;
+        // The tooltip lists each part of the estimate that the scene has.
+        std::string ramTip = "What the scene takes of psxsplash's heap at the peak of loading:";
+        std::string ramParts;
+        for (const splash::RamPart& p : splash::ramParts(s)) {
+            ramParts += std::string(ramParts.empty() ? "" : " ") + p.name + "=" + std::to_string(p.bytes);
+            if (!p.bytes) continue;
+            char line[96];
+            std::snprintf(line, sizeof line, "\n  %-18s %7.1f KB", p.name, double(p.bytes) / 1024.0);
+            ramTip += line;
+        }
+        if (!s.memCardUse.empty()) ramTip += "\nMemory card: the save buffer, for " + s.memCardUse + ".";
+        x += fixable(editor::FixMeter::Ram, r.fraction(), ramTip, "m_ram", icon::hardDrive, "RAM", rs) + space::xl;
+        scriptLine("statusbar.ramparts", "statusbar: ram parts " + ramParts);
         x += fixable(editor::FixMeter::Tris, t.fraction(),
                      "Triangles in the exported meshes, and the most that can be in view at once (what the meter "
                      "measures). A shiny triangle counts twice: its reflection is drawn as one more. The psxsplash docs "

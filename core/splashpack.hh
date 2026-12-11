@@ -147,6 +147,13 @@ struct ExportStats {
     // What the generated Strings library (core/strings.hh) keeps on the Lua
     // heap, an estimate (its bytecode is in splashpackBytes).
     size_t stringsLuaBytes = 0;
+    // What psxsplash sizes its per-scene UI, collision and memory card
+    // allocations by (budget.hh): the UI canvases and their elements the
+    // splashpack writes, its Dynamic colliders and Trigger boxes, and where a
+    // script first saves to or loads from the card ("scripts/x.lua line 3:
+    // MemCard.Save"; "" when none does).
+    int uiCanvases = 0, uiElements = 0, colliders = 0, triggerBoxes = 0;
+    std::string memCardUse;
 
     // Nav bake (Player or Navigation object). psxsplash only hands the camera
     // to the player when the scene has nav regions; with none it is a free
