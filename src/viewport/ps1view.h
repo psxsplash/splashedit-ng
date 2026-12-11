@@ -158,7 +158,12 @@ class Ps1View {
         std::vector<uint8_t> rgba;
         std::vector<float> sz;
     };
-    bool bake(const splash::BgCamera& cam, const std::vector<bool>& include, BakeShot* out);
+    // Full quality (splash::BakeQuality::Full) replaces rgba with the same
+    // view lit per pixel by every light the exporter bakes, with soft shadow
+    // maps, rendered kBgSupersample times larger and filtered down; sz stays
+    // the 320x240 render's.
+    bool bake(const splash::BgCamera& cam, const std::vector<bool>& include, BakeShot* out,
+              splash::BakeQuality quality = splash::BakeQuality::Ps1);
     static constexpr float kFovY = 0.95f;
     static constexpr float kOrthoBack = 150.0f;  // orthographic: render eye's distance behind the pivot
 
@@ -220,6 +225,20 @@ class Ps1View {
     splash::BgEngineCamera m_bakeEngine;
     static constexpr float kBakeNear = 0.05f, kBakeFar = 2000.0f;
     void bakeClip(const splash::FlatObject& fo, const splash::Mesh& mesh, const std::vector<int>& tri, Vertex* out) const;
+    // A Full bake's per-vertex extras, one per m_verts entry: the Unity world
+    // position and lighting normal, the colour the light sum multiplies
+    // (mat.color untextured, 1 textured) and whether the exporter lights it
+    // (Baked vertex colours) or the vertex colour stands.
+    struct BakeAttr {
+        float wx = 0, wy = 0, wz = 0;
+        float nx = 0, ny = 0, nz = 0;
+        float ar = 1, ag = 1, ab = 1;
+        float lit = 0;
+    };
+    bool m_bakeWantAttrs = false;  // bake(): rebuild() fills m_bakeAttrs
+    std::vector<BakeAttr> m_bakeAttrs;
+    unsigned m_fullProg = 0, m_shadowProg = 0, m_lightProg = 0, m_composeProg = 0;
+    bool bakeFull(const splash::BgCamera& cam, BakeShot* out);
     unsigned m_builtRevision = 0;
     editor::Preview m_preview;
     bool m_previewDirty = false;

@@ -94,14 +94,16 @@ void Ps1View::bakeClip(const splash::FlatObject& fo, const splash::Mesh& mesh, c
     }
 }
 
-bool Ps1View::bake(const splash::BgCamera& cam, const std::vector<bool>& include, BakeShot* out) {
+bool Ps1View::bake(const splash::BgCamera& cam, const std::vector<bool>& include, BakeShot* out, splash::BakeQuality quality) {
     if (!m_doc || !out) return false;
     const editor::Preview saved = m_preview;
     m_preview = {};
     m_include = &include;
     m_bakeCam = &cam;
     m_bakeEngine = splash::bgEngineCamera(cam, {});
+    m_bakeWantAttrs = quality == splash::BakeQuality::Full;
     rebuild();
+    m_bakeWantAttrs = false;
     m_include = nullptr;
     m_bakeCam = nullptr;
     glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
@@ -200,9 +202,12 @@ bool Ps1View::bake(const splash::BgCamera& cam, const std::vector<bool>& include
             out->sz[size_t(y) * w + x] = view * 4096.f / gte;
         }
     }
+    // Full: the image again, lit per pixel; the depth above stands.
+    const bool ok = quality != splash::BakeQuality::Full || bakeFull(cam, out);
+    m_bakeAttrs.clear();
     m_preview = saved;
     m_built = false;
-    return true;
+    return ok;
 }
 
 }  // namespace viewport

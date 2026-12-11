@@ -390,6 +390,7 @@ add_executable(splashedit
     src/viewport/ps1view/rebuild.cpp
     src/viewport/ps1view/render.cpp
     src/viewport/ps1view/bake.cpp
+    src/viewport/ps1view/bake_full.cpp
     src/viewport/ps1view/camera.cpp
     src/main_screen/main_screen.cpp
     src/main_screen/assets/placement.cpp
