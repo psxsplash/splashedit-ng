@@ -117,7 +117,7 @@ void runBake(State& st, editor::Document& doc, viewport::Ps1View& view, const ed
                 return {};
             }
         });
-        if (!view.bake(bc, splash::bakedObjects(scene, flats, named), &shot)) throw std::runtime_error("no scene");
+        if (!view.bake(bc, splash::bakedObjects(scene, flats, named), &shot, fc.quality)) throw std::runtime_error("no scene");
         const std::vector<uint16_t> depth = splash::occluderDepth(shot.sz, splash::groundPixels(shot.sz, bc));
         auto fileHash = [&](const std::string& p) -> uint32_t {
             std::ifstream in(doc.resolve(p), std::ios::binary);

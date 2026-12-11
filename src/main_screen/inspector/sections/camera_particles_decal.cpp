@@ -38,6 +38,15 @@ void fixedCameraSection(ObjectInspector& cx) {
                                        icon::image, dCur ? "8 bpp" : "16 bpp", {"16 bpp", "8 bpp"}, dCur);
         if (dPick >= 0 && dPick != dCur)
             doc.edit(path, [dPick](splash::Object& ob) { ob.fixedCamera->bitDepth = dPick ? splash::BitDepth::Bpp8 : splash::BitDepth::Bpp16; });
+        const int qCur = fc.quality == splash::BakeQuality::Full ? 0 : 1;
+        const ImRect qRow =
+            row("lfcquality", "Bake quality",
+                "Full: lit per pixel by every light, with soft shadows, rendered four times larger and filtered down. "
+                "PS1 look: drawn as the Scene view draws it, lit at the corners of each triangle as the console does.");
+        nameRect("obj.fcquality", qRow);  // its items are fcquality/<label>
+        const int qPick = dropdownMenu("fcquality", qRow, icon::image, qCur ? "PS1 look" : "Full", {"Full", "PS1 look"}, qCur);
+        if (qPick >= 0 && qPick != qCur)
+            doc.edit(path, [qPick](splash::Object& ob) { ob.fixedCamera->quality = qPick ? splash::BakeQuality::Ps1 : splash::BakeQuality::Full; });
         const std::string startTip = "On, the game starts on this background. Lua: Background.Show(\"" + name + "\") and Background.Hide().";
         toggleRow("fcstart", "Show at start", startTip.c_str(), fc.showAtStart, [](splash::Object& ob) { ob.fixedCamera->showAtStart = !ob.fixedCamera->showAtStart; });
         float bw = 0;
@@ -120,7 +129,8 @@ void fixedCameraSection(ObjectInspector& cx) {
             }
         }
         report("fixedcam", "fixedcam: " + name + " h " + std::to_string(fc.h) + " fov " + fmtShort(fov, 1) + " layers " +
-                               std::to_string(fc.layers) + " bpp " + std::to_string(int(fc.bitDepth)) + " start " +
+                               std::to_string(fc.layers) + " bpp " + std::to_string(int(fc.bitDepth)) + " quality " +
+                               (fc.quality == splash::BakeQuality::Full ? "full" : "ps1") + " start " +
                                (fc.showAtStart ? "on" : "off") + " bake " + (fc.bake.empty() ? std::string("none") : fc.bake) + " status " + line);
         sectionEnd(top);
     }
