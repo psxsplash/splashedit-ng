@@ -328,7 +328,9 @@ int main(int argc, char** argv) {
             state.raisePanel[size_t(k)] = false;
             ImGui::SetCurrentContext(po.ctx);
             ImGuiIO& pio = ImGui::GetIO();
+            const int queued = pio.Ctx->InputEventsQueue.Size;
             ImGui_ImplSDL3_NewFrame();
+            if (args.screenshot) dropQueuedMousePos(pio, queued);
             const float c = uiScaleOf(po.win);
             pio.DisplaySize = ImVec2(pio.DisplaySize.x / c, pio.DisplaySize.y / c);
             pio.DisplayFramebufferScale = ImVec2(pio.DisplayFramebufferScale.x * c, pio.DisplayFramebufferScale.y * c);
@@ -415,11 +417,12 @@ int main(int argc, char** argv) {
     while (running) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
-            ImGui_ImplSDL3_ProcessEvent(&e);
+            const bool toImGui = !args.screenshot || !isRealMouseEvent(e);
+            if (toImGui) ImGui_ImplSDL3_ProcessEvent(&e);
             // Each panel window's context takes its own window's input (the backend
             // drops other windows'); the Game view's keyboard follows the focus.
             for (PanelOs& po : g_panels)
-                if (po.ctx) {
+                if (po.ctx && toImGui) {
                     ImGui::SetCurrentContext(po.ctx);
                     ImGui_ImplSDL3_ProcessEvent(&e);
                     ImGui::SetCurrentContext(mainCtx);
@@ -467,7 +470,9 @@ int main(int argc, char** argv) {
             if (e.type == SDL_EVENT_DROP_COMPLETE) state.drop.hovering = false;
         }
         ImGui_ImplOpenGL3_NewFrame();
+        const int queued = io.Ctx->InputEventsQueue.Size;
         ImGui_ImplSDL3_NewFrame();
+        if (args.screenshot) dropQueuedMousePos(io, queued);
         // The UI lays out in UI coordinates: a smaller display, rendered at
         // a higher density, so fonts rasterize sharp at the larger size. Read
         // every frame, so a move to another monitor rescales.

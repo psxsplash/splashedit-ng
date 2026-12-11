@@ -37,6 +37,28 @@ void scaleQueuedMouse(float c, ImU32& unscaledFrom) {
     unscaledFrom = g.InputEventsNextEventId;
 }
 
+bool isRealMouseEvent(const SDL_Event& e) {
+    switch (e.type) {
+        case SDL_EVENT_MOUSE_MOTION:
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_UP:
+        case SDL_EVENT_MOUSE_WHEEL:
+        case SDL_EVENT_WINDOW_MOUSE_ENTER:
+        case SDL_EVENT_WINDOW_MOUSE_LEAVE:
+            return true;
+        default:
+            return false;
+    }
+}
+
+// Removes the mouse positions queued in io's context from queue
+// index `from` on (those ImGui_ImplSDL3_NewFrame added from the global mouse state).
+void dropQueuedMousePos(ImGuiIO& io, int from) {
+    ImGuiContext& g = *io.Ctx;
+    for (int i = g.InputEventsQueue.Size - 1; i >= from; --i)
+        if (g.InputEventsQueue[i].Type == ImGuiInputEventType_MousePos) g.InputEventsQueue.erase(g.InputEventsQueue.Data + i);
+}
+
 std::array<PanelOs, editor::kDetachPanels> g_panels;
 SDL_Window* g_scriptFocus = nullptr;
 

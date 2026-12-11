@@ -32,6 +32,13 @@ extern ImU32 g_mouseUnscaledFrom;
 
 void scaleQueuedMouse(float c, ImU32& unscaledFrom = g_mouseUnscaledFrom);
 
+// A screenshot run's pointer is the script's alone. The real one (xvfb's sits
+// mid-screen) must not reach ImGui: its motion, buttons, wheel and the
+// window's enter/leave, nor the position the backend's NewFrame polls once
+// the pointer has left the window (another window opening over it).
+bool isRealMouseEvent(const SDL_Event& e);
+void dropQueuedMousePos(ImGuiIO& io, int from);
+
 // A panel out of the main window (#345, mainscreen::panelWindowWanted): its OS
 // window with a GL context sharing the main one's objects (the game's
 // texture, the Scene view's), and an ImGui context of its own sharing the main one's fonts. Its
