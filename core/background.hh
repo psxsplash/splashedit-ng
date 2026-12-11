@@ -135,9 +135,29 @@ int layerSpanSZ(float gteScaling);
 // the normal from its neighbours, up if its world Y is over 0.7.
 std::vector<uint8_t> groundPixels(const std::vector<float>& sz, const BgCamera& c);
 
+// A Full quality bake (BakeQuality::Full) renders kBgSupersample times the
+// screen each way and filters it down.
+constexpr int kBgSupersample = 4;
+// A light as the exporter bakes it into vertex colours (splashpack's
+// collectLights and bake()): on an object active in the hierarchy and
+// enabled, runtime ones included, since the picture cannot be lit later.
+// `color` is colour times intensity; spot cones as cosines of the half
+// angles (inner 0.8 of the outer unless set).
+struct BgLight {
+    LightKind kind = LightKind::Point;
+    Vec3 position, forward;
+    Vec3 color;
+    float cosOuter = 0, cosInner = 1;
+};
+std::vector<BgLight> bgBakeLights(const std::vector<FlatObject>& flats);
+// Each factor x factor block of `rgba` (w x h floats, 4 a pixel, 0..1) to
+// its mean, rounded to 8 bits: (w / factor) x (h / factor) RGBA bytes, rows
+// in the order given, alpha 255.
+std::vector<uint8_t> bgDownsample(const std::vector<float>& rgba, int w, int h, int factor);
 // What the bake was made of: the camera, its settings, the scene's fog, and
 // every baked object's mesh, materials, colours and transform, plus the
-// lights that colour them. `fileHash` hashes a project file's bytes (0 when
+// lights that colour them, and the camera's bake quality (Ps1 leaves the
+// value as it was before the option). `fileHash` hashes a project file's bytes (0 when
 // unreadable). A different value means the scene changed since the bake.
 uint32_t bakeHash(const Scene& scene, const std::vector<FlatObject>& flats, const FlatObject& camera, const ScriptNames& named,
                   const std::function<uint32_t(const std::string&)>& fileHash);

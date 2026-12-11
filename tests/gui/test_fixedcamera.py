@@ -1,5 +1,6 @@
 # Fixed camera, through the GUI: the Add component picker gives a camera the
 # defaults (H 120, 4 layers, 16 bpp); Layers and Show at start are edited;
+# Bake quality defaults to Full on a new camera.
 # Bake renders its view into bakes/<scene>-<object>.bgbake with the image and
 # the occluder depth beside it (320x240, the image not one flat colour, the
 # depth file's occluder count the one in the .bgbake) and points the
@@ -8,7 +9,8 @@
 # a mesh offers Keep 3D in fixed cameras. Moving a pillar in the saved scene
 # makes the next load warn that the scene changed since the bake. Look
 # through puts the viewport at the camera with its field of view: the clean
-# viewport's edges land where the bake's are.
+# viewport's edges land where the bake's are. Bake quality PS1 look bakes
+# again: another image and hash, the same depth layers.
 import json, os, re, shutil, struct, subprocess, tempfile, zlib
 from support import TESTS as here
 from support.editor import ENV, launch
@@ -126,7 +128,8 @@ def test_fixedcamera(editor, keep, check):
     fc = comp(obj(s, 'Yard cam'), 'fixedCamera')
     check('the picker adds a Fixed camera', fc is not None, obj(s, 'Yard cam'))
     fc = fc or {}
-    check('defaults kept where not edited: H 120, 16 bpp', fc.get('h') == 120 and fc.get('bitDepth') == 16, fc)
+    check('defaults kept where not edited: H 120, 16 bpp, Full quality',
+          fc.get('h') == 120 and fc.get('bitDepth') == 16 and fc.get('bakeQuality') == 'full', fc)
     check('Layers and Show at start were edited', fc.get('layers') == 2 and fc.get('showAtStart') is True, fc)
     check('Bake points the component at its bake file', fc.get('bake') == BAKE, fc.get('bake'))
 
@@ -154,7 +157,7 @@ def test_fixedcamera(editor, keep, check):
     check('the bake reports its file, occluders and layer tiles', len(baked) == 1, [l for l in out if l.startswith('fixedcam:')])
     rep = [l for l in out if l.startswith('fixedcam: Yard cam ')]
     check('the inspector line reports the settings and Baked',
-          rep and re.match(r'fixedcam: Yard cam h 120 fov 90 layers 2 bpp 16 start on bake ' + re.escape(BAKE) +
+          rep and re.match(r'fixedcam: Yard cam h 120 fov 90 layers 2 bpp 16 quality full start on bake ' + re.escape(BAKE) +
                            r' status Baked, [1-9]\d* layer tiles, \d+ KB VRAM \(\d+% of it\)$', rep[-1]) is not None, rep[-1:])
     check('Look through moved the viewport with the camera\'s 90 degrees', 'fixedcam: look through Yard cam fov 90' in out,
           [l for l in out if 'look through' in l])
@@ -194,6 +197,22 @@ def test_fixedcamera(editor, keep, check):
               (best, round(scores[best], 3), round(scores[(0, 0)], 3)))
     else:
         check('Look through screenshot and viewport rect', False, (rect, bool(spx), bool(px)))
+
+    # 3c. PS1 look: baked again the PS1 way, the same depth, another image and hash.
+    s1, out1 = run(project, 'Yard cam', ['--scroll-to', '@obj.fcquality', '--click', '@obj.fcquality'] + W(3) +
+                   ['--click', '@fcquality/PS1 look'] + W(3) + BAKE_ARGS, os.path.join(project, 'ps1.png'))
+    check('PS1 look saves on the camera', (comp(obj(s1, 'Yard cam'), 'fixedCamera') or {}).get('bakeQuality') == 'ps1',
+          comp(obj(s1, 'Yard cam'), 'fixedCamera'))
+    meta1 = json.load(open(bake)) if os.path.exists(bake) else {}
+    w1, h1, px1 = png_rgba(img) if os.path.exists(img) else (0, 0, [])
+    raw1 = open(depth, 'rb').read() if os.path.exists(depth) else b''
+    check('the PS1 bake is 320x240 and another image', (w1, h1) == (320, 240) and px1 != px, (w1, h1))
+    check('with the same depth layers', raw1 == raw and meta1.get('occluders') == meta.get('occluders'), (len(raw1), meta1.get('occluders')))
+    check('and another scene hash', re.fullmatch(r'[0-9a-f]{8}', meta1.get('hash', '')) is not None and meta1.get('hash') != meta.get('hash'),
+          (meta.get('hash'), meta1.get('hash')))
+    rep1 = [l for l in out1 if l.startswith('fixedcam: Yard cam ')]
+    check('the inspector line says ps1 and Baked, not changed',
+          rep1 and ' quality ps1 ' in rep1[-1] and ' status Baked' in rep1[-1] and 'changed since' not in rep1[-1], rep1[-1:])
 
     # 4. Keep 3D is offered on a mesh once there is a Fixed camera.
     s2, out2 = run(project, 'Crate', ['--scroll-to', '@obj.keep3d', '--click', '@obj.keep3d'] + W(3), os.path.join(project, 'keep.png'))

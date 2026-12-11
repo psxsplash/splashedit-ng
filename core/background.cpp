@@ -347,6 +347,7 @@ uint32_t bakeHash(const Scene& scene, const std::vector<FlatObject>& flats, cons
         for (int k = 0; k < 4; k++) f.num(camera.localToWorld.m[r][k]);
     if (const FixedCameraComponent* fc = camera.object->fixedCamera ? &*camera.object->fixedCamera : nullptr) {
         f.u32(uint32_t(fc->h));
+        if (fc->quality == BakeQuality::Full) f.str("quality full");
     }
     f.num(scene.settings.gteScaling);
     const FogSettings& fog = scene.settings.fog;
@@ -387,6 +388,44 @@ uint32_t bakeHash(const Scene& scene, const std::vector<FlatObject>& flats, cons
         }
     }
     return f.h;
+}
+
+std::vector<BgLight> bgBakeLights(const std::vector<FlatObject>& flats) {
+    std::vector<BgLight> out;
+    for (const FlatObject& fo : flats) {
+        if (!fo.activeInHierarchy || !fo.object->light || !fo.object->light->enabled) continue;
+        const LightComponent& l = *fo.object->light;
+        BgLight b;
+        b.kind = l.kind;
+        b.position = fo.worldPosition;
+        b.forward = rotate(fo.worldRotation, {0, 0, 1});
+        b.color = {l.color[0] * l.intensity, l.color[1] * l.intensity, l.color[2] * l.intensity};
+        constexpr float deg2rad = 0.0174532924f;
+        const float outer = l.spotAngle * 0.5f * deg2rad;
+        const float inner = l.innerSpotAngle > 0 ? l.innerSpotAngle * 0.5f * deg2rad : outer * 0.8f;
+        b.cosOuter = std::cos(outer);
+        b.cosInner = std::cos(inner);
+        out.push_back(b);
+    }
+    return out;
+}
+
+std::vector<uint8_t> bgDownsample(const std::vector<float>& rgba, int w, int h, int factor) {
+    if (factor < 1 || w % factor || h % factor || rgba.size() != size_t(w) * h * 4) return {};
+    const int ow = w / factor, oh = h / factor;
+    std::vector<uint8_t> out(size_t(ow) * oh * 4, 255);
+    const float n = float(factor * factor);
+    for (int y = 0; y < oh; y++)
+        for (int x = 0; x < ow; x++) {
+            float sum[3] = {};
+            for (int sy = 0; sy < factor; sy++)
+                for (int sx = 0; sx < factor; sx++) {
+                    const float* p = &rgba[(size_t(y * factor + sy) * w + size_t(x * factor + sx)) * 4];
+                    for (int c = 0; c < 3; c++) sum[c] += std::clamp(p[c], 0.f, 1.f);
+                }
+            for (int c = 0; c < 3; c++) out[(size_t(y) * ow + x) * 4 + size_t(c)] = uint8_t(std::lround(sum[c] / n * 255.f));
+        }
+    return out;
 }
 
 std::string hashHex(uint32_t h) {

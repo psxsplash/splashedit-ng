@@ -137,6 +137,10 @@ Object readObject(const json& j) {
             if (bd != 8 && bd != 16) fail("object '" + o.name + "': fixed camera bitDepth must be 8 or 16");
             fc.bitDepth = BitDepth(bd);
             fc.showAtStart = c.value("showAtStart", false);
+            // A camera saved before the option has a bake made the PS1 way.
+            const std::string q = c.value("bakeQuality", std::string("ps1"));
+            if (q != "ps1" && q != "full") fail("object '" + o.name + "': fixed camera bakeQuality must be ps1 or full");
+            fc.quality = q == "full" ? BakeQuality::Full : BakeQuality::Ps1;
             if (c.contains("bake") && !c["bake"].is_null()) fc.bake = c["bake"].get<std::string>();
             fc.extra = extrasOf(c, writeFixedCamera(fc));
             o.fixedCamera = fc;

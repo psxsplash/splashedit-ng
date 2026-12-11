@@ -121,6 +121,7 @@ json writeFixedCamera(const FixedCameraComponent& fc) {
               {"layers", fc.layers},
               {"bitDepth", int(fc.bitDepth)},
               {"showAtStart", fc.showAtStart},
+              {"bakeQuality", fc.quality == BakeQuality::Full ? "full" : "ps1"},
               {"bake", fc.bake.empty() ? json(nullptr) : json(fc.bake)}};
     putExtras(j, fc.extra);
     return j;

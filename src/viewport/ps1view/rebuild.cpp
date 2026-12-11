@@ -31,6 +31,7 @@ using namespace detail;
 
 void Ps1View::rebuild() {
     m_verts.clear();
+    m_bakeAttrs.clear();
     m_batches.clear();
     m_shineSrc.clear();
     m_shineBatches.clear();
@@ -55,6 +56,7 @@ void Ps1View::rebuild() {
 
     // Collect geometry into per-texture buckets.
     std::map<unsigned, std::vector<Vertex>> buckets;
+    std::map<unsigned, std::vector<BakeAttr>> attrBuckets;  // m_bakeWantAttrs: in step with buckets
     std::map<std::pair<unsigned, bool>, std::vector<ShineVert>> shineBuckets;
     std::map<std::string, splash::Mesh>& meshCache = m_meshCache;
     if (m_doc->loadId() != m_meshCacheLoad || m_doc->assetsId() != m_meshCacheAssets) {
@@ -152,6 +154,17 @@ void Ps1View::rebuild() {
         // lighting without one is black: drawn at the neutral colour instead.
         if (prefabUnlit) colors.clear();
         decalSurfaces.push_back(splash::decalSurface(int(fi), *mesh, fo.localToWorld, colors, splash::decalExclusion(*fo.object)));
+        // A Full bake lights per pixel what the exporter lights per vertex
+        // (meshColors' Baked mode, and a painted layer that no longer fits),
+        // with its lighting normals.
+        std::vector<splash::Vec3> lightNormals;
+        bool lit = false;
+        if (m_bakeWantAttrs) {
+            lit = !colors.empty() && (mc.vertexColors == splash::VertexColorMode::Baked ||
+                                      (mc.vertexColors == splash::VertexColorMode::Painted && mc.paint.size() != mesh->positions.size()));
+            lightNormals = mc.smoothNormals ? splash::smoothNormals(*mesh) : mesh->normals;
+            for (splash::Vec3& n : lightNormals) n = splash::normalized(splash::rotate(fo.worldRotation, n));
+        }
 
         for (size_t sub = 0; sub < mesh->submeshes.size(); ++sub) {
             const splash::Material& mat = mc.materials[std::min(sub, mc.materials.size() - 1)];
@@ -187,6 +200,18 @@ void Ps1View::rebuild() {
                 bucket.push_back({wp[i].x, wp[i].y, -wp[i].z, uv.x, uv.y, col.x, col.y, col.z});
             }
             if (m_bakeCam) bakeClip(fo, *mesh, tri, &bucket[firstVertex]);
+            if (m_bakeWantAttrs) {
+                std::vector<BakeAttr>& ab = attrBuckets[tex];
+                for (int idx : tri) {
+                    const size_t i = size_t(idx);
+                    BakeAttr a;
+                    a.wx = wp[i].x, a.wy = wp[i].y, a.wz = wp[i].z;
+                    a.nx = lightNormals[i].x, a.ny = lightNormals[i].y, a.nz = lightNormals[i].z;
+                    if (!textured) a.ar = mat.color[0], a.ag = mat.color[1], a.ab = mat.color[2];
+                    a.lit = lit ? 1.f : 0.f;
+                    ab.push_back(a);
+                }
+            }
             // Shine: the same corners with their normals, in render space.
             // A normal goes through the object's rotation and the inverse of
             // its scale (localToWorld is R * S: R * S^-1 n = M * S^-2 n).
@@ -213,6 +238,7 @@ void Ps1View::rebuild() {
     // Decals: the exporter's pieces (core/decal.hh) on the meshes drawn above,
     // pickable as the decal object.
     std::map<unsigned, std::vector<Vertex>> decalBuckets;
+    std::map<unsigned, std::vector<BakeAttr>> decalAttrs;
     for (size_t fi = 0; fi < flats.size(); ++fi) {
         const splash::FlatObject& fo = flats[fi];
         if (!fo.activeInHierarchy || !fo.object->active || !fo.object->decal) continue;
@@ -230,6 +256,11 @@ void Ps1View::rebuild() {
         for (const splash::DecalPiece& p : b.pieces)
             for (const splash::DecalCorner& c : p.c) {
                 bucket.push_back({c.world.x, c.world.y, -c.world.z, c.uv.x, c.uv.y, c.color.x, c.color.y, c.color.z});
+                if (m_bakeWantAttrs) {
+                    BakeAttr a;
+                    a.wx = c.world.x, a.wy = c.world.y, a.wz = c.world.z;
+                    decalAttrs[textureFor(d.texture)].push_back(a);
+                }
                 m_pick.positions.push_back(c.world);
             }
         m_pick.ranges.push_back({(int)fi, firstTri, m_pick.positions.size() / 3 - firstTri});
@@ -240,6 +271,7 @@ void Ps1View::rebuild() {
         if (verts.empty()) continue;
         int start = (int)m_verts.size();
         m_verts.insert(m_verts.end(), verts.begin(), verts.end());
+        if (m_bakeWantAttrs) m_bakeAttrs.insert(m_bakeAttrs.end(), attrBuckets[tex].begin(), attrBuckets[tex].end());
         m_batches.push_back({tex, start, (int)verts.size()});
     }
     for (auto& [key, verts] : shineBuckets) {
@@ -252,6 +284,7 @@ void Ps1View::rebuild() {
         if (verts.empty()) continue;
         int start = (int)m_verts.size();
         m_verts.insert(m_verts.end(), verts.begin(), verts.end());
+        if (m_bakeWantAttrs) m_bakeAttrs.insert(m_bakeAttrs.end(), decalAttrs[tex].begin(), decalAttrs[tex].end());
         m_batches.push_back({tex, start, (int)verts.size(), true});
     }
 
