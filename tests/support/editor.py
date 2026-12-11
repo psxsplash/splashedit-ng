@@ -8,8 +8,12 @@ import os
 import subprocess
 
 SIZE = '1600x960'
+# First on PATH: an xdg-open that does nothing, so a reveal or link the editor
+# opens starts no browser or file manager over the window under test.
+NO_OPEN_BIN = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'bin')
+PATH = NO_OPEN_BIN + os.pathsep + os.environ.get('PATH', '')
 # Keeps the editor from starting a real emulator or picking up a real engine build.
-ENV = dict(os.environ, SPLASHEDIT_REDUX='/nonexistent/pcsx-redux', SPLASHEDIT_PSXSPLASH='/nonexistent/psxsplash.ps-exe')
+ENV = dict(os.environ, PATH=PATH, SPLASHEDIT_REDUX='/nonexistent/pcsx-redux', SPLASHEDIT_PSXSPLASH='/nonexistent/psxsplash.ps-exe')
 
 
 class EditorRun(subprocess.CompletedProcess):
