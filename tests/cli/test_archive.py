@@ -8,8 +8,9 @@
 # sector) or stored decoding to the exported bytes; .geo is stored; the
 # header's margin covers LZ4's in-place margin; 9000 zero sectors close the
 # data track. A movie (.STR) is a STREAM entry whose sectors keep their
-# subheaders and a .sbs a plain entry. --archive refuses a CD-ROM engine, and a
-# disc for an archive engine is an archive disc without it.
+# subheaders and a .sbs a plain entry. The cli prints each scene's estimated
+# load time. --archive refuses a CD-ROM engine, and a disc for an archive
+# engine is an archive disc without it.
 import json, os, struct, subprocess
 from support import TESTS as here
 from support.discimage import engine
@@ -95,6 +96,10 @@ def test_archive(cli, tmp_path, check, courtyard_copy):
     r = subprocess.run([cli, 'disc', s0, s1, '--engine', os.path.join(tmp, 'arc.ps-exe'), '--archive', '-o', binpath,
                         '--track', tone, '--movie', movie, '--movie', sbs_path], capture_output=True, text=True)
     check('disc --archive exits 0', r.returncode == 0, r.stderr)
+    loads = [l for l in r.stdout.splitlines() if ' load ~' in l]
+    check('disc --archive estimates each scene\'s load at double speed',
+          len(loads) == 2 and loads[0].startswith('scene 0 load ~') and loads[1].startswith('scene 1 load ~') and
+          all(' s at double speed (' in l and ' reads, ' in l for l in loads), r.stdout)
     r2 = subprocess.run([cli, 'disc', s0, '--engine', os.path.join(tmp, 'cd.ps-exe'), '--archive', '-o',
                          os.path.join(tmp, 'cd.bin')], capture_output=True, text=True)
     check('--archive refuses a CD-ROM engine', r2.returncode != 0 and 'LOADER=archive' in r2.stderr and

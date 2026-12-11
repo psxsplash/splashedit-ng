@@ -244,6 +244,7 @@ add_executable(editor_tests
     src/editor/tests/blocks_tests.cpp
     src/editor/tests/decal_tests.cpp
     src/editor/tests/disc_2_tests.cpp
+    src/editor/tests/disc_load_tests.cpp
     src/editor/tests/disc_tests.cpp
     src/editor/tests/document_2_tests.cpp
     src/editor/tests/document_tests.cpp

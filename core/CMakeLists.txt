@@ -88,6 +88,7 @@ add_library(splashcore STATIC
     disc/image.cpp
     disc/iso.cpp
     disc/licence.cpp
+    disc/loadtime.cpp
     disc/movie.cpp
     disc/sector.cpp
     disc/settings.cpp
