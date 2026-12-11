@@ -171,6 +171,7 @@ add_library(splasheditdoc STATIC
     src/editor/panel_window.cpp
     src/editor/host_input.cpp
     src/editor/luadebug.cpp
+    src/editor/perfmap.cpp
     src/editor/linkplay.cpp
     src/editor/relay/hub.cpp
     src/editor/relay/server.cpp
@@ -267,6 +268,7 @@ add_executable(editor_tests
     src/editor/tests/panels_tests.cpp
     src/editor/tests/particles_tests.cpp
     src/editor/tests/path_tests.cpp
+    src/editor/tests/perfmap_tests.cpp
     src/editor/tests/pivot_tests.cpp
     src/editor/tests/play_tests.cpp
     src/editor/tests/player_2_tests.cpp
@@ -422,6 +424,7 @@ add_executable(splashedit
     src/main_screen/panels/strings_window.cpp
     src/main_screen/play/play_control.cpp
     src/main_screen/play/play_update.cpp
+    src/main_screen/play/perf_map.cpp
     src/main_screen/project_settings/helpers.cpp
     src/main_screen/project_settings/project_files/build_list_vram.cpp
     src/main_screen/project_settings/project_files/disc.cpp

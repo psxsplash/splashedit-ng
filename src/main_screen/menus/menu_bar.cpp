@@ -199,6 +199,17 @@ static std::vector<MenuEntry> menuEntries(int which, State& st, editor::Document
             m.push_back(item("Boot Logo in Test Runs", "", true, [&] { setBootLogo(st, !st.play.tools.bootLogo); },
                              st.play.tools.bootLogo));
             m.push_back(separator());
+            // Build > Performance Map (play/perf_map.cpp): Play with the
+            // profiler engine walking the nav mesh; the Scene view paints it.
+            m.push_back(item("Performance Map", "", !st.play.build.valid() && st.play.tools.players < 2,
+                             [&] { startPerfMap(st, doc); }));
+            m.back().tip = st.play.tools.players < 2
+                               ? "Plays the scene with psxsplash-profiler, which stands the player at points over the nav "
+                                 "mesh and measures render time facing four ways; the Scene view paints the result."
+                               : "Runs on one console: set Players to 1 Console first";
+            m.push_back(item("Show Performance Map", "", !st.perfMap.result.empty(), [&] { st.perfMap.show = !st.perfMap.show; },
+                             st.perfMap.show && !st.perfMap.result.empty()));
+            m.push_back(separator());
             m.push_back(item("Tools...", "", true, [&] {
                 st.play.setupFor = 3;
                 st.play.openSetup = true;

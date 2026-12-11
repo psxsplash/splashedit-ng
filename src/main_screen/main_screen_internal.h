@@ -146,6 +146,15 @@ State::Play::Launch launchOf(const std::vector<std::filesystem::path>& files, co
 void reportBuild(State& st, const char* what, const State::Play::Launch& l, const splash::ExportResult& r);
 
 void togglePlay(State& st, const editor::Document& doc);
+// Build > Performance Map (play/perf_map.cpp): Play with psxsplash-profiler
+// and perfmap.pos; the lines it prints paint the Scene view (perfMapOverlay).
+void startPerfMap(State& st, const editor::Document& doc);
+editor::PlayTools perfMapTools(editor::PlayTools eff);
+// At the build's end: writes perfmap.pos; false (p.message says why) when the map cannot run.
+bool beginPerfMap(State& st, const editor::Document& doc, const splash::ExportResult& r, const editor::PlayTools& eff);
+void perfMapLine(State& st);      // after each perf line console 1 printed
+void perfMapPlayEnded(State& st); // Play stopped
+void perfMapOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, State& st, const editor::Document& doc);
 
 void restartPlay(State& st, const editor::Document& doc);
 

@@ -38,6 +38,7 @@
 #include "editor/debugger_view.hh"
 #include "editor/frame_view.hh"
 #include "editor/luadebug.hh"
+#include "editor/perfmap.hh"
 #include "editor/timeline_view.hh"
 #include "editor/about_view.hh"
 #include "emulator.h"
@@ -146,6 +147,27 @@ struct State {
     bool navLabels = false;
     bool navPortals = false;
     int navRegion = -1;
+
+    // Build > Performance Map (editor/perfmap.hh): a Play that boots the
+    // -profiler engine with perfmap.pos beside the game, so the engine walks
+    // the nav mesh and reports render time per pose. `asked`: the next Play
+    // build is a map run. `walking`: this Play's lines feed `run`. The
+    // finished map (its points, the outlines of the export it was sampled
+    // from, the readings) stays until the next run; `show` paints it.
+    struct PerfMap {
+        bool asked = false;
+        bool walking = false;
+        editor::PerfMapRun run;
+        std::vector<editor::PerfMapPoint> points;
+        std::vector<std::vector<splash::Vec3>> outlines;
+        float spacing = 0;
+        editor::PerfMapResult result;
+        bool show = true;
+        std::string status;  // the legend's last line: progress, or why it failed
+        int reported = -1;   // poses last printed in scripted runs
+        unsigned sceneId = 0;  // Document::loadId of the scene it maps
+        int yaws = 1;
+    } perfMap;
 
     // Background dry-run export feeding the status bar's budget meters and problem count.
     editor::LiveExport live;

@@ -810,6 +810,17 @@ its debugger is on. Needs a display (CI runs it under `xvfb-run`).
 
     python3 -m pytest tests/gui/test_luabreakpoints.py --editor <splashedit>
 
+`gui/test_perfmap.py` runs Build > Performance Map on a copy of the courtyard with a stand-in
+pcsx-redux (a Python script that copies `perfmap.pos` and prints psxsplash-profiler's `psxsplash:
+perf` walk lines, render growing along X, total flat). Play must boot `psxsplash-profiler.ps-exe`
+with a valid `perfmap.pos` (version 1, the points it reports sampling over the nav regions), the
+map must report min / median / max of the render times (not the totals), paint every region and
+point with its legend over the Scene view, and a plain Play afterwards must find no `perfmap.pos`.
+Without the profiler build beside the engine the map does not start pcsx-redux and says why.
+Needs a display (`xvfb-run`).
+
+    python3 -m pytest tests/gui/test_perfmap.py --editor <splashedit> [--keep screenshot folder]
+
 `linkplaycheck.py` plays a copy of the courtyard whose scripts call `Net.Connect()` and
 `Net.Send()` with 2 linked consoles, on a real pcsx-redux: both views must show frames, their
 status lines must reach Linked with exactly one host, slots 0 and 1 and the no-Network-id hint;

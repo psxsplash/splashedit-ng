@@ -47,6 +47,7 @@ void updatePlay(State& st, const editor::Document& doc) {
             editor::LinkStatus ls;
             if (editor::parseLinkStatus(line, &ls)) c.link = ls;
             else if (k > 0) continue;
+            else if (st.perfMap.walking && st.perfMap.run.feed(line)) perfMapLine(st);
             else if (p.debugOn && p.debug.feed(line)) continue;
             else if (editor::parseRenderPeak(line, &rp)) p.peak = rp;
             else if (editor::parseRenderLost(line, &rl)) {
@@ -126,6 +127,7 @@ void updatePlay(State& st, const editor::Document& doc) {
     } else {
         // A stop dies with the game: no marker, no Continue.
         if (p.debug.on() || p.debug.stopped()) p.debug.reset();
+        if (!p.build.valid()) perfMapPlayEnded(st);
         // Console 1 gone ends the session: the others and the relay go with it.
         if (p.starting || std::any_of(p.cons.begin() + 1, p.cons.end(), [](const State::Play::Console& c) { return c.emu.running(); }) ||
             (p.relay && p.relay->running()))
@@ -151,13 +153,22 @@ void updatePlay(State& st, const editor::Document& doc) {
     pollFrameCapture(st);
     if (!p.build.valid() || p.build.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
     splash::ExportResult r = p.build.get();
-    const editor::PlayTools eff = editor::withDefaults(p.tools, p.bundleDir);
+    // Build > Performance Map boots the profiler build of the engine.
+    const bool mapRun = st.perfMap.asked;
+    st.perfMap.asked = false;
+    const editor::PlayTools eff = mapRun ? perfMapTools(editor::withDefaults(p.tools, p.bundleDir))
+                                         : editor::withDefaults(p.tools, p.bundleDir);
     const std::filesystem::path engine = engineWithNotes(eff, r, playDir);
     reportBuild(st, "Play", p.playLaunch, r);
     if (!r.ok()) {
         p.message = editor::buildFailure("Play", r);
+        if (mapRun) st.perfMap.status = "The build failed";
         return;
     }
+    // perfmap.pos beside the game is what makes a profiler engine walk.
+    editor::removePerfMapFile(playDir());
+    st.perfMap.walking = false;
+    if (mapRun && !beginPerfMap(st, doc, r, eff)) return;
     std::string err;
     // Console 1's directory: its pcsx.json (redux -portable) and capture
     // files, with 1 console as with linked ones, so redux never

@@ -443,6 +443,9 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
         dl->ChannelsSetCurrent(kScene);
         sceneOverlays(dl, view, mn, sz, flats, shown, sel, st.live.result(), st);
     }
+    // Build > Performance Map's readings, with their legend.
+    dl->ChannelsSetCurrent(kScene);
+    perfMapOverlay(dl, view, mn, sz, st, doc);
     // Scripted tests: the nav bake's counts and the selected region.
     {
         const std::optional<splash::ExportResult>& lr = st.live.result();
