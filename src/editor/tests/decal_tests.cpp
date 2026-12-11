@@ -127,6 +127,12 @@ void testDecalClip() {
     CHECK(splash::decalExclusion(o) == "dynamic");
     o.skin = splash::SkinComponent{};
     CHECK(splash::decalExclusion(o) == "skinned");
+    splash::Object f;
+    f.followPath = splash::FollowPathComponent{};
+    CHECK(splash::decalExclusion(f) == "on a path");
+    splash::Object a;
+    a.agent = splash::AgentComponent{};
+    CHECK(splash::decalExclusion(a) == "an agent");
 }
 
 // A floor mesh and a decal object over it export the pieces as the decal

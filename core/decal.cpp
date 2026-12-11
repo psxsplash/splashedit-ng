@@ -149,6 +149,9 @@ Quat decalPlacement(Vec3 normal, Vec3 viewForward) {
 std::string decalExclusion(const Object& o) {
     if (o.skin) return "skinned";
     if (o.collider && o.collider->kind == ColliderKind::Dynamic) return "dynamic";
+    // Both move the mesh at runtime; baked pieces would stay where it started.
+    if (o.followPath) return "on a path";
+    if (o.agent) return "an agent";
     return {};
 }
 
