@@ -214,6 +214,37 @@ void TimelinePanel::keyRow(ImDrawList* dl, ImRect r, editor::Document& doc) {
         text(dl, ImVec2(x + 44, cy - 9), f.regular, type::label, color::textDim, mixed ? "mixed" : on ? "on" : "off");
         x += 80;
         text(dl, ImVec2(x, cy - 9), f.regular, type::label, color::textFaint, "On/off tracks hold each key until the next.");
+    } else if (editor::isEventTrack(t.type)) {
+        // Particle keys: the action, and the count a burst spawns. No curve:
+        // each key fires once when playback reaches its frame.
+        const int act = shown->valueMixed[0] ? -1 : int(std::lround(shown->value[0]));
+        float segW = 0;
+        const int pick = segmented("timeline.kaction", ImVec2(x, cy - 13), {"Stop", "Play", "Burst", "Clear"}, act, &segW);
+        if (ImGui::IsMouseHoveringRect(ImVec2(x, cy - 13), ImVec2(x + segW, cy + 13)))
+            tooltip(shown->valueMixed[0] ? "These keys do different things: pick one for them all."
+                                         : "What the key does to the emitter when playback reaches its frame.");
+        if (pick != act && pick >= 0)
+            editor::setKeysComponent(doc, m_ref, keys, 0, std::vector<float>(keys.size(), float(pick)));
+        x += segW + space::md;
+        if (act == int(splash::ParticleAction::Burst)) {
+            text(dl, ImVec2(x, cy - 8), f.medium, type::caption, color::textFaint, "COUNT");
+            x += measure(f.medium, type::caption, "COUNT").x + space::sm;
+            const bool mixed = shown->valueMixed[1];
+            float v = std::max(0.0f, std::round(shown->value[1]));
+            char b[16];
+            std::snprintf(b, sizeof b, "%d", int(v));
+            const ImRect vr(ImVec2(x, cy - 12), ImVec2(x + 64, cy + 12));
+            FieldEdit fe = numberField("kcount", vr, mixed ? "mixed" : b, nullptr, 0, nullptr, &v, true, mixed);
+            nameRect("timeline.kcount", vr);
+            if (ImGui::IsItemHovered()) tooltip("Particles the burst spawns at once (the pool caps it).");
+            if (fe.changed)
+                editor::setKeysComponent(doc, m_ref, keys, 1,
+                                         std::vector<float>(keys.size(), std::clamp(std::round(v), 0.0f, 32767.0f)),
+                                         "timeline.kcount");
+            if (fe.done) doc.endMerge();
+            x += 64 + space::md;
+        }
+        text(dl, ImVec2(x, cy - 9), f.regular, type::label, color::textFaint, "Fires once when playback reaches the frame.");
     } else {
         const int nv = editor::valueCount(t.type);
         const bool rgbTrack =

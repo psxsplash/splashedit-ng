@@ -78,6 +78,12 @@ def test_roundtrip(cli, tmp_path, check):
           and out['cutscenes'][0]['tracks'][0]['keyframes'][0] == dict(cs['cutscenes'][0]['tracks'][0]['keyframes'][0], interp='linear'), out)
     rc, err = resave(dict(cs, cutscenes=[dict(cs['cutscenes'][0], durationFrames=0)]), '.scene')
     check('cutscene duration 0 refused', rc != 0, err)
+    # Particle tracks (type 24) in a cutscene and an animation: type name, target and keys kept.
+    pt = {'type': 'particle', 'target': 'Sparks',
+          'keyframes': [{'frame': 4, 'value': [2, 6, 0], 'interp': 'step'}, {'frame': 9, 'value': [0, 0, 0], 'interp': 'step'}]}
+    rc, out = resave(dict(cs, cutscenes=[dict(cs['cutscenes'][0], tracks=[pt])],
+                          animations=[{'name': 'puff', 'durationFrames': 20, 'tracks': [pt]}]), '.scene')
+    check('particle tracks survive', rc == 0 and out['cutscenes'][0]['tracks'] == [pt] and out['animations'][0]['tracks'] == [pt], out)
     an = json.load(open(os.path.join(here, 'anim', 'anim.scene')))
     an['animations'][0]['skinEvents'][0]['blend'] = 4
     an['animations'][0]['speed'] = 2

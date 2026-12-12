@@ -7,8 +7,8 @@ namespace splashpack_detail {
 void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Sequence>& cutscenes, bool animation,
                     const std::vector<std::string>& objectNames, const std::set<std::string>& offObjectNames,
                     const std::vector<std::string>& clipNames, const std::vector<SkinTarget>& skinTargets, const std::vector<UICanvas>& canvases,
-                    const std::vector<std::string>& lightNames, const VramSettings& vs, float gte,
-                    ExportResult& res) {
+                    const std::vector<std::string>& lightNames, const std::vector<std::string>& particleNames,
+                    const VramSettings& vs, float gte, ExportResult& res) {
     const std::string kind = animation ? "animation" : "cutscene";
     if (cutscenes.size() > size_t(kMaxCutscenes))
         res.errors.push_back(std::to_string(cutscenes.size()) + " " + kind + "s, psxsplash loads at most " +
@@ -53,7 +53,14 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
         auto it = std::find(lightNames.begin(), lightNames.end(), name);
         return it == lightNames.end() ? -1 : int(it - lightNames.begin());
     };
-    auto isLight = [](TrackType t) { return int(t) >= 14 && int(t) <= 18; };
+    auto isLight = isLightTrack;
+    // Particle track target -> index in the particle table (the emitters in
+    // the order the exporter writes them), or -1.
+    auto particleIndex = [&](const std::string& name) {
+        auto it = std::find(particleNames.begin(), particleNames.end(), name);
+        return it == particleNames.end() ? -1 : int(it - particleNames.begin());
+    };
+    auto isParticle = [](TrackType t) { return t == TrackType::ParticleEvent; };
     std::vector<std::string> seen;
     for (const Sequence& c : cutscenes) {
         std::string where = kind + " '" + c.name + "'";
@@ -75,7 +82,7 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
         }
         for (const CutsceneTrack& t : c.tracks) {
             // Editor-only types (Follow Path) are baked before this; their numbers are not psxsplash's.
-            if (int(t.type) > int(TrackType::Trail))
+            if (int(t.type) > int(TrackType::ParticleEvent))
                 res.errors.push_back(where + ": a track of an editor-only type reached the pack");
             if (t.keyframes.size() > size_t(kMaxKeyframes))
                 res.errors.push_back(where + ": a track has more than " + std::to_string(kMaxKeyframes) + " keyframes");
@@ -105,6 +112,24 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
                                          std::to_string(kMaxSceneLights) + ")");
                 else if (std::count(lightNames.begin(), lightNames.end(), t.target) > 1)
                     res.errors.push_back(where + ": two runtime lights are named '" + t.target + "'");
+            }
+            if (isParticle(t.type)) {
+                if (particleIndex(t.target) < 0) {
+                    if (offObjectNames.count(truncateUtf16(t.target, 24)))
+                        res.errors.push_back(where + ": '" + t.target +
+                                             "' is switched off (or under an off parent), so its particle emitter is not exported");
+                    else
+                        res.errors.push_back(where + ": no particle emitter named '" + t.target +
+                                             "' (an active object with a Particle Emitter)");
+                } else if (std::count(particleNames.begin(), particleNames.end(), t.target) > 1) {
+                    res.errors.push_back(where + ": two particle emitters are named '" + t.target + "'");
+                }
+                for (const Keyframe& k : t.keyframes) {
+                    const int a = roundToInt(k.value[0]);
+                    if (a < 0 || a > int(ParticleAction::Clear))
+                        res.errors.push_back(where + ": a particle key at frame " + std::to_string(k.frame) +
+                                             " has action " + std::to_string(a) + " (0 stop, 1 play, 2 burst, 3 clear)");
+                }
             }
         }
         if (c.audioEvents)
@@ -160,7 +185,9 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
             w.u8(uint8_t(t.type));
             w.u8(uint8_t(t.keyframes.size()));
             w.u8(uint8_t(n.size()));
-            w.u8(isLight(t.type) ? uint8_t(lightIndex(t.target)) : 0);
+            w.u8(isLight(t.type)      ? uint8_t(lightIndex(t.target))
+                 : isParticle(t.type) ? uint8_t(particleIndex(t.target))
+                                      : 0);
             trackNamePos.push_back(w.pos());
             w.u32(0);
             keyPos.push_back(w.pos());
@@ -193,7 +220,9 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
             w.align4();
             w.patchU32(keyPos[ti], keys.empty() ? 0 : uint32_t(w.pos()));
             for (const Keyframe& k : keys) {
-                w.u16(uint16_t((int(k.interp) << 13) | (k.frame & 0x1FFF)));
+                // Particle keys are one-shot commands: no curve, written as Step.
+                const Interp interp = isParticle(t.type) ? Interp::Step : k.interp;
+                w.u16(uint16_t((int(interp) << 13) | (k.frame & 0x1FFF)));
                 const auto& v = k.value;
                 int16_t o[3] = {0, 0, 0};
                 switch (t.type) {
@@ -261,6 +290,12 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
                 case TrackType::Trail:
                     o[0] = v[0] > 0.5f ? 1 : 0;
                     break;
+                case TrackType::ParticleEvent: {
+                    const int a = roundToInt(v[0]);
+                    o[0] = int16_t(a);
+                    o[1] = a == int(ParticleAction::Burst) ? byteOf(v[1], 0, 32767) : 0;
+                    break;
+                }
                 }
                 for (int16_t x : o) w.i16(x);
             }

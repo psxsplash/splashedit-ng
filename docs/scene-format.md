@@ -252,10 +252,13 @@ object transform), `objectActive`, `uiCanvasVisible`, `uiElementVisible`, `rumbl
 = on), `uiProgress` (0..100), `uiPosition` (x, y in pixels, the element's `rect` offset), `uiColor`
 (0..1), `cameraH` (projection distance, 1..1024), `rumbleLarge` (0..255), `objectUVOffset` (texels,
 0..255), `lightPosition`, `lightRadius` (scene units, at most 8 PSX units), `lightColor` (0..1),
-`lightIntensity` (as the light's `intensity`, at most 8), `lightEnabled` (x above 0.5 = on). Object
-tracks target an object with a mesh by name, `uiCanvasVisible` a canvas name, other UI tracks
-`canvas/element`, light tracks an object whose light has `runtime` on; camera and rumble tracks have
-no target. `interp` is `linear`, `step`,
+`lightIntensity` (as the light's `intensity`, at most 8), `lightEnabled` (x above 0.5 = on),
+`particle` (a one-shot command per key, fired once when playback reaches its frame: x is the action,
+0 stop, 1 play, 2 burst, 3 clear; y the particle count for a burst; `interp` is ignored and the
+export writes step). Object tracks target an object with a mesh by name, `uiCanvasVisible` a canvas
+name, other UI tracks `canvas/element`, light tracks an object whose light has `runtime` on,
+`particle` tracks an active object with a particle emitter; camera and rumble tracks have no target.
+Particle tracks play in cutscenes and animations. `interp` is `linear`, `step`,
 `easeIn`, `easeOut` or `easeInOut`. Frames run at 30 per second; keys are at frames 0..8191 and
 may be in any order. Audio events name an audio component's `clipName`; `volume` is 0..128 [100],
 `pan` 0..127 [64]. Skin events start a clip on an object with a skin component, as
