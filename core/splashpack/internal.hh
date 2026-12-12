@@ -213,8 +213,8 @@ void writeUi(BinWriter& w, size_t tableOffsetPos, const std::vector<UICanvas>& c
 void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Sequence>& cutscenes, bool animation,
                     const std::vector<std::string>& objectNames, const std::set<std::string>& offObjectNames,
                     const std::vector<std::string>& clipNames, const std::vector<SkinTarget>& skinTargets, const std::vector<UICanvas>& canvases,
-                    const std::vector<std::string>& lightNames, const VramSettings& vs, float gte,
-                    ExportResult& res);
+                    const std::vector<std::string>& lightNames, const std::vector<std::string>& particleNames,
+                    const VramSettings& vs, float gte, ExportResult& res);
 
 uint32_t orderingTableNeed(const Scene& scene, const std::vector<ExpObject>& objs, float gte, const std::vector<Vec3>& eyes,
                                   float eyeAbove);

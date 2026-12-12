@@ -56,6 +56,7 @@ const char* trackTypeName(TrackType t) {
         case TrackType::Letterbox: return "Letterbox";
         case TrackType::Shake: return "Screen Shake";
         case TrackType::Trail: return "Motion Trail";
+        case TrackType::ParticleEvent: return "Particles";
     }
     return "Track";
 }
@@ -88,6 +89,7 @@ static const char* propertyName(TrackType t) {
         case TrackType::Letterbox: return "Letterbox";
         case TrackType::Shake: return "Shake";
         case TrackType::Trail: return "Trail";
+        case TrackType::ParticleEvent: return "Particles";
     }
     return "Track";
 }
@@ -103,7 +105,8 @@ int valueCount(TrackType t) {
         case TrackType::LightColor:
         case TrackType::ScreenFadeColor: return 3;
         case TrackType::UIPosition:
-        case TrackType::ObjectUVOffset: return 2;
+        case TrackType::ObjectUVOffset:
+        case TrackType::ParticleEvent: return 2;
         default: return 1;
     }
 }
@@ -113,7 +116,24 @@ bool isDiscrete(TrackType t) {
            t == TrackType::RumbleSmall || t == TrackType::LightEnabled || t == TrackType::Trail;
 }
 
-bool isStepped(TrackType t) { return isDiscrete(t) || t == TrackType::ScreenFadeColor; }
+bool isStepped(TrackType t) { return isDiscrete(t) || t == TrackType::ScreenFadeColor || isEventTrack(t); }
+
+bool isEventTrack(TrackType t) { return t == TrackType::ParticleEvent; }
+
+const char* particleActionName(int action) {
+    static const char* names[] = {"Stop", "Play", "Burst", "Clear"};
+    return action >= 0 && action <= 3 ? names[action] : "?";
+}
+
+std::vector<std::string> particleEmitters(const Document& doc) {
+    // As the export collects them (baked/features.cpp collectParticles): active
+    // objects in flatten order with a Particle Emitter. Its index is the
+    // particle table index a particle track writes.
+    std::vector<std::string> out;
+    for (const splash::FlatObject& fo : splash::flatten(doc.scene()))
+        if (fo.activeInHierarchy && fo.object->active && fo.object->particles) out.push_back(fo.object->name);
+    return out;
+}
 
 bool needsTarget(TrackType t) {
     // Follow Path names its object or none (the camera): addFollowPathTrack sets it.

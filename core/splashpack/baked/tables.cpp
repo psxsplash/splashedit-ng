@@ -143,6 +143,9 @@ std::optional<ExportResult> writeSequenceTables(BakedExport& bk) {
             if (!fo.activeInHierarchy) offObjectNames.insert(truncateUtf16(fo.object->name, 24));
         std::vector<std::string> lightNames;
         for (const RuntimeLight& rl : runtimeLights) lightNames.push_back(rl.flat->object->name);
+        // collectParticles ran first: bk.emitters is the particle table in write order.
+        std::vector<std::string> particleNames;
+        for (const particles::Record& r : bk.emitters) particleNames.push_back(r.name);
         for (const FlatObject* fo : audioSources) clipNames.push_back(fo->object->audio->clipName);
         std::vector<SkinTarget> skinTargets;
         for (const SkinOut& so : skins) {
@@ -157,10 +160,10 @@ std::optional<ExportResult> writeSequenceTables(BakedExport& bk) {
             as.push_back({a.name, a.durationFrames, a.tracks, nullptr, a.skinEvents});
         if (!cs.empty())
             writeSequences(w, cutsceneTableOffsetPos, cs, false, objectNames, offObjectNames, clipNames, skinTargets, canvases,
-                           lightNames, options.vram, gte, res);
+                           lightNames, particleNames, options.vram, gte, res);
         if (res.ok() && !as.empty())
             writeSequences(w, animationTableOffsetPos, as, true, objectNames, offObjectNames, clipNames, skinTargets, canvases,
-                           lightNames, options.vram, gte, res);
+                           lightNames, particleNames, options.vram, gte, res);
         if (!res.ok()) return res;
     }
     return std::nullopt;

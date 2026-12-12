@@ -285,7 +285,8 @@ std::vector<std::string> targetsFor(const Document& doc, TrackType type) {
         }
         return out;
     }
-    const bool light = ti >= 14;
+    if (type == TrackType::ParticleEvent) return particleEmitters(doc);
+    const bool light = splash::isLightTrack(type);
     for (const splash::FlatObject& fo : splash::flatten(doc.scene())) {
         // What the export ships: nothing that is off or under an off parent.
         if (!fo.activeInHierarchy) continue;
@@ -303,7 +304,11 @@ std::optional<KeyRef> addKey(Document& doc, SeqRef ref, int track, int frame, st
     // The authored curve, not the runtime's rounding of it: the new key reads
     // as the values the user typed (the export rounds it the same way anyway).
     const CutsceneTrack& cur = (*now)[size_t(track)];
-    const KeyValue v = value ? *value : sample(cur, float(frame), initialValue(doc, cur));
+    const bool event = isEventTrack(cur.type);
+    // An event track's key is a command, not a value along a curve: a new one plays.
+    const KeyValue v = value  ? *value
+                       : event ? KeyValue{float(splash::ParticleAction::Play), 0, 0}
+                               : sample(cur, float(frame), initialValue(doc, cur));
     std::optional<KeyRef> added;
     editSeq(doc, ref, [&](SeqMut& m) {
         std::vector<Keyframe>& keys = (*m.tracks)[size_t(track)].keyframes;
@@ -312,8 +317,9 @@ std::optional<KeyRef> addKey(Document& doc, SeqRef ref, int track, int frame, st
         Keyframe k;
         k.frame = frame;
         k.value = v;
-        // On/off tracks have no curve; the runtime ignores it.
-        k.interp = Interp::Linear;
+        // On/off tracks have no curve; the runtime ignores it. Event keys are
+        // written as Step, as the export packs them.
+        k.interp = event ? Interp::Step : Interp::Linear;
         auto at = std::upper_bound(keys.begin(), keys.end(), frame, [](int f, const Keyframe& e) { return f < e.frame; });
         at = keys.insert(at, std::move(k));
         added = KeyRef{track, int(at - keys.begin())};

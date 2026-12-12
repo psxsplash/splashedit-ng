@@ -721,7 +721,120 @@ void testScreenFx() {
     CHECK(!splash::blockNameError("Screen").empty());  // a variable may not hide the API table
 }
 
+// Particle tracks (psxsplash TrackType 24): the editor's facts about the type,
+// what Add track offers in a cutscene and an animation, a new key, and the
+// export writing the emitter's particle table index in the track's fourth
+// byte with the action and a burst's count as the key's values.
+// Fixture: tests/particles/particles.scene (Fountain is emitter 0, Sparks 1).
+void testParticleTrack() {
+    namespace fs = std::filesystem;
+    using splash::Interp;
+    using splash::TrackType;
+    using roomtest::rd16;
+    using roomtest::rd32;
+    const TrackType pt = TrackType::ParticleEvent;
+    CHECK(int(pt) == 24 && std::string(editor::trackTypeName(pt)) == "Particles");
+    CHECK(editor::isEventTrack(pt) && editor::isStepped(pt) && !editor::isDiscrete(pt) && editor::valueCount(pt) == 2);
+    CHECK(editor::needsTarget(pt) && !splash::isScreenTrack(pt) && !splash::isLightTrack(pt));
+    CHECK(editor::allowedIn(editor::SeqKind::Cutscene, pt) && editor::allowedIn(editor::SeqKind::Animation, pt));
+    CHECK(!editor::isEventTrack(TrackType::LightEnabled));
+    CHECK(std::string(editor::particleActionName(2)) == "Burst" && std::string(editor::particleActionName(7)) == "?");
+    // Encoded as the export writes it: the count only for a burst.
+    CHECK((editor::encodeValue(pt, {2, 5, 9}, 100) == editor::FixedValue{2, 5, 0}));
+    CHECK((editor::encodeValue(pt, {1, 5, 0}, 100) == editor::FixedValue{1, 0, 0}));
+
+    const fs::path project = fs::path(SPLASHEDIT_SOURCE_DIR) / "tests" / "particles";
+    const fs::path dir = g_outDir / "particletrack";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    splash::Scene sc = splash::loadScene(project / "particles.scene");
+    splash::Cutscene cs;
+    cs.name = "pop";
+    cs.durationFrames = 40;
+    sc.cutscenes.push_back(cs);
+    splash::Animation an;
+    an.name = "puff";
+    an.durationFrames = 20;
+    sc.animations.push_back(an);
+    editor::Document d;
+    d.reset(sc);
+    // Targets: the emitters, in the export's particle table order; not the crate.
+    CHECK((editor::targetsFor(d, pt) == std::vector<std::string>{"Fountain", "Sparks"}));
+    CHECK((editor::particleEmitters(d) == std::vector<std::string>{"Fountain", "Sparks"}));
+    const editor::SeqRef cut{editor::SeqKind::Cutscene, 0}, anim{editor::SeqKind::Animation, 0};
+    const int ct = editor::addTrack(d, cut, pt, "Sparks");
+    const int at = editor::addTrack(d, anim, pt, "Sparks");
+    CHECK(ct == 0 && at == 0);
+    CHECK(editor::addTrack(d, cut, pt, "Sparks") < 0);  // one per emitter
+    CHECK(editor::trackLabel((*editor::seqTracks(d, cut))[0]) == "Sparks: Particles");
+    // A new key plays, written as Step; Burst takes a count.
+    const std::optional<editor::KeyRef> k1 = editor::addKey(d, cut, ct, 10);
+    CHECK(k1 && editor::key(d, cut, *k1)->value[0] == 1.0f && editor::key(d, cut, *k1)->interp == Interp::Step);
+    const std::optional<editor::KeyRef> k2 = editor::addKey(d, cut, ct, 25);
+    CHECK(k2.has_value());
+    if (!k1 || !k2) return;
+    CHECK(editor::setKeysComponent(d, cut, {*k2}, 0, {2.0f}));
+    CHECK(editor::setKeysComponent(d, cut, {*k2}, 1, {7.0f}));
+    // A stray count and curve on the play key: the pack drops both.
+    CHECK(editor::setKeysComponent(d, cut, {*k1}, 1, {4.0f}));
+    CHECK(editor::setKeysInterp(d, cut, {*k1}, Interp::Linear));
+    CHECK(editor::addKey(d, anim, at, 3, editor::KeyValue{3, 0, 0}).has_value());
+    // Nothing for the Scene view to pose.
+    CHECK(editor::samplePreview(d, cut, 30).empty());
+
+    // The scene file keeps it.
+    splash::saveScene(d.scene(), dir / "a.scene");
+    const splash::Scene back = splash::loadScene(dir / "a.scene");
+    CHECK(back.cutscenes.size() == 1 && back.cutscenes[0].tracks.size() == 1 && back.cutscenes[0].tracks[0].type == pt &&
+          back.cutscenes[0].tracks[0].target == "Sparks" && back.animations[0].tracks[0].type == pt);
+
+    // Export: track type 24, the index byte is Sparks' table index (1), no name.
+    splash::ExportResult res = splash::exportSplashpack(d.scene(), project, dir / "p.splashpack");
+    CHECK(res.ok());
+    if (!res.ok()) {
+        for (const std::string& e : res.errors) std::fprintf(stderr, "  %s\n", e.c_str());
+        return;
+    }
+    const std::string b = fileBytes(dir / "p.splashpack");
+    // The first track of the one cutscene or animation (sequence entry: u32
+    // data offset; data: u16 frames, u8 track count, u8, u32 tracks offset).
+    auto firstTrack = [&](size_t countAt, size_t tableAt) -> size_t {
+        if (rd16(b, countAt) != 1) return 0;
+        const size_t data = size_t(rd32(b, rd32(b, tableAt)));
+        CHECK(b[data + 2] == 1);
+        return size_t(rd32(b, data + 4));
+    };
+    for (bool animation : {false, true}) {
+        const size_t tr = firstTrack(animation ? 104 : 84, animation ? 108 : 88);
+        CHECK(tr != 0);
+        if (!tr) continue;
+        CHECK(uint8_t(b[tr]) == 24);
+        CHECK(uint8_t(b[tr + 3]) == 1);  // Sparks, the second emitter
+        CHECK(uint8_t(b[tr + 2]) == 0 && rd32(b, tr + 4) == 0);
+        const size_t keys = size_t(rd32(b, tr + 8));
+        if (!animation) {
+            CHECK(uint8_t(b[tr + 1]) == 2);
+            CHECK(rd16(b, keys) == ((1 << 13) | 10) && rd16(b, keys + 2) == 1 && rd16(b, keys + 4) == 0);
+            CHECK(rd16(b, keys + 8) == ((1 << 13) | 25) && rd16(b, keys + 10) == 2 && rd16(b, keys + 12) == 7);
+        } else {
+            CHECK(uint8_t(b[tr + 1]) == 1 && rd16(b, keys) == ((1 << 13) | 3) && rd16(b, keys + 2) == 3);
+        }
+    }
+    // An emitter the export does not ship is refused, as an unknown light is.
+    {
+        splash::Scene bad = d.scene();
+        bad.cutscenes[0].tracks[0].target = "Crate";
+        splash::ExportResult r = splash::exportSplashpack(bad, project, dir / "bad.splashpack");
+        CHECK(!r.ok() && !r.errors.empty() && r.errors[0].find("no particle emitter named 'Crate'") != std::string::npos);
+        bad.cutscenes[0].tracks[0].target = "Sparks";
+        bad.cutscenes[0].tracks[0].keyframes[0].value[0] = 5;
+        r = splash::exportSplashpack(bad, project, dir / "bad.splashpack");
+        CHECK(!r.ok() && !r.errors.empty() && r.errors[0].find("action 5") != std::string::npos);
+    }
+}
+
 TEST(Timeline, testScreenFx) { testScreenFx(); }
+TEST(Timeline, testParticleTrack) { testParticleTrack(); }
 TEST(Timeline, testTimelineRetarget) { testTimelineRetarget(); }
 TEST(Timeline, testTimelineDuplicateTrack) { testTimelineDuplicateTrack(); }
 TEST(Timeline, testTimelineFixedSample) { testTimelineFixedSample(); }
