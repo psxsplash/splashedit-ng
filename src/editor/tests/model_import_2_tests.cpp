@@ -257,13 +257,16 @@ void testBlendCancel() {
             if (d->path().filename().string().rfind("splashedit-blend-", 0) == 0) s.insert(d->path().filename().string());
         return s;
     };
-    // Gone, or a zombie left for init to reap.
+    // Gone, or dead and waiting to be reaped: the state after the command is Z
+    // (zombie) and, for an instant while init reaps it with kill() still
+    // succeeding, X. Neither is alive, and neither flips back.
     auto alive = [](int pid) {
         if (pid <= 0 || kill(pid, 0) != 0) return false;
         std::ifstream st("/proc/" + std::to_string(pid) + "/stat");
         std::string line;
-        std::getline(st, line);
-        return line.find(") Z ") == std::string::npos;
+        if (!std::getline(st, line)) return false;
+        const size_t p = line.rfind(") ");
+        return p != std::string::npos && p + 2 < line.size() && std::string("ZXx").find(line[p + 2]) == std::string::npos;
     };
     auto waitFor = [](auto cond, std::chrono::milliseconds limit) {
         const auto t = clock::now();
