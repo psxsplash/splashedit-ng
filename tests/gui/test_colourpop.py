@@ -7,27 +7,15 @@
 # light's Colour and the scene's Background) and reads the named rects of the
 # well (ui.col, obj.lcol, scene.fogcol) and of its picker window (...pick).
 # With shot.png it keeps the screenshot of the UI element's picker flipped above its well.
-import json, os, re, shutil, subprocess, tempfile
-from support import TESTS as here
+import os, re, shutil, subprocess
 from support.editor import ENV, launch
-from support.projects import light_project
+from support.projects import light_project, ui_project_dir
 from support.rects import inside_window as inside
 
 
 def ui_project():
     """tests/ui/ui.scene as a project of its own, fonts and textures copied in."""
-    d = os.path.join(tempfile.mkdtemp(), 'ui')
-    os.makedirs(os.path.join(d, 'fonts'))
-    os.makedirs(os.path.join(d, 'textures'))
-    s = json.load(open(os.path.join(here, 'ui', 'ui.scene'), encoding='utf-8'))
-    for f in s['fonts']:
-        shutil.copy(os.path.join(here, 'ui', f['source']), os.path.join(d, 'fonts'))
-        f['source'] = 'fonts/' + os.path.basename(f['source'])
-    for e in s['canvases'][0]['elements']:
-        if 'texture' in e:
-            shutil.copy(os.path.join(here, 'ui', e['texture']), os.path.join(d, 'textures'))
-            e['texture'] = 'textures/' + os.path.basename(e['texture'])
-    json.dump(s, open(os.path.join(d, 'ui.scene'), 'w'), indent=1)
+    d = ui_project_dir()
     return d, os.path.join(d, 'ui.scene')
 
 
