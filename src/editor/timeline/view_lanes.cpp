@@ -306,7 +306,8 @@ void TimelinePanel::lanes(ImDrawList* dl, ImRect labels, ImRect body, editor::Do
                 const float x1 = k + 1 < order.size() ? xOf(float(t.keyframes[size_t(order[k + 1])].frame)) : std::max(endX, x0);
                 dl->AddRectFilled(ImVec2(x0, y + 10), ImVec2(x1, y + kLaneH - 10), withAlpha(tc, 50), 3);
             }
-        } else {
+        } else if (!editor::isEventTrack(t.type)) {
+            // (Event keys fire once each: points, nothing between them.)
             for (size_t k = 0; k + 1 < order.size(); ++k) {
                 const splash::Keyframe& a = t.keyframes[size_t(order[k])];
                 const splash::Keyframe& b = t.keyframes[size_t(order[k + 1])];
@@ -482,8 +483,9 @@ void TimelinePanel::lanes(ImDrawList* dl, ImRect labels, ImRect body, editor::Do
         if (hit->kind == Item::Key) {
             if (const splash::Keyframe* kf = editor::key(doc, m_ref, hit->key)) {
                 const TrackType ty = tracks[size_t(hit->key.track)].type;
-                std::snprintf(tip, sizeof tip, "Frame %d: %s%s%s", kf->frame, fmtValue(ty, kf->value).c_str(), editor::isDiscrete(ty) ? "" : ", ",
-                              editor::isDiscrete(ty) ? "" : kInterpNames[int(kf->interp)]);
+                const bool noCurve = editor::isDiscrete(ty) || editor::isEventTrack(ty);
+                std::snprintf(tip, sizeof tip, "Frame %d: %s%s%s", kf->frame, fmtValue(ty, kf->value).c_str(), noCurve ? "" : ", ",
+                              noCurve ? "" : kInterpNames[int(kf->interp)]);
                 tooltip(tip);
             }
         } else if (hit->kind == Item::Audio) {

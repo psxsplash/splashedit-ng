@@ -243,7 +243,7 @@ Untextured: UVs all zero, `tpage = 0xFFFF`, clut = 0. Reader: `Tri`, `static_ass
 Caps: 16 cutscenes, 16 tracks, 64 keyframes/track, 64 audio events, 16 skin-anim events, names 24 chars (writer consts, equal to R:cutscene.hh).
 `AlignToFourBytes`; table of `n` x 12 B `{u32 dataOffset, u8 nameLen, u8[3] pad, u32 nameOffset}`; then per cutscene (each starting `AlignToFourBytes`):
 - Header 20 B: `{ u16 durationFrames; u8 trackCount; u8 audioEventCount; u32 tracksOffset; u32 audioEventsOffset (0 if none); u8 skinAnimEventCount; u8[3] 0; u32 skinAnimEventsOffset (0 if none) }`
-- (align4) tracks, 12 B each: `{ u8 trackType; u8 keyframeCount; u8 targetNameLen; u8 lightIndex (light tracks) or 0; u32 targetNameOffset (0 if no name); u32 keyframesOffset }`
+- (align4) tracks, 12 B each: `{ u8 trackType; u8 keyframeCount; u8 targetNameLen; u8 lightIndex (light tracks: the light table index; particle tracks: the particle table index) or 0; u32 targetNameOffset (0 if no name); u32 keyframesOffset }`
 - per track (align4) keyframes, 8 B each, sorted by frame (`List.Sort`, unstable): `{ u16 (interp<<13 | frame & 0x1FFF); i16 v[3] }`. Value encodings by `PSXTrackType`:
 
 | id | type | v[0..2] |
@@ -267,9 +267,10 @@ Caps: 16 cutscenes, 16 tracks, 64 keyframes/track, 64 audio events, 16 skin-anim
 | 21 | Letterbox (cutscenes only) | `Clamp(RoundToInt(x),0,resolutionY/2)`, 0, 0 (bar height, pixels) |
 | 22 | Shake (cutscenes only) | `Clamp(RoundToInt(x),0,64)`, 0, 0 (amplitude, pixels) |
 | 23 | Trail (cutscenes only, step) | `x>0.5?1:0`, 0, 0 |
+| 24 | ParticleEvent (cutscenes and animations, one-shot) | action `RoundToInt(x)` (0 Stop, 1 Play, 2 Burst, 3 Clear), count `Clamp(RoundToInt(y),0,32767)` for Burst else 0, 0; interp written as Step (the reader ignores it) |
 
 InterpMode ids: Linear 0, Step 1, EaseIn 2, EaseOut 3, EaseInOut 4.
-- target-name strings (NUL-terminated UTF-8, <=24 chars) per track with non-empty name. Camera/vibration/light tracks have no name; UI element tracks use `"canvas/element"`, UI tracks `canvas`, others `ObjectName`.
+- target-name strings (NUL-terminated UTF-8, <=24 chars) per track with non-empty name. Camera/vibration/light/particle tracks have no name; UI element tracks use `"canvas/element"`, UI tracks `canvas`, others `ObjectName`.
 - (align4) audio events, 8 B each, sorted by frame: `{u16 frame; u8 clipIndex (index in scene audio sources, first matching ClipName); u8 volume (0..128); u8 pan (0..127); u8[3] 0}`
 - (align4) skin anim events, 8 B each, sorted by frame: `{u16 frame; u8 skinMeshIndex (index in skinnedExporters array); u8 clipIndex; u8 loop; u8[3] 0}`
 - cutscene name (UTF-8, NUL-terminated, <=24), then all offsets are backfilled.
@@ -279,14 +280,24 @@ Screen tracks (19-23) have no target name. The runtime holds their last values w
 ends by itself and puts back what the cutscene drove when `Cutscene.Stop` stops it (R:cutscene.cpp).
 An animation with a screen track is an export error.
 
-This exporter (`core/splashpack.cpp`, `writeSequences`) writes track types 0-23 with the same
+Particle tracks (24) drive a particle emitter (sec. 2.22b) from a cutscene or an animation. The
+emitter's index in the particle table is in the `lightIndex` byte, `targetNameLen` and
+`targetNameOffset` are 0. Each key is a one-shot command the runtime fires once when playback
+reaches its frame (a tick that steps over several frames fires every key it passed; R:particleevent.hh
+`fireParticleKeys`): v[0] the action, v[1] the particle count for a Burst. An unknown action is
+skipped by the reader. No version bump: a reader without type 24 skips the track.
+
+This exporter (`core/splashpack.cpp`, `writeSequences`) writes track types 0-24 with the same
 encodings, except: keys and audio events are sorted stably, so keys on the same frame keep their
 file order; `uiColor` and `lightColor` take 0..1; `uiPosition` keys get the same anchor rounding
 correction as the element (sec. 2.18); a position or radius key that clamps to int16 is a warning,
 and so is a light intensity key above 8. A light track names a runtime point light by object name
-and the exporter writes its index in the light table (sec. 2.21) into the `lightIndex` byte. A track
-target that is not an exported object, canvas, `canvas/element` or runtime light (a duplicate light
-name too), an unknown audio clip, and
+and the exporter writes its index in the light table (sec. 2.21) into the `lightIndex` byte; a
+particle track names an emitter by its object's name and the exporter writes the emitter's index in
+the particle table (sec. 2.22b, active emitters in flatten order) there. A track target that is not
+an exported object, canvas, `canvas/element`, runtime light or particle emitter (a duplicate light or
+emitter name too, or an emitter that is switched off), a particle key whose action is not 0..3, an
+unknown audio clip, and
 counts over the reader's caps fail the export: the reader would skip or drop them. The track
 names are written before the audio events (the reader follows offsets). Skin events name an object
 and one of its clips; the exporter writes that object's index in the skin table (sec. 2.17, not the

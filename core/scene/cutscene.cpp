@@ -14,7 +14,8 @@ const std::initializer_list<std::pair<const char*, TrackType>> kTrackTypes = {
     {"rumbleLarge", TrackType::RumbleLarge},       {"objectUVOffset", TrackType::ObjectUVOffset},
     {"lightPosition", TrackType::LightPosition},   {"lightColor", TrackType::LightColor},
     {"lightIntensity", TrackType::LightIntensity}, {"lightRadius", TrackType::LightRadius},
-    {"lightEnabled", TrackType::LightEnabled},     {"followPath", TrackType::FollowPath},
+    {"lightEnabled", TrackType::LightEnabled},     {"particle", TrackType::ParticleEvent},
+    {"followPath", TrackType::FollowPath},
     {"screenFade", TrackType::ScreenFade},         {"screenFadeColor", TrackType::ScreenFadeColor},
     {"letterbox", TrackType::Letterbox},           {"shake", TrackType::Shake},
     {"trail", TrackType::Trail}};

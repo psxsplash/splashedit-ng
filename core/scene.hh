@@ -699,12 +699,20 @@ enum class TrackType : uint8_t {
     LightIntensity = 16, LightRadius = 17, LightEnabled = 18,
     // Screen effects, cutscenes only, no target.
     ScreenFade = 19, ScreenFadeColor = 20, Letterbox = 21, Shake = 22, Trail = 23,
+    // Particle emitter commands: targets an emitter by its object's name, as
+    // light tracks target a light; the export writes its particle table index.
+    // Each key fires once: value[0] the action (ParticleAction), value[1] the
+    // count for a burst.
+    ParticleEvent = 24,
     // Editor only, never in a pack: the exporter bakes it into a Camera or
     // Object Position track (core/path.hh bakeFollowTrack). Its keys hold
     // progress along `path` (0..1) in value[0]; no target = the camera.
     FollowPath = 200
 };
 inline bool isScreenTrack(TrackType t) { return int(t) >= 19 && int(t) <= 23; }
+inline bool isLightTrack(TrackType t) { return int(t) >= 14 && int(t) <= 18; }
+// What a particle track's key does to its emitter (psxsplash particleevent.hh).
+enum class ParticleAction : uint8_t { Stop = 0, Play = 1, Burst = 2, Clear = 3 };
 enum class Interp : uint8_t { Linear = 0, Step = 1, EaseIn = 2, EaseOut = 3, EaseInOut = 4 };
 
 // A key. `value` is in the track's own units: world units for positions,
@@ -712,7 +720,8 @@ enum class Interp : uint8_t { Linear = 0, Step = 1, EaseIn = 2, EaseOut = 3, Eas
 // for UI position and UV offset, 0..1 colour, raw projection H, 0..255 rumble;
 // light tracks: world units for position and radius, 0..1 colour, the light's
 // intensity, 0/1 enabled; screen tracks: fade amount 0..1, fade colour 0..1,
-// letterbox bar height and shake amplitude in pixels, trail 0/1.
+// letterbox bar height and shake amplitude in pixels, trail 0/1; particle
+// tracks: the action (0 stop, 1 play, 2 burst, 3 clear) and a burst's count.
 struct Keyframe {
     int frame = 0;  // 0..8191
     std::array<float, 3> value{0, 0, 0};
@@ -724,6 +733,7 @@ struct CutsceneTrack {
     TrackType type = TrackType::ObjectPosition;
     // Object tracks: object name. UI canvas tracks: canvas name. UI element
     // tracks: "canvas/element". Light tracks: the runtime light's object name.
+    // Particle tracks: the emitter's object name.
     // Camera and rumble tracks: empty. Follow path: the object, or empty for
     // the camera.
     std::string target;
