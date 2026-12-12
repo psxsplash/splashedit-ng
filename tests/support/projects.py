@@ -7,8 +7,9 @@ from . import COURTYARD
 from . import TESTS
 
 
-def ui_project_dir():
-    """tests/ui/ui.scene as a project of its own, its fonts and texture copied in."""
+def ui_project_dir(mutate=None):
+    """tests/ui/ui.scene as a project of its own, its fonts and texture copied in.
+    `mutate`, when given, edits the scene (its dict) before it is written."""
     d = os.path.join(tempfile.mkdtemp(), 'ui')
     os.makedirs(os.path.join(d, 'fonts'))
     os.makedirs(os.path.join(d, 'textures'))
@@ -20,6 +21,7 @@ def ui_project_dir():
         if 'texture' in e:
             shutil.copy(os.path.join(TESTS, 'ui', e['texture']), os.path.join(d, 'textures'))
             e['texture'] = 'textures/' + os.path.basename(e['texture'])
+    if mutate: mutate(s)
     json.dump(s, open(os.path.join(d, 'ui.scene'), 'w'), indent=1)
     return d
 

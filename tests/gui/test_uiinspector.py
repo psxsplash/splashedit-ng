@@ -9,28 +9,17 @@
 # Opens a copy of tests/ui/ui.scene with --ui, selects elements by their
 # list rows, drives the inspector's named fields and reads the saved scene and
 # the editor's scripted lines. Needs a display (xvfb-run -a).
-import json, os, re, shutil, subprocess, tempfile
-from support import TESTS as here
+import json, os, re, shutil, subprocess
 from support.editor import ENV
+from support.projects import ui_project_dir
 from support.scenejson import elements
 
 
 def project():
     """tests/ui/ui.scene as a project of its own, its fonts and texture
     copied in, and a second texture textures/other.png (the crate's)."""
-    d = os.path.join(tempfile.mkdtemp(), 'ui')
-    os.makedirs(os.path.join(d, 'fonts'))
-    os.makedirs(os.path.join(d, 'textures'))
-    s = json.load(open(os.path.join(here, 'ui', 'ui.scene'), encoding='utf-8'))
-    for f in s['fonts']:
-        shutil.copy(os.path.join(here, 'ui', f['source']), os.path.join(d, 'fonts'))
-        f['source'] = 'fonts/' + os.path.basename(f['source'])
-    for e in s['canvases'][0]['elements']:
-        if 'texture' in e:
-            shutil.copy(os.path.join(here, 'ui', e['texture']), os.path.join(d, 'textures'))
-            e['texture'] = 'textures/' + os.path.basename(e['texture'])
+    d = ui_project_dir()
     shutil.copy(os.path.join(d, 'textures', 'crate.png'), os.path.join(d, 'textures', 'other.png'))
-    json.dump(s, open(os.path.join(d, 'ui.scene'), 'w'), indent=1)
     return d
 
 

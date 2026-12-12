@@ -232,12 +232,8 @@ fs::path modelSource(const Document& doc, const fs::path& model) {
 Reimported applyReimport(Document& doc, StagedModel& s, std::optional<bool> wasMerged) {
     Reimported r;
     Discard discard{s};
-    if (!s.error.empty()) {
-        r.error = s.error;
-        return r;
-    }
-    if (doc.projectRoot() != s.project) {
-        r.error = "another project was opened";
+    if (std::string e = stagedError(doc, s); !e.empty()) {
+        r.error = e;
         return r;
     }
     if (std::string e = commitStaged(s); !e.empty()) {

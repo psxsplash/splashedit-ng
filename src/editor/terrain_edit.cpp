@@ -2,15 +2,11 @@
 
 #include <algorithm>
 
+#include "editor/flat_object.hh"
+
 namespace editor {
 
 namespace {
-
-const splash::FlatObject* flatOf(const std::vector<splash::FlatObject>& flats, const splash::Object* o) {
-    for (const splash::FlatObject& fo : flats)
-        if (fo.object == o) return &fo;
-    return nullptr;
-}
 
 // A terrain the history may change: not prefab content, not an instance's own (its grid is the prefab's).
 bool editable(const Document& doc, const ObjectPath& path) {

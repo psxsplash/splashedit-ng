@@ -3,10 +3,11 @@
 # nudges with the arrow keys, reorders, duplicates and deletes, hides the
 # canvas, then saves and reads the scene back. One Ctrl+Z must take back one
 # whole drag. Needs a display (xvfb-run -a).
-import json, math, os, re, shutil, subprocess, tempfile
+import json, math, os, re, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
 from support.png import read_png_planes as readpng
+from support.projects import ui_project_dir
 from support.scenejson import elements
 
 
@@ -14,24 +15,13 @@ def project(fill=0):
     """tests/ui/ui.scene as a project of its own: fonts and texture copied in,
     a scene object 'Marker' (to see the UI tab leave the Scene's selection
     alone) and `fill` extra boxes at the bottom of the canvas."""
-    d = os.path.join(tempfile.mkdtemp(), 'ui')
-    os.makedirs(os.path.join(d, 'fonts'))
-    os.makedirs(os.path.join(d, 'textures'))
-    s = json.load(open(os.path.join(here, 'ui', 'ui.scene'), encoding='utf-8'))
-    for f in s['fonts']:
-        shutil.copy(os.path.join(here, 'ui', f['source']), os.path.join(d, 'fonts'))
-        f['source'] = 'fonts/' + os.path.basename(f['source'])
-    for e in s['canvases'][0]['elements']:
-        if 'texture' in e:
-            shutil.copy(os.path.join(here, 'ui', e['texture']), os.path.join(d, 'textures'))
-            e['texture'] = 'textures/' + os.path.basename(e['texture'])
-    s['objects'] = [{'name': 'Marker', 'active': True, 'components': [], 'children': [],
-                     'transform': {'position': [0, 0, 0], 'rotation': [0, 0, 0, 1], 'scale': [1, 1, 1]}}]
-    for i in range(fill):
-        s['canvases'][0]['elements'].append({'type': 'box', 'name': 'fill %d' % i, 'visible': True, 'rect': [i % 300, 230, 4, 4],
-                                             'anchorMin': [0, 0], 'anchorMax': [0, 0], 'color': [0.5, 0.5, 0.5]})
-    json.dump(s, open(os.path.join(d, 'ui.scene'), 'w'), indent=1)
-    return d
+    def mutate(s):
+        s['objects'] = [{'name': 'Marker', 'active': True, 'components': [], 'children': [],
+                         'transform': {'position': [0, 0, 0], 'rotation': [0, 0, 0, 1], 'scale': [1, 1, 1]}}]
+        for i in range(fill):
+            s['canvases'][0]['elements'].append({'type': 'box', 'name': 'fill %d' % i, 'visible': True, 'rect': [i % 300, 230, 4, 4],
+                                                 'anchorMin': [0, 0], 'anchorMax': [0, 0], 'color': [0.5, 0.5, 0.5]})
+    return ui_project_dir(mutate)
 
 
 def names(cv):
