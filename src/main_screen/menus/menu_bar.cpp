@@ -366,6 +366,24 @@ std::function<void()> menuRows(const std::vector<MenuEntry>& entries, float w, f
     // Which submenu is open, kept with the popup; none when it opens.
     const ImGuiID subKey = ImGui::GetID("##subopen");
     int openSub = appearing ? -1 : store->GetInt(subKey, -1);
+    const int wasOpen = openSub;
+    // An open submenu has the focus, and ImGui keeps a popup's rows from
+    // hovering while another popup has it, so this menu's rows skip that
+    // check: another row still takes over from the submenu (#464). A move
+    // towards the submenu (inside the triangle from last frame's mouse to its
+    // near edge) keeps it open across the rows on the way.
+    const ImGuiID subRectKey[4] = {ImGui::GetID("##subx0"), ImGui::GetID("##suby0"), ImGui::GetID("##subx1"), ImGui::GetID("##suby1")};
+    const int rowFlags = openSub >= 0 ? ImGuiItemFlags_NoWindowHoverableCheck : 0;
+    bool towardSub = false;
+    if (openSub >= 0) {
+        const ImGuiIO& io = ImGui::GetIO();
+        const ImRect sr(store->GetFloat(subRectKey[0]), store->GetFloat(subRectKey[1]), store->GetFloat(subRectKey[2]),
+                        store->GetFloat(subRectKey[3]));
+        const ImVec2 from = io.MousePos - io.MouseDelta;
+        const float edge = sr.GetCenter().x >= from.x ? sr.Min.x : sr.Max.x;
+        towardSub = (io.MouseDelta.x != 0 || io.MouseDelta.y != 0) &&
+                    ImTriangleContainsPoint(from, ImVec2(edge, sr.Min.y), ImVec2(edge, sr.Max.y), io.MousePos);
+    }
     ImRect subRow;
     float y = box.Min.y + pad - scroll;
     std::function<void()> run;
@@ -382,12 +400,13 @@ std::function<void()> menuRows(const std::vector<MenuEntry>& entries, float w, f
             y += headH;
         } else {
             ImRect ir(ImVec2(box.Min.x + pad, y), ImVec2(box.Max.x - pad, y + rowH));
-            Hit hit = interact("item", ir);
+            Hit hit = interact("item", ir, rowFlags);
             const bool named = !menu.empty() && box.Contains(ir.GetCenter());  // scrolled out of view: not clickable
             if (named) nameRect(menu + "/" + e.label, ir);
             const bool isSub = e.kind == MenuEntry::Submenu;
-            if (isSub && e.enabled && (hit.hovered || hit.clicked)) openSub = index;
-            else if (!isSub && hit.hovered) openSub = -1;  // another row takes over from an open submenu
+            const bool takes = hit.hovered && !(towardSub && openSub != index);
+            if (isSub && e.enabled && (takes || hit.clicked)) openSub = index;
+            else if (!isSub && takes) openSub = -1;  // another row takes over from an open submenu
             if (isSub && openSub == index) subRow = ir;
             const float hover = isSub && openSub == index ? 1.0f : hit.hover;
             const bool on = e.enabled && hover > 0;
@@ -425,6 +444,11 @@ std::function<void()> menuRows(const std::vector<MenuEntry>& entries, float w, f
     drawScrollThumb(dl, track, scroll, content, ms.hot);
     if (openSub >= 0 && !box.Contains(subRow.GetCenter())) openSub = -1;  // its row scrolled out of view, or gone
     store->SetInt(subKey, openSub);
+    if (wasOpen >= 0 && openSub < 0) {
+        // Close the submenu's popup too, so the focus comes back to this one.
+        ImGuiContext& g = *ImGui::GetCurrentContext();
+        if (g.OpenPopupStack.Size > g.BeginPopupStack.Size) ImGui::ClosePopupToLevel(g.BeginPopupStack.Size, true);
+    }
     if (openSub >= 0) {
         // Beside the menu, its first row level with the submenu's row, and
         // no taller than the window (it scrolls as this one does).
@@ -435,6 +459,10 @@ std::function<void()> menuRows(const std::vector<MenuEntry>& entries, float w, f
         sh = std::min(sh, std::max(rowH, d.y - space::xs * 2));
         const ui::PopupPos at = ui::popupBeside({box.Min.x, subRow.Min.y - pad, box.Max.x, subRow.Max.y}, sw, sh, {0, 0, d.x, d.y}, 2,
                                                 space::xs);
+        store->SetFloat(subRectKey[0], at.x);
+        store->SetFloat(subRectKey[1], at.y);
+        store->SetFloat(subRectKey[2], at.x + sw);
+        store->SetFloat(subRectKey[3], at.y + sh);
         // One popup id per submenu: another one opening replaces it, from its top.
         ImGui::PushID(openSub);
         const char* subId = "##sub";
