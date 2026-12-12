@@ -191,10 +191,25 @@ struct DiscTrack {
     uint32_t sectors = 0;
 };
 
+// An archive entry as writeArchiveImage laid it out. `size` is the file's
+// bytes (what the engine gets back), `sectors` what it takes on the disc;
+// `lz4Sequences` counts the sequences (token, literals, match) of an LZ4
+// entry, each a turn of the engine's decompression loop.
+struct ArchiveEntryInfo {
+    std::string name;
+    uint32_t lba = 0;
+    uint32_t sectors = 0;
+    uint32_t size = 0;
+    bool lz4 = false;
+    bool stream = false;
+    uint32_t lz4Sequences = 0;
+};
+
 struct DiscInfo {
     uint32_t sectors = 0;      // every sector in the .bin: data, trailing gap, pregaps and audio
     uint32_t dataSectors = 0;  // the data track (track 1), trailing gap included
     std::vector<DiscTrack> tracks;  // disc tracks 2, 3, ...
+    std::vector<ArchiveEntryInfo> entries;  // an archive disc's entries in disc order; none for an ISO disc
 };
 
 // CD-DA: 2352 bytes of 16-bit stereo per sector, 75 sectors a second.
@@ -237,6 +252,10 @@ DiscInfo writeLicenceImage(const std::vector<LicenceSector>& licence, const std:
 // 5381), as psyqo's djb::hash<uint64_t>.
 uint64_t archiveHash(const std::string& name);
 
+// The sequences in an LZ4 block (token, literals, match; the last has no
+// match): the turns psyqo-paths' lz4_decompress_block takes over it.
+uint32_t lz4Sequences(const uint8_t* block, size_t size);
+
 // The archive index sits here; psxsplash's archive loader reads it by LBA.
 constexpr uint32_t kArchiveLba = 23;
 // Zero sectors after the data, as PCSX-Redux's authoring writes: a drive
@@ -272,6 +291,51 @@ DiscInfo writeArchiveImage(const std::vector<ArchiveFile>& files, const std::vec
                            const std::string& volume, const std::filesystem::path& bin,
                            const std::vector<LicenceSector>& licence = {},
                            const std::vector<std::vector<int16_t>>& tracks = {}, uint32_t tail = kArchiveTail);
+
+// How long psxsplash's archive loader takes over a scene's files
+// (SceneManager::loadScene: .loading, .vram, .spu, .splashpack). Each entry is
+// read in reads of at most `chunkSectors` (FileLoaderArchive's progress
+// chunks); a read costs a fixed `readMs` (command, seek, first sector) plus
+// `sectorMs` a sector, at the disc's speed ([0] single, [1] double); an LZ4
+// entry is then decompressed in place, `lz4UsPerByte` per byte it yields and
+// `lz4UsPerSequence` per sequence. The .vram and .spu go on to VRAM and SPU
+// RAM at `vramUsPerByte` and `spuUsPerByte`. A load that follows CD music
+// finds the drive stopped (settleDrive stops the track) and its first read
+// waits `spinUpMs` more. What InitializeScene does with the scene (Lua,
+// objects, the first stream regions) is not counted.
+struct ArchiveLoadModel {
+    double readMs[2] = {0, 0};
+    double sectorMs[2] = {1000.0 / 75, 1000.0 / 150};
+    uint32_t chunkSectors = 32;
+    double lz4UsPerByte = 0;
+    double lz4UsPerSequence = 0;
+    double vramUsPerByte = 0;
+    double spuUsPerByte = 0;
+    double spinUpMs[2] = {0, 0};
+};
+// The model's terms as measured with psxsplash in PCSX-Redux (loadtime.cpp).
+const ArchiveLoadModel& measuredArchiveLoadModel();
+struct ArchiveLoadCost {
+    uint32_t reads = 0, sectors = 0;
+    double readMs = 0, decompressMs = 0;
+};
+// One entry's reads and decompression; nothing for a stream entry.
+ArchiveLoadCost archiveEntryLoad(const ArchiveEntryInfo& entry, bool singleSpeed,
+                                 const ArchiveLoadModel& model = measuredArchiveLoadModel());
+struct SceneLoadEstimate {
+    int scene = 0;
+    uint32_t files = 0, reads = 0, sectors = 0;
+    uint64_t lz4Bytes = 0;  // decompressed
+    double readMs = 0, decompressMs = 0, uploadMs = 0, totalMs = 0;
+    double spinUpMs = 0;  // more, when the scene before played CD music; not in totalMs
+};
+// One estimate per scene with files in `entries` (by the names scene_<i>.*),
+// in scene order. Other entries (movies, .geo) are left out.
+std::vector<SceneLoadEstimate> estimateArchiveLoads(const std::vector<ArchiveEntryInfo>& entries, bool singleSpeed,
+                                                    const ArchiveLoadModel& model = measuredArchiveLoadModel());
+// "scene 1 load ~1.92 s at double speed (25 reads, 640 sectors, 1530 KB LZ4)",
+// with "; +2.24 s after CD music" before the ")" when `cdMusic` (the disc has tracks).
+std::string sceneLoadLine(const SceneLoadEstimate& estimate, bool singleSpeed, bool cdMusic = false);
 
 // The image psxsplash's archive loader opens over PCdrv when there is no disc.
 inline constexpr const char* kPcdrvImage = "psxsplash.bin";
@@ -338,6 +402,7 @@ std::string replaceError(const std::filesystem::path& target, const std::error_c
 struct DiscResult {
     ExportResult exported;
     DiscInfo disc;
+    std::vector<SceneLoadEstimate> loads;  // an archive disc's, at its read speed; none for an ISO disc
 };
 DiscResult exportDisc(const std::vector<const Scene*>& scenes, const std::filesystem::path& projectRoot,
                       const std::filesystem::path& engine, const std::filesystem::path& bin, const std::string& title,

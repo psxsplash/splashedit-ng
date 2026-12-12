@@ -110,6 +110,8 @@ int cmdDisc(int argc, char** argv) {
         if (!r.exported.ok()) return 1;
         std::printf("%s sectors=%u\n", outPath.c_str(), r.disc.sectors);
         printRaised(r.exported.stats);
+        for (const splash::SceneLoadEstimate& l : r.loads)
+            std::printf("%s\n", splash::sceneLoadLine(l, disc.singleSpeed, !r.disc.tracks.empty()).c_str());
         for (size_t t = 0; t < r.disc.tracks.size(); t++)
             std::printf("track %zu lba=%u sectors=%u length=%s\n", t + 2, r.disc.tracks[t].start,
                         r.disc.tracks[t].sectors, splash::cueTime(r.disc.tracks[t].sectors).c_str());

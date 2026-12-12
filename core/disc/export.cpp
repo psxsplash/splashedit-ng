@@ -333,6 +333,7 @@ DiscResult buildDisc(const std::vector<const Scene*>& scenes, const fs::path& pr
             // The length check needs the layout; write, then drop an over-long image.
             r.disc = archive ? writeArchiveImage(entries, exe, discVolume(disc.volume, title), bin, licence, music)
                              : writeDiscImage(files, discVolume(disc.volume, title), bin, licence, music);
+            if (archive) r.loads = estimateArchiveLoads(r.disc.entries, disc.singleSpeed);
             const double minutes = double(r.disc.sectors) / (60.0 * kSectorsPerSecond);
             char len[32];
             std::snprintf(len, sizeof len, "%.1f", minutes);
@@ -344,6 +345,7 @@ DiscResult buildDisc(const std::vector<const Scene*>& scenes, const fs::path& pr
                 fs::remove(bin, ec);
                 fs::remove(cue, ec);
                 r.disc = {};
+                r.loads.clear();
             } else if (r.disc.sectors > kDiscWarnSectors) {
                 r.exported.warnings.push_back("The disc is " + std::string(len) +
                                               " minutes long; past 74 minutes it may not fit every CD-R");
