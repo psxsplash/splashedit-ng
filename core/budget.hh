@@ -31,7 +31,7 @@ constexpr size_t kSpuRamCapacity = 512 * 1024;
 // debug builds start up to about 6 KB higher. psxsplash#169 took 70976 bytes
 // of UI, collision and memory card buffers out of the BSS (0x800c4850 before)
 // and allocates them per scene: uiPoolBytes, collisionBytes, memCardBytes.
-constexpr uint32_t kEngineHeapStart = 0x800b2310;
+constexpr uint32_t kEngineHeapStart = 0x800b2b10;
 // psyqo's allocator hands out nothing past this.
 constexpr uint32_t kEngineHeapTop = 0x801ffff8;
 constexpr size_t kEngineHeapBytes = kEngineHeapTop - kEngineHeapStart;
