@@ -704,6 +704,15 @@ enum class TrackType : uint8_t {
     // Each key fires once: value[0] the action (ParticleAction), value[1] the
     // count for a burst.
     ParticleEvent = 24,
+    // Room visibility commands, no target: each key fires once, as
+    // Room.SetVisible(room, visible, force): value[0] the room index (0-based,
+    // exported Room objects in flatten order), value[1] visible and value[2]
+    // force (above 0.5 = on). One track can drive several rooms.
+    RoomVisible = 25,
+    // Scene script events, no target: each key fires once and calls the scene
+    // script's onTimelineEvent(id, arg): value[0] the event id (one of the
+    // scene's timelineEvents), value[1] the arg.
+    LuaEvent = 26,
     // Editor only, never in a pack: the exporter bakes it into a Camera or
     // Object Position track (core/path.hh bakeFollowTrack). Its keys hold
     // progress along `path` (0..1) in value[0]; no target = the camera.
@@ -711,6 +720,9 @@ enum class TrackType : uint8_t {
 };
 inline bool isScreenTrack(TrackType t) { return int(t) >= 19 && int(t) <= 23; }
 inline bool isLightTrack(TrackType t) { return int(t) >= 14 && int(t) <= 18; }
+// Tracks whose keys are one-shot commands, fired once when playback reaches
+// their frame (psxsplash commandkeys.hh): particle, room and Lua event tracks.
+inline bool isCommandTrack(TrackType t) { return int(t) >= 24 && int(t) <= 26; }
 // What a particle track's key does to its emitter (psxsplash particleevent.hh).
 enum class ParticleAction : uint8_t { Stop = 0, Play = 1, Burst = 2, Clear = 3 };
 enum class Interp : uint8_t { Linear = 0, Step = 1, EaseIn = 2, EaseOut = 3, EaseInOut = 4 };
@@ -721,7 +733,9 @@ enum class Interp : uint8_t { Linear = 0, Step = 1, EaseIn = 2, EaseOut = 3, Eas
 // light tracks: world units for position and radius, 0..1 colour, the light's
 // intensity, 0/1 enabled; screen tracks: fade amount 0..1, fade colour 0..1,
 // letterbox bar height and shake amplitude in pixels, trail 0/1; particle
-// tracks: the action (0 stop, 1 play, 2 burst, 3 clear) and a burst's count.
+// tracks: the action (0 stop, 1 play, 2 burst, 3 clear) and a burst's count;
+// room tracks: the room index, visible 0/1, force 0/1; Lua event tracks: the
+// event id and the arg.
 struct Keyframe {
     int frame = 0;  // 0..8191
     std::array<float, 3> value{0, 0, 0};
@@ -734,7 +748,7 @@ struct CutsceneTrack {
     // Object tracks: object name. UI canvas tracks: canvas name. UI element
     // tracks: "canvas/element". Light tracks: the runtime light's object name.
     // Particle tracks: the emitter's object name.
-    // Camera and rumble tracks: empty. Follow path: the object, or empty for
+    // Camera, rumble, room and Lua event tracks: empty. Follow path: the object, or empty for
     // the camera.
     std::string target;
     std::string path;  // follow path tracks only: the path object's name
@@ -778,6 +792,16 @@ struct Animation {
     ExtraKeys extra;
 };
 
+// A named Lua event of the scene: what a Lua event key fires. The key holds
+// the id; the export gives scripts the names as TimelineEvents.<name> = id
+// (core/timelineevents.hh). Ids are explicit so renaming or removing an event
+// leaves the other keys alone.
+struct TimelineEvent {
+    std::string name;  // a Lua identifier
+    int id = 1;        // -32768..32767
+    ExtraKeys extra;
+};
+
 struct Scene {
     SceneSettings settings;
     std::vector<Object> objects;
@@ -787,6 +811,7 @@ struct Scene {
     std::vector<UICanvas> canvases;
     std::vector<Cutscene> cutscenes;
     std::vector<Animation> animations;
+    std::vector<TimelineEvent> timelineEvents;
     ExtraKeys extra;
 };
 

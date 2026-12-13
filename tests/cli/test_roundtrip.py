@@ -84,6 +84,16 @@ def test_roundtrip(cli, tmp_path, check):
     rc, out = resave(dict(cs, cutscenes=[dict(cs['cutscenes'][0], tracks=[pt])],
                           animations=[{'name': 'puff', 'durationFrames': 20, 'tracks': [pt]}]), '.scene')
     check('particle tracks survive', rc == 0 and out['cutscenes'][0]['tracks'] == [pt] and out['animations'][0]['tracks'] == [pt], out)
+    # Room (25) and Lua event (26) tracks and the scene's named events: kept as written.
+    rt = {'type': 'roomVisible', 'target': '',
+          'keyframes': [{'frame': 3, 'value': [1, 0, 1], 'interp': 'step'}, {'frame': 8, 'value': [0, 1, 0], 'interp': 'step'}]}
+    lt = {'type': 'luaEvent', 'target': '', 'keyframes': [{'frame': 6, 'value': [7, -2, 0], 'interp': 'step'}]}
+    ev = [{'name': 'Door', 'id': 7}, {'name': 'Bell', 'id': 2}]
+    rc, out = resave(dict(cs, cutscenes=[dict(cs['cutscenes'][0], tracks=[rt, lt])],
+                          animations=[{'name': 'ping', 'durationFrames': 20, 'tracks': [lt, rt]}], timelineEvents=ev), '.scene')
+    check('room and Lua event tracks survive', rc == 0 and out['cutscenes'][0]['tracks'] == [rt, lt] and
+          out['animations'][0]['tracks'] == [lt, rt], out)
+    check('timeline events survive in order', rc == 0 and out.get('timelineEvents') == ev, out)
     an = json.load(open(os.path.join(here, 'anim', 'anim.scene')))
     an['animations'][0]['skinEvents'][0]['blend'] = 4
     an['animations'][0]['speed'] = 2

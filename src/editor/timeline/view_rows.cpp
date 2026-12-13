@@ -8,6 +8,7 @@
 #include <set>
 
 #include "editor/document.hh"
+#include "timelineevents.hh"
 #include "editor/timeline/view_internal.hh"
 #include "ui/icons.h"
 #include "ui/theme.h"
@@ -93,6 +94,51 @@ void TimelinePanel::addEventPopups(editor::Document& doc) {
                     ImGui::EndMenu();
                 }
             }
+        } else {
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+    // The selected room or Lua event keys' room or event, from the key row.
+    ImGui::SetNextWindowPos(m_kPickAt, ImGuiCond_Always, ImVec2(0, 1));
+    if (ImGui::BeginPopup("##kpick")) {
+        const std::vector<editor::KeyRef> keys = m_sel.keys;
+        const int ti = editor::keysTrack(keys);
+        const auto* tracks = editor::seqTracks(doc, m_ref);
+        const TrackType type = tracks && ti >= 0 && ti < int(tracks->size()) ? (*tracks)[size_t(ti)].type : TrackType::ObjectPosition;
+        auto pick = [&](int v) { editor::setKeysComponent(doc, m_ref, keys, 0, std::vector<float>(keys.size(), float(v))); };
+        if (type == TrackType::RoomVisible) {
+            const std::vector<std::string> rooms = editor::roomNames(doc);
+            if (rooms.empty()) ImGui::MenuItem("The scene has no Room objects", nullptr, false, false);
+            for (size_t i = 0; i < rooms.size(); ++i) {
+                const std::string row = std::to_string(i) + "  " + rooms[i];
+                if (ImGui::MenuItem(row.c_str())) pick(int(i));
+                nameRect("timeline.kpick/" + rooms[i], ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+            }
+        } else if (type == TrackType::LuaEvent) {
+            for (const splash::TimelineEvent& e : doc.scene().timelineEvents) {
+                const std::string row = e.name + "  (" + std::to_string(e.id) + ")";
+                if (ImGui::MenuItem(row.c_str())) pick(e.id);
+                nameRect("timeline.kpick/" + e.name, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+            }
+            if (!doc.scene().timelineEvents.empty()) ImGui::Separator();
+            // A new name: added to the scene's events with the next id, and picked.
+            ImGui::SetNextItemWidth(160);
+            const bool enter = ImGui::InputTextWithHint("##newevent", "New event name", m_newEvent, sizeof m_newEvent,
+                                                        ImGuiInputTextFlags_EnterReturnsTrue);
+            nameRect("timeline.kpick.new", ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+            const bool ok = splash::isLuaName(m_newEvent) && !std::any_of(doc.scene().timelineEvents.begin(), doc.scene().timelineEvents.end(),
+                                                                          [&](const splash::TimelineEvent& e) { return e.name == m_newEvent; });
+            ImGui::SameLine();
+            const bool add = ImGui::MenuItem("Add", nullptr, false, ok);
+            nameRect("timeline.kpick.add", ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+            if ((enter && ok) || add) {
+                if (std::optional<int> id = editor::addTimelineEvent(doc, m_newEvent)) pick(*id);
+                m_newEvent[0] = 0;
+                ImGui::CloseCurrentPopup();
+            }
+            if (m_newEvent[0] && !ok)
+                ImGui::TextDisabled("A Lua name (letters, digits, _), not taken");
         } else {
             ImGui::CloseCurrentPopup();
         }
@@ -214,6 +260,81 @@ void TimelinePanel::keyRow(ImDrawList* dl, ImRect r, editor::Document& doc) {
         text(dl, ImVec2(x + 44, cy - 9), f.regular, type::label, color::textDim, mixed ? "mixed" : on ? "on" : "off");
         x += 80;
         text(dl, ImVec2(x, cy - 9), f.regular, type::label, color::textFaint, "On/off tracks hold each key until the next.");
+    } else if (t.type == TrackType::RoomVisible || t.type == TrackType::LuaEvent) {
+        // Room keys: the room, visible, force (Room.SetVisible). Lua event
+        // keys: the event and its arg (onTimelineEvent). Each fires once.
+        const bool room = t.type == TrackType::RoomVisible;
+        const char* cap = room ? "ROOM" : "EVENT";
+        text(dl, ImVec2(x, cy - 8), f.medium, type::caption, color::textFaint, cap);
+        x += measure(f.medium, type::caption, cap).x + space::sm;
+        const int idx = int(std::lround(shown->value[0]));
+        std::string label;
+        if (shown->valueMixed[0]) {
+            label = "mixed";
+        } else if (room) {
+            const std::vector<std::string> rooms = editor::roomNames(doc);
+            label = std::to_string(idx) + "  " + (idx >= 0 && idx < int(rooms.size()) ? rooms[size_t(idx)] : std::string("(no such room)"));
+        } else {
+            const splash::TimelineEvent* e = splash::findTimelineEvent(doc.scene().timelineEvents, idx);
+            label = e ? e->name + "  (" + std::to_string(idx) + ")" : std::string("(pick an event)");
+        }
+        {
+            const ImRect dd(ImVec2(x, cy - 12), ImVec2(x + 170, cy + 12));
+            Hit h = interact("kpick", dd);
+            nameRect("timeline.kpick", dd);
+            dl->AddRectFilled(dd.Min, dd.Max, h.hover > 0 ? color::hover : color::field, radius::field);
+            dl->AddRect(dd.Min, dd.Max, color::borderStrong, radius::field);
+            ImGui::PushClipRect(dd.Min, ImVec2(dd.Max.x - 22, dd.Max.y), true);
+            text(dl, ImVec2(dd.Min.x + space::sm, cy - 9), f.medium, type::label, color::text, label.c_str());
+            ImGui::PopClipRect();
+            textCentered(dl, ImRect(ImVec2(dd.Max.x - 22, dd.Min.y), dd.Max), f.medium, type::caption + 1, color::textDim,
+                         icon::chevronDown);
+            if (h.hover > 0)
+                tooltip(room ? "The room, numbered as Room.SetVisible numbers them (the Room objects in scene order)."
+                             : "The scene's named event; scripts see it as TimelineEvents.<name>.");
+            if (h.clicked) {
+                ImGui::OpenPopup("##kpick");
+                m_kPickAt = ImVec2(dd.Min.x, dd.Min.y - 4);
+                m_newEvent[0] = 0;
+            }
+            x += 170 + space::md;
+        }
+        if (room) {
+            for (int c = 1; c <= 2; ++c) {
+                const char* name = c == 1 ? "VISIBLE" : "FORCE";
+                text(dl, ImVec2(x, cy - 8), f.medium, type::caption, color::textFaint, name);
+                x += measure(f.medium, type::caption, name).x + space::sm;
+                const bool on = shown->value[size_t(c)] > 0.5f;
+                const bool mixed = shown->valueMixed[size_t(c)];
+                const ImRect tr(ImVec2(x, cy - 10), ImVec2(x + 36, cy + 10));
+                nameRect(c == 1 ? "timeline.kvisible" : "timeline.kforce", tr);
+                if (toggle(c == 1 ? "kvisible" : "kforce", tr, on, mixed))
+                    editor::setKeysComponent(doc, m_ref, keys, c, std::vector<float>(keys.size(), on ? 0.0f : 1.0f));
+                if (ImGui::IsMouseHoveringRect(tr.Min, tr.Max))
+                    tooltip(c == 1 ? "Shown or hidden from this frame on."
+                                   : "Force (with Visible): draw the room every frame, portals or not. A hidden room is hidden either way.");
+                x += 36 + space::md;
+            }
+            text(dl, ImVec2(x, cy - 9), f.regular, type::label, color::textFaint, "Fires once, as Room.SetVisible.");
+        } else {
+            text(dl, ImVec2(x, cy - 8), f.medium, type::caption, color::textFaint, "ARG");
+            x += measure(f.medium, type::caption, "ARG").x + space::sm;
+            const bool mixed = shown->valueMixed[1];
+            float v = std::round(shown->value[1]);
+            char b[16];
+            std::snprintf(b, sizeof b, "%d", int(v));
+            const ImRect vr(ImVec2(x, cy - 12), ImVec2(x + 64, cy + 12));
+            FieldEdit fe = numberField("karg", vr, mixed ? "mixed" : b, nullptr, 0, nullptr, &v, true, mixed);
+            nameRect("timeline.karg", vr);
+            if (ImGui::IsItemHovered()) tooltip("The second argument onTimelineEvent gets, -32768..32767.");
+            if (fe.changed)
+                editor::setKeysComponent(doc, m_ref, keys, 1,
+                                         std::vector<float>(keys.size(), std::clamp(std::round(v), -32768.0f, 32767.0f)),
+                                         "timeline.karg");
+            if (fe.done) doc.endMerge();
+            x += 64 + space::md;
+            text(dl, ImVec2(x, cy - 9), f.regular, type::label, color::textFaint, "Fires once: onTimelineEvent(id, arg).");
+        }
     } else if (editor::isEventTrack(t.type)) {
         // Particle keys: the action, and the count a burst spawns. No curve:
         // each key fires once when playback reaches its frame.
