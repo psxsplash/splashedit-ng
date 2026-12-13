@@ -28,6 +28,7 @@ std::optional<ExportResult> loadScriptsAndAudio(BakedExport& bk) {
         if (!p.empty() && std::find(luaFiles.begin(), luaFiles.end(), p) == luaFiles.end()) luaFiles.push_back(p);
     };
     if (gen && !gen->strings.empty()) addLua(gen->strings);
+    if (gen && !gen->events.empty()) addLua(gen->events);
     // Trigger boxes and interactables: active objects only (FindObjectsByType
     // skips inactive ones), in canonical order. The trigger order is the
     // index the scripts get, which the inspector shows: exportedTriggers.

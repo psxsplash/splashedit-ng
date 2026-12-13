@@ -199,6 +199,9 @@ FixedValue encodeValue(TrackType t, const KeyValue& v, float gte) {
             o[0] = sat16(roundInt(v[0]));
             o[1] = roundInt(v[0]) == int(splash::ParticleAction::Burst) ? byteOf(v[1], 0, 32767) : 0;
             break;
+        // The room, visible, force; the event id and arg.
+        case TrackType::RoomVisible: o = {sat16(roundInt(v[0])), int16_t(v[1] > 0.5f ? 1 : 0), int16_t(v[2] > 0.5f ? 1 : 0)}; break;
+        case TrackType::LuaEvent: o = {sat16(roundInt(v[0])), sat16(roundInt(v[1])), 0}; break;
     }
     return o;
 }

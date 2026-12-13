@@ -105,6 +105,8 @@ json writeCutscene(const Cutscene& c);
 json writeAnimation(const Animation& a);
 Cutscene readCutscene(const json& j);
 Animation readAnimation(const json& j);
+json writeTimelineEvent(const TimelineEvent& e);
+TimelineEvent readTimelineEvent(const json& j);
 void checkVersion(const json& j, const fs::path& file);
 
 }  // namespace sceneimpl
