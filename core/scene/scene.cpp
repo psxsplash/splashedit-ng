@@ -154,6 +154,8 @@ Scene loadScene(const fs::path& file) {
             s.settings.fog.density = fg.value("density", 5);
             s.settings.fog.extra = extrasOf(fg, writeFog(s.settings.fog));
         }
+        if (st.contains("ambient"))
+            for (int i = 0; i < 3; i++) s.settings.ambient[i] = f(st["ambient"].at(i));
         s.settings.networkId = st.value("networkId", "");
         if (st.contains("script") && !st["script"].is_null()) s.settings.script = st["script"].get<std::string>();
         s.settings.orderingTableSize = st.value("orderingTableSize", 0);
@@ -173,6 +175,8 @@ Scene loadScene(const fs::path& file) {
         std::erase_if(s.settings.extra, [](const auto& e) { return e.first == "memCard"; });
         // Nor is an explicit "edgeFade": true (the default).
         std::erase_if(s.settings.extra, [](const auto& e) { return e.first == "edgeFade"; });
+        // Nor an explicit black "ambient" (the default).
+        std::erase_if(s.settings.extra, [](const auto& e) { return e.first == "ambient"; });
         // Nor are the defaults spelled out: "reverb": "off", "cdReverb": false.
         std::erase_if(s.settings.extra, [](const auto& e) { return e.first == "reverb" || e.first == "cdReverb"; });
     }

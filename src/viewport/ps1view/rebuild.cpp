@@ -149,7 +149,7 @@ void Ps1View::rebuild() {
         if (auto pit = m_preview.objects.find(fo.object->name); pit != m_preview.objects.end() && pit->second.uvOffset &&
                                                               uvPosed.insert(fo.object->name).second)
             uvOff = pit->second.uvOffset;
-        std::vector<splash::Vec3> colors = splash::exportVertexColors(flats, fo, *mesh);
+        std::vector<splash::Vec3> colors = splash::exportVertexColors(flats, fo, *mesh, scene.settings.ambient);
         // A prefab edited on its own seldom carries a light, and baked
         // lighting without one is black: drawn at the neutral colour instead.
         if (prefabUnlit) colors.clear();

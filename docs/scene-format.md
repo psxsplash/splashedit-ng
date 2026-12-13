@@ -102,6 +102,13 @@ false); a `room` component's `reverb` (while the camera is in the room; none = t
 `trigger` component's `reverb` (while the player is in the box; none = not a reverb zone, the
 smallest such zone wins); an `audio` component's `reverbSend` (the clip feeds the reverb, true).
 
+### Ambient: `settings.ambient`
+
+`[r, g, b]`, 0..1, written only when not black (the default). The colour every Baked vertex starts
+from before the scene's lights are added at export; the sum is clamped to 0.8 a channel as before.
+Painted, Flat and Mesh vertex colours ignore it. psxsplash adds runtime lights to the baked colour,
+so meshes lit at runtime get it too.
+
 ### Memory card saves: `settings.memCard`
 
 Optional, after the other settings. What psxsplash's `MemCard.Save` names a save by and what the

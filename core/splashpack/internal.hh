@@ -173,16 +173,16 @@ std::string truncateUtf16(const std::string& s, size_t units);
 
 std::string readFile(const fs::path& p);
 
-Color bake(Vec3 vertex, Vec3 normal, const std::vector<SceneLight>& lights);
+Color bake(Vec3 vertex, Vec3 normal, const std::vector<SceneLight>& lights, Color ambient);
 
 SceneLight sceneLight(const FlatObject& fo);
 
 std::vector<Color> meshColors(const FlatObject& fo, const MeshComponent& mc, const Mesh& m,
-                              const std::vector<SceneLight>& lights);
+                              const std::vector<SceneLight>& lights, Color ambient);
 
 PsxVert toPsxVertex(Vec3 vertex, float gte, Vec3 normal, Vec2 uv, int width, int height, Color c);
 
-void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, ExportResult& res);
+void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, Color ambient, ExportResult& res);
 
 bool lightReaches(const RuntimeLight& rl, const Mat34& m, const Bounds& local);
 

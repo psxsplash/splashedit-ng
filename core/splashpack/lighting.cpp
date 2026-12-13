@@ -5,8 +5,10 @@ namespace splash {
 namespace splashpack_detail {
 
 // PSXLightingBaker.ComputeLighting
-Color bake(Vec3 vertex, Vec3 normal, const std::vector<SceneLight>& lights) {
-    Color fin;
+// The sum starts at the scene's ambient colour, then is clamped like the
+// lights alone were.
+Color bake(Vec3 vertex, Vec3 normal, const std::vector<SceneLight>& lights, Color ambient) {
+    Color fin = ambient;
     for (const SceneLight& l : lights) {
         Color c;
         auto lit = [&](float k) {
@@ -97,7 +99,7 @@ SceneLight sceneLight(const FlatObject& fo) {
 // World-space positions and lighting normals, then one colour per vertex as
 // the mesh component's colour mode picks it.
 std::vector<Color> meshColors(const FlatObject& fo, const MeshComponent& mc, const Mesh& m,
-                              const std::vector<SceneLight>& lights) {
+                              const std::vector<SceneLight>& lights, Color ambient) {
     std::vector<Color> out(m.positions.size());
     bool hasColors = mc.vertexColors == VertexColorMode::Mesh && m.colors.size() == m.positions.size();
     // A painted layer that does not fit the mesh (the model was reimported
@@ -124,7 +126,7 @@ std::vector<Color> meshColors(const FlatObject& fo, const MeshComponent& mc, con
                 break;
             default:
                 out[i] = bake(fo.localToWorld.point(m.positions[i]),
-                              normalized(rotate(fo.worldRotation, lightNormals[i])), lights);
+                              normalized(rotate(fo.worldRotation, lightNormals[i])), lights, ambient);
                 break;
         }
     }
@@ -134,13 +136,13 @@ std::vector<Color> meshColors(const FlatObject& fo, const MeshComponent& mc, con
 }  // namespace splashpack_detail
 
 std::vector<Vec3> exportVertexColors(const std::vector<FlatObject>& flat, const FlatObject& object,
-                                     const Mesh& mesh) {
+                                     const Mesh& mesh, const std::array<float, 3>& ambient) {
     std::vector<Vec3> out;
     if (!object.object->mesh || mesh.normals.size() != mesh.positions.size()) return out;
     std::vector<SceneLight> lights;
     for (const FlatObject& fo : flat)
         if (fo.activeInHierarchy && fo.object->light && fo.object->light->enabled) lights.push_back(sceneLight(fo));
-    for (const Color& c : meshColors(object, *object.object->mesh, mesh, lights)) out.push_back({c.r, c.g, c.b});
+    for (const Color& c : meshColors(object, *object.object->mesh, mesh, lights, {ambient[0], ambient[1], ambient[2]})) out.push_back({c.r, c.g, c.b});
     return out;
 }
 

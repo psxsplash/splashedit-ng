@@ -477,6 +477,10 @@ struct SceneSettings {
     VideoMode videoMode = VideoMode::W320x240;
     SceneType sceneType = SceneType::Exterior;
     FogSettings fog;
+    // Light every Baked vertex starts from before the scene's lights are
+    // added (the sum is still clamped to 0.8 a channel). Black, the default,
+    // is not saved.
+    std::array<float, 3> ambient{0.f, 0.f, 0.f};
     // psxsplash fades everything to the background colour over the last
     // eighth of the distance it draws to (the ordering table, or the fog wall
     // when nearer), so nothing pops in at the edge. Saved only when off: a
