@@ -159,10 +159,11 @@ constexpr uint32_t kNearPlaneAllowance = 16 * 31 * (kFragGouraudTri + kFragTextu
 
 // Paths (core/path.hh): Lua files the export makes, by their virtual paths.
 // Strings (core/strings.hh): the strings library, loaded first so every script
-// sees _G.Strings when it runs.
+// sees _G.Strings when it runs. Timeline events (core/timelineevents.hh): the
+// scene's event names, loaded next so every script sees _G.TimelineEvents.
 struct GeneratedLua {
     std::map<std::string, std::string> files;
-    std::string library, host, hostUser, strings;
+    std::string library, host, hostUser, strings, events;
 };
 
 uint8_t shineStrengthByte(float s);
@@ -214,6 +215,7 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
                     const std::vector<std::string>& objectNames, const std::set<std::string>& offObjectNames,
                     const std::vector<std::string>& clipNames, const std::vector<SkinTarget>& skinTargets, const std::vector<UICanvas>& canvases,
                     const std::vector<std::string>& lightNames, const std::vector<std::string>& particleNames,
+                    int roomCount, const std::vector<TimelineEvent>& events,
                     const VramSettings& vs, float gte, ExportResult& res);
 
 uint32_t orderingTableNeed(const Scene& scene, const std::vector<ExpObject>& objs, float gte, const std::vector<Vec3>& eyes,

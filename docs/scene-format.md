@@ -255,10 +255,16 @@ object transform), `objectActive`, `uiCanvasVisible`, `uiElementVisible`, `rumbl
 `lightIntensity` (as the light's `intensity`, at most 8), `lightEnabled` (x above 0.5 = on),
 `particle` (a one-shot command per key, fired once when playback reaches its frame: x is the action,
 0 stop, 1 play, 2 burst, 3 clear; y the particle count for a burst; `interp` is ignored and the
-export writes step). Object tracks target an object with a mesh by name, `uiCanvasVisible` a canvas
-name, other UI tracks `canvas/element`, light tracks an object whose light has `runtime` on,
-`particle` tracks an active object with a particle emitter; camera and rumble tracks have no target.
-Particle tracks play in cutscenes and animations. `interp` is `linear`, `step`,
+export writes step), `roomVisible` (one-shot, as `Room.SetVisible(room, visible, force)`: x the
+room index, the Room objects in scene order from 0, y visible and z force, above 0.5 = on),
+`luaEvent` (one-shot, calls the scene script's `onTimelineEvent(id, arg)`: x the id of one of the
+scene's `timelineEvents`, y the arg, both -32768..32767). For the one-shot types `interp` is ignored
+and the export writes step. Object tracks target an object with a mesh by name, `uiCanvasVisible` a
+canvas name, other UI tracks `canvas/element`, light tracks an object whose light has `runtime` on,
+`particle` tracks an active object with a particle emitter; camera, rumble, `roomVisible` and
+`luaEvent` tracks have no target (one room track can drive several rooms, key by key). Particle, room
+and Lua event tracks play in cutscenes and animations. A room key past the scene's rooms, a Lua event
+id the scene does not name and an id or arg outside int16 fail the export. `interp` is `linear`, `step`,
 `easeIn`, `easeOut` or `easeInOut`. Frames run at 30 per second; keys are at frames 0..8191 and
 may be in any order. Audio events name an audio component's `clipName`; `volume` is 0..128 [100],
 `pan` 0..127 [64]. Skin events start a clip on an object with a skin component, as
@@ -281,6 +287,23 @@ An animation is a cutscene without `audioEvents` and without camera tracks (`cam
     "skinEvents": [ { "frame": 0, "object": "Arm", "clip": "raise" } ] }
 ]
 ```
+
+### Timeline events: `timelineEvents`
+
+An optional top-level array after `animations`: the names `luaEvent` keys fire, each with an
+explicit id (renaming or removing one leaves the other keys alone). A key stores the id.
+
+```json
+"timelineEvents": [ { "name": "Door", "id": 3 }, { "name": "Alarm", "id": 1 } ]
+```
+
+`name` is a Lua identifier (letters, digits and `_`, not starting with a digit, not a keyword) and
+unique; `id` is unique and -32768..32767; anything else fails the export. The Timeline's event
+dropdown adds a new name with the largest id plus one. The export gives scripts the names as
+constants: a generated Lua file (`<timeline>/events.lua`, never on disk, `core/timelineevents.cpp`)
+loaded before every other script, after the strings library, sets
+`_G.TimelineEvents = { Door = 3, Alarm = 1 }`, so the scene script can write
+`if id == TimelineEvents.Door then`. A scene with no events gets no such file.
 
 ## Mesh file (`*.mesh`)
 

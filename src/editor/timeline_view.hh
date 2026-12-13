@@ -131,6 +131,10 @@ private:
     int m_addFrame = 0;
     // Where the bottom row's clip dropdown opens its menu.
     ImVec2 m_evClipAt, m_addAt;
+    // Where the key row's room or event dropdown opens its menu, and the name
+    // typed there for a new Lua event.
+    ImVec2 m_kPickAt;
+    char m_newEvent[32] = {};
     float m_frame = 0;
     bool m_playing = false;
     bool m_loop = true;

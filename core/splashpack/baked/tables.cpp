@@ -146,6 +146,8 @@ std::optional<ExportResult> writeSequenceTables(BakedExport& bk) {
         // collectParticles ran first: bk.emitters is the particle table in write order.
         std::vector<std::string> particleNames;
         for (const particles::Record& r : bk.emitters) particleNames.push_back(r.name);
+        // buildRoomsAndReverb ran first: the real rooms, as Room.SetVisible numbers them.
+        const int roomCount = int(bk.rooms.realRooms());
         for (const FlatObject* fo : audioSources) clipNames.push_back(fo->object->audio->clipName);
         std::vector<SkinTarget> skinTargets;
         for (const SkinOut& so : skins) {
@@ -160,10 +162,10 @@ std::optional<ExportResult> writeSequenceTables(BakedExport& bk) {
             as.push_back({a.name, a.durationFrames, a.tracks, nullptr, a.skinEvents});
         if (!cs.empty())
             writeSequences(w, cutsceneTableOffsetPos, cs, false, objectNames, offObjectNames, clipNames, skinTargets, canvases,
-                           lightNames, particleNames, options.vram, gte, res);
+                           lightNames, particleNames, roomCount, scene.timelineEvents, options.vram, gte, res);
         if (res.ok() && !as.empty())
             writeSequences(w, animationTableOffsetPos, as, true, objectNames, offObjectNames, clipNames, skinTargets, canvases,
-                           lightNames, particleNames, options.vram, gte, res);
+                           lightNames, particleNames, roomCount, scene.timelineEvents, options.vram, gte, res);
         if (!res.ok()) return res;
     }
     return std::nullopt;

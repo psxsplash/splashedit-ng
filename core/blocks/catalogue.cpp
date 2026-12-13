@@ -228,7 +228,7 @@ const std::set<std::string, std::less<>> kReserved = {
     "FixedPoint", "Input", "Interact", "Light", "MemCard", "Net", "Persist", "Player", "PSXMath", "Random", "Scene",
     "Screen", "SkinnedAnim", "Sprite", "Tile", "Timer", "UI", "Vec3",
     // tables the export generates
-    "Strings",
+    "Strings", "TimelineEvents",
     // event functions: a local of that name would capture the function
     "onCreate", "onUpdate", "onCollideWithPlayer", "onInteract", "onButtonPress", "onButtonRelease", "onEnable",
     "onDisable", "onSceneCreationStart", "onSceneCreationEnd", "onTriggerEnter", "onTriggerExit",

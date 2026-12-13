@@ -1,4 +1,5 @@
 #include "test_helpers.hh"
+#include "timelineevents.hh"
 
 using namespace edtest;
 
@@ -833,8 +834,179 @@ void testParticleTrack() {
     }
 }
 
+// Room and Lua event tracks (psxsplash TrackType 25 and 26): the editor's
+// facts about the types, Add track in a cutscene and an animation, new keys,
+// the scene's named events (ids explicit, so not their list positions), the
+// scene file, the export writing each key's room/visible/force and id/arg,
+// the generated TimelineEvents constants, and what the export refuses.
+// Fixture: roomtest::twoRooms ("Room A" is room 0, "Room B" room 1).
+void testRoomAndLuaEventTracks() {
+    namespace fs = std::filesystem;
+    using splash::Interp;
+    using splash::TrackType;
+    using roomtest::rd16;
+    using roomtest::rd32;
+    using roomtest::rdi16;
+    const TrackType rt = TrackType::RoomVisible, lt = TrackType::LuaEvent;
+    CHECK(int(rt) == 25 && int(lt) == 26);
+    CHECK(std::string(editor::trackTypeName(rt)) == "Room Visibility" && std::string(editor::trackTypeName(lt)) == "Lua Event");
+    for (TrackType t : {rt, lt}) {
+        CHECK(splash::isCommandTrack(t) && editor::isEventTrack(t) && editor::isStepped(t) && !editor::isDiscrete(t));
+        CHECK(!editor::needsTarget(t) && !splash::isScreenTrack(t) && !splash::isLightTrack(t));
+        CHECK(editor::allowedIn(editor::SeqKind::Cutscene, t) && editor::allowedIn(editor::SeqKind::Animation, t));
+    }
+    CHECK(splash::isCommandTrack(TrackType::ParticleEvent) && !splash::isCommandTrack(TrackType::Trail));
+    CHECK(editor::valueCount(rt) == 3 && editor::valueCount(lt) == 2);
+    // Encoded as the export writes them.
+    CHECK((editor::encodeValue(rt, {1, 0.9f, 0.2f}, 100) == editor::FixedValue{1, 1, 0}));
+    CHECK((editor::encodeValue(lt, {3, -5, 9}, 100) == editor::FixedValue{3, -5, 0}));
+
+    // The constants: Lua names, ids as given, in list order.
+    CHECK(splash::isLuaName("Door") && splash::isLuaName("_x9") && !splash::isLuaName("9x") && !splash::isLuaName("end") &&
+          !splash::isLuaName("a-b") && !splash::isLuaName(""));
+    std::vector<splash::TimelineEvent> evs = {{"Door", 3, {}}, {"Alarm", 1, {}}};
+    CHECK(splash::timelineEventsLua(evs).find("_G.TimelineEvents = {\n    Door = 3,\n    Alarm = 1,\n}\n") != std::string::npos);
+    CHECK(splash::timelineEventsLua({}).empty());
+    CHECK(splash::timelineEventProblems(evs).empty());
+    CHECK(splash::nextTimelineEventId(evs) == 4 && splash::nextTimelineEventId({}) == 1);
+
+    const fs::path dir = g_outDir / "roomluatrack";
+    fs::remove_all(dir);
+    const fs::path project = dir / "proj";
+    splash::Scene sc = roomtest::twoRooms(project);
+    { std::ofstream(project / "scene.lua") << "function onTimelineEvent(id, arg) end\n"; }
+    sc.settings.script = "scene.lua";
+    sc.timelineEvents = evs;
+    splash::Cutscene cs;
+    cs.name = "doors";
+    cs.durationFrames = 40;
+    sc.cutscenes.push_back(cs);
+    splash::Animation an;
+    an.name = "ping";
+    an.durationFrames = 20;
+    sc.animations.push_back(an);
+    editor::Document d;
+    d.reset(sc);
+    CHECK((editor::roomNames(d) == std::vector<std::string>{"Room A", "Room B"}));
+    const editor::SeqRef cut{editor::SeqKind::Cutscene, 0}, anim{editor::SeqKind::Animation, 0};
+    const int ct = editor::addTrack(d, cut, rt, "");
+    const int at = editor::addTrack(d, anim, lt, "");
+    CHECK(ct == 0 && at == 0);
+    CHECK(editor::trackLabel((*editor::seqTracks(d, cut))[0]) == "Rooms: Visibility");
+    CHECK(editor::trackLabel((*editor::seqTracks(d, anim))[0]) == "Lua: Event");
+    // New keys: room 0 hidden; the first named event (Door, id 3), arg 0. Step.
+    const std::optional<editor::KeyRef> r1 = editor::addKey(d, cut, ct, 10);
+    CHECK(r1 && (editor::key(d, cut, *r1)->value == editor::KeyValue{0, 0, 0}) && editor::key(d, cut, *r1)->interp == Interp::Step);
+    const std::optional<editor::KeyRef> l1 = editor::addKey(d, anim, at, 4);
+    CHECK(l1 && (editor::key(d, anim, *l1)->value == editor::KeyValue{3, 0, 0}) && editor::key(d, anim, *l1)->interp == Interp::Step);
+    if (!r1 || !l1) return;
+    // Room 1 hidden but forced at 10 (force without visible still hides), room 0
+    // shown at 20: visible and force differ in each key, so a swap shows.
+    CHECK(editor::setKeysComponent(d, cut, {*r1}, 0, {1.0f}));
+    CHECK(editor::setKeysComponent(d, cut, {*r1}, 2, {1.0f}));
+    CHECK(editor::addKey(d, cut, ct, 20, editor::KeyValue{0, 1, 0}).has_value());
+    CHECK(editor::setKeysComponent(d, anim, {*l1}, 1, {-5.0f}));
+    // A new event takes the next id after the largest; a bad or taken name is refused.
+    CHECK(editor::addTimelineEvent(d, "Bell") == std::optional<int>(4));
+    CHECK(!editor::addTimelineEvent(d, "Door") && !editor::addTimelineEvent(d, "9lives") && !editor::addTimelineEvent(d, "end"));
+    CHECK(d.scene().timelineEvents.size() == 3 && d.scene().timelineEvents[2].name == "Bell");
+    CHECK(d.undo() && d.scene().timelineEvents.size() == 2);
+    CHECK(editor::addTimelineEvent(d, "Bell") == std::optional<int>(4));
+    CHECK(editor::addKey(d, anim, at, 12, editor::KeyValue{4, 300, 0}).has_value());
+    // Nothing for the Scene view to pose.
+    CHECK(editor::samplePreview(d, cut, 30).empty());
+
+    // The scene file keeps the tracks and the events.
+    splash::saveScene(d.scene(), dir / "a.scene");
+    const splash::Scene back = splash::loadScene(dir / "a.scene");
+    CHECK(back.cutscenes.size() == 1 && back.cutscenes[0].tracks.size() == 1 && back.cutscenes[0].tracks[0].type == rt &&
+          back.cutscenes[0].tracks[0].target.empty() && back.animations[0].tracks[0].type == lt);
+    CHECK(back.timelineEvents.size() == 3 && back.timelineEvents[0].name == "Door" && back.timelineEvents[0].id == 3 &&
+          back.timelineEvents[2].name == "Bell" && back.timelineEvents[2].id == 4);
+    CHECK(roomtest::readAll(dir / "a.scene").find("\"type\": \"roomVisible\"") != std::string::npos &&
+          roomtest::readAll(dir / "a.scene").find("\"type\": \"luaEvent\"") != std::string::npos);
+
+    splash::ExportResult res = splash::exportSplashpack(d.scene(), project, dir / "p.splashpack");
+    CHECK(res.ok());
+    if (!res.ok()) {
+        for (const std::string& e : res.errors) std::fprintf(stderr, "  %s\n", e.c_str());
+        return;
+    }
+    const std::string b = fileBytes(dir / "p.splashpack");
+    auto firstTrack = [&](size_t countAt, size_t tableAt) -> size_t {
+        if (rd16(b, countAt) != 1) return 0;
+        const size_t data = size_t(rd32(b, rd32(b, tableAt)));
+        CHECK(b[data + 2] == 1);
+        return size_t(rd32(b, data + 4));
+    };
+    {
+        const size_t tr = firstTrack(84, 88);
+        CHECK(tr != 0);
+        if (tr) {
+            // Type 25, two keys, no name, no index byte.
+            CHECK(uint8_t(b[tr]) == 25 && uint8_t(b[tr + 1]) == 2 && uint8_t(b[tr + 2]) == 0 && uint8_t(b[tr + 3]) == 0 &&
+                  rd32(b, tr + 4) == 0);
+            const size_t keys = size_t(rd32(b, tr + 8));
+            CHECK(rd16(b, keys) == ((1 << 13) | 10) && rd16(b, keys + 2) == 1 && rd16(b, keys + 4) == 0 && rd16(b, keys + 6) == 1);
+            CHECK(rd16(b, keys + 8) == ((1 << 13) | 20) && rd16(b, keys + 10) == 0 && rd16(b, keys + 12) == 1 &&
+                  rd16(b, keys + 14) == 0);
+        }
+    }
+    {
+        const size_t tr = firstTrack(104, 108);
+        CHECK(tr != 0);
+        if (tr) {
+            CHECK(uint8_t(b[tr]) == 26 && uint8_t(b[tr + 1]) == 2 && uint8_t(b[tr + 2]) == 0 && uint8_t(b[tr + 3]) == 0);
+            const size_t keys = size_t(rd32(b, tr + 8));
+            CHECK(rd16(b, keys) == ((1 << 13) | 4) && rdi16(b, keys + 2) == 3 && rdi16(b, keys + 4) == -5 && rdi16(b, keys + 6) == 0);
+            CHECK(rd16(b, keys + 8) == ((1 << 13) | 12) && rdi16(b, keys + 10) == 4 && rdi16(b, keys + 12) == 300);
+        }
+    }
+    // The generated constants ride in the pack as a Lua file of their own.
+    CHECK(b.find("_G.TimelineEvents = {\n    Door = 3,\n    Alarm = 1,\n    Bell = 4,\n}\n") != std::string::npos);
+
+    // What the export refuses.
+    auto refused = [&](const splash::Scene& s, const std::string& part) {
+        const splash::ExportResult r = splash::exportSplashpack(s, project, dir / "bad.splashpack");
+        const bool ok = !r.ok() && roomtest::hasError(r, part);
+        if (!ok) {
+            std::fprintf(stderr, "  wanted an error with '%s', got:\n", part.c_str());
+            for (const std::string& e : r.errors) std::fprintf(stderr, "    %s\n", e.c_str());
+        }
+        return ok;
+    };
+    {
+        splash::Scene bad = d.scene();
+        bad.cutscenes[0].tracks[0].keyframes[0].value[0] = 2;  // two rooms: 0 and 1
+        CHECK(refused(bad, "names room 2, the scene's rooms are 0..1"));
+    }
+    {
+        splash::Scene bad = d.scene();
+        bad.animations[0].tracks[0].keyframes[0].value[0] = 2;  // no event has id 2
+        CHECK(refused(bad, "fires event id 2, which is not one of the scene's timeline events"));
+        bad.animations[0].tracks[0].keyframes[0].value[0] = 40000;
+        CHECK(refused(bad, "has id 40000, outside -32768..32767"));
+        bad.animations[0].tracks[0].keyframes[0].value[0] = 3;
+        bad.animations[0].tracks[0].keyframes[0].value[1] = -40000;
+        CHECK(refused(bad, "has arg -40000, outside -32768..32767"));
+    }
+    {
+        splash::Scene bad = d.scene();
+        bad.timelineEvents[1].name = "end";
+        CHECK(refused(bad, "timeline event 'end': the name must be a Lua identifier"));
+        bad.timelineEvents[1].name = "Door";
+        CHECK(refused(bad, "two timeline events are named 'Door'"));
+        bad.timelineEvents[1].name = "Alarm";
+        bad.timelineEvents[1].id = 3;
+        CHECK(refused(bad, "id 3 is used by another event"));
+        bad.timelineEvents[1].id = 70000;
+        CHECK(refused(bad, "id 70000 is outside -32768..32767"));
+    }
+}
+
 TEST(Timeline, testScreenFx) { testScreenFx(); }
 TEST(Timeline, testParticleTrack) { testParticleTrack(); }
+TEST(Timeline, testRoomAndLuaEventTracks) { testRoomAndLuaEventTracks(); }
 TEST(Timeline, testTimelineRetarget) { testTimelineRetarget(); }
 TEST(Timeline, testTimelineDuplicateTrack) { testTimelineDuplicateTrack(); }
 TEST(Timeline, testTimelineFixedSample) { testTimelineFixedSample(); }

@@ -15,6 +15,7 @@ const std::initializer_list<std::pair<const char*, TrackType>> kTrackTypes = {
     {"lightPosition", TrackType::LightPosition},   {"lightColor", TrackType::LightColor},
     {"lightIntensity", TrackType::LightIntensity}, {"lightRadius", TrackType::LightRadius},
     {"lightEnabled", TrackType::LightEnabled},     {"particle", TrackType::ParticleEvent},
+    {"roomVisible", TrackType::RoomVisible},       {"luaEvent", TrackType::LuaEvent},
     {"followPath", TrackType::FollowPath},
     {"screenFade", TrackType::ScreenFade},         {"screenFadeColor", TrackType::ScreenFadeColor},
     {"letterbox", TrackType::Letterbox},           {"shake", TrackType::Shake},
@@ -137,6 +138,20 @@ Cutscene readCutscene(const json& j) {
     known["skinEvents"] = 0;
     c.extra = extrasOf(j, known);
     return c;
+}
+
+json writeTimelineEvent(const TimelineEvent& e) {
+    json j = {{"name", e.name}, {"id", e.id}};
+    putExtras(j, e.extra);
+    return j;
+}
+
+TimelineEvent readTimelineEvent(const json& j) {
+    TimelineEvent e;
+    e.name = j.value("name", "");
+    e.id = j.value("id", e.id);
+    e.extra = extrasOf(j, writeTimelineEvent(e));
+    return e;
 }
 
 Animation readAnimation(const json& j) {

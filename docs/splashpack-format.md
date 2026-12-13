@@ -112,6 +112,7 @@ Cursor model: the reader walks a cursor from `data + headerSize` through section
 ### 2.1 Lua file metadata (cursor, immediately after header)
 `luaFileCount` x 8 bytes: `{ u32 dataOffset (backfilled at end, absolute), u32 length }`. Length = bytecode length if `CompiledLuaBytecode` has an entry keyed by the source text, else UTF-8 byte count of source. Reader: `struct LuaFile { union{u32 luaCodeOffset; const char* luaCode}; u32 length; }` (R:lua.h:12).
 List order: unique `exporter.LuaFile` in exporter order, then `sceneLuaFile` if not present, then trigger-box lua files (uniqueness via `List.Contains`, i.e. Unity object equality).
+This exporter puts generated files first: the strings library when the scene carries strings, then the timeline events constants when the scene names timeline events (`_G.TimelineEvents = { Name = id, ... }`, core/timelineevents.cpp; ids as the `luaEvent` keys hold them, sec. 2.15), so every later script sees both when it runs.
 
 ### 2.2 GameObjects (cursor) - 92 bytes each, `gameObjectCount`
 Reader: `static_assert(sizeof(GameObject) == 92`.
@@ -243,7 +244,7 @@ Untextured: UVs all zero, `tpage = 0xFFFF`, clut = 0. Reader: `Tri`, `static_ass
 Caps: 16 cutscenes, 16 tracks, 64 keyframes/track, 64 audio events, 16 skin-anim events, names 24 chars (writer consts, equal to R:cutscene.hh).
 `AlignToFourBytes`; table of `n` x 12 B `{u32 dataOffset, u8 nameLen, u8[3] pad, u32 nameOffset}`; then per cutscene (each starting `AlignToFourBytes`):
 - Header 20 B: `{ u16 durationFrames; u8 trackCount; u8 audioEventCount; u32 tracksOffset; u32 audioEventsOffset (0 if none); u8 skinAnimEventCount; u8[3] 0; u32 skinAnimEventsOffset (0 if none) }`
-- (align4) tracks, 12 B each: `{ u8 trackType; u8 keyframeCount; u8 targetNameLen; u8 lightIndex (light tracks: the light table index; particle tracks: the particle table index) or 0; u32 targetNameOffset (0 if no name); u32 keyframesOffset }`
+- (align4) tracks, 12 B each: `{ u8 trackType; u8 keyframeCount; u8 targetNameLen; u8 lightIndex (light tracks: the light table index; particle tracks: the particle table index) or 0 (room and Lua event tracks too); u32 targetNameOffset (0 if no name); u32 keyframesOffset }`
 - per track (align4) keyframes, 8 B each, sorted by frame (`List.Sort`, unstable): `{ u16 (interp<<13 | frame & 0x1FFF); i16 v[3] }`. Value encodings by `PSXTrackType`:
 
 | id | type | v[0..2] |
@@ -268,9 +269,11 @@ Caps: 16 cutscenes, 16 tracks, 64 keyframes/track, 64 audio events, 16 skin-anim
 | 22 | Shake (cutscenes only) | `Clamp(RoundToInt(x),0,64)`, 0, 0 (amplitude, pixels) |
 | 23 | Trail (cutscenes only, step) | `x>0.5?1:0`, 0, 0 |
 | 24 | ParticleEvent (cutscenes and animations, one-shot) | action `RoundToInt(x)` (0 Stop, 1 Play, 2 Burst, 3 Clear), count `Clamp(RoundToInt(y),0,32767)` for Burst else 0, 0; interp written as Step (the reader ignores it) |
+| 25 | RoomVisible (cutscenes and animations, one-shot) | room `RoundToInt(x)` (0-based, the rooms of sec. 2.9 in room order, not the catch-all), visible `y>0.5?1:0`, force `z>0.5?1:0`; interp written as Step |
+| 26 | LuaEvent (cutscenes and animations, one-shot) | id `RoundToInt(x)`, arg `RoundToInt(y)`, 0; interp written as Step |
 
 InterpMode ids: Linear 0, Step 1, EaseIn 2, EaseOut 3, EaseInOut 4.
-- target-name strings (NUL-terminated UTF-8, <=24 chars) per track with non-empty name. Camera/vibration/light/particle tracks have no name; UI element tracks use `"canvas/element"`, UI tracks `canvas`, others `ObjectName`.
+- target-name strings (NUL-terminated UTF-8, <=24 chars) per track with non-empty name. Camera/vibration/light/particle/room/Lua event tracks have no name; UI element tracks use `"canvas/element"`, UI tracks `canvas`, others `ObjectName`.
 - (align4) audio events, 8 B each, sorted by frame: `{u16 frame; u8 clipIndex (index in scene audio sources, first matching ClipName); u8 volume (0..128); u8 pan (0..127); u8[3] 0}`
 - (align4) skin anim events, 8 B each, sorted by frame: `{u16 frame; u8 skinMeshIndex (index in skinnedExporters array); u8 clipIndex; u8 loop; u8[3] 0}`
 - cutscene name (UTF-8, NUL-terminated, <=24), then all offsets are backfilled.
@@ -287,7 +290,20 @@ reaches its frame (a tick that steps over several frames fires every key it pass
 `fireParticleKeys`): v[0] the action, v[1] the particle count for a Burst. An unknown action is
 skipped by the reader. No version bump: a reader without type 24 skips the track.
 
-This exporter (`core/splashpack.cpp`, `writeSequences`) writes track types 0-24 with the same
+Room tracks (25) and Lua event tracks (26) are one-shot command tracks too, with no target: the
+fourth byte, `targetNameLen` and `targetNameOffset` are 0, and every key carries what it acts on, so
+one room track can drive several rooms. A room key does what `Room.SetVisible(v[0], v[1] != 0,
+v[2] != 0)` does; a room outside the scene's rooms is skipped, as Lua's is (R:commandkeys.hh
+`fireRoomKeys`). A Lua event key calls the scene script's `onTimelineEvent(v[0], v[1])`
+(R:commandkeys.hh `fireLuaEventKeys`). The window rule is the particle one, shared
+(`fireCommandKeys`). The runtime applies room and particle keys while it applies the frame, and
+calls `onTimelineEvent` for the Lua event keys a tick reached once the player's own state for that
+tick is settled: after the frame advance, track by track and key by key, before a cutscene's or
+animation's onComplete when the tick ends it. A callback may play or stop cutscenes and animations;
+keys the tick already reached still fire. No version bump: a reader without types 25 and 26 skips
+the tracks.
+
+This exporter (`core/splashpack.cpp`, `writeSequences`) writes track types 0-26 with the same
 encodings, except: keys and audio events are sorted stably, so keys on the same frame keep their
 file order; `uiColor` and `lightColor` take 0..1; `uiPosition` keys get the same anchor rounding
 correction as the element (sec. 2.18); a position or radius key that clamps to int16 is a warning,
@@ -296,8 +312,9 @@ and the exporter writes its index in the light table (sec. 2.21) into the `light
 particle track names an emitter by its object's name and the exporter writes the emitter's index in
 the particle table (sec. 2.22b, active emitters in flatten order) there. A track target that is not
 an exported object, canvas, `canvas/element`, runtime light or particle emitter (a duplicate light or
-emitter name too, or an emitter that is switched off), a particle key whose action is not 0..3, an
-unknown audio clip, and
+emitter name too, or an emitter that is switched off), a particle key whose action is not 0..3, a
+room key outside the scene's rooms, a Lua event key whose id is not one of the scene's
+`timelineEvents` or whose id or arg is outside int16, an unknown audio clip, and
 counts over the reader's caps fail the export: the reader would skip or drop them. The track
 names are written before the audio events (the reader follows offsets). Skin events name an object
 and one of its clips; the exporter writes that object's index in the skin table (sec. 2.17, not the
