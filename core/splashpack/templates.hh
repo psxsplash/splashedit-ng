@@ -16,7 +16,7 @@ namespace splashpack_detail {
 // colours are the decal colour times the surface's baked colour there.
 template <class ImageFor>
 void addDecals(std::vector<ExpObject>& exporters, std::deque<PsxTexture>& textureStore, ImageFor& imageFor, float gte,
-               const std::vector<SceneLight>& lights, const std::vector<SceneLight>& bakedOnlyLights, ExportResult& res) {
+               const std::vector<SceneLight>& lights, const std::vector<SceneLight>& bakedOnlyLights, Color ambient, ExportResult& res) {
     std::vector<size_t> decals;
     for (size_t i = 0; i < exporters.size(); i++)
         if (exporters[i].obj->decal) decals.push_back(i);
@@ -26,7 +26,7 @@ void addDecals(std::vector<ExpObject>& exporters, std::deque<PsxTexture>& textur
         const ExpObject& e = exporters[i];
         if (!e.mesh || e.mesh->positions.empty()) continue;
         std::vector<Vec3> cols;
-        for (const Color& c : meshColors(*e.flat, *e.mc, *e.mesh, e.dynamicLit ? bakedOnlyLights : lights))
+        for (const Color& c : meshColors(*e.flat, *e.mc, *e.mesh, e.dynamicLit ? bakedOnlyLights : lights, ambient))
             cols.push_back({c.r, c.g, c.b});
         surfaces.push_back(decalSurface(int(i), *e.mesh, e.flat->localToWorld, cols, decalExclusion(*e.obj)));
     }

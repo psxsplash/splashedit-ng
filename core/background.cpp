@@ -354,6 +354,11 @@ uint32_t bakeHash(const Scene& scene, const std::vector<FlatObject>& flats, cons
     f.u32(fog.enabled ? 1 : 0);
     for (float c : fog.color) f.num(c);
     f.u32(uint32_t(fog.density));
+    // Black ambient hashes as nothing, so bakes made before the setting stay current.
+    if (scene.settings.ambient != std::array<float, 3>{0.f, 0.f, 0.f}) {
+        f.str("ambient");
+        for (float c : scene.settings.ambient) f.num(c);
+    }
     const std::vector<bool> baked = bakedObjects(scene, flats, named);
     for (size_t i = 0; i < flats.size(); i++) {
         const FlatObject& fo = flats[i];

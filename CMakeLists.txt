@@ -237,6 +237,7 @@ endif()
 
 enable_testing()
 add_executable(editor_tests
+    src/editor/tests/ambient_tests.cpp
     src/editor/tests/asset_browser_tests.cpp
     src/editor/tests/audio_tests.cpp
     src/editor/tests/bake_tests.cpp

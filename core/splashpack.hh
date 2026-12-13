@@ -491,9 +491,10 @@ ExportResult exportLoaderPack(const Scene& scene, const std::filesystem::path& p
 // order, 0..1 per channel (the shipped byte is the value * 255, truncated).
 // Material colour on untextured submeshes is not included. Baked meshes get
 // every enabled light; on a runtime-lit mesh the console adds the runtime
-// lights itself, which this approximates by baking them too.
+// lights itself, which this approximates by baking them too. `ambient` is
+// the scene's (SceneSettings::ambient), the start of every Baked sum.
 std::vector<Vec3> exportVertexColors(const std::vector<FlatObject>& flat, const FlatObject& object,
-                                     const Mesh& mesh);
+                                     const Mesh& mesh, const std::array<float, 3>& ambient);
 
 // The normals a Baked mesh with smoothNormals on is lit with: each averaged
 // over the vertices at exactly the same position.

@@ -101,6 +101,32 @@ void sceneFogSection(SceneInspector& cx) {
         }
         ImGui::PopStyleVar(4);
         ImGui::PopStyleColor(2);
+        // splashpack lighting.cpp bake(): every Baked vertex starts from this
+        // colour before the lights are added. psxsplash adds runtime lights
+        // on top of the baked colour, so dynamic-lit meshes get it too.
+        const ImRect ambRow = row("lambcol", "Ambient",
+                                  "Light every vertex gets before the scene's lights are added, so a scene with no "
+                                  "lights is not black. Baked into vertex colours at export; the total of ambient and "
+                                  "lights is capped at 80%. Painted, Flat and Mesh vertex colours ignore it. Click to "
+                                  "pick one.");
+        nameRect("scene.ambientcol", ambRow);
+        const ColorFieldHit ambHit = colorField("ambcol", ambRow, set.ambient, "scene.ambientcol");
+        if (ambHit.clicked) ImGui::OpenPopup("##ambcolpick");
+        if (ambHit.pasted) doc.editSettings([&](splash::SceneSettings& s) { s.ambient = *ambHit.pasted; });
+        placePopupBelow("##ambcolpick", ambRow, ImVec2(1, 0));
+        pushPopupStyle();
+        if (ImGui::BeginPopup("##ambcolpick")) {
+            float c[3] = {set.ambient[0], set.ambient[1], set.ambient[2]};
+            ImGui::SetNextItemWidth(220);
+            if (ImGui::ColorPicker3("##ambcolwheel", c, ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_DisplayHex |
+                                                            ImGuiColorEditFlags_NoAlpha))
+                doc.editSettings([&](splash::SceneSettings& s) { s.ambient = {c[0], c[1], c[2]}; }, "ambcol");
+            if (ImGui::IsItemDeactivated()) doc.endMerge();
+            nameRect("scene.ambientcolpick", ImGui::GetCurrentWindow()->Rect());
+            ImGui::EndPopup();
+        }
+        ImGui::PopStyleVar(4);
+        ImGui::PopStyleColor(2);
         ImRect v = row("lfog", "Fog", "Fades distant triangles to the background colour, and culls anything wholly past the fog wall.");
         const ImRect fogSw(ImVec2(v.Min.x, v.GetCenter().y - 8), ImVec2(v.Min.x + 30, v.GetCenter().y + 8));
         nameRect("scene.fog", fogSw);
@@ -207,11 +233,11 @@ void sceneFogSection(SceneInspector& cx) {
         nameRect("scene.culling", ImRect(ImVec2(x0, cullTop - 2), ImVec2(x1, y)));
         if (namedRectsOn()) {
             // Scripted tests: the section's values when they change.
-            char now[160];
-            std::snprintf(now, sizeof now, "scene: fog %d density %d colour %s gte %g type %s culling %s edgefade %d",
+            char now[200];
+            std::snprintf(now, sizeof now, "scene: fog %d density %d colour %s gte %g type %s culling %s ambient %s edgefade %d",
                           set.fog.enabled ? 1 : 0, set.fog.density, colourHex(set.fog.color).c_str(), double(set.gteScaling),
                           interior ? "interior" : "exterior", roomCount ? ("rooms " + std::to_string(roomCount)).c_str() : "frustum",
-                          set.edgeFade ? 1 : 0);
+                          colourHex(set.ambient).c_str(), set.edgeFade ? 1 : 0);
             static std::string reported;
             if (reported != now) {
                 reported = now;

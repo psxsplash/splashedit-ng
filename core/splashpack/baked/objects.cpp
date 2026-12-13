@@ -342,9 +342,11 @@ std::optional<ExportResult> buildTriangles(BakedExport& bk) {
                                    " runtime point lights reach it and the PS1 lights a mesh with " +
                                    std::to_string(kMaxLightsPerMesh) + " (the first in scene order): " + names);
     }
-    for (ExpObject& e : exporters) buildTris(e, gte, e.dynamicLit ? bakedOnlyLights : lights, res);
+    const auto& a = bk.scene.settings.ambient;
+    const Color ambient{a[0], a[1], a[2]};
+    for (ExpObject& e : exporters) buildTris(e, gte, e.dynamicLit ? bakedOnlyLights : lights, ambient, res);
     if (!res.ok()) return res;
-    addDecals(exporters, textureStore, imageFor, gte, lights, bakedOnlyLights, res);
+    addDecals(exporters, textureStore, imageFor, gte, lights, bakedOnlyLights, ambient, res);
     if (!res.ok()) return res;
     return std::nullopt;
 }

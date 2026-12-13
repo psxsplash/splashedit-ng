@@ -103,7 +103,7 @@ bool tileTriangle(std::array<Corner, 3>& t, std::vector<std::array<Corner, 3>>& 
 }  // namespace
 
 // PSXMesh.BuildFromMesh
-void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, ExportResult& res) {
+void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, Color ambient, ExportResult& res) {
     const Mesh& m = *e.mesh;
     const MeshComponent& mc = *e.mc;
     const FlatObject& fo = *e.flat;
@@ -121,7 +121,7 @@ void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, E
         e.shine = nullptr;
         e.shineTexture = nullptr;
     }
-    const std::vector<Color> colors = meshColors(fo, mc, m, lights);
+    const std::vector<Color> colors = meshColors(fo, mc, m, lights, ambient);
     std::vector<Vec2> uvs = m.uv;
     if (uvs.empty()) uvs.assign(m.positions.size(), {});
 

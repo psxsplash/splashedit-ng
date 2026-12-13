@@ -159,7 +159,7 @@ void bakeBackgrounds(BakedExport& bk) {
             continue;
         }
         if (bake.hash != hashHex(bakeHash(scene, flat, fo, scriptNamed, fileHash)))
-            res.warnings.push_back(who + ": the scene changed since the bake (a baked object, a light, the fog or the camera); "
+            res.warnings.push_back(who + ": the scene changed since the bake (a baked object, a light, the fog, the ambient colour or the camera); "
                                          "press Bake again or the background shows the old scene");
         BgOut b;
         b.flat = &fo;
