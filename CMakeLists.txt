@@ -297,6 +297,7 @@ add_executable(editor_tests
     src/editor/tests/ui_canvas_2_tests.cpp
     src/editor/tests/ui_canvas_tests.cpp
     src/editor/tests/unity_import_tests.cpp
+    src/editor/tests/uv_tile_tests.cpp
     src/editor/tests/vertex_paint_tests.cpp
     src/editor/tests/widgets_tests.cpp
     src/editor/tests/world_tests.cpp)

@@ -10,6 +10,7 @@
 #include <unordered_set>
 
 #include "audio.hh"
+#include "uvtile.hh"
 #include "editor/catalog.hh"
 #include "editor/document/internal.hh"
 #include "terrain.hh"
@@ -95,6 +96,10 @@ MeshInfo analyseMesh(const fs::path& file) {
         info.submeshes = static_cast<int>(m.submeshes.size());
         info.hasColors = !m.positions.empty() && m.colors.size() == m.positions.size();
         info.vertices = static_cast<int>(m.positions.size());
+        for (const auto& sm : m.submeshes) {
+            info.submeshTriangles.push_back(static_cast<int>(sm.size() / 3));
+            info.submeshTextured.push_back(splash::tiledTriangleCount(m.positions, m.uv, sm));
+        }
         info.status = AssetStatus::Ok;
     } catch (const std::exception& e) {
         info.status = AssetStatus::Unreadable;
