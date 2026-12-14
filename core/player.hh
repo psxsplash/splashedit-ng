@@ -43,18 +43,28 @@ std::string playerFileName(const std::string& title, bool ascii = false);
 
 // The launcher, for `os`: <title>.bat, .command or .sh. Each finds the
 // files beside itself (%~dp0, the directory of $0), wherever the folder was
-// unpacked, and runs `exe` with -kiosk -run -iso <cue> -portable <config>.
-// The paths are relative to the player folder, '/' separators.
+// unpacked, goes into that folder and runs `exe` with -kiosk -run -iso <cue>
+// -portable <config>, then `args` (emulatorArgsLine) as they are written, so
+// a path in them is relative to the player folder. The paths are relative to
+// the player folder, '/' separators.
 std::string launcherName(const std::string& title, PlayerOs os);
-std::string launcherText(PlayerOs os, const std::string& exe, const std::string& cue, const std::string& config);
+std::string launcherText(PlayerOs os, const std::string& exe, const std::string& cue, const std::string& config,
+                         const std::string& args = {});
+
+// Extra pcsx-redux arguments as one line: line breaks and tabs become spaces,
+// spaces trimmed from the ends.
+std::string emulatorArgsLine(const std::string& args);
 
 // The Windows launcher (tools/player_launcher), shipped beside splashedit.exe:
 // copied to <title>.exe, it reads config/launch.txt (launchConfig) and starts
 // pcsx-redux as the .bat would, under the icon setExeIcon gives it.
 inline constexpr const char* kLauncherStub = "splashedit-player-launcher.exe";
 // config/launch.txt: the program, the cue and the config folder, a line each,
-// relative to the player folder ('/' separators).
-std::string launchConfig(const std::string& exe, const std::string& cue, const std::string& config);
+// relative to the player folder ('/' separators), then `args`
+// (emulatorArgsLine) as a fourth line when there are any, which the launcher
+// appends to the command line as it is.
+std::string launchConfig(const std::string& exe, const std::string& cue, const std::string& config,
+                         const std::string& args = {});
 
 // Makes `rgba16` (16x16 texels, top row first, 0xAABBGGRR, alpha below 128
 // transparent) the icon of the program `exe`: 16, 32 and 48 pixel images,
@@ -115,6 +125,10 @@ bool setExeResources(const std::filesystem::path& exe, const ExeIcon* icon, cons
 //                pcsx-redux without these settings ignores them.
 //   reduxConfig  the project's own pcsx.json (JSON text), merged over the
 //                above (RFC 7386 merge patch: its keys win, null removes one).
+//   emulatorArgs more pcsx-redux arguments, after the ones the launcher
+//                passes (launcherText, launchConfig), e.g. -dofile "patch.lua".
+//   extraFiles   a folder whose contents are copied into the player folder
+//                (writePlayer); empty: none.
 struct PlayerOptions {
     std::string exeName;
     ExeIcon icon;
@@ -125,6 +139,8 @@ struct PlayerOptions {
     bool fastBoot = true;
     int windowScale = 2;
     std::string reduxConfig;
+    std::string emulatorArgs;
+    std::filesystem::path extraFiles;
 };
 
 // The window icon's file, beside the player's pcsx.json; gui.WindowIcon names
@@ -144,7 +160,8 @@ std::string seededReduxConfig();
 //   {"name": "My Game", "exe": "mygame", "icon": "textures/icon.png",
 //    "company": "...", "version": "1.0", "copyright": "...",
 //    "pcsxJson": "player/pcsx.json", "linearFiltering": true,
-//    "fastBoot": false, "windowScale": 3}
+//    "fastBoot": false, "windowScale": 3,
+//    "emulatorArgs": "-dofile \"patch.lua\"", "extraFiles": "player/files"}
 // every key optional: "name" empty is the project folder's name, "exe" empty
 // the name, "icon" empty the memory card icon; paths are relative to the
 // project (or absolute). linearFiltering is written only when true, fastBoot
@@ -162,6 +179,8 @@ struct PlayerSettings {
     bool linearFiltering = false;
     bool fastBoot = true;
     int windowScale = 2;
+    std::string emulatorArgs;
+    std::string extraFiles;
 };
 PlayerSettings readPlayerSettings(const std::filesystem::path& file);
 bool writePlayerSettings(const std::filesystem::path& file, const PlayerSettings& s);
@@ -169,7 +188,8 @@ bool writePlayerSettings(const std::filesystem::path& file, const PlayerSettings
 // `s` as PlayerOptions for a project at `projectRoot` whose player is called
 // `title` (s.name, or the project folder's name when that is empty): the icon image
 // (any format loadImage reads; the launcher's and the window's) and the
-// pcsx.json read, details.product, .description and windowTitle the title.
+// pcsx.json read, details.product, .description and windowTitle the title,
+// the extra files folder resolved (it must be a folder).
 // What cannot be read is an error: "" when all was, else out has the rest.
 std::string playerOptions(const PlayerSettings& s, const std::filesystem::path& projectRoot, const std::string& title,
                           PlayerOptions& out);
@@ -192,6 +212,8 @@ void removeExported(const std::filesystem::path& out, const char* marker);
 //   config/window-icon.png  opt.windowIcon, when it has one (kWindowIconFile);
 //   <name>.bat|.command|.sh  the launcher, executable, <name> opt.exeName or
 //                         the title;
+//   ...                   what opt.extraFiles holds, folders merged into the
+//                         ones above; replacing a file is an error;
 //   .splashedit-player    the marker.
 // For Windows, with `launcherStub` (a kLauncherStub) there, the launcher is
 // <name>.exe, a copy of it, beside config/launch.txt, with opt.icon when it
