@@ -1,8 +1,9 @@
 // The Windows launcher of a standalone player (core/player.hh): copied into
 // the player folder as <title>.exe, it reads config\launch.txt beside itself
 // (UTF-8, a line each: the pcsx-redux program, the cue, the config folder,
-// relative to the folder, '/' separators) and starts
-//   "<folder>\redux\..." -kiosk -run -iso "<folder>\game\....cue" -portable "<folder>\config"
+// relative to the folder, '/' separators), and optionally a fourth line of
+// more pcsx-redux arguments, and starts, in the folder,
+//   "<folder>\redux\..." -kiosk -run -iso "<folder>\game\....cue" -portable "<folder>\config" <fourth line>
 // then exits. What it cannot find it says in a message box. kernel32 and
 // user32 only, no console window.
 #ifndef WIN32_LEAN_AND_MEAN
@@ -14,7 +15,8 @@
 
 static wchar_t g_dir[MAX_TEXT];       // the player folder, with a trailing backslash
 static wchar_t g_paths[3][MAX_TEXT];  // the program, the cue, the config folder: full paths
-static wchar_t g_cmd[4 * MAX_TEXT];
+static wchar_t g_args[MAX_TEXT];      // the fourth line, as it is: more arguments
+static wchar_t g_cmd[5 * MAX_TEXT];
 static wchar_t g_msg[2 * MAX_TEXT];
 
 static int fail(const wchar_t* what, const wchar_t* path) {
@@ -90,6 +92,15 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR args, int show) {
             if (*p == L'/') *p = L'\\';
         line = next;
     }
+    // A fourth line, when there is one: appended to the command line as it is.
+    {
+        char* eol = line;
+        while (*eol && *eol != '\n') ++eol;
+        if (eol > line && eol[-1] == '\r') --eol;
+        *eol = 0;
+        if (*line && MultiByteToWideChar(CP_UTF8, 0, line, -1, g_args, MAX_TEXT) == 0)
+            return fail(L"The player's config\\launch.txt is not readable text:", config);
+    }
 
     static const wchar_t* const missing[3] = {L"The player's pcsx-redux is missing:", L"The player's disc image is missing:",
                                               L"The player's config folder is missing:"};
@@ -104,6 +115,10 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR args, int show) {
     appendQuoted(g_paths[1]);
     append(L" -portable ");
     appendQuoted(g_paths[2]);
+    if (g_args[0]) {
+        append(L" ");
+        append(g_args);
+    }
 
     STARTUPINFOW si;
     PROCESS_INFORMATION pi;
