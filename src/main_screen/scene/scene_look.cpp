@@ -257,7 +257,7 @@ void treeObjects(TreeCtx& c, const std::vector<splash::Object>& objs, editor::Ob
         std::string meta;
         if (o.mesh)
             if (const editor::MeshInfo* mi = c.doc.mesh(o.mesh->mesh); mi && mi->status == editor::AssetStatus::Ok)
-                meta = std::to_string(mi->triangles) + " tris";
+                meta = std::to_string(editor::exportedTriangles(*mi, *o.mesh)) + " tris";
         TreeRow row;
         row.depth = static_cast<int>(path.size());
         row.icon = look.icon;

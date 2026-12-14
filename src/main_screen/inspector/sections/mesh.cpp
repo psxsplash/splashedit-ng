@@ -37,7 +37,13 @@ void meshSection(ObjectInspector& cx) {
         const splash::MeshComponent& m = *o->mesh;
         const editor::MeshInfo* mi = doc.mesh(m.mesh);
         editor::AssetStatus meshSt = mi ? mi->status : editor::AssetStatus::Missing;
-        std::string tris = meshSt == editor::AssetStatus::Ok ? std::to_string(mi->triangles) + " tris" : std::string();
+        std::string tris;
+        if (meshSt == editor::AssetStatus::Ok) {
+            // What the console draws: a texture repeating across a face is cut into one piece per copy.
+            const int exported = editor::exportedTriangles(*mi, m);
+            tris = std::to_string(exported) + " tris";
+            if (exported != mi->triangles) tris += " (" + std::to_string(mi->triangles) + " modelled)";
+        }
         std::string modelName = m.mesh.empty() ? std::string("None") : fileName(m.mesh);
 
         const size_t nMat = m.materials.size();

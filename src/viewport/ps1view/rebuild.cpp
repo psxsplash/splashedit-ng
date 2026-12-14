@@ -22,12 +22,30 @@
 #include "decal.hh"
 #include "splashpack.hh"
 #include "terrain.hh"
+#include "uvtile.hh"
 #include "unitymath.hh"
 
 namespace viewport {
 
 using namespace gl;
 using namespace detail;
+
+namespace {
+
+// A Scene view corner, cut by splash::tileTriangle like the exporter's.
+struct TileCorner {
+    splash::Vec3 pos;
+    splash::Vec2 uv;
+    Vec3 col;
+};
+
+TileCorner lerpTileCorner(const TileCorner& a, const TileCorner& b, float t) {
+    return {a.pos + (b.pos - a.pos) * t,
+            {a.uv.x + (b.uv.x - a.uv.x) * t, a.uv.y + (b.uv.y - a.uv.y) * t},
+            {a.col.x + (b.col.x - a.col.x) * t, a.col.y + (b.col.y - a.col.y) * t, a.col.z + (b.col.z - a.col.z) * t}};
+}
+
+}  // namespace
 
 void Ps1View::rebuild() {
     m_verts.clear();
@@ -190,14 +208,34 @@ void Ps1View::rebuild() {
                 for (size_t j = 0; j < 3; ++j) m_pick.positions.push_back(wp[(size_t)tri[k + j]]);
             m_pick.ranges.push_back({(int)fi, firstTri, m_pick.positions.size() / 3 - firstTri});
             const size_t firstVertex = bucket.size();
-            for (int idx : tri) {
-                size_t i = (size_t)idx;
-                // The exporter's colour, so this view lights the scene the way the game does.
-                Vec3 col = i < colors.size() ? Vec3{colors[i].x, colors[i].y, colors[i].z} : Vec3{0.5f, 0.5f, 0.5f};
-                if (!textured) col = {col.x * mat.color[0], col.y * mat.color[1], col.z * mat.color[2]};
-                splash::Vec2 uv = haveUv ? mesh->uv[i] : splash::Vec2{};
-                uv = {uv.x + duv.x, uv.y + duv.y};
-                bucket.push_back({wp[i].x, wp[i].y, -wp[i].z, uv.x, uv.y, col.x, col.y, col.z});
+            // The exporter's colour, so this view lights the scene the way the game does.
+            auto corner = [&](int idx) {
+                const size_t i = (size_t)idx;
+                TileCorner k;
+                k.pos = wp[i];
+                k.uv = haveUv ? mesh->uv[i] : splash::Vec2{};
+                k.col = i < colors.size() ? Vec3{colors[i].x, colors[i].y, colors[i].z} : Vec3{0.5f, 0.5f, 0.5f};
+                if (!textured) k.col = {k.col.x * mat.color[0], k.col.y * mat.color[1], k.col.z * mat.color[2]};
+                return k;
+            };
+            auto emit = [&](const TileCorner& k) {
+                bucket.push_back({k.pos.x, k.pos.y, -k.pos.z, k.uv.x + duv.x, k.uv.y + duv.y, k.col.x, k.col.y, k.col.z});
+            };
+            // A texture repeating across a face is cut into the pieces the
+            // exporter makes, each drawn affine on its own as the console
+            // does. The bakes keep the authored corners (bakeClip and the
+            // attribute buckets are indexed by them) and sample per pixel.
+            const bool cut = textured && haveUv && !m_bakeCam && !m_bakeWantAttrs;
+            std::vector<std::array<TileCorner, 3>> pieces;
+            for (size_t k = 0; k + 2 < tri.size(); k += 3) {
+                std::array<TileCorner, 3> t{corner(tri[k]), corner(tri[k + 1]), corner(tri[k + 2])};
+                pieces.clear();
+                if (!cut || !splash::tileTriangle(t, pieces, lerpTileCorner)) {
+                    for (const TileCorner& c : t) emit(c);
+                    continue;
+                }
+                for (const auto& pc : pieces)
+                    for (const TileCorner& c : pc) emit(c);
             }
             if (m_bakeCam) bakeClip(fo, *mesh, tri, &bucket[firstVertex]);
             if (m_bakeWantAttrs) {
