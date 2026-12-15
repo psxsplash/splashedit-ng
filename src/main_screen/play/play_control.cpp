@@ -286,14 +286,15 @@ void togglePlay(State& st, const editor::Document& doc) {
     p.linkError.clear();
     p.networkId = !doc.scene().settings.networkId.empty();
     const std::filesystem::path reporter = p.players >= 2 ? linkReporterFile() : std::filesystem::path();
+    const std::filesystem::path engine = editor::engineFor(editor::withDefaults(p.tools, p.bundleDir));
     p.build = std::async(std::launch::async, [files = std::move(files), open = openSceneFile(doc), scene = doc.scene(),
-                                              root = doc.projectRoot(), reporter] {
+                                              root = doc.projectRoot(), reporter, engine] {
         splash::ExportResult r = exportBuild(files, open, scene, root, playDir(), reporter);
         // Its presence at boot is what makes the game watch for live edits.
         if (r.ok() && !editor::writeReloadFlag(playDir(), 0)) r.errors.push_back("Cannot write reload.flag");
-        // The project's CD-DA music, mounted by reduxCommand; a track that fails only warns.
+        // The project's CD-DA music and movies, mounted by reduxCommand; a file that fails only warns.
         if (r.ok())
-            for (std::string& w : editor::musicForPlay(root, playDir()).warnings) r.warnings.push_back(std::move(w));
+            for (std::string& w : editor::discForPlay(root, playDir(), engine).warnings) r.warnings.push_back(std::move(w));
         return r;
     });
 }

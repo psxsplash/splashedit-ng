@@ -63,32 +63,38 @@ std::string writePcdrvImage(const fs::path& dir, size_t scenes) {
     return {};
 }
 
-PlayMusic writePlayMusic(const fs::path& projectRoot, const std::vector<std::string>& tracks, const fs::path& dir) {
-    PlayMusic r;
+PlayDisc writePlayDisc(const fs::path& projectRoot, const std::vector<std::string>& tracks,
+                       const std::vector<std::string>& movies, const fs::path& dir) {
+    PlayDisc r;
     std::error_code ec;
-    const fs::path bin = dir / kPlayMusicImage, cue = dir / kPlayMusicCue, keyFile = dir / kPlayMusicKey;
+    const fs::path bin = dir / kPlayDiscImage, cue = dir / kPlayDiscCue, keyFile = dir / kPlayDiscKey;
     auto clear = [&] {
         fs::remove(keyFile, ec);
         fs::remove(cue, ec);
         fs::remove(bin, ec);
     };
-    if (tracks.empty()) {
+    if (tracks.empty() && movies.empty()) {
         clear();
         return r;
     }
-    std::vector<fs::path> paths;
-    std::string key = "playmusic 1\n";
-    for (size_t i = 0; i < tracks.size(); i++) {
-        fs::path p = fs::path(std::u8string(tracks[i].begin(), tracks[i].end()));
+    auto resolve = [&](const std::string& f) {
+        fs::path p = fs::path(std::u8string(f.begin(), f.end()));
         if (p.is_relative() && !projectRoot.empty()) p = projectRoot / p;
-        paths.push_back(p);
+        return p;
+    };
+    std::string key = "playdisc 1\n";
+    auto keyLine = [&](const char* kind, const fs::path& p) {
         std::error_code fe;
         const auto size = fs::file_size(p, fe);
         const auto time = fe ? fs::file_time_type() : fs::last_write_time(p, fe);
-        key += utf8(p) + "\t" + (fe ? std::string("missing") : std::to_string(size) + "\t" +
-                                                                    std::to_string(static_cast<long long>(time.time_since_epoch().count()))) +
+        key += std::string(kind) + "\t" + utf8(p) + "\t" +
+               (fe ? std::string("missing")
+                   : std::to_string(size) + "\t" + std::to_string(static_cast<long long>(time.time_since_epoch().count()))) +
                "\n";
-    }
+    };
+    std::vector<fs::path> trackPaths, moviePaths;
+    for (const std::string& t : tracks) keyLine("track", trackPaths.emplace_back(resolve(t)));
+    for (const std::string& m : movies) keyLine("movie", moviePaths.emplace_back(resolve(m)));
     {
         std::ifstream in(keyFile, std::ios::binary);
         const std::string had((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
@@ -98,36 +104,63 @@ PlayMusic writePlayMusic(const fs::path& projectRoot, const std::vector<std::str
         }
     }
     clear();  // a half-written image is never taken for the cached one
+    // Music goes on whole or not at all: a track left out would renumber the ones after it.
     std::vector<std::vector<int16_t>> music;
-    for (size_t i = 0; i < paths.size(); i++) {
+    for (size_t i = 0; i < trackPaths.size(); i++) {
         const std::string tag = "music track " + std::to_string(i + 2) + ": ";
         const std::string without = " (Play runs without CD-DA music)";
         std::error_code fe;
-        if (!fs::is_regular_file(paths[i], fe)) {
-            r.warnings.push_back(tag + utf8(paths[i]) + ": no such file" + without);
+        if (!fs::is_regular_file(trackPaths[i], fe)) {
+            r.warnings.push_back(tag + utf8(trackPaths[i]) + ": no such file" + without);
             continue;
         }
         try {
-            music.push_back(loadCdAudio(paths[i]));
+            music.push_back(loadCdAudio(trackPaths[i]));
         } catch (const std::exception& e) {
             r.warnings.push_back(tag + e.what() + without);
         }
     }
-    if (!r.warnings.empty()) return r;
+    if (!r.warnings.empty()) music.clear();
+    // A movie that fails is left out, the others play.
+    std::vector<ArchiveFile> entries;
+    for (const fs::path& p : moviePaths) {
+        const std::string tag = "movie " + utf8(p.filename()) + ": ";
+        const std::string without = " (Play runs without it)";
+        std::error_code fe;
+        if (!fs::is_regular_file(p, fe)) {
+            r.warnings.push_back(tag + utf8(p) + ": no such file" + without);
+            continue;
+        }
+        try {
+            DiscFile m = loadMovie(p);
+            // An .STR is a STREAM entry the player reads sector by sector; .SBS and .SRT are loaded whole.
+            entries.push_back({m.path, std::move(m.data), m.mode2, m.mode2});
+        } catch (const std::exception& e) {
+            r.warnings.push_back(tag + e.what() + without);
+        }
+    }
+    if (music.empty() && entries.empty()) return r;
     try {
         fs::create_directories(dir, ec);
-        writeDiscImage({}, "MUSIC", bin, {}, music);
+        // With movies the data track is an archive with no scene in it, which
+        // psxsplash over PCdrv opens for its movies; without, it is empty.
+        if (entries.empty())
+            writeDiscImage({}, "MUSIC", bin, {}, music);
+        else
+            writeArchiveImage(entries, {}, "MOVIES", bin, {}, music);
     } catch (const std::exception& e) {
         clear();
-        r.warnings.push_back(std::string("music disc: ") + e.what() + " (Play runs without CD-DA music)");
+        r.warnings.push_back(std::string("Play disc: ") + e.what() + " (Play runs without its music and movies)");
         return r;
     }
+    r.cue = cue;
+    r.written = true;
+    // No cache after a warning: the next Play tries the files again.
+    if (!r.warnings.empty()) return r;
     std::ofstream out(keyFile, std::ios::binary | std::ios::trunc);
     out << key;
     out.close();
     if (!out) fs::remove(keyFile, ec);  // no cache next time, the image itself is fine
-    r.cue = cue;
-    r.written = true;
     return r;
 }
 

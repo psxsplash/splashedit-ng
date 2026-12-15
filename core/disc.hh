@@ -346,29 +346,33 @@ inline constexpr const char* kPcdrvImage = "psxsplash.bin";
 // moved over the old image, so the engine never opens half of one. Returns ""
 // or what went wrong.
 std::string writePcdrvImage(const std::filesystem::path& dir, size_t scenes = size_t(-1));
-// Play's music disc: the project's CD-DA `tracks` (DiscSettings::tracks,
-// paths relative to `projectRoot`) as an audio-only image in `dir`, which Play
-// mounts in pcsx-redux (-iso) while the scenes still load over PCdrv; a
-// psxsplash that asks the drive for its tracks plays them with
-// Audio.PlayCDDA(2) and up. Track 1 is a data track with no files (no
-// archive), then the tracks as writeDiscImage lays them out, in
-// dir/music.bin and dir/music.cue (names apart from the scene files and
-// psxsplash.bin, so never in the PCdrv archive). dir/music.key records the
-// tracks' paths, sizes and modification times: when they match and the image
-// is there it is not written again (`written` false). No tracks, or a track
-// that is missing or does not decode, removes the three files and gives no
-// `cue`; the latter adds a warning per track ("music track N: ..."), since
-// Play then runs without the music rather than failing.
-inline constexpr const char* kPlayMusicImage = "music.bin";
-inline constexpr const char* kPlayMusicCue = "music.cue";
-inline constexpr const char* kPlayMusicKey = "music.key";
-struct PlayMusic {
-    std::filesystem::path cue;  // empty = no music disc
+// Play's disc: the project's CD-DA `tracks` (DiscSettings::tracks) and
+// `movies` (DiscSettings::movies, see loadMovie), paths relative to
+// `projectRoot`, as an image in `dir` that Play mounts in pcsx-redux (-iso)
+// while the scenes still load over PCdrv. Track 1 holds the movies as an
+// archive with no scene in it (writeArchiveImage, no executable), which a
+// psxsplash over PCdrv opens for Movie.Play and Movie.PlayOn; with no movies it
+// is a data track with no files. The tracks follow as writeDiscImage lays them
+// out, Audio.PlayCDDA(2) and up. The files are dir/playdisc.bin and
+// dir/playdisc.cue (names apart from the scene files and psxsplash.bin, so
+// never in the PCdrv archive). dir/playdisc.key records the files' paths,
+// sizes and modification times: when they match and the image is there it is
+// not written again (`written` false). With neither tracks nor movies the
+// three files are removed and there is no `cue`. A track that is missing or
+// does not decode leaves all the music out, a movie that is missing or is not
+// a movie leaves that movie out, each with a warning ("music track N: ...",
+// "movie <file>: ...") and no key, since Play then runs without them rather
+// than failing.
+inline constexpr const char* kPlayDiscImage = "playdisc.bin";
+inline constexpr const char* kPlayDiscCue = "playdisc.cue";
+inline constexpr const char* kPlayDiscKey = "playdisc.key";
+struct PlayDisc {
+    std::filesystem::path cue;  // empty = no disc
     bool written = false;       // false = none, or the cached one was kept
     std::vector<std::string> warnings;
 };
-PlayMusic writePlayMusic(const std::filesystem::path& projectRoot, const std::vector<std::string>& tracks,
-                         const std::filesystem::path& dir);
+PlayDisc writePlayDisc(const std::filesystem::path& projectRoot, const std::vector<std::string>& tracks,
+                       const std::vector<std::string>& movies, const std::filesystem::path& dir);
 // "Cannot replace <target>: <why>", from moving a file over `target` failing
 // with `ec`. Refused access (on Windows, a file another process has open) adds
 // that a previous player is probably still running: a pcsx-redux left from an editor
