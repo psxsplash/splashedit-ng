@@ -315,6 +315,7 @@ static std::vector<MenuEntry> menuEntries(int which, State& st, editor::Document
             m.push_back(item("Report a Problem", "", true, [] { SDL_OpenURL("https://github.com/psxsplash/splashedit-ng/issues/new"); }));
             m.push_back(separator());
             m.push_back(item("About SplashEdit", "", true, [&] { st.about.open = true; }));
+            m.push_back(item("Third-Party Licences", "", true, [&] { st.about.licencesOpen = true; }));
             break;
     }
     return m;

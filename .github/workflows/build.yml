@@ -233,6 +233,8 @@ jobs:
               done ;;
           esac
           cp -R assets pkg/
+          # The licences of everything built into or shipped with the editor (cmake/licences_list.cmake).
+          cp build/generated/THIRD_PARTY_LICENSES.txt pkg/
           cp -R examples/courtyard pkg/examples/
           cp -R templates pkg/
           bash tools/fetch-samples.sh pkg/templates
