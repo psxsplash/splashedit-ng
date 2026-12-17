@@ -14,6 +14,8 @@ foreach(i RANGE ${last})
     set(name "${LIC_${i}_NAME}")
     set(url "${LIC_${i}_URL}")
     file(READ "${LIC_${i}_FILE}" body)
+    # Same text whatever line endings the checkout gave the file.
+    string(REPLACE "\r\n" "\n" body "${body}")
     if(LIC_${i}_EXTRACT)
         string(REGEX MATCH "${LIC_${i}_EXTRACT}" body "${body}")
     endif()

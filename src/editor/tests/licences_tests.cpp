@@ -17,7 +17,12 @@ std::string slurp(const std::filesystem::path& p) {
     std::ifstream in(p, std::ios::binary);
     std::ostringstream s;
     s << in.rdbuf();
-    return s.str();
+    // A Windows checkout may have CRLF; the table holds the text with LF.
+    std::string t = s.str();
+    std::string out;
+    for (size_t i = 0; i < t.size(); i++)
+        if (!(t[i] == '\r' && i + 1 < t.size() && t[i + 1] == '\n')) out += t[i];
+    return out;
 }
 
 const editor::LicenceEntry* find(const std::string& name) {
