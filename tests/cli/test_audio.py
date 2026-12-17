@@ -1,7 +1,8 @@
 # Encode tests/audio/*.wav with `splashpack-cli audio` at their own rate. The
-# ADPCM must match tests/audio/expected/ (pcsx-redux/support's encoder), keep
-# psxavenc's block layout (tests/audio/psxavenc/, -t spu -f <rate> [-L]: same
-# length, same flag byte in every block), and decode close to its PCM.
+# ADPCM must match tests/audio/expected/ (pcsx-redux/support's encoder), have the
+# layout the engine plays (a silent lead block, the data blocks, the last one
+# flagged loop end + repeat when looping, else a trap block, zero padding to 64
+# bytes), and decode close to its PCM.
 import glob, os, re, subprocess, wave
 from support import TESTS as here
 
@@ -16,8 +17,22 @@ def test_audio(cli, tmp_path, check):
             raise RuntimeError(r.stderr.strip())
         return float(re.search(r'snr=([-0-9.]+)', r.stdout).group(1))
 
+    def layout(samples, loop):
+        # Flag byte of every 16-byte block the engine expects, padding included.
+        data = (samples + 27) // 28
+        f = [0] + [0] * data
+        if loop and data:
+            f[-1] = 0x03
+        if not loop:
+            f.append(0x05)
+        while len(f) % 4:
+            f.append(0)
+        return f
+
     def flags(data):
         return [data[i + 1] for i in range(0, len(data), 16)]
+    def samples(wav):
+        return wave.open(wav).getnframes()
     wavs = sorted(glob.glob(os.path.join(here, 'audio', '*.wav')))
     assert wavs, 'no tests/audio/*.wav'
     for wav in wavs:
@@ -28,10 +43,10 @@ def test_audio(cli, tmp_path, check):
             snr = encode(wav, rate, loop, out)
             got = open(out, 'rb').read()
             exp = open(os.path.join(here, 'audio', 'expected', f'{base}-loop{loop}.spu'), 'rb').read()
-            ref = open(os.path.join(here, 'audio', 'psxavenc', f'{base}-loop{loop}.spu'), 'rb').read()
             check(f'{base} loop={loop}', got == exp, 'differs from expected/')
-            check(f'{base} loop={loop} layout', len(got) == len(ref) and flags(got) == flags(ref),
-                  'block count or flags differ from psxavenc')
+            check(f'{base} loop={loop} layout', flags(got) == layout(samples(wav), loop),
+                  'block count or flags differ from the engine layout')
+            check(f'{base} loop={loop} lead block silent', got[:16] == bytes(16))
             check(f'{base} loop={loop} SNR {snr:.1f} dB above 20', snr > 20, str(snr))
     # The comparisons must be able to fail: looped output against the one-shot files.
     if wavs:
@@ -41,9 +56,8 @@ def test_audio(cli, tmp_path, check):
         encode(wavs[0], rate, 1, out)
         got = open(out, 'rb').read()
         exp = open(os.path.join(here, 'audio', 'expected', f'{base}-loop0.spu'), 'rb').read()
-        ref = open(os.path.join(here, 'audio', 'psxavenc', f'{base}-loop0.spu'), 'rb').read()
         check('mismatch is detected', got != exp)
-        check('layout mismatch is detected', flags(got) != flags(ref))
+        check('layout mismatch is detected', flags(got) != layout(samples(wavs[0]), 0))
         # Resampled to half rate, the ADPCM must still decode close to the PCM it
         # was encoded from.
         snr = encode(wavs[0], rate // 2, 0, out)

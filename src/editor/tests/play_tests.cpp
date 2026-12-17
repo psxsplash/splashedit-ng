@@ -247,7 +247,7 @@ void testPlayDisc() {
     writeFile(newEngine, "PS-X EXE FileLoader: movies from the disc in the drive, %u files");
     CHECK(!editor::playsMoviesOverPcdrv(oldEngine) && editor::playsMoviesOverPcdrv(newEngine));
     CHECK(!editor::playsMoviesOverPcdrv(dir / "none.ps-exe"));
-    // A two-sector STR as psxavenc -t str writes it: 2336-byte sectors, a video subheader and an MDEC frame header.
+    // A two-sector STR in the 2336-byte layout: 2336-byte sectors, a video subheader and an MDEC frame header.
     std::string str;
     for (int i = 0; i < 2; i++) {
         std::string sector(splash::kMode2Sector, '\0');

@@ -151,9 +151,9 @@ struct DiscFile {
 
 constexpr size_t kMode2Sector = 2336;
 
-// `file` (made with psxavenc) as MOVIES/<STEM>.STR, in any of its layouts: -t str
-// (2336-byte sectors), -t strcd (2352, the sync and header dropped) or -t strv
-// (2048, video only, given Form 1 subheaders). A .sbs (psxavenc -t sbs) goes as
+// `file` as MOVIES/<STEM>.STR, in any of three layouts: 2336-byte sectors, 2352-byte
+// raw sectors (the sync and header dropped) or 2048-byte video-only sectors (given
+// Form 1 subheaders). A .sbs (movie texture) goes as
 // plain data, MOVIES/<STEM>.SBS, for Movie.PlayOn. The stem is upper-cased. Throws
 // std::runtime_error when the file is none of these or has no video sector. A .srt goes as plain data too,
 // MOVIES/<STEM>.SRT: the player shows it over the movie of the same name.
