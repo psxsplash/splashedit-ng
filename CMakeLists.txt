@@ -37,11 +37,7 @@ FetchContent_Declare(psxlua
     GIT_REPOSITORY https://github.com/rixnobis/psxlua.git
     GIT_TAG f3e9b015feb481cc1257e80609e7138cc3bd82d6
     SOURCE_SUBDIR src)
-# libpsxav's SPU-ADPCM encoder (the one psxavenc uses), and dr_wav to read WAV.
-FetchContent_Declare(psxavenc
-    GIT_REPOSITORY https://codeberg.org/WonderfulToolchain/psxavenc.git
-    GIT_TAG f6757f823b707114c22997b7841a8a2898e800b6
-    SOURCE_SUBDIR none)
+# dr_wav and friends read WAV, MP3 and FLAC.
 FetchContent_Declare(dr_libs
     GIT_REPOSITORY https://github.com/mackron/dr_libs.git
     GIT_TAG dfe8377631000664666519fdb83da193fd8037f4
@@ -83,10 +79,11 @@ FetchContent_Declare(googletest
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
 set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
-FetchContent_MakeAvailable(stb nlohmann_json recastnavigation psxlua psxavenc dr_libs cgltf ufbx meshoptimizer lz4 args googletest)
+FetchContent_MakeAvailable(stb nlohmann_json recastnavigation psxlua dr_libs cgltf ufbx meshoptimizer lz4 args googletest)
 
 option(SPLASHEDIT_BUILD_EDITOR "Build the editor (needs SDL3, FreeType, OpenGL)" ON)
 
+add_subdirectory(third_party)
 add_subdirectory(core)
 add_subdirectory(cli)
 

@@ -16,7 +16,7 @@ Build > Export Web Link... writes a smaller folder with no emulator in it: the d
 
 ## Building
 
-Needs CMake 3.24+, a C++20 compiler, SDL3 and FreeType. Dear ImGui and stb are fetched at configure time.
+Needs CMake 3.24+, a C++20 compiler, SDL3 and FreeType. pcsx-redux/support and zlib are git submodules under `third_party/` (clone with `--recursive`, or run `git submodule update --init --recursive`); Dear ImGui, stb and the rest are fetched at configure time.
 
 ```
 cmake -S . -B build -G Ninja
