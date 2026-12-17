@@ -17,7 +17,7 @@ from support.discimage import engine
 
 
 # Stand-in engines: a PS-X EXE header and the strings each loader carries.
-# A movie as psxavenc writes it (2336 bytes a sector, subheader twice): seven
+# A movie in the 2336-byte layout (2336 bytes a sector, subheader twice): seven
 # video sectors then one XA audio sector, and a movie texture (.sbs).
 SECTORS = 16
 
@@ -212,7 +212,7 @@ def test_archive(cli, tmp_path, check, courtyard_copy):
             check(n + ' stored, so it can stream', e['method'] == 0, e['method'])
     check('some entry is LZ4', lz4_seen > 0)
     # The movie: a STREAM entry, its first word the sector count, its sectors as
-    # psxavenc wrote them (psyqo-paths resolveMovie, psxsplash movieplayer.cpp).
+    # they were written (psyqo-paths resolveMovie, psxsplash movieplayer.cpp).
     m = by_hash.get(djb2('MOVIES/INTRO.STR'))
     check('MOVIES/INTRO.STR is in the index', m is not None)
     if m:

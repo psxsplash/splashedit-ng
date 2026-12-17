@@ -58,7 +58,7 @@ int cmdDisc(int argc, char** argv) {
                                               "replaces disc.json's list",
                                               {"track"});
     args::ValueFlagList<std::string> movieArg(p.args, "str file",
-                                              "adds a psxavenc movie (or its .srt subtitles) as MOVIES/<NAME>.STR; any "
+                                              "adds a movie (or its .srt subtitles) as MOVIES/<NAME>.STR; any "
                                               "--movie replaces disc.json's list",
                                               {"movie"});
     args::Flag singleSpeedArg(p.args, "single-speed", "has the engine read the whole disc at single speed, for burned discs",

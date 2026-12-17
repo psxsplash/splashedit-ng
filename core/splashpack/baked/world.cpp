@@ -46,7 +46,7 @@ std::optional<ExportResult> loadScriptsAndAudio(BakedExport& bk) {
         }
         if (fo.object->audio) audioSources.push_back(&fo);
     }
-    // Audio clips: SPU-ADPCM as `psxavenc -t spu -f <rate> [-L]` writes it.
+    // Audio clips: SPU-ADPCM, laid out as core/audio.hh's encodeSpuAdpcm writes it.
     for (const FlatObject* fo : audioSources) {
         const AudioComponent& a = *fo->object->audio;
         std::vector<uint8_t> data;
