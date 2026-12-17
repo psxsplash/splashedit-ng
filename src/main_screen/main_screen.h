@@ -41,6 +41,7 @@
 #include "editor/perfmap.hh"
 #include "editor/timeline_view.hh"
 #include "editor/about_view.hh"
+#include "editor/licences_view.hh"
 #include "emulator.h"
 #include "game_view.h"
 #include "viewport/ps1view.h"

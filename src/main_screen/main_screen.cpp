@@ -624,6 +624,8 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
     stringsWindow(st, doc, size);
     vramWindow(st, size);
     ui::aboutModal(st.about, size);
+    ui::licencesModal(st.about, size);
+    st.about.shown = st.about.shown || st.about.licencesShown;
     ImGui::End();
     return bar;
 }

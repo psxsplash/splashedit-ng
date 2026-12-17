@@ -79,7 +79,13 @@ FetchContent_Declare(googletest
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
 set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
-FetchContent_MakeAvailable(stb nlohmann_json recastnavigation psxlua dr_libs cgltf ufbx meshoptimizer lz4 args googletest)
+# imgui is only built by the editor but fetched here, with the rest, so that the
+# licence table below can read its LICENSE.txt whether or not the editor is built.
+FetchContent_MakeAvailable(imgui stb nlohmann_json recastnavigation psxlua dr_libs cgltf ufbx meshoptimizer lz4 args googletest)
+
+# Third-party licences: the entry table, the check that every dependency has one,
+# and licences.inc / THIRD_PARTY_LICENSES.txt generated at build time.
+include(cmake/licences.cmake)
 
 option(SPLASHEDIT_BUILD_EDITOR "Build the editor (needs SDL3, FreeType, OpenGL)" ON)
 
@@ -197,6 +203,7 @@ add_library(splasheditdoc STATIC
     src/editor/texture_preview.cpp
     src/editor/tv_preview.cpp
     src/editor/frame_rate.cpp
+    src/editor/licences.cpp
     src/editor/palette_edit.cpp
     src/editor/unirom.cpp
     src/editor/ui_canvas/common.cpp
@@ -220,6 +227,7 @@ file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/psxsplash_d_lua.inc.new "${LUAD
 configure_file(${CMAKE_CURRENT_BINARY_DIR}/generated/psxsplash_d_lua.inc.new
                ${CMAKE_CURRENT_BINARY_DIR}/generated/psxsplash_d_lua.inc COPYONLY)
 target_include_directories(splasheditdoc PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+add_dependencies(splasheditdoc third_party_licences)
 find_package(Threads REQUIRED)
 target_link_libraries(splasheditdoc PUBLIC splashcore Threads::Threads)
 if(WIN32)
@@ -233,6 +241,11 @@ else()
 endif()
 
 enable_testing()
+# The licence coverage check (cmake/LicenceTable.cmake) must be able to fire: this
+# runs it on tables with an entry dropped, emptied or pointing nowhere.
+add_test(NAME licence_check COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_CURRENT_SOURCE_DIR}
+    -DDEPS=${FETCHCONTENT_BASE_DIR} -DTMP=${CMAKE_CURRENT_BINARY_DIR}/licence_check_tmp
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cmake/licence_check_test.cmake)
 add_executable(editor_tests
     src/editor/tests/ambient_tests.cpp
     src/editor/tests/asset_browser_tests.cpp
@@ -255,6 +268,7 @@ add_executable(editor_tests
     src/editor/tests/gpu_2_tests.cpp
     src/editor/tests/gpu_tests.cpp
     src/editor/tests/hardware_tests.cpp
+    src/editor/tests/licences_tests.cpp
     src/editor/tests/log_view_tests.cpp
     src/editor/tests/lua_debug_tests.cpp
     src/editor/tests/lua_editor_tests.cpp
@@ -319,8 +333,6 @@ endif()
 if(NOT SPLASHEDIT_BUILD_EDITOR)
     return()
 endif()
-
-FetchContent_MakeAvailable(imgui)
 
 # Use system SDL3 and FreeType when present, otherwise build them, so a
 # plain Windows checkout configures without a package manager.
@@ -452,6 +464,7 @@ add_executable(splashedit
     src/editor/timeline/view_lanes.cpp
     src/editor/timeline/view_rows.cpp
     src/editor/about_view.cpp
+    src/editor/licences_view.cpp
     src/editor/frame_view.cpp
     src/editor/debugger_view.cpp
     src/editor/asset_browser/view.cpp
