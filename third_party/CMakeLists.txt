@@ -27,6 +27,11 @@ endif()
 # fmt, at the version support pins.
 add_library(fmt STATIC ${SUPPORT_DIR}/third_party/fmt/src/format.cc)
 target_include_directories(fmt SYSTEM PUBLIC ${SUPPORT_DIR}/third_party/fmt/include)
+# MSVC: without /utf-8 fmt refuses to build unless Unicode output is off, and
+# nothing here prints through fmt.
+if(MSVC)
+    target_compile_definitions(fmt PUBLIC FMT_UNICODE=0)
+endif()
 
 # pcsx-redux/support: the pieces splashedit-ng uses. File IO (support/file.h),
 # the SPU-ADPCM encoder (supportpsx/adpcm.h) and the CD sector EDC/ECC
