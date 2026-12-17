@@ -23,7 +23,7 @@
 #   psxsplash-7aafc55-LICENSE  psxsplash/psxsplash, main at
 #       7aafc55a21f349303f7c242cff0a70a0bee85af4, LICENSE. The release archives
 #       ship the engine built from the repo's default branch (build.yml, `engine`).
-#   pcsx-redux-0400513-LICENSE  grumpycoders/pcsx-redux, main at
+#   pcsx-redux-0400513-LICENSE  pcsx-redux/pcsx-redux, main at
 #       040051395f134ec97749fd0d8957099d45034534, LICENSE (GPL-2.0). The release
 #       archives ship the latest dev build (build.yml, Package).
 # Updating one: fetch the new file from
@@ -36,7 +36,7 @@ splashedit_licence(ID splashedit-ng NAME "splashedit-ng" URL "https://github.com
     FILE "${CMAKE_CURRENT_SOURCE_DIR}/LICENSE")
 splashedit_licence(ID psxsplash-engine NAME "psxsplash (engine, shipped in release archives)" URL "https://github.com/psxsplash/psxsplash"
     FILE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/licences/psxsplash-7aafc55-LICENSE")
-splashedit_licence(ID pcsx-redux NAME "PCSX-Redux (emulator, shipped in release archives)" URL "https://github.com/grumpycoders/pcsx-redux"
+splashedit_licence(ID pcsx-redux NAME "PCSX-Redux (emulator, shipped in release archives)" URL "https://github.com/pcsx-redux/pcsx-redux"
     FILE "${CMAKE_CURRENT_SOURCE_DIR}/third_party/licences/pcsx-redux-0400513-LICENSE")
 
 # FetchContent dependencies (ID = the FetchContent_Declare name).
