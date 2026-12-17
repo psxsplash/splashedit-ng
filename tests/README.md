@@ -354,14 +354,16 @@ is the one psxsplash's nugget records.
 ## Audio
 
 `cli/test_audio.py` encodes the WAVs in `audio/` at their own rate and compares the ADPCM with
-`audio/expected/`, which psxavenc (`-t spu -f <rate>`, plus `-L` for the looped files) wrote from the
-same 16-bit mono PCM. The encoder is libpsxav's, as in psxavenc, so these match byte for byte.
+`audio/expected/`, written by the same encoder (pcsx-redux/support's `supportpsx/adpcm`). It also
+checks the block layout against `audio/psxavenc/`, which psxavenc (`-t spu -f <rate>`, plus `-L` for
+the looped files) wrote from the same 16-bit mono PCM: same length and the same flag byte in every
+block. The ADPCM bytes themselves differ, the two encoders pick filters and shifts differently.
 Resampling is our own windowed sinc; psxavenc's goes through ffmpeg, so resampled clips differ.
 
     python3 -m pytest cli/test_audio.py --cli <splashpack-cli>
 
 `splashpack-cli audio <in.wav> -o <out> --rate <hz> [--loop] [--trim] --pcm <src.wav>` writes the
-PCM it starts from, which is what was fed to psxavenc to make the expected files.
+PCM it starts from, which is what was fed to psxavenc to make the files in `audio/psxavenc/`.
 
 Clips can also be AIFF, MP3, Ogg Vorbis or FLAC. `audio/formats/` holds a 440 Hz tone as `tone.wav`
 and the same tone encoded to each (sox, lame, oggenc, flac). `cli/test_audioformat.py` decodes each
