@@ -3,6 +3,7 @@
 # DOCTOR: none | drop:<id> (remove the entry) | empty:<id> (point its file at an
 # empty one) | missing:<id> (point it at a file that is not there)
 # Exits non-zero, with the message on stderr, when the check fires.
+cmake_minimum_required(VERSION 3.24)  # policies for `cmake -P` (IN_LIST needs CMP0057)
 set(CMAKE_CURRENT_SOURCE_DIR ${ROOT})
 include(${ROOT}/cmake/LicenceTable.cmake)
 foreach(n imgui stb nlohmann_json recastnavigation psxlua dr_libs cgltf ufbx meshoptimizer lz4 args googletest)

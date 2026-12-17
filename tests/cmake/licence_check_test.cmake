@@ -2,6 +2,7 @@
 #   cmake -DROOT=<repo> -DDEPS=<FETCHCONTENT_BASE_DIR> -DTMP=<scratch> -P licence_check_test.cmake
 # Each case runs licence_check_run.cmake doctored and asserts the exit status and
 # that the message names the offender.
+cmake_minimum_required(VERSION 3.24)  # policies for `cmake -P` (IN_LIST needs CMP0057)
 set(failed "")
 function(expect doctor want_fail needle)
     execute_process(COMMAND ${CMAKE_COMMAND} -DROOT=${ROOT} -DDEPS=${DEPS} -DTMP=${TMP} -DDOCTOR=${doctor}
