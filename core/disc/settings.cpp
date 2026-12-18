@@ -40,6 +40,27 @@ DiscSettings readDiscSettings(const fs::path& file) {
     if (mv != j.end() && mv->is_array())
         for (const auto& m : *mv)
             if (m.is_string()) s.movies.push_back(m.get<std::string>());
+    auto bk = j.find("banks");
+    if (bk != j.end() && bk->is_array())
+        for (const auto& b : *bk) {
+            if (!b.is_object()) continue;
+            SoundBank bank;
+            bank.name = b.value("name", "");
+            auto cl = b.find("clips");
+            if (cl != b.end() && cl->is_array())
+                for (const auto& c : *cl) {
+                    if (!c.is_object()) continue;
+                    BankClip clip;
+                    clip.clip = c.value("clip", "");
+                    clip.name = c.value("name", "");
+                    clip.sampleRate = c.value("sampleRate", 22050);
+                    clip.loop = c.value("loop", false);
+                    clip.reverbSend = c.value("reverbSend", true);
+                    clip.trimLeadingSilence = c.value("trimLeadingSilence", false);
+                    bank.clips.push_back(std::move(clip));
+                }
+            s.banks.push_back(std::move(bank));
+        }
     auto logo = j.find("bootLogo");
     if (logo != j.end() && logo->is_boolean()) s.bootLogo = logo->get<bool>();
     auto speed = j.find("singleSpeed");
@@ -54,6 +75,21 @@ bool writeDiscSettings(const fs::path& file, const DiscSettings& s) {
     j["licence"] = s.licence;
     if (!s.tracks.empty()) j["tracks"] = s.tracks;  // written only when there is music
     if (!s.movies.empty()) j["movies"] = s.movies;  // and when there are movies
+    if (!s.banks.empty()) {  // and banks
+        nlohmann::json banks = nlohmann::json::array();
+        for (const SoundBank& b : s.banks) {
+            nlohmann::json clips = nlohmann::json::array();
+            for (const BankClip& c : b.clips) {
+                nlohmann::json cj = {{"clip", c.clip}, {"name", c.name}, {"sampleRate", c.sampleRate}};
+                if (c.loop) cj["loop"] = true;
+                if (!c.reverbSend) cj["reverbSend"] = false;
+                if (c.trimLeadingSilence) cj["trimLeadingSilence"] = true;
+                clips.push_back(std::move(cj));
+            }
+            banks.push_back({{"name", b.name}, {"clips", std::move(clips)}});
+        }
+        j["banks"] = std::move(banks);
+    }
     if (!s.bootLogo) j["bootLogo"] = false;  // written only when it is off
     if (s.singleSpeed) j["singleSpeed"] = true;  // and this only when it is on
     std::ofstream out(file, std::ios::binary | std::ios::trunc);

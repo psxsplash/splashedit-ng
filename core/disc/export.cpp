@@ -50,6 +50,11 @@ std::string writePcdrvImage(const fs::path& dir, size_t scenes) {
                 files.push_back({utf8(part.filename()), std::move(bytes), std::strcmp(kind, ".geo") == 0});
             }
         if (files.empty()) return "No scene_0.splashpack in " + utf8(dir);
+        // Sound banks Play wrote beside the scenes (<NAME>.SPB), where psxsplash asks for them.
+        for (const fs::directory_entry& e : fs::directory_iterator(dir, ec)) {
+            if (!e.is_regular_file(ec) || e.path().extension() != ".SPB") continue;
+            files.push_back({"BANKS/" + utf8(e.path().filename()), readFile(e.path())});
+        }
         // Written beside the image and moved over it, so psxsplash never opens half of one.
         // Over PCdrv nothing reads past the archive, so no executable and no tail.
         const fs::path next = dir / "psxsplash-next.bin";
@@ -326,10 +331,13 @@ DiscResult buildDisc(const std::vector<const Scene*>& scenes, const fs::path& pr
         // 0's render buffers the build's largest (exportBuild).
         auto spkOf = [&](size_t i) { return tmp / ("scene_" + std::to_string(i) + ".splashpack"); };
         std::vector<ExportResult> all = exportBuild(scenes, projectRoot, spkOf, opt);
+        std::map<std::string, std::vector<uint8_t>> banks = buildBankFiles(disc.banks, projectRoot, r.exported.errors);
         for (size_t i = 0; i < scenes.size(); ++i) {
             const std::string tag = sceneTag(i, scenes.size(), i < names.size() ? names[i] : std::string());
             const fs::path spk = spkOf(i);
             ExportResult& one = all[i];
+            checkPreloads(scenes[i]->settings.preloadBanks, banks, one.stats.spuEnd + one.stats.reverbBytes,
+                          one.warnings);
             for (const std::string& m : one.errors) r.exported.errors.push_back(tag + m);
             for (const std::string& m : one.warnings) r.exported.warnings.push_back(tag + m);
             if (i == 0) r.exported.stats = std::move(one.stats);
@@ -355,6 +363,11 @@ DiscResult buildDisc(const std::vector<const Scene*>& scenes, const fs::path& pr
             // The loading screen psxsplash draws while this scene loads.
             if (fs::exists(part.replace_extension(".loading"))) files.push_back({dir + ".LDG", readFile(part)});
         }
+        // Sound banks: BANKS/<NAME>.SPB, read by psxsplash's archive loader only.
+        if (!banks.empty() && !archive)
+            r.exported.warnings.push_back("Sound banks left out: the CD-ROM build of psxsplash cannot load them");
+        if (archive)
+            for (auto& [file, data] : banks) entries.push_back({"BANKS/" + file, std::move(data)});
         for (DiscFile& m : movies) {
             // An .STR is a STREAM entry the player reads sector by sector; .SBS and .SRT are loaded whole.
             if (archive)

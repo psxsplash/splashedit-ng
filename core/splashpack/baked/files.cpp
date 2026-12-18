@@ -1,5 +1,9 @@
 #include "splashpack/baked/stages.hh"
 
+#include "disc.hh"
+
+#include <algorithm>
+
 namespace splash {
 
 namespace splashpack_detail {
@@ -119,6 +123,33 @@ void writeSpuFile(BakedExport& bk) {
         s.u8(uint8_t((a.reverbSend ? kClipReverbSend : 0) | (st.reverbPreset << kClipReserveShift)));
         for (uint8_t b : audioData[i]) s.u8(b);
         s.align4();
+    }
+    // The sound banks psxsplash loads with the scene, after the clips, where an
+    // engine from before banks stops reading: 'B' 'K' count(u8) 0, then each name
+    // as length(u8) and bytes (psxsplash src/soundbank.hh).
+    std::vector<std::string> preload;
+    for (const std::string& b : bk.scene.settings.preloadBanks) {
+        if (!validBankName(b)) {
+            res.warnings.push_back("Preloaded sound bank \"" + b + "\" is not a bank name; it is left out");
+            continue;
+        }
+        if (std::find(preload.begin(), preload.end(), b) == preload.end()) preload.push_back(b);
+    }
+    if (preload.size() > kMaxBanksLoaded) {
+        res.warnings.push_back("psxsplash holds " + std::to_string(kMaxBanksLoaded) +
+                               " sound banks at once; the scene preloads only the first " +
+                               std::to_string(kMaxBanksLoaded));
+        preload.resize(kMaxBanksLoaded);
+    }
+    if (!preload.empty()) {
+        s.u8('B');
+        s.u8('K');
+        s.u8(uint8_t(preload.size()));
+        s.u8(0);
+        for (const std::string& b : preload) {
+            s.u8(uint8_t(b.size()));
+            for (char c : b) s.u8(uint8_t(c));
+        }
     }
     if (!options.dryRun) s.save(fs::path(outPath).replace_extension(".spu"));
     res.stats.spuFileBytes = s.pos();

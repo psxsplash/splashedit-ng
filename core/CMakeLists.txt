@@ -75,6 +75,7 @@ add_library(splashcore STATIC
     blocks/json.cpp
     blocks/lua.cpp
     disc/archive.cpp
+    disc/banks.cpp
     disc/export.cpp
     disc/image.cpp
     disc/iso.cpp
