@@ -82,9 +82,24 @@ splash::ExportResult exportForPlay(const std::vector<const splash::Scene*>& scen
     for (size_t i = 0; i < scenes.size(); ++i) removeSceneFiles(dir, i);
     std::vector<splash::ExportResult> all = splash::exportBuild(
         scenes, projectRoot, [&](size_t i) { return dir / (sceneStem(i) + ".splashpack"); }, playOptions(projectRoot));
+    // The project's sound banks, as <NAME>.SPB beside the scenes (writePcdrvImage
+    // files them as BANKS/<NAME>.SPB); banks from an earlier play go first.
+    std::vector<fs::path> oldBanks;
+    for (const fs::directory_entry& e : fs::directory_iterator(dir, ec))
+        if (e.path().extension() == ".SPB") oldBanks.push_back(e.path());
+    for (const fs::path& f : oldBanks) fs::remove(f, ec);
+    std::map<std::string, std::vector<uint8_t>> banks =
+        splash::buildBankFiles(loadDiscSettings(projectRoot).banks, projectRoot, r.errors);
+    for (const auto& [file, data] : banks) {
+        std::ofstream out(dir / file, std::ios::binary | std::ios::trunc);
+        out.write(reinterpret_cast<const char*>(data.data()), std::streamsize(data.size()));
+        if (!out) r.errors.push_back("Cannot write " + utf8(dir / file));
+    }
     for (size_t i = 0; i < scenes.size(); ++i) {
         const std::string tag = splash::sceneTag(i, scenes.size(), i < names.size() ? names[i] : std::string());
         splash::ExportResult& one = all[i];
+        splash::checkPreloads(scenes[i]->settings.preloadBanks, banks, one.stats.spuEnd + one.stats.reverbBytes,
+                              one.warnings);
         for (const std::string& m : one.errors) r.errors.push_back(tag + m);
         for (const std::string& m : one.warnings) r.warnings.push_back(tag + m);
         if (i == 0) r.stats = std::move(one.stats);

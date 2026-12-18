@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <map>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -113,11 +115,56 @@ std::pair<std::string, std::string> licenceText(const std::vector<LicenceSector>
 // speed, for burned discs (a console's laser can read a CD-R perfectly at single
 // and badly at double); written only when true. writeDiscSettings returns false
 // when the file cannot be written.
+// A sound bank: clips psxsplash loads and unloads together, from a scene's
+// preload list (SceneSettings::preloadBanks) or Lua (Audio.LoadBank), into
+// BANKS/<NAME>.SPB on the disc (bankFileName). Each clip is encoded as an
+// AudioComponent's is.
+struct BankClip {
+    std::string clip;  // project-relative audio file
+    std::string name;  // what Lua plays it by: "bank/name"
+    int sampleRate = 22050;
+    bool loop = false;
+    bool reverbSend = true;
+    bool trimLeadingSilence = false;
+};
+struct SoundBank {
+    std::string name;
+    std::vector<BankClip> clips;
+};
+// psxsplash's limits: names of 1-15 letters, digits, '_' or '-'; bank names
+// ignore case, clip names do not.
+constexpr size_t kBankNameMax = 15;
+constexpr size_t kMaxBanksLoaded = 8;
+bool validBankName(const std::string& name);
+// "FOREST.SPB" for "forest".
+std::string bankFileName(const std::string& bank);
+// The .SPB psxsplash reads (its src/soundbank.hh): every clip encoded. Sets
+// `error` and returns nothing when a clip cannot be read or a name is invalid.
+std::vector<uint8_t> buildBankFile(const SoundBank& bank, const std::filesystem::path& projectRoot,
+                                   std::string& error);
+// Sound RAM a clip will take (16-byte blocks), from its file's header without
+// encoding it; nothing when the file cannot be read.
+std::optional<size_t> bankClipSpuBytes(const BankClip& clip, const std::filesystem::path& projectRoot);
+// Sound RAM the bank takes (16-byte blocks), from the encoded file.
+size_t bankSpuBytes(const std::vector<uint8_t>& file);
+const SoundBank* findBank(const std::vector<SoundBank>& banks, const std::string& name);
+// Every project bank encoded, keyed by bankFileName; errors for a bank that
+// cannot be built. Shared by the disc and Play.
+std::map<std::string, std::vector<uint8_t>> buildBankFiles(const std::vector<SoundBank>& banks,
+                                                           const std::filesystem::path& projectRoot,
+                                                           std::vector<std::string>& errors);
+// Warnings for a scene's preload list: a bank the project does not have, and
+// banks that do not fit in sound RAM after the scene's clips and reverb
+// (`spuUsed` bytes): psxsplash refuses those when the scene loads.
+void checkPreloads(const std::vector<std::string>& preload, const std::map<std::string, std::vector<uint8_t>>& files,
+                   size_t spuUsed, std::vector<std::string>& warnings);
+
 struct DiscSettings {
     std::string volume;
     std::string licence;
     std::vector<std::string> tracks;
     std::vector<std::string> movies;
+    std::vector<SoundBank> banks;
     bool bootLogo = true;
     bool singleSpeed = false;
 };

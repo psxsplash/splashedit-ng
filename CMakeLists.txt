@@ -254,6 +254,7 @@ add_executable(editor_tests
     src/editor/tests/blocks_2_tests.cpp
     src/editor/tests/blocks_tests.cpp
     src/editor/tests/decal_tests.cpp
+    src/editor/tests/banks_tests.cpp
     src/editor/tests/disc_2_tests.cpp
     src/editor/tests/disc_load_tests.cpp
     src/editor/tests/disc_tests.cpp
@@ -440,6 +441,8 @@ add_executable(splashedit
     src/main_screen/play/perf_map.cpp
     src/main_screen/project_settings/helpers.cpp
     src/main_screen/project_settings/project_files/build_list_vram.cpp
+    src/main_screen/project_settings/project_files/banks.cpp
+    src/main_screen/inspector/scene_sections/sound_banks.cpp
     src/main_screen/project_settings/project_files/disc.cpp
     src/main_screen/project_settings/project_files/standalone_player.cpp
     src/main_screen/project_settings/project_settings.cpp
