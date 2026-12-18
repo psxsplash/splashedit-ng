@@ -53,6 +53,9 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
     // while the scene loads and left out of the scene itself.
     loadingScreenSection(cx);
 
+    // The project's sound banks this scene loads with it (Project Settings).
+    sceneSoundBanksSection(cx);
+
     float top = y;
     // Closed, the body runs under an empty clip rect (see the object inspector's fold).
     const bool renderOpen = section("s_render", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::cpu, color::textDim, "Render buffers",

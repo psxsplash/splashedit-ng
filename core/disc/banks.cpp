@@ -150,6 +150,15 @@ void checkPreloads(const std::vector<std::string>& preload, const std::map<std::
     }
 }
 
+std::optional<size_t> bankClipSpuBytes(const BankClip& c, const fs::path& projectRoot) {
+    try {
+        const AudioFileInfo ai = audioFileInfo(projectRoot / c.clip);
+        return (spuAdpcmBytes(resampledCount(size_t(ai.frames), ai.rate, c.sampleRate), c.loop) + 15) & ~size_t(15);
+    } catch (const std::exception&) {
+        return std::nullopt;
+    }
+}
+
 size_t bankSpuBytes(const std::vector<uint8_t>& f) {
     if (f.size() < 8 || f[0] != 'S' || f[1] != 'B') return 0;
     const size_t count = size_t(f[4] | (f[5] << 8));

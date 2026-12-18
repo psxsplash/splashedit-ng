@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <utility>
@@ -141,6 +142,9 @@ std::string bankFileName(const std::string& bank);
 // `error` and returns nothing when a clip cannot be read or a name is invalid.
 std::vector<uint8_t> buildBankFile(const SoundBank& bank, const std::filesystem::path& projectRoot,
                                    std::string& error);
+// Sound RAM a clip will take (16-byte blocks), from its file's header without
+// encoding it; nothing when the file cannot be read.
+std::optional<size_t> bankClipSpuBytes(const BankClip& clip, const std::filesystem::path& projectRoot);
 // Sound RAM the bank takes (16-byte blocks), from the encoded file.
 size_t bankSpuBytes(const std::vector<uint8_t>& file);
 const SoundBank* findBank(const std::vector<SoundBank>& banks, const std::string& name);

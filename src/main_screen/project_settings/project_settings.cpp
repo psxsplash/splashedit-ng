@@ -59,6 +59,9 @@ void projectSettings(State& st, ImDrawList* dl, ImRect r, float y, editor::Docum
     // licence data Export writes into sectors 0-15. A project setting like
     // vram.json, saved as soon as it changes and not part of undo.
     discSettingsSection(cx);
+    // Sound banks (disc.json too): sets of clips a scene preloads or Lua
+    // loads, each written as BANKS/<NAME>.SPB.
+    soundBanksSection(cx);
     // The project's standalone player (player.json): what Export Standalone
     // Player names the game and its launcher, the launcher's icon and Windows
     // details, and how pcsx-redux starts it. Saved as soon as it changes, not

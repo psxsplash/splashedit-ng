@@ -85,6 +85,10 @@ STDLIB = [
 ]
 STDLIB_TABLES = ["string", "table", "coroutine", "bit32", "debug"]
 
+# Callbacks events.md documents that psxsplash registers and never calls (its
+# "onDestroy never runs" warning): autocomplete does not offer them.
+NEVER_CALLED = {"onDestroy"}
+
 # Callbacks whose arguments events.md gets wrong, as psxsplash calls them:
 # {name: (arguments, sentence added to the doc)}. A Trigger component's
 # script gets the trigger box's index (Lua::OnTriggerEnterScript and
@@ -536,6 +540,8 @@ def main():
             rows.append((table, "", "Table", table, "psxsplash API table."))
         rows.append((table, name, "Function", sig, doc))
     for (_, name), (sig, doc) in sorted(events.items()):
+        if name in NEVER_CALLED:
+            continue
         if name in EVENT_ARGS:
             args, more = EVENT_ARGS[name]
             sig = "%s(%s)" % (name, args)
