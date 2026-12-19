@@ -584,6 +584,10 @@ void testEngineLoaderNote() {
     CHECK(editor::engineLoaderNote(neither, false).empty());
     CHECK(editor::engineLoaderNote(neither, true).empty());
     CHECK(editor::engineLoaderNote(dir / "missing.ps-exe", false).empty());
+    // Both loaders' strings: no telling which build it is, so no note either way.
+    const fs::path both = exe("both.ps-exe", "x scene_%d.splashpack x CDRomDevice::readSectors");
+    CHECK(editor::engineLoaderNote(both, false).empty());
+    CHECK(editor::engineLoaderNote(both, true).empty());
 }
 
 // Build > Performance / Room Debug Overlay: Play and Run on hardware boot the
