@@ -654,6 +654,9 @@ void testDiscExportSettings() {
     none.licence = "none";
     splash::DiscResult plain = splash::exportDisc(scene, project, dir / "cd.ps-exe", dir / "plain.bin", "courtyard", {}, none);
     CHECK(plain.exported.ok());
+    // The engine it read rides on the stats: the meter's capacity is its own.
+    CHECK(plain.exported.stats.engine.kind == splash::EngineKind::Cdrom);
+    CHECK(splash::ramBudget(plain.exported.stats).capacity == plain.exported.stats.engine.ramCapacity());
     std::vector<uint8_t> pb = bytesOf(dir / "plain.bin");
     CHECK(volumeOf(pb).rfind("COURTYARD ", 0) == 0);
     CHECK(pb.size() >= 16 * 2352 && fnv(pb.data(), 16 * 2352) == 0x618f843db4644257ull);
@@ -701,36 +704,90 @@ void testEngineKind() {
         std::memcpy(v.data() + 16, body.data(), body.size());
         return v;
     };
-    CHECK(splash::engineKind(exe("")) == EngineKind::Cdrom);  // no loader string at all
-    CHECK(splash::engineKind(exe("SCENE%d/SCENE_%d.SPK;1")) == EngineKind::Cdrom);
-    CHECK(splash::engineKind(exe("scene_%d.splashpack")) == EngineKind::Pcdrv);
-    CHECK(splash::engineKind(exe("FileLoader: archive of")) == EngineKind::Archive);
-    CHECK(splash::engineKind(exe(std::string("scene_%d.splashpack\0FileLoader: archive of", 42))) == EngineKind::Archive);
-    CHECK(splash::engineKind(exe(std::string("FileLoader: archive of\0scene_%d.splashpack", 42))) == EngineKind::Archive);
+    CHECK(splash::engineInfo(exe("")).kind == EngineKind::Cdrom);  // no loader string at all
+    CHECK(splash::engineInfo(exe("SCENE%d/SCENE_%d.SPK;1")).kind == EngineKind::Cdrom);
+    CHECK(splash::engineInfo(exe("scene_%d.splashpack")).kind == EngineKind::Pcdrv);
+    CHECK(splash::engineInfo(exe("FileLoader: archive of")).kind == EngineKind::Archive);
+    CHECK(splash::engineInfo(exe(std::string("scene_%d.splashpack\0FileLoader: archive of", 42))).kind == EngineKind::Archive);
+    CHECK(splash::engineInfo(exe(std::string("FileLoader: archive of\0scene_%d.splashpack", 42))).kind == EngineKind::Archive);
     // A needle cut short, or spelled differently, is no match.
-    CHECK(splash::engineKind(exe("scene_%d.splashpac")) == EngineKind::Cdrom);
-    CHECK(splash::engineKind(exe("Scene_%d.splashpack")) == EngineKind::Cdrom);
-    CHECK(splash::engineKind(exe("FileLoader: archive")) == EngineKind::Cdrom);
+    CHECK(splash::engineInfo(exe("scene_%d.splashpac")).kind == EngineKind::Cdrom);
+    CHECK(splash::engineInfo(exe("Scene_%d.splashpack")).kind == EngineKind::Cdrom);
+    CHECK(splash::engineInfo(exe("FileLoader: archive")).kind == EngineKind::Cdrom);
 
     // Found anywhere in the file, the last byte included.
     std::vector<uint8_t> tail(2048, 0);
     std::memcpy(tail.data(), "PS-X EXE", 8);
     const std::string pcdrv = "scene_%d.splashpack";
     std::memcpy(tail.data() + tail.size() - pcdrv.size(), pcdrv.data(), pcdrv.size());
-    CHECK(splash::engineKind(tail) == EngineKind::Pcdrv);
+    CHECK(splash::engineInfo(tail).kind == EngineKind::Pcdrv);
     tail.pop_back();  // 2047 bytes: too short to be an exe, whatever it holds
-    CHECK(splash::engineKind(tail) == EngineKind::NotExe);
+    CHECK(splash::engineInfo(tail).kind == EngineKind::NotExe);
 
     // Not a PS-X EXE: wrong magic, short, or empty.
-    CHECK(splash::engineKind(exe("", 2048)) == EngineKind::Cdrom);
-    CHECK(splash::engineKind(exe("", 2047)) == EngineKind::NotExe);
-    CHECK(splash::engineKind({}) == EngineKind::NotExe);
+    CHECK(splash::engineInfo(exe("", 2048)).kind == EngineKind::Cdrom);
+    CHECK(splash::engineInfo(exe("", 2047)).kind == EngineKind::NotExe);
+    CHECK(splash::engineInfo(std::vector<uint8_t>{}).kind == EngineKind::NotExe);
     std::vector<uint8_t> elf = exe("scene_%d.splashpack");
     std::memcpy(elf.data(), "\x7f" "ELF", 4);
-    CHECK(splash::engineKind(elf) == EngineKind::NotExe);
+    CHECK(splash::engineInfo(elf).kind == EngineKind::NotExe);
     std::vector<uint8_t> lower = exe("FileLoader: archive of");
     lower[0] = 'p';
-    CHECK(splash::engineKind(lower) == EngineKind::NotExe);
+    CHECK(splash::engineInfo(lower).kind == EngineKind::NotExe);
+}
+
+// What else the engine's bytes say, and where EngineInfo travels: the disc
+// export stamps the engine it read on its stats, and the RAM meter's capacity
+// is that engine's. Until the engine says its own heap, every engine gets the
+// bundled one's.
+void testEngineInfo() {
+    namespace fs = std::filesystem;
+    using splash::EngineInfo;
+    auto exe = [](const std::string& body) {
+        std::vector<uint8_t> v(4096, 0);
+        std::memcpy(v.data(), "PS-X EXE", 8);
+        std::memcpy(v.data() + 16, body.data(), body.size());
+        return v;
+    };
+    const EngineInfo none = splash::engineInfo(exe(""));
+    CHECK(!none.pcdrvNames && !none.cdromDevice && !none.archiveLoader && !none.pcdrvNet);
+    CHECK(!none.newestSplashpack && !none.readSpeedTag);
+    CHECK(none.heapStart == splash::kEngineHeapStart && none.heapTop == splash::kEngineHeapTop);
+    CHECK(none.heapBytes() == splash::kEngineHeapBytes && none.ramCapacity() == splash::kEngineRamCapacity);
+    CHECK(EngineInfo{}.ramCapacity() == splash::kEngineRamCapacity && EngineInfo{}.kind == splash::EngineKind::NotExe);
+
+    const std::string nul(1, '\0');
+    const std::string body = "CDRomDevice" + nul + "probe:net" + nul + "Scene is newer than this engine (splashpack v31 newest)" +
+                             nul + "psxsplash disc read speed 2";
+    const EngineInfo all = splash::engineInfo(exe(body));
+    CHECK(all.cdromDevice && all.pcdrvNet && !all.pcdrvNames && !all.archiveLoader);
+    CHECK(all.newestSplashpack == 31);
+    CHECK(all.readSpeedTag == size_t(16 + body.find("psxsplash disc read speed 2")));
+    const EngineInfo arch = splash::engineInfo(exe(std::string("FileLoader: archive of\0scene_%d.splashpack", 42)));
+    CHECK(arch.archiveLoader && arch.pcdrvNames && arch.kind == splash::EngineKind::Archive);
+    // Strings count in a file that is no exe; the kind does not.
+    const EngineInfo shortOne = splash::engineInfo(std::vector<uint8_t>{'p', 'r', 'o', 'b', 'e', ':', 'n', 'e', 't'});
+    CHECK(shortOne.pcdrvNet && shortOne.kind == splash::EngineKind::NotExe);
+
+    // From a file, and a file that is not there.
+    const fs::path dir = g_outDir / "engine-info";
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    fs::create_directories(dir, ec);
+    const std::vector<uint8_t> bytes = exe(body);
+    std::ofstream(dir / "e.ps-exe", std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+    const EngineInfo fromFile = splash::engineInfo(dir / "e.ps-exe");
+    CHECK(fromFile.kind == splash::EngineKind::Cdrom && fromFile.pcdrvNet && fromFile.newestSplashpack == 31);
+    const EngineInfo missing = splash::engineInfo(dir / "missing.ps-exe");
+    CHECK(missing.kind == splash::EngineKind::NotExe && !missing.pcdrvNet && missing.ramCapacity() == splash::kEngineRamCapacity);
+
+    // The RAM meter's capacity is the engine's on the stats.
+    splash::ExportStats s;
+    CHECK(splash::ramBudget(s).capacity == splash::kEngineRamCapacity);
+    s.engine.heapStart = splash::kEngineHeapStart + 0x10000;
+    CHECK(splash::ramBudget(s).capacity == splash::kEngineRamCapacity - 0x10000);
+    s.engine.heapStart = splash::kEngineHeapTop;  // nothing left: Budget's least capacity, not a wrap
+    CHECK(splash::ramBudget(s).capacity == 1);
 }
 
 TEST(Disc, testDiscLicenceParse) { testDiscLicenceParse(); }
@@ -743,3 +800,4 @@ TEST(Disc, testLicenceTmd) { testLicenceTmd(); }
 TEST(Disc, testLicencePreview) { testLicencePreview(); }
 TEST(Disc, testDiscExportSettings) { testDiscExportSettings(); }
 TEST(Disc, testEngineKind) { testEngineKind(); }
+TEST(Disc, testEngineInfo) { testEngineInfo(); }

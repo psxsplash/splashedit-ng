@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "engine_info.hh"
 #include "splashpack.hh"
 
 namespace splash {
@@ -432,10 +433,5 @@ DiscResult exportDisc(const Scene& scene, const std::filesystem::path& projectRo
 // warnings: "scene 1 (cave): " (the name only when `name` is not empty), or
 // nothing when the build has one scene.
 std::string sceneTag(size_t index, size_t count, const std::string& name);
-
-// What the engine file is: a CD-ROM build, a PCdrv build, an archive build
-// (it prints "FileLoader: archive of"), or not a PS-X EXE.
-enum class EngineKind { NotExe, Cdrom, Pcdrv, Archive };
-EngineKind engineKind(const std::vector<uint8_t>& exe);
 
 }  // namespace splash

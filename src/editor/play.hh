@@ -170,6 +170,22 @@ std::filesystem::path discEngineFor(const std::filesystem::path& disc, bool boot
 // and psyqo's CDRomDevice strings in the exe; a file with neither or both
 // says nothing.
 std::string engineLoaderNote(const std::filesystem::path& exe, bool disc);
+// The same from the engine's EngineInfo, `exe` naming it in the note.
+std::string engineLoaderNote(const splash::EngineInfo& info, const std::filesystem::path& exe, bool disc);
+
+// splash::engineInfo(exe), read again only when the file changes (its path,
+// size or modification time), for callers that ask every frame.
+class EngineInfoCache {
+public:
+    const splash::EngineInfo& get(const std::filesystem::path& exe);
+
+private:
+    bool m_valid = false;
+    std::filesystem::path m_path;
+    std::uintmax_t m_size = 0;
+    std::filesystem::file_time_type m_time{};
+    splash::EngineInfo m_info;
+};
 
 // Whether `file` holds "probe:net", the name psxsplash's Net.Connect() opens
 // over PCDRV to ask for host networking (psxsplash#121). A psxsplash build

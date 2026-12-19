@@ -8,7 +8,9 @@ static std::filesystem::path engineWithNotes(const editor::PlayTools& eff, splas
     std::string logoNote;
     const std::filesystem::path engine = editor::engineFor(eff, &logoNote);
     if (r.ok() && !logoNote.empty()) r.warnings.push_back(logoNote);
-    if (const std::string n = editor::engineLoaderNote(engine, false); r.ok() && !n.empty()) r.warnings.push_back(n);
+    r.stats.engine = splash::engineInfo(engine);
+    if (const std::string n = editor::engineLoaderNote(r.stats.engine, engine, false); r.ok() && !n.empty())
+        r.warnings.push_back(n);
     if (r.ok()) {
         const std::string versionNote = editor::engineVersionNote(engine, dir());
         if (!versionNote.empty()) r.warnings.push_back(versionNote);
