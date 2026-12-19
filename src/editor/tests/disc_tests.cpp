@@ -690,6 +690,49 @@ void testDiscExportSettings() {
     CHECK(!bad.exported.errors.empty() && bad.exported.errors[0].find("1000") != std::string::npos);
 }
 
+// Which psxsplash build an exe is, from the loader's strings: the archive
+// loader first (it also carries the PCdrv names), then PCdrv, and anything
+// else that is a PS-X EXE of at least one sector is taken as CD-ROM.
+void testEngineKind() {
+    using splash::EngineKind;
+    auto exe = [](const std::string& body, size_t size = 4096) {
+        std::vector<uint8_t> v(size, 0);
+        std::memcpy(v.data(), "PS-X EXE", 8);
+        std::memcpy(v.data() + 16, body.data(), body.size());
+        return v;
+    };
+    CHECK(splash::engineKind(exe("")) == EngineKind::Cdrom);  // no loader string at all
+    CHECK(splash::engineKind(exe("SCENE%d/SCENE_%d.SPK;1")) == EngineKind::Cdrom);
+    CHECK(splash::engineKind(exe("scene_%d.splashpack")) == EngineKind::Pcdrv);
+    CHECK(splash::engineKind(exe("FileLoader: archive of")) == EngineKind::Archive);
+    CHECK(splash::engineKind(exe(std::string("scene_%d.splashpack\0FileLoader: archive of", 42))) == EngineKind::Archive);
+    CHECK(splash::engineKind(exe(std::string("FileLoader: archive of\0scene_%d.splashpack", 42))) == EngineKind::Archive);
+    // A needle cut short, or spelled differently, is no match.
+    CHECK(splash::engineKind(exe("scene_%d.splashpac")) == EngineKind::Cdrom);
+    CHECK(splash::engineKind(exe("Scene_%d.splashpack")) == EngineKind::Cdrom);
+    CHECK(splash::engineKind(exe("FileLoader: archive")) == EngineKind::Cdrom);
+
+    // Found anywhere in the file, the last byte included.
+    std::vector<uint8_t> tail(2048, 0);
+    std::memcpy(tail.data(), "PS-X EXE", 8);
+    const std::string pcdrv = "scene_%d.splashpack";
+    std::memcpy(tail.data() + tail.size() - pcdrv.size(), pcdrv.data(), pcdrv.size());
+    CHECK(splash::engineKind(tail) == EngineKind::Pcdrv);
+    tail.pop_back();  // 2047 bytes: too short to be an exe, whatever it holds
+    CHECK(splash::engineKind(tail) == EngineKind::NotExe);
+
+    // Not a PS-X EXE: wrong magic, short, or empty.
+    CHECK(splash::engineKind(exe("", 2048)) == EngineKind::Cdrom);
+    CHECK(splash::engineKind(exe("", 2047)) == EngineKind::NotExe);
+    CHECK(splash::engineKind({}) == EngineKind::NotExe);
+    std::vector<uint8_t> elf = exe("scene_%d.splashpack");
+    std::memcpy(elf.data(), "\x7f" "ELF", 4);
+    CHECK(splash::engineKind(elf) == EngineKind::NotExe);
+    std::vector<uint8_t> lower = exe("FileLoader: archive of");
+    lower[0] = 'p';
+    CHECK(splash::engineKind(lower) == EngineKind::NotExe);
+}
+
 TEST(Disc, testDiscLicenceParse) { testDiscLicenceParse(); }
 TEST(Disc, testDiscLicenceBuild) { testDiscLicenceBuild(); }
 TEST(Disc, testDiscLicenceRegion) { testDiscLicenceRegion(); }
@@ -699,3 +742,4 @@ TEST(Disc, testLicenceSim) { testLicenceSim(); }
 TEST(Disc, testLicenceTmd) { testLicenceTmd(); }
 TEST(Disc, testLicencePreview) { testLicencePreview(); }
 TEST(Disc, testDiscExportSettings) { testDiscExportSettings(); }
+TEST(Disc, testEngineKind) { testEngineKind(); }
