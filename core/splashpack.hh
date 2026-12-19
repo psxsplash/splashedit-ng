@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "engine_info.hh"
 #include "scene.hh"
 
 namespace splash {
@@ -52,6 +53,9 @@ constexpr uint8_t kRenderFlagReverbShift = 1, kRenderFlagReverbMask = 0x1E, kRen
 constexpr uint8_t kClipReverbSend = 1, kClipReserveShift = 4;
 
 struct ExportStats {
+    // The engine the pack is for: its RAM is what the RAM meter offers. The
+    // bundled engine's unless the export read the one it boots (exportDisc, Play).
+    EngineInfo engine;
     // Fixed cameras whose bake went into the pack (v29 background table).
     int backgrounds = 0;
     struct BackgroundInfo {

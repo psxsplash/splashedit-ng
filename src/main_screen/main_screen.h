@@ -172,6 +172,9 @@ struct State {
 
     // Background dry-run export feeding the status bar's budget meters and problem count.
     editor::LiveExport live;
+    // The build Play boots, for the meters (LiveExport::setEngine); looked at once a second.
+    editor::EngineInfoCache engineInfo;
+    double engineCheckedAt = -1e9;
 
     // Play (F5): export, then pcsx-redux.
     struct Play {

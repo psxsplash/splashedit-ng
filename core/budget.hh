@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "engine_info.hh"
 #include "reverb.hh"
 #include "splashpack.hh"
 
@@ -20,27 +21,8 @@ struct Budget {
 
 constexpr size_t kVramCapacity = 1024 * 512 * 2;
 constexpr size_t kSpuRamCapacity = 512 * 1024;
-// The heap of the engine SplashEdit bundles, psxsplash.ps-exe, which a disc
-// and a PCdrv run boot alike (psxsplash-cdrom.ps-exe is the same bytes). It
-// starts at __heap_start in psxsplash.elf; the PS-X EXE header does not say
-// where (psyqo leaves b_addr/b_size zero, and t_addr + t_size ends before the
-// BSS), so it is written here, from what the engine prints at boot ("Current
-// heap start"). The engine job in .github/workflows/build.yml fails when the
-// built engine's __heap_start is another (tools/engineheapcheck.sh). The
-// -nologo builds start about 48 KB lower and fit more; the -perf and -rooms
-// debug builds start up to about 6 KB higher. psxsplash#169 took 70976 bytes
-// of UI, collision and memory card buffers out of the BSS (0x800c4850 before)
-// and allocates them per scene: uiPoolBytes, collisionBytes, memCardBytes.
-constexpr uint32_t kEngineHeapStart = 0x800b3678;
-// psyqo's allocator hands out nothing past this.
-constexpr uint32_t kEngineHeapTop = 0x801ffff8;
-constexpr size_t kEngineHeapBytes = kEngineHeapTop - kEngineHeapStart;
-// The stack grows down from 0x801fff00 into the same space. Provisional: about
-// 41 KB deep, measured in pcsx-redux on a 6.5k-triangle test scene (the lowest
-// RAM it wrote), not a bound for every scene.
-constexpr size_t kEngineStackReserve = 41 * 1024;
-// What the RAM meter offers a scene.
-constexpr size_t kEngineRamCapacity = kEngineHeapBytes - kEngineStackReserve;
+// The engine heap the RAM meter offers a scene is the engine's own
+// (ExportStats::engine, EngineInfo::ramCapacity in engine_info.hh).
 
 // psxsplash-docs components/objects.md: "roughly 1000-2000 visible triangles
 // per frame at 30fps". The top of that range is the meter's capacity.
@@ -178,7 +160,7 @@ inline std::vector<RamPart> ramParts(const ExportStats& s) {
 inline Budget ramBudget(const ExportStats& s) {
     size_t used = 0;
     for (const RamPart& p : ramParts(s)) used += p.bytes;
-    return {used, kEngineRamCapacity};
+    return {used, std::max<size_t>(1, s.engine.ramCapacity())};  // 1: Budget's least, as fraction() divides
 }
 
 // True when the scene does not fit and would without its per-object cost:

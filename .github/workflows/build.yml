@@ -41,7 +41,7 @@ jobs:
           sparse-checkout: |
             CMakeLists.txt
             tools/psxluapin.sh
-            core/budget.hh
+            core/engine_info.hh
             tools/engineheapcheck.sh
           sparse-checkout-cone-mode: false
       - name: psxlua pin matches the engine's
@@ -79,8 +79,8 @@ jobs:
             mk FPSOVERLAY=1 MEMOVERLAY=1 ROOMDEBUG=1 "$@"
             mv psxsplash.ps-exe "$out/psxsplash-perf-rooms$logo"
             mk "$@"
-            # The editor's RAM meter is sized to this build's heap (core/budget.hh).
-            if [ -z "$logo" ]; then bash editor/tools/engineheapcheck.sh psxsplash.elf editor/core/budget.hh; fi
+            # The editor's RAM meter is sized to this build's heap (core/engine_info.hh).
+            if [ -z "$logo" ]; then bash editor/tools/engineheapcheck.sh psxsplash.elf editor/core/engine_info.hh; fi
             mv psxsplash.ps-exe "$out/psxsplash$logo"
           done
           # Build > Performance Map's engine: the profiler build, whose walk prints "psxsplash: perf ..." lines.

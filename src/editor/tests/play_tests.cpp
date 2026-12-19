@@ -588,6 +588,21 @@ void testEngineLoaderNote() {
     const fs::path both = exe("both.ps-exe", "x scene_%d.splashpack x CDRomDevice::readSectors");
     CHECK(editor::engineLoaderNote(both, false).empty());
     CHECK(editor::engineLoaderNote(both, true).empty());
+    // From an EngineInfo already read, the same notes.
+    for (const fs::path& p : {pcdrv, cdrom, neither, both})
+        for (bool disc : {false, true})
+            CHECK(editor::engineLoaderNote(splash::engineInfo(p), p, disc) == editor::engineLoaderNote(p, disc));
+
+    // The cache reads the file again when it changes, and gives the defaults for none.
+    editor::EngineInfoCache cache;
+    const fs::path e = dir / "cached.ps-exe";
+    CHECK(cache.get(e).kind == splash::EngineKind::NotExe && !cache.get(e).pcdrvNames);
+    std::ofstream(e, std::ios::binary) << std::string("PS-X EXE") + std::string(2040, '\0') + "scene_%d.splashpack";
+    CHECK(cache.get(e).kind == splash::EngineKind::Pcdrv);
+    std::ofstream(e, std::ios::binary) << std::string("PS-X EXE") + std::string(2040, '\0') + "FileLoader: archive of, more";
+    CHECK(cache.get(e).kind == splash::EngineKind::Archive);  // size changed
+    fs::remove(e, ec);
+    CHECK(cache.get(e).kind == splash::EngineKind::NotExe);
 }
 
 // Build > Performance / Room Debug Overlay: Play and Run on hardware boot the

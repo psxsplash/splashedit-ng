@@ -168,19 +168,6 @@ DiscInfo writeLicenceImage(const std::vector<LicenceSector>& licence, const fs::
     return writeDiscImage({}, "LICENCE", bin, licence);
 }
 
-EngineKind engineKind(const std::vector<uint8_t>& exe) {
-    if (exe.size() < 2048 || std::memcmp(exe.data(), "PS-X EXE", 8) != 0) return EngineKind::NotExe;
-    auto has = [&](const char* s) {
-        size_t n = std::strlen(s);
-        return std::search(exe.begin(), exe.end(), s, s + n) != exe.end();
-    };
-    // The archive loader keys its files by the PCdrv names, so it goes first.
-    if (has("FileLoader: archive of")) return EngineKind::Archive;
-    // Each loader names its files differently (psxsplash src/fileloader.cpp).
-    if (has("scene_%d.splashpack")) return EngineKind::Pcdrv;
-    return EngineKind::Cdrom;
-}
-
 std::string sceneTag(size_t index, size_t count, const std::string& name) {
     if (count <= 1) return std::string();
     std::string tag = "scene " + std::to_string(index);
@@ -207,7 +194,8 @@ DiscResult buildDisc(const std::vector<const Scene*>& scenes, const fs::path& pr
         r.exported.errors.push_back(e.what());
         return r;
     }
-    switch (engineKind(exe)) {
+    const EngineInfo info = engineInfo(exe);
+    switch (info.kind) {
         case EngineKind::NotExe:
             r.exported.errors.push_back(utf8(engine) + " is not a PS-X EXE.");
             return r;
@@ -294,12 +282,10 @@ DiscResult buildDisc(const std::vector<const Scene*>& scenes, const fs::path& pr
     }
     // The engine reads this before it can read anything else, so it goes in the engine.
     if (disc.singleSpeed) {
-        static const char tag[] = "psxsplash disc read speed 2";
-        auto at = std::search(exe.begin(), exe.end(), tag, tag + sizeof(tag) - 1);
-        if (at == exe.end())
+        if (!info.readSpeedTag)
             r.exported.errors.push_back(utf8(engine.filename()) + " has no read speed to set: a psxsplash from before single speed.");
         else
-            *(at + sizeof(tag) - 2) = '1';
+            exe[*info.readSpeedTag + std::strlen("psxsplash disc read speed 2") - 1] = '1';
     }
     if (!r.exported.errors.empty()) return r;
 
@@ -332,7 +318,10 @@ DiscResult buildDisc(const std::vector<const Scene*>& scenes, const fs::path& pr
             ExportResult& one = all[i];
             for (const std::string& m : one.errors) r.exported.errors.push_back(tag + m);
             for (const std::string& m : one.warnings) r.exported.warnings.push_back(tag + m);
-            if (i == 0) r.exported.stats = std::move(one.stats);
+            if (i == 0) {
+                r.exported.stats = std::move(one.stats);
+                r.exported.stats.engine = info;
+            }
             if (!one.errors.empty()) continue;
             if (archive) {
                 // Under the names the engine asks for, in the order it loads them.

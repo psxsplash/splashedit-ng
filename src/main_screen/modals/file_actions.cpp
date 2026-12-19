@@ -23,7 +23,7 @@ static void buildDisc(State& st, const editor::Document& doc, std::filesystem::p
         const std::filesystem::path exe = editor::discEngineFor(engine, ds.bootLogo, &logoNote);
         splash::DiscResult r = splash::exportDisc(b.pointers(), root, exe, bin, title, b.names, editor::loadVramSettings(root), ds);
         if (r.exported.ok() && !logoNote.empty()) r.exported.warnings.push_back(logoNote);
-        if (const std::string n = editor::engineLoaderNote(exe, true); r.exported.ok() && !n.empty())
+        if (const std::string n = editor::engineLoaderNote(r.exported.stats.engine, exe, true); r.exported.ok() && !n.empty())
             r.exported.warnings.push_back(n);
         return r;
     });
@@ -135,7 +135,7 @@ static void buildPlayer(State& st, const editor::Document& doc, const std::files
         const std::filesystem::path bin = scratch / fromUtf8(splash::playerFileName(title, true) + ".bin");
         x.disc = splash::exportDisc(b.pointers(), root, exe, bin, title, b.names, editor::loadVramSettings(root), ds);
         if (x.disc.exported.ok() && !logoNote.empty()) x.disc.exported.warnings.push_back(logoNote);
-        if (const std::string n = editor::engineLoaderNote(exe, true); x.disc.exported.ok() && !n.empty())
+        if (const std::string n = editor::engineLoaderNote(x.disc.exported.stats.engine, exe, true); x.disc.exported.ok() && !n.empty())
             x.disc.exported.warnings.push_back(n);
         if (x.disc.exported.ok() && web) {
             if (std::string e = link ? splash::writeWebLink(bin, out, title) : splash::writeWeb(bin, redux, out, title); !e.empty())

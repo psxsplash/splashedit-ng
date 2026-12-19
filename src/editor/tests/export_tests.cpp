@@ -467,6 +467,14 @@ void testLiveExport() {
     CHECK(live.busy());
     live.wait();
     CHECK(live.result() && live.result()->ok());
+    // The meters' engine: the bundled one's until set, then stamped on the kept results.
+    CHECK(splash::ramBudget(live.result()->stats).capacity == splash::kEngineRamCapacity);
+    splash::EngineInfo bigger;
+    bigger.heapStart = splash::kEngineHeapStart - 0x8000;
+    live.setEngine(bigger);
+    CHECK(splash::ramBudget(live.result()->stats).capacity == splash::kEngineRamCapacity + 0x8000);
+    CHECK(live.lastGood() && live.lastGood()->stats.engine.heapStart == bigger.heapStart);
+    live.setEngine({});
     CHECK(live.resultRevision() == d.revision());
     const size_t before = live.result()->stats.splashpackBytes;
     CHECK(d.duplicateObject({0}));
