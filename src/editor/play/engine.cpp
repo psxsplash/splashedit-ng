@@ -213,7 +213,7 @@ std::vector<std::string> missingTools(const PlayTools& t) {
         // A psxsplash built by hand: the overlay build is a separate file beside it.
         if (out.size() > before && (t.overlayPerf || t.overlayRooms))
             out.back() += std::string(". Running xmake in psxsplash builds it under that name (with make: build with") +
-                          (t.overlayPerf ? " FPSOVERLAY=1 MEMOVERLAY=1" : "") + (t.overlayRooms ? " ROOMDEBUG=1" : "") +
+                          (t.overlayPerf ? " FPSOVERLAY=1 MEMOVERLAY=1 PROFILER=1" : "") + (t.overlayRooms ? " ROOMDEBUG=1" : "") +
                           " and save it under that name), or turn the overlay off in the Build menu.";
     }
     if (!t.bios.empty() && !fs::is_regular_file(t.bios, ec)) out.push_back("BIOS not found: " + utf8(t.bios));
