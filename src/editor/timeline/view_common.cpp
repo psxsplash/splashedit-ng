@@ -23,6 +23,8 @@ ImU32 trackColor(TrackType t) {
     if (v >= 5 && v <= 9) return rgb(0xd98ad2);
     if (splash::isScreenTrack(t)) return rgb(0xe8a33c);
     if (t == TrackType::ParticleEvent) return rgb(0xf0d060);
+    if (t == TrackType::RoomVisible) return rgb(0x8fd18a);
+    if (t == TrackType::LuaEvent) return rgb(0xb59cf0);
     if (v >= 14) return color::warn;
     if (t == TrackType::RumbleSmall || t == TrackType::RumbleLarge) return color::textDim;
     return color::good;
@@ -32,6 +34,12 @@ ImU32 withAlpha(ImU32 c, int a) { return (c & 0x00ffffffu) | (ImU32(a) << IM_COL
 
 std::string fmtValue(TrackType t, const KeyValue& v) {
     if (editor::isDiscrete(t)) return v[0] > 0.5f ? "on" : "off";
+    if (t == TrackType::RoomVisible) {
+        std::string s = "Room " + std::to_string(int(std::lround(v[0]))) + (v[1] > 0.5f ? " shown" : " hidden");
+        return v[2] > 0.5f ? s + ", forced" : s;
+    }
+    if (t == TrackType::LuaEvent)
+        return "Event " + std::to_string(int(std::lround(v[0]))) + ", arg " + std::to_string(int(std::lround(v[1])));
     if (t == TrackType::ParticleEvent) {
         const int a = int(std::lround(v[0]));
         if (a != int(splash::ParticleAction::Burst)) return editor::particleActionName(a);

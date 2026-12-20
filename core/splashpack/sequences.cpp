@@ -1,4 +1,5 @@
 #include "splashpack/internal.hh"
+#include "timelineevents.hh"
 
 namespace splash {
 
@@ -8,6 +9,7 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
                     const std::vector<std::string>& objectNames, const std::set<std::string>& offObjectNames,
                     const std::vector<std::string>& clipNames, const std::vector<SkinTarget>& skinTargets, const std::vector<UICanvas>& canvases,
                     const std::vector<std::string>& lightNames, const std::vector<std::string>& particleNames,
+                    int roomCount, const std::vector<TimelineEvent>& events,
                     const VramSettings& vs, float gte, ExportResult& res) {
     const std::string kind = animation ? "animation" : "cutscene";
     if (cutscenes.size() > size_t(kMaxCutscenes))
@@ -61,6 +63,7 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
         return it == particleNames.end() ? -1 : int(it - particleNames.begin());
     };
     auto isParticle = [](TrackType t) { return t == TrackType::ParticleEvent; };
+    auto int16Ok = [](int v) { return v >= -32768 && v <= 32767; };
     std::vector<std::string> seen;
     for (const Sequence& c : cutscenes) {
         std::string where = kind + " '" + c.name + "'";
@@ -82,7 +85,7 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
         }
         for (const CutsceneTrack& t : c.tracks) {
             // Editor-only types (Follow Path) are baked before this; their numbers are not psxsplash's.
-            if (int(t.type) > int(TrackType::ParticleEvent))
+            if (int(t.type) > int(TrackType::LuaEvent))
                 res.errors.push_back(where + ": a track of an editor-only type reached the pack");
             if (t.keyframes.size() > size_t(kMaxKeyframes))
                 res.errors.push_back(where + ": a track has more than " + std::to_string(kMaxKeyframes) + " keyframes");
@@ -131,6 +134,28 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
                                              " has action " + std::to_string(a) + " (0 stop, 1 play, 2 burst, 3 clear)");
                 }
             }
+            if (t.type == TrackType::RoomVisible)
+                for (const Keyframe& k : t.keyframes) {
+                    // psxsplash ignores a room past its rooms (Room.SetVisible does too): the key would do nothing.
+                    const int r = roundToInt(k.value[0]);
+                    if (r < 0 || r >= roomCount)
+                        res.errors.push_back(where + ": a room key at frame " + std::to_string(k.frame) + " names room " +
+                                             std::to_string(r) +
+                                             (roomCount == 0 ? std::string(", but the scene has no rooms")
+                                                             : ", the scene's rooms are 0.." + std::to_string(roomCount - 1)));
+                }
+            if (t.type == TrackType::LuaEvent)
+                for (const Keyframe& k : t.keyframes) {
+                    const std::string at = where + ": a Lua event key at frame " + std::to_string(k.frame);
+                    const int id = roundToInt(k.value[0]), arg = roundToInt(k.value[1]);
+                    if (!int16Ok(id))
+                        res.errors.push_back(at + " has id " + std::to_string(id) + ", outside -32768..32767");
+                    else if (!findTimelineEvent(events, id))
+                        res.errors.push_back(at + " fires event id " + std::to_string(id) +
+                                             ", which is not one of the scene's timeline events (name it, or pick one)");
+                    if (!int16Ok(arg))
+                        res.errors.push_back(at + " has arg " + std::to_string(arg) + ", outside -32768..32767");
+                }
         }
         if (c.audioEvents)
             for (const CutsceneAudioEvent& a : *c.audioEvents)
@@ -220,8 +245,8 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
             w.align4();
             w.patchU32(keyPos[ti], keys.empty() ? 0 : uint32_t(w.pos()));
             for (const Keyframe& k : keys) {
-                // Particle keys are one-shot commands: no curve, written as Step.
-                const Interp interp = isParticle(t.type) ? Interp::Step : k.interp;
+                // Command keys (particle, room, Lua event) fire once: no curve, written as Step.
+                const Interp interp = isCommandTrack(t.type) ? Interp::Step : k.interp;
                 w.u16(uint16_t((int(interp) << 13) | (k.frame & 0x1FFF)));
                 const auto& v = k.value;
                 int16_t o[3] = {0, 0, 0};
@@ -296,6 +321,15 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
                     o[1] = a == int(ParticleAction::Burst) ? byteOf(v[1], 0, 32767) : 0;
                     break;
                 }
+                case TrackType::RoomVisible:
+                    o[0] = int16_t(roundToInt(v[0]));
+                    o[1] = v[1] > 0.5f ? 1 : 0;
+                    o[2] = v[2] > 0.5f ? 1 : 0;
+                    break;
+                case TrackType::LuaEvent:
+                    o[0] = int16_t(roundToInt(v[0]));
+                    o[1] = int16_t(roundToInt(v[1]));
+                    break;
                 }
                 for (int16_t x : o) w.i16(x);
             }

@@ -104,6 +104,7 @@ add_library(splashcore STATIC
     path/bake.cpp
     particles.cpp
     strings.cpp
+    timelineevents.cpp
     terrain.cpp
     skin.cpp
     texture/quantize.cpp

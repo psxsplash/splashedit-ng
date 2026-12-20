@@ -270,10 +270,10 @@ void TimelinePanel::addTrackPopup(editor::Document& doc) {
             if (i >= 0) m_scrollY = std::max(0.0f, (i + 1) * kLaneH - 4 * kLaneH);
         };
         int lastGroup = -1;
-        for (int ti = 0; ti <= int(TrackType::ParticleEvent); ++ti) {
+        for (int ti = 0; ti <= int(TrackType::LuaEvent); ++ti) {
             const TrackType t = TrackType(ti);
             if (!editor::allowedIn(m_ref.kind, t)) continue;
-            const int group = t == TrackType::ParticleEvent ? 6
+            const int group = splash::isCommandTrack(t) ? 6
                               : splash::isScreenTrack(t) ? 5
                               : !editor::needsTarget(t) ? (ti >= 11 ? 4 : 0)
                               : ti >= 14 ? 3 : (ti >= 5 && ti <= 9) ? 2 : 1;

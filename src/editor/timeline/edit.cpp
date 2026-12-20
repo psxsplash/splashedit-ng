@@ -19,6 +19,7 @@
 #include "editor/lua_editor.hh"
 #include "editor/player_view.hh"
 #include "splashpack.hh"
+#include "timelineevents.hh"
 #include "editor/timeline/internal.hh"
 
 namespace editor {
@@ -307,7 +308,7 @@ std::optional<KeyRef> addKey(Document& doc, SeqRef ref, int track, int frame, st
     const bool event = isEventTrack(cur.type);
     // An event track's key is a command, not a value along a curve: a new one plays.
     const KeyValue v = value  ? *value
-                       : event ? KeyValue{float(splash::ParticleAction::Play), 0, 0}
+                       : event ? KeyValue(defaultCommandKey(doc, cur.type))
                                : sample(cur, float(frame), initialValue(doc, cur));
     std::optional<KeyRef> added;
     editSeq(doc, ref, [&](SeqMut& m) {
@@ -712,5 +713,19 @@ bool setLength(Document& doc, SeqRef ref, int frames, const std::string& mergeKe
         mergeKey);
 }
 
+std::optional<int> addTimelineEvent(Document& doc, const std::string& name) {
+    const std::vector<splash::TimelineEvent>& now = doc.scene().timelineEvents;
+    if (!splash::isLuaName(name)) return std::nullopt;
+    for (const splash::TimelineEvent& e : now)
+        if (e.name == name) return std::nullopt;
+    std::vector<splash::TimelineEvent> after = now;
+    splash::TimelineEvent e;
+    e.name = name;
+    e.id = splash::nextTimelineEventId(now);
+    if (e.id > 32767) return std::nullopt;
+    after.push_back(e);
+    doc.execute(std::make_unique<TimelineEventsCommand>(now, std::move(after)), false);
+    return e.id;
+}
 
 }  // namespace editor

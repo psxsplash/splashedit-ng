@@ -98,14 +98,26 @@ bool isDiscrete(splash::TrackType t);
 // Held from key to key (isDiscrete, the fade colour: three values, stepped,
 // and event tracks).
 bool isStepped(splash::TrackType t);
-// Each key is a one-shot command, not a value (particle tracks): no curve,
-// drawn as points. value[0] picks the action, value[1] a burst's count.
+// Each key is a one-shot command, not a value (particle, room and Lua event
+// tracks): no curve, drawn as points. Particle keys: value[0] the action,
+// value[1] a burst's count. Room keys: the room index, visible, force. Lua
+// event keys: the event id, the arg.
 bool isEventTrack(splash::TrackType t);
 // "Stop", "Play", "Burst", "Clear" for a particle key's value[0]; "?" else.
 const char* particleActionName(int action);
 // The export's particle table: the names of the active objects with a
 // Particle Emitter, in flatten order (a particle track writes the index).
 std::vector<std::string> particleEmitters(const Document& doc);
+// The export's rooms, numbered as Room.SetVisible numbers them: the names of
+// the exported Room objects in flatten order (a room key holds the index).
+std::vector<std::string> roomNames(const Document& doc);
+// A new key's value on a command track: particle Play; room 0 hidden; the
+// scene's first Lua event (id 0 when it names none) with arg 0.
+std::array<float, 3> defaultCommandKey(const Document& doc, splash::TrackType t);
+// Adds a named Lua event to the scene (Scene::timelineEvents) with the next
+// free id, as one undo step; returns the id, or nullopt when the name is not
+// a Lua identifier or another event has it.
+std::optional<int> addTimelineEvent(Document& doc, const std::string& name);
 // Camera and rumble tracks drive no named target.
 bool needsTarget(splash::TrackType t);
 // Animations have no camera tracks.
