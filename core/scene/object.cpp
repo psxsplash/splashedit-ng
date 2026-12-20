@@ -99,6 +99,8 @@ Object readObject(const json& j) {
             pc.playerRadius = c.value("playerRadius", pc.playerRadius);
             pc.moveSpeed = c.value("moveSpeed", pc.moveSpeed);
             pc.sprintSpeed = c.value("sprintSpeed", pc.sprintSpeed);
+            pc.turnSpeed = c.value("turnSpeed", pc.turnSpeed);
+            pc.sprintToggle = c.value("sprintToggle", pc.sprintToggle);
             readNav(c, pc.nav);
             pc.jumpHeight = c.value("jumpHeight", pc.jumpHeight);
             pc.gravity = c.value("gravity", pc.gravity);

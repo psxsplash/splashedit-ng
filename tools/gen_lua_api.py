@@ -125,9 +125,20 @@ def registrations(cpp):
     out = []
     stack = []  # one list of (name, kind, cfunc) per open table
     pending = None  # what the last push left on the stack: ("func", cfunc) or ("value", None)
+    init = []  # names of a static {"Name", value} table, taken into the open table by a loop over it
     for line in body.splitlines():
         line = line.split("//")[0].strip()
         if not line:
+            continue
+        entries = re.findall(r'\{"(\w+)",\s*[\w:]+\}', line)
+        if entries:
+            init.extend(entries)
+            continue
+        m = re.match(r"L\.setField\(-2,\s*\w+\.name\);", line)
+        if m and stack:
+            stack[-1].extend((n, "constant", None) for n in init)
+            init = []
+            pending = None
             continue
         m = re.match(r"L\.push\((\w+)\);", line)
         if m:
@@ -143,7 +154,8 @@ def registrations(cpp):
         if m and stack:
             # A helper that fills the open table, e.g. RegisterInputConstants.
             helper = function_body(cpp, r"void LuaAPI::%s\(" % m.group(1))
-            for name in re.findall(r'L\.setField\(-2,\s*"(\w+)"\)', helper):
+            for name in (re.findall(r'\{"(\w+)",\s*[\w:]+\}', helper) +
+                         re.findall(r'L\.setField\(-2,\s*"(\w+)"\)', helper)):
                 stack[-1].append((name, "constant", None))
             continue
         m = re.match(r'L\.setField\(-2,\s*"(\w+)"\);', line)

@@ -127,6 +127,8 @@ std::optional<ExportResult> findPlayer(BakedExport& bk) {
     auto& playerRadius = bk.playerRadius;
     auto& moveSpeed = bk.moveSpeed;
     auto& sprintSpeed = bk.sprintSpeed;
+    auto& turnSpeed = bk.turnSpeed;
+    auto& sprintToggle = bk.sprintToggle;
     auto& jumpHeight = bk.jumpHeight;
     auto& gravity = bk.gravity;
     // PSXSceneExporter: the first active PSXPlayer and PSXNavigationSettings
@@ -157,6 +159,8 @@ std::optional<ExportResult> findPlayer(BakedExport& bk) {
         playerRadius = pc.playerRadius;
         moveSpeed = pc.moveSpeed;
         sprintSpeed = pc.sprintSpeed;
+        turnSpeed = pc.turnSpeed;
+        sprintToggle = pc.sprintToggle;
         jumpHeight = pc.jumpHeight;
         gravity = pc.gravity;
     } else if (navObj) {

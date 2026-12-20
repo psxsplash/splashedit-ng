@@ -68,10 +68,16 @@ void writeHeader(BakedExport& bk) {
     const bool manySkinClips = std::any_of(skins.begin(), skins.end(),
                                            [](const SkinOut& so) { return so.clips.size() > size_t(kSkinMaxClipsV28); });
     // v30's header (the shadow, background and shine words) is under v31 and v32 too.
-    const bool v30Header = hasShine || manySkinClips || hasParticles;
+    // v33 adds turn speed, sprint mode and the stick threshold (4 bytes at 172);
+    // written only when one is not the engine default, so a default scene packs as before.
+    const int turnRaw = int(std::clamp(std::lround(bk.turnSpeed / 180.f * 4096.f / 30.f), 0L, 65535L));
+    const int threshRaw = int(std::clamp(std::lround(scene.settings.stickThreshold * 127.f), 1L, 127L));
+    const int sprintByte = bk.sprintToggle ? 1 : 0;
+    const bool v33 = turnRaw != 80 || sprintByte != 0 || threshRaw != 64;
+    const bool v30Header = hasShine || manySkinClips || hasParticles || v33;
     w.u8('S');
     w.u8('P');
-    w.u16(hasParticles ? particles::kSplashpackVersion : manySkinClips ? 31 : hasShine ? 30 : !backgrounds.empty() ? 29 : hasShadows ? 28 : 27);
+    w.u16(v33 ? 33 : hasParticles ? particles::kSplashpackVersion : manySkinClips ? 31 : hasShine ? 30 : !backgrounds.empty() ? 29 : hasShadows ? 28 : 27);
     w.u16(uint16_t(luaFiles.size()));
     w.u16(uint16_t(exporters.size()));
     res.stats.gameObjects = int(exporters.size());
@@ -180,9 +186,15 @@ void writeHeader(BakedExport& bk) {
         w.u32(0);  // patched when the scene has shine
     }
     // v32: the particle emitter table at byte 168.
-    if (hasParticles) {
+    if (hasParticles || v33) {
         particleTableOffsetPos = w.pos();
         w.u32(0);
+    }
+    // v33: turn speed (fp12 pi-units per frame), sprint mode, stick threshold.
+    if (v33) {
+        w.u16(uint16_t(turnRaw));
+        w.u8(uint8_t(sprintByte));
+        w.u8(uint8_t(threshRaw));
     }
 }
 

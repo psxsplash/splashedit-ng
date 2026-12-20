@@ -32,7 +32,7 @@ def tracks(d, animation):
 
 def headerSize(version):
     """psxsplash splashpackversion.hh splashpackHeaderSize (the export writes the lowest version a scene needs)."""
-    for v, size in ((32, 172), (30, 168), (29, 164), (28, 160), (25, 156), (24, 148), (22, 144), (21, 128)):
+    for v, size in ((33, 176), (32, 172), (30, 168), (29, 164), (28, 160), (25, 156), (24, 148), (22, 144), (21, 128)):
         if version >= v:
             return size
     return 120
