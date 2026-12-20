@@ -95,8 +95,17 @@ const char* trackTypeName(splash::TrackType t);
 int valueCount(splash::TrackType t);
 // The runtime holds the last key's value (on/off tracks) instead of interpolating.
 bool isDiscrete(splash::TrackType t);
-// Held from key to key (isDiscrete, and the fade colour: three values, stepped).
+// Held from key to key (isDiscrete, the fade colour: three values, stepped,
+// and event tracks).
 bool isStepped(splash::TrackType t);
+// Each key is a one-shot command, not a value (particle tracks): no curve,
+// drawn as points. value[0] picks the action, value[1] a burst's count.
+bool isEventTrack(splash::TrackType t);
+// "Stop", "Play", "Burst", "Clear" for a particle key's value[0]; "?" else.
+const char* particleActionName(int action);
+// The export's particle table: the names of the active objects with a
+// Particle Emitter, in flatten order (a particle track writes the index).
+std::vector<std::string> particleEmitters(const Document& doc);
 // Camera and rumble tracks drive no named target.
 bool needsTarget(splash::TrackType t);
 // Animations have no camera tracks.

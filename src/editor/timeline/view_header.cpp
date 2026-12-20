@@ -270,10 +270,11 @@ void TimelinePanel::addTrackPopup(editor::Document& doc) {
             if (i >= 0) m_scrollY = std::max(0.0f, (i + 1) * kLaneH - 4 * kLaneH);
         };
         int lastGroup = -1;
-        for (int ti = 0; ti <= int(TrackType::Trail); ++ti) {
+        for (int ti = 0; ti <= int(TrackType::ParticleEvent); ++ti) {
             const TrackType t = TrackType(ti);
             if (!editor::allowedIn(m_ref.kind, t)) continue;
-            const int group = splash::isScreenTrack(t) ? 5
+            const int group = t == TrackType::ParticleEvent ? 6
+                              : splash::isScreenTrack(t) ? 5
                               : !editor::needsTarget(t) ? (ti >= 11 ? 4 : 0)
                               : ti >= 14 ? 3 : (ti >= 5 && ti <= 9) ? 2 : 1;
             if (lastGroup >= 0 && group != lastGroup) ImGui::Separator();
@@ -284,11 +285,17 @@ void TimelinePanel::addTrackPopup(editor::Document& doc) {
                          ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
                 continue;
             }
-            // What the export can address: objects with a mesh, runtime point lights, canvases, elements.
+            // What the export can address: objects with a mesh, runtime point lights, canvases, elements,
+            // particle emitters.
             const std::vector<std::string> targets = editor::targetsFor(doc, t);
-            if (ImGui::BeginMenu(editor::trackTypeName(t), !targets.empty())) {
-                for (const std::string& name : targets)
+            const std::string row = std::string("timeline.addtrack/") + editor::trackTypeName(t);
+            const bool open = ImGui::BeginMenu(editor::trackTypeName(t), !targets.empty());
+            nameRect(row, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+            if (open) {
+                for (const std::string& name : targets) {
                     if (ImGui::MenuItem(name.c_str(), nullptr, false, !has(t, name))) add(t, name);
+                    nameRect(row + "/" + name, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+                }
                 ImGui::EndMenu();
             }
         }

@@ -194,6 +194,11 @@ FixedValue encodeValue(TrackType t, const KeyValue& v, float gte) {
         case TrackType::Letterbox: o[0] = byteOf(v[0], 0, 120); break;  // half the 240-line screen
         case TrackType::Shake: o[0] = byteOf(v[0], 0, 64); break;
         case TrackType::Trail: o[0] = v[0] > 0.5f ? 1 : 0; break;
+        // The action and a burst's count, as the export writes them.
+        case TrackType::ParticleEvent:
+            o[0] = sat16(roundInt(v[0]));
+            o[1] = roundInt(v[0]) == int(splash::ParticleAction::Burst) ? byteOf(v[1], 0, 32767) : 0;
+            break;
     }
     return o;
 }
@@ -295,8 +300,7 @@ KeyValue sampleFixed(const CutsceneTrack& track, float frame, const KeyValue& in
 }
 
 KeyValue initialValue(const Document& doc, const CutsceneTrack& track) {
-    const int ti = int(track.type);
-    if (ti >= 14 && track.type != TrackType::LightEnabled) {
+    if (splash::isLightTrack(track.type) && track.type != TrackType::LightEnabled) {
         // captureLightTrack: the light as the scene ships it.
         for (const splash::FlatObject& fo : splash::flatten(doc.scene()))
             if (fo.object->name == track.target && fo.object->light) {

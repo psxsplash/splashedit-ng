@@ -22,6 +22,7 @@ ImU32 trackColor(TrackType t) {
     if (t == TrackType::CameraPosition || t == TrackType::CameraRotation || t == TrackType::CameraH) return rgb(0x5ccfe0);
     if (v >= 5 && v <= 9) return rgb(0xd98ad2);
     if (splash::isScreenTrack(t)) return rgb(0xe8a33c);
+    if (t == TrackType::ParticleEvent) return rgb(0xf0d060);
     if (v >= 14) return color::warn;
     if (t == TrackType::RumbleSmall || t == TrackType::RumbleLarge) return color::textDim;
     return color::good;
@@ -31,6 +32,11 @@ ImU32 withAlpha(ImU32 c, int a) { return (c & 0x00ffffffu) | (ImU32(a) << IM_COL
 
 std::string fmtValue(TrackType t, const KeyValue& v) {
     if (editor::isDiscrete(t)) return v[0] > 0.5f ? "on" : "off";
+    if (t == TrackType::ParticleEvent) {
+        const int a = int(std::lround(v[0]));
+        if (a != int(splash::ParticleAction::Burst)) return editor::particleActionName(a);
+        return std::string("Burst ") + std::to_string(std::max(0, int(std::lround(v[1]))));
+    }
     if (t == TrackType::ScreenFadeColor) {
         char c[48];
         std::snprintf(c, sizeof c, "#%02X%02X%02X", int(std::clamp(v[0], 0.f, 1.f) * 255 + 0.5f),
