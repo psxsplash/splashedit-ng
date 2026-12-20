@@ -678,6 +678,12 @@ void testPlayOverlays() {
           miss[0].find("FPSOVERLAY") == std::string::npos);
     CHECK(hwMiss.size() == 1 && hwMiss[0].find("psxsplash-rooms.ps-exe") != std::string::npos);
     CHECK(editor::missingDiscTools(eff).empty());
+    // The performance overlay build carries the profiler too (#488).
+    fs::remove(bundle / "engine" / "psxsplash-perf.ps-exe", ec);
+    want.overlayPerf = true;
+    want.overlayRooms = false;
+    const std::vector<std::string> perfMiss = editor::missingTools(editor::withDefaults(want, bundle));
+    CHECK(perfMiss.size() == 1 && perfMiss[0].find("with FPSOVERLAY=1 MEMOVERLAY=1 PROFILER=1 and save it") != std::string::npos);
 }
 
 // Play and Run on hardware warn when the engine is older or newer than the

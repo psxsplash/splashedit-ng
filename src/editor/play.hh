@@ -21,7 +21,7 @@ namespace editor {
 // The programs Play runs. `bios` is optional: empty lets pcsx-redux use its own.
 // `disc` is the CD-ROM build of psxsplash that Export puts on the disc.
 // overlayPerf and overlayRooms pick the psxsplash build Play and Run on
-// hardware boot: one with the FPS counter and heap bar, the room wireframe,
+// hardware boot: one with the FPS counter, heap bar and profiler, the room wireframe,
 // or both (see overlayEngine). The disc never gets them. bootLogo off makes
 // them boot the build without psxsplash's boot logo (the -nologo one beside
 // it, see engineFor); the disc follows the project's own disc setting.
