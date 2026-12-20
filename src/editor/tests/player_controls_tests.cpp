@@ -39,8 +39,8 @@ static void testPlayerControlsHeader() {
     CHECK(defVersion >= 27 && defVersion < 33);
     {
         splash::Scene sc = base;
-        CHECK(player(sc) && player(sc)->turnSpeed == 105.46875f && !player(sc)->sprintToggle);
-        CHECK(sc.settings.stickThreshold == 0.5f);
+        CHECK(player(sc) && player(sc)->turnSpeed == 105.46875f && !player(sc)->sprintToggle &&
+              player(sc)->stickThreshold == 0.5f);
     }
 
     // Turn speed 210.9375 deg/s: 210.9375 / 180 * 4096 / 30 = 160.
@@ -53,7 +53,7 @@ static void testPlayerControlsHeader() {
     CHECK(tog.size() > 176 && rd16(tog, 2) == 33 && uint8_t(tog[174]) == 1);
     CHECK(tog.size() > 176 && rd16(tog, 172) == 80 && uint8_t(tog[175]) == 64);
 
-    const std::string stick = pack("stick.splashpack", [](splash::Scene& sc) { sc.settings.stickThreshold = 0.25f; });
+    const std::string stick = pack("stick.splashpack", [&](splash::Scene& sc) { player(sc)->stickThreshold = 0.25f; });
     CHECK(stick.size() > 176 && rd16(stick, 2) == 33 && uint8_t(stick[175]) == 32);  // round(0.25 * 127)
     CHECK(stick.size() > 176 && rd16(stick, 172) == 80 && uint8_t(stick[174]) == 0);
 }

@@ -281,8 +281,6 @@ void networkSection(SceneInspector& cx) {
 }
 
 void controllersSection(SceneInspector& cx) {
-    auto& doc = cx.doc;
-    auto& set = cx.set;
     auto& st = cx.st;
     auto& dl = cx.dl;
     auto& y = cx.y;
@@ -297,18 +295,6 @@ void controllersSection(SceneInspector& cx) {
                                   "Controllers", true, true, false);
         if (!open) ImGui::PushClipRect(ImVec2(0, 0), ImVec2(0, 0), false);
         y += 34 + space::xs;
-        // Exported with the scene (the stick-as-buttons threshold), unlike the Play devices below.
-        const ImRect stickRow = row("lstickthresh", "Stick buttons",
-                                    "How far a stick must be pushed, 0 to 1, before its directions count as buttons (Input.LSUP and the rest). "
-                                    "Exported with the scene; Lua can change it with Input.SetAnalogDeadZone.");
-        nameRect("scene.stickthreshold", stickRow);
-        float stickV = set.stickThreshold;
-        const FieldEdit stickFe = numberField("stickthresh", stickRow, fmtShort(set.stickThreshold).c_str(), nullptr, 0, nullptr, &stickV);
-        if (stickFe.changed) {
-            const float t = std::clamp(stickV, 0.01f, 1.f);
-            doc.editSettings([t](splash::SceneSettings& s) { s.stickThreshold = t; }, "stickthresh");
-        }
-        if (stickFe.done) doc.endMerge();
         const editor::PlayInput pi = st.play.tools.input;
         std::string line = "scene: controllers";
         for (int port = 0; port < 2; ++port) {

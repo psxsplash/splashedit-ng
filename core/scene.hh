@@ -180,6 +180,9 @@ struct PlayerComponent {
     // sprinting and a second press ends it, else it sprints while held.
     float turnSpeed = 105.46875f;
     bool sprintToggle = false;
+    // How far a stick must be pushed (fraction of full deflection, 0.01..1)
+    // before its directions count as buttons (Input.LSUP and the rest).
+    float stickThreshold = 0.5f;
     NavBakeSettings nav;
     float jumpHeight = 2.0f;
     float gravity = 20.0f;
@@ -491,9 +494,6 @@ struct SceneSettings {
     // when nearer), so nothing pops in at the edge. Saved only when off: a
     // scene without the key reads as on.
     bool edgeFade = true;
-    // How far a stick must be pushed (fraction of full deflection, 0.01..1)
-    // before its directions count as buttons. Saved only when not 0.5.
-    float stickThreshold = 0.5f;
     // Reverb preset (core/reverb.hh) where no room or zone sets one, and
     // whether CD music feeds the reverb too. Saved only when not the default.
     int reverb = 0;
