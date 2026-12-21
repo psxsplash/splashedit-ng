@@ -363,6 +363,7 @@
 {"PlayerAction", "LookDown", ApiKind::Constant, "PlayerAction.LookDown", ""},
 {"PlayerAction", "Jump", ApiKind::Constant, "PlayerAction.Jump", ""},
 {"PlayerAction", "Sprint", ApiKind::Constant, "PlayerAction.Sprint", ""},
+{"PlayerAction", "Interact", ApiKind::Constant, "PlayerAction.Interact", ""},
 {"PlayerProperty", "", ApiKind::Table, "PlayerProperty", "psxsplash API table."},
 {"PlayerProperty", "MoveSpeed", ApiKind::Constant, "PlayerProperty.MoveSpeed", ""},
 {"PlayerProperty", "SprintSpeed", ApiKind::Constant, "PlayerProperty.SprintSpeed", ""},

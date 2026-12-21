@@ -2220,6 +2220,7 @@ function Player.GetProperty(...) end
 ---@field LookDown integer
 ---@field Jump integer
 ---@field Sprint integer
+---@field Interact integer
 PlayerAction = {}
 
 ---@class PlayerProperty
