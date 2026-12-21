@@ -79,7 +79,10 @@ json writePlayer(const PlayerComponent& pc) {
               {"playerHeight", pc.playerHeight},
               {"playerRadius", pc.playerRadius},
               {"moveSpeed", pc.moveSpeed},
-              {"sprintSpeed", pc.sprintSpeed}};
+              {"sprintSpeed", pc.sprintSpeed},
+              {"turnSpeed", pc.turnSpeed},
+              {"sprintToggle", pc.sprintToggle},
+              {"stickThreshold", pc.stickThreshold}};
     writeNav(j, pc.nav);
     j["jumpHeight"] = pc.jumpHeight;
     j["gravity"] = pc.gravity;

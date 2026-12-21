@@ -93,7 +93,8 @@ struct BakedExport {
     Vec3 playerPos{};
     Quat playerRot{};
     float playerHeight = 1.8f, playerRadius = 0.5f, moveSpeed = 3.f, sprintSpeed = 8.f, jumpHeight = 2.f,
-          gravity = 20.f;
+          gravity = 20.f, turnSpeed = 105.46875f, stickThreshold = 0.5f;
+    bool sprintToggle = false;
     size_t sceneObjects = 0;
     std::vector<bool> streamed;
     std::vector<StreamRegionOut> streamRegions;

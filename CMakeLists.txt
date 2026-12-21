@@ -287,6 +287,7 @@ add_executable(editor_tests
     src/editor/tests/player_2_tests.cpp
     src/editor/tests/player_tests.cpp
     src/editor/tests/prefab_tests.cpp
+    src/editor/tests/player_controls_tests.cpp
     src/editor/tests/project_tests.cpp
     src/editor/tests/ram_parts_tests.cpp
     src/editor/tests/relay_2_tests.cpp

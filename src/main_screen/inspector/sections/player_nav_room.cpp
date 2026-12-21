@@ -9,6 +9,7 @@ void playerSection(ObjectInspector& cx) {
     auto& sectionEnd = cx.sectionEnd;
     auto& compSection = cx.compSection;
     auto& number = cx.number;
+    auto& toggleRow = cx.toggleRow;
     auto& navNotes = cx.navNotes;
     auto& navCells = cx.navCells;
     auto& navBake = cx.navBake;
@@ -26,6 +27,15 @@ void playerSection(ObjectInspector& cx) {
                [](splash::Object& ob, float v) { ob.player->jumpHeight = v; });
         number("psprint", "Sprint speed", "Running speed, while the sprint button is held.", p.sprintSpeed, "m/s", "psprint", 0, 1000,
                [](splash::Object& ob, float v) { ob.player->sprintSpeed = v; });
+        number("pturn", "Turn speed", "How fast the player turns and looks at full stick. Buttons turn at 70% of it.", p.turnSpeed,
+               "deg/s", "pturn", 0, 2000, [](splash::Object& ob, float v) { ob.player->turnSpeed = v; });
+        toggleRow("psprinttoggle", "Toggle sprint",
+                  "On, a press of the sprint button starts sprinting and a second press, or stopping, ends it. Off, the player sprints while it is held.",
+                  p.sprintToggle, [](splash::Object& ob) { ob.player->sprintToggle = !ob.player->sprintToggle; });
+        number("pstick", "Stick buttons",
+               "How far a stick must be pushed, 0 to 1, before its directions count as buttons (Input.LSUP and the rest). "
+               "Lua can change it with Input.SetAnalogDeadZone.",
+               p.stickThreshold, "", "pstick", 0.01f, 1, [](splash::Object& ob, float v) { ob.player->stickThreshold = v; });
         number("pgravity", "Gravity", "How fast the player falls. Earth is about 9.8; higher feels snappier.", p.gravity,
                "m/s\xc2\xb2", "pgravity", 0, 1000, [](splash::Object& ob, float v) { ob.player->gravity = v; });
         number("pstep", "Step height", "Tallest step or ledge the player walks up without jumping. For the nav bake; a Navigation component in the scene overrides it.",

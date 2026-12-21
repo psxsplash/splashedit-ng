@@ -175,6 +175,14 @@ struct PlayerComponent {
     float playerRadius = 0.5f;
     float moveSpeed = 3.0f;
     float sprintSpeed = 8.0f;
+    // Degrees per second at full stick (the engine default, 80 fp12 pi-units per
+    // 30 fps frame); buttons turn at 70% of it. sprintToggle: a press starts
+    // sprinting and a second press ends it, else it sprints while held.
+    float turnSpeed = 105.46875f;
+    bool sprintToggle = false;
+    // How far a stick must be pushed (fraction of full deflection, 0.01..1)
+    // before its directions count as buttons (Input.LSUP and the rest).
+    float stickThreshold = 0.5f;
     NavBakeSettings nav;
     float jumpHeight = 2.0f;
     float gravity = 20.0f;
