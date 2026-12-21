@@ -35,7 +35,9 @@ void interactableSection(ObjectInspector& cx) {
             int cur = -1;
             for (int i = 0; i < 16; i++)
                 if (bits[i] == in.button) cur = i;
-            const ImRect br = row("libutton", "Button", "The pad button that uses the object.");
+            const ImRect br = row("libutton", "Button",
+                                  "The pad button that uses the object. A script can change it for every object with "
+                                  "Player.SetAction(PlayerAction.Interact, ...).");
             nameRect("obj.ibutton", br);
             int pick = dropdownMenu("ibutton", br, nullptr, cur >= 0 ? names[cur] : "None", std::vector<const char*>(names, names + 16), cur);
             if (pick >= 0) doc.edit(path, [&](splash::Object& ob) { ob.interactable->button = bits[pick]; });
