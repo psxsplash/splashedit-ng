@@ -97,6 +97,9 @@ EVENT_ARGS = {
     "onButtonRelease": ("self, button, player", "player is who let go, 1 to 8 (as in Input.IsHeld)."),
 }
 
+# Callbacks events.md lists only to say psxsplash never calls them: not offered.
+NEVER_CALLED = {"onDestroy"}
+
 
 def read(path):
     with open(path, encoding="utf-8") as f:
@@ -200,8 +203,10 @@ def clean_md(s):
 
 
 def docs_entries(md, pattern):
-    """{(table, name): (signature, doc)} from ```lua blocks of bare signatures
-    followed by a paragraph of prose."""
+    """{(table, name): (signature, doc, comment)} from ```lua blocks of bare
+    signatures. The paragraph after a block is the doc of its function; after a
+    block of several functions it is nobody's, and each has only the comment on
+    its own line."""
     out = {}
     lines = md.splitlines()
     i = 0
@@ -225,13 +230,16 @@ def docs_entries(md, pattern):
         while k < len(lines) and lines[k].strip() and not lines[k].startswith(("```", "#", "!!!", "|", "---")):
             prose.append(lines[k].strip())
             k += 1
-        doc = clean_md(" ".join(prose))
+        # A setter and its getter count as one.
+        alone = len({(m.group("table"), re.sub(r"^(Set|Get|Is)(?=[A-Z])", "", m.group("name"))) for m in sigs}) == 1
+        doc = clean_md(" ".join(prose)) if alone else ""
         for m in sigs:
             key = (m.group("table") or "", m.group("name"))
-            sig = m.group(0).split("--")[0].strip()
+            sig, _, comment = m.group(0).partition("--")
+            sig = sig.strip()
             if sig.startswith("function "):
                 sig = sig[len("function "):]
-            out.setdefault(key, (sig, doc))
+            out.setdefault(key, (sig, doc, clean_md(comment)))
     return out
 
 
@@ -525,22 +533,31 @@ def main():
         lines = comments.get(cfunc, []) if cfunc else []
         if lines and lines[0].startswith(table + "." + name):
             sig, lines = lines[0], lines[1:]
+        elif lines and re.match(r"\w+\.%s\(" % name, lines[0]):
+            lines = lines[1:]  # the signature under another name (Math.Clamp)
         hdoc = " ".join(lines)
-        dsig, ddoc = docs.get((table, name), ("", ""))
+        dsig, ddoc, dcomment = docs.get((table, name), ("", "", ""))
         if not sig:
             # Unknown arguments: "(...)", not "()" which would read as none.
             sig = dsig or (table + "." + name + ("(...)" if kind == "function" else ""))
         doc = ddoc or hdoc
+        if not doc:
+            # A comment that only says what comes back belongs to the signature.
+            m = re.match(r"->\s*(.+)$", dcomment)
+            if not m:
+                doc = dcomment
+            elif "->" not in sig:
+                sig += " " + m.group(0)
         rows.append((table, name, "Function" if kind == "function" else "Constant", sig, doc))
     # Documented tables the engine gets from elsewhere (FixedPoint is psyqo-lua's).
     # psyqo-lua's own signature wins, the docs' prose wins.
-    for (table, name), (sig, doc) in sorted(docs.items()):
+    for (table, name), (sig, doc, comment) in sorted(docs.items()):
         if table in tables:
             continue
         if not any(r[0] == table and r[1] == "" for r in rows):
             rows.append((table, "", "Table", table, "psxsplash API table."))
         csig, cdoc = fixed.get((table, name), ("", ""))
-        rows.append((table, name, "Function", csig or sig, doc or cdoc))
+        rows.append((table, name, "Function", csig or sig, doc or cdoc or comment))
     for (table, name), (sig, doc) in fixed.items():
         if (table, name) in docs:
             continue
@@ -548,6 +565,8 @@ def main():
             rows.append((table, "", "Table", table, "psxsplash API table."))
         rows.append((table, name, "Function", sig, doc))
     for (_, name), (sig, doc) in sorted(events.items()):
+        if name in NEVER_CALLED:
+            continue
         if name in EVENT_ARGS:
             args, more = EVENT_ARGS[name]
             sig = "%s(%s)" % (name, args)
