@@ -265,7 +265,7 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
                 } else if (spec->field == splash::BlockField::Button || spec->field == splash::BlockField::Variable ||
                            spec->field == splash::BlockField::Object || spec->field == splash::BlockField::Sound ||
                            spec->field == splash::BlockField::Cutscene || spec->field == splash::BlockField::Light ||
-                           spec->field == splash::BlockField::Emitter || spec->field == splash::BlockField::StringKey || spec->field == splash::BlockField::UiText ||
+                           spec->field == splash::BlockField::Emitter || spec->field == splash::BlockField::Trigger || spec->field == splash::BlockField::StringKey || spec->field == splash::BlockField::UiText ||
                            spec->field == splash::BlockField::Device || spec->field == splash::BlockField::Stick) {
                     m_picking = h.path;
                     m_pickPlayer = false;
@@ -517,6 +517,12 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
                 col = blocks::objects;
                 all = context.emitters;
                 break;
+            case splash::BlockField::Trigger:
+                title = "Trigger";
+                ic = icon::box;
+                col = blocks::objects;
+                all = context.triggers;
+                break;
             case splash::BlockField::StringKey:
                 title = "Key";
                 ic = icon::type;
@@ -563,6 +569,7 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
             const char* blurb = odd ? (kind == splash::BlockField::Variable ? "Not a variable of this script"
                                        : kind == splash::BlockField::Light  ? "Not a runtime light in this scene"
                                        : kind == splash::BlockField::Emitter ? "No particle emitter on an object of this name"
+                                       : kind == splash::BlockField::Trigger ? "No Trigger on an object of this name"
                                        : kind == splash::BlockField::StringKey ? "Not in the string table"
                                                                             : "Not in this scene")
                                 : l == "self" && kind == splash::BlockField::Object ? "The object this script is on"
@@ -572,11 +579,14 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
         // No runtime lights: say how to make one rather than show an empty list.
         // It cannot be picked, and sits past `labels` so no pick maps to it.
         const bool noLights = (kind == splash::BlockField::Light && context.lights.empty()) ||
-                              (kind == splash::BlockField::Emitter && context.emitters.empty());
+                              (kind == splash::BlockField::Emitter && context.emitters.empty()) ||
+                              (kind == splash::BlockField::Trigger && context.triggers.empty());
         if (noLights && kind == splash::BlockField::Light)
             items.push_back({icon::lightbulb, color::textFaint, kNoLights, nullptr, "Turn on Runtime in a point light's inspector"});
         if (noLights && kind == splash::BlockField::Emitter)
             items.push_back({icon::zap, color::textFaint, kNoEmitters, nullptr, "Add a Particle emitter component to an object"});
+        if (noLights && kind == splash::BlockField::Trigger)
+            items.push_back({icon::box, color::textFaint, kNoTriggers, nullptr, "Add a Trigger component to an object"});
         ImVec2 at = mouse;
         if (const blk::BlockBox* b = curL.find(m_picking)) {
             const blk::Rect& w = m_pickPlayer ? b->player : b->field;

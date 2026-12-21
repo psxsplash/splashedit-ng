@@ -50,6 +50,14 @@ std::vector<SheetNameRef> spriteSheetRefs(const std::string& source);
 std::vector<std::string> spriteSheetRefWarnings(const std::string& script, const std::vector<SheetNameRef>& refs,
                                                 const std::vector<std::string>& sheets);
 
+// A use of the TriggerBoxes global in a script: TriggerBoxes.name,
+// TriggerBoxes["name"], or an empty name for the table used any other way.
+struct TriggerBoxRef {
+    std::string name;
+    int line = 0;  // from 1
+};
+std::vector<TriggerBoxRef> triggerBoxRefs(const std::string& source);
+
 // The export warning for `script` (project-relative path), naming each
 // function once at its first line, or "" when `uses` is empty.
 std::string runtimeLuaWarning(const std::string& script, const std::vector<RuntimeLuaUse>& uses);

@@ -26,7 +26,7 @@ def inc_rows(path):
 def test_luadefs(check):
     inc = os.path.join(here, '..', 'src', 'editor', 'lua_api.inc')
     defs = os.path.join(here, '..', 'src', 'editor', 'psxsplash.d.lua')
-    hand = [os.path.join(here, '..', 'src', 'editor', f) for f in ('path_api.inc', 'strings_api.inc')]
+    hand = [os.path.join(here, '..', 'src', 'editor', f) for f in ('path_api.inc', 'strings_api.inc', 'triggers_api.inc')]
     STDLIB_TABLES = {'string', 'table', 'coroutine', 'bit32', 'debug'}
     rows = inc_rows(inc)
     check('lua_api.inc has rows', len(rows) > 300, len(rows))

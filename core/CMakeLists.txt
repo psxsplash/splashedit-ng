@@ -105,6 +105,7 @@ add_library(splashcore STATIC
     particles.cpp
     strings.cpp
     timelineevents.cpp
+    triggernames.cpp
     terrain.cpp
     skin.cpp
     texture/quantize.cpp

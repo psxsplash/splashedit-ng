@@ -115,7 +115,7 @@ Cursor model: the reader walks a cursor from `data + headerSize` through section
 ### 2.1 Lua file metadata (cursor, immediately after header)
 `luaFileCount` x 8 bytes: `{ u32 dataOffset (backfilled at end, absolute), u32 length }`. Length = bytecode length if `CompiledLuaBytecode` has an entry keyed by the source text, else UTF-8 byte count of source. Reader: `struct LuaFile { union{u32 luaCodeOffset; const char* luaCode}; u32 length; }` (R:lua.h:12).
 List order: unique `exporter.LuaFile` in exporter order, then `sceneLuaFile` if not present, then trigger-box lua files (uniqueness via `List.Contains`, i.e. Unity object equality).
-This exporter puts generated files first: the strings library when the scene carries strings, then the timeline events constants when the scene names timeline events (`_G.TimelineEvents = { Name = id, ... }`, core/timelineevents.cpp; ids as the `luaEvent` keys hold them, sec. 2.15), so every later script sees both when it runs.
+This exporter puts generated files first: the Trigger boxes' names when a script uses `TriggerBoxes`, the strings library when the scene carries strings, then the timeline events constants when the scene names timeline events (`_G.TimelineEvents = { Name = id, ... }`, core/timelineevents.cpp; ids as the `luaEvent` keys hold them, sec. 2.15), so every later script sees both when it runs.
 
 ### 2.2 GameObjects (cursor) - 92 bytes each, `gameObjectCount`
 Reader: `static_assert(sizeof(GameObject) == 92`.
