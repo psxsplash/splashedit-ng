@@ -334,7 +334,14 @@ void sizeBumpAllocator(BakedExport& bk) {
         for (const BgOut& b : backgrounds) most = std::max(most, b.image.size() + b.layers.size());
         st.bumpAllocatorNeed += uint32_t(most * 28);
     }
-    st.trianglesInView = st.streamDrawTris;
+    // A terrain's quads: in the fog or the edge fade each is two triangles with
+    // a fog pass, and near the camera some are split.
+    const bool fades = scene.settings.fog.enabled || scene.settings.edgeFade;
+    int terrainQuads = 0;
+    for (const ExpObject& e : exporters)
+        if (e.heightmap) terrainQuads += e.heightmap->quadBudget;
+    if (terrainQuads) st.bumpAllocatorNeed += uint32_t(terrainQuads) * (fades ? 2 * (kFragTexturedTri + kFragGouraudTri) : 52) + 8192;
+    st.trianglesInView = st.streamDrawTris + uint64_t(terrainQuads) * 2;
     {
         uint64_t streamTotal = 0, streamShiny = 0;
         for (size_t i = 0; i < exporters.size(); i++) {

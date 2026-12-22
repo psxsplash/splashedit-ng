@@ -213,6 +213,8 @@ json writeParticles(const ParticleEmitterComponent& p) {
 
 json writeTerrain(const TerrainComponent& t) {
     json j = {{"type", "terrain"}, {"data", t.data}, {"sizeX", t.sizeX}, {"sizeZ", t.sizeZ}, {"tileCells", t.tileCells}};
+    if (t.detailCells != TerrainComponent{}.detailCells) j["detailCells"] = t.detailCells;
+    if (t.asMesh) j["asMesh"] = true;
     putExtras(j, t.extra);
     return j;
 }

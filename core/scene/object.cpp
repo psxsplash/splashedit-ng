@@ -245,9 +245,13 @@ Object readObject(const json& j) {
             t.sizeX = c.value("sizeX", t.sizeX);
             t.sizeZ = c.value("sizeZ", t.sizeZ);
             t.tileCells = c.value("tileCells", t.tileCells);
+            t.detailCells = c.value("detailCells", t.detailCells);
+            t.asMesh = c.value("asMesh", t.asMesh);
             if (!(t.sizeX > 0) || !(t.sizeZ > 0)) fail("object '" + o.name + "': terrain size must be above 0");
             if (t.tileCells < 1 || t.tileCells > 256) fail("object '" + o.name + "': terrain tileCells must be 1..256");
-            t.extra = extrasOf(c, writeTerrain(t));
+            json written = writeTerrain(t);
+            written["detailCells"] = written["asMesh"] = nullptr;
+            t.extra = extrasOf(c, written);
             o.terrain = t;
         } else if (type == "path") {
             PathComponent pc;

@@ -319,6 +319,8 @@ struct TerrainComponent {
     std::string data;  // project-relative .terrain file
     float sizeX = 32, sizeZ = 32;  // metres, centred on the object
     int tileCells = 4;             // layer textures repeat every this many cells
+    int detailCells = 12;          // full detail this many cells around the camera (heightmap only)
+    bool asMesh = false;           // export its triangles instead of the grid
     // Not saved in the scene: read from and written to `data`.
     int resolution = 0;               // cells per side, 0 = not loaded
     std::vector<float> heights;       // (resolution+1)^2, row z then column x, metres

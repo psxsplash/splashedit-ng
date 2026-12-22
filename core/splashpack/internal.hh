@@ -72,6 +72,24 @@ struct SceneLight {
     float r, g, b, intensity, spotAngle, innerSpotAngle;
 };
 
+// A terrain as psxsplash's terrain table holds it (src/terrain.hh there).
+struct HeightmapOut {
+    int cells = 0;                          // per side, a multiple of 16
+    int32_t originX = 0, originZ = 0;       // the grid's corner from the object, raw units
+    int32_t cellX = 0, cellZ = 0;           // 1/65536 raw units
+    std::vector<int16_t> heights;           // (cells + 1)^2, raw units, Y down
+    std::vector<uint8_t> colours;           // (cells + 1)^2, an index in palette
+    std::vector<uint8_t> layers;            // cells^2
+    struct Layer {
+        std::array<std::array<uint8_t, 3>, 256> palette{};
+        int texture = -1;                   // in finalTextures once they are packed, -1 untextured
+    };
+    std::vector<Layer> layer;
+    int tileShift = 0;                      // a texture copy spans 1 << tileShift cells
+    int lodCells = 0;                       // quads of one cell are drawn up to here
+    int quadBudget = 0;                     // most quads a frame
+};
+
 struct ExpObject {
     const FlatObject* flat;
     const Object* obj;
@@ -89,6 +107,7 @@ struct ExpObject {
     std::optional<Bounds> pieceBounds{};     // streaming cut this object: mesh-space bounds of its part
     const Shine* shine = nullptr;            // the shine the object draws (its first shiny material's)
     PsxTexture* shineTexture = nullptr;      // its reflection texture, every texel STP
+    std::shared_ptr<HeightmapOut> heightmap;  // a terrain the engine draws from its grid; it has no tris
 };
 
 // A runtime point light (light table, v24). Scene order is table order, which
@@ -186,6 +205,14 @@ std::vector<Color> meshColors(const FlatObject& fo, const MeshComponent& mc, con
 PsxVert toPsxVertex(Vec3 vertex, float gte, Vec3 normal, Vec2 uv, int width, int height, Color c);
 
 void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, Color ambient, ExportResult& res);
+
+// Why psxsplash cannot draw the object's terrain from its grid, empty when it
+// can: it is exported as a mesh then.
+std::string heightmapProblem(const ExpObject& e, const TerrainComponent& t);
+// Fills e.heightmap from the terrain's grid, and e.drawn for the decals on it.
+// `colours`: of the terrain mesh's vertices, which are the grid's points.
+void buildHeightmap(ExpObject& e, const TerrainComponent& t, float gte, const std::vector<Color>& colours);
+size_t heightmapBytes(const HeightmapOut& h);
 
 bool lightReaches(const RuntimeLight& rl, const Mat34& m, const Bounds& local);
 

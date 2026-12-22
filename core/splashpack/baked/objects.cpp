@@ -151,6 +151,7 @@ std::optional<ExportResult> collectExporters(BakedExport& bk) {
                                            std::to_string(kTerrainMaxLayers) + " layers; the materials past them are not used");
                 terrainMeshes.push_back(buildTerrainMesh(t, int(e.mc->materials.size())));
                 e.mesh = &terrainMeshes.back();
+                bk.terrainGrids[fo.object] = std::move(t);
             } else {
                 e.mesh = meshFor(e.mc->mesh);
             }
@@ -444,7 +445,18 @@ std::optional<ExportResult> buildTriangles(BakedExport& bk) {
     }
     const auto& a = bk.scene.settings.ambient;
     const Color ambient{a[0], a[1], a[2]};
-    for (ExpObject& e : exporters) buildTris(e, gte, e.dynamicLit ? bakedOnlyLights : lights, ambient, res);
+    for (ExpObject& e : exporters) {
+        if (auto grid = bk.terrainGrids.find(e.obj); grid != bk.terrainGrids.end() && !e.obj->terrain->asMesh) {
+            const std::string problem = heightmapProblem(e, grid->second);
+            if (problem.empty()) {
+                buildHeightmap(e, grid->second, gte, meshColors(*e.flat, *e.mc, *e.mesh, lights, ambient));
+                bk.hasHeightmaps = true;
+                continue;
+            }
+            res.warnings.push_back(e.obj->name + ": exported as a mesh, which costs far more RAM and time to draw: " + problem);
+        }
+        buildTris(e, gte, e.dynamicLit ? bakedOnlyLights : lights, ambient, res);
+    }
     if (!res.ok()) return res;
     addDecals(exporters, textureStore, imageFor, gte, res);
     if (!res.ok()) return res;

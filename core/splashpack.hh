@@ -219,6 +219,15 @@ struct ExportStats {
     int shadows = 0;  // blob shadow records written (v28 when not 0)
     int spawnPools = 0;                // spawn pool records written (v35 when not 0)
     uint32_t spawnPoolTableBytes = 0;  // the table and its names
+    // Terrains the console draws from their grid: cells per side, their bytes
+    // in the pack and the most quads a frame draws of them.
+    struct TerrainInfo {
+        std::string name;
+        int cells;
+        uint32_t bytes;
+        int quads;
+    };
+    std::vector<TerrainInfo> terrains;
     // Particle emitters written (v32 when not 0) and their pools: the most
     // particles alive at once (the sum of Max particles), the heap block
     // psxsplash allocates for them when the scene loads (counted in the RAM
