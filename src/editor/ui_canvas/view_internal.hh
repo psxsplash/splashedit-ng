@@ -32,8 +32,9 @@ constexpr ImU32 kGuide = rgb(0xff4fd8);
 constexpr int kChecker = 8;
 constexpr ImU32 kCheckerDark = rgb(0x0c0d10), kCheckerLight = rgb(0x16181d);
 
-// A triangle's round handles: their radius and how far inside the point they sit.
-constexpr float kPointKnob = 7, kPointInset = 14;
+// A triangle's round handles: their radius, how far inside the point they sit and
+// the least size of a rect that has them; a smaller one is left to moving it.
+constexpr float kPointKnob = 7, kPointInset = 14, kPointRoom = 40;
 
 constexpr const char* kDragKey = "uicanvas-drag";
 

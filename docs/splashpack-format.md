@@ -388,9 +388,12 @@ This exporter (`core/splashpack.cpp`, `writeUi`) writes the same records with th
   bytes are 0. The records of a canvas follow its element array, before its strings, each 4-byte aligned
   and 36 bytes (psxsplash `src/uitriangle.hh`, `UITriangleData`), read in place and never written:
   `{i16 points[3][2] (4.12 fractions of the element's rect, 0..4096); u8 colors[3][3] (128 = neutral);
-  u8 flags (bit 0 textured); u8 texpageX, texpageY; u16 clutX, clutY; u8 bitDepthIndex; u8 uv[3][2]
-  (texels from the page's corner); u8 0}`. A point lands at `rectX + ((fx * w + 2048) >> 12)`; its colour
-  is `min(255, element * point >> 7)`. In a `.loading` pack the record is the same. There is no version
+  u8 flags (bit 0 textured; bits 1 to 6 far edge, below); u8 texpageX, texpageY; u16 clutX, clutY; u8 bitDepthIndex; u8 uv[3][2]
+  (texels from the page's corner, never past the texture's last); u8 0}`. A point lands at `rectX + ((fx * w + 2048) >> 12)`; its colour
+  is `min(255, element * point >> 7)`. Flag bit `1 + 2 * point + axis` (u 0, v 1) marks a texel at the
+  texture's far edge, where uv holds the last texel: whenever the element's size changes the engine takes
+  one more there, so that every texel shows, unless a pixel of the triangle would then round to it or the
+  byte would pass 255; it decides so per axis, for all points together (`fitTexels`). In a `.loading` pack the record is the same. There is no version
   bump: an engine without the type loads the element, answers 5 for it, and draws nothing.
 - Line endpoints are written as i16 in both the layout and the type data.
 - More than 24 canvases, 256 elements, 255 elements in one canvas or 3 fonts fails the export; the

@@ -199,6 +199,16 @@ Handle hitPointHandle(const UIElement& e, Rect r, float x, float y, float inset,
     return Handle::None;
 }
 
+bool pointHandlesFit(Rect r, float room) { return float(r.w) >= room && float(r.h) >= room; }
+
+Handle hitTriangleHandle(const UIElement& e, Rect r, float x, float y, float slop, float inset, float knob, float room) {
+    const Handle rect = hitHandle(r, x, y, slop);
+    if (rect == Handle::TopLeft || rect == Handle::TopRight || rect == Handle::BottomLeft || rect == Handle::BottomRight) return rect;
+    if (pointHandlesFit(r, room))
+        if (const Handle p = hitPointHandle(e, r, x, y, inset, knob); p != Handle::None) return p;
+    return rect;
+}
+
 std::array<int, 2> setTrianglePoint(UIElement& e, int i, int x, int y, Screen s) {
     const Rect r = drawn(e, s);
     x = clampi(x, r.x, r.right());

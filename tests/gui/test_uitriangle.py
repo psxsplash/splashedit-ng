@@ -87,6 +87,15 @@ def test_uitriangle(editor, keep, check):
     scene, out, ctl, _ = run(ADD + ['--drag', '@ui.point/B,0,0,%d,%d' % (round(60 * S), 0), '--wait', '5'])
     check('a point stops at the edge of the rect', elements(scene)[0]['points'][1][0] == 1, elements(scene)[0]['points'])
 
+    # A small one has no round handles: a drag from its middle moves it.
+    small = {'type': 'triangle', 'name': 'small', 'visible': True, 'rect': [100, 80, 8, 8], 'anchorMin': [0, 0], 'anchorMax': [0, 0], 'points': FILL}
+    at = '%d,%d' % (round(X + 104 * S), round(Y + 84.5 * S))
+    scene, out, ctl, _ = run(['--click', at, '--wait', '5', '--drag', '%s,%d,%d' % (at, round(104 * S + X + 37 * S), round(Y + 84.5 * S + 23 * S)), '--wait', '5'],
+                             project([small]))
+    e = elements(scene)[0]
+    check('a small one has no round handles', 'ui.point/A' not in ctl and 'ui.pt0a' in ctl, sorted(k for k in ctl if k.startswith('ui.p')))
+    check('and a drag moves it', e['rect'] == [137, 103, 8, 8] and e['points'] == FILL, e)
+
     # A textured one (the wheel over the inspector reaches what does not fit): texel rows, and a typed texel is saved as a fraction.
     tri = {'type': 'triangle', 'name': 'tri', 'visible': True, 'rect': [100, 80, 96, 96], 'anchorMin': [0, 0], 'anchorMax': [0, 0],
            'color': [0.5, 0.5, 0.5], 'points': FILL, 'texture': 'red.png', 'bitDepth': 4, 'cutout': True}

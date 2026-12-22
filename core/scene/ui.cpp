@@ -1,5 +1,7 @@
 #include "scene/internal.hh"
 
+#include "gpu_raster.hh"
+
 namespace splash::sceneimpl {
 
 namespace {
@@ -378,16 +380,32 @@ std::array<std::array<int, 2>, 3> uiTrianglePoints(const UIElement& e, int x, in
     return out;
 }
 
-std::array<std::array<int, 2>, 3> uiTriangleTexels(const UIElement& e, int w, int h, int texW, int texH) {
-    const bool own = e.uv && *e.uv != e.points;
-    const auto& from = own ? *e.uv : e.points;
-    const int size[2] = {texW, texH}, drawn[2] = {w, h};
-    std::array<std::array<int, 2>, 3> out{};
+UiTexels uiTriangleTexels(const UIElement& e, int texW, int texH) {
+    const auto& from = e.uv ? *e.uv : e.points;
+    const int size[2] = {texW, texH};
+    UiTexels out;
     for (size_t i = 0; i < 3; i++)
         for (size_t a = 0; a < 2; a++) {
-            const int last = !own && drawn[a] < 2 * size[a] ? size[a] : size[a] - 1;
-            out[i][a] = clampv(roundToInt(from[i][a] * float(size[a])), 0, std::max(0, last));
+            const int texel = clampv(roundToInt(from[i][a] * float(size[a])), 0, size[a]);
+            out.end[i][a] = texel == size[a];
+            out.at[i][a] = std::min(texel, size[a] - 1);
         }
+    return out;
+}
+
+std::array<std::array<int, 2>, 3> uiTriangleDrawnTexels(const UIElement& e, int w, int h, int texW, int texH) {
+    const UiTexels t = uiTriangleTexels(e, texW, texH);
+    const auto p = uiTrianglePoints(e, 0, 0, w, h);
+    gpuraster::Point q[3];
+    for (size_t i = 0; i < 3; i++) q[i] = {p[i][0], p[i][1], 0, 0, 0, t.at[i][0] + t.end[i][0], t.at[i][1] + t.end[i][1]};
+    bool past[2] = {texW < 256, texH < 256};
+    gpuraster::triangle(q[0], q[1], q[2], false, true, w + 1, h + 1, [&](int, int, int, int, int, int u, int v) {
+        past[0] &= u < texW;
+        past[1] &= v < texH;
+    });
+    auto out = t.at;
+    for (size_t i = 0; i < 3; i++)
+        for (size_t a = 0; a < 2; a++) out[i][a] += t.end[i][a] && past[a];
     return out;
 }
 

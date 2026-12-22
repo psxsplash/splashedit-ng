@@ -83,6 +83,11 @@ Handle hitLineHandle(const splash::UIElement& line, float x, float y, float slop
 std::array<float, 2> pointKnob(const splash::UIElement& e, Rect r, int i, float inset);
 // The handle of the triangle's point at (x, y) within `slop`, else None.
 Handle hitPointHandle(const splash::UIElement& e, Rect r, float x, float y, float inset, float slop);
+// Whether a triangle's point handles are offered: both sides of `r` are at least `room`.
+bool pointHandlesFit(Rect r, float room);
+// The handle of a selected triangle at (x, y): its rect's corners, then its
+// points where they fit, then the rest of the rect as hitHandle has it.
+Handle hitTriangleHandle(const splash::UIElement& e, Rect r, float x, float y, float slop, float inset, float knob, float room);
 // Puts point `i` (0..2) of a triangle at screen pixel (x, y), kept inside its
 // rect; returns where it went.
 std::array<int, 2> setTrianglePoint(splash::UIElement& e, int i, int x, int y, Screen s);

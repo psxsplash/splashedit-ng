@@ -742,10 +742,18 @@ inline uint8_t uiVertexColor(uint8_t element, uint8_t vertex) { return uint8_t(s
 // A colour channel 0..1 as the byte the export writes.
 uint8_t uiColorByte(float c);
 // The texel under each point, from the corner of a texture (or cell) texW x
-// texH texels, for a rect of w x h pixels. A coordinate of 1 with `uv` unset is
-// one past the last texel while the texture is drawn below 2x, as a scaled
-// Image is, so every texel shows; from 2x up, or with its own uv, the last one.
-std::array<std::array<int, 2>, 3> uiTriangleTexels(const UIElement& e, int w, int h, int texW, int texH);
+// texH texels, never past the last one. `end` marks a coordinate at the
+// texture's far edge, which is drawn one further where that is safe.
+struct UiTexels {
+    std::array<std::array<int, 2>, 3> at{};
+    std::array<std::array<bool, 2>, 3> end{};
+};
+UiTexels uiTriangleTexels(const UIElement& e, int texW, int texH);
+// Those the engine draws with when the rect is w x h pixels: one past the last
+// texel at the far edge, so every texel shows, unless a pixel of the triangle
+// would then sample past the texture; the last texel in that case, per axis.
+// Not modelled: an atlas UV of 255 keeps the last texel.
+std::array<std::array<int, 2>, 3> uiTriangleDrawnTexels(const UIElement& e, int w, int h, int texW, int texH);
 
 // Cutscene track types, numbered as psxsplash's TrackType.
 enum class TrackType : uint8_t {

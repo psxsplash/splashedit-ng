@@ -248,7 +248,7 @@ void drawTriangle(Frame& f, const splash::Scene& scene, Assets& assets, const UI
         tw = sh->cellW;
         th = sh->cellH;
     }
-    const auto uv = splash::uiTriangleTexels(e, r.w, r.h, tw, th);
+    const auto uv = splash::uiTriangleDrawnTexels(e, r.w, r.h, tw, th);
     gpuraster::Point q[3];
     for (size_t i = 0; i < 3; i++) {
         uint8_t c[3];
@@ -260,8 +260,12 @@ void drawTriangle(Frame& f, const splash::Scene& scene, Assets& assets, const UI
             f.put(x, y, pack5(cr >> 3, cg >> 3, cb >> 3));
             return;
         }
-        const size_t at = size_t(v0 + std::min(v, th - 1)) * size_t(t->width) + size_t(u0 + std::min(u, tw - 1));
-        const uint16_t w = t->words[at];
+        u += u0, v += v0;
+        if (u >= t->width || v >= t->height) {
+            f.put(x, y, pack5(31, 0, 31));  // the atlas neighbour, not known here
+            return;
+        }
+        const uint16_t w = t->words[size_t(v) * size_t(t->width) + size_t(u)];
         if (w) f.put(x, y, pack5(std::min(31, ((w & 31) * cr) >> 7), std::min(31, (((w >> 5) & 31) * cg) >> 7),
                                  std::min(31, (((w >> 10) & 31) * cb) >> 7)));
     });

@@ -266,9 +266,7 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
     auto handleAt = [&](const UIElement& e) {
         if (e.type == UIElementType::Line) return uic::hitLineHandle(e, mx, my, slop);
         if (e.type == UIElementType::Triangle)
-            if (const uic::Handle p = uic::hitPointHandle(e, uic::drawn(e, s), mx, my, kPointInset / scale, kPointKnob / scale);
-                p != uic::Handle::None)
-                return p;
+            return uic::hitTriangleHandle(e, uic::drawn(e, s), mx, my, slop, kPointInset / scale, kPointKnob / scale, kPointRoom / scale);
         uic::Handle hd = uic::hitHandle(uic::layout(e, s), mx, my, slop);
         return hd;
     };
@@ -497,7 +495,7 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
             if (e.type == UIElementType::Triangle) {
                 // Round handles named A, B, C as in the inspector, just inside the points.
                 const uic::Rect dr = uic::drawn(e, s);
-                for (int i = 2; i >= 0; i--) {
+                for (int i = uic::pointHandlesFit(dr, kPointRoom / scale) ? 2 : -1; i >= 0; i--) {
                     const std::array<float, 2> k = uic::pointKnob(e, dr, i, kPointInset / scale);
                     const ImVec2 at = toScreen(k[0], k[1]);
                     const char name[2] = {char('A' + i), 0};

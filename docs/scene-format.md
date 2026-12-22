@@ -223,7 +223,8 @@ A `triangle` fills three points of its rect:
   tints it as an image's does: 0.5 shows it as it is.
 - `uv` is the texture point under each point, as fractions 0..1 of the texture (of the cell, with a
   sheet). Omitted when equal to `points`: the texture then lies over the rect, at 1:1 one texel per
-  pixel, and the points cut their triangle out of it. Mapping is affine.
+  pixel, and the points cut their triangle out of it. Mapping is affine. A 1 is the texture's far edge:
+  whatever the element's size, no pixel shows a texel past it.
 
 A triangle partly off the screen is cut by the screen's edges, where the other types are squeezed into
 what is left. One wider than 1023 or taller than 511 pixels, or with a point outside -1024..1023, is not

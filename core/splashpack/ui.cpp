@@ -31,18 +31,6 @@ BakedAxis bakeAxis(float amin, float amax, int pos, int size, int res) {
     return b;
 }
 
-// An element's width and height in pixels, its anchors resolved.
-std::array<int, 2> uiElementSize(const UIElement& e, const VramSettings& vs) {
-    const int res[2] = {vs.resolutionX, vs.resolutionY};
-    std::array<int, 2> out{};
-    for (size_t a = 0; a < 2; a++) {
-        out[a] = e.rect[a + 2];
-        if (e.anchorMin[a] != e.anchorMax[a])
-            out[a] += roundToInt(e.anchorMax[a] * float(res[a])) - roundToInt(e.anchorMin[a] * float(res[a]));
-    }
-    return out;
-}
-
 void writeUi(BinWriter& w, size_t tableOffsetPos, const std::vector<UICanvas>& canvases,
              const std::vector<std::vector<PsxTexture*>>& uiTextures, const std::vector<FontSheet>& sheets,
              const std::vector<std::array<int, 2>>& fontVram, const std::map<std::string, int>& fontIndex,
@@ -199,15 +187,12 @@ void writeUi(BinWriter& w, size_t tableOffsetPos, const std::vector<UICanvas>& c
                 for (float f : p) w.i16(int16_t(uiFraction12(f)));
             for (const auto& c : e.vertexColors)
                 for (float v : c) w.u8(rgbByte(v));
-            w.u8(t ? 1 : 0);  // bit 0: textured
-            w.u8(t ? t->texpageX : 0);
-            w.u8(t ? t->texpageY : 0);
-            w.u16(t ? t->clutPackingX : 0);
-            w.u16(t ? t->clutPackingY : 0);
-            w.u8(!t || t->bitDepth == BitDepth::Bpp4 ? 0 : t->bitDepth == BitDepth::Bpp8 ? 1 : 2);
-            std::array<std::array<int, 2>, 3> uv{};
+            UiTexels uv;
+            int u0 = 0, v0 = 0;
             if (t) {
-                int u0 = t->packingX * (16 / int(t->bitDepth)), v0 = t->packingY, tw = t->width, th = t->height;
+                int tw = t->width, th = t->height;
+                u0 = t->packingX * (16 / int(t->bitDepth));
+                v0 = t->packingY;
                 if (const int si = uiSheets[ci][ei]; si >= 0) {
                     const SpriteSheet& sh = spriteSheets[size_t(si)];
                     const int cols = t->width / sh.cellW;
@@ -216,12 +201,21 @@ void writeUi(BinWriter& w, size_t tableOffsetPos, const std::vector<UICanvas>& c
                     tw = sh.cellW;
                     th = sh.cellH;
                 }
-                const std::array<int, 2> size = uiElementSize(e, vs);
-                uv = uiTriangleTexels(e, size[0], size[1], tw, th);
-                for (auto& p : uv) p = {std::min(255, u0 + p[0]), std::min(255, v0 + p[1])};
+                uv = uiTriangleTexels(e, tw, th);
             }
-            for (const auto& p : uv)
-                for (int c : p) w.u8(uint8_t(c));
+            uint8_t flags = t ? 1 : 0;  // bit 0: textured; bits 1-6: u, v of each point at the texture's far edge
+            for (size_t k = 0; k < 6; k++)
+                if (uv.end[k / 2][k % 2]) flags |= uint8_t(2u << k);
+            w.u8(flags);
+            w.u8(t ? t->texpageX : 0);
+            w.u8(t ? t->texpageY : 0);
+            w.u16(t ? t->clutPackingX : 0);
+            w.u16(t ? t->clutPackingY : 0);
+            w.u8(!t || t->bitDepth == BitDepth::Bpp4 ? 0 : t->bitDepth == BitDepth::Bpp8 ? 1 : 2);
+            for (const auto& p : uv.at) {
+                w.u8(uint8_t(u0 + p[0]));
+                w.u8(uint8_t(v0 + p[1]));
+            }
             w.u8(0);
         }
         for (auto& [at, str] : strings) {

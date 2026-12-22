@@ -105,16 +105,33 @@ TEST(UiCanvas, testUiTriangleMath) {
             CHECK(q[1][0] == 5 + p && q[1][1] == 26);
         }
     UIElement e = triangle("t", 0, 0, 32, 32);
+    // A UI Position track starts where it is, off the screen too; a box starts at 0.
+    CHECK((splash::uiPositionTrackStart(triangle("t", -20, 7, 32, 32)) == std::array<int, 2>{-20, 7}));
+    CHECK((splash::uiPositionTrackStart(uiBox("b", -20, 7, 32, 32)) == std::array<int, 2>{0, 7}));
     // Outside the rect it stops at the edge.
     CHECK((editor::uic::setTrianglePoint(e, 0, 90, -4, s) == std::array<int, 2>{32, 0}));
     CHECK(splash::uiVertexColor(200, 128) == 200 && splash::uiVertexColor(200, 255) == 255 && splash::uiVertexColor(200, 64) == 100);
-    // Laid over the rect: one past the last texel below 2x, the last one from 2x up.
+    // The pack holds the last texel at the far edge, and which they are.
+    using Texels = std::array<std::array<int, 2>, 3>;
     e = triangle("t", 0, 0, 32, 32);
-    CHECK((splash::uiTriangleTexels(e, 32, 32, 32, 32) == std::array<std::array<int, 2>, 3>{{{16, 0}, {32, 32}, {0, 32}}}));
-    CHECK((splash::uiTriangleTexels(e, 64, 63, 32, 32) == std::array<std::array<int, 2>, 3>{{{16, 0}, {31, 32}, {0, 32}}}));
-    // Its own: texel k is k / size, never past the last.
-    e.uv = {{{0, 0}, {1, 0.5f}, {3 / 32.f, 1}}};
-    CHECK((splash::uiTriangleTexels(e, 32, 32, 32, 32) == std::array<std::array<int, 2>, 3>{{{0, 0}, {31, 16}, {3, 31}}}));
+    const splash::UiTexels packed = splash::uiTriangleTexels(e, 32, 32);
+    CHECK((packed.at == Texels{{{16, 0}, {31, 31}, {0, 31}}}));
+    CHECK((packed.end == std::array<std::array<bool, 2>, 3>{{{false, false}, {true, true}, {false, true}}}));
+    // Drawn, one past it below 2x and the last itself from 2x up.
+    CHECK((splash::uiTriangleDrawnTexels(e, 32, 32, 32, 32) == Texels{{{16, 0}, {32, 32}, {0, 32}}}));
+    CHECK((splash::uiTriangleDrawnTexels(e, 63, 64, 32, 32) == Texels{{{16, 0}, {32, 31}, {0, 31}}}));
+    // Setting one texel leaves the other two.
+    e.uv = e.points;
+    (*e.uv)[0] = {0.25f, 0};
+    CHECK((splash::uiTriangleDrawnTexels(e, 32, 32, 32, 32) == Texels{{{8, 0}, {32, 32}, {0, 32}}}));
+    // Mirrored, the first column would show texel 32.
+    e.points = {{{0, 0}, {1, 0}, {0, 1}}};
+    e.uv = {{{1, 0}, {0, 0}, {1, 1}}};
+    CHECK((splash::uiTriangleDrawnTexels(e, 32, 32, 32, 32) == Texels{{{31, 0}, {0, 0}, {31, 32}}}));
+    // Below 2x, but skewed by rounding: 61 pixels would show row 32.
+    e = triangle("t", 0, 0, 63, 63);
+    e.points = {{{1, 1}, {0, 1}, {1, 1 / 63.f}}};
+    CHECK((splash::uiTriangleDrawnTexels(e, 63, 63, 32, 32)[0][1] == 31));
 }
 
 TEST(UiCanvas, testUiTriangleExport) {
@@ -184,16 +201,16 @@ TEST(UiCanvas, testUiTriangleExport) {
     CHECK((bytes(b, f2 + 12, 9) == V{128, 128, 128, 128, 128, 128, 255, 0, 64}) && uint8_t(b[f2 + 21]) == 0);
     CHECK(uint8_t(b[els + 2 * 48 + 1]) == 0x05);
     // Textured: the page, CLUT and depth of the Image of the same file (packed
-    // once for both), and its corners below 2x, one past the last texel.
+    // once for both), and its corners, the last texel at the far edge.
     const size_t f3 = record(b, els, 3), im = els + 4 * 48 + 24;
-    CHECK(uint8_t(b[f3 + 21]) == 1);
+    CHECK(uint8_t(b[f3 + 21]) == (1 | 0x08 | 0x10 | 0x40));  // textured; u and v of B, v of C at the far edge
     CHECK(bytes(b, f3 + 22, 7) == [&] {
         V v = bytes(b, im, 6);
         v.push_back(uint8_t(b[im + 10]));
         return v;
     }());
     const V box = bytes(b, im + 6, 4);  // u0, v0, u1, v1
-    CHECK((bytes(b, f3 + 29, 7) == V{box[0] + 16, box[1], box[2] + 1, box[3] + 1, box[0], box[3] + 1, 0}));
+    CHECK((bytes(b, f3 + 29, 7) == V{box[0] + 16, box[1], box[2], box[3], box[0], box[3], 0}));
 
     // On the loading screen: the same record, with its texture in the pack.
     splash::Scene ld = sc;
@@ -205,7 +222,7 @@ TEST(UiCanvas, testUiTriangleExport) {
     if (!lr.ok() || l.size() < 64) return;
     const size_t lels = elements(l, size_t(rd32(l, 12)));
     const size_t l3 = record(l, lels, 3), lim = lels + 4 * 48 + 24;
-    CHECK(uint8_t(l[l3 + 21]) == 1 && bytes(l, l3 + 22, 6) == bytes(l, lim, 6));
+    CHECK(uint8_t(l[l3 + 21]) == uint8_t(b[f3 + 21]) && bytes(l, l3 + 22, 6) == bytes(l, lim, 6));
 
     // The primitive buffer: 28 + 8 a plain triangle, 40 + 8 a textured one.
     auto need = [&](std::vector<UIElement> v) {
@@ -239,10 +256,10 @@ TEST(UiCanvas, testUiTriangleSheet) {
     const std::string b = readAll(project / "s.splashpack");
     if (b.size() < 200) return;
     const size_t els = size_t(rd32(b, size_t(rd32(b, 96)))), at = size_t(rd32(b, els + 24));
-    CHECK(at + 36 <= b.size() && uint8_t(b[at + 21]) == 1);
+    CHECK(at + 36 <= b.size() && (uint8_t(b[at + 21]) & 1));
     // Cell 3 is the lower right 16x16 of the sheet: its apex is 8 texels right of the cell's corner.
     const int u = uint8_t(b[at + 29]) - uint8_t(b[at + 33]), v = uint8_t(b[at + 32]) - uint8_t(b[at + 30]);
-    CHECK(u == 8 && v == 16 && uint8_t(b[at + 33]) >= 16 && uint8_t(b[at + 30]) >= 16);
+    CHECK(u == 8 && v == 15 && uint8_t(b[at + 33]) >= 16 && uint8_t(b[at + 30]) >= 16);
     // A cell the sheet does not have is refused, and a renamed sheet is followed.
     sc.canvases[0].elements[0].cell = 4;
     CHECK(hasError(splash::exportSplashpack(sc, project, project / "s.splashpack"), "outside sprite sheet 'hero'"));
@@ -272,6 +289,15 @@ TEST(UiCanvas, testUiTriangleEdit) {
         CHECK(hitHandle(r, k[0], k[1], 2) == Handle::Move);
     }
     CHECK(hitPointHandle(e, r, float(r.right()), float(r.bottom()), 6, 2) == Handle::None);
+    // At two screen pixels to a canvas pixel (the view's sizes over 2): a
+    // small one has no point handles and moves by its middle; a corner of the
+    // rect goes before a point in it.
+    CHECK(pointHandlesFit(r, 20) && !pointHandlesFit({0, 0, 40, 19}, 20));
+    const auto small = [&](float x, float y) { return hitTriangleHandle(e, {0, 0, 12, 12}, x, y, 2.5f, 7, 3.5f, 20); };
+    CHECK(small(6, 6) == Handle::Move && small(6, 3) == Handle::Move && small(12, 12) == Handle::BottomRight);
+    const auto kb = pointKnob(e, r, 1, 7);
+    CHECK(hitTriangleHandle(e, r, kb[0], kb[1], 2.5f, 7, 3.5f, 20) == Handle::PointB);
+    CHECK(hitTriangleHandle(e, r, float(r.right()), float(r.bottom()), 2.5f, 0, 3.5f, 20) == Handle::BottomRight);
     // A drag of a point is one undo step.
     for (int x = 1; x <= 5; x++)
         CHECK(editElement(d, 0, 0, [&](UIElement& el) { setTrianglePoint(el, 1, r.right() - x, r.bottom(), s); }, "drag"));
