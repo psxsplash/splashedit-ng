@@ -13,7 +13,10 @@
 #      saved file is higher in the middle and has brick cells; the brush ring
 #      shows in the screenshot (overlays off, so only the ring is that green).
 #   2. A raise drag then Ctrl+Z: the saved file is the fixture again.
-#   3. Resolution typed to 16: the triangle meter reads 512, the file is 16.
+#   3. Resolution typed to 20: the grid takes the nearest multiple of 16, so
+#      the triangle meter reads 512 and the file is 16.
+#   4. Texture repeat 6 becomes 8, the detail distance 24 draws more triangles,
+#      and Export as a mesh counts every triangle of the 32 x 32 cells.
 import json, os, re, shutil, struct, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
@@ -108,11 +111,30 @@ def test_terrain(editor, keep, check):
     check('one Ctrl+Z takes the whole stroke back', max(h) == 0 and min(h) == 0, (max(h), min(h)))
 
     # 3. Resolution: resampled, and the triangle meter follows.
-    typed = ['--scroll-to', '@obj.tres'] + W(3) + ['--dblclick', '@obj.tres'] + W(3) + ['--key', 'ctrl+a', '--text', '16', '--key', 'enter'] + \
+    typed = ['--scroll-to', '@obj.tres'] + W(3) + ['--dblclick', '@obj.tres'] + W(3) + ['--key', 'ctrl+a', '--text', '20', '--key', 'enter'] + \
         W(5) + ['--wait-export'] + W(5)
     (n, h, layers), lines, _ = run('resolution', typed)
     tris = [l for l in lines if l.startswith('statusbar: tris ')]
-    check('the triangle meter starts at 32 x 32 cells', tris and tris[0].startswith('statusbar: tris 2048/2000'), tris)
+    check('the triangle meter starts at 32 x 32 cells', tris and tris[0].startswith('statusbar: tris 1600/2000'), tris)
     check('the triangle meter follows the resolution', tris and tris[-1] == 'statusbar: tris 512/2000 good', tris)
     check('the saved grid is 16 x 16 cells', n == 16 and len(h) == 17 * 17 and len(layers) == 256, (n, len(h)))
 
+    # 4. The grid's own rows, then the same terrain as a mesh.
+    def typed_in(control, text):
+        return ['--scroll-to', control] + W(3) + ['--dblclick', control] + W(3) + ['--key', 'ctrl+a', '--text', text, '--key', 'enter'] + \
+            W(5) + ['--wait-export'] + W(5)
+
+    _, lines, shot = run('grid', typed_in('@obj.ttile', '6') + typed_in('@obj.tdetail', '24'))
+    how = [l for l in lines if l.startswith('terrain: as a ')]
+    check('the terrain is drawn from its grid', how and how[0].startswith('terrain: as a grid, detail 12'), how)
+    check('a longer detail distance draws more', how and how[-1] == 'terrain: as a grid, detail 24, 1024 quads a frame', how)
+    if keep: shutil.copy(shot, os.path.splitext(keep)[0] + '-grid.png')
+    scene = json.load(open(os.path.join(os.path.dirname(shot), 'ground.scene'), encoding='utf-8'))
+    t = next(c for c in scene['objects'][0]['components'] if c['type'] == 'terrain')
+    check('the scene has the texture repeat and the detail distance', t['tileCells'] == 8 and t['detailCells'] == 24, t)
+    _, lines, shot = run('mesh', ['--scroll-to', '@obj.ttasmesh'] + W(3) + ['--click', '@obj.ttasmesh'] + W(5) + ['--wait-export'] + W(5))
+    how = [l for l in lines if l.startswith('terrain: as a ')]
+    tris = [l for l in lines if l.startswith('statusbar: tris ')]
+    check('Export as a mesh turns it into one', how and how[-1] == 'terrain: as a mesh', how)
+    check('as a mesh every triangle counts', tris and tris[-1].startswith('statusbar: tris 2048/2000'), tris)
+    if keep: shutil.copy(shot, os.path.splitext(keep)[0] + '-mesh.png')

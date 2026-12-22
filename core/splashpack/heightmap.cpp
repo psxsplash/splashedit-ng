@@ -123,7 +123,7 @@ void buildHeightmap(ExpObject& e, const TerrainComponent& t, float gte, const st
     h.lodCells = std::clamp(t.detailCells, kMinDetailCells, kMaxDetailCells);
     // The patches a radius of 12 cells draws, and more as the radius grows, up
     // to the engine's list (Renderer::kMaxTerrainPatches).
-    h.quadBudget = 16 * std::min(128, 50 * h.lodCells / kMinDetailCells);
+    h.quadBudget = std::min(h.cells * h.cells, 16 * std::min(128, 50 * h.lodCells / kMinDetailCells));
     // What decals lie on: the triangles drawn at full detail.
     const Mesh& m = *e.mesh;
     for (const auto& tri : m.submeshes)

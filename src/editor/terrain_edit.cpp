@@ -79,7 +79,8 @@ void endTerrainStroke(TerrainStroke& s, Document& doc) {
 bool setTerrainResolution(Document& doc, const ObjectPath& path, int resolution) {
     if (!editable(doc, path)) return false;
     const splash::Object* o = doc.object(path);
-    resolution = std::clamp(resolution, 1, splash::kTerrainMaxResolution);
+    if (o->terrain->asMesh) resolution = std::clamp(resolution, 1, splash::kTerrainMaxMeshResolution);
+    else resolution = std::clamp((resolution + 8) / 16 * 16, 16, splash::kTerrainMaxResolution);
     if (resolution == o->terrain->resolution) return false;
     return doc.edit(path, [resolution](splash::Object& ob) {
         if (ob.terrain) splash::resampleTerrain(*ob.terrain, resolution);
@@ -95,6 +96,18 @@ bool setTerrainSize(Document& doc, const ObjectPath& path, float sizeX, float si
     return doc.edit(path, [sizeX, sizeZ](splash::Object& ob) {
         if (ob.terrain) ob.terrain->sizeX = sizeX, ob.terrain->sizeZ = sizeZ;
     }, mergeKey);
+}
+
+int terrainTileCells(const splash::TerrainComponent& t, int cells) {
+    if (t.asMesh) return std::clamp(cells, 1, 256);
+    int p = 1;
+    while (p < 16 && cells * 2 >= p * 3) p *= 2;  // 3 is as near to 4 as to 2
+    return p;
+}
+
+std::string terrainGridLine(int bytes, int quads) {
+    if (bytes < 0) return {};
+    return std::to_string((bytes + 512) / 1024) + " KB of RAM, and at most " + std::to_string(quads * 2) + " triangles a frame";
 }
 
 std::string terrainInfoLine(int triangles, int streamRegions) {

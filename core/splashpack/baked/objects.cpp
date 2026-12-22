@@ -446,14 +446,19 @@ std::optional<ExportResult> buildTriangles(BakedExport& bk) {
     const auto& a = bk.scene.settings.ambient;
     const Color ambient{a[0], a[1], a[2]};
     for (ExpObject& e : exporters) {
-        if (auto grid = bk.terrainGrids.find(e.obj); grid != bk.terrainGrids.end() && !e.obj->terrain->asMesh) {
-            const std::string problem = heightmapProblem(e, grid->second);
-            if (problem.empty()) {
+        if (auto grid = bk.terrainGrids.find(e.obj); grid != bk.terrainGrids.end()) {
+            const bool asMesh = e.obj->terrain->asMesh;
+            const std::string problem = asMesh ? std::string() : heightmapProblem(e, grid->second);
+            if (!asMesh && problem.empty()) {
                 buildHeightmap(e, grid->second, gte, meshColors(*e.flat, *e.mc, *e.mesh, lights, ambient));
                 bk.hasHeightmaps = true;
                 continue;
             }
-            res.warnings.push_back(e.obj->name + ": exported as a mesh, which costs far more RAM and time to draw: " + problem);
+            if (!asMesh) res.warnings.push_back(e.obj->name + ": exported as a mesh, which costs far more RAM and time to draw: " + problem);
+            if (const int n = grid->second.resolution; n > kTerrainMaxMeshResolution)
+                res.errors.push_back(e.obj->name + ": " + std::to_string(n) + " cells a side is too many for a mesh, " +
+                                     std::to_string(kTerrainMaxMeshResolution) + " is the most: lower its resolution" +
+                                     (asMesh ? ", or switch Export as a mesh off" : ""));
         }
         buildTris(e, gte, e.dynamicLit ? bakedOnlyLights : lights, ambient, res);
     }

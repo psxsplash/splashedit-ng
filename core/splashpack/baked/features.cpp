@@ -25,10 +25,10 @@ std::optional<float> terrainFloor(const ExpObject& e, float gte, float x, float 
 // Flags the regions whose floor is a terrain drawn from its grid, so the engine
 // reads their floor from the grid. A region with anything else to walk on just
 // over the terrain (a slab, a rug, a ramp's foot) keeps its plane. What is an
-// agent's height above the ground is a roof, and the region is under it.
+// agent's height above the ground is a roof, unless the plane is nearer to it.
 void flagTerrainRegions(BakedExport& bk, const std::vector<NavInputObject>& navIn, const std::vector<const ExpObject*>& from,
                         float agentHeight) {
-    const float gap = std::min(1.0f, agentHeight * 0.6f), roof = agentHeight * 0.9f;
+    const float roof = agentHeight * 0.9f;
     std::vector<const ExpObject*> terrains;
     struct Tri {
         Vec3 a, b, c;
@@ -82,7 +82,8 @@ void flagTerrainRegions(BakedExport& bk, const std::vector<NavInputObject>& navI
             for (const ExpObject* e : terrains)
                 if (const auto y = terrainFloor(*e, bk.gte, p.x, p.y); y && (!ground || std::fabs(*y - plane) < std::fabs(*ground - plane)))
                     ground = y;
-            onTerrain = ground && std::fabs(*ground - plane) <= gap;
+            const float gap = ground ? std::fabs(*ground - plane) : 0;
+            onTerrain = ground && gap <= roof;
             for (size_t k = 0; k < near.size() && onTerrain; k++) {
                 const Tri& t = *near[k];
                 const float d = (t.b.x - t.a.x) * (t.c.z - t.a.z) - (t.b.z - t.a.z) * (t.c.x - t.a.x);
@@ -90,8 +91,8 @@ void flagTerrainRegions(BakedExport& bk, const std::vector<NavInputObject>& navI
                 const float u = ((p.x - t.a.x) * (t.c.z - t.a.z) - (p.y - t.a.z) * (t.c.x - t.a.x)) / d;
                 const float v = ((t.b.x - t.a.x) * (p.y - t.a.z) - (t.b.z - t.a.z) * (p.x - t.a.x)) / d;
                 if (u < 0 || v < 0 || u + v > 1) continue;
-                const float over = t.a.y + u * (t.b.y - t.a.y) + v * (t.c.y - t.a.y) - *ground;
-                onTerrain = over <= 0.01f || over > roof;
+                const float y = t.a.y + u * (t.b.y - t.a.y) + v * (t.c.y - t.a.y), over = y - *ground;
+                onTerrain = (over <= 0.01f || over > roof) && std::fabs(y - plane) > gap;
             }
             if (!onTerrain) break;
         }

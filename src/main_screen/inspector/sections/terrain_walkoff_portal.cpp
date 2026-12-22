@@ -52,7 +52,9 @@ void terrainSection(ObjectInspector& cx) {
                    [](splash::Object& ob, float v) { if (ob.terrain) ob.terrain->sizeZ = v; });
             {
                 // Resolution: changing it resamples the heights and layers (one undo step).
-                const ImRect fr = row("ltres", "Resolution", "Cells per side, 1 to 64. Two triangles a cell; changing it resamples the heights.");
+                const ImRect fr = row("ltres", "Resolution",
+                                      tc.asMesh ? "Cells per side, 1 to 64. Two triangles a cell; changing it resamples the heights."
+                                                : "Cells per side, 16 to 256 in steps of 16. Changing it resamples the heights.");
                 nameRect("obj.tres", fr);
                 float nv = float(tc.resolution);
                 const std::string shown = std::to_string(tc.resolution);
@@ -60,13 +62,40 @@ void terrainSection(ObjectInspector& cx) {
                 if (fe.changed && editableHere) editor::setTerrainResolution(doc, path, int(std::lround(nv)));
                 if (fe.done) doc.endMerge();
             }
-            number("ttile", "Texture repeat", "The layer textures repeat every this many cells.", float(tc.tileCells), "cells", "ttile", 1, 256,
-                   [](splash::Object& ob, float v) { if (ob.terrain) ob.terrain->tileCells = int(std::lround(v)); }, 0);
+            number("ttile", "Texture repeat",
+                   tc.asMesh ? "The layer textures repeat every this many cells."
+                             : "The layer textures repeat every this many cells: 1, 2, 4, 8 or 16.",
+                   float(tc.tileCells), "cells", "ttile", 1, tc.asMesh ? 256.f : 16.f,
+                   [](splash::Object& ob, float v) {
+                       if (ob.terrain) ob.terrain->tileCells = editor::terrainTileCells(*ob.terrain, int(std::lround(v)));
+                   }, 0);
+            if (!tc.asMesh)
+                number("tdetail", "Detail distance",
+                       "Ground this many cells around the camera is drawn at full detail, 12 to 64; farther out the cells double in size, "
+                       "again and again. More costs triangles.",
+                       float(tc.detailCells), "cells", "tdetail", 12, 64,
+                       [](splash::Object& ob, float v) { if (ob.terrain) ob.terrain->detailCells = int(std::lround(v)); }, 0);
+            cx.toggleRow("ttasmesh", "Export as a mesh",
+                         "Off, the console keeps the height grid and builds the ground around the camera every frame. On, every triangle is "
+                         "exported and drawn: far more RAM, 64 cells a side at most. For a small terrain that is rotated, shiny or lit by "
+                         "lights that change in the game.",
+                         tc.asMesh, [](splash::Object& ob) { if (ob.terrain) ob.terrain->asMesh = !ob.terrain->asMesh; });
+            const std::optional<splash::ExportResult>& res = st.live.result();
+            // How the last export wrote it: from its grid, or as a mesh and why.
+            const splash::ExportStats::TerrainInfo* grid = nullptr;
+            std::string asMeshWhy;
+            if (res && res->ok()) {
+                for (const splash::ExportStats::TerrainInfo& t : res->stats.terrains)
+                    if (t.name == name) grid = &t;
+                const std::string head = name + ": exported as a mesh";
+                for (const std::string& w : res->warnings)
+                    if (w.rfind(head, 0) == 0) asMeshWhy = "Exported" + w.substr(name.size() + 10);
+            }
+            const bool mesh = tc.asMesh || !asMeshWhy.empty();
             // What it costs: triangles, stream regions, and the measured frame rate.
             const int tris = splash::terrainTriangles(tc);
             int regions = -1;
-            const std::optional<splash::ExportResult>& res = st.live.result();
-            if (res && res->ok() && doc.scene().settings.streamWorld) {
+            if (mesh && res && res->ok() && doc.scene().settings.streamWorld) {
                 // Regions whose ground box meets this terrain's footprint.
                 regions = 0;
                 const float gte = doc.scene().settings.gteScaling > 0 ? doc.scene().settings.gteScaling : 100.f;
@@ -83,21 +112,22 @@ void terrainSection(ObjectInspector& cx) {
                         }
                     }
             }
-            std::string info = editor::terrainInfoLine(tris, regions);
-            if (regions < 0) info += doc.scene().settings.streamWorld ? "" : " (not streamed: World streaming is off)";
-            caption(info + ".", color::textDim, "obj.tinfo");
-            if (tc.resolution >= 48)
+            std::string info = mesh ? editor::terrainInfoLine(tris, regions) : editor::terrainGridLine(grid ? int(grid->bytes) : -1, grid ? grid->quads : 0);
+            if (mesh && regions < 0) info += doc.scene().settings.streamWorld ? "" : " (not streamed: World streaming is off)";
+            if (!info.empty()) caption(info + ".", color::textDim, "obj.tinfo");
+            if (mesh && tc.resolution >= 48)
                 caption("Measured on a 100 m terrain in Redux with all of it in view: 64 x 64 cells ran at about 12 fps, 32 x 32 at about 24 fps.",
                         color::warn, "obj.tfps");
             const float cellX = tc.sizeX / float(tc.resolution), cellZ = tc.sizeZ / float(tc.resolution);
             std::vector<std::string> warns;
-            if (std::min(cellX, cellZ) < 0.5f)
+            if (!asMeshWhy.empty()) warns.push_back(asMeshWhy + ".");
+            if (mesh && std::min(cellX, cellZ) < 0.5f)
                 warns.push_back("Cells are " + fmtShort(cellX, 2) + " x " + fmtShort(cellZ, 2) +
                                 " m, under 0.5 m: that spends triangles on detail the PS1 cannot show. Lower the resolution.");
-            if (tris > int(splash::kVisibleTriangleGuide))
+            if (mesh && tris > int(splash::kVisibleTriangleGuide))
                 warns.push_back(std::to_string(tris) + " triangles is over the " + std::to_string(splash::kVisibleTriangleGuide) +
                                 " a frame can draw at 30 fps when the whole terrain is in view.");
-            if (res && res->ok()) {
+            if (mesh && res && res->ok()) {
                 const splash::Budget ram = splash::ramBudget(res->stats);
                 // Is this terrain the scene's biggest triangle source?
                 int biggestOther = 0;
@@ -199,6 +229,8 @@ void terrainSection(ObjectInspector& cx) {
                           tc.resolution, double(tc.sizeX), double(tc.sizeZ), tris, double(hmin), double(hmax), hsum, layerCounts.c_str(),
                           st.terrainBrush.layer);
             report("terrain", buf);
+            report("terrainas", mesh ? "terrain: as a mesh" : "terrain: as a grid, detail " + std::to_string(tc.detailCells) +
+                                                                  (grid ? ", " + std::to_string(grid->quads) + " quads a frame" : ""));
             report("terrainwarn", warns.empty() ? std::string() : "terrain: warnings " + std::to_string(warns.size()));
         }
         sectionEnd(top);
