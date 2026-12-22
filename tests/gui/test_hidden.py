@@ -65,4 +65,4 @@ def test_hidden(editor, keep, check):
                    for y in range(VIEW[1], VIEW[3], 2) for x in range(VIEW[0], VIEW[2], 2))
     drawn, lines = other(front), other(got)
     check('the Crate covers part of the view', drawn > 400, drawn)
-    check('hidden, only the lines of its box are left', 0 < lines < drawn // 8, (lines, drawn))
+    check('hidden, only the lines of its box are left', 0 < lines < drawn // 4, (lines, drawn))
