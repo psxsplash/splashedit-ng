@@ -34,12 +34,14 @@ if(MSVC)
 endif()
 
 # pcsx-redux/support: the pieces splashedit-ng uses. File IO (support/file.h),
-# the SPU-ADPCM encoder (supportpsx/adpcm.h) and the CD sector EDC/ECC
-# (supportpsx/iec-60908b.h).
+# the SPU-ADPCM encoder (supportpsx/adpcm.h), the CD sector EDC/ECC
+# (supportpsx/iec-60908b.h) and the XM song converter (supportpsx/xm-convert.h).
 add_library(support STATIC
     ${SUPPORT_DIR}/src/support/file.cc
     ${SUPPORT_DIR}/src/supportpsx/adpcm.cc
     ${SUPPORT_DIR}/src/supportpsx/iec-60908b.cc
+    ${SUPPORT_DIR}/src/supportpsx/spu-sample-layout.cc
+    ${SUPPORT_DIR}/src/supportpsx/xm-convert.cc
     ${SUPPORT_DIR}/third_party/iec-60908b/correct.c
     ${SUPPORT_DIR}/third_party/iec-60908b/edcecc.c
     ${SUPPORT_DIR}/third_party/iec-60908b/tables.c)

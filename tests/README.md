@@ -167,10 +167,11 @@ that scene's own export, and no `SCENE2`.
 `cli/test_discmovie.py` puts the three STR layouts and a .sbs on a disc and reads them back as a
 drive does: every sector's subheader as it went in, Form 2 sectors kept Form 2 with their EDC, 2048
 bytes a sector in the directory. What is no movie, and a name the disc cannot hold, write no image.
-`gui/test_discmovielist.py` drives the Disc section's Movies list through the GUI, in a display 1300 tall.
+`gui/test_discmovielist.py` drives the Disc section's Movies list through the GUI, in a display 1300 tall, and
+`gui/test_discsonglist.py` its Songs list, with `audio/tune.xm` (written by `audio/makesong.py`).
 
     python3 -m pytest cli/test_discmovie.py --cli <splashpack-cli>
-    xvfb-run -a -s "-screen 0 1600x1300x24" python3 -m pytest tests/gui/test_discmovielist.py --editor <splashedit>
+    xvfb-run -a -s "-screen 0 1600x1300x24" python3 -m pytest tests/gui/test_discmovielist.py tests/gui/test_discsonglist.py --editor <splashedit>
 
 `cli/test_archive.py` builds `disc --archive` of the courtyard and a streamed copy with a CD-DA track
 and a stand-in archive engine, then reads it as psxsplash's archive loader does: the root at LBA 22

@@ -1394,6 +1394,41 @@ function Cutscene.Stop() end
 ---@return any # boolean
 function Cutscene.IsPlaying() end
 
+---@class Music
+Music = {}
+
+--- Play the song from its start, once this frame is over. It repeats until Music.Stop or another
+--- song, and plays on through Scene.Load. If it is already playing, nothing changes. A song that is
+--- not on the disc, or does not fit in sound RAM beside the scene's clips, leaves silence and a
+--- line in the log. A CD audio track stops for a song.
+---
+--- `Music.Play(name) -> asked`
+---@param name any
+---@return any # asked
+function Music.Play(name) end
+
+--- `Music.Stop() -> nil`
+---@return any # nil
+function Music.Stop() end
+
+--- 0 to 128, kept from song to song.
+---
+--- `Music.SetVolume(volume) -> nil`
+---@param volume any
+---@return any # nil
+function Music.SetVolume(volume) end
+
+--- `Music.IsPlaying() or Music.IsPlaying(name) -> boolean`
+---@overload fun(name: any): any
+---@return any # boolean
+function Music.IsPlaying() end
+
+--- Where the song is, to time things to it. Nothing when no song plays.
+---
+--- `Music.Position() -> order, row`
+---@return any # order, row
+function Music.Position() end
+
 ---@class Movie
 Movie = {}
 
