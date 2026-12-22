@@ -114,6 +114,7 @@ add_library(splashcore STATIC
     vrampacker.cpp
     background.cpp
     bvh.cpp
+    navpoints.cpp
     navregion.cpp
     rooms.cpp
     splashpack/agent.cpp
@@ -122,6 +123,7 @@ add_library(splashcore STATIC
     splashpack/baked/files.cpp
     splashpack/baked/header.cpp
     splashpack/baked/objects.cpp
+    splashpack/baked/sorting.cpp
     splashpack/baked/tables.cpp
     splashpack/baked/textures.cpp
     splashpack/baked/world.cpp
@@ -147,6 +149,7 @@ add_library(splashcore STATIC
     import/settings.cpp
     import/detail.cpp
     simplify.cpp
+    sortcheck.cpp
     decal.cpp
     unity_import/yaml.cpp
     unity_import/project.cpp

@@ -264,6 +264,25 @@ struct ExportStats {
     std::vector<SkinInfo> skins;
     std::vector<StreamWarning> streamWarnings;  // also in ExportResult::warnings, as one line each
 
+    // Pairs of objects psxsplash draws in the wrong order somewhere the camera
+    // can be, worst first (core/sortcheck.hh): `behind` covers `front`, which
+    // is nearer. `share` is the part of the screen it gets wrong at the worst
+    // of the `sortViews` poses looked from; that pose in world units and radians.
+    struct SortError {
+        std::string behind, front;
+        float share = 0;
+        int views = 0;
+        bool crossing = false;  // their meshes cut through each other
+        // Longest edges of the two triangles there, world units. The front one
+        // loses because its farthest corner is farther than the back one's.
+        float behindEdge = 0, frontEdge = 0;
+        Vec3 eye;
+        float yaw = 0, pitch = 0;
+        std::string warning;  // its line in ExportResult::warnings, empty for the small ones
+    };
+    std::vector<SortError> sortErrors;
+    int sortViews = 0;
+
     // Rooms and portals (Room objects). Empty when the scene has none, and
     // then psxsplash renders static geometry through the BVH.
     struct RoomSummary {

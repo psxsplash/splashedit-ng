@@ -58,6 +58,12 @@ namespace mainscreen {
 // Where an imported model goes (see editor::ModelTarget).
 using ModelTarget = editor::ModelTarget;
 
+// A camera in world units, yaw 0 along +Z, pitch above 0 down, radians.
+struct LookFrom {
+    splash::Vec3 eye;
+    float yaw = 0, pitch = 0;
+};
+
 struct State {
     int tool = 1;        // 0 hand, 1 move, 2 rotate, 3 scale, 4 paint (vertex colours)
     int viewMode = 0;    // 0 PS1, 1 clean
@@ -73,6 +79,7 @@ struct State {
     // the preferences (editor::loadProjectionH), loaded for `projHProject`.
     bool playerView = false;
     std::optional<viewport::Ps1View::Pose> playerViewBack;
+    std::optional<LookFrom> lookFrom;  // the Scene view goes there on its next frame
     int projH = 120;
     std::filesystem::path projHProject;
     bool projHLoaded = false;
