@@ -176,6 +176,15 @@ PsxTexture convertTexture(const Image& img, BitDepth depth, bool cutout, const s
     return t;
 }
 
+bool hasStpColour(const PsxTexture& t) {
+    return std::any_of(t.palette.begin(), t.palette.end(), [](uint16_t w) { return w > 0x8000; });
+}
+
+void unblendBlack(PsxTexture& t) {
+    for (uint16_t& w : t.palette)
+        if (w == 0x8000) w = 0x0001;
+}
+
 void setSemiTransparent(PsxTexture& t) {
     std::vector<uint16_t>& words = t.hasPalette ? t.palette : t.imageData;
     for (uint16_t& w : words)

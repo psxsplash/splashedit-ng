@@ -42,7 +42,7 @@ OFFSET_FIELDS = {"nameTableOffset", "audioTableOffset", "cutsceneTableOffset", "
                  "animationTableOffset", "skinTableOffset", "memcardTableOffset", "streamTableOffset",
                  "spriteTableOffset", "tilemapTableOffset", "lightTableOffset", "shadowTableOffset",
                  "backgroundTableOffset", "shineTableOffset", "particleTableOffset"}
-VERSIONS = range(23, 34)
+VERSIONS = range(23, 35)
 
 
 def header_size(version):  # psxsplash splashpackversion.hh splashpackHeaderSize

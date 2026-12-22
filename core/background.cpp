@@ -373,6 +373,8 @@ uint32_t bakeHash(const Scene& scene, const std::vector<FlatObject>& flats, cons
                 f.str(mat.texture);
                 if (!mat.texture.empty()) f.u32(fileHash(mat.texture));
                 for (float c : mat.color) f.num(c);
+                // Only then, so a bake from before materials could blend stays current.
+                if (mat.blend != Blend::Opaque) f.u32(uint32_t(mat.blend));
             }
             f.u32(uint32_t(m.vertexColors));
             for (uint8_t c : m.flatColor) f.u32(c);

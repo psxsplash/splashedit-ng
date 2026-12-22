@@ -45,6 +45,7 @@ const char* enumTo(E v, std::initializer_list<std::pair<const char*, E>> table) 
 }
 
 extern const std::initializer_list<std::pair<const char*, VertexColorMode>> kColorModes;
+extern const std::initializer_list<std::pair<const char*, Blend>> kBlends;
 extern const std::initializer_list<std::pair<const char*, ColliderKind>> kColliderKinds;
 extern const std::initializer_list<std::pair<const char*, LightKind>> kLightKinds;
 extern const std::initializer_list<std::pair<const char*, DynamicLighting>> kDynamicLighting;

@@ -32,6 +32,9 @@ void writeMeshData(BakedExport& bk) {
         }
         uint16_t flags = e.mc->uvOffsetMaterial == t.textureIndex && !t.decal ? 1 : 0;
         if (t.shine && e.shineTexture) flags |= 4;
+        if (t.blend != Blend::Opaque) flags |= uint16_t(0x10 | (int(t.blend) - 1) << 5);
+        // 0x80: some of its texels do not blend (a palette sidecar's choice), so it fogs as an opaque one.
+        if (t.blend != Blend::Opaque && t.textureIndex >= 0 && !e.finalTextures[size_t(t.textureIndex)]->semiTransparent) flags |= 0x80;
         if (t.textureIndex < 0) {
             for (int i = 0; i < 6; i++) w.u8(0);
             w.u16(0);

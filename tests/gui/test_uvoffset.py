@@ -17,6 +17,7 @@ CRATE_ITEM = 'obj.uvoff/Materials 2 and 4 (crate.png)'
 
 
 STONE_ITEM = 'obj.uvoff/Material 3 (stone.png)'
+SHOW = ['--scroll-to', '@obj.uvoff', '--wait', '3']
 
 
 def test_uvoffset(editor, cli, keep, check):
@@ -83,14 +84,14 @@ def test_uvoffset(editor, cli, keep, check):
         return bool(a and b and a[0] >= b[0] and a[1] >= b[1] and a[2] <= b[2] and a[3] <= b[3])
 
     # --- as loaded: slot 0 is crate.png, materials 2 and 4 (indices 1, 3) ---
-    mesh, uv, out, project = run([])
+    mesh, uv, out, project = run(SHOW)
     check('the UV offset row is drawn in the inspector', inside('obj.uvoff'), sorted(k for k in rects if k.startswith('obj.')))
     check('slot 0 names materials 1 and 3', uv[-1:] == ['uvoffset: 0 materials 1,3'], uv)
     n, one, total = flagged(project)
     check('the export flags the crate.png parts only', n == 2 * total // 4 and one, (n, one, total))
 
     # --- pick stone.png from the menu: saved as slot 1, the export follows ---
-    mesh, uv, out, project = run(['--click', '@obj.uvoff', '--wait', '3', '--click', '@' + STONE_ITEM, '--wait', '3'],
+    mesh, uv, out, project = run(SHOW + ['--click', '@obj.uvoff', '--wait', '3', '--click', '@' + STONE_ITEM, '--wait', '3'],
                                  shot=keep_shot)
     check('the pick is saved as slot 1', mesh.get('uvOffsetMaterial') == 1, mesh.get('uvOffsetMaterial'))
     check('the line names material 2', uv[-1:] == ['uvoffset: 1 materials 2'], uv)
@@ -98,12 +99,12 @@ def test_uvoffset(editor, cli, keep, check):
     check('the export flags the stone.png part only', n == total // 4 and one, (n, one, total))
 
     # --- the menu left open: one item per texture, inside the window ---
-    mesh, uv, out, project = run(['--click', '@obj.uvoff', '--wait', '3'])
+    mesh, uv, out, project = run(SHOW + ['--click', '@obj.uvoff', '--wait', '3'])
     check('both textures are offered', CRATE_ITEM in rects and STONE_ITEM in rects and len([k for k in rects if k.startswith('obj.uvoff/')]) == 2,
           sorted(k for k in rects if k.startswith('obj.uvoff')))
 
     # --- one Ctrl+Z puts it back ---
-    mesh, uv, out, project = run(['--click', '@obj.uvoff', '--wait', '3', '--click', '@' + STONE_ITEM, '--wait', '3', '--key', 'ctrl+z', '--wait', '3'])
+    mesh, uv, out, project = run(SHOW + ['--click', '@obj.uvoff', '--wait', '3', '--click', '@' + STONE_ITEM, '--wait', '3', '--key', 'ctrl+z', '--wait', '3'])
     check('Ctrl+Z restores slot 0', mesh.get('uvOffsetMaterial') == 0, mesh.get('uvOffsetMaterial'))
 
     # --- a value with no texture: warning, flags nothing ---
@@ -111,7 +112,7 @@ def test_uvoffset(editor, cli, keep, check):
         four(d)
         crate_mesh(d)['uvOffsetMaterial'] = 5
 
-    mesh, uv, out, project = run([], edit=far)
+    mesh, uv, out, project = run(['--scroll-to', '@obj.uvoff.warn', '--wait', '3'], edit=far)
     check('an out-of-range value shows the warning', inside('obj.uvoff.warn') and inside('obj.uvoff'), [(k, rects.get(k)) for k in ('obj.panel', 'obj.uvoff', 'obj.uvoff.warn')])
     check('the line names no material', uv[-1:] == ['uvoffset: 5 materials none'], uv)
     n, one, total = flagged(project)

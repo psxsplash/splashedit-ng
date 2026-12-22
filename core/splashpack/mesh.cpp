@@ -132,6 +132,7 @@ void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, C
             if (texIndex == -1 || !tileTriangle(k, pieces, lerpCorner)) {
                 // One texture copy covers it: emit it as authored, corners in mesh order for the BVH.
                 e.tris.push_back({{convert(k[0]), convert(k[1]), convert(k[2])}, texIndex, shiny});
+                e.tris.back().blend = mat.blend;
                 drawn(k);
                 for (int v : {tri[i], tri[i + 1], tri[i + 2]}) e.triPositions.push_back(m.positions[size_t(v)]);
                 if (!e.vertexBone.empty())
@@ -140,6 +141,7 @@ void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, C
             }
             for (const auto& pc : pieces) {
                 e.tris.push_back({{convert(pc[0]), convert(pc[1]), convert(pc[2])}, texIndex, shiny});
+                e.tris.back().blend = mat.blend;
                 drawn(pc);
                 for (const Corner& q : pc) e.triPositions.push_back(q.pos);
                 if (!e.vertexBone.empty())
