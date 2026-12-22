@@ -83,5 +83,10 @@ std::string decalExclusion(const Object& o);
 // `vertexColors` (one per mesh vertex, may be empty).
 DecalSurface decalSurface(int object, const Mesh& mesh, const Mat34& localToWorld,
                           const std::vector<Vec3>& vertexColors, std::string excluded);
+// The same from triangles already cut and wound as they are drawn, in mesh space.
+struct DecalTriangle {
+    Vec3 p[3], color[3];
+};
+DecalSurface decalSurface(int object, const std::vector<DecalTriangle>& triangles, const Mat34& localToWorld, std::string excluded);
 
 }  // namespace splash

@@ -189,4 +189,19 @@ DecalSurface decalSurface(int object, const Mesh& mesh, const Mat34& m, const st
     return s;
 }
 
+DecalSurface decalSurface(int object, const std::vector<DecalTriangle>& triangles, const Mat34& m, std::string excluded) {
+    DecalSurface s;
+    s.object = object;
+    s.excluded = std::move(excluded);
+    // A mirroring transform turns the winding around.
+    const Vec3 x{m.m[0][0], m.m[1][0], m.m[2][0]}, y{m.m[0][1], m.m[1][1], m.m[2][1]}, z{m.m[0][2], m.m[1][2], m.m[2][2]};
+    const bool mirrored = dot(cross(x, y), z) < 0;
+    for (const DecalTriangle& t : triangles)
+        for (int k : {0, mirrored ? 2 : 1, mirrored ? 1 : 2}) {
+            s.positions.push_back(m.point(t.p[k]));
+            s.colors.push_back(t.color[k]);
+        }
+    return s;
+}
+
 }  // namespace splash

@@ -243,6 +243,61 @@ void testDecalExport() {
     CHECK(on.triangles == r.stats.triangles + int(b.pieces.size()));
     CHECK(on.bumpAllocatorNeed > r.stats.bumpAllocatorNeed);
 
+    // A floor whose texture repeats is cut at every repeat, and the decal with
+    // it: each piece lies on one exported triangle, whose bucket is then never
+    // in front of the piece's (psxsplash sorts by the farthest corner).
+    {
+        std::ofstream m(dir / "tiled.mesh");
+        m << R"({"format": "splashedit-ng/mesh", "version": 1, "positions": [-2,0,-2, -2,0,2, 2,0,-2, 2,0,2],
+                "normals": [0,1,0, 0,1,0, 0,1,0, 0,1,0], "uv": [0,0, 0,7, 7,0, 7,7], "submeshes": [[0,1,2, 2,1,3]]})";
+    }
+    scene.objects[0].mesh->mesh = "tiled.mesh";
+    scene.objects[0].mesh->materials[0].texture = "x.png";
+    scene.objects[1].transform.position = {};
+    r = splash::exportSplashpack(scene, dir, dir / "out" / "scene.splashpack");
+    CHECK(r.ok());
+    std::ifstream tin(dir / "out" / "scene.splashpack", std::ios::binary);
+    const std::vector<uint8_t> tiled((std::istreambuf_iterator<char>(tin)), std::istreambuf_iterator<char>());
+    // Both objects stand at the origin; the decal's is turned to face up, so its pieces are (x, z) in the first two axes.
+    struct Flat {
+        double x[3], z[3];
+    };
+    std::vector<Flat> ground, over;
+    auto recordAt = [&](size_t i, bool turned, std::vector<Flat>* out) {
+        uint32_t polys = 0;
+        uint16_t count = 0;
+        std::memcpy(&polys, &tiled[156 + i * 92], 4);
+        std::memcpy(&count, &tiled[156 + i * 92 + 52], 2);
+        for (size_t t = 0; t < count; t++) {
+            int16_t v[9];
+            std::memcpy(v, &tiled[polys + t * 52], 18);
+            Flat f;
+            for (int k = 0; k < 3; k++) f.x[k] = v[k * 3], f.z[k] = turned ? v[k * 3 + 1] : v[k * 3 + 2];
+            out->push_back(f);
+        }
+    };
+    recordAt(0, false, &ground);
+    recordAt(1, true, &over);
+    CHECK(ground.size() > 50 && over.size() > 10);
+    int across = 0;
+    for (const Flat& p : over) {
+        bool within = false;
+        for (const Flat& g : ground) {
+            const double area = (g.x[1] - g.x[0]) * (g.z[2] - g.z[0]) - (g.x[2] - g.x[0]) * (g.z[1] - g.z[0]);
+            bool in = area != 0;
+            for (int k = 0; in && k < 3; k++)
+                for (int e = 0; e < 3; e++) {
+                    const int n = (e + 1) % 3;
+                    const double side = (g.x[n] - g.x[e]) * (p.z[k] - g.z[e]) - (g.z[n] - g.z[e]) * (p.x[k] - g.x[e]);
+                    // One unit of rounding along the edge's length.
+                    in &= side * (area > 0 ? 1 : -1) >= -1.5 * std::hypot(g.x[n] - g.x[e], g.z[n] - g.z[e]);
+                }
+            within |= in;
+        }
+        across += !within;
+    }
+    CHECK(across == 0);
+
     // Add component.
     splash::Object fresh = named("Empty");
     CHECK(editor::cannotAdd(fresh, editor::ComponentKind::Decal).empty());
