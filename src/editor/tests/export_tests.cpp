@@ -384,7 +384,7 @@ void testSpriteSheetRefScan() {
 void testTriggerBoxNames() {
     auto refs = [](const std::string& src) {
         std::string out;
-        for (const splash::TriggerBoxRef& r : splash::triggerBoxRefs(src)) out += r.name + ":" + std::to_string(r.line) + " ";
+        for (const splash::TableRef& r : splash::tableRefs(src, "TriggerBoxes")) out += r.name + ":" + std::to_string(r.line) + " ";
         return out;
     };
     CHECK(refs("if index == TriggerBoxes.Door then\nTrigger.IsInside(TriggerBoxes['Back yard'])\nend") == "Door:1 Back yard:2 ");
@@ -403,7 +403,7 @@ void testTriggerBoxNames() {
     CHECK(splash::triggerBoxesLua({}).find("_G.TriggerBoxes = {\n}\n") != std::string::npos);
 
     const std::vector<std::string> w = splash::triggerBoxRefWarnings(
-        "a.lua", splash::triggerBoxRefs("f(TriggerBoxes['Back yard'])\nf(TriggerBoxes.Dor)\nf(TriggerBoxes.Dor)\nf(TriggerBoxes.Door, TriggerBoxes[i])"), boxes);
+        "a.lua", splash::tableRefs("f(TriggerBoxes['Back yard'])\nf(TriggerBoxes.Dor)\nf(TriggerBoxes.Dor)\nf(TriggerBoxes.Door, TriggerBoxes[i])", "TriggerBoxes"), boxes);
     CHECK(w.size() == 2);
     if (w.size() != 2) return;
     CHECK(w[0].rfind("a.lua line 2: TriggerBoxes.Dor: the scene has no Trigger box on an object named 'Dor'", 0) == 0);

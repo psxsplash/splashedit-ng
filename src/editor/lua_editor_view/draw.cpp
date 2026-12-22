@@ -236,7 +236,7 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
             if (key(ImGuiKey_Backspace)) {
                 if (ctrl && !b.hasSelection()) b.move(M::WordLeft, true);
                 b.backspace();
-                if (t.compOpen) openCompletion(t, t.compForced);
+                if (t.compOpen) openCompletion(t, t.compForced, m_blockContext);
             }
             if (key(ImGuiKey_Delete)) {
                 if (ctrl && !b.hasSelection()) b.move(M::WordRight, true);
@@ -300,7 +300,7 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
                     }
                 }
                 if (key(ImGuiKey_Slash)) b.toggleComment();
-                if (ImGui::IsKeyPressed(ImGuiKey_Space, false)) openCompletion(t, true);
+                if (ImGui::IsKeyPressed(ImGuiKey_Space, false)) openCompletion(t, true, m_blockContext);
                 if (ImGui::IsKeyPressed(ImGuiKey_W, false)) {
                     ImGui::PopID();
                     close(m_active);
@@ -315,8 +315,8 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
             ImTextCharToUtf8(buf, c);
             b.type(buf);
             const bool word = c < 128 && (std::isalnum((int)c) || c == '_');
-            if (word && !t.compOpen) openCompletion(t, false);
-            else if (c == '.' || c == ':') openCompletion(t, false);
+            if (word && !t.compOpen) openCompletion(t, false, m_blockContext);
+            else if (c == '.' || c == ':') openCompletion(t, false, m_blockContext);
             else if (!word) t.compOpen = false;
         }
         io.InputQueueCharacters.resize(0);
@@ -333,7 +333,7 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
         if (c.line != t.comp.from.line || c < t.comp.from) t.compOpen = false;
         else {
             std::string keep = t.comp.items[t.compSel].label;
-            openCompletion(t, t.compForced);
+            openCompletion(t, t.compForced, m_blockContext);
             for (int i = 0; i < (int)t.comp.items.size(); ++i)
                 if (t.comp.items[i].label == keep && !t.comp.prefix.empty()) t.compSel = i;
         }

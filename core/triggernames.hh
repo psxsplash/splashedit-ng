@@ -30,7 +30,7 @@ std::string triggerBoxesLua(const std::vector<const FlatObject*>& triggers);
 
 // The export warnings for the refs in `script`: a name no exported box has,
 // and a name more than one has. Once per name.
-std::vector<std::string> triggerBoxRefWarnings(const std::string& script, const std::vector<TriggerBoxRef>& refs,
+std::vector<std::string> triggerBoxRefWarnings(const std::string& script, const std::vector<TableRef>& refs,
                                                const std::vector<const FlatObject*>& triggers);
 
 }  // namespace splash

@@ -28,7 +28,7 @@ const std::vector<ApiSymbol>& api() {
 #include "editor/lua_api.inc"
 #include "editor/path_api.inc"
 #include "editor/strings_api.inc"
-#include "editor/triggers_api.inc"
+#include "editor/scene_names_api.inc"
     };
     return v;
 }

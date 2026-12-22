@@ -47,6 +47,9 @@ class Ps1View {
     // document's scene posed by it (the document is never touched). An empty
     // preview draws the document as it is.
     void setPreview(const editor::Preview& p) {
+        // The particles are drawn over the scene: a change there rebuilds nothing.
+        m_preview.particles = p.particles;
+        m_preview.frame = p.frame;
         if (!(p == m_preview)) m_preview = p, m_previewDirty = true;
     }
     const editor::Preview& preview() const { return m_preview; }

@@ -1,4 +1,5 @@
 #include "splashpack/baked/stages.hh"
+#include "timelineevents.hh"
 #include "triggernames.hh"
 
 namespace splash {
@@ -93,7 +94,7 @@ std::optional<ExportResult> loadScriptsAndAudio(BakedExport& bk) {
     // Loaded first: every script sees _G.TriggerBoxes when it runs.
     const bool namesBoxes = std::any_of(luaFiles.begin(), luaFiles.end(), [&](const std::string& p) {
         try {
-            return !triggerBoxRefs(source(p)).empty();
+            return !tableRefs(source(p), "TriggerBoxes").empty();
         } catch (const std::exception&) {
             return false;  // reported below
         }
@@ -119,7 +120,10 @@ std::optional<ExportResult> loadScriptsAndAudio(BakedExport& bk) {
             // A literal sheet name the scene does not have: magenta or -1 on the console.
             for (std::string& w : spriteSheetRefWarnings(p, spriteSheetRefs(src), sheetNames)) res.warnings.push_back(std::move(w));
             if (p != kTriggerBoxesPath)
-                for (std::string& w : triggerBoxRefWarnings(p, triggerBoxRefs(src), triggers)) res.warnings.push_back(std::move(w));
+                for (std::string& w : triggerBoxRefWarnings(p, tableRefs(src, "TriggerBoxes"), triggers)) res.warnings.push_back(std::move(w));
+            if (p != kTimelineEventsPath)
+                for (std::string& w : timelineEventRefWarnings(p, tableRefs(src, "TimelineEvents"), scene.timelineEvents))
+                    res.warnings.push_back(std::move(w));
             luaSources.push_back(src);
             if (options.luaBytecode) {
                 // A path's host runs its own script first, on the same lines,

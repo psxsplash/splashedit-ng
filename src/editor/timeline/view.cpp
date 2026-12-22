@@ -7,6 +7,7 @@
 #include <limits>
 #include <set>
 
+#include "timelineevents.hh"
 #include "editor/document.hh"
 #include "editor/timeline/view_internal.hh"
 #include "ui/icons.h"
@@ -207,6 +208,20 @@ void TimelinePanel::note(std::string msg) {
     m_noteUntil = ImGui::GetTime() + 4;
 }
 
+namespace {
+// "Renamed 'a' to 'b'" and what became of the scripts that name it.
+std::string renameSummary(const std::string& old, const std::string& name, const editor::ScriptRenames& sr) {
+    std::string msg = "Renamed '" + old + "' to '" + name + "'";
+    if (sr.refs)
+        msg += ", " + std::to_string(sr.refs) + " script reference" + (sr.refs == 1 ? "" : "s") + " updated in " +
+               std::to_string(sr.files.size()) + " file" + (sr.files.size() == 1 ? "" : "s") + " (Ctrl+Z undoes both)";
+    else
+        msg += ", no script references to update";
+    for (const std::string& f : sr.failed) msg += "; could not update " + f;
+    return msg;
+}
+}  // namespace
+
 void TimelinePanel::rename(editor::Document& doc, SeqRef ref, const std::string& name) {
     if (!editor::valid(doc, ref) || name == *editor::seqName(doc, ref)) return;
     const std::string why = editor::seqNameProblem(doc, ref, name);
@@ -218,13 +233,7 @@ void TimelinePanel::rename(editor::Document& doc, SeqRef ref, const std::string&
     editor::ScriptRenames sr;
     if (!editor::renameSequence(doc, ref, name, &sr)) return;
     // Scripts play it by name: say what changed with it, and what could not.
-    std::string msg = "Renamed '" + old + "' to '" + name + "'";
-    if (sr.refs)
-        msg += ", " + std::to_string(sr.refs) + " script reference" + (sr.refs == 1 ? "" : "s") + " updated in " +
-               std::to_string(sr.files.size()) + " file" + (sr.files.size() == 1 ? "" : "s") + " (Ctrl+Z undoes both)";
-    else
-        msg += ", no script references to update";
-    for (const std::string& f : sr.failed) msg += "; could not update " + f;
+    std::string msg = renameSummary(old, name, sr);
     // Literals the rename could not prove name it: say where, so a stale one is found.
     if (const size_t left = sr.leftovers.size()) {
         msg += "; " + std::to_string(left) + " other \"" + old + "\" string" + (left == 1 ? "" : "s") + " left as " +
@@ -233,7 +242,20 @@ void TimelinePanel::rename(editor::Document& doc, SeqRef ref, const std::string&
         if (left > 3) msg += " and " + std::to_string(left - 3) + " more";
     }
     note(msg);
-    m_renamed = Renamed{ref.kind, old, name, msg};
+    m_renamed = Renamed{[=](const std::string& s) { return editor::renameSeqInLua(s, ref.kind, old, name); },
+                        [=](const std::string& s) { return editor::renameSeqInBlocks(s, ref.kind, old, name); }, msg};
+}
+
+void TimelinePanel::renameEvent(editor::Document& doc, int id, const std::string& name) {
+    const splash::TimelineEvent* e = splash::findTimelineEvent(doc.scene().timelineEvents, id);
+    if (!e || e->name == name) return;
+    const std::string old = e->name;
+    editor::ScriptRenames sr;
+    if (!editor::renameTimelineEvent(doc, id, name, &sr)) return;
+    const std::string msg = renameSummary(old, name, sr);
+    note(msg);
+    m_renamed = Renamed{[=](const std::string& s) { return editor::renameEventInLua(s, old, name); },
+                        [=](const std::string& s) { return editor::renameEventInBlocks(s, old, name); }, msg};
 }
 
 void TimelinePanel::remove(editor::Document& doc, SeqRef ref) {

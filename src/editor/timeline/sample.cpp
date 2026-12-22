@@ -484,6 +484,13 @@ Preview samplePreview(const Document& doc, SeqRef ref, float frame) {
             case TrackType::Letterbox: p.screen.letterbox = v[0]; break;
             case TrackType::Shake: p.screen.shake = v[0]; break;
             case TrackType::Trail: p.screen.trail = v[0] > 0.5f; break;
+            case TrackType::ParticleEvent: {
+                std::vector<splash::particles::Command>& commands = p.particles[t.target];
+                for (const Keyframe& k : t.keyframes) commands.push_back({k.frame, int(std::lround(k.value[0])), int(std::lround(k.value[1]))});
+                std::stable_sort(commands.begin(), commands.end(), [](const auto& a, const auto& b) { return a.frame < b.frame; });
+                p.frame = int(frame);
+                break;
+            }
             // UI and rumble: nothing in the Scene view to pose.
             default: break;
         }

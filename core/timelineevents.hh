@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "luascan.hh"
 #include "scene.hh"
 
 namespace splash {
@@ -29,6 +30,11 @@ std::vector<std::string> timelineEventProblems(const std::vector<TimelineEvent>&
 
 // The generated file's source; empty when the scene names no event.
 std::string timelineEventsLua(const std::vector<TimelineEvent>& events);
+
+// The export warnings for the TimelineEvents names `script` uses that the
+// scene does not have (nil on the console), one per name.
+std::vector<std::string> timelineEventRefWarnings(const std::string& script, const std::vector<TableRef>& refs,
+                                                  const std::vector<TimelineEvent>& events);
 
 // The event with this id, or nullptr.
 const TimelineEvent* findTimelineEvent(const std::vector<TimelineEvent>& events, int id);

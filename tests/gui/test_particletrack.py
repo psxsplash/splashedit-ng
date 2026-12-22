@@ -17,7 +17,7 @@ def menu(item):
     return ['--move', '@' + item, '--wait', '5']
 
 
-def test_particletrack(editor, check):
+def test_particletrack(editor, check, keep):
     src = os.path.join(here, 'particles')
     courtyard = os.path.join(here, '..', 'examples', 'courtyard')
 
@@ -79,3 +79,12 @@ def test_particletrack(editor, check):
     k = saved['cutscenes'][0]['tracks'][0]['keyframes'][0]
     check('Stop sets action 0', k['value'][0] == 0, k)
     check('no COUNT field unless the key bursts', 'timeline.kcount' not in c, sorted(n for n in c if n.startswith('timeline.k')))
+
+    # The Scene view shows what the keys have done to the emitter at the scrub head: a burst of 9 on frame 0.
+    BURST = [{'type': 'particle', 'target': 'Sparks', 'keyframes': [key(0, [2, 9, 0], 'step')]}]
+    project = fixture(BURST)
+    r = launch([editor, '--size', '1600x960', '--project', project, '--scene', os.path.join(project, 'particles.scene'),
+                '--timeline', 'pop', '--wait', '10',
+                '--screenshot', keep or os.path.join(project, 'shot.png')], timeout=180)
+    shown = [l for l in r.stdout.splitlines() if l.startswith('particle preview: Sparks frame ')]
+    check('the burst shows at the scrub head', shown == ['particle preview: Sparks frame 0 live 9'], shown)

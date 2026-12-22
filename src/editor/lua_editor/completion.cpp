@@ -15,6 +15,7 @@
 #include <unordered_map>
 
 #include "luacompile.hh"
+#include "timelineevents.hh"
 #include "editor/lua_editor/internal.hh"
 
 namespace editor::lua {
@@ -66,7 +67,7 @@ static int kindRank(ItemKind k) {
     return 3;
 }
 
-Completions complete(const std::vector<std::string>& lines, Pos p, bool force) {
+Completions complete(const std::vector<std::string>& lines, Pos p, bool force, const std::vector<SceneTable>& scene) {
     Completions out;
     if (p.line < 0 || p.line >= (int)lines.size()) return out;
     const std::string& l = lines[p.line];
@@ -112,7 +113,11 @@ Completions complete(const std::vector<std::string>& lines, Pos p, bool force) {
     auto typing = [&](const Lex& t) { return t.pos.line == p.line && t.pos.col == a; };
 
     if (!q.empty()) {
-        if (isApiTable(q)) {
+        const auto own = std::find_if(scene.begin(), scene.end(), [&](const SceneTable& t) { return t.table == q; });
+        if (own != scene.end()) {
+            for (const std::string& n : own->names)
+                if (splash::isLuaName(n)) add(n, ItemKind::Field, q + "." + n, nullptr);
+        } else if (isApiTable(q)) {
             for (const ApiSymbol& s : api())
                 if (q == s.table && *s.name) add(s.name, kindOf(s), s.signature, &s);
         } else {

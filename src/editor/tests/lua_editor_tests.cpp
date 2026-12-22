@@ -157,6 +157,16 @@ void testLuaComplete() {
     CHECK(!hasItem(c, "hea", K::Local));
     CHECK(hasItem(lua::complete(l, {1, 23}, true), "hurt", K::Function));  // Ctrl+Space, nothing typed
     CHECK(lua::complete(l, {6, 6}).items.empty());  // in a comment
+    {
+        // The open scene's own names; one of two words has no field to complete to.
+        const std::vector<lua::SceneTable> scene = {{"TimelineEvents", {"Door", "Bell"}}, {"TriggerBoxes", {"Porch", "Back yard"}}};
+        const std::vector<std::string> own = {"if id == TimelineEvents.", "TriggerBoxes.", "Timel"};
+        lua::Completions s = lua::complete(own, {0, 24}, false, scene);
+        CHECK(s.items.size() == 2 && s.items[0].label == "Bell" && s.items[1].label == "Door");
+        s = lua::complete(own, {1, 13}, false, scene);
+        CHECK(s.items.size() == 1 && s.items[0].label == "Porch");
+        CHECK(hasItem(lua::complete(own, {2, 5}, false, scene), "TimelineEvents", K::ApiTable));
+    }
     CHECK(lua::complete(l, {8, 8}).items.empty());  // in a string
     c = lua::complete(l, {7, 13});
     CHECK(!c.items.empty() && c.items[0].label == "onUpdate" && c.items[0].kind == K::Callback);

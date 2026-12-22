@@ -2687,5 +2687,8 @@ function Strings.SetLanguage(id) end
 ---@return any # boolean [, error]
 function Strings.Save() end
 
+---@class TimelineEvents
+TimelineEvents = {}
+
 ---@class TriggerBoxes
 TriggerBoxes = {}
