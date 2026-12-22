@@ -78,10 +78,16 @@ Quat decalPlacement(Vec3 normal, Vec3 viewForward);
 // (a dynamic collider: it moves), or empty when it does.
 std::string decalExclusion(const Object& o);
 
-// The surface for one mesh object: its triangles placed by `localToWorld` and
-// wound by its normals the way the exporter winds them; corner colours from
-// `vertexColors` (one per mesh vertex, may be empty).
-DecalSurface decalSurface(int object, const Mesh& mesh, const Mat34& localToWorld,
-                          const std::vector<Vec3>& vertexColors, std::string excluded);
+// A triangle as the mesh is drawn: cut where its texture repeats, wound by the
+// mesh's normals, with the baked colour at each corner.
+struct DecalTriangle {
+    Vec3 p[3], color[3];
+};
+// Whether `m` turns a triangle's winding around.
+bool mirrors(const Mat34& m);
+// Adds a triangle in world space, of an object whose transform mirrors or not.
+void addDecalTriangle(DecalSurface& s, const DecalTriangle& t, bool mirrored);
+// The surface for one mesh object, from its triangles in mesh space.
+DecalSurface decalSurface(int object, const std::vector<DecalTriangle>& triangles, const Mat34& localToWorld, std::string excluded);
 
 }  // namespace splash
