@@ -3,6 +3,39 @@
 A project is one folder. Paths inside project files are relative to the project root and use `/`.
 Everything is plain text except images and audio, so scenes diff and merge in git.
 
+## Project file (`*.psxsplashproj`)
+
+One JSON file at the project's root, named after its folder, that opens the project and holds what
+its scenes share. New projects have one.
+
+```json
+{
+  "format": "splashedit-ng/project",
+  "version": 1,
+  "scenes": ["title.scene", "valley.scene"],
+  "disc": { "volume": "MY_GAME", "licence": "psxsplash", "tracks": ["music/title.wav"] },
+  "vram": { "prohibited": [{ "x": 512, "y": 0, "w": 64, "h": 64 }] },
+  "player": { "exe": "mygame", "icon": "icon.png" },
+  "fonts": [{ "name": "title", "source": "fonts/Inter-SemiBold.ttf", "size": 16 }]
+}
+```
+
+`scenes` is the build list: the scenes Play and Export number from 0, in order, and the first is the
+one the game starts in. `disc`, `vram` and `player` are the inspector's Disc, VRAM layout and
+Standalone player sections. `fonts` are the fonts scenes share, written as in a scene's own `fonts`
+(see UI below). All of these may be missing. Unknown keys beside them are kept. The string table,
+`strings.json`, is a file of its own.
+
+An older project has `scenes.list` (one path per line), `disc.json`, `vram.json` and `player.json`
+in place of `scenes`, `disc`, `vram` and `player`. It keeps working as it is. To move it over, use
+Make a project file at the bottom of the inspector's Project settings tab, or
+`splashpack-cli project-file <folder>`: the four files go into the new one and are removed. Fonts
+can only be shared in a project that has a project file.
+
+A project file that is not valid JSON (a merge conflict, say), or that a newer SplashEdit made,
+stops Play and Export with its name. The editor does not write to it until it reads again. When a
+folder holds several, the first by name is used.
+
 ## Scene file (`*.scene`)
 
 JSON, UTF-8, two-space indent, keys in the order given here. Unknown keys, and components of an
@@ -173,6 +206,13 @@ advances by its ink width plus `gap` (0..16, default 1; 0 makes characters touch
 `glyphWidth` when `monospace` is true (default false). Both are ignored when `advances` is given.
 At most 3 fonts; names must be unique.
 
+`"shared": true` marks one of the project's fonts, of that name. Loading the scene takes the font
+from the project file (in the scene's folder, or up to four levels above it), so what the scene file
+says about it is only a copy. Saving the scene writes a shared font that was edited back
+to the project file, for every other scene that has it. Renamed, it is a new font of the project's
+and other scenes keep the old one. When the project file no longer has the
+font, the scene keeps its copy as a font of its own.
+
 `"greyLevels": true` (either kind; omitted when false) keeps 15 levels of ink instead of one: a
 bitmap's opaque pixel takes level `round(luma * 15)` (luma `0.299 r + 0.587 g + 0.114 b`, at least
 1), a TTF texel `round(coverage * 15 / 255)` (0 is transparent) in place of the 96/255 threshold.
@@ -184,7 +224,9 @@ In the editor, the UI tab's canvas inspector (select a canvas, no element) has a
 section that adds, edits and removes fonts: name, source file, size or glyph cells (and, for a
 bitmap font without `advances`, Monospace and Gap), grey levels, with the sheet and VRAM each one
 costs and a sample line. Renaming a font renames it in every text element that uses it; deleting one
-puts those elements back on the system font. Each change is one undo step.
+puts those elements back on the system font. The link button shares a font with the project's other
+scenes, and From project adds one they share; both show in a project with a project file. Each
+change is one undo step.
 
 A canvas's `defaultFont` (a font name, `null` for the system font; Unity's PSXCanvas.defaultFont)
 is the font of its text elements whose own `font` is `null`. The export resolves it: such an

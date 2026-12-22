@@ -21,6 +21,7 @@
 #include "editor/strings_edit.hh"
 #include "editor/ui_canvas/view_internal.hh"
 #include "font.hh"
+#include "project_file.hh"
 #include "gl.h"
 #include "ui/file_dialog.h"
 #include "ui/colour_hex.hh"
@@ -55,12 +56,22 @@ std::vector<std::string> CanvasView::fontFiles(const editor::Document& doc) {
     return out;
 }
 
+void CanvasView::readShared(const editor::Document& doc) {
+    const double now = ImGui::GetTime();
+    if (m_sharedOf == doc.projectRoot() && now - m_sharedAt <= 1.0) return;
+    m_sharedOf = doc.projectRoot();
+    m_sharedAt = now;
+    m_canShare = !splash::findProjectFile(m_sharedOf).empty();
+    m_shared = splash::readProjectFonts(m_sharedOf);
+}
+
 // The Scene fonts section: each font's name, file, size (or bitmap cells), what
 // the export makes of it and a sample line; Add font under them.
 void CanvasView::fontsSection(ImDrawList* dl, float x0, float x1, float* yp, editor::Document& doc) {
     Fonts& f = fonts();
     const std::vector<splash::UIFont>& fl = doc.scene().fonts;
     const int n = int(fl.size());
+    readShared(doc);
     auto say = [](const std::string& line) {
         std::printf("uicanvas: %s\n", line.c_str());
         std::fflush(stdout);
@@ -119,7 +130,7 @@ void CanvasView::fontsSection(ImDrawList* dl, float x0, float x1, float* yp, edi
         if (!listed) files = fontFiles(doc), listed = true;
         return files;
     };
-    int remove = -1;
+    int remove = -1, share = -1;
     for (int i = 0; i < n; i++) {
         const splash::UIFont& uf = fl[size_t(i)];
         const Built& b = built[size_t(i)];
@@ -129,7 +140,7 @@ void CanvasView::fontsSection(ImDrawList* dl, float x0, float x1, float* yp, edi
         // A line per font: which one, how many text elements use it, Delete.
         const int uses = uic::fontUses(doc.scene(), uf.name);
         char head[96];
-        std::snprintf(head, sizeof head, "Font %d of %d   %s", i + 1, n,
+        std::snprintf(head, sizeof head, "%s %d of %d   %s", uf.shared ? "Shared font" : "Font", i + 1, n,
                       uses == 0 ? "unused" : uses == 1 ? "used by 1 text element" : (std::to_string(uses) + " text elements").c_str());
         text(dl, ImVec2(x0 + space::sm, rows.y + 8), f.medium, type::caption, color::textDim, head);
         const char* delTip = "Removes the font. Text elements and canvases that use it go back to the system font (a text element "
@@ -137,10 +148,25 @@ void CanvasView::fontsSection(ImDrawList* dl, float x0, float x1, float* yp, edi
         const float dw = buttonWidth(icon::trash, "Delete");
         if (button((id + ".delete").c_str(), ImVec2(x1 - space::sm - dw, rows.y), icon::trash, "Delete", ButtonKind::Ghost, nullptr, delTip))
             remove = i;
+        // Shared with the project's other scenes, or this scene's own.
+        const float sq = size::field + 6;
+        const ImRect sr(ImVec2(x1 - space::sm - dw - space::xs - sq, rows.y), ImVec2(x1 - space::sm - dw - space::xs, rows.y + sq));
+        nameRect(id + ".share", sr);
+        const char* shareTip = !m_canShare && !uf.shared
+                                   ? "Sharing a font with the project's other scenes needs a project file: make one in the inspector's Project settings tab."
+                               : uf.shared ? "Shared with the project: saving this scene changes the font in every scene that uses it. Click to keep a "
+                                             "copy of this scene's own."
+                                           : "Shares the font with the project's other scenes, once this scene is saved. When the project has a font "
+                                             "of this name already, that one is used.";
+        ImGui::BeginDisabled(!m_canShare && !uf.shared);
+        if (iconButton((id + ".sharebtn").c_str(), sr, icon::link, uf.shared, shareTip)) share = i;
+        ImGui::EndDisabled();
         rows.y += size::field + 6 + space::xs;
 
         // Name: text elements refer to the font by it, so a rename renames theirs.
-        ImRect nf = rows.row("lfname", "Name", "What text elements pick the font by. Renaming it renames it in every text element that uses it.");
+        ImRect nf = rows.row("lfname", "Name", uf.shared ? "What text elements pick the font by. A new name makes this a new font of the project's: other scenes keep "
+                                                  "the old one."
+                                                : "What text elements pick the font by. Renaming it renames it in every text element that uses it.");
         nameRect(id + ".name", nf);
         // A late commit renames font i only while it still has the name the edit began from.
         textField("fname", nf, uf.name, "(unnamed)", [this, say, &doc, i, from = uf.name, root = doc.projectRoot()](const std::string& typed) {
@@ -335,11 +361,35 @@ void CanvasView::fontsSection(ImDrawList* dl, float x0, float x1, float* yp, edi
                         br.GetCenter().y - type::body * 0.5f - 1),
              f.medium, type::body, color::textFaint, "Add font");
     }
+    // The project's fonts this scene does not have.
+    if (canAdd) {
+        std::vector<const splash::UIFont*> offer;
+        for (const splash::UIFont& p : m_shared)
+            if (std::none_of(fl.begin(), fl.end(), [&](const splash::UIFont& x) { return x.name == p.name; })) offer.push_back(&p);
+        if (!offer.empty()) {
+            const ImVec2 at(x0 + space::sm + buttonWidth(icon::plus, "Add font") + space::sm, rows.y);
+            if (button("cvfonts.addshared", at, icon::link, "From project", ButtonKind::Secondary, nullptr, "Adds a font the project's scenes share."))
+                ImGui::OpenPopup("##fontsharedmenu");
+            ImGui::SetNextWindowPos(ImVec2(at.x, at.y + size::field + 6 + space::xs));
+            pushMenuStyle();
+            if (ImGui::BeginPopup("##fontsharedmenu")) {
+                for (const splash::UIFont* p : offer) {
+                    const bool picked = menuItem(p->bitmap.empty() ? icon::type : icon::image, color::accent, p->name.c_str(),
+                                                 p->bitmap.empty() ? (std::to_string(p->size) + " px").c_str() : "bitmap");
+                    nameRect("cvfonts.addshared/" + p->name, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+                    if (picked) uic::addSharedFont(doc, *p);
+                }
+                ImGui::EndPopup();
+            }
+            popMenuStyle();
+        }
+    }
     rows.y += size::field + 6 + space::xs;
     // Reserved either way so the layout under it does not move.
     if (!canAdd) text(dl, ImVec2(x0 + space::sm, rows.y), f.regular, type::caption, color::textFaint, "At most 3 fonts per scene.");
     rows.y += 18 + space::md;
     if (remove >= 0) uic::deleteFont(doc, remove);
+    else if (share >= 0) uic::setFontShared(doc, share, !doc.scene().fonts[size_t(share)].shared, m_shared);
     *yp = rows.y;
 }
 

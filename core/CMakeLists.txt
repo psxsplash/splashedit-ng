@@ -83,6 +83,7 @@ add_library(splashcore STATIC
     disc/movie.cpp
     disc/sector.cpp
     disc/settings.cpp
+    project_file.cpp
     engine_info.cpp
     player/player.cpp
     player/exe.cpp

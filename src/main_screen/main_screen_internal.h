@@ -493,6 +493,7 @@ extern std::string g_filePath;
 void SDLCALL onFilePicked(void* kind, const char* const* files, int);
 
 extern const SDL_DialogFileFilter kSceneFilter[];
+extern const SDL_DialogFileFilter kOpenFilter[];
 
 extern std::mutex g_newProjMutex;
 
@@ -569,6 +570,10 @@ void saveDocAs(editor::Document& doc);
 void request(State& st, editor::Document& doc, State::Pending what, const std::filesystem::path& path = {});
 
 void filesPending(State& st, editor::Document& doc);
+// A .scene, or a project by its .psxsplashproj, dropped on the window or
+// opened from the desktop: asks about unsaved changes, then opens it. False
+// for any other file.
+bool openDropped(State& st, editor::Document& doc, const std::filesystem::path& file);
 
 void unsavedPrompt(State& st, editor::Document& doc, ImVec2 size);
 

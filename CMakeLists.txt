@@ -290,6 +290,7 @@ add_executable(editor_tests
     src/editor/tests/player_tests.cpp
     src/editor/tests/prefab_tests.cpp
     src/editor/tests/player_controls_tests.cpp
+    src/editor/tests/project_file_tests.cpp
     src/editor/tests/project_tests.cpp
     src/editor/tests/ram_parts_tests.cpp
     src/editor/tests/relay_2_tests.cpp
@@ -447,6 +448,7 @@ add_executable(splashedit
     src/main_screen/project_settings/helpers.cpp
     src/main_screen/project_settings/project_files/build_list_vram.cpp
     src/main_screen/project_settings/project_files/disc.cpp
+    src/main_screen/project_settings/project_files/project_file.cpp
     src/main_screen/project_settings/project_files/standalone_player.cpp
     src/main_screen/project_settings/project_settings.cpp
     src/main_screen/scene/scene_look.cpp

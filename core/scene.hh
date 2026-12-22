@@ -552,7 +552,8 @@ struct VramSettings {
 // VRAM is 1024 x 512 16-bit words.
 constexpr int kVramWidth = 1024, kVramHeight = 512;
 
-// A project's VRAM settings file (vram.json): only the prohibited areas are
+// A project's VRAM settings file (vram.json, or `vram` in its project file,
+// core/project_file.hh): only the prohibited areas are
 // stored, as {"prohibited": [{"x":..,"y":..,"w":..,"h":..}]}; resolution and
 // buffering are psxsplash's 320x240 dual vertical layout (a 640x480 scene's
 // own layout is vramForScene). A missing or
@@ -586,6 +587,10 @@ struct UIFont {
     // Keep 15 grey levels of ink (bitmap luma, TTF coverage) instead of one;
     // the text colour still tints them.
     bool greyLevels = false;
+    // The project's font of this name, not the scene's own: loading takes the
+    // definition from the project file and saving writes it there
+    // (core/project_file.hh). The scene keeps a copy.
+    bool shared = false;
     ExtraKeys extra;
 };
 

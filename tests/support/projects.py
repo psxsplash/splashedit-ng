@@ -36,3 +36,12 @@ def copy_courtyard():
     project = os.path.join(tempfile.mkdtemp(), 'courtyard')
     shutil.copytree(COURTYARD, project)
     return project
+
+
+def project_file(project):
+    """The parsed .psxsplashproj at the top of `project`; {} when there is none."""
+    found = sorted(n for n in os.listdir(project) if n.endswith('.psxsplashproj')) if os.path.isdir(project) else []
+    if not found:
+        return {}
+    with open(os.path.join(project, found[0]), encoding='utf-8') as fh:
+        return json.load(fh)

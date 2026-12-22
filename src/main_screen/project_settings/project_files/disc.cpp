@@ -49,7 +49,7 @@ void discSettingsSection(ProjectSettings& cx) {
                 ds = std::move(next);
                 resolve();
             } else {
-                notify(st, "Cannot write " + utf8(root / "disc.json"), true);
+                notify(st, "Cannot write " + utf8(splash::projectSettingsFile(root, "disc.json")), true);
             }
             readAt = now;
         };

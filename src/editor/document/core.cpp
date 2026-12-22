@@ -13,6 +13,7 @@
 #include "uvtile.hh"
 #include "editor/catalog.hh"
 #include "editor/document/internal.hh"
+#include "project_file.hh"
 #include "terrain.hh"
 #include "texture.hh"
 
@@ -137,6 +138,7 @@ std::optional<std::string> Document::load(const fs::path& project, const fs::pat
     m_stem = scene.stem().string();
     if (m_stem.empty()) m_stem = "untitled";
     m_scene = {};
+    m_savedFonts.clear();
     clearHistory();
     ++m_loadId;
     m_selection.reset();
@@ -159,6 +161,7 @@ std::optional<std::string> Document::load(const fs::path& project, const fs::pat
 
     try {
         m_scene = splash::loadScene(project / scene);
+        m_savedFonts = m_scene.fonts;
     } catch (const std::exception& e) {
         m_scene = {};
         return std::string(e.what());
@@ -306,6 +309,12 @@ std::optional<std::string> Document::save() {
         // Terrain grids live in their own files next to the scene's assets.
         std::vector<std::string> errs = splash::saveTerrains(m_scene, m_project);
         if (!errs.empty()) return errs.front();
+        if (!m_outer) {
+            if (!splash::shareSceneFonts(m_scene, m_savedFonts, m_project))
+                return "all but the fonts shared with the project: " + splash::findProjectFile(m_project).filename().string() +
+                       " cannot be read or written";
+            m_savedFonts = m_scene.fonts;
+        }
     } catch (const std::exception& e) {
         return std::string(e.what());
     }

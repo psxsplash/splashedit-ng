@@ -25,6 +25,7 @@
 #include "licencesim.hh"
 #include "licencetmd.hh"
 #include "player.hh"
+#include "project_file.hh"
 #include "webexport.hh"
 #include "splashpack.hh"
 #include "texture.hh"
@@ -66,12 +67,12 @@ int cmdBuild(int argc, char** argv) {
     try {
         std::vector<const splash::Scene*> ptrs;
         for (const splash::Scene& s : scenes) ptrs.push_back(&s);
-        const fs::path root = project.empty() ? fs::path(scenePaths.front()).parent_path() : fs::path(project);
+        const fs::path root = project.empty() ? splash::projectRootOf(scenePaths.front()) : fs::path(project);
         fs::create_directories(outDir);
         splash::ExportOptions opt;
         // The bundled engines are NOPARSER builds: Lua source does not load there.
         opt.luaBytecode = true;
-        opt.vram = splash::readVramSettings(root / "vram.json");
+        opt.vram = splash::readProjectVram(root);
         auto spk = [&](size_t i) { return fs::path(outDir) / ("scene_" + std::to_string(i) + ".splashpack"); };
         const std::vector<splash::ExportResult> all = splash::exportBuild(ptrs, root, spk, opt);
         bool ok = true;

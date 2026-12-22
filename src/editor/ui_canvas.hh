@@ -213,8 +213,17 @@ bool deleteCanvas(Document& doc, int c);
 int addFont(Document& doc, const std::string& source);
 // Runs `fn` on font `i`; its name stays (renameFont renames).
 bool editFont(Document& doc, int i, const std::function<void(splash::UIFont&)>& fn, const std::string& mergeKey = {});
+// Shares font `i` with the project's other scenes (UIFont::shared), or makes it
+// the scene's own again. `project` is what the project shares already
+// (splash::readProjectFonts): of its names, the project's definition is taken.
+// The project file is written when the scene is saved.
+bool setFontShared(Document& doc, int i, bool shared, const std::vector<splash::UIFont>& project);
+// Adds one of the project's fonts, shared. Returns its index, or -1 (no
+// change) when the scene has kMaxFonts or one of its name already.
+int addSharedFont(Document& doc, const splash::UIFont& font);
 // Renames font `i` and every text element of every canvas that uses it.
 // Refuses, with the reason in `why`, an empty name or one another font has.
+// A shared font renamed is a new one to the project: other scenes keep the old.
 bool renameFont(Document& doc, int i, const std::string& newName, std::string* why = nullptr);
 // Removes font `i`; text elements that used it go back to the system font.
 bool deleteFont(Document& doc, int i);
