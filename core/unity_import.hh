@@ -34,10 +34,11 @@ namespace splash::unity {
 
 // A node of Unity's YAML subset: block and flow mappings (keys in file
 // order), sequences and scalars (kept as their text, quotes removed).
+struct YEntry;
 struct YNode {
     enum Kind : uint8_t { Null, Scalar, Map, Seq } kind = Null;
     std::string scalar;
-    std::vector<std::pair<std::string, YNode>> map;
+    std::vector<YEntry> map;
     std::vector<YNode> seq;
 
     bool isNull() const { return kind == Null; }
@@ -54,6 +55,12 @@ struct YNode {
     long long integer(long long fallback = 0) const;
     bool flag(bool fallback = false) const;  // 0/1 (and true/false)
     static YNode scalarOf(std::string s);
+};
+// A mapping's key and value. Not a std::pair, which asks about YNode while
+// YNode is incomplete: clang rejects that.
+struct YEntry {
+    std::string first;
+    YNode second;
 };
 
 // One `--- !u!<classID> &<fileID>` document. `type` is its top key
