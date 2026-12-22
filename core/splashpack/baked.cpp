@@ -37,6 +37,7 @@ ExportResult exportSplashpackBaked(const Scene& scene, const fs::path& root, con
     collectShine(bk);
     if (auto r = collectParticles(bk)) return std::move(*r);
     sizeBumpAllocator(bk);
+    checkSorting(bk);
     writeHeader(bk);
     writeLuaMetadata(bk);
     writeGameObjects(bk);

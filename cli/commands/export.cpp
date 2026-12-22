@@ -125,6 +125,12 @@ int cmdExport(int argc, char** argv) {
                 std::printf("walkoff zones=%zu mask_edges=%d\n", st.walkoffZones.size(), maskEdges);
                 for (const auto& z : st.walkoffZones) std::printf("walkoff edges=%d %s\n", z.edges, z.object.c_str());
             }
+            std::printf("sort views=%d pairs=%zu\n", st.sortViews, st.sortErrors.size());
+            for (const auto& e : st.sortErrors)
+                std::printf("sort share=%.4f views=%d crossing=%d edges=%.2f/%.2f eye=%.2f,%.2f,%.2f yaw=%.0f pitch=%.0f '%s' over '%s'\n",
+                            double(e.share), e.views, e.crossing ? 1 : 0, double(e.behindEdge),
+                            double(e.frontEdge), double(e.eye.x), double(e.eye.y), double(e.eye.z),
+                            double(e.yaw) * 57.29578, double(e.pitch) * 57.29578, e.behind.c_str(), e.front.c_str());
             for (const auto& a : st.agents) {
                 // clips=State:index,... for each state with a clip written, or - for none.
                 std::string clips;

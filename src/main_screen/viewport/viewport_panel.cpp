@@ -72,6 +72,20 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
         st.playerViewBack.reset();
         view.setFovY(viewport::Ps1View::kFovY);
     }
+    if (st.lookFrom) {
+        // "Show where" of a draw order problem: that camera, with the game's lens.
+        st.playerView = false;
+        st.playerViewBack.reset();
+        const splash::Vec3 eye = st.lookFrom->eye;
+        const float yaw = st.lookFrom->yaw, pitch = st.lookFrom->pitch;
+        const splash::Vec3 ahead{std::sin(yaw) * std::cos(pitch), -std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
+        view.setPose({toGl(eye), toGl(eye + ahead * 5.0f), false,
+                      editor::playerFrame(editor::kDefaultProjectionH, r.GetWidth() / std::max(r.GetHeight(), 1.0f)).fovY});
+        st.lookFrom.reset();
+        char line[96];
+        std::snprintf(line, sizeof line, "viewport: look from %.2f %.2f %.2f", double(eye.x), double(eye.y), double(eye.z));
+        scriptLine(nullptr, line);
+    }
     const splash::FlatObject* viewPlayer = st.playerView ? editor::scenePlayer(flats) : nullptr;
     // A cutscene open in the timeline with camera tracks (#375): the Player
     // view looks through its camera at the scrub head, as the game would.

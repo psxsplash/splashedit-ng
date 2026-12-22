@@ -296,6 +296,7 @@ add_executable(editor_tests
     src/editor/tests/scripts_tests.cpp
     src/editor/tests/selection_tests.cpp
     src/editor/tests/skin_clips_tests.cpp
+    src/editor/tests/sortcheck_tests.cpp
     src/editor/tests/sprites_2_tests.cpp
     src/editor/tests/sprites_tests.cpp
     src/editor/tests/strings_tests.cpp
