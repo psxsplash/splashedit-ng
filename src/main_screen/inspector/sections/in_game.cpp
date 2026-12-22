@@ -39,15 +39,20 @@ void inGameSection(ObjectInspector& cx) {
     const int console = liveConsole(p);
     // The scene Play started from, still open: the game's objects are its own.
     if (!p.cons[size_t(console)].emu.running() || p.captureScript.empty() || doc.loadId() != p.peakScene) return;
-    const std::optional<editor::LiveWant> want = editor::liveWantFor(doc.scene(), o);
+    if (live.path != cx.path || live.revision != doc.revision()) {
+        live.path = cx.path;
+        live.revision = doc.revision();
+        live.forObject = editor::liveWantFor(doc.scene(), o);
+    }
+    const std::optional<editor::LiveWant> want = live.forObject;
     if (!want) return;
     const uint64_t now = SDL_GetTicks();
     if (!live.want || !(*live.want == *want) || live.console != console) {
         if (live.want && live.console != console) editor::writeLiveWant(liveDir(live.console), std::nullopt);
-        live = {};
-        live.want = want;
+        live = {.path = live.path, .revision = live.revision, .forObject = live.forObject};
         live.console = console;
-        editor::writeLiveWant(liveDir(console), want);
+        // Not written while the game has the file open (Windows): again next frame.
+        if (editor::writeLiveWant(liveDir(console), want)) live.want = want;
     }
     live.wantedAt = now;
 
@@ -60,7 +65,7 @@ void inGameSection(ObjectInspector& cx) {
     y += 34 + space::xs;
     const editor::LiveState& s = live.state;
     const float gte = doc.scene().settings.gteScaling;
-    const bool answered = s.wanted == want->line(), here = answered && s.error.empty() && s.scene == p.reloadIndex;
+    const bool answered = live.want && s.wanted == want->line(), here = answered && s.error.empty() && s.scene == p.reloadIndex;
     std::string says, line;
     std::optional<splash::Vec3> keep;  // a world position the button puts in the scene
     if (!answered) says = p.paused ? "Waiting for the game." : "Waiting for the game...";
@@ -73,7 +78,8 @@ void inGameSection(ObjectInspector& cx) {
         at.y -= o->player->playerHeight;  // the engine keeps the eye, the scene the feet
         vec3Field("livepos", cx.row("llivepos", "Position", "Where the player stands now, in metres in the world."), fmtFixed(at.x).c_str(),
                   fmtFixed(at.y).c_str(), fmtFixed(at.z).c_str());
-        keep = at;
+        // A little above the floor: the export looks for it from here down.
+        keep = splash::Vec3{at.x, at.y + 0.05f, at.z};
         line = "live: player " + fmtFixed(at.x) + " " + fmtFixed(at.y) + " " + fmtFixed(at.z);
     } else if (here && s.object) {
         const editor::LiveObject& lo = *s.object;
@@ -119,7 +125,8 @@ void inGameSection(ObjectInspector& cx) {
         const float bw = buttonWidth(icon::copy, label);
         nameRect("obj.livekeep", ImRect(at, at + ImVec2(bw, size::field + 6)));
         if (button("livekeep", at, icon::copy, label, ButtonKind::Secondary, nullptr,
-                   "Puts the object there in the scene too. The game then reloads the scene with it, as after any edit.")) {
+                   o->player ? "Moves the player's start there in the scene, onto the floor below. The game then reloads the scene, as after any edit."
+                             : "Puts the object there in the scene too. The game then reloads the scene with it, as after any edit.")) {
             for (const splash::FlatObject& fo : splash::flatten(doc.scene())) {
                 if (fo.object != o) continue;
                 const splash::Object* parent = doc.parent(cx.path);

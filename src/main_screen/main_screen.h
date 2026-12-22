@@ -306,6 +306,10 @@ struct State {
             editor::LiveState state;
             editor::LiveMove held;
             editor::LiveChange change;  // not taken by the game yet
+            // The object `forObject` was worked out from, and the edit it was at.
+            std::optional<editor::ObjectPath> path;
+            unsigned revision = 0;
+            std::optional<editor::LiveWant> forObject;
             uint64_t heldUntil = 0;
         } live;
         // Export (Ctrl+B): a disc image built in the background, where it goes,
