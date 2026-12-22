@@ -434,6 +434,7 @@ add_executable(splashedit
     src/main_screen/modals/new_project.cpp
     src/main_screen/modals/unity_import.cpp
     src/main_screen/objects/object_commands.cpp
+    src/main_screen/panels/consoles.cpp
     src/main_screen/panels/output_panels.cpp
     src/main_screen/panels/status_bar.cpp
     src/main_screen/panels/strings_window.cpp

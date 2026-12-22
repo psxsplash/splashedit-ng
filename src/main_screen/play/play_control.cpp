@@ -240,6 +240,7 @@ State::Play::Launch launchOf(const std::vector<std::filesystem::path>& files, co
 // A build over the build list finished: keep what the Problems popup does not already show.
 void reportBuild(State& st, const char* what, const State::Play::Launch& l, const splash::ExportResult& r) {
     const std::optional<splash::ExportResult>& live = st.live.result();
+    logBuild(st, what, l.scenes, r);
     st.play.built = editor::buildReport(what, l.scenes, r, l.openTag, live ? &*live : nullptr);
     scriptLine(nullptr, std::string("build report: ") + what + " scenes " + std::to_string(l.scenes) + " errors " +
                             std::to_string(st.play.built.errors.size()) + " warnings " +
