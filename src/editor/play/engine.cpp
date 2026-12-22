@@ -100,21 +100,37 @@ fs::path discEngineFor(const fs::path& disc, bool bootLogo, std::string* note) {
     return logoFallback(logo, discEngine(disc, true), "The psxsplash disc build", note);
 }
 
-std::string engineLoaderNote(const fs::path& exe, bool disc) {
-    std::ifstream in(exe, std::ios::binary);
-    if (!in) return {};
-    const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    const bool pcdrv = bytes.find("scene_%d.splashpack") != std::string::npos;
-    const bool cdrom = bytes.find("CDRomDevice") != std::string::npos;
-    if (pcdrv == cdrom) return {};
-    if (!disc && cdrom)
+std::string engineLoaderNote(const splash::EngineInfo& info, const fs::path& exe, bool disc) {
+    if (info.pcdrvNames == info.cdromDevice) return {};
+    if (!disc && info.cdromDevice)
         return utf8(exe.filename()) + " is the CD-ROM build of psxsplash (LOADER=cdrom). Play and Run on hardware "
                "load the scene over PCdrv, so it stops on the boot logo: use psxsplash.ps-exe from running xmake in "
                "psxsplash (or a make build without LOADER=cdrom).";
-    if (disc && pcdrv)
+    if (disc && info.pcdrvNames)
         return utf8(exe.filename()) + " is the PCdrv build of psxsplash. A disc image needs the CD-ROM build, "
                "psxsplash-cdrom.ps-exe from running xmake in psxsplash (or make LOADER=cdrom), or it stops on the boot logo.";
     return {};
+}
+
+std::string engineLoaderNote(const fs::path& exe, bool disc) { return engineLoaderNote(splash::engineInfo(exe), exe, disc); }
+
+const splash::EngineInfo& EngineInfoCache::get(const fs::path& exe) {
+    std::error_code ec;
+    const std::uintmax_t size = fs::file_size(exe, ec);
+    const fs::file_time_type time = ec ? fs::file_time_type{} : fs::last_write_time(exe, ec);
+    if (ec) {  // no file (yet): the defaults, and a fresh read once there is one
+        m_valid = false;
+        m_info = {};
+        return m_info;
+    }
+    if (!m_valid || m_path != exe || m_size != size || m_time != time) {
+        m_info = splash::engineInfo(exe);
+        m_path = exe;
+        m_size = size;
+        m_time = time;
+        m_valid = true;
+    }
+    return m_info;
 }
 
 bool hasPcdrvNet(const fs::path& file) {
@@ -139,7 +155,7 @@ bool hasPcdrvNet(const fs::path& file) {
 RelayWire relayWire(const PlayTools& t) {
     RelayWire w;
     const fs::path engine = engineFor(t);
-    if (!hasPcdrvNet(engine)) return w;  // an engine from before the socket: SIO1, as always
+    if (!splash::engineInfo(engine).pcdrvNet) return w;  // an engine from before the socket: SIO1, as always
     if (!hasPcdrvNet(t.redux)) {
         w.note = utf8(engine.filename()) + " can reach the relay over PCDRV tcp://, but " + utf8(t.redux.filename()) +
                  " has no -pcdrvnet, so the consoles link over SIO1 instead.";
@@ -169,20 +185,16 @@ std::string engineVersionNote(const fs::path& engine, const fs::path& dir) {
         if (f.read(reinterpret_cast<char*>(h), 4) && h[0] == 'S' && h[1] == 'P') pack = std::max(pack, h[2] | h[3] << 8);
     }
     if (pack == 0) return {};
-    std::ifstream f(engine, std::ios::binary);
-    const std::string exe((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
-    static const std::string kTag = "(splashpack v";
-    const size_t at = exe.find("Scene is newer than this engine " + kTag);
+    const std::optional<int> newest = splash::engineInfo(engine).newestSplashpack;
     const std::string name = utf8(engine.filename());
     const std::string packText = "splashpack v" + std::to_string(pack);
-    if (at == std::string::npos) {
+    if (!newest) {
         if (pack < 28) return {};
         return name + " predates the scene version check and may be older than this scene (" + packText +
                "). If the game shows nothing, update psxsplash.";
     }
-    const int newest = std::atoi(exe.c_str() + at + std::strlen("Scene is newer than this engine ") + kTag.size());
-    if (newest >= pack) return {};
-    return name + " reads scenes up to splashpack v" + std::to_string(newest) + " and this one is " + packText +
+    if (*newest >= pack) return {};
+    return name + " reads scenes up to splashpack v" + std::to_string(*newest) + " and this one is " + packText +
            ": it will stop at boot. Update psxsplash.";
 }
 
@@ -201,7 +213,7 @@ std::vector<std::string> missingTools(const PlayTools& t) {
         // A psxsplash built by hand: the overlay build is a separate file beside it.
         if (out.size() > before && (t.overlayPerf || t.overlayRooms))
             out.back() += std::string(". Running xmake in psxsplash builds it under that name (with make: build with") +
-                          (t.overlayPerf ? " FPSOVERLAY=1 MEMOVERLAY=1" : "") + (t.overlayRooms ? " ROOMDEBUG=1" : "") +
+                          (t.overlayPerf ? " FPSOVERLAY=1 MEMOVERLAY=1 PROFILER=1" : "") + (t.overlayRooms ? " ROOMDEBUG=1" : "") +
                           " and save it under that name), or turn the overlay off in the Build menu.";
     }
     if (!t.bios.empty() && !fs::is_regular_file(t.bios, ec)) out.push_back("BIOS not found: " + utf8(t.bios));

@@ -251,8 +251,23 @@ splash::ExportResult reloadForPlay(const splash::Scene& scene, const fs::path& p
     return r;
 }
 
-splash::PlayMusic musicForPlay(const fs::path& projectRoot, const fs::path& dir) {
-    return splash::writePlayMusic(projectRoot, loadDiscSettings(projectRoot).tracks, dir);
+bool playsMoviesOverPcdrv(const fs::path& exe) {
+    std::ifstream in(exe, std::ios::binary);
+    if (!in) return false;
+    const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    return bytes.find("FileLoader: movies from the disc in the drive") != std::string::npos;
+}
+
+splash::PlayDisc discForPlay(const fs::path& projectRoot, const fs::path& dir, const fs::path& engine) {
+    splash::DiscSettings ds = loadDiscSettings(projectRoot);
+    std::string note;
+    if (!ds.movies.empty() && !playsMoviesOverPcdrv(engine)) {
+        note = "This psxsplash build plays movies only from a disc image (Build > Disc image): Play runs without them";
+        ds.movies.clear();
+    }
+    splash::PlayDisc r = splash::writePlayDisc(projectRoot, ds.tracks, ds.movies, dir);
+    if (!note.empty()) r.warnings.push_back(note);
+    return r;
 }
 
 std::vector<std::string> reduxCommand(const PlayTools& t, const fs::path& dir, const fs::path& captureScript,
@@ -264,11 +279,15 @@ std::vector<std::string> reduxCommand(const PlayTools& t, const fs::path& dir, c
     }
     a.insert(a.end(), {"-loadexe", utf8(engineFor(t)), "-pcdrv", "-pcdrvbase", utf8(dir)});
     std::error_code ec;
-    if (fs::is_regular_file(dir / splash::kPlayMusicCue, ec)) a.insert(a.end(), {"-iso", utf8(dir / splash::kPlayMusicCue)});
+    if (fs::is_regular_file(dir / splash::kPlayDiscCue, ec)) a.insert(a.end(), {"-iso", utf8(dir / splash::kPlayDiscCue)});
     if (pcdrvNet) a.push_back("-pcdrvnet");
     if (!console.empty()) a.insert(a.end(), {"-portable", utf8(console)});
     if (!captureScript.empty() && !console.empty()) a.insert(a.end(), {"-dofile", utf8(console / "capturedir.lua")});
-    if (!captureScript.empty()) a.insert(a.end(), {"-dofile", utf8(captureScript)});
+    if (!captureScript.empty()) {
+        a.insert(a.end(), {"-dofile", utf8(captureScript)});
+        const fs::path live = captureScript.parent_path() / "livestate.lua";
+        if (fs::is_regular_file(live, ec)) a.insert(a.end(), {"-dofile", utf8(live)});
+    }
     return a;
 }
 

@@ -1,4 +1,4 @@
-# splashpack scene format (writer v27..v32, reader accepts v20..v32)
+# splashpack scene format (writer v27..v34, reader accepts v20..v34)
 
 Sources read (all via `git show origin/main:<path>`, never the working checkout):
 
@@ -26,7 +26,7 @@ A fifth, separate format `.loading` ("LP" magic, `PSXLoaderPackWriter`; ng `expo
 
 Version written (W:PSXSceneWriter.cs:233): `writer.Write((ushort)(hasLights ? 24 : 23));`
 So the writer emits exactly two versions: **23** when `pointLights.Length == 0`, **24** otherwise.
-Header size: **144 bytes (v23)**, **148 bytes (v24)**, **156 bytes (v25..v27)**, **160 bytes (v28)**, **164 bytes (v29)**, **168 bytes (v30..v31)**, **172 bytes (v32)**. The writer emits v32 (the v30 header plus the particle table offset at byte 168, sec. 2.22b) when the scene has particle emitters, whatever else it has, else v31 (the v30 header, its shadow, background and shine offsets 0 where the scene has none) when a skin has more than 16 clips, else v30 when a material has a shine (the shine table at byte 164), else v29 when the scene exports a baked Fixed camera (sec. 2.21b), else v28 when it has blob shadows (sec. 2.22a), and v27 (156 bytes, byte for byte what it wrote before shadows existed) otherwise.
+Header size: **144 bytes (v23)**, **148 bytes (v24)**, **156 bytes (v25..v27)**, **160 bytes (v28)**, **164 bytes (v29)**, **168 bytes (v30..v31)**, **172 bytes (v32)**, **176 bytes (v33..v34)**. The writer emits v34 (v33's layout) when a material is semi-transparent (Tri flags 0x10 to 0x80), else v33 (the v32 header plus 4 bytes at 172, all earlier header words written, 0 where unused) only when the player controls differ from the engine defaults (turn speed, sprint mode or stick threshold), else v32 (the v30 header plus the particle table offset at byte 168, sec. 2.22b) when the scene has particle emitters, whatever else it has, else v31 (the v30 header, its shadow, background and shine offsets 0 where the scene has none) when a skin has more than 16 clips, else v30 when a material has a shine (the shine table at byte 164), else v29 when the scene exports a baked Fixed camera (sec. 2.21b), else v28 when it has blob shadows (sec. 2.22a), and v27 (156 bytes, byte for byte what it wrote before shadows existed) otherwise.
 Reader (R:splashpack.cpp): `static_assert(sizeof(SPLASHPACKFileHeader) == 156 ...)`, `assert(header->version >= 20, ...)`, and
 `splashpackHeaderSize` (R:splashpackversion.hh): `>=32 -> 172`, `>=30 -> 168`, `>=29 -> 164`, `>=28 -> 160`, `>=25 -> 156`, `>=24 -> 148`, `>=22 -> 144`, `>=21 -> 128`, else `120`. The reader assumes the header only ever grows by appending.
 The doc comment at the top of W says "splashpack v16"; the Write() doc says "v20". Both are stale. The emitted number is 23/24.
@@ -99,9 +99,12 @@ Field table (writer order = reader struct order; `writer.Write('S')` writes the 
 | 156 | 4 | u32 | shadowTableOffset | v28+; backfilled after the shadow chunk, 0 in a v29 pack without shadows. Absent from a v27 header |
 | 160 | 4 | u32 | backgroundTableOffset | v29+: present (header 164 bytes) when a Fixed camera's bake is exported, and 0 in a v30 pack without one; see 2.21b |
 | 164 | 4 | u32 | shineTableOffset | v30+: present (header 168 bytes) when a material shines, and 0 in a v31 pack without one; {u16 count, u16 0}, then per shiny object a 16-byte record and its vertex normals (core/splashpack.cpp, shine) |
-| 168 | 4 | u32 | particleTableOffset | v32+: present (header 172 bytes) when the scene has particle emitters; backfilled after the particle chunk (sec. 2.22b) |
+| 168 | 4 | u32 | particleTableOffset | v32+: present (header 172 bytes) when the scene has particle emitters; backfilled after the particle chunk (sec. 2.22b); 0 in a v33 pack without emitters |
+| 172 | 2 | u16 | turnSpeed | v33+ (header 176 bytes): fp12 pi-units per 30 fps frame at full stick, `Clamp(RoundToInt(degPerSec / 180 * 4096 / 30), 0, 65535)`; 0 = engine default (80) |
+| 174 | 1 | u8 | sprintMode | v33+: 0 = hold, 1 = toggle |
+| 175 | 1 | u8 | stickThreshold | v33+: stick deflection 1..127 at which a stick direction becomes a button press (`Clamp(RoundToInt(fraction * 127), 1, 127)`); 0 = engine default (64) |
 
-Reader gating (R:splashpack.cpp): agentCount only used if `version>=22`; skin table `version>=18`; memcard `>=21`; sprite/sceneHash `>=22`; tilemap `>=23`; lights `>=24`; render buffer sizes `>=25`; skin bind positions and joint names `>=26`; interactable facing cosine (32-byte records) `>=27`; stream table `>=21`; per-cutscene/animation skin events `>=19`; shadow table `>=28` and offset != 0; baked backgrounds `>=29` and offset != 0; shine `>=30` and offset != 0; more than 16 clips on a skin `>=31` (no layout change); particle table `>=32` and offset != 0. The writer emits v27 (v28 with shadows, v29 with a baked Fixed camera, v30 with a shine, v31 with a skin of more than 16 clips, v32 with particle emitters), so all gates are satisfied.
+Reader gating (R:splashpack.cpp): agentCount only used if `version>=22`; skin table `version>=18`; memcard `>=21`; sprite/sceneHash `>=22`; tilemap `>=23`; lights `>=24`; render buffer sizes `>=25`; skin bind positions and joint names `>=26`; interactable facing cosine (32-byte records) `>=27`; stream table `>=21`; per-cutscene/animation skin events `>=19`; shadow table `>=28` and offset != 0; baked backgrounds `>=29` and offset != 0; shine `>=30` and offset != 0; more than 16 clips on a skin `>=31` (no layout change); particle table `>=32` and offset != 0; turn speed, sprint mode and stick threshold `>=33`; semi-transparent triangles `>=34` (no layout change). The writer emits v27 (v28 with shadows, v29 with a baked Fixed camera, v30 with a shine, v31 with a skin of more than 16 clips, v32 with particle emitters, v33 with non-default turn speed, sprint mode or stick threshold, v34 with a semi-transparent material), so all gates are satisfied.
 
 ---
 
@@ -112,6 +115,7 @@ Cursor model: the reader walks a cursor from `data + headerSize` through section
 ### 2.1 Lua file metadata (cursor, immediately after header)
 `luaFileCount` x 8 bytes: `{ u32 dataOffset (backfilled at end, absolute), u32 length }`. Length = bytecode length if `CompiledLuaBytecode` has an entry keyed by the source text, else UTF-8 byte count of source. Reader: `struct LuaFile { union{u32 luaCodeOffset; const char* luaCode}; u32 length; }` (R:lua.h:12).
 List order: unique `exporter.LuaFile` in exporter order, then `sceneLuaFile` if not present, then trigger-box lua files (uniqueness via `List.Contains`, i.e. Unity object equality).
+This exporter puts generated files first: the Trigger boxes' names when a script uses `TriggerBoxes`, the strings library when the scene carries strings, then the timeline events constants when the scene names timeline events (`_G.TimelineEvents = { Name = id, ... }`, core/timelineevents.cpp; ids as the `luaEvent` keys hold them, sec. 2.15), so every later script sees both when it runs.
 
 ### 2.2 GameObjects (cursor) - 92 bytes each, `gameObjectCount`
 Reader: `static_assert(sizeof(GameObject) == 92`.
@@ -135,7 +139,7 @@ Reader flag semantics: R:gameobject.hh `kActive=0x01, kSkinned=0x10, DYNAMIC_LIT
 Only objects with `CollisionType == Dynamic` and a mesh. `{ i32 AABB x6 (of renderMesh.bounds, same transform as 2.2), u8 collisionType=1, u8 layerMask=0xFF, u16 gameObjectIndex, u32 0 }`. Reader: `SPLASHPACKCollider`, `static_assert == 32`.
 
 ### 2.4 Trigger boxes (cursor) - 32 bytes each, `triggerBoxCount`
-`{ i32 minX = fp12(wMin.x/gte), minY = fp12(-wMax.y/gte), minZ = fp12(wMin.z/gte), maxX = fp12(wMax.x/gte), maxY = fp12(-wMin.y/gte), maxZ = fp12(wMax.z/gte); i16 luaFileIndex (-1 none); u8 reverbPreset (0 = not a reverb zone; was pad); u8 0; u32 0 }`, bounds = `PSXTriggerBox.GetWorldBounds()` (AABB of the 8 rotated corners of a box `size` centred on `transform.position`). Reader: `SPLASHPACKTriggerBox`, 32 bytes.
+`{ i32 minX = fp12(wMin.x/gte), minY = fp12(-wMax.y/gte), minZ = fp12(wMin.z/gte), maxX = fp12(wMax.x/gte), maxY = fp12(-wMin.y/gte), maxZ = fp12(wMax.z/gte); i16 luaFileIndex (-1 none); u8 reverbPreset (0 = not a reverb zone; was pad); u8 shape (0 box, 1 sphere, 2 upright cylinder, inside these bounds; was pad); u32 0 }`, bounds = `PSXTriggerBox.GetWorldBounds()` (AABB of the 8 rotated corners of a box `size` centred on `transform.position`). Reader: `SPLASHPACKTriggerBox`, 32 bytes.
 
 ### 2.5 BVH (cursor) - `AlignToFourBytes` first (W:522-523)
 No counts in the section (they live in the header). `bvhNodeCount` x 32 B nodes, then `bvhTriangleRefCount` x 4 B refs.
@@ -144,7 +148,7 @@ Reader: `BVHNode` 32 B, `TriangleRef` 4 B; only read `if (header->bvhNodeCount >
 Builder facts needed for determinism (W:BVH.cs): max 64 tris/leaf, max depth 16, min 8 tris to split, 8-bin SAH on centroids, traversal/intersect cost 1.0; nodes numbered by BFS (queue), left before right; each leaf's refs are sorted with `List<T>.Sort` by `objectIndex` only (introsort, **unstable**) and appended in node order. Triangle source: `mesh.triangles` in index order of every **active** exporter with a mesh; `triangleIndex = i/3`. Vertices transformed with `localToWorldMatrix.MultiplyPoint3x4`. Triangle indices are indices into `mesh.triangles` (all submeshes concatenated), which equals the Tri order in the pack because `PSXMesh` iterates submeshes in order (but see sec. 7, item 9). This exporter builds the BVH over its exported Tris instead (in Tri order, corners in authored order for a Tri that was not cut), since cutting repeating textures breaks the one-to-one mapping.
 
 ### 2.6 Interactables (cursor) - `AlignToFourBytes` first; 32 bytes each (28 before v27)
-`{ i32 radiusSquared = fp12(radius^2 / (gte*gte)); u8 interactButton; u8 flags (bit0 repeatable, bit1 showPrompt, bit2 requireLineOfSight); u16 cooldownFrames; u16 currentCooldown=0; u16 gameObjectIndex (0xFFFF if not found); char promptCanvasName[16]; i16 facingCosine = round(cos(facingAngle) * 4096); u16 reserved = 0 }`. Name: bytes `(byte)canvasName[i]` for i < min(len,15), rest zero. `facingCosine` (v27) is the cosine of the widest angle between the player's forward direction and the object that still passes requireLineOfSight; 0 is 90 degrees, and the reader fills 0 into records from older packs. Reader `Interactable`, `static_assert == 32`, `kInteractableSizeV26 = 28`.
+`{ i32 radiusSquared = fp12(radius^2 / (gte*gte)); u8 interactButton; u8 flags (bit0 repeatable, bit1 showPrompt, bit2 requireLineOfSight, bit6 box shape: the radius is measured from the object's bounds); u16 cooldownFrames; u16 currentCooldown=0; u16 gameObjectIndex (0xFFFF if not found); char promptCanvasName[16]; i16 facingCosine = round(cos(facingAngle) * 4096); u16 reserved = 0 }`. Name: bytes `(byte)canvasName[i]` for i < min(len,15), rest zero. `facingCosine` (v27) is the cosine of the widest angle between the player's forward direction and the object that still passes requireLineOfSight; 0 is 90 degrees, and the reader fills 0 into records from older packs. Reader `Interactable`, `static_assert == 32`, `kInteractableSizeV26 = 28`.
 
 ### 2.7 Agents (cursor) - 28 bytes each, then packed waypoints
 Pass 1: `agentCount` x `SPLASHPACKAgentV2` (28 B):
@@ -243,7 +247,7 @@ Untextured: UVs all zero, `tpage = 0xFFFF`, clut = 0. Reader: `Tri`, `static_ass
 Caps: 16 cutscenes, 16 tracks, 64 keyframes/track, 64 audio events, 16 skin-anim events, names 24 chars (writer consts, equal to R:cutscene.hh).
 `AlignToFourBytes`; table of `n` x 12 B `{u32 dataOffset, u8 nameLen, u8[3] pad, u32 nameOffset}`; then per cutscene (each starting `AlignToFourBytes`):
 - Header 20 B: `{ u16 durationFrames; u8 trackCount; u8 audioEventCount; u32 tracksOffset; u32 audioEventsOffset (0 if none); u8 skinAnimEventCount; u8[3] 0; u32 skinAnimEventsOffset (0 if none) }`
-- (align4) tracks, 12 B each: `{ u8 trackType; u8 keyframeCount; u8 targetNameLen; u8 lightIndex (light tracks) or 0; u32 targetNameOffset (0 if no name); u32 keyframesOffset }`
+- (align4) tracks, 12 B each: `{ u8 trackType; u8 keyframeCount; u8 targetNameLen; u8 lightIndex (light tracks: the light table index; particle tracks: the particle table index; camera position, camera rotation and object position tracks: flags, bits 0-2 leave X, Y, Z alone, bit 3 the keys are offsets from where the target starts, psxsplash TrackAxisFlags) or 0 (room and Lua event tracks too); u32 targetNameOffset (0 if no name); u32 keyframesOffset }`
 - per track (align4) keyframes, 8 B each, sorted by frame (`List.Sort`, unstable): `{ u16 (interp<<13 | frame & 0x1FFF); i16 v[3] }`. Value encodings by `PSXTrackType`:
 
 | id | type | v[0..2] |
@@ -267,9 +271,12 @@ Caps: 16 cutscenes, 16 tracks, 64 keyframes/track, 64 audio events, 16 skin-anim
 | 21 | Letterbox (cutscenes only) | `Clamp(RoundToInt(x),0,resolutionY/2)`, 0, 0 (bar height, pixels) |
 | 22 | Shake (cutscenes only) | `Clamp(RoundToInt(x),0,64)`, 0, 0 (amplitude, pixels) |
 | 23 | Trail (cutscenes only, step) | `x>0.5?1:0`, 0, 0 |
+| 24 | ParticleEvent (cutscenes and animations, one-shot) | action `RoundToInt(x)` (0 Stop, 1 Play, 2 Burst, 3 Clear), count `Clamp(RoundToInt(y),0,32767)` for Burst else 0, 0; interp written as Step (the reader ignores it) |
+| 25 | RoomVisible (cutscenes and animations, one-shot) | room `RoundToInt(x)` (0-based, the rooms of sec. 2.9 in room order, not the catch-all), visible `y>0.5?1:0`, force `z>0.5?1:0`; interp written as Step |
+| 26 | LuaEvent (cutscenes and animations, one-shot) | id `RoundToInt(x)`, arg `RoundToInt(y)`, 0; interp written as Step |
 
 InterpMode ids: Linear 0, Step 1, EaseIn 2, EaseOut 3, EaseInOut 4.
-- target-name strings (NUL-terminated UTF-8, <=24 chars) per track with non-empty name. Camera/vibration/light tracks have no name; UI element tracks use `"canvas/element"`, UI tracks `canvas`, others `ObjectName`.
+- target-name strings (NUL-terminated UTF-8, <=24 chars) per track with non-empty name. Camera/vibration/light/particle/room/Lua event tracks have no name; UI element tracks use `"canvas/element"`, UI tracks `canvas`, others `ObjectName`.
 - (align4) audio events, 8 B each, sorted by frame: `{u16 frame; u8 clipIndex (index in scene audio sources, first matching ClipName); u8 volume (0..128); u8 pan (0..127); u8[3] 0}`
 - (align4) skin anim events, 8 B each, sorted by frame: `{u16 frame; u8 skinMeshIndex (index in skinnedExporters array); u8 clipIndex; u8 loop; u8[3] 0}`
 - cutscene name (UTF-8, NUL-terminated, <=24), then all offsets are backfilled.
@@ -279,14 +286,38 @@ Screen tracks (19-23) have no target name. The runtime holds their last values w
 ends by itself and puts back what the cutscene drove when `Cutscene.Stop` stops it (R:cutscene.cpp).
 An animation with a screen track is an export error.
 
-This exporter (`core/splashpack.cpp`, `writeSequences`) writes track types 0-23 with the same
+Particle tracks (24) drive a particle emitter (sec. 2.22b) from a cutscene or an animation. The
+emitter's index in the particle table is in the `lightIndex` byte, `targetNameLen` and
+`targetNameOffset` are 0. Each key is a one-shot command the runtime fires once when playback
+reaches its frame (a tick that steps over several frames fires every key it passed; R:particleevent.hh
+`fireParticleKeys`): v[0] the action, v[1] the particle count for a Burst. An unknown action is
+skipped by the reader. No version bump: a reader without type 24 skips the track.
+
+Room tracks (25) and Lua event tracks (26) are one-shot command tracks too, with no target: the
+fourth byte, `targetNameLen` and `targetNameOffset` are 0, and every key carries what it acts on, so
+one room track can drive several rooms. A room key does what `Room.SetVisible(v[0], v[1] != 0,
+v[2] != 0)` does; a room outside the scene's rooms is skipped, as Lua's is (R:commandkeys.hh
+`fireRoomKeys`). A Lua event key calls the scene script's `onTimelineEvent(v[0], v[1])`
+(R:commandkeys.hh `fireLuaEventKeys`). The window rule is the particle one, shared
+(`fireCommandKeys`). The runtime applies room and particle keys while it applies the frame, and
+calls `onTimelineEvent` for the Lua event keys a tick reached once the player's own state for that
+tick is settled: after the frame advance, track by track and key by key, before a cutscene's or
+animation's onComplete when the tick ends it. A callback may play or stop cutscenes and animations;
+keys the tick already reached still fire. No version bump: a reader without types 25 and 26 skips
+the tracks.
+
+This exporter (`core/splashpack.cpp`, `writeSequences`) writes track types 0-26 with the same
 encodings, except: keys and audio events are sorted stably, so keys on the same frame keep their
 file order; `uiColor` and `lightColor` take 0..1; `uiPosition` keys get the same anchor rounding
 correction as the element (sec. 2.18); a position or radius key that clamps to int16 is a warning,
 and so is a light intensity key above 8. A light track names a runtime point light by object name
-and the exporter writes its index in the light table (sec. 2.21) into the `lightIndex` byte. A track
-target that is not an exported object, canvas, `canvas/element` or runtime light (a duplicate light
-name too), an unknown audio clip, and
+and the exporter writes its index in the light table (sec. 2.21) into the `lightIndex` byte; a
+particle track names an emitter by its object's name and the exporter writes the emitter's index in
+the particle table (sec. 2.22b, active emitters in flatten order) there. A track target that is not
+an exported object, canvas, `canvas/element`, runtime light or particle emitter (a duplicate light or
+emitter name too, or an emitter that is switched off), a particle key whose action is not 0..3, a
+room key outside the scene's rooms, a Lua event key whose id is not one of the scene's
+`timelineEvents` or whose id or arg is outside int16, an unknown audio clip, and
 counts over the reader's caps fail the export: the reader would skip or drop them. The track
 names are written before the audio events (the reader follows offsets). Skin events name an object
 and one of its clips; the exporter writes that object's index in the skin table (sec. 2.17, not the

@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "engine_info.hh"
 #include "scene.hh"
 
 namespace splash {
@@ -52,6 +53,9 @@ constexpr uint8_t kRenderFlagReverbShift = 1, kRenderFlagReverbMask = 0x1E, kRen
 constexpr uint8_t kClipReverbSend = 1, kClipReserveShift = 4;
 
 struct ExportStats {
+    // The engine the pack is for: its RAM is what the RAM meter offers. The
+    // bundled engine's unless the export read the one it boots (exportDisc, Play).
+    EngineInfo engine;
     // Fixed cameras whose bake went into the pack (v29 background table).
     int backgrounds = 0;
     struct BackgroundInfo {
@@ -259,6 +263,25 @@ struct ExportStats {
     };
     std::vector<SkinInfo> skins;
     std::vector<StreamWarning> streamWarnings;  // also in ExportResult::warnings, as one line each
+
+    // Pairs of objects psxsplash draws in the wrong order somewhere the camera
+    // can be, worst first (core/sortcheck.hh): `behind` covers `front`, which
+    // is nearer. `share` is the part of the screen it gets wrong at the worst
+    // of the `sortViews` poses looked from; that pose in world units and radians.
+    struct SortError {
+        std::string behind, front;
+        float share = 0;
+        int views = 0;
+        bool crossing = false;  // their meshes cut through each other; looked at for the big ones only
+        // Longest edges of the two triangles there, world units. The front one
+        // loses because its farthest corner is farther than the back one's.
+        float behindEdge = 0, frontEdge = 0;
+        Vec3 eye;
+        float yaw = 0, pitch = 0;
+        int warning = -1;  // its line in the export's own warnings, -1 for none
+    };
+    std::vector<SortError> sortErrors;
+    int sortViews = 0;
 
     // Rooms and portals (Room objects). Empty when the scene has none, and
     // then psxsplash renders static geometry through the BVH.
@@ -491,9 +514,10 @@ ExportResult exportLoaderPack(const Scene& scene, const std::filesystem::path& p
 // order, 0..1 per channel (the shipped byte is the value * 255, truncated).
 // Material colour on untextured submeshes is not included. Baked meshes get
 // every enabled light; on a runtime-lit mesh the console adds the runtime
-// lights itself, which this approximates by baking them too.
+// lights itself, which this approximates by baking them too. `ambient` is
+// the scene's (SceneSettings::ambient), the start of every Baked sum.
 std::vector<Vec3> exportVertexColors(const std::vector<FlatObject>& flat, const FlatObject& object,
-                                     const Mesh& mesh);
+                                     const Mesh& mesh, const std::array<float, 3>& ambient);
 
 // The normals a Baked mesh with smoothNormals on is lit with: each averaged
 // over the vertices at exactly the same position.

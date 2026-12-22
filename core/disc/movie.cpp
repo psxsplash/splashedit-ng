@@ -37,7 +37,7 @@ std::string lowerExtension(const fs::path& file) {
 namespace {
 
 // The sector layout a file's first bytes show: `stride` bytes a sector with its
-// subheader `skip` in, -t strv's having none. 0 when it is none of psxavenc's.
+// subheader `skip` in, the 2048-byte layout having none. 0 when it is none of the three.
 void movieLayout(const uint8_t* in, size_t size, size_t& stride, size_t& skip) {
     static const uint8_t sync[12] = {0, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0};
     stride = skip = 0;
@@ -193,7 +193,7 @@ DiscFile loadMovie(const fs::path& file) {
 
     // A row of BS frames for a mesh: plain data, every frame starts with this mark.
     if (lowerExtension(file) == ".sbs") {
-        if (in.size() < 8 || in[2] != 0x00 || in[3] != 0x38) throw std::runtime_error("not a psxavenc -t sbs file");
+        if (in.size() < 8 || in[2] != 0x00 || in[3] != 0x38) throw std::runtime_error("not a .sbs movie texture");
         return {"MOVIES/" + stem + ".SBS", in, false};
     }
 
@@ -202,7 +202,7 @@ DiscFile loadMovie(const fs::path& file) {
     constexpr size_t kChunkAt = 8;  // past the subheader
     size_t stride = 0, skip = 0;
     movieLayout(in.data(), in.size(), stride, skip);
-    if (stride == 0 || in.size() % stride != 0) throw std::runtime_error("not a psxavenc movie");
+    if (stride == 0 || in.size() % stride != 0) throw std::runtime_error("not a movie");
 
     const size_t sectors = in.size() / stride;
     movie.data.assign(sectors * kMode2Sector, 0);

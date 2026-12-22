@@ -4,3 +4,19 @@ __pycache__/
 templates/lamplighter/
 .pytest_cache/
 .venv-tests/
+
+# IDE and editor state
+.vs/
+/out/
+CMakeUserPresets.json
+CMakeSettings.json
+CMake Overview
+*.user
+*.suo
+*.rsuser
+*.userosscache
+*.userprefs
+.idea/
+.vscode/
+.cache/
+/compile_commands.json

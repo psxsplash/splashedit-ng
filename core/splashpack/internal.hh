@@ -59,6 +59,7 @@ struct PsxTri {
     int textureIndex;     // -1 = untextured
     bool shine = false;   // drawn again through the object's reflection texture (Tri flag 0x4)
     bool decal = false;   // a decal piece (core/decal.hh): Tri flag 0x8
+    Blend blend = Blend::Opaque;  // Tri flag 0x10, and the GPU's blend mode in the two bits above it
 };
 
 struct Color {
@@ -82,6 +83,7 @@ struct ExpObject {
     std::vector<int> vertexBone;             // skinned only: bone per mesh vertex
     std::vector<uint8_t> triBones;           // skinned only: bone per Tri vertex, Tri order
     std::vector<Vec3> triPositions;          // mesh-space corners of each Tri, Tri order (BVH input)
+    std::vector<DecalTriangle> drawn;        // each Tri as decals see it, wound as drawn; emptied by addDecals
     bool dynamicLit = false;                 // runtime point lights are applied on the console
     bool dynamicLitSmooth = false;           // per vertex instead of per triangle
     std::optional<Bounds> pieceBounds{};     // streaming cut this object: mesh-space bounds of its part
@@ -159,10 +161,11 @@ constexpr uint32_t kNearPlaneAllowance = 16 * 31 * (kFragGouraudTri + kFragTextu
 
 // Paths (core/path.hh): Lua files the export makes, by their virtual paths.
 // Strings (core/strings.hh): the strings library, loaded first so every script
-// sees _G.Strings when it runs.
+// sees _G.Strings when it runs. Timeline events (core/timelineevents.hh): the
+// scene's event names, loaded next so every script sees _G.TimelineEvents.
 struct GeneratedLua {
     std::map<std::string, std::string> files;
-    std::string library, host, hostUser, strings;
+    std::string library, host, hostUser, strings, events;
 };
 
 uint8_t shineStrengthByte(float s);
@@ -173,16 +176,16 @@ std::string truncateUtf16(const std::string& s, size_t units);
 
 std::string readFile(const fs::path& p);
 
-Color bake(Vec3 vertex, Vec3 normal, const std::vector<SceneLight>& lights);
+Color bake(Vec3 vertex, Vec3 normal, const std::vector<SceneLight>& lights, Color ambient);
 
 SceneLight sceneLight(const FlatObject& fo);
 
 std::vector<Color> meshColors(const FlatObject& fo, const MeshComponent& mc, const Mesh& m,
-                              const std::vector<SceneLight>& lights);
+                              const std::vector<SceneLight>& lights, Color ambient);
 
 PsxVert toPsxVertex(Vec3 vertex, float gte, Vec3 normal, Vec2 uv, int width, int height, Color c);
 
-void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, ExportResult& res);
+void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, Color ambient, ExportResult& res);
 
 bool lightReaches(const RuntimeLight& rl, const Mat34& m, const Bounds& local);
 
@@ -213,8 +216,9 @@ void writeUi(BinWriter& w, size_t tableOffsetPos, const std::vector<UICanvas>& c
 void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Sequence>& cutscenes, bool animation,
                     const std::vector<std::string>& objectNames, const std::set<std::string>& offObjectNames,
                     const std::vector<std::string>& clipNames, const std::vector<SkinTarget>& skinTargets, const std::vector<UICanvas>& canvases,
-                    const std::vector<std::string>& lightNames, const VramSettings& vs, float gte,
-                    ExportResult& res);
+                    const std::vector<std::string>& lightNames, const std::vector<std::string>& particleNames,
+                    int roomCount, const std::vector<TimelineEvent>& events,
+                    const VramSettings& vs, float gte, ExportResult& res);
 
 uint32_t orderingTableNeed(const Scene& scene, const std::vector<ExpObject>& objs, float gte, const std::vector<Vec3>& eyes,
                                   float eyeAbove);

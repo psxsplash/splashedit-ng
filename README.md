@@ -6,7 +6,7 @@ Standalone scene editor for [psxsplash](https://github.com/psxsplash/psxsplash),
 
 [Nightly build](https://github.com/psxsplash/splashedit-ng/releases/tag/nightly), rebuilt from every push to `main`: one archive per OS with the editor, the psxsplash engine and pcsx-redux. Per-OS notes are on the release page.
 
-`engine/` holds psxsplash.ps-exe, which Play and Run on hardware boot, psxsplash-cdrom.ps-exe for disc images, and builds with on-screen debug overlays: Build > Performance Overlay (FPS counter and heap bar) and Room Debug Overlay (room wireframe) make Play and Run on hardware boot psxsplash-perf, psxsplash-rooms or psxsplash-perf-rooms instead. Disc images always get the plain CD-ROM build. Each also comes as a -nologo build (psxsplash-nologo.ps-exe, psxsplash-cdrom-nologo.ps-exe, ...) without the psxsplash boot logo and jingle: turn off Build > Boot Logo in Test Runs to have Play and Run on hardware boot those, and set Boot logo to off in the Disc section of the inspector's Project settings tab to put psxsplash-cdrom-nologo on the disc. A psxsplash build you point at by hand with no -nologo build beside it boots with the logo, and the build report says so.
+`engine/` holds psxsplash.ps-exe, which Play and Run on hardware boot, psxsplash-cdrom.ps-exe for disc images, and builds with on-screen debug overlays: Build > Performance Overlay (FPS counter, heap bar and profiler) and Room Debug Overlay (room wireframe) make Play and Run on hardware boot psxsplash-perf, psxsplash-rooms or psxsplash-perf-rooms instead. Disc images always get the plain CD-ROM build. Each also comes as a -nologo build (psxsplash-nologo.ps-exe, psxsplash-cdrom-nologo.ps-exe, ...) without the psxsplash boot logo and jingle: turn off Build > Boot Logo in Test Runs to have Play and Run on hardware boot those, and set Boot logo to off in the Disc section of the inspector's Project settings tab to put psxsplash-cdrom-nologo on the disc. A psxsplash build you point at by hand with no -nologo build beside it boots with the logo, and the build report says so.
 
 Build > Export Standalone Player... writes a folder to zip and hand out to people who have never opened a disc image: the game's disc image in `game/`, a copy of the pcsx-redux that Play uses in `redux/`, its settings in `config/`, and a launcher at the top (`<Title>.exe` on Windows, wearing the memory card icon's first frame, `.command` on macOS, `.sh` on Linux) that starts the game full-window in pcsx-redux's kiosk mode, no menus and no BIOS needed. The folder runs on the system the editor runs on, since that is the only pcsx-redux it holds; make the Windows player on Windows and so on. The command line does the same with `splashpack-cli player`.
 
@@ -16,7 +16,7 @@ Build > Export Web Link... writes a smaller folder with no emulator in it: the d
 
 ## Building
 
-Needs CMake 3.24+, a C++20 compiler, SDL3 and FreeType. Dear ImGui and stb are fetched at configure time.
+Needs CMake 3.24+, a C++20 compiler, SDL3 and FreeType. pcsx-redux/support and zlib are git submodules under `third_party/` (clone with `--recursive`, or run `git submodule update --init --recursive`); Dear ImGui, stb and the rest are fetched at configure time.
 
 ```
 cmake -S . -B build -G Ninja
@@ -29,6 +29,8 @@ cmake --build build
 The UI follows the monitor's scale setting (e.g. 150% on Windows or X11) and rescales when the window moves to another monitor. `--ui-scale N` (or the `SPLASHEDIT_UI_SCALE` environment variable; the flag wins) sets it instead, N from 0.5 to 4. Without `--size` the window opens that much larger, within the screen; `--size` is always in window coordinates. Scripted `--click`, `--drag`, `--mouse`, `--hittest` and friends take UI coordinates, so a script works at any scale.
 
 Fonts: Inter (SIL OFL 1.1) and Lucide (ISC), licences in `assets/fonts`.
+
+Third-party licences: Help > Third-Party Licences (and the Licences button of About) shows each dependency's own licence text, and the build writes the same texts to `build/generated/THIRD_PARTY_LICENSES.txt`, which the release archives ship beside the editor. Both are generated at build time from the table in `cmake/licences_list.cmake`, which reads each licence file from the dependency's source at its pinned revision (or a verbatim copy under `third_party/licences/` where there is none to read). A new dependency (a `FetchContent_Declare`, a git submodule, a compiled piece of `support`, a bundled font) needs an entry there, or the configure fails and names it.
 
 ## Branding
 

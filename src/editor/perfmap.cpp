@@ -7,6 +7,7 @@
 #include <fstream>
 #include <system_error>
 
+#include "navpoints.hh"
 #include "splashpack.hh"
 
 namespace fs = std::filesystem;
@@ -18,86 +19,18 @@ static int32_t toRaw(float metres, float gte) {
     return int32_t(std::clamp(v, -2147483648.0, 2147483647.0));
 }
 
-// Whether (x, z) is inside the convex outline (either winding), edges included.
-static bool insideConvex(const std::vector<splash::Vec3>& poly, float x, float z) {
-    int sign = 0;
-    for (size_t k = 0; k < poly.size(); k++) {
-        const splash::Vec3& a = poly[k];
-        const splash::Vec3& b = poly[(k + 1) % poly.size()];
-        const float c = (b.x - a.x) * (z - a.z) - (b.z - a.z) * (x - a.x);
-        if (std::fabs(c) < 1e-6f) continue;
-        const int s = c > 0 ? 1 : -1;
-        if (sign == 0) sign = s;
-        else if (s != sign) return false;
-    }
-    return true;
-}
-
-// Grid points (x, z) at spacing `step` (cell centres of a world-aligned grid) inside region `poly`.
-static std::vector<std::pair<float, float>> gridIn(const std::vector<splash::Vec3>& poly, float step) {
-    std::vector<std::pair<float, float>> out;
-    if (poly.size() < 3 || step <= 0) return out;
-    float x0 = poly[0].x, x1 = x0, z0 = poly[0].z, z1 = z0;
-    for (const splash::Vec3& v : poly) {
-        x0 = std::min(x0, v.x), x1 = std::max(x1, v.x);
-        z0 = std::min(z0, v.z), z1 = std::max(z1, v.z);
-    }
-    const long i0 = long(std::floor(x0 / step - 0.5f)), i1 = long(std::ceil(x1 / step - 0.5f));
-    const long k0 = long(std::floor(z0 / step - 0.5f)), k1 = long(std::ceil(z1 / step - 0.5f));
-    if ((i1 - i0 + 1) * (k1 - k0 + 1) > 100000) return out;
-    for (long k = k0; k <= k1; k++)
-        for (long i = i0; i <= i1; i++) {
-            const float x = (float(i) + 0.5f) * step, z = (float(k) + 0.5f) * step;
-            if (insideConvex(poly, x, z)) out.push_back({x, z});
-        }
-    return out;
-}
-
-static size_t pointsAt(const splash::ExportStats& s, float step) {
-    size_t n = 0;
-    for (const std::vector<splash::Vec3>& poly : s.navOutlines) n += std::max<size_t>(1, gridIn(poly, step).size());
-    return n;
-}
-
 std::vector<PerfMapPoint> perfMapPoints(const splash::ExportStats& s, int maxPoints, float* spacing) {
     std::vector<PerfMapPoint> out;
-    if (spacing) *spacing = 0;
-    const size_t regions = std::min(s.navOutlines.size(), s.navInfo.size());
-    if (regions == 0) return out;
-    float step = 0;
-    if (maxPoints > int(regions)) {
-        // Start from the step that would spread maxPoints evenly over the
-        // regions' bounding area and widen it until the grid fits.
-        double area = 0;
-        for (size_t r = 0; r < regions; r++) {
-            const std::vector<splash::Vec3>& p = s.navOutlines[r];
-            for (size_t k = 0; k < p.size(); k++) {
-                const splash::Vec3& a = p[k];
-                const splash::Vec3& b = p[(k + 1) % p.size()];
-                area += double(a.x) * b.z - double(b.x) * a.z;
-            }
-        }
-        area = std::fabs(area) * 0.5;
-        float t = float(std::max(0.25, std::sqrt(std::max(area, 1e-6) / maxPoints)));
-        for (int i = 0; i < 200 && pointsAt(s, t) > size_t(maxPoints); i++) t *= 1.1f;
-        if (pointsAt(s, t) <= size_t(maxPoints)) step = t;
+    for (const splash::NavPoint& n : splash::navPoints(s, maxPoints, spacing)) {
+        PerfMapPoint p;
+        p.region = n.region;
+        p.at = n.at;
+        p.x = toRaw(p.at.x, s.gteScaling);
+        // PS1 Y points down; the engine takes the eye, playerHeight above the floor.
+        p.y = toRaw(-p.at.y, s.gteScaling) - s.playerHeightPsx;
+        p.z = toRaw(p.at.z, s.gteScaling);
+        out.push_back(p);
     }
-    for (size_t r = 0; r < regions; r++) {
-        const splash::ExportStats::NavRegionInfo& info = s.navInfo[r];
-        std::vector<std::pair<float, float>> xz = gridIn(s.navOutlines[r], step);
-        if (xz.empty()) xz.push_back({info.centroid.x, info.centroid.z});
-        for (const auto& [x, z] : xz) {
-            PerfMapPoint p;
-            p.region = int(r);
-            p.at = {x, info.planeA * x + info.planeB * z + info.planeD, z};
-            p.x = toRaw(x, s.gteScaling);
-            // PS1 Y points down; the engine takes the eye, playerHeight above the floor.
-            p.y = toRaw(-p.at.y, s.gteScaling) - s.playerHeightPsx;
-            p.z = toRaw(z, s.gteScaling);
-            out.push_back(p);
-        }
-    }
-    if (spacing) *spacing = step;
     return out;
 }
 

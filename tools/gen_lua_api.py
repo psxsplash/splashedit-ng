@@ -8,8 +8,11 @@ engine really registers). Signatures and docs come from the comments above
 each function in src/luaapi.hh and from psxsplash-docs' lua/api-reference.md
 and lua/events.md when those are found. FixedPoint's members come from
 psyqo-lua's src/lua.cpp (the nugget submodule of psxsplash by default).
-The hand-kept tables (path_api.inc, strings_api.inc: the exporter's, not
+The hand-kept tables (path_api.inc, strings_api.inc, scene_names_api.inc: the exporter's, not
 psxsplash's) are read back and go into psxsplash.d.lua only, after the rest.
+The types in psxsplash.d.lua come from lua_types.txt, kept by hand from
+psxsplash's src/luaapi.cpp: a function without a line there, or a line without
+a function, stops this script.
 
     python3 tools/gen_lua_api.py --psxsplash ../psxsplash [--docs ../psxsplash-docs]
         [--psyqo-lua DIR] [-o lua_api.inc] [--defs-out psxsplash.d.lua] [--hand-kept INC ...]
@@ -97,6 +100,9 @@ EVENT_ARGS = {
     "onButtonRelease": ("self, button, player", "player is who let go, 1 to 8 (as in Input.IsHeld)."),
 }
 
+# Callbacks events.md lists only to say psxsplash never calls them: not offered.
+NEVER_CALLED = {"onDestroy"}
+
 
 def read(path):
     with open(path, encoding="utf-8") as f:
@@ -125,9 +131,20 @@ def registrations(cpp):
     out = []
     stack = []  # one list of (name, kind, cfunc) per open table
     pending = None  # what the last push left on the stack: ("func", cfunc) or ("value", None)
+    init = []  # names of a static {"Name", value} table, taken into the open table by a loop over it
     for line in body.splitlines():
         line = line.split("//")[0].strip()
         if not line:
+            continue
+        entries = re.findall(r'\{"(\w+)",\s*[\w:]+\}', line)
+        if entries:
+            init.extend(entries)
+            continue
+        m = re.match(r"L\.setField\(-2,\s*\w+\.name\);", line)
+        if m and stack:
+            stack[-1].extend((n, "constant", None) for n in init)
+            init = []
+            pending = None
             continue
         m = re.match(r"L\.push\((\w+)\);", line)
         if m:
@@ -143,7 +160,8 @@ def registrations(cpp):
         if m and stack:
             # A helper that fills the open table, e.g. RegisterInputConstants.
             helper = function_body(cpp, r"void LuaAPI::%s\(" % m.group(1))
-            for name in re.findall(r'L\.setField\(-2,\s*"(\w+)"\)', helper):
+            for name in (re.findall(r'\{"(\w+)",\s*[\w:]+\}', helper) +
+                         re.findall(r'L\.setField\(-2,\s*"(\w+)"\)', helper)):
                 stack[-1].append((name, "constant", None))
             continue
         m = re.match(r'L\.setField\(-2,\s*"(\w+)"\);', line)
@@ -188,8 +206,10 @@ def clean_md(s):
 
 
 def docs_entries(md, pattern):
-    """{(table, name): (signature, doc)} from ```lua blocks of bare signatures
-    followed by a paragraph of prose."""
+    """{(table, name): (signature, doc, comment)} from ```lua blocks of bare
+    signatures. The paragraph after a block is the doc of its function; after a
+    block of several functions it is nobody's, and each has only the comment on
+    its own line."""
     out = {}
     lines = md.splitlines()
     i = 0
@@ -213,13 +233,16 @@ def docs_entries(md, pattern):
         while k < len(lines) and lines[k].strip() and not lines[k].startswith(("```", "#", "!!!", "|", "---")):
             prose.append(lines[k].strip())
             k += 1
-        doc = clean_md(" ".join(prose))
+        # A setter and its getter count as one.
+        alone = len({(m.group("table"), re.sub(r"^(Set|Get|Is)(?=[A-Z])", "", m.group("name"))) for m in sigs}) == 1
+        doc = clean_md(" ".join(prose)) if alone else ""
         for m in sigs:
             key = (m.group("table") or "", m.group("name"))
-            sig = m.group(0).split("--")[0].strip()
+            sig, _, comment = m.group(0).partition("--")
+            sig = sig.strip()
             if sig.startswith("function "):
                 sig = sig[len("function "):]
-            out.setdefault(key, (sig, doc))
+            out.setdefault(key, (sig, doc, clean_md(comment)))
     return out
 
 
@@ -242,12 +265,6 @@ def event_entries(md):
     return out
 
 
-LUA_KEYWORDS = {
-    "and", "break", "do", "else", "elseif", "end", "false", "for", "function",
-    "goto", "if", "in", "local", "nil", "not", "or", "repeat", "return", "then",
-    "true", "until", "while",
-}
-
 # Docs prose may carry typographic punctuation; the .d.lua stays ASCII.
 ASCII_FOR = {
     "—": "-", "–": "-", "‘": "'", "’": "'", "“": '"',
@@ -263,108 +280,138 @@ def ascii_text(s):
     return s
 
 
-def paren_group(s, i):
-    """(inside, end) of the balanced group opening at s[i] == "("."""
-    depth = 0
-    for j in range(i, len(s)):
-        if s[j] in "({":
+def split_top(s, sep):
+    """s split at sep outside (), {}, [] and <>, each piece stripped."""
+    out, depth, cur = [], 0, ""
+    for c in s:
+        if c in "({[<":
             depth += 1
-        elif s[j] in ")}":
+        elif c in ")}]>":
             depth -= 1
-            if depth == 0:
-                return s[i + 1:j], j + 1
-    return s[i + 1:], len(s)
-
-
-def lua_params(inside):
-    """[(name, optional)] from the text between a signature's parentheses:
-    [x] is optional, a|b takes a, {..} is a table, words join into one name."""
-    tokens = []
-    cur, cur_opt, depth, brackets = "", None, 0, 0
-    for c in inside + ",":
-        if c in "({":
-            depth += 1
-        elif c in ")}":
-            depth -= 1
-        if depth == 0 and c in "[]":
-            brackets += 1 if c == "[" else -1
-            continue
-        if depth == 0 and c == ",":
-            if cur.strip():
-                tokens.append((cur.strip(), cur_opt))
-            cur, cur_opt = "", None
-            continue
-        if cur_opt is None and not c.isspace():
-            cur_opt = brackets > 0
-        cur += c
-    out, used = [], set()
-    for i, (tok, opt) in enumerate(tokens):
-        if tok.endswith("..."):
-            out.append(("...", False))
-            break
-        if tok.startswith("{"):
-            name = "tbl"
+        if c == sep and depth == 0:
+            out.append(cur.strip())
+            cur = ""
         else:
-            name = "_".join(re.findall(r"[A-Za-z_]\w*", tok.split("|")[0])) or "arg%d" % (i + 1)
-        if name in LUA_KEYWORDS:
-            name += "_"
-        base, n = name, 2
-        while name in used:
-            name, n = "%s%d" % (base, n), n + 1
-        used.add(name)
-        out.append((name, opt))
+            cur += c
+    if cur.strip() or out:
+        out.append(cur.strip())
     return out
 
 
-def parse_signature(sig, qualified):
-    """(params, overloads, returns) of "T.F(a, [b]) -> x" or "T.F(a) or
-    T.F(a, b)". params is None when the signature has no parentheses;
-    returns is the text after ->."""
-    rest = sig[len(qualified):] if sig.startswith(qualified) else ""
-    groups = []
-    while rest.startswith("("):
-        inside, end = paren_group(rest, 0)
-        groups.append(lua_params(inside))
-        rest = rest[end:]
-        m = re.match(r"\s+or\s+(%s)?(?=\()" % re.escape(qualified), rest)
-        if not m:
+def typed_call(text, where):
+    """([(name, optional, type)], [(name, type)]) of "(a: T, b?: U): R, n: S"."""
+    depth = 0
+    for end, c in enumerate(text):
+        depth += c in "({[<"
+        depth -= c in ")}]>"
+        if depth == 0:
             break
-        rest = rest[m.end():]
-    m = re.search(r"->\s*(.*)$", rest)
-    returns = m.group(1).strip() if m else ""
-    if not groups:
-        return None, [], returns
-    return groups[0], groups[1:], returns
+    if not text.startswith("(") or depth:
+        sys.exit("gen_lua_api: %s: not a (name: type, ...) list" % where)
+    params = []
+    for p in split_top(text[1:end], ","):
+        m = re.match(r"(\w+|\.\.\.)(\?)?: *(.+)$", p)
+        if not m:
+            sys.exit("gen_lua_api: %s: parameter '%s' has no type" % (where, p))
+        params.append((m.group(1), bool(m.group(2)), m.group(3)))
+    rest = text[end + 1:].strip()
+    returns = []
+    if rest:
+        if not rest.startswith(":"):
+            sys.exit("gen_lua_api: %s: '%s' after the parameters" % (where, rest))
+        for r in split_top(rest[1:].strip(), ","):
+            m = re.match(r"(\w+|\.\.\.): *(.+)$", r)
+            returns.append((m.group(1), m.group(2)) if m else ("", r))
+    return params, returns
+
+
+def read_types(path):
+    """(classes, aliases, functions) of lua_types.txt; the file's head says how it is written.
+    A class is (name, base, fields, operators)."""
+    classes, aliases, functions = [], [], {}
+    last = None
+    for n, raw in enumerate(read(path).splitlines(), 1):
+        where = "%s:%d" % (os.path.basename(path), n)
+        line = re.match(r'(?:"[^"]*"|[^"#])*', raw).group(0).rstrip()
+        if not line:
+            continue
+        if line.startswith("  |"):
+            if last is None:
+                sys.exit("gen_lua_api: %s: a call form without a function above it" % where)
+            functions[last].append(typed_call(line[3:].strip(), where))
+            continue
+        last = None
+        m = re.match(r"alias (\w+) = (.+)$", line)
+        if m:
+            aliases.append((m.group(1), m.group(2)))
+            continue
+        m = re.match(r"class (\w+)(?:: (\w+))? \{(.*)\}$", line)
+        if m:
+            fields = []
+            for p in split_top(m.group(3), ","):
+                fm = re.match(r"(\w+|\[\w+\])(\?)?: *(.+)$", p)
+                if not fm:
+                    sys.exit("gen_lua_api: %s: field '%s' has no type" % (where, p))
+                fields.append((fm.group(1) + (fm.group(2) or ""), fm.group(3)))
+            classes.append((m.group(1), m.group(2), fields, []))
+            continue
+        m = re.match(r"operator (\w+) (.+)$", line)
+        if m:
+            of = [c for c in classes if c[0] == m.group(1)]
+            if not of:
+                sys.exit("gen_lua_api: %s: no class %s above this operator" % (where, m.group(1)))
+            of[0][3].append(m.group(2))
+            continue
+        m = re.match(r"([\w.]+)(\(.*)$", line)
+        if not m or m.group(1) in functions:
+            sys.exit("gen_lua_api: %s: %s" % (where, "a second entry for " + m.group(1) if m else "cannot read this line"))
+        last = m.group(1)
+        functions[last] = [typed_call(m.group(2), where)]
+    known = {"any", "nil", "boolean", "string", "number", "integer", "table", "function", "fun"} | {c[0] for c in classes} | {a for a, _ in aliases}
+    known |= {f.split(".")[0] for f in functions if "." in f}  # the API tables
+    used = [(n, t) for n, t in aliases] + [(n, b) for n, b, _, _ in classes if b]
+    used += [(n, t) for n, _, fields, _ in classes for name, t in fields] + [(n, o.partition("(")[2].partition(")")[0]) for n, _, _, ops in classes for o in ops]
+    used += [(n, name[1:-1]) for n, _, fields, _ in classes for name, _ in fields if name.startswith("[") and not name[1:-1].isdigit()]
+    used += [(n, t) for n, calls in functions.items() for ps, rs in calls for t in [p[2] for p in ps] + [r[1] for r in rs]]
+    bad = sorted({"%s (%s)" % (w, n) for n, t in used for w in type_names(t)} - {"%s (%s)" % (w, n) for n, _ in used for w in known})
+    if bad:
+        sys.exit("gen_lua_api: lua_types.txt uses types it does not declare: " + ", ".join(bad))
+    return classes, aliases, functions
+
+
+def type_names(t):
+    """The names in a type, without its string literals and the argument names of fun(...)."""
+    return re.findall(r"[A-Za-z_]\w*", re.sub(r"\w+\??:", "", re.sub(r'"[^"]*"', "", t)))
 
 
 def doc_lines(text, width=96):
     return ["--- " + l for l in textwrap.wrap(text, width, break_long_words=False, break_on_hyphens=False)]
 
 
-def function_stub(qualified, sig, doc, callback=False):
+def function_stub(qualified, sig, doc, calls):
     out = doc_lines(doc)
     if out:
         out.append("---")
     out.append("--- `%s`" % sig)
-    params, overloads, returns = parse_signature(sig[len("function "):] if callback else sig, qualified)
-    if params is None:
-        params = [("...", False)]
-    for name, opt in params:
-        out.append("---@param %s%s any" % (name, "?" if opt else ""))
-    for alt in overloads:
-        out.append("---@overload fun(%s): any" % ", ".join("%s%s: any" % (n, "?" if o else "") for n, o in alt))
-    if not callback:
-        out.append("---@return any" + (" # " + returns if returns else ""))
-    out.append("function %s(%s) end" % (qualified, ", ".join(n for n, _ in params)))
+    params, returns = calls[0]
+    for name, opt, type_ in params:
+        out.append("---@param %s%s %s" % (name, "?" if opt else "", type_))
+    for ps, rs in calls[1:]:
+        fun = "---@overload fun(%s)" % ", ".join("%s%s: %s" % (n, "?" if o else "", t) for n, o, t in ps)
+        out.append(fun + (": " + ", ".join(t for _, t in rs) if rs else ""))
+    for name, type_ in returns:
+        out.append("---@return %s%s" % (type_, " " + name if name else ""))
+    out.append("function %s(%s) end" % (qualified, ", ".join(n for n, _, _ in params)))
     return out
 
 
-def write_defs(path, rows, rev):
+def write_defs(path, rows, rev, types):
     """psxsplash.d.lua: the psxsplash rows of lua_api.inc, then the hand-kept
     rows, as lua-language-server annotations. The Lua standard library is left
     to lua-ls's own copy.
     Callbacks are plain function stubs: measured with lua-ls 3.19, a script's
     own function onCreate(self) then gives no redefinition diagnostic."""
+    classes, aliases, functions = types
     order, tables = [], {}
     for table, name, kind, sig, doc in rows:
         if table in STDLIB_TABLES or (table == "" and kind != "Callback"):
@@ -381,21 +428,34 @@ def write_defs(path, rows, rev):
         "-- lua-language-server definitions of the psxsplash Lua API (psxlua is Lua 5.2).",
         "",
     ]
+    names = {(t + "." if t else "") + n for t, members in tables.items() for n, k, _, _ in members if k in ("Function", "Callback")}
+    untyped, unknown = sorted(names - set(functions)), sorted(set(functions) - names)
+    if untyped or unknown:
+        sys.exit("gen_lua_api: lua_types.txt %s" % "; ".join(
+            text + ", ".join(l) for text, l in (("has no line for ", untyped), ("names what is not in the API: ", unknown)) if l))
+    out += ["---@alias %s %s" % a for a in aliases] + [""]
+    for name, base, fields, operators in classes:
+        if name in tables:
+            continue
+        out.append("---@class %s%s" % (name, ": " + base if base else ""))
+        out += ["---@field %s %s" % f for f in fields] + ["---@operator " + o for o in operators]
+        out.append("")
     for table in order:
         members = tables[table]
         if table == "":
             out += ["-- Event callbacks: define these in a script and the engine calls them.", ""]
             for name, kind, sig, doc in members:
-                out += function_stub(name, sig, doc, callback=True) + [""]
+                out += function_stub(name, sig, doc, functions[name]) + [""]
             continue
-        out.append("---@class %s" % table)
+        out.append("---@class %s" % table + "".join(": " + c[1] for c in classes if c[0] == table and c[1]))
         for name, kind, sig, doc in members:
             if kind == "Constant":
                 out.append("---@field %s integer%s" % (name, (" # " + doc) if doc else ""))
+        out += ["---@field %s %s" % f for c in classes if c[0] == table for f in c[2]]
         out += ["%s = {}" % table, ""]
         for name, kind, sig, doc in members:
             if kind == "Function":
-                out += function_stub(table + "." + name, sig, doc) + [""]
+                out += function_stub(table + "." + name, sig, doc, functions[table + "." + name]) + [""]
     text = ascii_text("\n".join(out).rstrip("\n") + "\n")
     with open(path, "w", encoding="ascii", newline="\n") as f:
         f.write(text)
@@ -442,7 +502,7 @@ def fixedpoint_entries(cpp):
             args = ", ".join(names[:k]) + "".join(" [, %s]" % n for n in names[k:])
             if fm.group(1) == ":":
                 args = "self" + (", " + args if args.strip() else "")
-                doc = (doc + ". A method: call it as fp:%s()." % fm.group(2)).lstrip(". ")
+                doc = (doc + ". Call it as FixedPoint.%s(fp)." % fm.group(2)).lstrip(". ")
             out[("FixedPoint", fm.group(2))] = ("FixedPoint.%s(%s)" % (fm.group(2), args), doc)
     return out
 
@@ -477,10 +537,12 @@ def main():
     ap.add_argument("--defs-out", default=os.path.join(here, "..", "src", "editor", "psxsplash.d.lua"),
                     help="lua-language-server definitions written from the same rows")
     ap.add_argument("--hand-kept", nargs="*",
-                    default=[os.path.join(here, "..", "src", "editor", f) for f in ("path_api.inc", "strings_api.inc")],
+                    default=[os.path.join(here, "..", "src", "editor", f) for f in ("path_api.inc", "strings_api.inc", "scene_names_api.inc")],
                     help="hand-kept .inc tables added to the definitions only")
+    ap.add_argument("--types", default=os.path.join(here, "lua_types.txt"), help="the type of every argument and result")
     a = ap.parse_args()
 
+    types = read_types(a.types)
     cpp = read(os.path.join(a.psxsplash, "src", "luaapi.cpp"))
     hh = read(os.path.join(a.psxsplash, "src", "luaapi.hh"))
     regs = registrations(cpp)
@@ -513,22 +575,31 @@ def main():
         lines = comments.get(cfunc, []) if cfunc else []
         if lines and lines[0].startswith(table + "." + name):
             sig, lines = lines[0], lines[1:]
+        elif lines and re.match(r"\w+\.%s\(" % name, lines[0]):
+            lines = lines[1:]  # the signature under another name (Math.Clamp)
         hdoc = " ".join(lines)
-        dsig, ddoc = docs.get((table, name), ("", ""))
+        dsig, ddoc, dcomment = docs.get((table, name), ("", "", ""))
         if not sig:
             # Unknown arguments: "(...)", not "()" which would read as none.
             sig = dsig or (table + "." + name + ("(...)" if kind == "function" else ""))
         doc = ddoc or hdoc
+        if not doc:
+            # A comment that only says what comes back belongs to the signature.
+            m = re.match(r"->\s*(.+)$", dcomment)
+            if not m:
+                doc = dcomment
+            elif "->" not in sig:
+                sig += " " + m.group(0)
         rows.append((table, name, "Function" if kind == "function" else "Constant", sig, doc))
     # Documented tables the engine gets from elsewhere (FixedPoint is psyqo-lua's).
     # psyqo-lua's own signature wins, the docs' prose wins.
-    for (table, name), (sig, doc) in sorted(docs.items()):
+    for (table, name), (sig, doc, comment) in sorted(docs.items()):
         if table in tables:
             continue
         if not any(r[0] == table and r[1] == "" for r in rows):
             rows.append((table, "", "Table", table, "psxsplash API table."))
         csig, cdoc = fixed.get((table, name), ("", ""))
-        rows.append((table, name, "Function", csig or sig, doc or cdoc))
+        rows.append((table, name, "Function", csig or sig, doc or cdoc or comment))
     for (table, name), (sig, doc) in fixed.items():
         if (table, name) in docs:
             continue
@@ -536,6 +607,8 @@ def main():
             rows.append((table, "", "Table", table, "psxsplash API table."))
         rows.append((table, name, "Function", sig, doc))
     for (_, name), (sig, doc) in sorted(events.items()):
+        if name in NEVER_CALLED:
+            continue
         if name in EVENT_ARGS:
             args, more = EVENT_ARGS[name]
             sig = "%s(%s)" % (name, args)
@@ -551,13 +624,13 @@ def main():
                              capture_output=True, text=True, check=True).stdout.strip()
     except (OSError, subprocess.CalledProcessError):
         rev = "unknown"
+    hand = [row for inc in a.hand_kept for row in inc_rows(inc)]
+    write_defs(a.defs_out, rows + hand, rev, types)
     with open(a.out, "w", encoding="utf-8", newline="\n") as f:
         f.write("// Generated by tools/gen_lua_api.py from psxsplash %s. Do not edit.\n" % rev)
         f.write("// {table, name, kind, signature, doc}; name is empty for the table itself.\n")
         for table, name, kind, sig, doc in rows:
             f.write("{%s, %s, ApiKind::%s, %s, %s},\n" % (c_str(table), c_str(name), kind, c_str(sig), c_str(doc)))
-    hand = [row for inc in a.hand_kept for row in inc_rows(inc)]
-    write_defs(a.defs_out, rows + hand, rev)
     print("gen_lua_api: %d symbols -> %s, %s" % (len(rows), os.path.relpath(a.out), os.path.relpath(a.defs_out)))
 
 

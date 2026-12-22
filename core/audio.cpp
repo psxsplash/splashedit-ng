@@ -19,12 +19,7 @@
 #define STB_VORBIS_HEADER_ONLY
 #include "stb_vorbis.c"
 
-// libpsxav.h is C11 (_Static_assert).
-#define _Static_assert static_assert
-extern "C" {
-#include "libpsxav.h"
-}
-#undef _Static_assert
+#include "supportpsx/adpcm.h"
 
 namespace splash {
 
@@ -259,31 +254,38 @@ std::vector<int16_t> toPcm16(const std::vector<float>& samples) {
     return out;
 }
 
+namespace {
+constexpr size_t kSamplesPerBlock = 28, kBlockSize = 16;
+constexpr uint8_t kLoopTrap = 0x05;  // loop end + start: the voice stops on a silent block
+}  // namespace
+
 std::vector<uint8_t> encodeSpuAdpcm(const std::vector<int16_t>& pcm, bool loop) {
-    const int samplesPerBlock = PSX_AUDIO_SPU_SAMPLES_PER_BLOCK, blockSize = PSX_AUDIO_SPU_BLOCK_SIZE;
-    std::vector<uint8_t> out(blockSize, 0);  // leading silent block
-    psx_audio_encoder_channel_state_t state;
-    std::memset(&state, 0, sizeof(state));
-    uint8_t block[PSX_AUDIO_SPU_BLOCK_SIZE];
-    for (size_t pos = 0; pos < pcm.size(); pos += samplesPerBlock) {
-        int n = int(std::min<size_t>(samplesPerBlock, pcm.size() - pos));
-        int len = psx_audio_spu_encode(&state, pcm.data() + pos, n, 1, block);
-        if (loop && pos + samplesPerBlock >= pcm.size()) block[1] |= PSX_AUDIO_SPU_LOOP_REPEAT;
-        out.insert(out.end(), block, block + len);
+    std::vector<uint8_t> out(kBlockSize, 0);  // leading silent block
+    PCSX::ADPCM::Encoder encoder;
+    encoder.reset();
+    uint8_t block[kBlockSize];
+    for (size_t pos = 0; pos < pcm.size(); pos += kSamplesPerBlock) {
+        int16_t in[kSamplesPerBlock] = {};
+        std::copy_n(pcm.data() + pos, std::min(kSamplesPerBlock, pcm.size() - pos), in);
+        bool last = pos + kSamplesPerBlock >= pcm.size();
+        // A looping clip repeats from its start: loop end + repeat on the last block.
+        auto attr = loop && last ? PCSX::ADPCM::Encoder::BlockAttribute::LoopEnd
+                                 : PCSX::ADPCM::Encoder::BlockAttribute::OneShot;
+        encoder.processSPUBlock(in, block, attr);
+        out.insert(out.end(), block, block + kBlockSize);
     }
     if (!loop) {
-        uint8_t trap[PSX_AUDIO_SPU_BLOCK_SIZE] = {};
-        trap[1] = PSX_AUDIO_SPU_LOOP_TRAP;
-        out.insert(out.end(), trap, trap + blockSize);
+        uint8_t trap[kBlockSize] = {};
+        trap[1] = kLoopTrap;
+        out.insert(out.end(), trap, trap + kBlockSize);
     }
     out.resize((out.size() + 63) / 64 * 64, 0);
     return out;
 }
 
 size_t spuAdpcmBytes(size_t samples, bool loop) {
-    const size_t samplesPerBlock = PSX_AUDIO_SPU_SAMPLES_PER_BLOCK, blockSize = PSX_AUDIO_SPU_BLOCK_SIZE;
-    size_t bytes = blockSize + (samples + samplesPerBlock - 1) / samplesPerBlock * blockSize;  // silent lead + data
-    if (!loop) bytes += blockSize;                                                         // trap
+    size_t bytes = kBlockSize + (samples + kSamplesPerBlock - 1) / kSamplesPerBlock * kBlockSize;  // silent lead + data
+    if (!loop) bytes += kBlockSize;                                                             // trap
     return (bytes + 63) / 64 * 64;
 }
 

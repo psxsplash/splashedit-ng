@@ -45,6 +45,7 @@ const char* enumTo(E v, std::initializer_list<std::pair<const char*, E>> table) 
 }
 
 extern const std::initializer_list<std::pair<const char*, VertexColorMode>> kColorModes;
+extern const std::initializer_list<std::pair<const char*, Blend>> kBlends;
 extern const std::initializer_list<std::pair<const char*, ColliderKind>> kColliderKinds;
 extern const std::initializer_list<std::pair<const char*, LightKind>> kLightKinds;
 extern const std::initializer_list<std::pair<const char*, DynamicLighting>> kDynamicLighting;
@@ -72,6 +73,7 @@ json writePlayer(const PlayerComponent& pc);
 json writeNavigation(const NavigationComponent& nc);
 void putReverb(json& j, int id);
 int readReverb(const json& c, const std::string& where);
+extern const char* const kTriggerShapes[3];  // by TriggerShape
 json writeTrigger(const TriggerComponent& t);
 json writeRoom(const RoomComponent& r);
 json writeWalkoff(const WalkoffComponent& w);
@@ -105,6 +107,8 @@ json writeCutscene(const Cutscene& c);
 json writeAnimation(const Animation& a);
 Cutscene readCutscene(const json& j);
 Animation readAnimation(const json& j);
+json writeTimelineEvent(const TimelineEvent& e);
+TimelineEvent readTimelineEvent(const json& j);
 void checkVersion(const json& j, const fs::path& file);
 
 }  // namespace sceneimpl

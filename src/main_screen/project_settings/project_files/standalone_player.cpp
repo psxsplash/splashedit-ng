@@ -45,7 +45,7 @@ void standalonePlayerSection(ProjectSettings& cx) {
             }
             if (picked && !root.empty()) {
                 splash::PlayerSettings next = ps;
-                (picked->first == 0 ? next.icon : next.pcsxJson) = projectPath(picked->second);
+                (picked->first == 0 ? next.icon : picked->first == 1 ? next.pcsxJson : next.extraFiles) = projectPath(picked->second);
                 save(std::move(next));
             }
         }
@@ -81,9 +81,12 @@ void standalonePlayerSection(ProjectSettings& cx) {
                 next.*field = typed;
                 save(std::move(next));
             }
-            if (iconButton((std::string(id) + ".pick").c_str(), br, icon::folderOpen, false, "Choose a file") && !root.empty()) {
+            if (iconButton((std::string(id) + ".pick").c_str(), br, icon::folderOpen, false, which == 2 ? "Choose a folder" : "Choose a file") &&
+                !root.empty()) {
                 const std::string loc = utf8(root);
-                if (which == 0)
+                if (which == 2)
+                    ui::showOpenFolderDialog("playerextra", onPlayerFilePicked, reinterpret_cast<void*>(intptr_t(2)), loc.c_str(), false);
+                else if (which == 0)
                     ui::showOpenFileDialog("playericon", onPlayerFilePicked, reinterpret_cast<void*>(intptr_t(0)), kPlayerIconFilter, 1,
                                            loc.c_str(), false);
                 else
@@ -155,6 +158,14 @@ void standalonePlayerSection(ProjectSettings& cx) {
                 "The project's own pcsx-redux settings for the player: its keys go over the ones above (a JSON merge "
                 "patch). Copy one from a pcsx-redux set up as you want it.",
                 &splash::PlayerSettings::pcsxJson, "None", 1);
+        textRow("playerargs", "Emulator arguments",
+                "More pcsx-redux arguments, after the ones the player starts it with, written as on a command line, e.g. "
+                "-dofile \"redux/patch.lua\". Paths are relative to the player folder.",
+                &splash::PlayerSettings::emulatorArgs, "None", 1024);
+        fileRow("playerextra", "Extra files",
+                "A folder whose contents Export Standalone Player copies into the player folder: a game, redux or config "
+                "folder in it adds to the player's own; anything else must not already be in the player folder.",
+                &splash::PlayerSettings::extraFiles, "None", 2);
         pnote("Saved in player.json. The window title and the icon pcsx-redux shows while it runs are pcsx-redux's own for now.");
         if (namedRectsOn() && ImGui::GetFrameCount() > 1 && !root.empty()) {
             const std::string now2 = "player settings: name " + (ps.name.empty() ? std::string("default") : ps.name) + " exe " +

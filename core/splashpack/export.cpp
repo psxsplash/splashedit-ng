@@ -1,7 +1,15 @@
 #include "splashpack/internal.hh"
 #include "splashpack/templates.hh"
+#include "timelineevents.hh"
 
 namespace splash {
+
+// Warnings ahead of the ones there, which the sort errors point at.
+static void putFirst(ExportResult& res, const std::vector<std::string>& warnings) {
+    res.warnings.insert(res.warnings.begin(), warnings.begin(), warnings.end());
+    for (ExportStats::SortError& e : res.stats.sortErrors)
+        if (e.warning >= 0) e.warning += int(warnings.size());
+}
 
 ExportResult exportSplashpack(const Scene& scene, const fs::path& root, const fs::path& out,
                               const ExportOptions& options) {
@@ -19,7 +27,7 @@ ExportResult exportSplashpack(const Scene& scene, const fs::path& root, const fs
     // when the game starts (core/strings.cpp), so the card buffer is allocated.
     if (!sb.library.empty() && table.rememberOnCard && res.stats.memCardUse.empty())
         res.stats.memCardUse = sb.libraryPath + ": loads the language from the card";
-    res.warnings.insert(res.warnings.begin(), sb.warnings.begin(), sb.warnings.end());
+    putFirst(res, sb.warnings);
     return res;
 }
 
@@ -27,15 +35,25 @@ namespace splashpack_detail {
 
 ExportResult exportSplashpackPaths(const Scene& scene, const fs::path& root, const fs::path& out,
                                           const ExportOptions& options, const StringsBake& sb) {
+    // A name the generated Lua could not carry fails before any script compiles.
+    if (std::vector<std::string> bad = timelineEventProblems(scene.timelineEvents); !bad.empty()) {
+        ExportResult res;
+        res.errors = std::move(bad);
+        return res;
+    }
     GeneratedLua strings;
     if (!sb.library.empty()) {
         strings.files[sb.libraryPath] = sb.library;
         strings.strings = sb.libraryPath;
     }
-    const GeneratedLua* str = sb.library.empty() ? nullptr : &strings;
+    if (std::string ev = timelineEventsLua(scene.timelineEvents); !ev.empty()) {
+        strings.files[kTimelineEventsPath] = std::move(ev);
+        strings.events = kTimelineEventsPath;
+    }
+    const GeneratedLua* str = strings.files.empty() ? nullptr : &strings;
     if (!sceneUsesPaths(scene)) return exportSplashpackBaked(scene, root, out, options, str);
     PathBake pb = bakePaths(scene, [&](const std::string& p) { return readFile(root / p); });
-    GeneratedLua gen{pb.files, pb.libraryPath, pb.hostPath, pb.hostUserScript, strings.strings};
+    GeneratedLua gen{pb.files, pb.libraryPath, pb.hostPath, pb.hostUserScript, strings.strings, strings.events};
     gen.files.insert(strings.files.begin(), strings.files.end());
     ExportResult res;
     if (pb.errors.empty()) res = exportSplashpackBaked(pb.scene, root, out, options, &gen);
@@ -63,7 +81,7 @@ ExportResult exportSplashpackPaths(const Scene& scene, const fs::path& root, con
                                        std::to_string(route.size()) + " points: it walks only as near as the nav allows there");
         }
     res.errors.insert(res.errors.begin(), pb.errors.begin(), pb.errors.end());
-    res.warnings.insert(res.warnings.begin(), pb.warnings.begin(), pb.warnings.end());
+    putFirst(res, pb.warnings);
     return res;
 }
 

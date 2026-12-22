@@ -14,6 +14,7 @@
 
 #include "blocks.hh"
 #include "path.hh"
+#include "rooms.hh"
 #include "editor/document.hh"
 #include "editor/gizmo.hh"
 #include "editor/lua_editor.hh"
@@ -56,6 +57,9 @@ const char* trackTypeName(TrackType t) {
         case TrackType::Letterbox: return "Letterbox";
         case TrackType::Shake: return "Screen Shake";
         case TrackType::Trail: return "Motion Trail";
+        case TrackType::ParticleEvent: return "Particles";
+        case TrackType::RoomVisible: return "Room Visibility";
+        case TrackType::LuaEvent: return "Lua Event";
     }
     return "Track";
 }
@@ -88,6 +92,9 @@ static const char* propertyName(TrackType t) {
         case TrackType::Letterbox: return "Letterbox";
         case TrackType::Shake: return "Shake";
         case TrackType::Trail: return "Trail";
+        case TrackType::ParticleEvent: return "Particles";
+        case TrackType::RoomVisible: return "Visibility";
+        case TrackType::LuaEvent: return "Event";
     }
     return "Track";
 }
@@ -101,9 +108,12 @@ int valueCount(TrackType t) {
         case TrackType::UIColor:
         case TrackType::LightPosition:
         case TrackType::LightColor:
-        case TrackType::ScreenFadeColor: return 3;
+        case TrackType::ScreenFadeColor:
+        case TrackType::RoomVisible: return 3;
         case TrackType::UIPosition:
-        case TrackType::ObjectUVOffset: return 2;
+        case TrackType::ObjectUVOffset:
+        case TrackType::ParticleEvent:
+        case TrackType::LuaEvent: return 2;
         default: return 1;
     }
 }
@@ -113,13 +123,50 @@ bool isDiscrete(TrackType t) {
            t == TrackType::RumbleSmall || t == TrackType::LightEnabled || t == TrackType::Trail;
 }
 
-bool isStepped(TrackType t) { return isDiscrete(t) || t == TrackType::ScreenFadeColor; }
+bool isStepped(TrackType t) { return isDiscrete(t) || t == TrackType::ScreenFadeColor || isEventTrack(t); }
+
+bool isEventTrack(TrackType t) { return splash::isCommandTrack(t); }
+
+const char* particleActionName(int action) {
+    static const char* names[] = {"Stop", "Play", "Burst", "Clear"};
+    return action >= 0 && action <= 3 ? names[action] : "?";
+}
+
+std::vector<std::string> particleEmitters(const Document& doc) {
+    // As the export collects them (baked/features.cpp collectParticles): active
+    // objects in flatten order with a Particle Emitter. Its index is the
+    // particle table index a particle track writes.
+    std::vector<std::string> out;
+    for (const splash::FlatObject& fo : splash::flatten(doc.scene()))
+        if (fo.activeInHierarchy && fo.object->active && fo.object->particles) out.push_back(fo.object->name);
+    return out;
+}
+
+std::vector<std::string> roomNames(const Document& doc) {
+    // As the export collects them (baked/world.cpp buildRoomsAndReverb).
+    std::vector<std::string> errors, out;
+    const std::vector<splash::FlatObject> flat = splash::flatten(doc.scene());
+    for (const splash::FlatObject* fo : splash::collectRoomObjects(flat, errors).rooms) out.push_back(fo->object->name);
+    return out;
+}
+
+std::array<float, 3> defaultCommandKey(const Document& doc, TrackType t) {
+    switch (t) {
+        case TrackType::RoomVisible: return {0, 0, 0};
+        case TrackType::LuaEvent: {
+            const auto& ev = doc.scene().timelineEvents;
+            return {ev.empty() ? 0.0f : float(ev.front().id), 0, 0};
+        }
+        default: return {float(splash::ParticleAction::Play), 0, 0};
+    }
+}
 
 bool needsTarget(TrackType t) {
     // Follow Path names its object or none (the camera): addFollowPathTrack sets it.
+    // Room and Lua event keys carry their own room or event.
     return !(t == TrackType::CameraPosition || t == TrackType::CameraRotation || t == TrackType::CameraH ||
              t == TrackType::RumbleSmall || t == TrackType::RumbleLarge || t == TrackType::FollowPath ||
-             splash::isScreenTrack(t));
+             t == TrackType::RoomVisible || t == TrackType::LuaEvent || splash::isScreenTrack(t));
 }
 
 bool allowedIn(SeqKind kind, TrackType t) {
@@ -133,9 +180,19 @@ std::string trackLabel(const CutsceneTrack& t) {
     if (who.empty())
         who = (t.type == TrackType::RumbleSmall || t.type == TrackType::RumbleLarge) ? "Rumble"
               : splash::isScreenTrack(t.type)                                       ? "Screen"
+              : t.type == TrackType::RoomVisible                                    ? "Rooms"
+              : t.type == TrackType::LuaEvent                                       ? "Lua"
                                                                                      : "Camera";
     if (t.type == TrackType::FollowPath) return who + ": Follow " + (t.path.empty() ? std::string("(no path)") : t.path);
-    return who + ": " + propertyName(t.type);
+    std::string label = who + ": " + propertyName(t.type);
+    if (splash::hasAxes(t.type) && (t.keepAxes || t.relative)) {
+        std::string axes;
+        if (t.keepAxes)
+            for (int i = 0; i < 3; ++i)
+                if (!(t.keepAxes & (1 << i))) axes += "XYZ"[i];
+        label += " (" + axes + (t.relative ? axes.empty() ? "offset" : ", offset" : "") + ")";
+    }
+    return label;
 }
 
 std::string cameraStartHint(const CutsceneTrack& t) {
@@ -144,6 +201,7 @@ std::string cameraStartHint(const CutsceneTrack& t) {
         return {};
     int first = t.keyframes.front().frame & 0x1FFF;  // as the export packs it
     for (const Keyframe& k : t.keyframes) first = std::min(first, k.frame & 0x1FFF);
+    if (t.relative) return "The keys are added to where the camera is when the cutscene starts.";
     if (first == 0) return "Cuts to the first key at frame 0. Key it later to blend in from where the camera is.";
     return "Blends in from where the camera is when the cutscene starts to the first key at frame " + std::to_string(first) + ".";
 }

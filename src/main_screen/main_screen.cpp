@@ -212,18 +212,12 @@ void drawPanelWindow(State& st, editor::Document& doc, viewport::Ps1View& view, 
         dl->AddRectFilled(body.Min, body.Max, color::panel, radius::window);
         dl->AddRect(body.Min, body.Max, color::border, radius::window);
         nameRect("console.window", body);
-        const bool hasOutput = !p.cons[0].emu.output().empty() || p.relay;
         const float pad = 10;
-        if (!hasOutput) {
-            textCentered(dl, body, f.medium, type::label, color::textDim,
-                         p.build.valid() ? "Building for Play..." : "Nothing printed yet: Play (F5) prints here.");
-        } else {
-            ImGui::SetCursorScreenPos(body.Min + ImVec2(pad, pad));
-            ImGui::BeginChild("##consolewindow", body.GetSize() - ImVec2(pad * 2, pad * 2), ImGuiChildFlags_None,
-                              ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground);
-            playOutput(st, doc, true, true);
-            ImGui::EndChild();
-        }
+        ImGui::SetCursorScreenPos(body.Min + ImVec2(pad, pad));
+        ImGui::BeginChild("##consolewindow", body.GetSize() - ImVec2(pad * 2, pad * 2), ImGuiChildFlags_None,
+                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground);
+        consoleStack(st, doc, true);
+        ImGui::EndChild();
         drawn = !p.cons[0].emu.output().empty() ? " output" : " empty";
     } else {
         // The editor's shortcuts first, as the main window takes them before
@@ -361,6 +355,10 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
     if (timelineInFront(st)) st.timeline.takeKeys(doc);
     shortcuts(st, doc);
     // In prefab mode the last scene export stays in Problems: the prefab alone is no scene to export.
+    if (ImGui::GetTime() - st.engineCheckedAt >= 1.0) {
+        st.engineCheckedAt = ImGui::GetTime();
+        st.live.setEngine(st.engineInfo.get(editor::engineFor(editor::withDefaults(st.play.tools, st.play.bundleDir))));
+    }
     if (!doc.inPrefabMode()) st.live.update(doc, ImGui::GetTime());
     if (namedRectsOn()) {
         // Scripted tests: where the document is, and every instance with how many objects it holds.
@@ -403,16 +401,12 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
         st.scripts.closeAll();
         st.scriptsProject = doc.projectRoot();
     }
-    // A sequence rename rewrote the scripts that play it by name on disk; a
+    // A sequence or event rename rewrote the scripts that name it on disk; a
     // tab with unsaved changes gets the same rewrite, so saving it keeps it.
     if (auto r = st.timeline.takeRenamed()) {
         std::vector<std::filesystem::path> files;
         for (const std::string& p : editor::sceneScripts(doc)) files.push_back(doc.resolve(p));
-        const int tabs = st.scripts.rewriteUnsaved(files, [&](const std::string& text) {
-            return editor::renameSeqInLua(text, r->kind, r->from, r->to);
-        }) + st.scripts.rewriteUnsavedBlocks(files, [&](const std::string& text) {
-            return editor::renameSeqInBlocks(text, r->kind, r->from, r->to);
-        });
+        const int tabs = st.scripts.rewriteUnsaved(files, r->lua) + st.scripts.rewriteUnsavedBlocks(files, r->blocks);
         notify(st, r->summary + (tabs ? "; also in " + std::to_string(tabs) + " unsaved script tab" + (tabs == 1 ? "" : "s") : ""),
                false);
     }
@@ -624,6 +618,8 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
     stringsWindow(st, doc, size);
     vramWindow(st, size);
     ui::aboutModal(st.about, size);
+    ui::licencesModal(st.about, size);
+    st.about.shown = st.about.shown || st.about.licencesShown;
     ImGui::End();
     return bar;
 }

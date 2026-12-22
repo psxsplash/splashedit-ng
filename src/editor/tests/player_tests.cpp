@@ -675,7 +675,131 @@ void testWebLinkExport() {
     }
 }
 
+// Emulator arguments and extra files (splashedit-ng#472): the fourth line of
+// launch.txt, the .bat and .sh commands, the folder copied in, player.json.
+void testPlayerArgs() {
+    namespace fs = std::filesystem;
+    const fs::path dir = g_outDir / "player-args";
+    fs::remove_all(dir);
+    auto write = [](const fs::path& p, const std::string& text) { makeTextFile(p, text); };
+    auto read = [](const fs::path& p) { return fileBytes(p); };
+    auto has = [](const std::string& s, const std::string& what) { return s.find(what) != std::string::npos; };
+    const fs::path bin = dir / "disc" / "My Game.bin";
+    write(bin, "raw sectors");
+    write(dir / "disc" / "My Game.cue", "FILE \"My Game.bin\" BINARY\n");
+    const fs::path win = dir / "win" / "redux";
+    write(win / "pcsx-redux.exe", "exe");
+    const fs::path stub = dir / "stub" / splash::kLauncherStub;
+    write(stub, "MZ stub");
+    const std::string args = "-dofile \"redux/patch.lua\"";
+
+    CHECK(splash::emulatorArgsLine("  -a\r\n-b\t\"c d\"  ") == "-a  -b \"c d\"" && splash::emulatorArgsLine(" \n ").empty());
+    // No arguments: launch.txt and the launchers exactly as before.
+    CHECK(splash::launchConfig("pcsx-redux.exe", "game/g.cue", "config") == "redux/pcsx-redux.exe\ngame/g.cue\nconfig\n");
+    CHECK(splash::launchConfig("pcsx-redux.exe", "game/g.cue", "config", " \n") == "redux/pcsx-redux.exe\ngame/g.cue\nconfig\n");
+    CHECK(splash::launchConfig("pcsx-redux.exe", "game/g.cue", "config", args + "\n") ==
+          "redux/pcsx-redux.exe\ngame/g.cue\nconfig\n-dofile \"redux/patch.lua\"\n");
+    CHECK(has(splash::launcherText(splash::PlayerOs::Windows, "pcsx-redux.exe", "game/g.cue", "config"),
+              "cd /d \"%~dp0\"\r\nstart \"\" \"%~dp0redux\\pcsx-redux.exe\" -kiosk -run -iso \"%~dp0game\\g.cue\" -portable "
+              "\"%~dp0config\"\r\n"));
+    CHECK(has(splash::launcherText(splash::PlayerOs::Windows, "pcsx-redux.exe", "game/g.cue", "config", args),
+              "-portable \"%~dp0config\" -dofile \"redux/patch.lua\"\r\n"));
+    CHECK(has(splash::launcherText(splash::PlayerOs::Mac, "R.app/Contents/MacOS/R", "game/g.cue", "config", args),
+              "cd \"$here\" || exit 1\nexec \"$here\"/\"redux/R.app/Contents/MacOS/R\" -kiosk -run -iso \"$here\"/\"game/g.cue\" "
+              "-portable \"$here\"/\"config\" -dofile \"redux/patch.lua\"\n"));
+
+    // The extra files: a redux folder merged into the player's, a file of its own.
+    const fs::path extra = dir / "project" / "player" / "files";
+    write(extra / "redux" / "patch.lua", "-- keys");
+    write(extra / "manual.txt", "read me");
+    splash::PlayerOptions o;
+    o.emulatorArgs = args;
+    o.extraFiles = extra;
+    {
+        const fs::path out = dir / "out-exe";
+        splash::PlayerResult p = splash::writePlayer(bin, win / "pcsx-redux.exe", out, "My Game", stub, o);
+        CHECK(p.error.empty() && p.launcher == out / "My Game.exe");
+        CHECK(read(out / "config" / "launch.txt") == "redux/pcsx-redux.exe\ngame/My Game.cue\nconfig\n-dofile \"redux/patch.lua\"\n");
+        CHECK(read(out / "redux" / "patch.lua") == "-- keys" && read(out / "redux" / "pcsx-redux.exe") == "exe" &&
+              read(out / "manual.txt") == "read me");
+        CHECK(read(out / splash::kPlayerMarker) == "game\nredux\nconfig\nMy Game.exe\nmanual.txt\n");
+        // Again without them: what they put there goes, launch.txt is three lines.
+        splash::PlayerResult plain = splash::writePlayer(bin, win / "pcsx-redux.exe", out, "My Game", stub, splash::PlayerOptions());
+        CHECK(plain.error.empty() && !fs::exists(out / "manual.txt") && !fs::exists(out / "redux" / "patch.lua"));
+        CHECK(read(out / "config" / "launch.txt") == "redux/pcsx-redux.exe\ngame/My Game.cue\nconfig\n");
+        // A file of someone's where an extra file goes: refused, theirs kept.
+        write(out / "manual.txt", "mine");
+        splash::PlayerResult clash = splash::writePlayer(bin, win / "pcsx-redux.exe", out, "My Game", stub, o);
+        CHECK(has(clash.error, "the extra file manual.txt would replace") && read(out / "manual.txt") == "mine");
+        fs::remove(out / "manual.txt");
+        // A file the export writes: refused; the next export clears what got copied.
+        write(extra / "config" / "pcsx.json", "{}");
+        splash::PlayerResult over = splash::writePlayer(bin, win / "pcsx-redux.exe", out, "My Game", stub, o);
+        CHECK(has(over.error, "would replace") && has(over.error, "pcsx.json"));
+        fs::remove_all(extra / "config");
+        write(extra / "config", "a file, not a folder");
+        CHECK(has(splash::writePlayer(bin, win / "pcsx-redux.exe", out, "My Game", stub, o).error, "the extra file config would replace"));
+        fs::remove(extra / "config");
+        CHECK(splash::writePlayer(bin, win / "pcsx-redux.exe", out, "My Game", stub, o).error.empty() && read(out / "manual.txt") == "read me");
+        // The two folders inside one another.
+        splash::PlayerOptions inside = o;
+        inside.extraFiles = out / "files";
+        fs::create_directories(inside.extraFiles);
+        CHECK(has(splash::writePlayer(bin, win / "pcsx-redux.exe", out, "My Game", stub, inside).error, "inside one another"));
+        CHECK(has(splash::writePlayer(bin, win / "pcsx-redux.exe", extra / "out", "My Game", stub, o).error, "inside one another"));
+        inside.extraFiles = dir / "gone";
+        CHECK(has(splash::writePlayer(bin, win / "pcsx-redux.exe", dir / "out-gone", "My Game", stub, inside).error, "is not a folder"));
+    }
+    // The .bat: the arguments at the end of its command.
+    {
+        const fs::path out = dir / "out-bat";
+        splash::PlayerResult p = splash::writePlayer(bin, win / "pcsx-redux.exe", out, "My Game", {}, o);
+        CHECK(p.error.empty() && p.launcher == out / "My Game.bat");
+        CHECK(has(read(p.launcher), "-portable \"%~dp0config\" -dofile \"redux/patch.lua\"\r\n") && !fs::exists(out / "config" / "launch.txt"));
+    }
+#ifndef _WIN32
+    // The .sh, run from another folder: it starts pcsx-redux in the player
+    // folder, so the relative path in the arguments finds the copied file.
+    {
+        const fs::path fake = dir / "fake" / "pcsx-redux";
+        write(fake, "#!/bin/sh\npwd > \"$FAKE_LOG\"\nfor a in \"$@\"; do echo \"$a\"; done >> \"$FAKE_LOG\"\ntest -f redux/patch.lua && echo found >> \"$FAKE_LOG\"\n");
+        const fs::path out = dir / "out-sh";
+        splash::PlayerResult p = splash::writePlayer(bin, fake, out, "My Game", {}, o);
+        CHECK(p.error.empty() && p.launcher.extension() != ".exe");
+        const fs::path log = dir / "fake.log";
+        const std::string cmd = "cd / && FAKE_LOG='" + log.string() + "' '" + p.launcher.string() + "'";
+        CHECK(std::system(cmd.c_str()) == 0);
+        const std::string got = read(log);
+        const std::string here = fs::absolute(out).lexically_normal().string();
+        const bool ok = got == here + "\n-kiosk\n-run\n-iso\n" + here + "/game/My Game.cue\n-portable\n" + here +
+                                   "/config\n-dofile\nredux/patch.lua\nfound\n";
+        CHECK(ok);
+        if (!ok) std::fprintf(stderr, "testPlayerArgs: the .sh logged:\n%s\n", got.c_str());
+    }
+#endif
+
+    // player.json carries them; playerOptions resolves the folder against the project.
+    {
+        const fs::path root = dir / "project";
+        const fs::path f = root / "player.json";
+        splash::PlayerSettings s;
+        s.emulatorArgs = args;
+        s.extraFiles = "player/files";
+        CHECK(splash::writePlayerSettings(f, s));
+        const nlohmann::json j = nlohmann::json::parse(read(f), nullptr, false);
+        CHECK(j["emulatorArgs"] == args && j["extraFiles"] == "player/files");
+        const splash::PlayerSettings back = splash::readPlayerSettings(f);
+        CHECK(back.emulatorArgs == args && back.extraFiles == "player/files");
+        splash::PlayerOptions po;
+        CHECK(splash::playerOptions(back, root, "G", po).empty() && po.emulatorArgs == args && po.extraFiles == root / "player" / "files");
+        s.extraFiles = "player/nothing";
+        CHECK(splash::playerOptions(s, root, "G", po) == "the player's extra files player/nothing are not copied: it is not a folder" &&
+              po.extraFiles.empty());
+    }
+}
+
 TEST(Player, testStandalonePlayer) { testStandalonePlayer(); }
+TEST(Player, testPlayerArgs) { testPlayerArgs(); }
 TEST(Player, testPlayerOptions) { testPlayerOptions(); }
 TEST(Player, testPlayerWindow) { testPlayerWindow(); }
 TEST(Player, testWebExport) { testWebExport(); }

@@ -93,7 +93,8 @@ struct BakedExport {
     Vec3 playerPos{};
     Quat playerRot{};
     float playerHeight = 1.8f, playerRadius = 0.5f, moveSpeed = 3.f, sprintSpeed = 8.f, jumpHeight = 2.f,
-          gravity = 20.f;
+          gravity = 20.f, turnSpeed = 105.46875f, stickThreshold = 0.5f;
+    bool sprintToggle = false;
     size_t sceneObjects = 0;
     std::vector<bool> streamed;
     std::vector<StreamRegionOut> streamRegions;
@@ -170,6 +171,9 @@ void collectShadows(BakedExport& bk);
 void collectShine(BakedExport& bk);
 std::optional<ExportResult> collectParticles(BakedExport& bk);
 void sizeBumpAllocator(BakedExport& bk);
+
+// What the console draws in the wrong order (baked/sorting.cpp).
+void checkSorting(BakedExport& bk);
 
 // The header and the tables before the mesh data (baked/header.cpp).
 void writeHeader(BakedExport& bk);

@@ -113,7 +113,7 @@ void discSettingsSection(ProjectSettings& cx) {
             const ImRect br = row("ldiscspeed", "Single speed",
                                   "For burned discs. A console's laser can read a CD-R perfectly at single speed and "
                                   "badly at double, where movies skip and scenes can fail to load. On: the whole disc "
-                                  "reads at single speed. Scenes load half as fast, and movies want psxavenc -x 1 and "
+                                  "reads at single speed. Scenes load half as fast, and movies want encoding for single speed and "
                                   "Movie.Play(name, {speed = 1}).");
             const ImRect sw(ImVec2(br.Min.x, br.GetCenter().y - 8), ImVec2(br.Min.x + 30, br.GetCenter().y + 8));
             nameRect("disc.singlespeed", sw);
@@ -537,7 +537,7 @@ void discSettingsSection(ProjectSettings& cx) {
             ui::showOpenFileDialog("track", onTrackPicked, nullptr, kAudioFilter, 1, root.empty() ? nullptr : loc.c_str(), false);
         }
         y += size::field + space::xs + space::sm;
-        caption("Music plays from a disc image only (Build > Disc image), as tracks 2 and up: Audio.PlayCDDA(2) is the first.",
+        caption("Music plays in Play and on the disc image, as tracks 2 and up: Audio.PlayCDDA(2) is the first.",
                 color::textFaint);
         if (namedRectsOn() && ImGui::GetFrameCount() > 1 && !root.empty()) {
             // Scripted tests: the whole list after every change, one block.
@@ -687,9 +687,8 @@ void discSettingsSection(ProjectSettings& cx) {
             ui::showOpenFileDialog("movie", onMoviePicked, nullptr, kMovieFilter, 1, root.empty() ? nullptr : loc.c_str(), false);
         }
         y += size::field + space::xs + space::sm;
-        caption("Movies play from a disc image only: Movie.Play(\"INTRO\") plays intro.str, with intro.srt's subtitles when it is listed too; Movie.PlayOn a .sbs on a mesh.",
+        caption("Movies play in Play and on the disc image: Movie.Play(\"INTRO\") plays intro.str, with intro.srt's subtitles when it is listed too; Movie.PlayOn a .sbs on a mesh.",
                 color::textFaint);
-        caption("Make them with psxavenc: -t str for a movie with sound, -t sbs -a 1024 for a mesh.", color::textFaint);
         if (namedRectsOn() && ImGui::GetFrameCount() > 1 && !root.empty()) {
             // Scripted tests: the whole list after every change, one block.
             std::string block = "disc movies: " + std::to_string(movies.size()) + " movies";

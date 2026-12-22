@@ -240,6 +240,7 @@ State::Play::Launch launchOf(const std::vector<std::filesystem::path>& files, co
 // A build over the build list finished: keep what the Problems popup does not already show.
 void reportBuild(State& st, const char* what, const State::Play::Launch& l, const splash::ExportResult& r) {
     const std::optional<splash::ExportResult>& live = st.live.result();
+    logBuild(st, what, l.scenes, r);
     st.play.built = editor::buildReport(what, l.scenes, r, l.openTag, live ? &*live : nullptr);
     scriptLine(nullptr, std::string("build report: ") + what + " scenes " + std::to_string(l.scenes) + " errors " +
                             std::to_string(st.play.built.errors.size()) + " warnings " +
@@ -286,14 +287,15 @@ void togglePlay(State& st, const editor::Document& doc) {
     p.linkError.clear();
     p.networkId = !doc.scene().settings.networkId.empty();
     const std::filesystem::path reporter = p.players >= 2 ? linkReporterFile() : std::filesystem::path();
+    const std::filesystem::path engine = editor::engineFor(editor::withDefaults(p.tools, p.bundleDir));
     p.build = std::async(std::launch::async, [files = std::move(files), open = openSceneFile(doc), scene = doc.scene(),
-                                              root = doc.projectRoot(), reporter] {
+                                              root = doc.projectRoot(), reporter, engine] {
         splash::ExportResult r = exportBuild(files, open, scene, root, playDir(), reporter);
         // Its presence at boot is what makes the game watch for live edits.
         if (r.ok() && !editor::writeReloadFlag(playDir(), 0)) r.errors.push_back("Cannot write reload.flag");
-        // The project's CD-DA music, mounted by reduxCommand; a track that fails only warns.
+        // The project's CD-DA music and movies, mounted by reduxCommand; a file that fails only warns.
         if (r.ok())
-            for (std::string& w : editor::musicForPlay(root, playDir()).warnings) r.warnings.push_back(std::move(w));
+            for (std::string& w : editor::discForPlay(root, playDir(), engine).warnings) r.warnings.push_back(std::move(w));
         return r;
     });
 }

@@ -546,7 +546,8 @@ void testActiveInHierarchyExport() {
     CHECK(readAll(project / "lit.splashpack") == b);
     {
         const std::vector<splash::FlatObject> fb = splash::flatten(base), fl = splash::flatten(lit);
-        CHECK(splash::exportVertexColors(fl, fl[0], quad) == splash::exportVertexColors(fb, fb[0], quad));
+        CHECK(splash::exportVertexColors(fl, fl[0], quad, lit.settings.ambient) ==
+              splash::exportVertexColors(fb, fb[0], quad, base.settings.ambient));
     }
     // The same lamp switched on does change the pack: the comparison can fail.
     splash::Scene onLit = base;

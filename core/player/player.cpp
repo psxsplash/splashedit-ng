@@ -226,23 +226,53 @@ std::string launcherName(const std::string& title, PlayerOs os) {
     return playerFileName(title) + (os == PlayerOs::Windows ? ".bat" : os == PlayerOs::Mac ? ".command" : ".sh");
 }
 
-std::string launcherText(PlayerOs os, const std::string& exe, const std::string& cue, const std::string& config) {
+// Copies `from` to `to`, a folder merged into one that is there, a file never
+// over one that is.
+static void copyExtra(const fs::path& from, const fs::path& to) {
+    if (fs::is_directory(from)) {
+        if (fs::exists(fs::symlink_status(to)) && !fs::is_directory(to))
+            throw std::runtime_error("the extra folder " + utf8(from) + " would replace the file " + utf8(to));
+        fs::create_directories(to);
+        for (const fs::directory_entry& e : fs::directory_iterator(from)) copyExtra(e.path(), to / e.path().filename());
+        return;
+    }
+    if (fs::exists(fs::symlink_status(to)))
+        throw std::runtime_error("the extra file " + utf8(from) + " would replace " + utf8(to));
+    fs::copy_file(from, to);
+}
+
+std::string emulatorArgsLine(const std::string& args) {
+    std::string line = args;
+    for (char& c : line)
+        if (c == '\r' || c == '\n' || c == '\t') c = ' ';
+    const size_t b = line.find_first_not_of(' ');
+    if (b == std::string::npos) return {};
+    return line.substr(b, line.find_last_not_of(' ') - b + 1);
+}
+
+std::string launcherText(PlayerOs os, const std::string& exe, const std::string& cue, const std::string& config,
+                         const std::string& args) {
     const std::string flags = " -kiosk -run -iso ";
+    const std::string more = emulatorArgsLine(args);
+    const std::string extra = more.empty() ? std::string() : " " + more;
     if (os == PlayerOs::Windows)
         return "@echo off\r\n"
                "rem Starts the game in pcsx-redux, from wherever this folder is. Written by SplashEdit.\r\n"
+               "cd /d \"%~dp0\"\r\n"
                "start \"\" " +
-               batQuoted("redux/" + exe) + flags + batQuoted(cue) + " -portable " + batQuoted(config) + "\r\n";
+               batQuoted("redux/" + exe) + flags + batQuoted(cue) + " -portable " + batQuoted(config) + extra + "\r\n";
     return "#!/bin/sh\n"
            "# Starts the game in pcsx-redux, from wherever this folder is. Written by SplashEdit.\n"
            "here=$(cd \"$(dirname \"$0\")\" && pwd)\n"
+           "cd \"$here\" || exit 1\n"
            "exec \"$here\"/" +
-           shQuoted("redux/" + exe) + flags + "\"$here\"/" + shQuoted(cue) + " -portable \"$here\"/" + shQuoted(config) +
+           shQuoted("redux/" + exe) + flags + "\"$here\"/" + shQuoted(cue) + " -portable \"$here\"/" + shQuoted(config) + extra +
            "\n";
 }
 
-std::string launchConfig(const std::string& exe, const std::string& cue, const std::string& config) {
-    return "redux/" + exe + "\n" + cue + "\n" + config + "\n";
+std::string launchConfig(const std::string& exe, const std::string& cue, const std::string& config, const std::string& args) {
+    const std::string more = emulatorArgsLine(args);
+    return "redux/" + exe + "\n" + cue + "\n" + config + "\n" + (more.empty() ? std::string() : more + "\n");
 }
 
 
@@ -301,6 +331,8 @@ PlayerSettings readPlayerSettings(const fs::path& file) {
     str("version", s.version);
     str("copyright", s.copyright);
     str("pcsxJson", s.pcsxJson);
+    str("emulatorArgs", s.emulatorArgs);
+    str("extraFiles", s.extraFiles);
     if (auto it = j.find("linearFiltering"); it != j.end() && it->is_boolean()) s.linearFiltering = it->get<bool>();
     if (auto it = j.find("fastBoot"); it != j.end() && it->is_boolean()) s.fastBoot = it->get<bool>();
     if (auto it = j.find("windowScale"); it != j.end() && it->is_number_integer()) s.windowScale = clampScale(it->get<int>());
@@ -319,6 +351,8 @@ bool writePlayerSettings(const fs::path& file, const PlayerSettings& s) {
     str("version", s.version);
     str("copyright", s.copyright);
     str("pcsxJson", s.pcsxJson);
+    str("emulatorArgs", s.emulatorArgs);
+    str("extraFiles", s.extraFiles);
     if (s.linearFiltering) j["linearFiltering"] = true;
     if (!s.fastBoot) j["fastBoot"] = false;
     if (clampScale(s.windowScale) != 2) j["windowScale"] = clampScale(s.windowScale);
@@ -340,6 +374,7 @@ std::string playerOptions(const PlayerSettings& s, const fs::path& projectRoot, 
     out.fastBoot = s.fastBoot;
     out.windowScale = clampScale(s.windowScale);
     out.windowTitle = title;
+    out.emulatorArgs = emulatorArgsLine(s.emulatorArgs);
     auto resolve = [&](const std::string& p) {
         const fs::path f = fromUtf8(p);
         return f.is_absolute() ? f : projectRoot / f;
@@ -377,6 +412,16 @@ std::string playerOptions(const PlayerSettings& s, const fs::path& projectRoot, 
             else error += "; the player's pcsx.json " + s.pcsxJson + " is not used: " + e;
         } else {
             out.reduxConfig = std::move(text);
+        }
+    }
+    if (!s.extraFiles.empty()) {
+        std::error_code ec;
+        const fs::path dir = resolve(s.extraFiles);
+        if (fs::is_directory(dir, ec)) {
+            out.extraFiles = dir;
+        } else {
+            const std::string e = "the player's extra files " + s.extraFiles + " are not copied: it is not a folder";
+            error += (error.empty() ? "" : "; ") + e;
         }
     }
     return error;
@@ -439,6 +484,17 @@ PlayerResult writePlayer(const fs::path& bin, const fs::path& redux, const fs::p
         r.error = "the disc image " + utf8(bin) + " is inside the player folder " + utf8(out);
         return r;
     }
+    if (!opt.extraFiles.empty()) {
+        if (!fs::is_directory(opt.extraFiles, ec)) {
+            r.error = "the extra files folder " + utf8(opt.extraFiles) + " is not a folder";
+            return r;
+        }
+        if (within(out, opt.extraFiles) || within(opt.extraFiles, out)) {
+            r.error = "the extra files folder " + utf8(opt.extraFiles) + " and the player folder " + utf8(out) +
+                      " are inside one another: pick folders apart";
+            return r;
+        }
+    }
     std::string configError;
     const std::string config = reduxConfig(opt, configError);
     if (!configError.empty()) {
@@ -449,6 +505,27 @@ PlayerResult writePlayer(const fs::path& bin, const fs::path& redux, const fs::p
         fs::create_directories(out);
         // What a previous export wrote goes; whatever else is there stays.
         removeExported(out, kPlayerMarker);
+
+        const std::string name = opt.exeName.empty() ? title : opt.exeName;
+        const bool stub = ri.os == PlayerOs::Windows && !launcherStub.empty() && fs::is_regular_file(launcherStub, ec);
+        const std::string launcher = stub ? playerFileName(name) + ".exe" : launcherName(name, ri.os);
+        // The extra files' top level: a folder may merge into game, redux or
+        // config; anything else must not be there already (it is not ours).
+        std::string marker = "game\nredux\nconfig\n" + launcher + "\n";
+        std::vector<fs::path> extras;
+        if (!opt.extraFiles.empty()) {
+            for (const fs::directory_entry& e : fs::directory_iterator(opt.extraFiles)) {
+                const fs::path n = e.path().filename();
+                const std::string ns = utf8(n);
+                const bool ours = ns == "game" || ns == "redux" || ns == "config";
+                if ((ours && !e.is_directory()) || (!ours && fs::exists(fs::symlink_status(out / n))) || ns == launcher ||
+                    ns == kPlayerMarker)
+                    throw std::runtime_error("the extra file " + ns + " would replace " + utf8(out / n));
+                if (!ours) marker += ns + "\n";
+                extras.push_back(e.path());
+            }
+        }
+
         fs::create_directories(out / "game");
         fs::copy_file(bin, out / "game" / bin.filename(), fs::copy_options::overwrite_existing);
         fs::copy_file(cue, out / "game" / cue.filename(), fs::copy_options::overwrite_existing);
@@ -472,16 +549,13 @@ PlayerResult writePlayer(const fs::path& bin, const fs::path& redux, const fs::p
         if (opt.windowIcon.size) writeIconPng(opt.windowIcon, out / "config" / kWindowIconFile);
 
         const std::string cueRel = "game/" + utf8(cue.filename());
-        const bool stub = ri.os == PlayerOs::Windows && !launcherStub.empty() && fs::is_regular_file(launcherStub, ec);
         if (ri.os == PlayerOs::Windows && !launcherStub.empty() && !stub)
             r.warnings.push_back("the player launcher " + utf8(launcherStub) +
                                  " is missing: the player starts from a .bat instead, without the game's icon");
-        const std::string name = opt.exeName.empty() ? title : opt.exeName;
-        const std::string launcher = stub ? playerFileName(name) + ".exe" : launcherName(name, ri.os);
         r.launcher = out / fromUtf8(launcher);
         if (stub) {
             fs::copy_file(launcherStub, r.launcher, fs::copy_options::overwrite_existing);
-            writeText(out / "config" / "launch.txt", launchConfig(ri.exe, cueRel, "config"));
+            writeText(out / "config" / "launch.txt", launchConfig(ri.exe, cueRel, "config", opt.emulatorArgs));
             const ExeDetails& d = opt.details;
             const bool details = !(d.description.empty() && d.product.empty() && d.company.empty() && d.version.empty() &&
                                    d.copyright.empty());
@@ -490,10 +564,13 @@ PlayerResult writePlayer(const fs::path& bin, const fs::path& redux, const fs::p
                 r.warnings.push_back(std::string("the player keeps the default ") + (opt.icon.size ? "icon" : "details") +
                                      ": " + e);
         } else {
-            writeText(r.launcher, launcherText(ri.os, ri.exe, cueRel, "config"));
+            writeText(r.launcher, launcherText(ri.os, ri.exe, cueRel, "config", opt.emulatorArgs));
         }
         if (ri.os != PlayerOs::Windows) makeExecutable(r.launcher);
-        writeText(out / kPlayerMarker, "game\nredux\nconfig\n" + launcher + "\n");
+        writeText(out / kPlayerMarker, marker);
+        // Last, with the marker already naming them, so a failed copy is
+        // removed by the next export.
+        for (const fs::path& from : extras) copyExtra(from, out / from.filename());
     } catch (const std::exception& e) {
         r.error = e.what();
         r.launcher.clear();

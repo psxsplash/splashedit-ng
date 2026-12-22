@@ -62,16 +62,16 @@ Components so far (more are added feature by feature, matching the splashpack se
 
 | type | fields |
 |---|---|
-| `mesh` | `mesh` (path to a `.mesh`), `materials` (one per submesh: `texture` path or null, `color` RGBA 0..1, and `bitDepth` 4/8/16 only on a material whose texture exports at its own depth instead of the component's), `bitDepth` 4/8/16, `vertexColors` `baked`/`flat`/`mesh`/`painted`, `paintColors` (only once painted: the Scene view's painted layer, six hex digits `rrggbb` per vertex of the `.mesh` in its vertex order; `painted` exports it, or baked lighting when its length does not match the mesh), `flatColor` RGB 0..255, `smoothNormals`, `uvOffsetMaterial` (which texture a cutscene's UV offset track scrolls, counting the distinct textures (image and depth) in material order from 0; the inspector's UV offset row), `dynamicLighting` `auto`/`on`/`off`/`smooth` (whether runtime point lights light it on the console: `auto` when one reaches its bounds, `smooth` lights per vertex at about nine times the cost), `keep3dInFixedCameras` (written only when true: a static mesh stays drawn while a Fixed camera's background shows instead of being baked into it) |
+| `mesh` | `mesh` (path to a `.mesh`), `materials` (one per submesh: `texture` path or null, `color` RGBA 0..1, and `bitDepth` 4/8/16 only on a material whose texture exports at its own depth instead of the component's, and `blend` `half`/`add`/`subtract`/`addQuarter` only on a semi-transparent one), `bitDepth` 4/8/16, `vertexColors` `baked`/`flat`/`mesh`/`painted`, `paintColors` (only once painted: the Scene view's painted layer, six hex digits `rrggbb` per vertex of the `.mesh` in its vertex order; `painted` exports it, or baked lighting when its length does not match the mesh), `flatColor` RGB 0..255, `smoothNormals`, `uvOffsetMaterial` (which texture a cutscene's UV offset track scrolls, counting the distinct textures (image and depth) in material order from 0; the inspector's UV offset row), `dynamicLighting` `auto`/`on`/`off`/`smooth` (whether runtime point lights light it on the console: `auto` when one reaches its bounds, `smooth` lights per vertex at about nine times the cost), `keep3dInFixedCameras` (written only when true: a static mesh stays drawn while a Fixed camera's background shows instead of being baked into it) |
 | `collider` | `kind`: `none`, `static`, `dynamic`; `platform` bool |
 | `script` | `lua`: path to a `.lua` file |
 | `light` | `kind` `directional`/`point`/`spot`, `color` RGB 0..1, `intensity`, `range`, `spotAngle`, `innerSpotAngle`, `enabled` true, `runtime` false (point lights only: lit on the console and switchable from Lua instead of baked; up to 16 per scene and 4 per mesh, in scene order; a mesh lit at runtime leaves runtime lights out of its baked colours, any other mesh bakes them) |
-| `player` | `playerHeight` 1.8 (eye height above the feet), `playerRadius` 0.5, `moveSpeed` 3, `sprintSpeed` 8 (units/s), nav bake fields (below), `jumpHeight` 2, `gravity` 20 |
+| `player` | `playerHeight` 1.8 (eye height above the feet), `playerRadius` 0.5, `moveSpeed` 3, `sprintSpeed` 8 (units/s), `turnSpeed` 105.46875 (degrees/s at full stick), `sprintToggle` false, `stickThreshold` 0.5 (stick deflection, 0..1, at which stick directions press), nav bake fields (below), `jumpHeight` 2, `gravity` 20 |
 | `navigation` | nav bake without a player: `agentHeight` 1.8, `agentRadius` 0.5, nav bake fields (below), `spawnAnchor` object name or null (null = this object) |
-| `trigger` | `size` [1, 1, 1] box size before the object's transform, `lua` script path or null. The written box is the world AABB of the transformed box; the script gets `onTriggerEnter(index)` and `onTriggerExit(index)` |
+| `trigger` | `shape` `"sphere"` or `"cylinder"`, absent for a box; `size` [1, 1, 1] before the object's transform (sphere: diameter x; cylinder: diameter x, height y, always upright), `lua` script path or null. The written box is the world AABB of the transformed box; the script gets `onTriggerEnter(index)` and `onTriggerExit(index)`. A scene with a script that uses `TriggerBoxes` gets a generated Lua file, loaded first, that maps each object's name to its index: `_G.TriggerBoxes = { Door = 0, ["Back yard"] = 1 }` |
 | `fixedCamera` | `h` 1..1024 (projection distance; 120 is 90 degrees tall), `layers` 0..8 (most depth slices per 16x16 tile when the export cuts the bake; 0 = the image only), `bitDepth` 16 or 8, `showAtStart`, `bakeQuality` `"full"` (lit per pixel by every light the export bakes, with soft shadow maps, rendered 4x each way and filtered down to 320x240; what a new camera gets) or `"ps1"` (drawn as the Scene view draws it, lit by the exported vertex colours; what a camera saved without the key loads as), `bake` (project path of the `.bgbake` file Bake wrote, or null). The camera looks along the object's +Z. A `.bgbake` is JSON `{format "splashedit-ng/background-bake", version 1, width 320, height 240, image (PNG), depth (raw little-endian uint16 per pixel, top row first: the GTE depth of what can cover a character, 0 for sky and upward-facing floors), hash (8 hex digits over what the bake was made of), h, occluders (pixels with a depth)}`, the files beside it |
 | `walkoff` | `size` [1, 2, 0.5] box size before the object's transform (no offset). On active objects only: every nav boundary edge whose midpoint, at its region's floor height, lies inside the world AABB of the transformed box gets its `walkoffEdgeMask` bit, so the player can walk off it |
-| `interactable` | `radius` 2, `button` 14 (pad bit, 14 = Cross), `repeatable` true, `cooldownFrames` 30, `showPrompt` false, `promptCanvas` "" (15 bytes kept), `lineOfSight` false, `facingAngle` 90 (degrees either side of forward, 0..180, only used with `lineOfSight`) |
+| `interactable` | `radius` 2, `shape` `"box"` to measure the radius from the sides of the mesh's bounds, absent for from the object's position, `button` 14 (pad bit, 14 = Cross), `repeatable` true, `cooldownFrames` 30, `showPrompt` false, `promptCanvas` "" (15 bytes kept), `lineOfSight` false, `facingAngle` 90 (degrees either side of forward, 0..180, only used with `lineOfSight`) |
 | `agent` | `startEnabled` true, `moveSpeed` 2 (units/s), `stopDistance` 0.5, `vision` true, `visionRange` 8, `fov` 90 (the whole cone, degrees, (0, 360]), `visionRegionDepth` 2 (0..8 nav region hops), `hearingRange` 0 (0 = deaf), `alertTimeout` 90 (frames, 0..65535), `waypoints` [[x, y, z], ...] world positions (8 are exported), `stateClips` {state name: skin clip index} for the states `Idle`, `Patrol`, `Seek`, `Flee`, `Attack`, `Wander`, `Investigate`, `Custom` (absent = none; the index is into this object's `skin` clips). Active objects only; the object becomes a game object even without a mesh |
 | `skin` | `clips` (paths to `.anim` files, 1..16), `fps` 1..30 [15], `clipSources` (model files whose animations were added onto this skeleton by joint name, written under `models/<model>/clips/<file>/` and imported again when either file changes; absent when none). Needs a `mesh` component whose `.mesh` has a `skin`. Lua plays a clip with `SkinnedAnim.Play(objectName, clipName)` |
 | `audio` | `clip` WAV path or null, `clipName` "" (the name Lua plays it by), `sampleRate` 22050, `loop` false, `defaultVolume` 100, `trimLeadingSilence` false. Channels are averaged to mono, resampled to `sampleRate` and encoded to SPU-ADPCM |
@@ -101,6 +101,13 @@ psxsplash's SPU reverb presets are saved by name: `off`, `room`, `studioSmall`, 
 false); a `room` component's `reverb` (while the camera is in the room; none = the scene's); a
 `trigger` component's `reverb` (while the player is in the box; none = not a reverb zone, the
 smallest such zone wins); an `audio` component's `reverbSend` (the clip feeds the reverb, true).
+
+### Ambient: `settings.ambient`
+
+`[r, g, b]`, 0..1, written only when not black (the default). The colour every Baked vertex starts
+from before the scene's lights are added at export; the sum is clamped to 0.8 a channel as before.
+Painted, Flat and Mesh vertex colours ignore it. psxsplash adds runtime lights to the baked colour,
+so meshes lit at runtime get it too.
 
 ### Memory card saves: `settings.memCard`
 
@@ -246,16 +253,30 @@ An optional top-level array, played from Lua with `Cutscene.Play(name)`.
 ]
 ```
 
+Camera and object position and rotation tracks can have `"axes": "y"`, the axes they drive (some of
+`xyz`, absent for all three; the others keep what they have), and `"relative": true`, keys that are
+offsets from where the target is when playback starts. For `objectRotation` both work from the
+rotation the object has in the scene.
+
 Track types and the units of `value`: `cameraPosition`, `objectPosition` (scene units; at most 8 PSX
 units, 8 x gteScaling, from the origin), `cameraRotation`, `objectRotation` (Euler degrees, as the
 object transform), `objectActive`, `uiCanvasVisible`, `uiElementVisible`, `rumbleSmall` (x above 0.5
 = on), `uiProgress` (0..100), `uiPosition` (x, y in pixels, the element's `rect` offset), `uiColor`
 (0..1), `cameraH` (projection distance, 1..1024), `rumbleLarge` (0..255), `objectUVOffset` (texels,
 0..255), `lightPosition`, `lightRadius` (scene units, at most 8 PSX units), `lightColor` (0..1),
-`lightIntensity` (as the light's `intensity`, at most 8), `lightEnabled` (x above 0.5 = on). Object
-tracks target an object with a mesh by name, `uiCanvasVisible` a canvas name, other UI tracks
-`canvas/element`, light tracks an object whose light has `runtime` on; camera and rumble tracks have
-no target. `interp` is `linear`, `step`,
+`lightIntensity` (as the light's `intensity`, at most 8), `lightEnabled` (x above 0.5 = on),
+`particle` (a one-shot command per key, fired once when playback reaches its frame: x is the action,
+0 stop, 1 play, 2 burst, 3 clear; y the particle count for a burst; `interp` is ignored and the
+export writes step), `roomVisible` (one-shot, as `Room.SetVisible(room, visible, force)`: x the
+room index, the Room objects in scene order from 0, y visible and z force, above 0.5 = on),
+`luaEvent` (one-shot, calls the scene script's `onTimelineEvent(id, arg)`: x the id of one of the
+scene's `timelineEvents`, y the arg, both -32768..32767). For the one-shot types `interp` is ignored
+and the export writes step. Object tracks target an object with a mesh by name, `uiCanvasVisible` a
+canvas name, other UI tracks `canvas/element`, light tracks an object whose light has `runtime` on,
+`particle` tracks an active object with a particle emitter; camera, rumble, `roomVisible` and
+`luaEvent` tracks have no target (one room track can drive several rooms, key by key). Particle, room
+and Lua event tracks play in cutscenes and animations. A room key past the scene's rooms, a Lua event
+id the scene does not name and an id or arg outside int16 fail the export. `interp` is `linear`, `step`,
 `easeIn`, `easeOut` or `easeInOut`. Frames run at 30 per second; keys are at frames 0..8191 and
 may be in any order. Audio events name an audio component's `clipName`; `volume` is 0..128 [100],
 `pan` 0..127 [64]. Skin events start a clip on an object with a skin component, as
@@ -278,6 +299,23 @@ An animation is a cutscene without `audioEvents` and without camera tracks (`cam
     "skinEvents": [ { "frame": 0, "object": "Arm", "clip": "raise" } ] }
 ]
 ```
+
+### Timeline events: `timelineEvents`
+
+An optional top-level array after `animations`: the names `luaEvent` keys fire, each with an
+explicit id (renaming or removing one leaves the other keys alone). A key stores the id.
+
+```json
+"timelineEvents": [ { "name": "Door", "id": 3 }, { "name": "Alarm", "id": 1 } ]
+```
+
+`name` is a Lua identifier (letters, digits and `_`, not starting with a digit, not a keyword) and
+unique; `id` is unique and -32768..32767; anything else fails the export. The Timeline's event
+dropdown adds a new name with the largest id plus one. The export gives scripts the names as
+constants: a generated Lua file (`<timeline>/events.lua`, never on disk, `core/timelineevents.cpp`)
+loaded before every other script, after the strings library, sets
+`_G.TimelineEvents = { Door = 3, Alarm = 1 }`, so the scene script can write
+`if id == TimelineEvents.Door then`. A scene with no events gets no such file.
 
 ## Mesh file (`*.mesh`)
 

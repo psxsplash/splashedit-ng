@@ -154,6 +154,8 @@ Scene loadScene(const fs::path& file) {
             s.settings.fog.density = fg.value("density", 5);
             s.settings.fog.extra = extrasOf(fg, writeFog(s.settings.fog));
         }
+        if (st.contains("ambient"))
+            for (int i = 0; i < 3; i++) s.settings.ambient[i] = f(st["ambient"].at(i));
         s.settings.networkId = st.value("networkId", "");
         if (st.contains("script") && !st["script"].is_null()) s.settings.script = st["script"].get<std::string>();
         s.settings.orderingTableSize = st.value("orderingTableSize", 0);
@@ -173,6 +175,8 @@ Scene loadScene(const fs::path& file) {
         std::erase_if(s.settings.extra, [](const auto& e) { return e.first == "memCard"; });
         // Nor is an explicit "edgeFade": true (the default).
         std::erase_if(s.settings.extra, [](const auto& e) { return e.first == "edgeFade"; });
+        // Nor an explicit black "ambient" (the default).
+        std::erase_if(s.settings.extra, [](const auto& e) { return e.first == "ambient"; });
         // Nor are the defaults spelled out: "reverb": "off", "cdReverb": false.
         std::erase_if(s.settings.extra, [](const auto& e) { return e.first == "reverb" || e.first == "cdReverb"; });
     }
@@ -183,8 +187,10 @@ Scene loadScene(const fs::path& file) {
     for (const json& cj : j.value("canvases", json::array())) s.canvases.push_back(readCanvas(cj));
     for (const json& cj : j.value("cutscenes", json::array())) s.cutscenes.push_back(readCutscene(cj));
     for (const json& aj : j.value("animations", json::array())) s.animations.push_back(readAnimation(aj));
+    for (const json& ej : j.value("timelineEvents", json::array())) s.timelineEvents.push_back(readTimelineEvent(ej));
     s.extra = extrasOf(j, json{{"format", 0}, {"version", 0}, {"settings", 0}, {"objects", 0}, {"fonts", 0},
-                               {"spriteSheets", 0}, {"tilemap", 0}, {"canvases", 0}, {"cutscenes", 0}, {"animations", 0}});
+                               {"spriteSheets", 0}, {"tilemap", 0}, {"canvases", 0}, {"cutscenes", 0}, {"animations", 0},
+                               {"timelineEvents", 0}});
     return s;
 }
 
@@ -221,6 +227,11 @@ void saveScene(const Scene& s, const fs::path& file) {
         json as = json::array();
         for (const Animation& a : s.animations) as.push_back(writeAnimation(a));
         j["animations"] = as;
+    }
+    if (!s.timelineEvents.empty()) {
+        json es = json::array();
+        for (const TimelineEvent& e : s.timelineEvents) es.push_back(writeTimelineEvent(e));
+        j["timelineEvents"] = es;
     }
     putExtras(j, s.extra);
     writeJson(j, file);

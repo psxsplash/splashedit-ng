@@ -164,7 +164,7 @@ that scene's own export, and no `SCENE2`.
 
     python3 -m pytest cli/test_disc.py --cli <splashpack-cli>
 
-`cli/test_discmovie.py` puts psxavenc's three STR layouts and a .sbs on a disc and reads them back as a
+`cli/test_discmovie.py` puts the three STR layouts and a .sbs on a disc and reads them back as a
 drive does: every sector's subheader as it went in, Form 2 sectors kept Form 2 with their EDC, 2048
 bytes a sector in the directory. What is no movie, and a name the disc cannot hold, write no image.
 `gui/test_discmovielist.py` drives the Disc section's Movies list through the GUI, in a display 1300 tall.
@@ -354,14 +354,14 @@ is the one psxsplash's nugget records.
 ## Audio
 
 `cli/test_audio.py` encodes the WAVs in `audio/` at their own rate and compares the ADPCM with
-`audio/expected/`, which psxavenc (`-t spu -f <rate>`, plus `-L` for the looped files) wrote from the
-same 16-bit mono PCM. The encoder is libpsxav's, as in psxavenc, so these match byte for byte.
-Resampling is our own windowed sinc; psxavenc's goes through ffmpeg, so resampled clips differ.
+`audio/expected/`, written by the same encoder (pcsx-redux/support's `supportpsx/adpcm`). It also
+checks the block layout the engine plays: a silent lead block, one block per 28 samples (the last
+flagged loop end + repeat when looping, else followed by a trap block), zero padding to 64 bytes.
 
     python3 -m pytest cli/test_audio.py --cli <splashpack-cli>
 
 `splashpack-cli audio <in.wav> -o <out> --rate <hz> [--loop] [--trim] --pcm <src.wav>` writes the
-PCM it starts from, which is what was fed to psxavenc to make the expected files.
+PCM it starts from.
 
 Clips can also be AIFF, MP3, Ogg Vorbis or FLAC. `audio/formats/` holds a 440 Hz tone as `tone.wav`
 and the same tone encoded to each (sox, lame, oggenc, flac). `cli/test_audioformat.py` decodes each
@@ -1338,3 +1338,18 @@ screenshot (`control <name> at x0,y0 x1,y1`). All read back from the saved scene
 
 `emulator_tests` (in ctest) stops a child that ignores being asked to close, the way pcsx-redux
 without its UI ignores WM_CLOSE on Windows; `stop()` must still return.
+It does the same for the command shell a console terminal runs, checks that what a shell started ends
+with it (stopped, or after `exit`), and feeds it output without line ends or pauses.
+
+`gui/test_consolestack.py` works the docked Console's list (#416): + opens a terminal, typed commands
+print in it, the trash can removes it, and a Play adds its build and comes to the front. Needs a
+display (CI runs it under `xvfb-run`).
+
+    python3 -m pytest tests/gui/test_consolestack.py --editor <splashedit> --emulator-tests <emulator_tests>
+
+`gui/test_ingame.py` plays with a stand-in for `assets/livestate.lua` that answers with a crate's
+place: the inspector's In the game section must show it, a typed X and the Active switch must reach
+the stand-in, and Copy position to the scene must be in the saved scene. Needs a display (CI runs it
+under `xvfb-run`).
+
+    python3 -m pytest tests/gui/test_ingame.py --editor <splashedit> [--keep screenshot prefix]

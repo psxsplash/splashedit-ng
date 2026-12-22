@@ -46,6 +46,8 @@ json writeSettings(const SceneSettings& st) {
     if (st.orderingTableSize) j["orderingTableSize"] = st.orderingTableSize;
     if (st.bumpAllocatorSize) j["bumpAllocatorSize"] = st.bumpAllocatorSize;
     if (st.streamWorld) j["streamWorld"] = true;
+    if (st.ambient != std::array<float, 3>{0.f, 0.f, 0.f})
+        j["ambient"] = json::array({st.ambient[0], st.ambient[1], st.ambient[2]});
     if (!st.edgeFade) j["edgeFade"] = false;
     putReverb(j, st.reverb);
     if (st.cdReverb) j["cdReverb"] = true;

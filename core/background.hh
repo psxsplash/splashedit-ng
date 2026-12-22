@@ -154,7 +154,8 @@ std::vector<BgLight> bgBakeLights(const std::vector<FlatObject>& flats);
 // its mean, rounded to 8 bits: (w / factor) x (h / factor) RGBA bytes, rows
 // in the order given, alpha 255.
 std::vector<uint8_t> bgDownsample(const std::vector<float>& rgba, int w, int h, int factor);
-// What the bake was made of: the camera, its settings, the scene's fog, and
+// What the bake was made of: the camera, its settings, the scene's fog and
+// ambient colour (black adds nothing), and
 // every baked object's mesh, materials, colours and transform, plus the
 // lights that colour them, and the camera's bake quality (Ps1 leaves the
 // value as it was before the option). `fileHash` hashes a project file's bytes (0 when

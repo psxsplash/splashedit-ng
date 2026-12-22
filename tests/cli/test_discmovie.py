@@ -1,4 +1,4 @@
-# Movies on a disc, read back the way the drive sees them: psxavenc's three STR
+# Movies on a disc, read back the way the drive sees them: the three STR
 # layouts and a .sbs go in with --movie or through disc.json, and each comes out
 # under MOVIES/ with every sector's subheader as it was, Form 2 sectors kept
 # Form 2 with their EDC, and the directory giving 2048 bytes a sector. What is

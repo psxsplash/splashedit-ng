@@ -12,6 +12,8 @@ namespace ui {
 struct AboutPage {
     bool open = false;   // set to open the page next frame
     bool shown = false;  // the page is up; document shortcuts wait
+    bool licencesOpen = false;   // set to open the third-party licences window next frame
+    bool licencesShown = false;  // that window is up
 };
 
 // Draws the page while it is open, centred in a window `size` big. Its width

@@ -5,7 +5,7 @@
 // its own shadow map with percentage-closer filtering, then filtered down to
 // 320x240. The lighting is the exporter's (splashpack lighting.cpp: N.L,
 // 1 / d^2 for point and spot lights, the spot cone to the fourth, the sum
-// clamped to 0.8 a channel); fog is the PS1 path's.
+// starting at the scene's ambient colour and clamped to 0.8 a channel); fog is the PS1 path's.
 #include "viewport/ps1view.h"
 #include "viewport/ps1view/internal.hh"
 
@@ -375,7 +375,9 @@ bool Ps1View::bakeFull(const splash::BgCamera& cam, BakeShot* out) {
     glGenFramebuffers(1, &lfbo);
     glBindFramebuffer(GL_FRAMEBUFFER, lfbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, light, 0);
-    glClearColor(0, 0, 0, 0);
+    // The sum starts at the scene's ambient colour, as the exporter's does.
+    const std::array<float, 3>& ambient = m_doc->scene().settings.ambient;
+    glClearColor(ambient[0], ambient[1], ambient[2], 0);
     glClear(GL_COLOR_BUFFER_BIT);
 
     for (const splash::BgLight& l : splash::bgBakeLights(splash::flatten(m_doc->scene()))) {

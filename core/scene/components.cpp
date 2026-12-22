@@ -8,6 +8,7 @@ json writeMaterial(const Material& mat) {
     mj["color"] = json::array({mat.color[0], mat.color[1], mat.color[2], mat.color[3]});
     if (mat.bitDepth) mj["bitDepth"] = int(*mat.bitDepth);
     if (!mat.paletteGroup.empty()) mj["paletteGroup"] = mat.paletteGroup;
+    if (mat.blend != Blend::Opaque) mj["blend"] = enumTo(mat.blend, kBlends);
     if (!mat.shine.texture.empty())
         mj["shine"] = {{"texture", mat.shine.texture},
                        {"strength", mat.shine.strength},
@@ -79,7 +80,10 @@ json writePlayer(const PlayerComponent& pc) {
               {"playerHeight", pc.playerHeight},
               {"playerRadius", pc.playerRadius},
               {"moveSpeed", pc.moveSpeed},
-              {"sprintSpeed", pc.sprintSpeed}};
+              {"sprintSpeed", pc.sprintSpeed},
+              {"turnSpeed", pc.turnSpeed},
+              {"sprintToggle", pc.sprintToggle},
+              {"stickThreshold", pc.stickThreshold}};
     writeNav(j, pc.nav);
     j["jumpHeight"] = pc.jumpHeight;
     j["gravity"] = pc.gravity;
@@ -95,8 +99,11 @@ json writeNavigation(const NavigationComponent& nc) {
     return j;
 }
 
+const char* const kTriggerShapes[3] = {"box", "sphere", "cylinder"};
+
 json writeTrigger(const TriggerComponent& t) {
     json j = {{"type", "trigger"}, {"size", vec3(t.size)}, {"lua", t.lua.empty() ? json(nullptr) : json(t.lua)}};
+    if (t.shape != TriggerShape::Box) j["shape"] = kTriggerShapes[size_t(t.shape)];
     putReverb(j, t.reverb);
     putExtras(j, t.extra);
     return j;
@@ -139,6 +146,7 @@ json writeInteractable(const InteractableComponent& it) {
               {"cooldownFrames", it.cooldownFrames}, {"showPrompt", it.showPrompt},
               {"promptCanvas", it.promptCanvas}, {"lineOfSight", it.lineOfSight},
               {"facingAngle", it.facingAngle}};
+    if (it.box) j["shape"] = "box";
     putExtras(j, it.extra);
     return j;
 }

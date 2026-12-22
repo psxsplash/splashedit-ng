@@ -82,6 +82,8 @@ struct ObjectInspector {
     std::function<void(const std::string&, ImRect)> nameVec3{};
 };
 
+// sections/in_game.cpp
+void inGameSection(ObjectInspector& cx);
 // sections/prefab_import.cpp
 void prefabInstanceSection(ObjectInspector& cx);
 void modelImportSection(ObjectInspector& cx);

@@ -48,6 +48,13 @@ struct Shine {
     ShineBlend blend = ShineBlend::Add;
 };
 
+// How a material or a UI element is drawn over what is behind it: opaque, or
+// one of the PS1's four semi-transparency modes (B behind, F in front):
+// (B + F) / 2, B + F, B - F, B + F / 4. The console blends an untextured
+// primitive everywhere and a textured one only at its texels with STP (bit
+// 15) set.
+enum class Blend : uint8_t { Opaque = 0, Half = 1, Add = 2, Subtract = 3, AddQuarter = 4 };
+
 struct Material {
     std::string texture;  // project-relative path, empty = untextured
     std::array<float, 4> color{1, 1, 1, 1};
@@ -60,6 +67,10 @@ struct Material {
     // share one palette, one CLUT in VRAM. Empty = its own palette; ignored at
     // 16bpp. After bitDepth for the same reason.
     std::string paletteGroup = {};
+    // Drawn semi-transparent (splashpack Tri flag 0x10). Its texture gets STP
+    // on every texel it draws, unless its palette sidecar sets STP on colours
+    // of its own: then only those blend, and black is drawn one step off black.
+    Blend blend = Blend::Opaque;
 };
 
 // The clips a skin may carry: SKINMESH_MAX_CLIPS in psxsplash skinmesh.hh.
@@ -175,6 +186,14 @@ struct PlayerComponent {
     float playerRadius = 0.5f;
     float moveSpeed = 3.0f;
     float sprintSpeed = 8.0f;
+    // Degrees per second at full stick (the engine default, 80 fp12 pi-units per
+    // 30 fps frame); buttons turn at 70% of it. sprintToggle: a press starts
+    // sprinting and a second press ends it, else it sprints while held.
+    float turnSpeed = 105.46875f;
+    bool sprintToggle = false;
+    // How far a stick must be pushed (fraction of full deflection, 0.01..1)
+    // before its directions count as buttons (Input.LSUP and the rest).
+    float stickThreshold = 0.5f;
     NavBakeSettings nav;
     float jumpHeight = 2.0f;
     float gravity = 20.0f;
@@ -190,9 +209,15 @@ struct NavigationComponent {
     ExtraKeys extra;
 };
 
+// What a Trigger tests the player against, psxsplash's triggershape::Shape.
+enum class TriggerShape : uint8_t { Box, Sphere, Cylinder };
+
 // PSXTriggerBox: an axis-aligned box (in world space, after the object's
 // transform) whose Lua script gets enter/exit callbacks.
 struct TriggerComponent {
+    TriggerShape shape = TriggerShape::Box;
+    // Before the object's transform. A sphere's diameter is x; an upright
+    // cylinder's diameter is x and its height y.
     Vec3 size{1, 1, 1};
     std::string lua;  // empty = none
     // Reverb preset (core/reverb.hh) while the player is inside, 0 = the box
@@ -246,6 +271,9 @@ struct AudioComponent {
 // PSXInteractable
 struct InteractableComponent {
     float radius = 2.0f;
+    // Measured from the object's bounds, so the area is a box grown by the
+    // radius on every side; off, from the object's position (a sphere).
+    bool box = false;
     int button = 14;  // pad bit, 14 = Cross
     bool repeatable = true;
     uint16_t cooldownFrames = 30;
@@ -477,6 +505,10 @@ struct SceneSettings {
     VideoMode videoMode = VideoMode::W320x240;
     SceneType sceneType = SceneType::Exterior;
     FogSettings fog;
+    // Light every Baked vertex starts from before the scene's lights are
+    // added (the sum is still clamped to 0.8 a channel). Black, the default,
+    // is not saved.
+    std::array<float, 3> ambient{0.f, 0.f, 0.f};
     // psxsplash fades everything to the background colour over the last
     // eighth of the distance it draws to (the ordering table, or the fog wall
     // when nearer), so nothing pops in at the edge. Saved only when off: a
@@ -559,15 +591,12 @@ struct UIFont {
 
 enum class UIElementType : uint8_t { Image = 0, Box = 1, Text = 2, Progress = 3, Line = 4 };
 
-// How an element is drawn over what is already on screen: opaque, or one of
-// the PS1's four semi-transparency modes (B = what is behind, F = the element's
-// colour). The values are the code the splashpack stores in bits 1-3 of the
-// element flags byte (psxsplash src/uiblend.hh). A textured primitive (Image,
-// Text) blends only the texels with STP (bit 15) set, so the export sets it on
-// the drawn texels or CLUT entries of a blended image and on the palette of a
+// A UI element's Blend. The splashpack stores its value in bits 1-3 of the
+// element flags byte (psxsplash src/uiblend.hh). The export sets STP on the
+// drawn texels or CLUT entries of a blended image and on the palette of a
 // grey font a blended text uses; psxsplash sets it on a binary font's white.
 // Text in the system font always draws opaque (psyqo's chainprintf).
-enum class UIBlend : uint8_t { Opaque = 0, Half = 1, Add = 2, Subtract = 3, AddQuarter = 4 };
+using UIBlend = Blend;
 struct UICanvas;
 struct UIElement;
 // Whether element `e` of `canvas` draws with its blend: every one but Text in
@@ -699,12 +728,32 @@ enum class TrackType : uint8_t {
     LightIntensity = 16, LightRadius = 17, LightEnabled = 18,
     // Screen effects, cutscenes only, no target.
     ScreenFade = 19, ScreenFadeColor = 20, Letterbox = 21, Shake = 22, Trail = 23,
+    // Particle emitter commands: targets an emitter by its object's name, as
+    // light tracks target a light; the export writes its particle table index.
+    // Each key fires once: value[0] the action (ParticleAction), value[1] the
+    // count for a burst.
+    ParticleEvent = 24,
+    // Room visibility commands, no target: each key fires once, as
+    // Room.SetVisible(room, visible, force): value[0] the room index (0-based,
+    // exported Room objects in flatten order), value[1] visible and value[2]
+    // force (above 0.5 = on). One track can drive several rooms.
+    RoomVisible = 25,
+    // Scene script events, no target: each key fires once and calls the scene
+    // script's onTimelineEvent(id, arg): value[0] the event id (one of the
+    // scene's timelineEvents), value[1] the arg.
+    LuaEvent = 26,
     // Editor only, never in a pack: the exporter bakes it into a Camera or
     // Object Position track (core/path.hh bakeFollowTrack). Its keys hold
     // progress along `path` (0..1) in value[0]; no target = the camera.
     FollowPath = 200
 };
 inline bool isScreenTrack(TrackType t) { return int(t) >= 19 && int(t) <= 23; }
+inline bool isLightTrack(TrackType t) { return int(t) >= 14 && int(t) <= 18; }
+// Tracks whose keys are one-shot commands, fired once when playback reaches
+// their frame (psxsplash commandkeys.hh): particle, room and Lua event tracks.
+inline bool isCommandTrack(TrackType t) { return int(t) >= 24 && int(t) <= 26; }
+// What a particle track's key does to its emitter (psxsplash particleevent.hh).
+enum class ParticleAction : uint8_t { Stop = 0, Play = 1, Burst = 2, Clear = 3 };
 enum class Interp : uint8_t { Linear = 0, Step = 1, EaseIn = 2, EaseOut = 3, EaseInOut = 4 };
 
 // A key. `value` is in the track's own units: world units for positions,
@@ -712,7 +761,10 @@ enum class Interp : uint8_t { Linear = 0, Step = 1, EaseIn = 2, EaseOut = 3, Eas
 // for UI position and UV offset, 0..1 colour, raw projection H, 0..255 rumble;
 // light tracks: world units for position and radius, 0..1 colour, the light's
 // intensity, 0/1 enabled; screen tracks: fade amount 0..1, fade colour 0..1,
-// letterbox bar height and shake amplitude in pixels, trail 0/1.
+// letterbox bar height and shake amplitude in pixels, trail 0/1; particle
+// tracks: the action (0 stop, 1 play, 2 burst, 3 clear) and a burst's count;
+// room tracks: the room index, visible 0/1, force 0/1; Lua event tracks: the
+// event id and the arg.
 struct Keyframe {
     int frame = 0;  // 0..8191
     std::array<float, 3> value{0, 0, 0};
@@ -720,17 +772,36 @@ struct Keyframe {
     ExtraKeys extra;
 };
 
+// Tracks that can drive some axes only, or move from the start (psxsplash's
+// TrackAxisFlags; object rotation is worked out at export, bakeRotationAxes).
+inline bool hasAxes(TrackType t) {
+    return t == TrackType::CameraPosition || t == TrackType::CameraRotation || t == TrackType::ObjectPosition ||
+           t == TrackType::ObjectRotation;
+}
+
 struct CutsceneTrack {
     TrackType type = TrackType::ObjectPosition;
     // Object tracks: object name. UI canvas tracks: canvas name. UI element
     // tracks: "canvas/element". Light tracks: the runtime light's object name.
-    // Camera and rumble tracks: empty. Follow path: the object, or empty for
+    // Particle tracks: the emitter's object name.
+    // Camera, rumble, room and Lua event tracks: empty. Follow path: the object, or empty for
     // the camera.
     std::string target;
     std::string path;  // follow path tracks only: the path object's name
+    // Camera and object position and rotation tracks (hasAxes): the axes the
+    // track leaves alone (bit 0 x, 1 y, 2 z), and whether its keys are offsets
+    // from where the target is when playback starts.
+    uint8_t keepAxes = 0;
+    bool relative = false;
     std::vector<Keyframe> keyframes;
     ExtraKeys extra;
 };
+
+// An object rotation track with its axes and offsets worked into its keys: the
+// engine keeps no angles for an object, so an axis left alone and the start of
+// an offset are the rotation the object has in the scene (`start`, degrees as
+// keys have them).
+CutsceneTrack bakeRotationAxes(CutsceneTrack t, const std::array<float, 3>& start);
 
 struct CutsceneAudioEvent {
     int frame = 0;
@@ -768,6 +839,16 @@ struct Animation {
     ExtraKeys extra;
 };
 
+// A named Lua event of the scene: what a Lua event key fires. The key holds
+// the id; the export gives scripts the names as TimelineEvents.<name> = id
+// (core/timelineevents.hh). Ids are explicit so renaming or removing an event
+// leaves the other keys alone.
+struct TimelineEvent {
+    std::string name;  // a Lua identifier
+    int id = 1;        // -32768..32767
+    ExtraKeys extra;
+};
+
 struct Scene {
     SceneSettings settings;
     std::vector<Object> objects;
@@ -777,6 +858,7 @@ struct Scene {
     std::vector<UICanvas> canvases;
     std::vector<Cutscene> cutscenes;
     std::vector<Animation> animations;
+    std::vector<TimelineEvent> timelineEvents;
     ExtraKeys extra;
 };
 
@@ -793,7 +875,21 @@ struct FlatObject {
 
 // An object's Trigger box in world space: the axis-aligned bounds of the
 // box after the object's transform, which is what the splashpack stores.
+inline Vec3 axisScale(const Mat34& m);
 inline void triggerWorldBox(const FlatObject& fo, Vec3* mn, Vec3* mx) {
+    if (fo.object->trigger && fo.object->trigger->shape != TriggerShape::Box) {
+        // Round shapes ignore the rotation; a sphere takes the largest scale,
+        // a cylinder the larger of its two sideways ones.
+        const TriggerComponent& t = *fo.object->trigger;
+        const Vec3 c = fo.localToWorld.position(), s = axisScale(fo.localToWorld);
+        const bool sphere = t.shape == TriggerShape::Sphere;
+        const float side = s.x > s.z ? s.x : s.z;
+        const float r = t.size.x * 0.5f * (sphere && s.y > side ? s.y : side);
+        const Vec3 half{r, sphere ? r : t.size.y * 0.5f * s.y, r};
+        *mn = c - half;
+        *mx = c + half;
+        return;
+    }
     const Vec3 half = fo.object->trigger ? fo.object->trigger->size * 0.5f : Vec3{};
     for (int i = 0; i < 8; i++) {
         const Vec3 c{(i & 1) ? half.x : -half.x, (i & 2) ? half.y : -half.y, (i & 4) ? half.z : -half.z};
@@ -801,6 +897,12 @@ inline void triggerWorldBox(const FlatObject& fo, Vec3* mn, Vec3* mx) {
         *mn = i ? vmin(*mn, p) : p;
         *mx = i ? vmax(*mx, p) : p;
     }
+}
+
+// The scale of a transform along each local axis.
+inline Vec3 axisScale(const Mat34& m) {
+    const Vec3 o = m.position();
+    return {magnitude(m.point({1, 0, 0}) - o), magnitude(m.point({0, 1, 0}) - o), magnitude(m.point({0, 0, 1}) - o)};
 }
 
 // An object's Room box in world space: the axis-aligned bounds of the

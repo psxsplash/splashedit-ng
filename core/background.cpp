@@ -354,6 +354,11 @@ uint32_t bakeHash(const Scene& scene, const std::vector<FlatObject>& flats, cons
     f.u32(fog.enabled ? 1 : 0);
     for (float c : fog.color) f.num(c);
     f.u32(uint32_t(fog.density));
+    // Black ambient hashes as nothing, so bakes made before the setting stay current.
+    if (scene.settings.ambient != std::array<float, 3>{0.f, 0.f, 0.f}) {
+        f.str("ambient");
+        for (float c : scene.settings.ambient) f.num(c);
+    }
     const std::vector<bool> baked = bakedObjects(scene, flats, named);
     for (size_t i = 0; i < flats.size(); i++) {
         const FlatObject& fo = flats[i];
@@ -368,6 +373,8 @@ uint32_t bakeHash(const Scene& scene, const std::vector<FlatObject>& flats, cons
                 f.str(mat.texture);
                 if (!mat.texture.empty()) f.u32(fileHash(mat.texture));
                 for (float c : mat.color) f.num(c);
+                // Only then, so a bake from before materials could blend stays current.
+                if (mat.blend != Blend::Opaque) f.u32(uint32_t(mat.blend));
             }
             f.u32(uint32_t(m.vertexColors));
             for (uint8_t c : m.flatColor) f.u32(c);

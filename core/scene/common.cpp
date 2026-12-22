@@ -20,6 +20,11 @@ Vec3 vec3(const json& j) { return {f(j.at(0)), f(j.at(1)), f(j.at(2))}; }
 
 json vec3(Vec3 v) { return json::array({v.x, v.y, v.z}); }
 
+const std::initializer_list<std::pair<const char*, Blend>> kBlends = {{"opaque", Blend::Opaque},
+                                                                      {"half", Blend::Half},
+                                                                      {"add", Blend::Add},
+                                                                      {"subtract", Blend::Subtract},
+                                                                      {"addQuarter", Blend::AddQuarter}};
 const std::initializer_list<std::pair<const char*, VertexColorMode>> kColorModes = {
     {"baked", VertexColorMode::Baked},
     {"flat", VertexColorMode::Flat},

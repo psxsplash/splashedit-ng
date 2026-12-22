@@ -151,6 +151,13 @@ void aboutModal(AboutPage& page, ImVec2 size) {
 
     // Close, at the right; Escape too.
     bool close = ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+    {
+        const float lw = buttonWidth(nullptr, "Licences");
+        if (button("about/licences", ImVec2(o.x + inner - buttonWidth(nullptr, "Close") - space::sm - lw, y), nullptr, "Licences", ButtonKind::Secondary)) {
+            page.licencesOpen = true;  // licencesModal, drawn after this one
+            close = true;
+        }
+    }
     if (button("about/close", ImVec2(o.x + inner - buttonWidth(nullptr, "Close"), y), nullptr, "Close", ButtonKind::Secondary)) close = true;
     y += size::field + 6;
     dl->ChannelsMerge();

@@ -122,7 +122,7 @@ std::vector<Rgb> currentPaint(const Document& doc, const ObjectPath& path) {
     const splash::FlatObject* fo = flatOf(flats, o);
     if (!fo) return {};
     std::vector<Rgb> out;
-    for (const splash::Vec3& c : splash::exportVertexColors(flats, *fo, *m)) out.push_back(toBytes(c));
+    for (const splash::Vec3& c : splash::exportVertexColors(flats, *fo, *m, doc.scene().settings.ambient)) out.push_back(toBytes(c));
     return out;
 }
 

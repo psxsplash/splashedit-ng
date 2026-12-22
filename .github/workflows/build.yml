@@ -16,8 +16,8 @@ jobs:
   # psxsplash.ps-exe is MIPS code, identical on every OS, so it is built once
   # and shipped in each package: the PCdrv build Play boots, the CD-ROM build
   # (psxsplash-cdrom.ps-exe) Export puts on a disc, and the PCdrv builds with
-  # Build > Performance / Room Debug Overlay on: psxsplash-perf (FPS counter
-  # and heap bar), psxsplash-rooms (room wireframe) and psxsplash-perf-rooms.
+  # Build > Performance / Room Debug Overlay on: psxsplash-perf (FPS counter,
+  # heap bar and profiler), psxsplash-rooms (room wireframe) and psxsplash-perf-rooms.
   # Each also comes as <name>-nologo.ps-exe, built without the boot logo (every
   # feature in the engine Makefile's ALL_FEATURES but bootlogo): Play and Run on
   # hardware boot those with Build > Boot Logo in Test Runs off, and Export puts
@@ -41,7 +41,7 @@ jobs:
           sparse-checkout: |
             CMakeLists.txt
             tools/psxluapin.sh
-            core/budget.hh
+            core/engine_info.hh
             tools/engineheapcheck.sh
           sparse-checkout-cone-mode: false
       - name: psxlua pin matches the engine's
@@ -72,15 +72,17 @@ jobs:
             if [ -n "$logo" ]; then set -- "FEATURES=$NOLOGO"; else set --; fi
             mk LOADER=cdrom "$@"
             mv psxsplash.ps-exe "$out/psxsplash-cdrom$logo"
-            mk FPSOVERLAY=1 MEMOVERLAY=1 "$@"
+            mk FPSOVERLAY=1 MEMOVERLAY=1 PROFILER=1 "$@"
+            grep -q "profiler.animation" psxsplash.ps-exe || { echo "no profiler in psxsplash-perf$logo"; exit 1; }
             mv psxsplash.ps-exe "$out/psxsplash-perf$logo"
             mk ROOMDEBUG=1 "$@"
             mv psxsplash.ps-exe "$out/psxsplash-rooms$logo"
-            mk FPSOVERLAY=1 MEMOVERLAY=1 ROOMDEBUG=1 "$@"
+            mk FPSOVERLAY=1 MEMOVERLAY=1 PROFILER=1 ROOMDEBUG=1 "$@"
+            grep -q "profiler.animation" psxsplash.ps-exe || { echo "no profiler in psxsplash-perf-rooms$logo"; exit 1; }
             mv psxsplash.ps-exe "$out/psxsplash-perf-rooms$logo"
             mk "$@"
-            # The editor's RAM meter is sized to this build's heap (core/budget.hh).
-            if [ -z "$logo" ]; then bash editor/tools/engineheapcheck.sh psxsplash.elf editor/core/budget.hh; fi
+            # The editor's RAM meter is sized to this build's heap (core/engine_info.hh).
+            if [ -z "$logo" ]; then bash editor/tools/engineheapcheck.sh psxsplash.elf editor/core/engine_info.hh; fi
             mv psxsplash.ps-exe "$out/psxsplash$logo"
           done
           # Build > Performance Map's engine: the profiler build, whose walk prints "psxsplash: perf ..." lines.
@@ -122,6 +124,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - name: Linux dependencies
         if: runner.os == 'Linux'
         run: |
@@ -231,6 +235,8 @@ jobs:
               done ;;
           esac
           cp -R assets pkg/
+          # The licences of everything built into or shipped with the editor (cmake/licences_list.cmake).
+          cp build/generated/THIRD_PARTY_LICENSES.txt pkg/
           cp -R examples/courtyard pkg/examples/
           cp -R templates pkg/
           bash tools/fetch-samples.sh pkg/templates

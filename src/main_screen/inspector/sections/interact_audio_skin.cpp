@@ -24,7 +24,14 @@ void interactableSection(ObjectInspector& cx) {
         const splash::InteractableComponent& in = *o->interactable;
         top = y;
         compSection("s_interact", editor::ComponentKind::Interactable);
-        number("iradius", "Radius", "How close the player has to be.", in.radius, "m", "iradius", 0, 1000,
+        {
+            const ImRect sr = row("lishape", "Shape", "Sphere measures the radius from the middle of the object. Box measures it from the sides of the "
+                                                     "mesh, for a long counter or a wide door.");
+            nameRect("obj.ishape", sr);
+            const int pick = dropdownMenu("ishape", sr, nullptr, in.box ? "Box" : "Sphere", {"Sphere", "Box"}, in.box ? 1 : 0);
+            if (pick >= 0) doc.edit(path, [pick](splash::Object& ob) { ob.interactable->box = pick == 1; });
+        }
+        number("iradius", "Radius", in.box ? "How close to the object's sides the player has to be." : "How close the player has to be.", in.radius, "m", "iradius", 0, 1000,
                [](splash::Object& ob, float v) { ob.interactable->radius = v; });
         {
             // Menu order: face buttons, shoulders, Start/Select, d-pad, sticks.
@@ -35,7 +42,9 @@ void interactableSection(ObjectInspector& cx) {
             int cur = -1;
             for (int i = 0; i < 16; i++)
                 if (bits[i] == in.button) cur = i;
-            const ImRect br = row("libutton", "Button", "The pad button that uses the object.");
+            const ImRect br = row("libutton", "Button",
+                                  "The pad button that uses the object. A script can change it for every object with "
+                                  "Player.SetAction(PlayerAction.Interact, ...).");
             nameRect("obj.ibutton", br);
             int pick = dropdownMenu("ibutton", br, nullptr, cur >= 0 ? names[cur] : "None", std::vector<const char*>(names, names + 16), cur);
             if (pick >= 0) doc.edit(path, [&](splash::Object& ob) { ob.interactable->button = bits[pick]; });

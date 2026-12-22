@@ -103,4 +103,17 @@ uint8_t animCell(uint8_t firstFrame, uint8_t frameCount, uint8_t frameDuration, 
 // when autoplay is set, then run for `ticks` ticks.
 State simulate(const Record& r, int ticks);
 
+// A command of a cutscene or animation particle track.
+struct Command {
+    int frame = 0;  // 30 a second
+    int action = 0;  // ParticleAction
+    int count = 0;   // a burst's
+    bool operator==(const Command&) const = default;
+};
+// The emitter `frame` frames into a sequence that started with the scene,
+// having had the `commands` up to and on that frame.
+State simulateCommands(const Record& r, const std::vector<Command>& commands, int frame);
+// The same, on from frame `from` (-1: before the first) to `to`.
+void runCommands(const Record& r, const std::vector<Command>& commands, State& e, int from, int to);
+
 }  // namespace splash::particles

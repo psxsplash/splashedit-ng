@@ -32,6 +32,9 @@ void writeMeshData(BakedExport& bk) {
         }
         uint16_t flags = e.mc->uvOffsetMaterial == t.textureIndex && !t.decal ? 1 : 0;
         if (t.shine && e.shineTexture) flags |= 4;
+        if (t.blend != Blend::Opaque) flags |= uint16_t(0x10 | (int(t.blend) - 1) << 5);
+        // 0x80: some of its texels do not blend (a palette sidecar's choice), so it fogs as an opaque one.
+        if (t.blend != Blend::Opaque && t.textureIndex >= 0 && !e.finalTextures[size_t(t.textureIndex)]->semiTransparent) flags |= 0x80;
         if (t.textureIndex < 0) {
             for (int i = 0; i < 6; i++) w.u8(0);
             w.u16(0);
@@ -143,6 +146,11 @@ std::optional<ExportResult> writeSequenceTables(BakedExport& bk) {
             if (!fo.activeInHierarchy) offObjectNames.insert(truncateUtf16(fo.object->name, 24));
         std::vector<std::string> lightNames;
         for (const RuntimeLight& rl : runtimeLights) lightNames.push_back(rl.flat->object->name);
+        // collectParticles ran first: bk.emitters is the particle table in write order.
+        std::vector<std::string> particleNames;
+        for (const particles::Record& r : bk.emitters) particleNames.push_back(r.name);
+        // buildRoomsAndReverb ran first: the real rooms, as Room.SetVisible numbers them.
+        const int roomCount = int(bk.rooms.realRooms());
         for (const FlatObject* fo : audioSources) clipNames.push_back(fo->object->audio->clipName);
         std::vector<SkinTarget> skinTargets;
         for (const SkinOut& so : skins) {
@@ -150,17 +158,32 @@ std::optional<ExportResult> writeSequenceTables(BakedExport& bk) {
             for (const BakedClip& b : so.clips) t.clips.push_back(b.name);
             skinTargets.push_back(std::move(t));
         }
+        // Object rotation tracks with axes left alone or offset keys, worked out from the scene.
+        std::deque<std::vector<CutsceneTrack>> baked;
+        auto tracksOf = [&](const std::vector<CutsceneTrack>& tracks) -> const std::vector<CutsceneTrack>& {
+            std::vector<CutsceneTrack>& out = baked.emplace_back(tracks);
+            for (CutsceneTrack& t : out) {
+                if (t.type != TrackType::ObjectRotation || (!t.keepAxes && !t.relative)) continue;
+                for (const ExpObject& e : exporters)
+                    if (e.obj->name == t.target) {
+                        const Vec3 r = eulerAngles(e.flat->worldRotation);
+                        t = bakeRotationAxes(t, {r.x, r.y, r.z});
+                        break;
+                    }
+            }
+            return out;
+        };
         std::vector<Sequence> cs, as;
         for (const Cutscene& c : scene.cutscenes)
-            cs.push_back({c.name, c.durationFrames, c.tracks, &c.audioEvents, c.skinEvents});
+            cs.push_back({c.name, c.durationFrames, tracksOf(c.tracks), &c.audioEvents, c.skinEvents});
         for (const Animation& a : scene.animations)
-            as.push_back({a.name, a.durationFrames, a.tracks, nullptr, a.skinEvents});
+            as.push_back({a.name, a.durationFrames, tracksOf(a.tracks), nullptr, a.skinEvents});
         if (!cs.empty())
             writeSequences(w, cutsceneTableOffsetPos, cs, false, objectNames, offObjectNames, clipNames, skinTargets, canvases,
-                           lightNames, options.vram, gte, res);
+                           lightNames, particleNames, roomCount, scene.timelineEvents, options.vram, gte, res);
         if (res.ok() && !as.empty())
             writeSequences(w, animationTableOffsetPos, as, true, objectNames, offObjectNames, clipNames, skinTargets, canvases,
-                           lightNames, options.vram, gte, res);
+                           lightNames, particleNames, roomCount, scene.timelineEvents, options.vram, gte, res);
         if (!res.ok()) return res;
     }
     return std::nullopt;

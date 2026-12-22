@@ -19,6 +19,7 @@
 #include "editor/lua_editor.hh"
 #include "editor/player_view.hh"
 #include "splashpack.hh"
+#include "timelineevents.hh"
 #include "editor/timeline/internal.hh"
 
 namespace editor {
@@ -218,6 +219,20 @@ int addFollowPathTrack(Document& doc, SeqRef ref, const std::string& target, con
     return added;
 }
 
+namespace timeline_detail {
+bool replaceTrackAxes(Document& doc, SeqRef ref, int track, uint8_t keepAxes, bool relative, const KeyValue& shift) {
+    return editSeq(doc, ref, [&](SeqMut& m) {
+        if (!trackOk(m, track)) return false;
+        CutsceneTrack& t = (*m.tracks)[size_t(track)];
+        t.keepAxes = keepAxes;
+        t.relative = relative;
+        for (Keyframe& k : t.keyframes)
+            for (size_t i = 0; i < 3; ++i) k.value[i] += shift[i];
+        return true;
+    });
+}
+}  // namespace timeline_detail
+
 bool setTrackPath(Document& doc, SeqRef ref, int track, const std::string& path) {
     return editSeq(doc, ref, [&](SeqMut& m) {
         if (!trackOk(m, track)) return false;
@@ -285,7 +300,8 @@ std::vector<std::string> targetsFor(const Document& doc, TrackType type) {
         }
         return out;
     }
-    const bool light = ti >= 14;
+    if (type == TrackType::ParticleEvent) return particleEmitters(doc);
+    const bool light = splash::isLightTrack(type);
     for (const splash::FlatObject& fo : splash::flatten(doc.scene())) {
         // What the export ships: nothing that is off or under an off parent.
         if (!fo.activeInHierarchy) continue;
@@ -303,7 +319,11 @@ std::optional<KeyRef> addKey(Document& doc, SeqRef ref, int track, int frame, st
     // The authored curve, not the runtime's rounding of it: the new key reads
     // as the values the user typed (the export rounds it the same way anyway).
     const CutsceneTrack& cur = (*now)[size_t(track)];
-    const KeyValue v = value ? *value : sample(cur, float(frame), initialValue(doc, cur));
+    const bool event = isEventTrack(cur.type);
+    // An event track's key is a command, not a value along a curve: a new one plays.
+    const KeyValue v = value  ? *value
+                       : event ? KeyValue(defaultCommandKey(doc, cur.type))
+                               : authoredAt(doc, cur, float(frame));
     std::optional<KeyRef> added;
     editSeq(doc, ref, [&](SeqMut& m) {
         std::vector<Keyframe>& keys = (*m.tracks)[size_t(track)].keyframes;
@@ -312,8 +332,9 @@ std::optional<KeyRef> addKey(Document& doc, SeqRef ref, int track, int frame, st
         Keyframe k;
         k.frame = frame;
         k.value = v;
-        // On/off tracks have no curve; the runtime ignores it.
-        k.interp = Interp::Linear;
+        // On/off tracks have no curve; the runtime ignores it. Event keys are
+        // written as Step, as the export packs them.
+        k.interp = event ? Interp::Step : Interp::Linear;
         auto at = std::upper_bound(keys.begin(), keys.end(), frame, [](int f, const Keyframe& e) { return f < e.frame; });
         at = keys.insert(at, std::move(k));
         added = KeyRef{track, int(at - keys.begin())};
@@ -412,7 +433,7 @@ TimelineClipboard copySelection(const Document& doc, SeqRef ref, const Selection
     for (const KeyRef& k : std::set<KeyRef>(sel.keys.begin(), sel.keys.end()))
         if (const Keyframe* kf = key(doc, ref, k)) {
             const CutsceneTrack& t = (*tracks)[size_t(k.track)];
-            clip.keys.push_back({t.type, t.target, *kf});
+            clip.keys.push_back({t.type, t.target, *kf, t.keepAxes, t.relative});
             first = std::min(first, kf->frame);
         }
     if (const auto* audio = seqAudio(doc, ref))
@@ -451,6 +472,8 @@ std::optional<Selection> pasteClipboard(Document& doc, SeqRef ref, const Timelin
                 CutsceneTrack tr;
                 tr.type = ck.type;
                 tr.target = needsTarget(ck.type) ? ck.target : std::string();
+                tr.keepAxes = ck.keepAxes;
+                tr.relative = ck.relative;
                 m.tracks->push_back(std::move(tr));
                 t = m.tracks->end() - 1;
             }
@@ -706,5 +729,19 @@ bool setLength(Document& doc, SeqRef ref, int frames, const std::string& mergeKe
         mergeKey);
 }
 
+std::optional<int> addTimelineEvent(Document& doc, const std::string& name) {
+    const std::vector<splash::TimelineEvent>& now = doc.scene().timelineEvents;
+    if (!splash::isLuaName(name)) return std::nullopt;
+    for (const splash::TimelineEvent& e : now)
+        if (e.name == name) return std::nullopt;
+    std::vector<splash::TimelineEvent> after = now;
+    splash::TimelineEvent e;
+    e.name = name;
+    e.id = splash::nextTimelineEventId(now);
+    if (e.id > 32767) return std::nullopt;
+    after.push_back(e);
+    doc.execute(std::make_unique<TimelineEventsCommand>(now, std::move(after)), false);
+    return e.id;
+}
 
 }  // namespace editor

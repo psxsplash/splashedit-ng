@@ -37,7 +37,13 @@ void meshSection(ObjectInspector& cx) {
         const splash::MeshComponent& m = *o->mesh;
         const editor::MeshInfo* mi = doc.mesh(m.mesh);
         editor::AssetStatus meshSt = mi ? mi->status : editor::AssetStatus::Missing;
-        std::string tris = meshSt == editor::AssetStatus::Ok ? std::to_string(mi->triangles) + " tris" : std::string();
+        std::string tris;
+        if (meshSt == editor::AssetStatus::Ok) {
+            // What the console draws: a texture repeating across a face is cut into one piece per copy.
+            const int exported = editor::exportedTriangles(*mi, m);
+            tris = std::to_string(exported) + " tris";
+            if (exported != mi->triangles) tris += " (" + std::to_string(mi->triangles) + " modelled)";
+        }
         std::string modelName = m.mesh.empty() ? std::string("None") : fileName(m.mesh);
 
         const size_t nMat = m.materials.size();
@@ -172,6 +178,24 @@ void meshSection(ObjectInspector& cx) {
                                                                    std::to_string(others) + " colours " + std::to_string(g.colours) +
                                                                    " crc " + crc);
         };
+        // How material i is drawn over what is behind it (obj.blend.<i>).
+        auto blendRow = [&](size_t i) {
+            const std::string is = std::to_string(i);
+            const int cur = int(m.materials[i].blend);
+            const ImRect bRow = row(("lmatblend." + is).c_str(), "Blend",
+                                    "How this part of the model mixes with what is behind it, for water, glass or light. 50% (half) "
+                                    "averages the two. Add brightens what is behind it, Subtract darkens it, Add 25% adds a quarter "
+                                    "of the colour. A textured part blends everywhere it is drawn, or only in the colours with STP "
+                                    "on if its palette sets any. In a Full background bake it is drawn opaque.");
+            nameRect("obj.blend." + is, bRow);
+            const char* const labels[5] = {"Opaque", "50% (half)", "Add", "Subtract", "Add 25%"};
+            const int pick = dropdownMenu(("obj.blend." + is).c_str(), bRow, nullptr, labels[cur],
+                                          {labels[0], labels[1], labels[2], labels[3], labels[4]}, cur);
+            if (pick >= 0 && pick != cur)
+                doc.edit(path, [&](splash::Object& ob) {
+                    if (ob.mesh && i < ob.mesh->materials.size()) ob.mesh->materials[i].blend = splash::Blend(pick);
+                });
+        };
         if (nMat <= 1) {
             const ImRect texRow = row("ltex", "Texture", "Image painted on the model. Click to pick an image. Converted to PS1 colours on export.");
             nameRect("obj.texture", texRow);
@@ -181,6 +205,7 @@ void meshSection(ObjectInspector& cx) {
                 pickAsset(AssetSlot::Texture, path, 0);
             if (nMat == 1 && texPath.empty()) matColour(0);
             if (nMat == 1 && !texPath.empty()) palGroup(0);
+            if (nMat == 1) blendRow(0);
         } else {
             std::string cap = std::to_string(nMat) + " materials, " + std::to_string(textured) + " textured";
             if (meshSt == editor::AssetStatus::Ok && nMat > size_t(mi->submeshes)) {
@@ -229,6 +254,7 @@ void meshSection(ObjectInspector& cx) {
                         });
                     palGroup(i);
                 }
+                blendRow(i);
             }
         }
         if (to4) {

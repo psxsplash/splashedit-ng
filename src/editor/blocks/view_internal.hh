@@ -27,6 +27,8 @@ const char* const kPickId = "blocks.pick";
 const char* const kColourId = "blocks.colour";
 const char* const kNoLights = "No runtime lights";
 const char* const kNoEmitters = "No particle emitters";
+const char* const kNoTriggers = "No triggers";
+const char* const kNoEvents = "No Timeline events";
 
 struct DrawOpts {
     Path selected;

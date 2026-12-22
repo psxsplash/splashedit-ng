@@ -22,6 +22,7 @@
 #include "editor/asset_browser_view.hh"
 #include "editor/hardware.hh"
 #include "editor/live_export.hh"
+#include "editor/livestate.hh"
 #include "editor/meter_fixes.hh"
 #include "editor/log_view.hh"
 #include "editor/model_import.hh"
@@ -41,6 +42,7 @@
 #include "editor/perfmap.hh"
 #include "editor/timeline_view.hh"
 #include "editor/about_view.hh"
+#include "editor/licences_view.hh"
 #include "emulator.h"
 #include "game_view.h"
 #include "viewport/ps1view.h"
@@ -57,6 +59,12 @@ namespace mainscreen {
 // Where an imported model goes (see editor::ModelTarget).
 using ModelTarget = editor::ModelTarget;
 
+// A camera in world units, yaw 0 along +Z, pitch above 0 down, radians.
+struct LookFrom {
+    splash::Vec3 eye;
+    float yaw = 0, pitch = 0;
+};
+
 struct State {
     int tool = 1;        // 0 hand, 1 move, 2 rotate, 3 scale, 4 paint (vertex colours)
     int viewMode = 0;    // 0 PS1, 1 clean
@@ -72,6 +80,7 @@ struct State {
     // the preferences (editor::loadProjectionH), loaded for `projHProject`.
     bool playerView = false;
     std::optional<viewport::Ps1View::Pose> playerViewBack;
+    std::optional<LookFrom> lookFrom;  // the Scene view goes there on its next frame
     int projH = 120;
     std::filesystem::path projHProject;
     bool projHLoaded = false;
@@ -171,6 +180,9 @@ struct State {
 
     // Background dry-run export feeding the status bar's budget meters and problem count.
     editor::LiveExport live;
+    // The build Play boots, for the meters (LiveExport::setEngine); looked at once a second.
+    editor::EngineInfoCache engineInfo;
+    double engineCheckedAt = -1e9;
 
     // Play (F5): export, then pcsx-redux.
     struct Play {
@@ -283,6 +295,47 @@ struct State {
             size_t scenes = 0;
         } playLaunch, hwLaunch, discLaunch, playerLaunch;
         bool openSetup = false, openOutput = false;
+        // The live inspector (editor/livestate.hh, inspector/sections/in_game.cpp):
+        // what was asked of which console, its last answer, and a change of the
+        // position the game has not shown yet, held until `heldUntil`.
+        struct Live {
+            std::optional<editor::LiveWant> want;
+            uint64_t wantedAt = 0;  // when a section last asked; it stops asking once none does
+            int console = 0;
+            uint64_t readAt = 0;
+            editor::LiveState state;
+            editor::LiveMove held;
+            editor::LiveChange change;  // not taken by the game yet
+            // The object `forObject` was worked out from, and the edit it was at.
+            std::optional<editor::ObjectPath> path;
+            unsigned revision = 0;
+            std::optional<editor::LiveWant> forObject;
+            uint64_t heldUntil = 0;
+        } live;
+        // The Console panel's stack (#416, panels/consoles.cpp): Play's output,
+        // Run on hardware's, what each build reported, and command shells.
+        // `selected` is a kind below or a terminal's id. The logs drop out of
+        // the stack at `hwGone`, `buildGone` lines and come back with the next.
+        struct Consoles {
+            static constexpr int kPlay = 0, kHardware = 1, kBuild = 2, kTerminals = 3;
+            struct Terminal {
+                int id = 0;
+                Emulator shell;
+                editor::LogView log;
+                std::string typed;
+                std::vector<std::string> history;
+                int recalled = 0;    // place in history, its size when not recalling
+                bool focus = false;  // the command field takes the keyboard next frame
+            };
+            std::vector<std::unique_ptr<Terminal>> terminals;
+            int selected = kPlay;
+            bool typing = false;  // a terminal's command field had the keyboard when last drawn
+            std::deque<std::string> build;
+            uint64_t buildTotal = 0, buildGone = 0, hwGone = 0;
+            editor::LogView buildLog;
+            std::map<int, uint64_t> seen;  // lines printed when each was last in front
+            bool playWas = false, hwWas = false;
+        } consoles;
         // Export (Ctrl+B): a disc image built in the background, where it goes,
         // and whether the setup popup was opened for it rather than for Play.
         std::future<splash::DiscResult> disc;

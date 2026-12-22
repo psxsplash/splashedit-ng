@@ -246,6 +246,32 @@ void TimelinePanel::trackMenu(editor::Document& doc) {
                 ImGui::MenuItem("Drive instead", nullptr, false, false);
                 if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Camera and rumble tracks have no target");
             }
+            if (splash::hasAxes(t.type)) {
+                ImGui::Separator();
+                const bool object = editor::needsTarget(t.type);
+                const char* who = object ? "object" : "camera";
+                for (int i = 0; i < 3; ++i) {
+                    const bool on = !(t.keepAxes & (1 << i));
+                    const std::string item = std::string("Animate ") + "XYZ"[i];
+                    const uint8_t keep = uint8_t(t.keepAxes ^ (1 << i));
+                    if (ImGui::MenuItem(item.c_str(), nullptr, on, keep != 7)) editor::setTrackAxes(doc, m_ref, ti, keep, t.relative);
+                    nameRect("timeline.trackmenu/" + item, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                        ImGui::SetTooltip(keep == 7                                 ? "A track needs one axis"
+                                          : t.type == TrackType::ObjectRotation ? "Off: the %s keeps the angle it has in the scene"
+                                                                                : "Off: the %s keeps its own value on this axis",
+                                          who);
+                }
+                if (ImGui::MenuItem("Offset keys", nullptr, t.relative))
+                    editor::setTrackAxes(doc, m_ref, ti, t.keepAxes, !t.relative);
+                nameRect("timeline.trackmenu/offset", ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip(t.type == TrackType::ObjectRotation
+                                          ? "The keys turn the %s from the rotation it has in the scene.\nThe keys are converted, the motion stays the same."
+                                          : "The keys move the %s from where it is when playback starts.\nThe keys are converted, the motion stays the same.",
+                                      who);
+                ImGui::Separator();
+            }
             if (ImGui::MenuItem("Remove track")) {
                 editor::removeTrack(doc, m_ref, ti);
                 m_sel = {};
@@ -270,10 +296,11 @@ void TimelinePanel::addTrackPopup(editor::Document& doc) {
             if (i >= 0) m_scrollY = std::max(0.0f, (i + 1) * kLaneH - 4 * kLaneH);
         };
         int lastGroup = -1;
-        for (int ti = 0; ti <= int(TrackType::Trail); ++ti) {
+        for (int ti = 0; ti <= int(TrackType::LuaEvent); ++ti) {
             const TrackType t = TrackType(ti);
             if (!editor::allowedIn(m_ref.kind, t)) continue;
-            const int group = splash::isScreenTrack(t) ? 5
+            const int group = splash::isCommandTrack(t) ? 6
+                              : splash::isScreenTrack(t) ? 5
                               : !editor::needsTarget(t) ? (ti >= 11 ? 4 : 0)
                               : ti >= 14 ? 3 : (ti >= 5 && ti <= 9) ? 2 : 1;
             if (lastGroup >= 0 && group != lastGroup) ImGui::Separator();
@@ -284,11 +311,17 @@ void TimelinePanel::addTrackPopup(editor::Document& doc) {
                          ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
                 continue;
             }
-            // What the export can address: objects with a mesh, runtime point lights, canvases, elements.
+            // What the export can address: objects with a mesh, runtime point lights, canvases, elements,
+            // particle emitters.
             const std::vector<std::string> targets = editor::targetsFor(doc, t);
-            if (ImGui::BeginMenu(editor::trackTypeName(t), !targets.empty())) {
-                for (const std::string& name : targets)
+            const std::string row = std::string("timeline.addtrack/") + editor::trackTypeName(t);
+            const bool open = ImGui::BeginMenu(editor::trackTypeName(t), !targets.empty());
+            nameRect(row, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+            if (open) {
+                for (const std::string& name : targets) {
                     if (ImGui::MenuItem(name.c_str(), nullptr, false, !has(t, name))) add(t, name);
+                    nameRect(row + "/" + name, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+                }
                 ImGui::EndMenu();
             }
         }

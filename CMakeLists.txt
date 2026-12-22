@@ -37,11 +37,7 @@ FetchContent_Declare(psxlua
     GIT_REPOSITORY https://github.com/rixnobis/psxlua.git
     GIT_TAG f3e9b015feb481cc1257e80609e7138cc3bd82d6
     SOURCE_SUBDIR src)
-# libpsxav's SPU-ADPCM encoder (the one psxavenc uses), and dr_wav to read WAV.
-FetchContent_Declare(psxavenc
-    GIT_REPOSITORY https://codeberg.org/WonderfulToolchain/psxavenc.git
-    GIT_TAG f6757f823b707114c22997b7841a8a2898e800b6
-    SOURCE_SUBDIR none)
+# dr_wav and friends read WAV, MP3 and FLAC.
 FetchContent_Declare(dr_libs
     GIT_REPOSITORY https://github.com/mackron/dr_libs.git
     GIT_TAG dfe8377631000664666519fdb83da193fd8037f4
@@ -83,10 +79,17 @@ FetchContent_Declare(googletest
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 set(BUILD_GMOCK OFF CACHE BOOL "" FORCE)
 set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
-FetchContent_MakeAvailable(stb nlohmann_json recastnavigation psxlua psxavenc dr_libs cgltf ufbx meshoptimizer lz4 args googletest)
+# imgui is only built by the editor but fetched here, with the rest, so that the
+# licence table below can read its LICENSE.txt whether or not the editor is built.
+FetchContent_MakeAvailable(imgui stb nlohmann_json recastnavigation psxlua dr_libs cgltf ufbx meshoptimizer lz4 args googletest)
+
+# Third-party licences: the entry table, the check that every dependency has one,
+# and licences.inc / THIRD_PARTY_LICENSES.txt generated at build time.
+include(cmake/licences.cmake)
 
 option(SPLASHEDIT_BUILD_EDITOR "Build the editor (needs SDL3, FreeType, OpenGL)" ON)
 
+add_subdirectory(third_party)
 add_subdirectory(core)
 add_subdirectory(cli)
 
@@ -171,6 +174,7 @@ add_library(splasheditdoc STATIC
     src/editor/panel_window.cpp
     src/editor/host_input.cpp
     src/editor/luadebug.cpp
+    src/editor/livestate.cpp
     src/editor/perfmap.cpp
     src/editor/linkplay.cpp
     src/editor/relay/hub.cpp
@@ -200,6 +204,7 @@ add_library(splasheditdoc STATIC
     src/editor/texture_preview.cpp
     src/editor/tv_preview.cpp
     src/editor/frame_rate.cpp
+    src/editor/licences.cpp
     src/editor/palette_edit.cpp
     src/editor/unirom.cpp
     src/editor/ui_canvas/common.cpp
@@ -223,6 +228,7 @@ file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/psxsplash_d_lua.inc.new "${LUAD
 configure_file(${CMAKE_CURRENT_BINARY_DIR}/generated/psxsplash_d_lua.inc.new
                ${CMAKE_CURRENT_BINARY_DIR}/generated/psxsplash_d_lua.inc COPYONLY)
 target_include_directories(splasheditdoc PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+add_dependencies(splasheditdoc third_party_licences)
 find_package(Threads REQUIRED)
 target_link_libraries(splasheditdoc PUBLIC splashcore Threads::Threads)
 if(WIN32)
@@ -236,7 +242,13 @@ else()
 endif()
 
 enable_testing()
+# The licence coverage check (cmake/LicenceTable.cmake) must be able to fire: this
+# runs it on tables with an entry dropped, emptied or pointing nowhere.
+add_test(NAME licence_check COMMAND ${CMAKE_COMMAND} -DROOT=${CMAKE_CURRENT_SOURCE_DIR}
+    -DDEPS=${FETCHCONTENT_BASE_DIR} -DTMP=${CMAKE_CURRENT_BINARY_DIR}/licence_check_tmp
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/tests/cmake/licence_check_test.cmake)
 add_executable(editor_tests
+    src/editor/tests/ambient_tests.cpp
     src/editor/tests/asset_browser_tests.cpp
     src/editor/tests/audio_tests.cpp
     src/editor/tests/bake_tests.cpp
@@ -257,6 +269,8 @@ add_executable(editor_tests
     src/editor/tests/gpu_2_tests.cpp
     src/editor/tests/gpu_tests.cpp
     src/editor/tests/hardware_tests.cpp
+    src/editor/tests/licences_tests.cpp
+    src/editor/tests/livestate_tests.cpp
     src/editor/tests/log_view_tests.cpp
     src/editor/tests/lua_debug_tests.cpp
     src/editor/tests/lua_editor_tests.cpp
@@ -275,6 +289,7 @@ add_executable(editor_tests
     src/editor/tests/player_2_tests.cpp
     src/editor/tests/player_tests.cpp
     src/editor/tests/prefab_tests.cpp
+    src/editor/tests/player_controls_tests.cpp
     src/editor/tests/project_tests.cpp
     src/editor/tests/ram_parts_tests.cpp
     src/editor/tests/relay_2_tests.cpp
@@ -283,6 +298,7 @@ add_executable(editor_tests
     src/editor/tests/scripts_tests.cpp
     src/editor/tests/selection_tests.cpp
     src/editor/tests/skin_clips_tests.cpp
+    src/editor/tests/sortcheck_tests.cpp
     src/editor/tests/sprites_2_tests.cpp
     src/editor/tests/sprites_tests.cpp
     src/editor/tests/strings_tests.cpp
@@ -296,6 +312,7 @@ add_executable(editor_tests
     src/editor/tests/ui_canvas_2_tests.cpp
     src/editor/tests/ui_canvas_tests.cpp
     src/editor/tests/unity_import_tests.cpp
+    src/editor/tests/uv_tile_tests.cpp
     src/editor/tests/vertex_paint_tests.cpp
     src/editor/tests/widgets_tests.cpp
     src/editor/tests/world_tests.cpp)
@@ -320,8 +337,6 @@ endif()
 if(NOT SPLASHEDIT_BUILD_EDITOR)
     return()
 endif()
-
-FetchContent_MakeAvailable(imgui)
 
 # Use system SDL3 and FreeType when present, otherwise build them, so a
 # plain Windows checkout configures without a package manager.
@@ -410,6 +425,7 @@ add_executable(splashedit
     src/main_screen/inspector/sections/agent_path.cpp
     src/main_screen/inspector/sections/camera_particles_decal.cpp
     src/main_screen/inspector/sections/collider_light_script.cpp
+    src/main_screen/inspector/sections/in_game.cpp
     src/main_screen/inspector/sections/interact_audio_skin.cpp
     src/main_screen/inspector/sections/mesh.cpp
     src/main_screen/inspector/sections/player_nav_room.cpp
@@ -421,6 +437,7 @@ add_executable(splashedit
     src/main_screen/modals/new_project.cpp
     src/main_screen/modals/unity_import.cpp
     src/main_screen/objects/object_commands.cpp
+    src/main_screen/panels/consoles.cpp
     src/main_screen/panels/output_panels.cpp
     src/main_screen/panels/status_bar.cpp
     src/main_screen/panels/strings_window.cpp
@@ -453,6 +470,7 @@ add_executable(splashedit
     src/editor/timeline/view_lanes.cpp
     src/editor/timeline/view_rows.cpp
     src/editor/about_view.cpp
+    src/editor/licences_view.cpp
     src/editor/frame_view.cpp
     src/editor/debugger_view.cpp
     src/editor/asset_browser/view.cpp

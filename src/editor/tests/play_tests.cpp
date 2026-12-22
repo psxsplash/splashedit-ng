@@ -165,12 +165,14 @@ void testPlay() {
     CHECK(cmd.size() == want.size() + 2 && cmd[5] == "-bios" && cmd[6] == "/x/openbios.bin");
 }
 
-// Play's music disc (#345): the project's disc.json tracks as dir/music.cue,
-// which reduxCommand mounts with -iso; none without tracks, kept when they are
-// unchanged, rewritten when one changes, a warning (no disc) when one fails.
-void testPlayMusic() {
+// Play's disc (#345): the project's disc.json tracks and movies as
+// dir/playdisc.cue, which reduxCommand mounts with -iso; none without either,
+// kept when they are unchanged, rewritten when one changes, a warning when one
+// fails (no music then; a bad movie is left out); movies only for an engine
+// that plays them over PCdrv.
+void testPlayDisc() {
     namespace fs = std::filesystem;
-    const fs::path dir = g_outDir / "playmusic";
+    const fs::path dir = g_outDir / "playdisc";
     fs::remove_all(dir);
     const fs::path project = dir / "proj", play = dir / "play";
     fs::create_directories(project / "audio");
@@ -186,11 +188,11 @@ void testPlayMusic() {
         return {};
     };
     auto slurp = [](const fs::path& f) { return fileBytes(f); };
-    const fs::path cue = play / splash::kPlayMusicCue, bin = play / splash::kPlayMusicImage;
-    const std::string cueText = std::string((const char*)(play / splash::kPlayMusicCue).u8string().c_str());
+    const fs::path cue = play / splash::kPlayDiscCue, bin = play / splash::kPlayDiscImage;
+    const std::string cueText = std::string((const char*)(play / splash::kPlayDiscCue).u8string().c_str());
 
     // No tracks: no disc, no -iso.
-    splash::PlayMusic m = editor::musicForPlay(project, play);
+    splash::PlayDisc m = editor::discForPlay(project, play, {});
     CHECK(m.cue.empty() && !m.written && m.warnings.empty());
     CHECK(!fs::exists(cue) && isoOf().empty());
 
@@ -198,10 +200,10 @@ void testPlayMusic() {
     splash::DiscSettings ds;
     ds.tracks = {"audio/a.wav"};
     CHECK(editor::saveDiscSettings(project, ds));
-    m = editor::musicForPlay(project, play);
+    m = editor::discForPlay(project, play, {});
     CHECK(m.cue == cue && m.written && m.warnings.empty());
     const std::string sheet = slurp(cue);
-    CHECK(sheet.find("FILE \"music.bin\" BINARY") != std::string::npos);
+    CHECK(sheet.find("FILE \"playdisc.bin\" BINARY") != std::string::npos);
     CHECK(sheet.find("TRACK 01 MODE2/2352") != std::string::npos);
     CHECK(sheet.find("TRACK 02 AUDIO") != std::string::npos);
     CHECK(sheet.find("TRACK 03") == std::string::npos);
@@ -213,18 +215,18 @@ void testPlayMusic() {
 
     // Unchanged tracks: the image is not written again.
     std::ofstream(bin, std::ios::binary | std::ios::trunc) << "kept";
-    m = editor::musicForPlay(project, play);
+    m = editor::discForPlay(project, play, {});
     CHECK(m.cue == cue && !m.written && m.warnings.empty());
     CHECK(slurp(bin) == "kept");
     // A changed track: written again.
     fs::last_write_time(project / "audio" / "a.wav", fs::last_write_time(project / "audio" / "a.wav") + std::chrono::seconds(5));
-    m = editor::musicForPlay(project, play);
+    m = editor::discForPlay(project, play, {});
     CHECK(m.cue == cue && m.written && slurp(bin) != "kept");
 
     // A track that is not there: a warning, no disc, no -iso.
     ds.tracks = {"audio/a.wav", "audio/gone.wav"};
     CHECK(editor::saveDiscSettings(project, ds));
-    m = editor::musicForPlay(project, play);
+    m = editor::discForPlay(project, play, {});
     CHECK(m.cue.empty() && m.warnings.size() == 1);
     CHECK(!m.warnings.empty() && m.warnings[0].rfind("music track 3: ", 0) == 0);
     CHECK(!fs::exists(cue) && !fs::exists(bin) && isoOf().empty());
@@ -232,12 +234,71 @@ void testPlayMusic() {
     // Tracks removed: the files go.
     ds.tracks = {"audio/a.wav"};
     CHECK(editor::saveDiscSettings(project, ds));
-    CHECK(!editor::musicForPlay(project, play).cue.empty() && !isoOf().empty());
+    CHECK(!editor::discForPlay(project, play, {}).cue.empty() && !isoOf().empty());
     ds.tracks.clear();
     CHECK(editor::saveDiscSettings(project, ds));
-    m = editor::musicForPlay(project, play);
+    m = editor::discForPlay(project, play, {});
     CHECK(m.cue.empty() && m.warnings.empty());
-    CHECK(!fs::exists(cue) && !fs::exists(bin) && !fs::exists(play / splash::kPlayMusicKey) && isoOf().empty());
+    CHECK(!fs::exists(cue) && !fs::exists(bin) && !fs::exists(play / splash::kPlayDiscKey) && isoOf().empty());
+    // Movies: an engine that cannot open them over PCdrv gets none, and a warning.
+    auto writeFile = [](const fs::path& f, const std::string& bytes) { std::ofstream(f, std::ios::binary) << bytes; };
+    const fs::path oldEngine = dir / "old.ps-exe", newEngine = dir / "new.ps-exe";
+    writeFile(oldEngine, "PS-X EXE scene_%d.splashpack");
+    writeFile(newEngine, "PS-X EXE FileLoader: movies from the disc in the drive, %u files");
+    CHECK(!editor::playsMoviesOverPcdrv(oldEngine) && editor::playsMoviesOverPcdrv(newEngine));
+    CHECK(!editor::playsMoviesOverPcdrv(dir / "none.ps-exe"));
+    // A two-sector STR in the 2336-byte layout: 2336-byte sectors, a video subheader and an MDEC frame header.
+    std::string str;
+    for (int i = 0; i < 2; i++) {
+        std::string sector(splash::kMode2Sector, '\0');
+        const uint8_t sub[8] = {1, 1, 0x48, 0, 1, 1, 0x48, 0};
+        const uint8_t head[32] = {0x60, 0x01, 0x01, 0x80, uint8_t(i), 0, 2, 0, 1, 0, 0, 0, 0xe0, 0x07, 0, 0,
+                                  0x40, 0x01, 0xf0, 0x00, 0x40, 0, 0, 0x38, 2, 0, 2, 0};
+        std::memcpy(sector.data(), sub, 8);
+        std::memcpy(sector.data() + 8, head, 32);
+        str += sector;
+    }
+    fs::create_directories(project / "movies");
+    writeFile(project / "movies" / "intro.str", str);
+    writeFile(project / "movies" / "bad.str", "not a movie");
+    ds.tracks.clear();
+    ds.movies = {"movies/intro.str"};
+    CHECK(editor::saveDiscSettings(project, ds));
+    m = editor::discForPlay(project, play, oldEngine);
+    CHECK(m.cue.empty() && m.warnings.size() == 1 && isoOf().empty());
+    CHECK(!m.warnings.empty() && m.warnings[0].find("Build > Disc image") != std::string::npos);
+    // A movie-playing engine: the movie in an archive on track 1, no music track.
+    m = editor::discForPlay(project, play, newEngine);
+    CHECK(m.cue == cue && m.written && m.warnings.empty() && isoOf() == cueText);
+    {
+        const std::string sheet2 = slurp(cue), image = slurp(bin);
+        CHECK(sheet2.find("TRACK 01 MODE2/2352") != std::string::npos && sheet2.find("TRACK 02") == std::string::npos);
+        // The archive index psxsplash opens at LBA 23, in the sector's Form 1 payload.
+        CHECK(image.size() > 24 * 2352 && image.compare(23 * 2352 + 24, 8, "PSX-ARC1") == 0);
+        CHECK(fs::exists(play / splash::kPlayDiscKey));
+    }
+    // Unchanged: kept.
+    m = editor::discForPlay(project, play, newEngine);
+    CHECK(m.cue == cue && !m.written);
+    // Music and movies on one disc.
+    ds.tracks = {"audio/a.wav"};
+    CHECK(editor::saveDiscSettings(project, ds));
+    m = editor::discForPlay(project, play, newEngine);
+    CHECK(m.cue == cue && m.written && m.warnings.empty());
+    CHECK(slurp(cue).find("TRACK 02 AUDIO") != std::string::npos && slurp(bin).compare(23 * 2352 + 24, 8, "PSX-ARC1") == 0);
+    // A file that is not a movie: left out with a warning, the rest stays, no cache.
+    ds.movies = {"movies/intro.str", "movies/bad.str"};
+    CHECK(editor::saveDiscSettings(project, ds));
+    m = editor::discForPlay(project, play, newEngine);
+    CHECK(m.cue == cue && m.written && m.warnings.size() == 1);
+    CHECK(!m.warnings.empty() && m.warnings[0].rfind("movie bad.str: ", 0) == 0);
+    CHECK(!fs::exists(play / splash::kPlayDiscKey) && slurp(cue).find("TRACK 02 AUDIO") != std::string::npos);
+    // Nothing left: the files go.
+    ds.tracks.clear();
+    ds.movies.clear();
+    CHECK(editor::saveDiscSettings(project, ds));
+    m = editor::discForPlay(project, play, newEngine);
+    CHECK(m.cue.empty() && !fs::exists(cue) && !fs::exists(bin) && isoOf().empty());
 }
 
 // Play with 2 linked consoles: each console's pcsx.json (the SIO1 keys redux
@@ -523,6 +584,25 @@ void testEngineLoaderNote() {
     CHECK(editor::engineLoaderNote(neither, false).empty());
     CHECK(editor::engineLoaderNote(neither, true).empty());
     CHECK(editor::engineLoaderNote(dir / "missing.ps-exe", false).empty());
+    // Both loaders' strings: no telling which build it is, so no note either way.
+    const fs::path both = exe("both.ps-exe", "x scene_%d.splashpack x CDRomDevice::readSectors");
+    CHECK(editor::engineLoaderNote(both, false).empty());
+    CHECK(editor::engineLoaderNote(both, true).empty());
+    // From an EngineInfo already read, the same notes.
+    for (const fs::path& p : {pcdrv, cdrom, neither, both})
+        for (bool disc : {false, true})
+            CHECK(editor::engineLoaderNote(splash::engineInfo(p), p, disc) == editor::engineLoaderNote(p, disc));
+
+    // The cache reads the file again when it changes, and gives the defaults for none.
+    editor::EngineInfoCache cache;
+    const fs::path e = dir / "cached.ps-exe";
+    CHECK(cache.get(e).kind == splash::EngineKind::NotExe && !cache.get(e).pcdrvNames);
+    std::ofstream(e, std::ios::binary) << std::string("PS-X EXE") + std::string(2040, '\0') + "scene_%d.splashpack";
+    CHECK(cache.get(e).kind == splash::EngineKind::Pcdrv);
+    std::ofstream(e, std::ios::binary) << std::string("PS-X EXE") + std::string(2040, '\0') + "FileLoader: archive of, more";
+    CHECK(cache.get(e).kind == splash::EngineKind::Archive);  // size changed
+    fs::remove(e, ec);
+    CHECK(cache.get(e).kind == splash::EngineKind::NotExe);
 }
 
 // Build > Performance / Room Debug Overlay: Play and Run on hardware boot the
@@ -598,6 +678,12 @@ void testPlayOverlays() {
           miss[0].find("FPSOVERLAY") == std::string::npos);
     CHECK(hwMiss.size() == 1 && hwMiss[0].find("psxsplash-rooms.ps-exe") != std::string::npos);
     CHECK(editor::missingDiscTools(eff).empty());
+    // The performance overlay build carries the profiler too (#488).
+    fs::remove(bundle / "engine" / "psxsplash-perf.ps-exe", ec);
+    want.overlayPerf = true;
+    want.overlayRooms = false;
+    const std::vector<std::string> perfMiss = editor::missingTools(editor::withDefaults(want, bundle));
+    CHECK(perfMiss.size() == 1 && perfMiss[0].find("with FPSOVERLAY=1 MEMOVERLAY=1 PROFILER=1 and save it") != std::string::npos);
 }
 
 // Play and Run on hardware warn when the engine is older or newer than the
@@ -732,7 +818,7 @@ void testPlayBootLogo() {
 }  // namespace
 
 TEST(Play, testPlay) { testPlay(); }
-TEST(Play, testPlayMusic) { testPlayMusic(); }
+TEST(Play, testPlayDisc) { testPlayDisc(); }
 TEST(Play, testPlayOverlays) { testPlayOverlays(); }
 TEST(Play, testEngineLoaderNote) { testEngineLoaderNote(); }
 TEST(Play, testHostInput) { testHostInput(); }
