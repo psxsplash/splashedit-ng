@@ -116,6 +116,12 @@ def test_reverb(editor, keep, check):
     check('the meter takes the Space echo work area', m and m[0] == 'spaceEcho' and m[3] == clips + WORK['spaceEcho'], m)
     shot_room = last_shot
 
+    # The row under it: what the game draws of the room when the scene loads.
+    s, out = run(pick('obj.rstart', 'Hidden') + SAVE_MID + UNDO, select='East')
+    check('At start: Hidden saves "start": "hidden"', mid is not None and comp(mid, 'East', 'room').get('start') == 'hidden',
+          mid and comp(mid, 'East', 'room'))
+    check('one Ctrl+Z takes it off', 'start' not in comp(s, 'East', 'room'), comp(s, 'East', 'room'))
+
     # 4. A trigger zone's picker; the largest preset (Delay) sets the reservation.
     s, out = run(pick('obj.treverb', 'Delay') + W(15), select='Zone')
     check('picking Delay saves the trigger\'s "reverb": "delay"', (comp(s, 'Zone', 'trigger') or {}).get('reverb') == 'delay',

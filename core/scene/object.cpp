@@ -137,7 +137,16 @@ Object readObject(const json& j) {
             if (c.contains("size")) r.size = vec3(c["size"]);
             if (c.contains("offset")) r.offset = vec3(c["offset"]);
             r.reverb = readReverb(c, "object '" + o.name + "': room");
-            r.extra = extrasOf(c, writeRoom(r));
+            json written = writeRoom(r);
+            if (c.contains("start")) {
+                const std::string start = c["start"].get<std::string>();
+                size_t k = 0;
+                while (k < 3 && start != kRoomStarts[k]) k++;
+                if (k == 3) fail("object '" + o.name + "': room start must be portals, hidden or always, not '" + start + "'");
+                r.start = RoomStart(k);
+                written["start"] = nullptr;
+            }
+            r.extra = extrasOf(c, written);
             o.room = r;
         } else if (type == "fixedCamera") {
             FixedCameraComponent fc;

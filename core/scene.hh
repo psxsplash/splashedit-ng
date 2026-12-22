@@ -229,6 +229,13 @@ struct TriggerComponent {
     ExtraKeys extra;
 };
 
+// What a room does when the scene loads, by psxsplash's roommath::RoomState.
+enum class RoomStart : uint8_t {
+    Portals,  // drawn when the camera is in it or a portal leads there
+    Hidden,   // not drawn until Room.SetVisible(room, true)
+    Always,   // drawn every frame, portals or not
+};
+
 // PSXRoom: a box (offset +- size/2 in the object's local space) whose
 // static triangles render as one room. Rooms and portals together replace
 // the BVH for static rendering when at least one Room exists.
@@ -238,6 +245,7 @@ struct RoomComponent {
     // Reverb preset (core/reverb.hh) while the camera is in the room, 0 =
     // the scene's.
     int reverb = 0;
+    RoomStart start = RoomStart::Portals;
     ExtraKeys extra;
 };
 

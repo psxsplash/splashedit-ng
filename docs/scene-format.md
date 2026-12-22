@@ -92,6 +92,12 @@ any active mesh within 100 units, raised by `playerHeight` (no hit: the position
 agent size of the player (or 1.8/0.5); if a `navigation` component exists, all its values win over
 the player's.
 
+### Rooms at start
+
+A `room` component's `start` is what the game draws of the room when the scene loads: `portals`
+(the default, not written: when the camera is in it or a portal leads there), `hidden` or `always`
+(every frame, portals or not). `Room.SetVisible` and `roomVisible` tracks change it.
+
 ### Reverb
 
 psxsplash's SPU reverb presets are saved by name: `off`, `room`, `studioSmall`, `studioMedium`,

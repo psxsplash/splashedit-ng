@@ -74,6 +74,7 @@ json writeNavigation(const NavigationComponent& nc);
 void putReverb(json& j, int id);
 int readReverb(const json& c, const std::string& where);
 extern const char* const kTriggerShapes[3];  // by TriggerShape
+extern const char* const kRoomStarts[3];     // by RoomStart
 json writeTrigger(const TriggerComponent& t);
 json writeRoom(const RoomComponent& r);
 json writeWalkoff(const WalkoffComponent& w);
