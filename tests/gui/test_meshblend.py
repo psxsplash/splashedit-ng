@@ -42,7 +42,9 @@ def test_meshblend(editor, keep, check):
             d['settings']['fog'].update(enabled=True, density=1)
         json.dump(d, open(scene, 'w', encoding='utf-8'))
         shot = os.path.join(keep, shot) if keep and shot else os.path.join(project, 'shot.png')
-        r = launch([editor, '--size', '1600x960', '--project', project, '--wait', '5'] + [a.replace('{scene}', scene) for a in args] +
+        # The baked light and the navigation regions appear with the export: every picture has them.
+        settle = ['--wait-export'] if big else []
+        r = launch([editor, '--size', '1600x960', '--project', project, '--wait', '5'] + settle + [a.replace('{scene}', scene) for a in args] +
                    ['--move', '760,940', '--wait', '5', '--screenshot', shot], timeout=180)
         lines = (r.stdout + r.stderr).splitlines()
         missing = [l for l in lines if 'no such control drawn' in l]
