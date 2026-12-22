@@ -37,12 +37,14 @@ struct TileCorner {
     splash::Vec3 pos;
     splash::Vec2 uv;
     Vec3 col;
+    Vec3 n{0, 0, 0};  // in render space, on a shiny material
 };
 
 TileCorner lerpTileCorner(const TileCorner& a, const TileCorner& b, float t) {
     return {a.pos + (b.pos - a.pos) * t,
             {a.uv.x + (b.uv.x - a.uv.x) * t, a.uv.y + (b.uv.y - a.uv.y) * t},
-            {a.col.x + (b.col.x - a.col.x) * t, a.col.y + (b.col.y - a.col.y) * t, a.col.z + (b.col.z - a.col.z) * t}};
+            {a.col.x + (b.col.x - a.col.x) * t, a.col.y + (b.col.y - a.col.y) * t, a.col.z + (b.col.z - a.col.z) * t},
+            {a.n.x + (b.n.x - a.n.x) * t, a.n.y + (b.n.y - a.n.y) * t, a.n.z + (b.n.z - a.n.z) * t}};
 }
 
 }  // namespace
@@ -208,6 +210,23 @@ void Ps1View::rebuild() {
                 for (size_t j = 0; j < 3; ++j) m_pick.positions.push_back(wp[(size_t)tri[k + j]]);
             m_pick.ranges.push_back({(int)fi, firstTri, m_pick.positions.size() / 3 - firstTri});
             const size_t firstVertex = bucket.size();
+            // Shine: the same triangles again with their normals, cut where the
+            // mesh is, so that both snap to the same places and depths.
+            // A normal goes through the object's rotation and the inverse of
+            // its scale (localToWorld is R * S: R * S^-1 n = M * S^-2 n).
+            std::vector<ShineVert>* shine = nullptr;
+            const float grey = std::clamp(mat.shine.strength, 0.0f, 1.0f) * 0.5f;
+            if (!m_bakeCam && !mat.shine.texture.empty())
+                shine = &shineBuckets[{textureFor(mat.shine.texture), mat.shine.blend == splash::ShineBlend::Half}];
+            auto shineNormal = [&](size_t i) {
+                const splash::Vec3 n = mesh->normals[i], s = fo.lossyScale;
+                const splash::Vec3 q{s.x != 0 ? n.x / (s.x * s.x) : 0.f, s.y != 0 ? n.y / (s.y * s.y) : 0.f,
+                                     s.z != 0 ? n.z / (s.z * s.z) : 0.f};
+                const splash::Mat34& m = fo.localToWorld;
+                return normalize(Vec3{m.m[0][0] * q.x + m.m[0][1] * q.y + m.m[0][2] * q.z,
+                                      m.m[1][0] * q.x + m.m[1][1] * q.y + m.m[1][2] * q.z,
+                                      -(m.m[2][0] * q.x + m.m[2][1] * q.y + m.m[2][2] * q.z)});
+            };
             // The exporter's colour, so this view lights the scene the way the game does.
             auto corner = [&](int idx) {
                 const size_t i = (size_t)idx;
@@ -216,10 +235,14 @@ void Ps1View::rebuild() {
                 k.uv = haveUv ? mesh->uv[i] : splash::Vec2{};
                 k.col = i < colors.size() ? Vec3{colors[i].x, colors[i].y, colors[i].z} : Vec3{0.5f, 0.5f, 0.5f};
                 if (!textured) k.col = {k.col.x * mat.color[0], k.col.y * mat.color[1], k.col.z * mat.color[2]};
+                if (shine) k.n = shineNormal(i);
                 return k;
             };
             auto emit = [&](const TileCorner& k) {
                 bucket.push_back({k.pos.x, k.pos.y, -k.pos.z, k.uv.x + duv.x, k.uv.y + duv.y, k.col.x, k.col.y, k.col.z});
+                if (!shine) return;
+                const Vec3 n = normalize(k.n);
+                shine->push_back({k.pos.x, k.pos.y, -k.pos.z, n.x, n.y, n.z, grey});
             };
             // A texture repeating across a face is cut into the pieces the
             // exporter makes, each drawn affine on its own as the console
@@ -248,26 +271,6 @@ void Ps1View::rebuild() {
                     if (!textured) a.ar = mat.color[0], a.ag = mat.color[1], a.ab = mat.color[2];
                     a.lit = lit ? 1.f : 0.f;
                     ab.push_back(a);
-                }
-            }
-            // Shine: the same corners with their normals, in render space.
-            // A normal goes through the object's rotation and the inverse of
-            // its scale (localToWorld is R * S: R * S^-1 n = M * S^-2 n).
-            if (!m_bakeCam && !mat.shine.texture.empty()) {
-                std::vector<ShineVert>& sb =
-                    shineBuckets[{textureFor(mat.shine.texture), mat.shine.blend == splash::ShineBlend::Half}];
-                const splash::Vec3 s = fo.lossyScale;
-                const float grey = std::clamp(mat.shine.strength, 0.0f, 1.0f) * 0.5f;
-                for (int idx : tri) {
-                    const splash::Vec3 n = mesh->normals[(size_t)idx];
-                    const splash::Vec3 q{s.x != 0 ? n.x / (s.x * s.x) : 0.f, s.y != 0 ? n.y / (s.y * s.y) : 0.f,
-                                         s.z != 0 ? n.z / (s.z * s.z) : 0.f};
-                    const splash::Mat34& m = fo.localToWorld;
-                    Vec3 wn = normalize(Vec3{m.m[0][0] * q.x + m.m[0][1] * q.y + m.m[0][2] * q.z,
-                                             m.m[1][0] * q.x + m.m[1][1] * q.y + m.m[1][2] * q.z,
-                                             -(m.m[2][0] * q.x + m.m[2][1] * q.y + m.m[2][2] * q.z)});
-                    const splash::Vec3& p = wp[(size_t)idx];
-                    sb.push_back({p.x, p.y, -p.z, wn.x, wn.y, wn.z, grey});
                 }
             }
         }
