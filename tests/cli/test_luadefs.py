@@ -3,8 +3,8 @@ written by tools/gen_lua_api.py from the same rows, plus the hand-kept
 path_api.inc and strings_api.inc that it adds to the definitions only.
 
 Every psxsplash table is a ---@class with its global; every constant a
----@field of its table's class; every function a function stub with a
----@return; every callback a function stub. The Lua standard library rows
+---@field of its table's class; every function and callback a function stub
+with a type for each parameter, made of names the file declares. The Lua standard library rows
 are not re-declared (lua-language-server has its own), and nothing in the
 file is a function the table does not have. The file is ASCII.
 """
@@ -73,7 +73,7 @@ def test_luadefs(check):
                 missing.append('constant %s.%s' % (table, name))
         elif kind == 'Function':
             i = stubs.get(table + '.' + name)
-            if i is None or not lines[i - 1].startswith('---@return any'):
+            if i is None:
                 missing.append('function %s.%s' % (table, name))
         elif kind == 'Callback':
             if name not in stubs:
@@ -84,3 +84,35 @@ def test_luadefs(check):
     known = {(t + '.' + n if t else n) for t, n, k in psx if k in ('Function', 'Callback')}
     extra = sorted(set(stubs) - known)
     check('every function in psxsplash.d.lua is a row of lua_api.inc or a hand-kept table', not extra, extra[:10])
+
+    # Types: a ---@param for every parameter, and only names declared here or lua-ls's own.
+    untyped = []
+    for name, i in stubs.items():
+        params = [p.strip() for p in re.search(r'\((.*)\)', lines[i]).group(1).split(',') if p.strip()]
+        above, j = [], i - 1
+        while j >= 0 and lines[j].startswith('---'):
+            m = re.match(r'---@param (\w+|\.\.\.)\?? .', lines[j])
+            if m:
+                above.insert(0, m.group(1))
+            j -= 1
+        if above != params:
+            untyped.append((name, params, above))
+    check('every parameter has a type', not untyped, untyped[:5])
+    declared = set(re.findall(r'^---@(?:class|alias) (\w+)', text, re.M))
+    builtin = {'any', 'nil', 'boolean', 'string', 'number', 'integer', 'table', 'function', 'fun'}
+    used, vague = set(), []
+    for l in lines:
+        m = re.match(r'---@(?:param (?:\w+|\.\.\.)\??|return|field \S+|overload|alias \w+|operator \w+) ?(.*)', l)
+        if not m:
+            continue
+        spec = re.sub(r'"[^"]*"', '', m.group(1).split(' # ')[0])
+        if l.startswith('---@return'):
+            spec = re.sub(r'\s+(\w+|\.\.\.)$', '', spec)
+        spec = re.sub(r'\w+\??:', '', spec)  # parameter names in fun(...) and call forms
+        used |= set(re.findall(r'[A-Za-z_]\w*', spec))
+        if re.search(r'\bany\b', spec):
+            vague.append(l)
+    check('every type is declared in psxsplash.d.lua or built in', used <= declared | builtin, sorted(used - declared - builtin))
+    check('any only where anything goes', len(vague) <= 8, vague)
+    rooms = {'SetVisible', 'IsVisible', 'GetCurrent', 'Count'}
+    check('Room is there', rooms <= {s.split('.')[1] for s in stubs if s.startswith('Room.')}, sorted(stubs)[:3])
