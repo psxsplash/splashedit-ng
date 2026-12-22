@@ -360,7 +360,9 @@ static void testSilhouettes(const splash::Scene& base, const std::filesystem::pa
     const std::string b = fileBytes(dir / "silhouette.splashpack");
     CHECK(rd16(b, 2) == 28 && uint32_t(rd32(b, 156)) == table);
     CHECK(rd16(b, table) == 1 && int8_t(b[table + 2]) == 64 && int8_t(b[table + 3]) == 0);
-    CHECK(rd16(b, table + 4) == rd16(blob, table + 4) && uint8_t(b[table + 6]) == shadow::kModeSilhouette);
+    CHECK(rd16(b, table + 4) == rd16(blob, table + 4));
+    // The Crate is closed; without one of its triangles it is not.
+    CHECK(uint8_t(b[table + 6]) == shadow::kModeSilhouetteClosed);
     CHECK(uint8_t(b[table + 7]) == 153);
     // Half the footprint of the Crate, a 1 m box turned about Y.
     const splash::Quat q = findNamed(sc, "Crate")->transform.rotation;
@@ -370,6 +372,18 @@ static void testSilhouettes(const splash::Scene& base, const std::filesystem::pa
     const size_t tris = rd16(b, at + 52);
     CHECK(tris >= 12);
     CHECK(uint32_t(rd32(b, 152)) == uint32_t(rd32(blob, 152)) - shadow::kBumpBytes + shadow::silhouetteBumpBytes(tris));
+
+    {
+        std::filesystem::create_directories(dir / "open");
+        splash::Mesh open = splash::loadMesh(project / findNamed(sc, "Crate")->mesh->mesh);
+        CHECK(!open.submeshes.empty() && open.submeshes[0].size() > 3);
+        open.submeshes[0].resize(open.submeshes[0].size() - 3);
+        std::filesystem::copy(project, dir / "open", std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing);
+        splash::saveMesh(open, dir / "open" / findNamed(sc, "Crate")->mesh->mesh);
+        const splash::ExportResult ro = splash::exportSplashpack(sc, dir / "open", dir / "open.splashpack");
+        const std::string bo = fileBytes(dir / "open.splashpack");
+        CHECK(ro.ok() && uint8_t(bo[uint32_t(rd32(bo, 156)) + 6]) == shadow::kModeSilhouette);
+    }
 
     // The words: straight down without a sun, clamped at the ends.
     CHECK(shadow::sunWord({}) == 0 && shadow::sunWord({0.5f, -2.f}) == uint16_t(32 | (uint8_t(-127) << 8)));

@@ -42,7 +42,9 @@ constexpr float kFadeHeight = 2.5f;  // metres above the floor at which a blob i
 constexpr float kMinSize = 0.05f, kMaxSize = 10.f;  // metres
 constexpr int kRimVerts = 8;
 constexpr int kMaxSceneShadows = 32;  // psxsplash MAX_SCENE_SHADOWS; the rest are dropped
-constexpr uint8_t kModeBlob = 1, kModeSilhouette = 2;  // the splashpack record's mode
+// The splashpack record's mode. A closed mesh's silhouette leaves out the
+// triangles facing away from the light.
+constexpr uint8_t kModeBlob = 1, kModeSilhouette = 2, kModeSilhouetteClosed = 3;
 constexpr size_t kRecordBytes = 8;
 // Render buffer bytes per blob: two TPage fragments and eight Gouraud triangles.
 constexpr uint32_t kBumpBytes = 2 * 8 + kRimVerts * 28;

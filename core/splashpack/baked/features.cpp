@@ -131,6 +131,28 @@ std::optional<ExportResult> buildNavigation(BakedExport& bk) {
 }
 
 static_assert(shadow::kMaxLamps == kMaxSceneLights);
+// Whether every edge is run along both ways equally often, so that a ray
+// leaves the mesh as often as it enters it. On the console's corners, and per
+// bone: a joint that opens as the character moves is not closed.
+static bool closedMesh(const ExpObject& e) {
+    using Corner = std::array<int, 4>;
+    std::map<std::pair<Corner, Corner>, int> edges;
+    for (size_t t = 0; t < e.tris.size(); t++) {
+        if (e.tris[t].decal) continue;  // lies on the surface
+        Corner c[3];
+        for (size_t k = 0; k < 3; k++) {
+            const PsxVert& v = e.tris[t].v[k];
+            c[k] = {v.vx, v.vy, v.vz, 3 * t + k < e.triBones.size() ? e.triBones[3 * t + k] : 0};
+        }
+        for (int k = 0; k < 3; k++) {
+            const Corner &a = c[k], &b = c[(k + 1) % 3];
+            if (a < b) edges[{a, b}]++;
+            else if (b < a) edges[{b, a}]--;
+        }
+    }
+    return std::all_of(edges.begin(), edges.end(), [](const auto& edge) { return edge.second == 0; });
+}
+
 void collectShadows(BakedExport& bk) {
     auto& res = bk.res;
     const auto& gte = bk.gte;
@@ -171,7 +193,8 @@ void collectShadows(BakedExport& bk) {
             const float bottom = lo.y, top = hi.y;
             const float size = silhouette ? shadow::silhouetteEdgeFade(hi.x - lo.x, hi.z - lo.z)
                                           : std::clamp(e.mc->shadowSize, shadow::kMinSize, shadow::kMaxSize);
-            shadows.push_back({uint16_t(oi), silhouette ? shadow::kModeSilhouette : shadow::kModeBlob,
+            const uint8_t mode = !silhouette ? shadow::kModeBlob : closedMesh(e) ? shadow::kModeSilhouetteClosed : shadow::kModeSilhouette;
+            shadows.push_back({uint16_t(oi), mode,
                                shadow::darknessByte(e.mc->shadowDarkness),
                                uint16_t(clampv(roundToInt(size / gte * 4096.f), 1, 65535)),
                                silhouette ? shadow::silhouetteBumpBytes(e.tris.size()) : shadow::kBumpBytes});
