@@ -226,6 +226,33 @@ void testFacingExport() {
     fs::remove_all(dir);
 }
 
+// Rooms: the sign is in the room it stands in, though the box it turns in
+// reaches past both ends of a narrow neighbour's nearer centre.
+void testFacingRooms() {
+    using namespace facingtest;
+    const fs::path dir = fs::temp_directory_path() / "splashedit_facing_rooms";
+    fs::remove_all(dir);
+    writeSign(dir);
+    splash::Scene s;
+    s.objects = {sign("Full", splash::Facing::Full, {-1, 0, 0}, turn(0))};
+    const auto room = [&](const char* name, Vec3 at, Vec3 size) {
+        splash::Object o;
+        o.name = name;
+        o.transform.position = at;
+        o.room.emplace();
+        o.room->size = size;
+        o.room->offset = {};
+        s.objects.push_back(o);
+    };
+    room("Long", {-10, 2, 0}, {20, 4, 20});
+    room("Narrow", {2, 2, 0}, {4, 4, 20});
+    const splash::ExportResult r = splash::exportSplashpack(s, dir, dir / "out.splashpack");
+    CHECK(r.ok() && r.stats.rooms.size() == 2);
+    if (r.stats.rooms.size() == 2) CHECK(r.stats.rooms[0].triRefs == 2 && r.stats.rooms[1].triRefs == 0);
+    fs::remove_all(dir);
+}
+
+TEST(Facing, testFacingRooms) { testFacingRooms(); }
 TEST(Facing, testFacingTurn) { testFacingTurn(); }
 TEST(Facing, testFacingBounds) { testFacingBounds(); }
 TEST(Facing, testFacingFile) { testFacingFile(); }

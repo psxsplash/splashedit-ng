@@ -30,6 +30,7 @@ std::vector<AoTriangle> occluderTriangles(const Document& doc, const std::vector
     std::vector<AoTriangle> out;
     for (const splash::FlatObject& fo : flats) {
         if (!fo.activeInHierarchy || !fo.object->mesh || fo.object->skin) continue;
+        if (splash::facingOf(*fo.object) != splash::Facing::None) continue;  // nowhere in particular
         std::optional<splash::Mesh> built;
         const splash::Mesh* m = nullptr;
         if (fo.object->terrain) {
@@ -272,6 +273,7 @@ int bakeOcclusion(Document& doc, const std::vector<ObjectPath>& paths, const Occ
     std::vector<ObjectPath> targets;
     std::vector<std::vector<Rgb>> base;
     std::vector<splash::Vec3> positions, normals;
+    std::vector<size_t> poses;  // per target: one, or each heading of a mesh that faces the camera
     for (const ObjectPath& p : paths) {
         if (!paintRefusal(doc, p).empty()) continue;
         const splash::Object* ob = doc.object(p);
@@ -280,10 +282,14 @@ int bakeOcclusion(Document& doc, const std::vector<ObjectPath>& paths, const Occ
         std::vector<Rgb> c = currentPaint(doc, p);
         if (!fo || !m || c.size() != m->positions.size()) continue;
         const std::vector<splash::Vec3> ln = ob->mesh->smoothNormals ? splash::smoothNormals(*m) : m->normals;
-        for (size_t i = 0; i < m->positions.size(); i++) {
-            positions.push_back(fo->localToWorld.point(m->positions[i]));
-            normals.push_back(splash::normalized(splash::rotate(fo->worldRotation, ln[i])));
-        }
+        std::vector<splash::FlatObject> turns = splash::facingTurns(*fo);
+        if (turns.empty()) turns.push_back(*fo);
+        poses.push_back(turns.size());
+        for (const splash::FlatObject& pose : turns)
+            for (size_t i = 0; i < m->positions.size(); i++) {
+                positions.push_back(pose.localToWorld.point(m->positions[i]));
+                normals.push_back(splash::normalized(splash::rotate(pose.worldRotation, ln[i])));
+            }
         targets.push_back(p);
         base.push_back(std::move(c));
     }
@@ -295,11 +301,14 @@ int bakeOcclusion(Document& doc, const std::vector<ObjectPath>& paths, const Occ
     size_t at = 0;
     for (size_t t = 0; t < targets.size(); t++) {
         std::vector<Rgb> layer(base[t].size());
-        for (size_t v = 0; v < layer.size(); v++, at++) {
-            const float f = 1 - strength * (1 - std::clamp(ao[at], 0.f, 1.f));
+        for (size_t v = 0; v < layer.size(); v++) {
+            float open = 0;
+            for (size_t k = 0; k < poses[t]; k++) open += std::clamp(ao[at + k * layer.size() + v], 0.f, 1.f);
+            const float f = 1 - strength * (1 - open / float(poses[t]));
             for (size_t ch = 0; ch < 3; ch++)
                 layer[v][ch] = uint8_t(std::clamp(std::lround(float(base[t][v][ch]) * f), 0l, 255l));
         }
+        at += poses[t] * layer.size();
         const splash::MeshComponent& mc = *doc.object(targets[t])->mesh;
         if (mc.vertexColors == splash::VertexColorMode::Painted && mc.paint == layer) continue;
         go.push_back(targets[t]);

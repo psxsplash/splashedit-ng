@@ -155,6 +155,10 @@ void collectShadows(BakedExport& bk) {
             // On a scene with nav, a blob off it lies flat under the object.
             // A static collider stands in a hole of the nav it cuts, on the
             // ground, where that is right.
+            // Without nav it lies at the bottom of the bounds, which for a Full mesh is a ball's.
+            if (st.navOutlines.empty() && facingOf(*e.obj) == Facing::Full)
+                res.warnings.push_back(e.obj->name + ": it faces the camera (Full) and the scene has no navigation floor, so its Blob "
+                                                     "shadow lies under the ball it turns in, which can be below the ground");
             const bool staticProp = e.obj->collider && e.obj->collider->kind == ColliderKind::Static;
             if (!st.navOutlines.empty() && !staticProp) {
                 const auto [toWorld, lb] = drawnBounds(e);

@@ -58,6 +58,13 @@ FlatObject facedObject(const FlatObject& fo, Quat camera) {
     return out;
 }
 
+std::vector<FlatObject> facingTurns(const FlatObject& fo) {
+    std::vector<FlatObject> out;
+    if (facingOf(*fo.object) == Facing::None) return out;
+    for (int k = 0; k < 8; k++) out.push_back(facedObject(fo, turnY(float(k) * (3.14159265f / 4.f))));
+    return out;
+}
+
 Bounds facingBounds(Facing facing, const Mat34& m, const Vec3* points, size_t count) {
     const Vec3 at = m.position();
     float r2 = 0, lo = 0, hi = 0;

@@ -293,6 +293,7 @@ std::optional<ExportResult> buildRoomsAndReverb(BakedExport& bk) {
     for (ExpObject& e : exporters) {
         const CullPoints cp = cullPoints(e, store);
         roomIn.push_back({e.obj->active, cp.toWorld, cp.points});
+        if (facingOf(*e.obj) != Facing::None) roomIn.back().stands = e.flat->worldPosition;
     }
     rooms = buildRooms(roomObjs, roomIn, res.errors);
     if (!res.ok()) return res;

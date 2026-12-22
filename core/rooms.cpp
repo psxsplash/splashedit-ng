@@ -12,6 +12,11 @@ bool contains(const Bounds& b, Vec3 p) {
     return p.x >= mn.x && p.x <= mx.x && p.y >= mn.y && p.y <= mx.y && p.z >= mn.z && p.z <= mx.z;
 }
 
+bool overlaps(const Bounds& b, Vec3 lo, Vec3 hi) {
+    const Vec3 mn = b.min(), mx = b.max();
+    return lo.x <= mx.x && hi.x >= mn.x && lo.y <= mx.y && hi.y >= mn.y && lo.z <= mx.z && hi.z >= mn.z;
+}
+
 struct TriWorld {
     Vec3 v[3];
 };
@@ -134,8 +139,9 @@ RoomSet buildRooms(const RoomObjects& ro, const std::vector<RoomInputObject>& ob
             for (size_t r = 0; r < n; r++) {
                 int hits = 0;
                 for (const Vec3& v : tw.v) hits += contains(expanded[r], v) ? 1 : 0;
+                if (o.stands && contains(expanded[r], *o.stands)) hits = 4;
                 if (hits == 0) continue;
-                const float d = sqrMagnitude(expanded[r].center - c);
+                const float d = sqrMagnitude(expanded[r].center - (o.stands ? *o.stands : c));
                 if (hits > bestHits || (hits == bestHits && d < bestDist)) {
                     best = int(r);
                     bestHits = hits;
@@ -168,7 +174,8 @@ RoomSet buildRooms(const RoomObjects& ro, const std::vector<RoomInputObject>& ob
         for (TriangleRef t : srcList) {
             if (inRoom[dst].count(key(t))) continue;
             const TriWorld tw = triWorld(objects, t);
-            if (contains(expanded[dst], tw.v[0]) || contains(expanded[dst], tw.v[1]) ||
+            const bool boxed = objects[t.objectIndex].stands && overlaps(expanded[dst], tw.v[0], tw.v[2]);
+            if (boxed || contains(expanded[dst], tw.v[0]) || contains(expanded[dst], tw.v[1]) ||
                 contains(expanded[dst], tw.v[2])) {
                 lists[dst].push_back(t);
                 inRoom[dst].insert(key(t));

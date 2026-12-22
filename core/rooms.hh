@@ -7,6 +7,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -27,6 +28,9 @@ struct RoomInputObject {
     bool include;
     Mat34 localToWorld;
     const std::vector<Vec3>* triPositions;
+    // Set on one that turns with the camera: where it stands, which picks its
+    // room. Its three points per Tri then span the box the Tri turns in.
+    std::optional<Vec3> stands{};
 };
 
 struct RoomCellOut {

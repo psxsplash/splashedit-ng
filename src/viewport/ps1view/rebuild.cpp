@@ -188,7 +188,7 @@ void Ps1View::rebuild() {
         if (auto pit = m_preview.objects.find(fo.object->name); pit != m_preview.objects.end() && pit->second.uvOffset &&
                                                               uvPosed.insert(fo.object->name).second)
             uvOff = pit->second.uvOffset;
-        std::vector<splash::Vec3> colors = splash::exportVertexColors(flats, fo, *mesh, scene.settings.ambient);
+        std::vector<splash::Vec3> colors = splash::exportVertexColors(flats, flats[fi], *mesh, scene.settings.ambient);
         // A prefab edited on its own seldom carries a light, and baked
         // lighting without one is black: drawn at the neutral colour instead.
         if (prefabUnlit) colors.clear();
@@ -203,7 +203,8 @@ void Ps1View::rebuild() {
         std::vector<splash::Vec3> lightNormals;
         bool lit = false;
         if (m_bakeWantAttrs) {
-            lit = !colors.empty() && (mc.vertexColors == splash::VertexColorMode::Baked ||
+            // One that faces the camera keeps its vertex colours, an average over its headings.
+            lit = !colors.empty() && splash::facingOf(*fo.object) == splash::Facing::None && (mc.vertexColors == splash::VertexColorMode::Baked ||
                                       (mc.vertexColors == splash::VertexColorMode::Painted && mc.paint.size() != mesh->positions.size()));
             lightNormals = mc.smoothNormals ? splash::smoothNormals(*mesh) : mesh->normals;
             for (splash::Vec3& n : lightNormals) n = splash::normalized(splash::rotate(fo.worldRotation, n));

@@ -59,8 +59,10 @@ float blobShadowSize(const editor::Document& doc, const splash::Object& o) {
     float size = m.shadowSize;
     if (size == splash::MeshComponent{}.shadowSize && !m.mesh.empty())
         if (const std::optional<splash::Bounds>& lb = localBounds(doc, m.mesh))
-            for (const splash::FlatObject& fo : splash::flatten(doc.scene())) {
-                if (fo.object != &o) continue;
+            for (const splash::FlatObject& placed : splash::flatten(doc.scene())) {
+                if (placed.object != &o) continue;
+                // Square on for a mesh that faces the camera, whichever way it was placed.
+                const splash::FlatObject fo = splash::facedObject(placed, {});
                 const splash::Vec3 lo = lb->min(), hi = lb->max();
                 splash::Vec3 wmin, wmax;
                 for (int c = 0; c < 8; ++c) {

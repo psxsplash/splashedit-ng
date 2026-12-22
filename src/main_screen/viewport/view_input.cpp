@@ -39,7 +39,7 @@ static bool frameBounds(const editor::Document& doc, const viewport::Ps1View& vi
             for (const splash::FlatObject& fo : flats)
                 if (ob && fo.object == ob) {
                     viewport::Vec3 a, b;
-                    selectedBoxGl(doc, fo, &a, &b);
+                    selectedBoxGl(doc, splash::facedObject(fo, view.cameraRotation()), &a, &b);
                     if (!any) *lo = a, *hi = b;
                     *lo = {std::min(lo->x, a.x), std::min(lo->y, a.y), std::min(lo->z, a.z)};
                     *hi = {std::max(hi->x, b.x), std::max(hi->y, b.y), std::max(hi->z, b.z)};
@@ -52,7 +52,7 @@ static bool frameBounds(const editor::Document& doc, const viewport::Ps1View& vi
     if (const splash::Object* sel = doc.selected())
         for (const splash::FlatObject& fo : flats)
             if (fo.object == sel) {
-                selectedBoxGl(doc, fo, lo, hi);
+                selectedBoxGl(doc, splash::facedObject(fo, view.cameraRotation()), lo, hi);
                 return true;
             }
     return view.sceneBounds(lo, hi);

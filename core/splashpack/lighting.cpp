@@ -96,8 +96,6 @@ SceneLight sceneLight(const FlatObject& fo) {
             l.intensity, l.spotAngle,      l.innerSpotAngle};
 }
 
-static constexpr int kFacingBakes = 8;
-
 // World-space positions and lighting normals, then one colour per vertex as
 // the mesh component's colour mode picks it.
 std::vector<Color> meshColors(const FlatObject& fo, const MeshComponent& mc, const Mesh& m,
@@ -119,11 +117,7 @@ std::vector<Color> meshColors(const FlatObject& fo, const MeshComponent& mc, con
     // average of eight round the circle, so its light does not depend on where
     // it was placed pointing.
     std::vector<FlatObject> turns;
-    if (mode == VertexColorMode::Baked && facingOf(*fo.object) != Facing::None)
-        for (int k = 0; k < kFacingBakes; k++) {
-            const float a = float(k) * (3.14159265f / float(kFacingBakes));  // half the angle
-            turns.push_back(facedObject(fo, {0, std::sin(a), 0, std::cos(a)}));
-        }
+    if (mode == VertexColorMode::Baked) turns = facingTurns(fo);
     for (size_t i = 0; i < m.positions.size(); i++) {
         switch (mode) {
             case VertexColorMode::Painted:
@@ -143,7 +137,8 @@ std::vector<Color> meshColors(const FlatObject& fo, const MeshComponent& mc, con
                                              lights, ambient);
                         sum = {sum.r + c.r, sum.g + c.g, sum.b + c.b};
                     }
-                    out[i] = {sum.r / kFacingBakes, sum.g / kFacingBakes, sum.b / kFacingBakes};
+                    const float n = float(turns.size());
+                    out[i] = {sum.r / n, sum.g / n, sum.b / n};
                     break;
                 }
                 out[i] = bake(fo.localToWorld.point(m.positions[i]),
