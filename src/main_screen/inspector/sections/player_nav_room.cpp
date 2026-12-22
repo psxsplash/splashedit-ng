@@ -227,7 +227,8 @@ void roomSection(ObjectInspector& cx) {
         report("roomreverb", "reverb: room " + o->name + " " + reverbKey(rm.reverb));
         {
             const ImRect sr = row("lrstart", "At start", "What the game draws of this room when the scene loads. Through portals: when the camera is in it "
-                                                         "or sees it through a portal. Hidden: never. Always: every frame, for rooms without portals. "
+                                                         "or sees it through a portal. Hidden: never. Always: every frame, for rooms without portals; what is seen "
+                                                         "through its own portals is not. "
                                                          "Scripts (Room.SetVisible) and room tracks change it.");
             nameRect("obj.rstart", sr);
             static const char* const starts[3] = {"Through portals", "Hidden", "Always"};

@@ -96,7 +96,7 @@ the player's.
 
 A `room` component's `start` is what the game draws of the room when the scene loads: `portals`
 (the default, not written: when the camera is in it or a portal leads there), `hidden` or `always`
-(every frame, portals or not). `Room.SetVisible` and `roomVisible` tracks change it.
+(every frame, portals or not; it does not open the view into the rooms behind its own portals). `Room.SetVisible` and `roomVisible` tracks change it.
 
 ### Reverb
 
