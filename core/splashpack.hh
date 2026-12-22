@@ -207,6 +207,7 @@ struct ExportStats {
         int room = -1;
         int surface = 0;  // 0 flat, 1 ramp, 2 stairs
         bool platform = false;
+        bool terrain = false;  // the engine reads the floor from the heightmap terrain, not the plane
         // Bit j: the edge from outline vertex j to j+1 lets the player walk
         // off (a platform's boundary, or inside a walk-off zone).
         uint8_t walkoffEdges = 0;
