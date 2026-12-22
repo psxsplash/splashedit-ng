@@ -247,9 +247,11 @@ void buildSceneBvh(BakedExport& bk) {
     ExportStats& st = res.stats;
     // BVH over active objects' exported triangles.
     std::vector<BvhInputObject> bvhIn;
+    std::deque<std::vector<Vec3>> store;
     for (ExpObject& e : exporters) {
         // Over the exported Tris, which the engine's TriangleRef indexes into.
-        BvhInputObject b{e.obj->active, e.flat->localToWorld, &e.triPositions, {}};
+        const CullPoints cp = cullPoints(e, store);
+        BvhInputObject b{e.obj->active, cp.toWorld, cp.points, {}};
         for (size_t i = 0; i < e.triPositions.size(); i++) b.triangles.push_back(int(i));
         bvhIn.push_back(std::move(b));
     }
@@ -287,7 +289,11 @@ std::optional<ExportResult> buildRoomsAndReverb(BakedExport& bk) {
                              "streaming off");
     if (!res.ok()) return res;
     std::vector<RoomInputObject> roomIn;
-    for (ExpObject& e : exporters) roomIn.push_back({e.obj->active, e.flat->localToWorld, &e.triPositions});
+    std::deque<std::vector<Vec3>> store;
+    for (ExpObject& e : exporters) {
+        const CullPoints cp = cullPoints(e, store);
+        roomIn.push_back({e.obj->active, cp.toWorld, cp.points});
+    }
     rooms = buildRooms(roomObjs, roomIn, res.errors);
     if (!res.ok()) return res;
     // Reverb: the preset with the largest work area anything in the scene

@@ -96,6 +96,8 @@ SceneLight sceneLight(const FlatObject& fo) {
             l.intensity, l.spotAngle,      l.innerSpotAngle};
 }
 
+static constexpr int kFacingBakes = 8;
+
 // World-space positions and lighting normals, then one colour per vertex as
 // the mesh component's colour mode picks it.
 std::vector<Color> meshColors(const FlatObject& fo, const MeshComponent& mc, const Mesh& m,
@@ -113,6 +115,15 @@ std::vector<Color> meshColors(const FlatObject& fo, const MeshComponent& mc, con
     if (mode == VertexColorMode::Painted && mc.paint.size() != m.positions.size()) mode = VertexColorMode::Baked;
     std::vector<Vec3> lightNormals;
     if (mode == VertexColorMode::Baked) lightNormals = mc.smoothNormals ? smoothNormals(m) : m.normals;
+    // A mesh that faces the camera has no heading of its own: baked as the
+    // average of eight round the circle, so its light does not depend on where
+    // it was placed pointing.
+    std::vector<FlatObject> turns;
+    if (mode == VertexColorMode::Baked && facingOf(*fo.object) != Facing::None)
+        for (int k = 0; k < kFacingBakes; k++) {
+            const float a = float(k) * (3.14159265f / float(kFacingBakes));  // half the angle
+            turns.push_back(facedObject(fo, {0, std::sin(a), 0, std::cos(a)}));
+        }
     for (size_t i = 0; i < m.positions.size(); i++) {
         switch (mode) {
             case VertexColorMode::Painted:
@@ -125,6 +136,16 @@ std::vector<Color> meshColors(const FlatObject& fo, const MeshComponent& mc, con
                 out[i] = hasColors ? Color{m.colors[i][0], m.colors[i][1], m.colors[i][2]} : Color{0.5f, 0.5f, 0.5f};
                 break;
             default:
+                if (!turns.empty()) {
+                    Color sum;
+                    for (const FlatObject& t : turns) {
+                        const Color c = bake(t.localToWorld.point(m.positions[i]), normalized(rotate(t.worldRotation, lightNormals[i])),
+                                             lights, ambient);
+                        sum = {sum.r + c.r, sum.g + c.g, sum.b + c.b};
+                    }
+                    out[i] = {sum.r / kFacingBakes, sum.g / kFacingBakes, sum.b / kFacingBakes};
+                    break;
+                }
                 out[i] = bake(fo.localToWorld.point(m.positions[i]),
                               normalized(rotate(fo.worldRotation, lightNormals[i])), lights, ambient);
                 break;

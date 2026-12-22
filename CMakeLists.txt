@@ -262,6 +262,7 @@ add_executable(editor_tests
     src/editor/tests/document_tests.cpp
     src/editor/tests/export_2_tests.cpp
     src/editor/tests/export_tests.cpp
+    src/editor/tests/facing_tests.cpp
     src/editor/tests/fixed_camera_tests.cpp
     src/editor/tests/font_tests.cpp
     src/editor/tests/game_view_tests.cpp

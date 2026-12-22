@@ -457,6 +457,23 @@ void meshSection(ObjectInspector& cx) {
                         : "Not used: only Baked vertex lighting uses it. Bakes the lighting as if the surface were smoothly curved.",
                   m.smoothNormals, [](splash::Object& ob) { ob.mesh->smoothNormals = !ob.mesh->smoothNormals; });
         if (!baked) dimFrom(smoothTop);
+        // Drawn turned to the camera (core/facing.hh); the scene view turns it too.
+        {
+            const std::string why = splash::facingProblem(*o);
+            const std::string tip =
+                why.empty() ? "Draws the mesh turned to the camera, so a flat picture of a tree or a coin does for a round one. Upright "
+                              "turns it left and right only, for things that stand. Full also follows the camera's tilt. The mesh's "
+                              "front is its +Z side. Its tilt and roll stay; its Y rotation does not show, but scripts still see it."
+                            : "Not used: " + why + " does not turn to the camera on the console.";
+            const char* const names[3] = {"Off", "Upright", "Full"};
+            const float faceTop = y;
+            const ImRect faceRow = row("lfacing", "Face camera", tip.c_str());
+            nameRect("obj.facing", faceRow);
+            const int pick = dropdownMenu("obj.facing", faceRow, nullptr, names[int(m.facing)], {"Off", "Upright", "Full"}, int(m.facing));
+            if (pick >= 0 && pick != int(m.facing))
+                doc.edit(path, [pick](splash::Object& ob) { ob.mesh->facing = splash::Facing(pick); });
+            if (!why.empty()) dimFrom(faceTop);
+        }
         // A blob shadow on the floor under the object (core/shadow.hh), drawn
         // by the console and previewed in the scene view.
         {

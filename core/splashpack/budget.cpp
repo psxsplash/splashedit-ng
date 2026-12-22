@@ -22,8 +22,13 @@ uint32_t orderingTableNeed(const Scene& scene, const std::vector<ExpObject>& obj
         mx = any ? vmax(mx, p) : p;
         any = true;
     };
-    for (const ExpObject& e : objs)
+    for (const ExpObject& e : objs) {
         for (const Vec3& v : e.mesh->positions) add(e.flat->localToWorld.point(v));
+        if (facingOf(*e.obj) == Facing::None) continue;
+        const Bounds b = drawnBounds(e).second;
+        add(b.min());
+        add(b.max());
+    }
     if (any && eyeAbove > 0) add(Vec3{mx.x, mx.y + eyeAbove, mx.z});
     for (const Vec3& p : eyes) add(p);
     for (const Cutscene& c : scene.cutscenes)

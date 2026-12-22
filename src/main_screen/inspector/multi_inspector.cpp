@@ -471,6 +471,15 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
             if (pick >= 0) editAll([&](splash::Object& ob) { ob.mesh->dynamicLighting = lights[pick]; });
         }
         {
+            const bool mixed = !all([&](const splash::Object& o) { return o.mesh->facing == m.facing; });
+            const char* const names[3] = {"Off", "Upright", "Full"};
+            const int pick = pickRow("facing", "lfacing", "Face camera",
+                                     "Draws each mesh turned to the camera. Upright turns it left and right only. Full also follows the "
+                                     "camera's tilt. A mesh's front is its +Z side.",
+                                     int(m.facing), mixed, names[int(m.facing)], {"Off", "Upright", "Full"});
+            if (pick >= 0) editAll([&](splash::Object& ob) { ob.mesh->facing = splash::Facing(pick); });
+        }
+        {
             const bool blob = m.shadow == splash::ShadowMode::Blob;
             const bool mixed = !all([&](const splash::Object& o) { return o.mesh->shadow == m.shadow; });
             const int pick = pickRow("shadow", "lshadow", "Shadow",

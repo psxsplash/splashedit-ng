@@ -157,12 +157,11 @@ void collectShadows(BakedExport& bk) {
             // ground, where that is right.
             const bool staticProp = e.obj->collider && e.obj->collider->kind == ColliderKind::Static;
             if (!st.navOutlines.empty() && !staticProp) {
-                const Bounds lb = e.pieceBounds ? *e.pieceBounds : e.mesh->bounds();
+                const auto [toWorld, lb] = drawnBounds(e);
                 float bottom = 0, top = 0;
                 for (int c = 0; c < 8; c++) {
-                    const float y = e.flat->localToWorld.point(lb.center + Vec3{c & 1 ? lb.extents.x : -lb.extents.x,
-                                                                                c & 2 ? lb.extents.y : -lb.extents.y,
-                                                                                c & 4 ? lb.extents.z : -lb.extents.z}).y;
+                    const float y = toWorld.point(lb.center + Vec3{c & 1 ? lb.extents.x : -lb.extents.x, c & 2 ? lb.extents.y : -lb.extents.y,
+                                                                   c & 4 ? lb.extents.z : -lb.extents.z}).y;
                     bottom = c == 0 ? y : std::min(bottom, y);
                     top = c == 0 ? y : std::max(top, y);
                 }

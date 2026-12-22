@@ -124,6 +124,7 @@ void Ps1View::sync() {
 
 unsigned Ps1View::render(int panelW, int panelH, int lines) {
     sync();
+    turnFacing();
     tickCycles();
 
     int h = clean ? panelH : lines;

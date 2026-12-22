@@ -330,7 +330,7 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
             for (size_t si = 0; ob && si < flats.size(); ++si)
                 if (flats[si].object == ob) {
                     viewport::Vec3 lo, hi;
-                    selectedBoxGl(doc, si < shown.size() ? shown[si] : flats[si], &lo, &hi);
+                    selectedBoxGl(doc, splash::facedObject(si < shown.size() ? shown[si] : flats[si], view.cameraRotation()), &lo, &hi);
                     selectionOutline(dl, view, mn, sz, lo, hi, rgb(0xb3a8ff, 170), 1.2f);
                     break;
                 }
@@ -342,7 +342,7 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
                 const splash::FlatObject& drawnFo = si < shown.size() ? shown[si] : fo;
                 dl->ChannelsSetCurrent(kScene);
                 viewport::Vec3 lo, hi;
-                selectedBoxGl(doc, drawnFo, &lo, &hi);
+                selectedBoxGl(doc, splash::facedObject(drawnFo, view.cameraRotation()), &lo, &hi);
                 selectionOutline(dl, view, mn, sz, lo, hi);
                 dl->ChannelsSetCurrent(kGizmo);
                 // An object the preview moves (itself or through a parent)

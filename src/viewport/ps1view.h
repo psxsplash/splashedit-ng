@@ -135,6 +135,9 @@ class Ps1View {
     bool sceneBounds(Vec3* lo, Vec3* hi) const;
     // Unit right, up and forward vectors of the camera.
     void basis(Vec3* right, Vec3* up, Vec3* forward) const;
+    // The camera's rotation in Unity space, what splash::facedObject turns
+    // meshes that face the camera by.
+    splash::Quat cameraRotation() const;
     float distance() const;
     // 1 up to a 50-unit orbit, then the orbit distance over 50: scales the far
     // plane and the preview fog so a large world (a streamed one) stays visible.
@@ -251,6 +254,17 @@ class Ps1View {
 
     std::vector<Vertex> m_verts;
     std::vector<Batch> m_batches;
+    // The meshes that face the camera (splash::facingOf): rebuild() puts them
+    // in the buffers as they were placed and turnFacing() turns them there, and
+    // in the picking mesh, whenever the camera's rotation is another.
+    struct FacingRun {
+        splash::FlatObject placed;  // its object is only used within turnFacing, on the same scene
+        size_t vert, shine, pick;   // the first of each
+        std::vector<splash::Vec3> verts, shineVerts, shineNormals, picks;  // as placed, Unity space
+    };
+    std::vector<FacingRun> m_facing;
+    std::optional<splash::Quat> m_facingFor;  // the camera rotation the buffers show
+    void turnFacing();
     std::map<std::string, unsigned> m_texCache;
     std::map<unsigned, std::pair<int, int>> m_texSize;  // by GL id, for the preview's UV offsets (texels)
     editor::PickMesh m_pick;  // drawn triangles in Unity world space, by object

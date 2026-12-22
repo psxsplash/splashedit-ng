@@ -46,6 +46,9 @@ const std::initializer_list<std::pair<const char*, DynamicLighting>> kDynamicLig
 const std::initializer_list<std::pair<const char*, ShadowMode>> kShadowModes = {{"off", ShadowMode::Off},
                                                                                   {"blob", ShadowMode::Blob}};
 
+const std::initializer_list<std::pair<const char*, Facing>> kFacings = {
+    {"none", Facing::None}, {"upright", Facing::Upright}, {"full", Facing::Full}};
+
 const std::initializer_list<std::pair<const char*, VideoMode>> kVideoModes = {
     {"320x240", VideoMode::W320x240}, {"640x480i", VideoMode::W640x480i}};
 

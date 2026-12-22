@@ -24,6 +24,9 @@ enum class DynamicLighting : uint8_t { Auto, On, Off, Smooth };
 // A shadow under the object on the console (core/shadow.hh). Silhouette is
 // reserved in the splashpack (mode 2).
 enum class ShadowMode : uint8_t { Off, Blob };
+// A mesh drawn turned to the camera on the console (core/facing.hh): about
+// world Y only, or on every axis.
+enum class Facing : uint8_t { None, Upright, Full };
 enum class SceneType : uint8_t { Exterior = 0, Interior = 1 };
 enum class NavPartition : uint8_t { Watershed = 0, Monotone = 1, Layer = 2 };
 
@@ -120,6 +123,7 @@ struct MeshComponent {
     // drawn while one shows; on, it stays 3D (it moves, or must sort with
     // the characters).
     bool keep3dInFixedCameras = false;
+    Facing facing = Facing::None;
     ExtraKeys extra;
 };
 

@@ -67,6 +67,7 @@
 #include "ui/texture_image.h"
 #include "ui/widgets.h"
 #include "viewport/ps1view.h"
+#include "facing.hh"
 // The implementation comes from splashcore (core/stb_impl.cpp).
 #include <stb_image_write.h>
 #include "decal.hh"

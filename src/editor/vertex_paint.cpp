@@ -1,5 +1,7 @@
 #include "editor/vertex_paint.hh"
 
+#include "facing.hh"
+
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -127,7 +129,7 @@ std::vector<Rgb> currentPaint(const Document& doc, const ObjectPath& path) {
 }
 
 std::optional<PaintHit> paintHit(const Document& doc, const std::vector<ObjectPath>& paths, splash::Vec3 origin, splash::Vec3 dir,
-                                 bool cullBack) {
+                                 bool cullBack, splash::Quat camera) {
     const std::vector<splash::FlatObject> flats = splash::flatten(doc.scene());
     const Ray ray{origin, dir};
     std::optional<PaintHit> best;
@@ -139,7 +141,8 @@ std::optional<PaintHit> paintHit(const Document& doc, const std::vector<ObjectPa
         const splash::Mesh* m = paintMesh(doc, o->mesh->mesh);
         if (!fo || !m) continue;
         std::vector<splash::Vec3> wp(m->positions.size());
-        for (size_t i = 0; i < wp.size(); i++) wp[i] = fo->localToWorld.point(m->positions[i]);
+        const splash::Mat34 toWorld = splash::facedObject(*fo, camera).localToWorld;
+        for (size_t i = 0; i < wp.size(); i++) wp[i] = toWorld.point(m->positions[i]);
         int hitTri[3] = {-1, -1, -1};
         float hitT = 0;
         for (const std::vector<int>& file : m->submeshes) {
@@ -198,7 +201,7 @@ void beginPaintStroke(PaintStroke& s, Document& doc, const std::vector<ObjectPat
     }
 }
 
-bool stepPaintStroke(PaintStroke& s, Document& doc, splash::Vec3 worldHit) {
+bool stepPaintStroke(PaintStroke& s, Document& doc, splash::Vec3 worldHit, splash::Quat camera) {
     if (!s.active || s.paths.empty()) return false;
     const std::vector<splash::FlatObject> flats = splash::flatten(doc.scene());
     bool changed = false;
@@ -207,8 +210,9 @@ bool stepPaintStroke(PaintStroke& s, Document& doc, splash::Vec3 worldHit) {
         const splash::FlatObject* fo = o ? flatOf(flats, o) : nullptr;
         const splash::Mesh* m = o && o->mesh ? paintMesh(doc, o->mesh->mesh) : nullptr;
         if (!fo || !m || m->positions.size() != s.weight[i].size()) continue;
+        const splash::Mat34 toWorld = splash::facedObject(*fo, camera).localToWorld;
         for (size_t v = 0; v < m->positions.size(); v++) {
-            const float w = paintWeight(s.brush, splash::magnitude(fo->localToWorld.point(m->positions[v]) - worldHit));
+            const float w = paintWeight(s.brush, splash::magnitude(toWorld.point(m->positions[v]) - worldHit));
             if (w <= s.weight[i][v]) continue;
             const Rgb& a = s.start[i][v];
             const Rgb before{mix(a[0], s.brush.color[0], s.weight[i][v]), mix(a[1], s.brush.color[1], s.weight[i][v]),

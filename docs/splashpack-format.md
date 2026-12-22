@@ -127,13 +127,13 @@ Reader: `static_assert(sizeof(GameObject) == 92`.
 | 16 | 36 | rotation i32[9], row-major `[r][c]` | `ConvertRotationToPSXMatrix(transform.rotation)`; each value is an int16-range fp12 stored as `int32` (`writer.Write((int)rot[r, c])`) |
 | 52 | 2 | polyCount u16 | `streamed ? 0 : exporter.Mesh.Triangles.Count` |
 | 54 | 2 | luaFileIndex i16 | index into lua list or -1 |
-| 56 | 4 | flags u32 | bit0 isActive; bit4 (0x10) skinned proxy; bit16 (0x10000) dynamicLit (only if hasLights); bit17 (0x20000) dynamicLitSmooth (only if hasLights) |
+| 56 | 4 | flags u32 | bit0 isActive; bit4 (0x10) skinned proxy; bit16 (0x10000) dynamicLit (only if hasLights); bit17 (0x20000) dynamicLitSmooth (only if hasLights); bits 18-19 facing (0 none, 1 upright, 2 full: drawn turned to the camera, R:facing.hh) |
 | 60 | 2 | interactableIndex u16 | index into interactable array, 0xFFFF none |
 | 62 | 2 | uvOffset | 0 ("legacy healthIndex") |
 | 64 | 4 | eventMask | 0 ("runtime-only, must be zero") |
 | 68 | 24 | AABB i32 x6 | minX,minY,minZ,maxX,maxY,maxZ in PS1 space (Y negated, min/max swapped), world space from 8 transformed corners of `mesh.bounds`; all-zero if no MeshFilter mesh |
 
-Reader flag semantics: R:gameobject.hh `kActive=0x01, kSkinned=0x10, DYNAMIC_LIT_BIT=0x10000, DYNAMIC_LIT_SMOOTH_BIT=0x20000`.
+Reader flag semantics: R:gameobject.hh `kActive=0x01, kSkinned=0x10, DYNAMIC_LIT_BIT=0x10000, DYNAMIC_LIT_SMOOTH_BIT=0x20000`. A facing object's record keeps the rotation it was placed with; its AABB, and its triangles' BVH leaves and room cells, cover every way it can turn (upright: a cylinder about world Y through its origin; full: a sphere). An engine without the bits draws it as placed.
 
 ### 2.3 Colliders (cursor) - 32 bytes each, `colliderCount`
 Only objects with `CollisionType == Dynamic` and a mesh. `{ i32 AABB x6 (of renderMesh.bounds, same transform as 2.2), u8 collisionType=1, u8 layerMask=0xFF, u16 gameObjectIndex, u32 0 }`. Reader: `SPLASHPACKCollider`, `static_assert == 32`.

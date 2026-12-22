@@ -219,6 +219,14 @@ static bool meshWorldBounds(const editor::Document& doc, const splash::FlatObjec
     if (mc.mesh.empty()) return false;
     const std::optional<splash::Bounds>& lb = localBounds(doc, mc.mesh);
     if (!lb) return false;
+    if (const splash::Facing facing = splash::facingOf(*fo.object); facing != splash::Facing::None) {
+        splash::Vec3 corners[8];
+        for (int c = 0; c < 8; c++)
+            corners[c] = lb->center + splash::scale({c & 1 ? 1.f : -1.f, c & 2 ? 1.f : -1.f, c & 4 ? 1.f : -1.f}, lb->extents);
+        const splash::Bounds b = splash::facingBounds(facing, fo.localToWorld, corners, 8);
+        *lo = b.min(), *hi = b.max();
+        return true;
+    }
     editor::worldBox(*lb, fo.localToWorld, lo, hi);
     return true;
 }

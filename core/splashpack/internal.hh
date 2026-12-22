@@ -37,6 +37,7 @@
 #include "particles.hh"
 #include "shadow.hh"
 #include "skin.hh"
+#include "facing.hh"
 #include "texture.hh"
 #include "terrain.hh"
 #include "vrampacker.hh"
@@ -190,6 +191,21 @@ void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, C
 bool lightReaches(const RuntimeLight& rl, const Mat34& m, const Bounds& local);
 
 void writeWorldAabb(BinWriter& w, const Mat34& m, const Bounds& local, float gte);
+
+// Where an object's triangles can be, for everything that culls or lights by
+// a box: its (cut) mesh bounds through its transform, or, for one that faces
+// the camera, the world box of every way it can turn, with no transform left.
+std::pair<Mat34, Bounds> drawnBounds(const ExpObject& e);
+
+// The triangles' corners as the BVH, the rooms and the streaming take them:
+// the mesh-space ones with the object's transform, or, for one that faces the
+// camera, three points per triangle spanning the box it turns in, already in
+// world space (kept in `store`).
+struct CullPoints {
+    Mat34 toWorld;
+    const std::vector<Vec3>* points;
+};
+CullPoints cullPoints(const ExpObject& e, std::deque<std::vector<Vec3>>& store);
 
 void writeRotation(BinWriter& w, Quat q);
 
