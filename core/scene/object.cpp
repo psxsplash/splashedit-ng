@@ -120,6 +120,13 @@ Object readObject(const json& j) {
             TriggerComponent t;
             if (c.contains("size")) t.size = vec3(c["size"]);
             if (c.contains("lua") && !c["lua"].is_null()) t.lua = c["lua"].get<std::string>();
+            if (c.contains("shape")) {
+                const std::string shape = c["shape"].get<std::string>();
+                size_t k = 0;
+                while (k < 3 && shape != kTriggerShapes[k]) k++;
+                if (k == 3) fail("object '" + o.name + "': trigger shape must be box, sphere or cylinder, not '" + shape + "'");
+                t.shape = TriggerShape(k);
+            }
             t.reverb = readReverb(c, "object '" + o.name + "': trigger");
             t.extra = extrasOf(c, writeTrigger(t));
             o.trigger = t;
@@ -163,6 +170,12 @@ Object readObject(const json& j) {
         } else if (type == "interactable") {
             InteractableComponent it;
             it.radius = c.value("radius", it.radius);
+            if (c.contains("shape")) {
+                const std::string shape = c["shape"].get<std::string>();
+                if (shape != "box" && shape != "sphere")
+                    fail("object '" + o.name + "': interactable shape must be sphere or box, not '" + shape + "'");
+                it.box = shape == "box";
+            }
             it.button = c.value("button", it.button);
             if (it.button < 0 || it.button > 15) fail("object '" + o.name + "': interactable button must be 0..15");
             it.repeatable = c.value("repeatable", it.repeatable);

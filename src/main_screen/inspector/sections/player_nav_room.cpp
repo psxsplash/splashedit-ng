@@ -101,10 +101,26 @@ void triggerSection(ObjectInspector& cx) {
         const splash::TriggerComponent& tr = *o->trigger;
         top = y;
         compSection("s_trigger", editor::ComponentKind::Trigger);
+        {
+            const ImRect sr = row("ltshape", "Shape", "What the player walks into. A Sphere or an upright Cylinder has no corners to catch on; "
+                                                     "a Cylinder ignores the object's rotation.");
+            nameRect("obj.tshape", sr);
+            static const char* const shapes[3] = {"Box", "Sphere", "Cylinder"};
+            const int pick = dropdownMenu("tshape", sr, nullptr, shapes[int(tr.shape)], {shapes[0], shapes[1], shapes[2]}, int(tr.shape));
+            if (pick >= 0) doc.edit(path, [pick](splash::Object& ob) { ob.trigger->shape = splash::TriggerShape(pick); });
+        }
         float sz[3] = {tr.size.x, tr.size.y, tr.size.z};
-        commit(vec3Field("tsize", row("ltsize", "Size", "The box, in metres, centred on the object."), fmtFixed(tr.size.x).c_str(),
-                         fmtFixed(tr.size.y).c_str(), fmtFixed(tr.size.z).c_str(), nullptr, sz),
-               "tsize", [&](splash::Object& ob) { ob.trigger->size = {std::max(0.0f, sz[0]), std::max(0.0f, sz[1]), std::max(0.0f, sz[2])}; });
+        if (tr.shape != splash::TriggerShape::Box) {
+            cx.number("tradius", "Radius", "From the middle to the edge, before the object's scale.", tr.size.x * 0.5f, "m", "tradius", 0, 500,
+                      [](splash::Object& ob, float v) { ob.trigger->size.x = ob.trigger->size.z = v * 2; });
+            if (tr.shape == splash::TriggerShape::Cylinder)
+                cx.number("theight", "Height", "From bottom to top, centred on the object.", tr.size.y, "m", "theight", 0, 1000,
+                          [](splash::Object& ob, float v) { ob.trigger->size.y = v; });
+        } else {
+            commit(vec3Field("tsize", row("ltsize", "Size", "The box, in metres, centred on the object."), fmtFixed(tr.size.x).c_str(),
+                             fmtFixed(tr.size.y).c_str(), fmtFixed(tr.size.z).c_str(), nullptr, sz),
+                   "tsize", [&](splash::Object& ob) { ob.trigger->size = {std::max(0.0f, sz[0]), std::max(0.0f, sz[1]), std::max(0.0f, sz[2])}; });
+        }
         bool found = !tr.lua.empty() && doc.fileExists(tr.lua);
         if (slotField(st, doc, static_cast<int>(AssetSlot::TriggerLua), path, "tlua", "obj.tlua", row("ltlua", "Script", "The script, blocks or Lua, that gets the enter and exit calls. Click to pick one."), icon::fileCode,
                        tr.lua.empty() || found ? kind::script : color::warn, tr.lua.empty() ? "None" : fileName(tr.lua).c_str(), nullptr))

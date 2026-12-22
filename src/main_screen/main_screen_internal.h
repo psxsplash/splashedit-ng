@@ -842,7 +842,7 @@ std::vector<SceneBlob> sceneBlobs(const editor::Document& doc, const std::vector
 
 void shadowReport(viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const std::vector<SceneBlob>& blobs);
 
-void sceneOverlays(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const std::vector<splash::FlatObject>& flats,
+void sceneOverlays(const editor::Document& doc, ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const std::vector<splash::FlatObject>& flats,
                           const std::vector<splash::FlatObject>& shown, const splash::Object* sel,
                           const std::optional<splash::ExportResult>& res, State& st);
 
