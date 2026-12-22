@@ -310,10 +310,10 @@ unsigned Ps1View::render(int panelW, int panelH, int lines) {
             glStencilMask(0xff);
             glStencilOp(GL_KEEP, GL_KEEP, GL_INVERT);
             glClearStencil(0);
+            glClear(GL_STENCIL_BUFFER_BIT);
+            glStencilFunc(GL_EQUAL, 0, 0xff);
             GLint at = blobVerts;
             for (const Silhouette& s : m_silhouettes) {
-                glClear(GL_STENCIL_BUFFER_BIT);
-                glStencilFunc(GL_EQUAL, 0, 0xff);
                 glDrawArrays(GL_TRIANGLES, at, (GLsizei)s.corners.size());
                 at += (GLint)s.corners.size();
             }

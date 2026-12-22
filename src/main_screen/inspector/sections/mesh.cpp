@@ -466,7 +466,8 @@ void meshSection(ObjectInspector& cx) {
                     "Drawn on the console, on the nav floor under this object, or under its bounds when there is none. It fades "
                     "as the object rises and is gone 2.5 m up. Blob is a soft dark disc. Silhouette is the object's own shape, "
                     "thrown away from the runtime point lights near it, else from the strongest directional light; it draws "
-                    "the object's triangles a second time, flat. At most 32 per scene.");
+                    "the object's triangles a second time, flat, and does not show on a shiny or semi-transparent floor. "
+                    "At most 32 per scene.");
             nameRect("obj.shadow", shRow);
             const int shPick = dropdownMenu("obj.shadow", shRow, nullptr, kShadowNames[int(m.shadow)], {"Off", "Blob", "Silhouette"}, int(m.shadow));
             if (shPick >= 0 && shPick != int(m.shadow)) {

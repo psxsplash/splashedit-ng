@@ -74,7 +74,8 @@ class Ps1View {
     // The blobs the next render() draws, until set again.
     void setBlobs(std::vector<Blob> blobs) { m_blobs = std::move(blobs); }
     // A silhouette shadow to draw (GL space): flat triangles that darken what
-    // they cover by `darkness` (0..1), once however many overlap a pixel.
+    // they cover by `darkness` (0..1), once however many overlap a pixel,
+    // those of other silhouettes included.
     struct Silhouette {
         std::vector<Vec3> corners;  // three per triangle
         float darkness = 0;

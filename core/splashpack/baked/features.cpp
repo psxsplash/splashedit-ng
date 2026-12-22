@@ -130,6 +130,7 @@ std::optional<ExportResult> buildNavigation(BakedExport& bk) {
     return std::nullopt;
 }
 
+static_assert(shadow::kMaxLamps == kMaxSceneLights);
 void collectShadows(BakedExport& bk) {
     auto& res = bk.res;
     const auto& gte = bk.gte;
@@ -141,6 +142,8 @@ void collectShadows(BakedExport& bk) {
     // keeps one shadow, on its first part.
     {
         std::set<const FlatObject*> seen;
+        std::map<const FlatObject*, int> parts;
+        for (const ExpObject& e : exporters) parts[e.flat]++;
         std::string dropped;
         for (size_t oi = 0; oi < exporters.size(); oi++) {
             const ExpObject& e = exporters[oi];
@@ -151,7 +154,7 @@ void collectShadows(BakedExport& bk) {
             }
             // The parts' silhouettes would overlap and darken twice.
             bool silhouette = e.mc->shadow == ShadowMode::Silhouette;
-            if (silhouette && oi + 1 < exporters.size() && exporters[oi + 1].flat == e.flat) {
+            if (silhouette && parts[e.flat] > 1) {
                 silhouette = false;
                 res.warnings.push_back(e.obj->name +
                                        ": world streaming cuts it into parts, so it gets a Blob shadow instead of a Silhouette");

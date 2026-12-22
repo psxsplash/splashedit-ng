@@ -436,8 +436,10 @@ SceneShadows sceneShadows(const editor::Document& doc, const std::vector<splash:
             if (!lightsRead) {
                 lightsRead = true;
                 sun = splash::shadow::sunSlopes(shown);
+                size_t runtime = 0;
                 for (const splash::FlatObject& l : shown)
-                    if (l.object->light && l.activeInHierarchy && l.object->light->runtime && l.object->light->enabled)
+                    if (l.object->light && l.activeInHierarchy && l.object->light->runtime && runtime++ < splash::shadow::kMaxLamps &&
+                        l.object->light->enabled)
                         lamps.push_back({l.worldPosition, l.object->light->range, l.object->light->intensity});
             }
             out.silhouettes.push_back({fo.object, oi,

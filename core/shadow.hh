@@ -246,6 +246,7 @@ inline Slopes sunSlopes(const std::vector<FlatObject>& flat) {
     return s;
 }
 
+constexpr size_t kMaxLamps = 16;  // the console keeps the scene's first so many runtime lights, on or off
 struct ShadowLamp {
     Vec3 position;
     float range = 0, intensity = 0;
