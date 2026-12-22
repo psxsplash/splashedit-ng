@@ -17,6 +17,7 @@
 # 4. splashpack-cli exports the saved scene of run 1 with the decal's pieces
 #    as its own triangles, Tri flag 0x8.
 import json, os, re, shutil, struct, subprocess, tempfile, zlib
+import splashdiff
 from support import TESTS as here
 from support.editor import ENV, launch
 from support.png import read_png_rgb as read_png
@@ -123,10 +124,8 @@ def test_decal(editor, cli, keep, check):
     e = subprocess.run([cli, 'export', scene, '-o', pack], capture_output=True, text=True)
     check('splashpack-cli exports it', e.returncode == 0, (e.stdout + e.stderr)[-500:])
     if e.returncode == 0 and cm and cm[-1]:
-        d = open(pack, 'rb').read()
-        # Tri flags at +50 of each 52-byte Tri: count the decal ones (0x8, with the cutout 0x2) across the mesh data.
-        flagged = sum(1 for at in range(0, len(d) - 52, 4) if struct.unpack_from('<H', d, at + 50)[0] & 0xfffb == 0x0a and
-                      struct.unpack_from('<H', d, at + 44)[0] & 0x200)
+        # Tri flag 0x8 (its texture is a cutout, 0x2, too).
+        flagged = sum(splashdiff.tri_fields(t)['flags'] & 0xfffb == 0x0a for o in splashdiff.Pack(pack).objects for t in o['tris'])
         check('the pack has the Scene view\'s decal pieces, with Tri flag 0x8', flagged == int(cm[-1].group(5)), (flagged, cm[-1].group(5)))
 
     # 2. Drop, then Ctrl+Z: one undo step.
