@@ -89,7 +89,7 @@ void inGameSection(ObjectInspector& cx) {
         for (size_t i = 0; i < 3; i++) raw[i] = live.held[i].value_or(raw[i]);
         splash::Vec3 at = editor::livePosition(raw, gte);
         float v[3] = {at.x, at.y, at.z};
-        const ImRect pr = cx.row("llivepos", "Position", "Where the object is now, in metres in the world. A change moves it in the game only; its collision box stays where the scene has it.");
+        const ImRect pr = cx.row("llivepos", "Position", "Where the object is now, in metres in the world. A change moves it in the game only.");
         for (int i = 0; i < 3; i++) {
             const float w = (pr.GetWidth() - space::xs * 2) / 3, left = pr.Min.x + float(i) * (w + space::xs);
             nameRect(std::string("obj.livepos.") + "xyz"[i], ImRect(ImVec2(left, pr.Min.y), ImVec2(left + w, pr.Max.y)));
