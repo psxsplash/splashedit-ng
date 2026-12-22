@@ -33,10 +33,12 @@ void updatePlay(State& st, const editor::Document& doc) {
             scriptLine(nullptr, "hardware: boots " + utf8(engine.filename()));
             p.hw.start(editor::HardwareRun::port(eff.port), engine, hardwareDir());
             editor::restartLog(p.hwLog);
+            p.consoles.hwGone = 0;  // the new run counts its lines from 0
         }
     }
     for (State::Play::Console& c : p.cons) c.emu.poll();
     pollLive(st);
+    pollConsoles(st);
     // Every console's link reports; console 1's lines also its render reports.
     for (int k = 0; k < editor::kMaxPlayers; ++k) {
         State::Play::Console& c = p.cons[size_t(k)];

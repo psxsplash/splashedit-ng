@@ -322,14 +322,14 @@ void shortcuts(State& st, editor::Document& doc, std::optional<editor::DetachPan
     auto pressed = [](ImGuiKey k) { return ImGui::IsKeyPressed(k, false); };
     auto repeat = [](ImGuiKey k) { return ImGui::IsKeyPressed(k, true); };
     const bool ctrl = io.KeyCtrl, shift = io.KeyShift;
-    // The script editor keeps the keyboard, but Play and Run on hardware still answer.
+    // The script editor and a console's terminal keep the keyboard, but Play and Run on hardware still answer.
     // Not gated on WantTextInput: the editor asks for text input itself, so it is set.
     // Stopped at a breakpoint: F8 continues, F10 steps, whoever has the keyboard.
     if (st.play.debug.stopped() && !st.unsavedShown && st.menuOpen < 0) {
         if (!ctrl && !shift && pressed(ImGuiKey_F8)) debuggerAction(st, doc, ui::DebuggerPanel::Action::Continue);
         if (!ctrl && !shift && pressed(ImGuiKey_F10)) debuggerAction(st, doc, ui::DebuggerPanel::Action::Step);
     }
-    if (st.scripts.hasKeyboard()) {
+    if (st.scripts.hasKeyboard() || (st.play.consoles.typing && io.WantTextInput)) {
         if (st.unsavedShown || st.newProject.shown || st.newScene.shown || st.unityImport.shown || st.strings.shown || st.about.shown || st.menuOpen >= 0) return;
         if (!shift && pressed(ImGuiKey_F5)) ctrl ? toggleRun(st, doc) : togglePlay(st, doc);
         if (ctrl && shift && pressed(ImGuiKey_F5)) restartPlay(st, doc);

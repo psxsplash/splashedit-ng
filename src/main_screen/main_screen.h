@@ -312,6 +312,30 @@ struct State {
             std::optional<editor::LiveWant> forObject;
             uint64_t heldUntil = 0;
         } live;
+        // The Console panel's stack (#416, panels/consoles.cpp): Play's output,
+        // Run on hardware's, what each build reported, and command shells.
+        // `selected` is a kind below or a terminal's id. The logs drop out of
+        // the stack at `hwGone`, `buildGone` lines and come back with the next.
+        struct Consoles {
+            static constexpr int kPlay = 0, kHardware = 1, kBuild = 2, kTerminals = 3;
+            struct Terminal {
+                int id = 0;
+                Emulator shell;
+                editor::LogView log;
+                std::string typed;
+                std::vector<std::string> history;
+                int recalled = 0;    // place in history, its size when not recalling
+                bool focus = false;  // the command field takes the keyboard next frame
+            };
+            std::vector<std::unique_ptr<Terminal>> terminals;
+            int selected = kPlay;
+            bool typing = false;  // a terminal's command field had the keyboard when last drawn
+            std::deque<std::string> build;
+            uint64_t buildTotal = 0, buildGone = 0, hwGone = 0;
+            editor::LogView buildLog;
+            std::map<int, uint64_t> seen;  // lines printed when each was last in front
+            bool playWas = false, hwWas = false;
+        } consoles;
         // Export (Ctrl+B): a disc image built in the background, where it goes,
         // and whether the setup popup was opened for it rather than for Play.
         std::future<splash::DiscResult> disc;

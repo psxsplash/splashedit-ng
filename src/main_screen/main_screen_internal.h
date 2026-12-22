@@ -974,6 +974,14 @@ void pollLive(State& st);
 
 float playStatus(ImDrawList* dl, ImRect bar, float x, float maxX, State& st, const editor::Document& doc);
 
+void consoleMoveButtons(State& st, ImVec2 c, bool docked);
+
+void consoleStack(State& st, const editor::Document& doc, bool inWindow);
+
+void logBuild(State& st, const std::string& what, size_t scenes, const splash::ExportResult& r);
+
+void pollConsoles(State& st);
+
 ImRect consoleDock(State& st, ImRect area);
 
 void consoleTab(State& st, ImDrawList* dl, const editor::Document& doc, float tabsW);

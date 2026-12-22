@@ -212,18 +212,12 @@ void drawPanelWindow(State& st, editor::Document& doc, viewport::Ps1View& view, 
         dl->AddRectFilled(body.Min, body.Max, color::panel, radius::window);
         dl->AddRect(body.Min, body.Max, color::border, radius::window);
         nameRect("console.window", body);
-        const bool hasOutput = !p.cons[0].emu.output().empty() || p.relay;
         const float pad = 10;
-        if (!hasOutput) {
-            textCentered(dl, body, f.medium, type::label, color::textDim,
-                         p.build.valid() ? "Building for Play..." : "Nothing printed yet: Play (F5) prints here.");
-        } else {
-            ImGui::SetCursorScreenPos(body.Min + ImVec2(pad, pad));
-            ImGui::BeginChild("##consolewindow", body.GetSize() - ImVec2(pad * 2, pad * 2), ImGuiChildFlags_None,
-                              ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground);
-            playOutput(st, doc, true, true);
-            ImGui::EndChild();
-        }
+        ImGui::SetCursorScreenPos(body.Min + ImVec2(pad, pad));
+        ImGui::BeginChild("##consolewindow", body.GetSize() - ImVec2(pad * 2, pad * 2), ImGuiChildFlags_None,
+                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground);
+        consoleStack(st, doc, true);
+        ImGui::EndChild();
         drawn = !p.cons[0].emu.output().empty() ? " output" : " empty";
     } else {
         // The editor's shortcuts first, as the main window takes them before
