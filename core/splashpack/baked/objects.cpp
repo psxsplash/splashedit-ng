@@ -266,6 +266,18 @@ std::optional<ExportResult> copySpawnPools(BakedExport& bk) {
         if (comp)
             res.errors.push_back(where + "a spawn pool's object cannot have a " + comp +
                                  " component: the copies would share it. Remove it or set Pool to Off");
+        if (o.collider && o.collider->kind == ColliderKind::Static)
+            res.warnings.push_back(where + "a Static collider only shapes the navigation, and a spawn pool's copies are not in it: "
+                                           "set it to Dynamic to block the player");
+        auto driven = [&](const CutsceneTrack& t) {
+            return t.target == o.name && ((int(t.type) >= 2 && int(t.type) <= 4) || t.type == TrackType::ObjectUVOffset);
+        };
+        for (const Cutscene& c : bk.scene.cutscenes)
+            if (std::any_of(c.tracks.begin(), c.tracks.end(), driven))
+                res.warnings.push_back(where + "cutscene \"" + c.name + "\" has a track for it, which only moves the pool's first copy");
+        for (const Animation& a : bk.scene.animations)
+            if (std::any_of(a.tracks.begin(), a.tracks.end(), driven))
+                res.warnings.push_back(where + "animation \"" + a.name + "\" has a track for it, which only moves the pool's first copy");
         if (!o.children.empty())
             res.warnings.push_back(where + "a spawn pool copies the object alone; its children are exported once "
                                            "and do not move with a spawned copy");
@@ -358,8 +370,8 @@ std::optional<ExportResult> bakeSkins(BakedExport& bk) {
             continue;
         }
         if (skins.size() == 16) {
-            res.errors.push_back(where + "more than 16 skinned meshes in the scene");
-            continue;
+            res.errors.push_back(where + "more than 16 skinned meshes in the scene (each copy of a spawn pool is one)");
+            break;
         }
         SkinOut so{i, {}, sk.joints.size(), {}, {}};
         bool clamped = false;

@@ -196,13 +196,15 @@ void collectShine(BakedExport& bk) {
     constexpr size_t kMaxSceneShines = 64;
     {
         std::string dropped;
+        const Object* lastDropped = nullptr;
         for (size_t oi = 0; oi < exporters.size(); oi++) {
             ExpObject& e = exporters[oi];
             if (!e.shineTexture) continue;
             const bool any = std::any_of(e.tris.begin(), e.tris.end(), [](const PsxTri& t) { return t.shine; });
             if (!any) continue;
             if (shiny.size() == kMaxSceneShines) {
-                dropped += (dropped.empty() ? "" : ", ") + e.obj->name;
+                if (lastDropped != e.obj) dropped += (dropped.empty() ? "" : ", ") + e.obj->name;
+                lastDropped = e.obj;
                 e.shineTexture = nullptr;
                 continue;
             }

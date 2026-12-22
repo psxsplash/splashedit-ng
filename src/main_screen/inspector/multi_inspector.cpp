@@ -224,7 +224,8 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
     };
     // Start active, as with one object (shown while all of them are on):
     // off loads them hidden, with no collision, until a script or cutscene switches them on.
-    if (all([](const splash::Object& o) { return o.active; })) {
+    // Not with a spawn pool among them: its copies always load off.
+    if (all([](const splash::Object& o) { return o.active && o.spawnPool <= 0; })) {
         toggleAll("startactive", "Start active",
                   "Off loads these objects hidden and without collision. Scripts (Entity.SetActive) and cutscenes can switch them on. "
                   "When they differ, a click turns it on for all.",

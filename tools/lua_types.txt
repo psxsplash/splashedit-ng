@@ -274,11 +274,11 @@ Animation.Play(name: string, options?: PlayOptions)
 Animation.Stop(name?: string)
 Animation.IsPlaying(name: string): boolean
 
-SkinnedAnim.Play(objectName: string, clipName: string, options?: SkinnedAnimOptions)
-SkinnedAnim.Stop(objectName: string)
-SkinnedAnim.IsPlaying(objectName: string): boolean
-SkinnedAnim.GetClip(objectName: string): string?
-SkinnedAnim.GetBone(objectName: string, bone: string|number, offset?: VectorArg, rotation?: VectorArg): position: Vector3?, rotation: Vector3?
+SkinnedAnim.Play(object: string|EntityObject, clipName: string, options?: SkinnedAnimOptions)
+SkinnedAnim.Stop(object: string|EntityObject)
+SkinnedAnim.IsPlaying(object: string|EntityObject): boolean
+SkinnedAnim.GetClip(object: string|EntityObject): string?
+SkinnedAnim.GetBone(object: string|EntityObject, bone: string|number, offset?: VectorArg, rotation?: VectorArg): position: Vector3?, rotation: Vector3?
 
 Controls.SetEnabledPlayer1(bool: boolean)
 Controls.IsEnabledPlayer1(): boolean
