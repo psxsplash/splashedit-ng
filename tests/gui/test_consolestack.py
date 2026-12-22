@@ -39,7 +39,7 @@ def test_consolestack(editor, keep, check):
     lines, stack = run(typed + ['--click', '@term1.copy', '--wait', '5'], (keep or os.path.join(work, 'term')) + '-term.png')
     check('+ opens a terminal in front', 'console: stack play term1+, shows term1' in stack, stack)
     copied = [l for l in lines if l.startswith('console: term1 copied')]
-    check('two commands and their three lines are there', copied == ['console: term1 copied 5 lines'], copied or lines[-10:])
+    check('its folder, two commands and their three lines are there', copied == ['console: term1 copied 6 lines'], copied or lines[-10:])
 
     lines, stack = run(typed + ['--click', '@console.new', '--wait', '20', '--click', '@console.play', '--wait', '5',
                                 '--click', '@console.term1.trash', '--wait', '20'], os.path.join(work, 'trash.png'))

@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <filesystem>
 #include <string>
 
 #include "emulator.h"
@@ -35,7 +36,12 @@ static int stubbornChild() {
 #else
     std::signal(SIGTERM, SIG_IGN);
 #endif
-    std::printf("ready\n");
+#ifdef _WIN32
+    const long long self = GetCurrentProcessId();
+#else
+    const long long self = getpid();
+#endif
+    std::printf("pid %lld\nready\n", self);
     std::fflush(stdout);
     for (int i = 0; i < 6000; ++i) {
 #ifdef _WIN32
@@ -174,7 +180,6 @@ static int parentOfStubborn(const char* self) {
     return 0;
 }
 
-#if defined(_WIN32) || defined(__linux__)
 // Whether `pid` is still a live process (a zombie is not).
 static bool alive(long long pid) {
 #ifdef _WIN32
@@ -183,7 +188,7 @@ static bool alive(long long pid) {
     const bool live = WaitForSingleObject(h, 0) == WAIT_TIMEOUT;
     CloseHandle(h);
     return live;
-#else
+#elif defined(__linux__)
     char path[64];
     std::snprintf(path, sizeof path, "/proc/%lld/stat", pid);
     FILE* f = std::fopen(path, "r");
@@ -192,9 +197,10 @@ static bool alive(long long pid) {
     const bool read = std::fscanf(f, "%*d (%*[^)]) %c", &state) == 1;
     std::fclose(f);
     return read && state != 'Z' && state != 'X';
+#else
+    return kill(pid_t(pid), 0) == 0;  // launchd reaps what lost its parent
 #endif
 }
-#endif
 
 static int failures = 0;
 static void check(bool ok, const char* what) {
@@ -241,6 +247,7 @@ int main(int argc, char** argv) {
         const std::string dir = std::string(base ? base : ".") + "/emulator_tests_shell";
         SDL_free(base);
         SDL_CreateDirectory(dir.c_str());
+        const std::string self = std::filesystem::absolute(argv[0]).string();
         check(sh.startShell(dir, &error), "a shell starts");
 #ifdef _WIN32
         sh.write("cd\n");
@@ -254,25 +261,72 @@ int main(int argc, char** argv) {
         sh.write("echo kept $KEPT\n");
 #endif
         check(saw("kept yes"), "one shell runs every command");
-        sh.write("\"" + std::string(argv[0]) + "\" --stubborn-child\n");
+        // The process the stubborn child said it is, once it has ended.
+        auto childPid = [&] {
+            long long child = 0;
+            for (const std::string& l : sh.output())
+                if (l.rfind("pid ", 0) == 0) child = std::atoll(l.c_str() + 4);
+            return child;
+        };
+        auto ends = [&](long long child) {
+            bool gone = false;
+            for (Uint64 t = SDL_GetTicks(); !gone && SDL_GetTicks() - t < 5000; SDL_Delay(10)) gone = !alive(child);
+            return gone;
+        };
+        sh.write("\"" + self + "\" --stubborn-child\n");
         check(saw("ready"), "a command runs in it");
-        const long long shell = (long long)sh.pid();
+        long long child = childPid();
+        check(child > 0 && alive(child), "and says which process it is");
         t0 = SDL_GetTicks();
         sh.stop();
         took = SDL_GetTicks() - t0;
         check(!sh.running() && took < 5000, "stop() ends the shell while a command runs");
-#ifdef _WIN32
-        (void)shell;
-#else
-        bool left = true;
-        for (Uint64 t = SDL_GetTicks(); left && SDL_GetTicks() - t < 5000; SDL_Delay(10)) left = kill(pid_t(-shell), 0) == 0;
-        check(!left, "and the command with it, though it ignores being asked");
-#endif
+        check(ends(child), "and the command with it, though it ignores being asked");
         check(!sh.write("echo late\n"), "a stopped shell takes no input");
         check(sh.startShell(dir, &error), "and it starts again");
         sh.write("exit 3\n");
         for (Uint64 t = SDL_GetTicks(); sh.running() && SDL_GetTicks() - t < 10000; SDL_Delay(10)) sh.poll();
         check(!sh.running() && sh.exitCode() == 3, "exit ends it with its code");
+
+        // What was left running in the background goes with a shell that exits.
+        check(sh.startShell(dir, &error), "a third time");
+#ifdef _WIN32
+        sh.write("start \"\" /b \"" + self + "\" --stubborn-child\n");
+#else
+        sh.write("\"" + self + "\" --stubborn-child &\n");
+#endif
+        check(saw("ready"), "a command runs in the background");
+        child = childPid();
+        check(child > 0 && alive(child), "with a process of its own");
+        sh.write("exit\n");
+        for (Uint64 t = SDL_GetTicks(); sh.running() && SDL_GetTicks() - t < 10000; SDL_Delay(10)) sh.poll();
+        check(!sh.running() && ends(child), "and ends when the shell exits");
+#ifndef _WIN32
+        check(sh.startShell(dir, &error), "a fourth time");
+        sh.write("printf '10%%\\r90%%\\n'; yes | head -1; head -c 100000 /dev/zero | tr '\\0' a; echo; echo over\n");
+        check(saw("over"), "a line without an end, a closed pipe and a progress line pass");
+        size_t longest = 0;
+        bool broken = false;
+        for (const std::string& l : sh.output()) {
+            longest = std::max(longest, l.size());
+            broken = broken || l.find("roken pipe") != std::string::npos;
+        }
+        check(longest == 4096 && sh.lineCount() == 1 + 1 + 25 + 1, "the endless line is broken into pieces");
+        check(!broken, "a closed pipe ends its writer without a word");
+        check(sh.output().front() == "90%", "a return to the line's start prints over it");
+        sh.write("yes\n");
+        SDL_Delay(200);
+        Uint64 worst = 0;
+        for (int i = 0; i < 50; ++i) {
+            t0 = SDL_GetTicks();
+            sh.poll();
+            worst = std::max(worst, SDL_GetTicks() - t0);
+        }
+        check(sh.running() && worst < 1000, "poll() returns while a command prints without a pause");
+        t0 = SDL_GetTicks();
+        sh.stop();
+        check(SDL_GetTicks() - t0 < 5000, "and stop() ends it");
+#endif
         SDL_RemovePath(dir.c_str());
     }
 

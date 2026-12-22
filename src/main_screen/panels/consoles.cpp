@@ -32,7 +32,6 @@ std::vector<Row> stackRows(State& st) {
     for (const State::Play::Console& k : p.cons) printed += k.emu.lineCount();
     rows.push_back({Consoles::kPlay, "Play", "play", p.cons[0].emu.running(), false, unread(Consoles::kPlay, printed)});
     const uint64_t hw = p.hw.lineCount();
-    if (hw < c.hwGone) c.hwGone = 0;  // a new run counts from 0
     if (hw > c.hwGone || p.hw.active())
         rows.push_back({Consoles::kHardware, "Hardware", "hw", p.hw.active(), !p.hw.active(), unread(Consoles::kHardware, hw)});
     if (c.buildTotal > c.buildGone)
@@ -62,7 +61,9 @@ void addTerminal(State& st, const editor::Document& doc) {
     t->id = Consoles::kTerminals;
     while (terminalOf(c, t->id)) t->id++;
     std::string error;
-    if (!t->shell.startShell(utf8(doc.projectRoot()), &error)) t->shell.note("Cannot start a shell: " + error);
+    const std::string dir = utf8(doc.projectRoot());
+    if (!t->shell.startShell(dir, &error)) t->shell.note("Cannot start a shell: " + error);
+    else if (!dir.empty()) t->shell.note("In " + dir);
     t->focus = true;
     c.selected = t->id;
     c.terminals.push_back(std::move(t));
@@ -96,6 +97,11 @@ void terminalPane(State& st, Consoles::Terminal& t, float footH) {
     }
     // What the last command left on an unfinished line (a question) goes before the field.
     std::string prompt = t.shell.partial();
+    if (prompt.size() > 200) {
+        size_t end = 200;
+        while (end > 0 && (static_cast<unsigned char>(prompt[end]) & 0xC0) == 0x80) end--;
+        prompt.resize(end);
+    }
     while (!prompt.empty() && prompt.back() == ' ') prompt.pop_back();
     prompt = prompt.empty() ? ">" : cutTo(f.regular, type::body, prompt, width * 0.5f);
     const float pw = measure(f.regular, type::body, prompt.c_str()).x;
@@ -110,7 +116,7 @@ void terminalPane(State& st, Consoles::Terminal& t, float footH) {
     t.focus = false;
     char buf[1024];
     std::snprintf(buf, sizeof buf, "%s", t.typed.c_str());
-    const bool enter = ImGui::InputTextWithHint(("##" + who + "in").c_str(), "Type a command, Enter runs it in the project's folder", buf,
+    const bool enter = ImGui::InputTextWithHint(("##" + who + "in").c_str(), "Type a command, Enter runs it", buf,
                                                 sizeof buf, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackHistory,
                                                 recall, &t);
     nameRect(who + ".input", ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));

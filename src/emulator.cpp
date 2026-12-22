@@ -28,6 +28,11 @@
 #endif
 
 static constexpr size_t kMaxLines = 400;
+// A shell's line is broken here: `cat` of a file with no line ends stays drawable.
+static constexpr size_t kMaxShellLine = 4096;
+// What one drain() takes at most, more than a pipe holds: a command that
+// prints without a pause (`yes`) must not keep the caller, a frame, in it.
+static constexpr size_t kMaxDrain = 256 * 1024;
 // How long stop() lets the process close itself before it is killed.
 static constexpr Uint64 kStopGraceMs = 1000;
 
@@ -108,6 +113,9 @@ bool Emulator::childTrampoline(int argc, char** argv, int* exitCode) {
 #ifndef _WIN32
     if (argc >= 4 && std::strcmp(argv[1], kShellTrampoline) == 0) {
         setpgid(0, 0);
+        // SDL ignores it in the editor, and a shell cannot undo that:
+        // `yes | head -1` would complain, or never end.
+        signal(SIGPIPE, SIG_DFL);
 #ifdef __linux__
         prctl(PR_SET_PDEATHSIG, SIGHUP);
 #endif
@@ -154,7 +162,9 @@ bool Emulator::startShell(const std::string& dir, std::string* error) {
 bool Emulator::write(const std::string& text) {
     SDL_IOStream* in = m_proc && m_shell ? SDL_GetProcessInput(m_proc) : nullptr;
     if (!in) return false;
-    return SDL_WriteIO(in, text.data(), text.size()) == text.size() && SDL_FlushIO(in);
+    // Not flushed: SDL holds nothing back, and on Windows a flush waits until
+    // the shell has read it, which it does not do while a command runs.
+    return SDL_WriteIO(in, text.data(), text.size()) == text.size();
 }
 
 bool Emulator::launch(const std::vector<std::string>& cmd, const char* dir, bool shell, std::string* error) {
@@ -163,6 +173,7 @@ bool Emulator::launch(const std::vector<std::string>& cmd, const char* dir, bool
     m_exit.reset();
     m_lines.clear();
     m_partial.clear();
+    m_restart = false;
     m_total = 0;
     std::vector<std::string> run = cmd;
 #ifdef __linux__
@@ -183,6 +194,10 @@ bool Emulator::launch(const std::vector<std::string>& cmd, const char* dir, bool
     if (dir) SDL_SetStringProperty(props, SDL_PROP_PROCESS_CREATE_WORKING_DIRECTORY_STRING, dir);
     SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
     SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true);
+#ifdef _WIN32
+    // Without a console window of its own. SDL then does not tell the exit code: see endCode().
+    if (shell) SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true);
+#endif
     m_proc = SDL_CreateProcessWithProperties(props);
     SDL_DestroyProperties(props);
     if (!m_proc) {
@@ -190,7 +205,10 @@ bool Emulator::launch(const std::vector<std::string>& cmd, const char* dir, bool
         return false;
     }
 #ifdef _WIN32
-    if (shell) m_job = killOnCloseJob();
+    if (shell) {
+        m_job = killOnCloseJob();
+        m_handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, DWORD(pid()));
+    }
     joinJob(shell ? m_job : playerJob(), pid());
 #endif
     return true;
@@ -204,16 +222,28 @@ int64_t Emulator::pid() const {
 void Emulator::addText(const char* data, size_t n) {
     for (size_t i = 0; i < n; ++i) {
         char c = data[i];
-        if (c == '\r') continue;
+        if (c == '\r') {
+            m_restart = true;
+            continue;
+        }
         if (c != '\n') {
+            // A shell command that returns to the line's start prints over it (a progress line).
+            if (m_shell && m_restart) m_partial.clear();
+            m_restart = false;
+            if (m_shell && m_partial.size() >= kMaxShellLine && (static_cast<unsigned char>(c) & 0xC0) != 0x80) endLine();
             m_partial += c;
             continue;
         }
-        m_lines.push_back(std::move(m_partial));
-        m_partial.clear();
-        ++m_total;
-        if (m_lines.size() > kMaxLines) m_lines.pop_front();
+        m_restart = false;
+        endLine();
     }
+}
+
+void Emulator::endLine() {
+    m_lines.push_back(std::move(m_partial));
+    m_partial.clear();
+    ++m_total;
+    if (m_lines.size() > kMaxLines) m_lines.pop_front();
 }
 
 void Emulator::note(const std::string& line) {
@@ -226,11 +256,25 @@ void Emulator::drain() {
     SDL_IOStream* out = SDL_GetProcessOutput(m_proc);
     if (!out) return;
     char buf[4096];
-    for (;;) {
+    for (size_t got = 0; got < kMaxDrain;) {
         size_t n = SDL_ReadIO(out, buf, sizeof buf);
         if (n == 0) break;
         addText(buf, n);
+        got += n;
     }
+}
+
+// The exit code once SDL has seen the process end.
+int Emulator::endCode(int code) {
+#ifdef _WIN32
+    if (m_handle) {
+        DWORD real = 0;
+        if (GetExitCodeProcess(m_handle, &real)) code = int(real);
+        CloseHandle(m_handle);
+        m_handle = nullptr;
+    }
+#endif
+    return code;
 }
 
 void Emulator::poll() {
@@ -239,10 +283,22 @@ void Emulator::poll() {
     int code = 0;
     if (!SDL_WaitProcess(m_proc, false, &code)) return;
     drain();
-    if (!m_partial.empty()) addText("\n", 1);
+    if (!m_partial.empty()) endLine();
+    if (m_shell) hangUp();
     SDL_DestroyProcess(m_proc);
     m_proc = nullptr;
-    m_exit = code;
+    m_exit = endCode(code);
+}
+
+// The shell has ended by itself: what it left running in the background goes
+// too, as when a terminal window closes.
+void Emulator::hangUp() {
+#ifdef _WIN32
+    if (m_job) CloseHandle(m_job);
+    m_job = nullptr;
+#else
+    if (pid() > 0) kill(-pid_t(pid()), SIGHUP);
+#endif
 }
 
 // Ends the process, a shell with everything it started.
@@ -254,7 +310,7 @@ void Emulator::killTree(bool force) {
         return;
     }
 #else
-    if (m_shell) {
+    if (m_shell && pid() > 0) {
         // No group: it was stopped before it made one, or all of it has ended.
         if (kill(-pid_t(pid()), force ? SIGKILL : SIGTERM) == 0 || errno != ESRCH) return;
     }
@@ -263,13 +319,6 @@ void Emulator::killTree(bool force) {
 }
 
 void Emulator::stop() {
-#ifdef _WIN32
-    // A shell that ended by itself may have left something running.
-    if (!m_proc && m_job) {
-        CloseHandle(m_job);
-        m_job = nullptr;
-    }
-#endif
     if (!m_proc) return;
     // Ask first, then force. On Windows the polite kill posts WM_CLOSE, which
     // pcsx-redux run without its UI never reads, so waiting on it alone hangs.
@@ -287,5 +336,5 @@ void Emulator::stop() {
     drain();
     SDL_DestroyProcess(m_proc);
     m_proc = nullptr;
-    m_exit = code;
+    m_exit = endCode(code);
 }

@@ -25,7 +25,8 @@ public:
     bool start(const std::vector<std::string>& cmd, std::string* error);
     // Starts the system's command shell (sh, cmd.exe) in `dir`, reading its
     // commands from write(). Not a terminal: programs that draw a screen or
-    // ask for a password do not work in it. stop() also ends what it started.
+    // ask for a password do not work in it. What it started ends with it,
+    // whether stop() ends it or it exits by itself.
     bool startShell(const std::string& dir, std::string* error);
     // Sends `text` to a shell's input. False when it cannot take it.
     bool write(const std::string& text);
@@ -53,13 +54,18 @@ public:
 private:
     bool launch(const std::vector<std::string>& cmd, const char* dir, bool shell, std::string* error);
     void killTree(bool force);
+    void hangUp();
+    int endCode(int code);
+    void endLine();
     void drain();
     void addText(const char* data, size_t n);
     SDL_Process* m_proc = nullptr;
-    void* m_job = nullptr;  // Windows: the shell's job object
+    void* m_job = nullptr;     // Windows: the shell's job object
+    void* m_handle = nullptr;  // Windows: the shell's process, for its exit code
     bool m_shell = false;
     std::optional<int> m_exit;
     std::deque<std::string> m_lines;
     std::string m_partial;
+    bool m_restart = false;  // a \r came last
     uint64_t m_total = 0;
 };
