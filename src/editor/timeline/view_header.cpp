@@ -246,6 +246,10 @@ void TimelinePanel::trackMenu(editor::Document& doc) {
                 ImGui::MenuItem("Drive instead", nullptr, false, false);
                 if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Camera and rumble tracks have no target");
             }
+            if (ImGui::MenuItem("Remove track")) {
+                editor::removeTrack(doc, m_ref, ti);
+                m_sel = {};
+            }
             if (splash::hasAxes(t.type)) {
                 ImGui::Separator();
                 const bool object = editor::needsTarget(t.type);
@@ -262,7 +266,7 @@ void TimelinePanel::trackMenu(editor::Document& doc) {
                                                                                 : "Off: the %s keeps its own value on this axis",
                                           who);
                 }
-                if (ImGui::MenuItem("Keys are offsets from the start", nullptr, t.relative))
+                if (ImGui::MenuItem("Offset keys", nullptr, t.relative))
                     editor::setTrackAxes(doc, m_ref, ti, t.keepAxes, !t.relative);
                 nameRect("timeline.trackmenu/offset", ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
                 if (ImGui::IsItemHovered())
@@ -271,10 +275,6 @@ void TimelinePanel::trackMenu(editor::Document& doc) {
                                           : "The keys move the %s from where it is when playback starts.\nThe keys are converted, the motion stays the same.",
                                       who);
                 ImGui::Separator();
-            }
-            if (ImGui::MenuItem("Remove track")) {
-                editor::removeTrack(doc, m_ref, ti);
-                m_sel = {};
             }
         }
         ImGui::EndPopup();
