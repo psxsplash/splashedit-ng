@@ -263,8 +263,8 @@ void testObjectRamBudget() {
 // at 1347438 bytes crashed; the meter read 86% and 93% when it
 // still had the heap of an older engine and no stack.
 void testEngineRamCapacity() {
-    CHECK(splash::kEngineHeapStart == 0x800b6770u);
-    CHECK(splash::kEngineHeapBytes == size_t(0x801ffff8u - 0x800b6770u));
+    CHECK(splash::kEngineHeapStart == 0x800b7f70u);
+    CHECK(splash::kEngineHeapBytes == size_t(0x801ffff8u - 0x800b7f70u));
     CHECK(splash::kEngineStackReserve == 32 * 1024);
     splash::ExportStats s;
     const size_t capacity = splash::ramBudget(s).capacity;

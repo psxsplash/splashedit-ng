@@ -80,10 +80,10 @@ Agent.CanSee(actor: ActorObject, target: ActorObject): boolean
 Agent.CanHear(actor: ActorObject, target: ActorObject): boolean
 Agent.SetVisionRange(actor: ActorObject, range: num)
 Agent.GetVisionRange(actor: ActorObject): integer
-Agent.SetVisionAngle(actor: ActorObject, deg: number)
+Agent.SetVisionAngle(actor: ActorObject, deg: num)
 Agent.SetHearingRange(actor: ActorObject, range: num)
 Agent.GetHearingRange(actor: ActorObject): integer
-Agent.SetAlertTimeout(actor: ActorObject, frames: number)
+Agent.SetAlertTimeout(actor: ActorObject, frames: num)
 Agent.GetLastKnownPos(actor: ActorObject): Vector3?
 Agent.AddWaypoint(actor: ActorObject, vec3: VectorArg)
 Agent.ClearWaypoints(actor: ActorObject)
@@ -175,16 +175,16 @@ Camera.SetPosition(position: VectorArg)
 Camera.GetRotation(): Vector3
 Camera.SetRotation(rotation: VectorArg)
 Camera.GetForward(): Vector3
-Camera.MoveForward(step: FixedPointObject)
-Camera.MoveBackward(step: FixedPointObject)
-Camera.MoveLeft(step: FixedPointObject)
-Camera.MoveRight(step: FixedPointObject)
+Camera.MoveForward(step: num)
+Camera.MoveBackward(step: num)
+Camera.MoveLeft(step: num)
+Camera.MoveRight(step: num)
 Camera.FollowPsxPlayer(follow: boolean)
 Camera.SetFollowTarget(actor: ActorObject)
 Camera.GetFollowTarget(): ActorObject?
 Camera.ClearFollowTarget()
 Camera.LookAt(target: VectorArg)
-  | (x?: number, y?: num, z?: num)
+  | (x?: num, y?: num, z?: num)
 Camera.GetH(): integer
 Camera.SetH(h: number)
 
@@ -208,7 +208,7 @@ Audio.StopCDDA()
 Audio.TellCDDA(callback: fun(position: FixedPointObject))
 Audio.SetCDDAVolume(left: number, right: number)
 
-Debug.Log(message: string|number)
+Debug.Log(message: any)
 Debug.DrawLine(start: VectorArg, end_: VectorArg, color?: any)
 Debug.DrawBox(center: VectorArg, size: VectorArg, color?: any)
 
@@ -216,13 +216,18 @@ Convert.IntToFp(intValue: number): FixedPointObject
 Convert.FpToInt(fpValue: FixedPointObject): integer
 
 PSXMath.Clamp(value: number, min: number, max: number): integer
+  | (value: num, min: num, max: num): FixedPointObject
 PSXMath.Lerp(a: number, b: number, t: number): integer
-PSXMath.Sign(value: number): integer
+  | (a: num, b: num, t: num): FixedPointObject
+PSXMath.Sign(value: num): integer
 PSXMath.Abs(value: number): integer
+  | (value: num): FixedPointObject
 PSXMath.Min(a: number, b: number): integer
+  | (a: num, b: num): FixedPointObject
 PSXMath.Max(a: number, b: number): integer
-PSXMath.Cos(degrees: number): FixedPointObject
-PSXMath.Sin(degrees: number): FixedPointObject
+  | (a: num, b: num): FixedPointObject
+PSXMath.Cos(degrees: num): FixedPointObject
+PSXMath.Sin(degrees: num): FixedPointObject
 PSXMath.Convert3DTo2D(vec3: VectorArg): x: integer, y: integer, visible: boolean
 
 Random.Number(max: number): integer
@@ -240,7 +245,7 @@ Room.GetCurrent(): integer?
 Room.Count(): integer
 
 Persist.Get(key: string|number): integer?
-Persist.Set(key: string|number, value: number)
+Persist.Set(key: string|number, value?: number|boolean)
 
 MemCard.IsPresent(port: number): present: boolean, err: string?
 MemCard.Format(port: number): ok: boolean, err: string?
@@ -297,17 +302,17 @@ UI.IsCanvasVisible(nameOrIndex: string|CanvasId): boolean
 UI.FindElement(canvasIndex: CanvasId, name: string): ElementId
 UI.SetVisible(handle: ElementId, bool: boolean)
 UI.IsVisible(handle: ElementId): boolean
-UI.SetText(handle: ElementId, text: string|number)
+UI.SetText(handle: ElementId, text: any)
 UI.GetText(handle: ElementId): string
-UI.SetProgress(handle: ElementId, value: number)
+UI.SetProgress(handle: ElementId, value: num)
 UI.GetProgress(handle: ElementId): integer
-UI.SetColor(handle: ElementId, r: number, g: number, b: number)
+UI.SetColor(handle: ElementId, r: num, g: num, b: num)
 UI.GetColor(handle: ElementId): r: integer, g: integer, b: integer
-UI.SetPosition(handle: ElementId, x: number, y: number)
+UI.SetPosition(handle: ElementId, x: num, y: num)
 UI.GetPosition(handle: ElementId): x: integer, y: integer
-UI.SetSize(handle: ElementId, w: number, h: number)
+UI.SetSize(handle: ElementId, w: num, h: num)
 UI.GetSize(handle: ElementId): w: integer, h: integer
-UI.SetProgressColors(handle: ElementId, bgR: number, bgG: number, bgB: number, fillR: number, fillG: number, fillB: number)
+UI.SetProgressColors(handle: ElementId, bgR: num, bgG: num, bgB: num, fillR: num, fillG: num, fillB: num)
 UI.SetFrame(handle: ElementId, cell: number)
 UI.GetFrame(handle: ElementId): integer
 UI.GetElementType(handle: ElementId): integer
@@ -320,15 +325,15 @@ UI.DrawTexturedTriangle(sheet: string|SheetId, p1: Point2D, p2: Point2D, p3: Poi
 
 Sprite.SheetIndex(name: string): SheetId
 Sprite.AnimIndex(name: string): integer
-Sprite.Create(sheetName: string): SpriteId
+Sprite.Create(sheetName: string|SheetId): SpriteId
 Sprite.Destroy(id: SpriteId)
 Sprite.SetPos(id: SpriteId, x: number, y: number)
 Sprite.SetWorldPos(id: SpriteId, x: num, y: num, z: num)
 Sprite.BindToActor(id: SpriteId, actor?: ActorObject, plane?: number, offsetX?: number, offsetY?: number)
 Sprite.SetFrame(id: SpriteId, cell: number)
-Sprite.PlayAnim(id: SpriteId, animName: string, restart?: boolean)
+Sprite.PlayAnim(id: SpriteId, animName: string|number, restart?: boolean)
 Sprite.StopAnim(id: SpriteId)
-Sprite.SetFacingFromYaw(id: SpriteId, firstAnimName: string, directions: number, yaw: num)
+Sprite.SetFacingFromYaw(id: SpriteId, firstAnimName: string|number, directions: number, yaw: num)
 Sprite.SetVisible(id: SpriteId, bool: boolean)
 Sprite.IsVisible(id: SpriteId): boolean
 Sprite.SetFlip(id: SpriteId, flipX?: boolean, flipY?: boolean)
@@ -368,7 +373,7 @@ Tile.ObjectCount(): integer
 Tile.ObjectAt(i: number): kind: integer?, id: integer?, x: integer?, z: integer?
 
 Player.SetPosition(position: VectorArg)
-  | (x: number, y: number, z: number)
+  | (x: num, y: num, z: num)
 Player.GetPosition(): Vector3
 Player.SetRotation(rotation: VectorArg)
 Player.GetRotation(): Vector3
