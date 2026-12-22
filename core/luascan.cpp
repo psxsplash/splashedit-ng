@@ -214,11 +214,11 @@ std::vector<MemCardUse> memCardUses(const std::string& source) {
     return uses;
 }
 
-std::vector<TriggerBoxRef> triggerBoxRefs(const std::string& source) {
+std::vector<TableRef> tableRefs(const std::string& source, const char* table) {
     const std::vector<Tok> t = tokens(source);
-    std::vector<TriggerBoxRef> refs;
+    std::vector<TableRef> refs;
     for (long k = 0; k < long(t.size()); k++) {
-        if (!isWord(t, k, "TriggerBoxes") || isPunct(t, k - 1, ":")) continue;
+        if (!isWord(t, k, table) || isPunct(t, k - 1, ":")) continue;
         // A field of another table is not it, except _G's.
         if (isPunct(t, k - 1, ".") && !isWord(t, k - 2, "_G")) continue;
         std::string name;

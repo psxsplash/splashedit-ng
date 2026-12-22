@@ -288,10 +288,17 @@ struct Completions {
     std::string prefix;
 };
 
-// Candidates at `p`: after `Table.` the table's members, otherwise keywords,
+// A table of the open scene's names (TimelineEvents, TriggerBoxes).
+struct SceneTable {
+    std::string table;
+    std::vector<std::string> names;
+};
+
+// Candidates at `p`: after `Table.` the table's members (for one of `scene`,
+// its names that are one word), otherwise keywords,
 // globals, the API and the file's own names. Best match first; empty
 // prefixes only complete members (or everything when `force`).
-Completions complete(const std::vector<std::string>& lines, Pos p, bool force = false);
+Completions complete(const std::vector<std::string>& lines, Pos p, bool force = false, const std::vector<SceneTable>& scene = {});
 
 // --- Script files -----------------------------------------------------------
 

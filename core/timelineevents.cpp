@@ -49,6 +49,19 @@ std::string timelineEventsLua(const std::vector<TimelineEvent>& events) {
     return L;
 }
 
+std::vector<std::string> timelineEventRefWarnings(const std::string& script, const std::vector<TableRef>& refs,
+                                                  const std::vector<TimelineEvent>& events) {
+    std::vector<std::string> out;
+    std::set<std::string> said;
+    for (const TableRef& r : refs) {
+        if (r.name.empty() || !said.insert(r.name).second) continue;
+        if (std::any_of(events.begin(), events.end(), [&](const TimelineEvent& e) { return e.name == r.name; })) continue;
+        out.push_back(script + " line " + std::to_string(r.line) + ": TimelineEvents." + r.name + ": the scene has no Timeline event named '" +
+                      r.name + "', so this is nil");
+    }
+    return out;
+}
+
 const TimelineEvent* findTimelineEvent(const std::vector<TimelineEvent>& events, int id) {
     for (const TimelineEvent& e : events)
         if (e.id == id) return &e;

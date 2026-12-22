@@ -8,6 +8,7 @@
 #include <set>
 
 #include "editor/document.hh"
+#include "timelineevents.hh"
 #include "editor/timeline/view_internal.hh"
 #include "ui/icons.h"
 #include "ui/theme.h"
@@ -32,14 +33,19 @@ ImU32 trackColor(TrackType t) {
 
 ImU32 withAlpha(ImU32 c, int a) { return (c & 0x00ffffffu) | (ImU32(a) << IM_COL32_A_SHIFT); }
 
-std::string fmtValue(TrackType t, const KeyValue& v) {
+std::string fmtValue(const editor::Document& doc, TrackType t, const KeyValue& v) {
     if (editor::isDiscrete(t)) return v[0] > 0.5f ? "on" : "off";
     if (t == TrackType::RoomVisible) {
-        std::string s = "Room " + std::to_string(int(std::lround(v[0]))) + (v[1] > 0.5f ? " shown" : " hidden");
+        const int r = int(std::lround(v[0]));
+        const std::vector<std::string> rooms = editor::roomNames(doc);
+        std::string s = (r >= 0 && r < int(rooms.size()) ? rooms[size_t(r)] : "Room " + std::to_string(r)) + (v[1] > 0.5f ? " shown" : " hidden");
         return v[2] > 0.5f ? s + ", forced" : s;
     }
-    if (t == TrackType::LuaEvent)
-        return "Event " + std::to_string(int(std::lround(v[0]))) + ", arg " + std::to_string(int(std::lround(v[1])));
+    if (t == TrackType::LuaEvent) {
+        const int id = int(std::lround(v[0]));
+        const splash::TimelineEvent* e = splash::findTimelineEvent(doc.scene().timelineEvents, id);
+        return (e ? e->name : "Event " + std::to_string(id)) + ", arg " + std::to_string(int(std::lround(v[1])));
+    }
     if (t == TrackType::ParticleEvent) {
         const int a = int(std::lround(v[0]));
         if (a != int(splash::ParticleAction::Burst)) return editor::particleActionName(a);

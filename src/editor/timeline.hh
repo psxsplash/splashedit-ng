@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "particles.hh"
 #include "scene.hh"
 #include "skin.hh"
 
@@ -120,6 +121,10 @@ std::array<float, 3> defaultCommandKey(const Document& doc, splash::TrackType t)
 // free id, as one undo step; returns the id, or nullopt when the name is not
 // a Lua identifier or another event has it.
 std::optional<int> addTimelineEvent(Document& doc, const std::string& name);
+// The Lua event keys of the scene's cutscenes and animations that fire it.
+int timelineEventUses(const Document& doc, int id);
+// Refused (no step) while a key fires it, or when no event has the id.
+bool removeTimelineEvent(Document& doc, int id);
 // Camera and rumble tracks drive no named target.
 bool needsTarget(splash::TrackType t);
 // Animations have no camera tracks.
@@ -199,6 +204,15 @@ struct ScriptRenames {
 // it still holds what the step left there, so a file edited since is left
 // alone. `scripts` gets what was rewritten.
 bool renameSequence(Document& doc, SeqRef ref, const std::string& name, ScriptRenames* scripts = nullptr);
+// Renames the event and, in the same undo step, its name in the scene's
+// scripts on disk, as renameSequence does. Refused when `name` is not a Lua
+// identifier or an event has it.
+bool renameTimelineEvent(Document& doc, int id, const std::string& name, ScriptRenames* scripts = nullptr);
+// `lua` with TimelineEvents.<from> and TimelineEvents["<from>"] naming `to`,
+// and a block script with its "when timeline event fires" blocks of `from`
+// changed to `to`. `count` gets how many.
+std::string renameEventInLua(const std::string& lua, const std::string& from, const std::string& to, int* count = nullptr);
+std::string renameEventInBlocks(const std::string& text, const std::string& from, const std::string& to, int* count = nullptr);
 // Removes the sequence; the ones after it move down an index.
 bool removeSequence(Document& doc, SeqRef ref);
 // What a view that had `open` shows once `removed` is gone (call after
@@ -426,8 +440,11 @@ struct Preview {
     std::optional<splash::Vec3> cameraRotation;  // degrees
     std::optional<float> cameraH;                // projection H, 1..1024
     ScreenPose screen;
+    // By particle track target: the commands the emitter gets, and the frame.
+    std::map<std::string, std::vector<splash::particles::Command>> particles;
+    int frame = 0;  // 0 without particle tracks
     bool empty() const {
-        return objects.empty() && lights.empty() && !cameraPosition && !cameraRotation && !cameraH && screen.empty();
+        return objects.empty() && lights.empty() && particles.empty() && !cameraPosition && !cameraRotation && !cameraH && screen.empty();
     }
     bool operator==(const Preview&) const = default;
 };

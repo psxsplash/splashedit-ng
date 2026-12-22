@@ -8,7 +8,7 @@ engine really registers). Signatures and docs come from the comments above
 each function in src/luaapi.hh and from psxsplash-docs' lua/api-reference.md
 and lua/events.md when those are found. FixedPoint's members come from
 psyqo-lua's src/lua.cpp (the nugget submodule of psxsplash by default).
-The hand-kept tables (path_api.inc, strings_api.inc, triggers_api.inc: the exporter's, not
+The hand-kept tables (path_api.inc, strings_api.inc, scene_names_api.inc: the exporter's, not
 psxsplash's) are read back and go into psxsplash.d.lua only, after the rest.
 
     python3 tools/gen_lua_api.py --psxsplash ../psxsplash [--docs ../psxsplash-docs]
@@ -497,7 +497,7 @@ def main():
     ap.add_argument("--defs-out", default=os.path.join(here, "..", "src", "editor", "psxsplash.d.lua"),
                     help="lua-language-server definitions written from the same rows")
     ap.add_argument("--hand-kept", nargs="*",
-                    default=[os.path.join(here, "..", "src", "editor", f) for f in ("path_api.inc", "strings_api.inc", "triggers_api.inc")],
+                    default=[os.path.join(here, "..", "src", "editor", f) for f in ("path_api.inc", "strings_api.inc", "scene_names_api.inc")],
                     help="hand-kept .inc tables added to the definitions only")
     a = ap.parse_args()
 

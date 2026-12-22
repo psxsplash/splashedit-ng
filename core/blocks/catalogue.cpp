@@ -40,6 +40,8 @@ const std::vector<BlockSpec> kCatalogue = {
      "Runs the blocks under it when the player enters this trigger's box."},
     {"on_trigger_exit", K::Hat, "when the player leaves the trigger", 0, 0, F::None, "Events",
      "Runs the blocks under it when the player leaves this trigger's box."},
+    {"on_timeline_event", K::Hat, "when timeline event %f fires", 0, 0, F::Event, "Events",
+     "In the scene's script: runs the blocks under it when a cutscene or an animation reaches a key of the chosen Lua event."},
     // Statements and C blocks.
     {"set_var", K::Statement, "set %f to %1", 1, 0, F::Variable, "Variables",
      "Sets the variable to the value."},
@@ -180,6 +182,8 @@ const std::vector<BlockSpec> kCatalogue = {
      "How many frames the game has counted so far."},
     {"my_name", K::Reporter, "my name", 0, 0, F::None, "Objects",
      "The name of the object this script is on."},
+    {"event_number", K::Reporter, "event's number", 0, 0, F::None, "Sound and scenes",
+     "Under a timeline event: the number on the key that fired it (its ARG in the Timeline)."},
     {"in_trigger", K::Boolean, "player in trigger %f?", 0, 0, F::Trigger, "Objects",
      "True while the player is in the chosen trigger box and it is on."},
     {"trigger_on", K::Statement, "turn trigger %f on", 0, 0, F::Trigger, "Objects",
@@ -229,6 +233,7 @@ const Hat kHats[] = {
     {"on_scene_start", "onSceneCreationEnd", "", false},
     {"on_trigger_enter", "onTriggerEnter", "index", false},
     {"on_trigger_exit", "onTriggerExit", "index", false},
+    {"on_timeline_event", "onTimelineEvent", "eventId, eventNumber", false},
 };
 
 const std::set<std::string, std::less<>> kReserved = {
@@ -236,7 +241,7 @@ const std::set<std::string, std::less<>> kReserved = {
     "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in", "local", "nil",
     "not", "or", "repeat", "return", "then", "true", "until", "while",
     // event parameters
-    "self", "dt", "index", "button", "byPlayer",
+    "self", "dt", "index", "button", "byPlayer", "eventId", "eventNumber",
     // psxsplash API tables
     "Actor", "Agent", "Animation", "Audio", "Camera", "Controls", "Convert", "Cutscene", "Debug", "Entity",
     "FixedPoint", "Input", "Interact", "Light", "MemCard", "Net", "Persist", "Player", "PSXMath", "Random", "Scene",
@@ -247,6 +252,7 @@ const std::set<std::string, std::less<>> kReserved = {
     "onCreate", "onUpdate", "onCollideWithPlayer", "onInteract", "onInteractEnter", "onInteractExit",
     "onButtonPress", "onButtonRelease", "onEnable",
     "onDisable", "onSceneCreationStart", "onSceneCreationEnd", "onTriggerEnter", "onTriggerExit",
+    "onTimelineEvent",
     // helpers the generated Lua defines for wait blocks
     "tasks", "wait", "startTask", "resumeTask"};
 

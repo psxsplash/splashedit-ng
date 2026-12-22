@@ -109,7 +109,7 @@ void testHandKeptLuaDefinitions() {
     static const editor::lua::ApiSymbol rows[] = {
 #include "editor/path_api.inc"
 #include "editor/strings_api.inc"
-#include "editor/triggers_api.inc"
+#include "editor/scene_names_api.inc"
     };
     const std::string_view defs = editor::lua::luaDefinitions();
     int functions = 0;

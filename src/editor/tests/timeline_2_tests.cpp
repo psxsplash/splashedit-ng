@@ -780,8 +780,12 @@ void testParticleTrack() {
     CHECK(editor::setKeysComponent(d, cut, {*k1}, 1, {4.0f}));
     CHECK(editor::setKeysInterp(d, cut, {*k1}, Interp::Linear));
     CHECK(editor::addKey(d, anim, at, 3, editor::KeyValue{3, 0, 0}).has_value());
-    // Nothing for the Scene view to pose.
-    CHECK(editor::samplePreview(d, cut, 30).empty());
+    // The Scene view gets the commands, and the frame to run them to.
+    {
+        const editor::Preview p = editor::samplePreview(d, cut, 30.5f);
+        CHECK(!p.empty() && p.objects.empty() && p.frame == 30 && p.particles.size() == 1);
+        CHECK((p.particles.at("Sparks") == std::vector<splash::particles::Command>{{10, 1, 4}, {25, 2, 7}}));
+    }
 
     // The scene file keeps it.
     splash::saveScene(d.scene(), dir / "a.scene");
@@ -1004,7 +1008,58 @@ void testRoomAndLuaEventTracks() {
     }
 }
 
+// The scene's events renamed, in its scripts too, and removed.
+void testTimelineEventEdits() {
+    namespace fs = std::filesystem;
+    int n = 0;
+    CHECK(editor::renameEventInLua("if id == TimelineEvents.Door or id == _G.TimelineEvents[\"Door\"] then\n"
+                                   "  local s = 'TimelineEvents.Door' -- TimelineEvents.Door\n"
+                                   "  my.TimelineEvents.Door = TimelineEvents.Doorbell\nend",
+                                   "Door", "Gate", &n) ==
+          "if id == TimelineEvents.Gate or id == _G.TimelineEvents[\"Gate\"] then\n"
+          "  local s = 'TimelineEvents.Door' -- TimelineEvents.Door\n"
+          "  my.TimelineEvents.Door = TimelineEvents.Doorbell\nend");
+    CHECK(n == 2);
+    const std::vector<splash::TableRef> refs = splash::tableRefs("x = TimelineEvents.Door\ny = TimelineEvents.Dor\nz = TimelineEvents.Dor", "TimelineEvents");
+    const std::vector<std::string> warned = splash::timelineEventRefWarnings("a.lua", refs, {{"Door", 3, {}}});
+    CHECK(warned.size() == 1 && warned[0].rfind("a.lua line 2: TimelineEvents.Dor: the scene has no Timeline event named 'Dor'", 0) == 0);
+
+    const fs::path dir = g_outDir / "eventedits";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    const std::string before = "function onTimelineEvent(id, arg)\n    if id == TimelineEvents.Door then end\nend\n";
+    std::ofstream(dir / "scene.lua", std::ios::binary) << before;
+    splash::Scene sc;
+    sc.settings.script = "scene.lua";
+    sc.timelineEvents = {{"Door", 3, {}}, {"Alarm", 1, {}}};
+    splash::Animation an;
+    an.name = "ping";
+    an.durationFrames = 20;
+    splash::CutsceneTrack t;
+    t.type = splash::TrackType::LuaEvent;
+    t.keyframes.resize(1);
+    t.keyframes[0].value[0] = 3;
+    an.tracks.push_back(t);
+    sc.animations.push_back(an);
+    splash::saveScene(sc, dir / "a.scene");
+    editor::Document d;
+    CHECK(!d.load(dir, dir / "a.scene"));
+    CHECK(editor::timelineEventUses(d, 3) == 1 && editor::timelineEventUses(d, 1) == 0);
+    CHECK(!editor::renameTimelineEvent(d, 3, "Alarm") && !editor::renameTimelineEvent(d, 3, "Door") && !editor::renameTimelineEvent(d, 3, "a b") &&
+          !editor::renameTimelineEvent(d, 9, "Gate"));
+    editor::ScriptRenames sr;
+    CHECK(editor::renameTimelineEvent(d, 3, "Gate", &sr) && sr.refs == 1 && sr.files == std::vector<std::string>{"scene.lua"});
+    CHECK(d.scene().timelineEvents[0].name == "Gate" && d.scene().timelineEvents[0].id == 3);
+    CHECK(fileBytes(dir / "scene.lua").find("TimelineEvents.Gate") != std::string::npos);
+    CHECK(d.undo() && d.scene().timelineEvents[0].name == "Door" && fileBytes(dir / "scene.lua") == before);
+    // One a key fires stays.
+    CHECK(!editor::removeTimelineEvent(d, 3) && !editor::removeTimelineEvent(d, 9));
+    CHECK(editor::removeTimelineEvent(d, 1) && d.scene().timelineEvents.size() == 1 && d.scene().timelineEvents[0].id == 3);
+    CHECK(d.undo() && d.scene().timelineEvents.size() == 2);
+}
+
 TEST(Timeline, testScreenFx) { testScreenFx(); }
+TEST(Timeline, testTimelineEventEdits) { testTimelineEventEdits(); }
 TEST(Timeline, testParticleTrack) { testParticleTrack(); }
 TEST(Timeline, testRoomAndLuaEventTracks) { testRoomAndLuaEventTracks(); }
 TEST(Timeline, testTimelineRetarget) { testTimelineRetarget(); }
