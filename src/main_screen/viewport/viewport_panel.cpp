@@ -441,7 +441,7 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
 
     if (st.gizmos) {
         dl->ChannelsSetCurrent(kScene);
-        sceneOverlays(dl, view, mn, sz, flats, shown, sel, st.live.result(), st);
+        sceneOverlays(doc, dl, view, mn, sz, flats, shown, sel, st.live.result(), st);
     }
     // Build > Performance Map's readings, with their legend.
     dl->ChannelsSetCurrent(kScene);

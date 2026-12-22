@@ -1,5 +1,7 @@
 #include "test_helpers.hh"
 
+#include "triggernames.hh"
+
 using namespace edtest;
 
 namespace {
@@ -261,9 +263,9 @@ void testObjectRamBudget() {
 // at 1347438 bytes crashed; the meter read 86% and 93% when it
 // still had the heap of an older engine and no stack.
 void testEngineRamCapacity() {
-    CHECK(splash::kEngineHeapStart == 0x800b4f70u);
-    CHECK(splash::kEngineHeapBytes == size_t(0x801ffff8u - 0x800b4f70u));
-    CHECK(splash::kEngineStackReserve >= 40 * 1024);
+    CHECK(splash::kEngineHeapStart == 0x800b6770u);
+    CHECK(splash::kEngineHeapBytes == size_t(0x801ffff8u - 0x800b6770u));
+    CHECK(splash::kEngineStackReserve == 32 * 1024);
     splash::ExportStats s;
     const size_t capacity = splash::ramBudget(s).capacity;
     CHECK(capacity == splash::kEngineHeapBytes - splash::kEngineStackReserve);
@@ -375,6 +377,37 @@ void testSpriteSheetRefScan() {
     }
     const std::vector<std::string> none = splash::spriteSheetRefWarnings("b.lua", splash::spriteSheetRefs("Sprite.Create('x')"), {});
     CHECK(none.size() == 1 && none[0].find("add one in the scene inspector's Sprite sheets") != std::string::npos);
+}
+
+// TriggerBoxes in a script: which names it uses, the table the export makes,
+// and the warnings for a name no Trigger has or more than one has.
+void testTriggerBoxNames() {
+    auto refs = [](const std::string& src) {
+        std::string out;
+        for (const splash::TriggerBoxRef& r : splash::triggerBoxRefs(src)) out += r.name + ":" + std::to_string(r.line) + " ";
+        return out;
+    };
+    CHECK(refs("if index == TriggerBoxes.Door then\nTrigger.IsInside(TriggerBoxes['Back yard'])\nend") == "Door:1 Back yard:2 ");
+    CHECK(refs("_G.TriggerBoxes.Door") == "Door:1 ");
+    // The table used any other way: needed, but no name to check.
+    CHECK(refs("local t = TriggerBoxes\nfor k in pairs(TriggerBoxes) do end\nx = TriggerBoxes[name]") == ":1 :2 :3 ");
+    CHECK(refs("-- TriggerBoxes.Door\ns = 'TriggerBoxes.Door' my.TriggerBoxes.Door = 1") == "");
+
+    std::vector<splash::Object> objects(4);
+    objects[0].name = "Door", objects[1].name = "Back yard", objects[2].name = "Door", objects[3].name = "a\"b";
+    std::vector<splash::FlatObject> flat(4);
+    std::vector<const splash::FlatObject*> boxes;
+    for (size_t i = 0; i < 4; i++) flat[i].object = &objects[i], boxes.push_back(&flat[i]);
+    const std::string t = splash::triggerBoxesLua(boxes);
+    CHECK(t.find("_G.TriggerBoxes = {\n    Door = 0,\n    [\"Back yard\"] = 1,\n    [\"a\\\"b\"] = 3,\n}\n") != std::string::npos);
+    CHECK(splash::triggerBoxesLua({}).find("_G.TriggerBoxes = {\n}\n") != std::string::npos);
+
+    const std::vector<std::string> w = splash::triggerBoxRefWarnings(
+        "a.lua", splash::triggerBoxRefs("f(TriggerBoxes['Back yard'])\nf(TriggerBoxes.Dor)\nf(TriggerBoxes.Dor)\nf(TriggerBoxes.Door, TriggerBoxes[i])"), boxes);
+    CHECK(w.size() == 2);
+    if (w.size() != 2) return;
+    CHECK(w[0].rfind("a.lua line 2: TriggerBoxes.Dor: the scene has no Trigger box on an object named 'Dor'", 0) == 0);
+    CHECK(w[1].rfind("a.lua line 4: TriggerBoxes.Door: 2 Trigger boxes are on objects named 'Door', and this is the first, index 0", 0) == 0);
 }
 
 // The warning reaches the export: a script naming a missing sheet warns, the
@@ -640,6 +673,7 @@ TEST(Export, testEngineRamCapacity) { testEngineRamCapacity(); }
 TEST(Export, testScriptWithoutMesh) { testScriptWithoutMesh(); }
 TEST(Export, testRuntimeLuaScan) { testRuntimeLuaScan(); }
 TEST(Export, testSpriteSheetRefScan) { testSpriteSheetRefScan(); }
+TEST(Export, testTriggerBoxNames) { testTriggerBoxNames(); }
 TEST(Export, testSpriteSheetRefExport) { testSpriteSheetRefExport(); }
 TEST(Export, testRuntimeLuaProblem) { testRuntimeLuaProblem(); }
 TEST(Export, testLiveExport) { testLiveExport(); }

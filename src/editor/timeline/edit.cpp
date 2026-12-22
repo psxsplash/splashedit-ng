@@ -219,6 +219,20 @@ int addFollowPathTrack(Document& doc, SeqRef ref, const std::string& target, con
     return added;
 }
 
+namespace timeline_detail {
+bool replaceTrackAxes(Document& doc, SeqRef ref, int track, uint8_t keepAxes, bool relative, const KeyValue& shift) {
+    return editSeq(doc, ref, [&](SeqMut& m) {
+        if (!trackOk(m, track)) return false;
+        CutsceneTrack& t = (*m.tracks)[size_t(track)];
+        t.keepAxes = keepAxes;
+        t.relative = relative;
+        for (Keyframe& k : t.keyframes)
+            for (size_t i = 0; i < 3; ++i) k.value[i] += shift[i];
+        return true;
+    });
+}
+}  // namespace timeline_detail
+
 bool setTrackPath(Document& doc, SeqRef ref, int track, const std::string& path) {
     return editSeq(doc, ref, [&](SeqMut& m) {
         if (!trackOk(m, track)) return false;
@@ -309,7 +323,7 @@ std::optional<KeyRef> addKey(Document& doc, SeqRef ref, int track, int frame, st
     // An event track's key is a command, not a value along a curve: a new one plays.
     const KeyValue v = value  ? *value
                        : event ? KeyValue(defaultCommandKey(doc, cur.type))
-                               : sample(cur, float(frame), initialValue(doc, cur));
+                               : authoredAt(doc, cur, float(frame));
     std::optional<KeyRef> added;
     editSeq(doc, ref, [&](SeqMut& m) {
         std::vector<Keyframe>& keys = (*m.tracks)[size_t(track)].keyframes;
@@ -419,7 +433,7 @@ TimelineClipboard copySelection(const Document& doc, SeqRef ref, const Selection
     for (const KeyRef& k : std::set<KeyRef>(sel.keys.begin(), sel.keys.end()))
         if (const Keyframe* kf = key(doc, ref, k)) {
             const CutsceneTrack& t = (*tracks)[size_t(k.track)];
-            clip.keys.push_back({t.type, t.target, *kf});
+            clip.keys.push_back({t.type, t.target, *kf, t.keepAxes, t.relative});
             first = std::min(first, kf->frame);
         }
     if (const auto* audio = seqAudio(doc, ref))
@@ -458,6 +472,8 @@ std::optional<Selection> pasteClipboard(Document& doc, SeqRef ref, const Timelin
                 CutsceneTrack tr;
                 tr.type = ck.type;
                 tr.target = needsTarget(ck.type) ? ck.target : std::string();
+                tr.keepAxes = ck.keepAxes;
+                tr.relative = ck.relative;
                 m.tracks->push_back(std::move(tr));
                 t = m.tracks->end() - 1;
             }

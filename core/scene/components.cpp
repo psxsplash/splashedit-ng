@@ -98,8 +98,11 @@ json writeNavigation(const NavigationComponent& nc) {
     return j;
 }
 
+const char* const kTriggerShapes[3] = {"box", "sphere", "cylinder"};
+
 json writeTrigger(const TriggerComponent& t) {
     json j = {{"type", "trigger"}, {"size", vec3(t.size)}, {"lua", t.lua.empty() ? json(nullptr) : json(t.lua)}};
+    if (t.shape != TriggerShape::Box) j["shape"] = kTriggerShapes[size_t(t.shape)];
     putReverb(j, t.reverb);
     putExtras(j, t.extra);
     return j;
@@ -142,6 +145,7 @@ json writeInteractable(const InteractableComponent& it) {
               {"cooldownFrames", it.cooldownFrames}, {"showPrompt", it.showPrompt},
               {"promptCanvas", it.promptCanvas}, {"lineOfSight", it.lineOfSight},
               {"facingAngle", it.facingAngle}};
+    if (it.box) j["shape"] = "box";
     putExtras(j, it.extra);
     return j;
 }

@@ -184,7 +184,15 @@ std::string trackLabel(const CutsceneTrack& t) {
               : t.type == TrackType::LuaEvent                                       ? "Lua"
                                                                                      : "Camera";
     if (t.type == TrackType::FollowPath) return who + ": Follow " + (t.path.empty() ? std::string("(no path)") : t.path);
-    return who + ": " + propertyName(t.type);
+    std::string label = who + ": " + propertyName(t.type);
+    if (splash::hasAxes(t.type) && (t.keepAxes || t.relative)) {
+        std::string axes;
+        if (t.keepAxes)
+            for (int i = 0; i < 3; ++i)
+                if (!(t.keepAxes & (1 << i))) axes += "XYZ"[i];
+        label += " (" + axes + (t.relative ? axes.empty() ? "offset" : ", offset" : "") + ")";
+    }
+    return label;
 }
 
 std::string cameraStartHint(const CutsceneTrack& t) {
@@ -193,6 +201,7 @@ std::string cameraStartHint(const CutsceneTrack& t) {
         return {};
     int first = t.keyframes.front().frame & 0x1FFF;  // as the export packs it
     for (const Keyframe& k : t.keyframes) first = std::min(first, k.frame & 0x1FFF);
+    if (t.relative) return "The keys are added to where the camera is when the cutscene starts.";
     if (first == 0) return "Cuts to the first key at frame 0. Key it later to blend in from where the camera is.";
     return "Blends in from where the camera is when the cutscene starts to the first key at frame " + std::to_string(first) + ".";
 }

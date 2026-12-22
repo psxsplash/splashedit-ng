@@ -70,7 +70,8 @@ public:
     struct Context {
         // lights: the runtime point lights, the ones Light.Find can reach.
         // emitters: objects with a Particle Emitter, the names Particles.Play takes.
-        std::vector<std::string> objects, sounds, cutscenes, lights, emitters;
+        // triggers: objects with an exported Trigger, the names TriggerBoxes has.
+        std::vector<std::string> objects, sounds, cutscenes, lights, emitters, triggers;
         // stringKeys: the project's string table; uiTexts: "Canvas/Element" text elements.
         std::vector<std::string> stringKeys, uiTexts;
     };

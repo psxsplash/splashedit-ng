@@ -1,5 +1,6 @@
 #include "blocks.hh"
 #include "blocks/internal.hh"
+#include "triggernames.hh"
 
 #include <algorithm>
 #include <cmath>
@@ -12,20 +13,7 @@ namespace splash {
 
 using namespace blocks_detail;
 
-namespace {
-
-using K = BlockKind;
-using F = BlockField;
-
-// ---- Lua ----------------------------------------------------------------
-
-// Lua 5.2 binary precedence, low to high; atoms are names, calls, literals.
-enum Prec { Or = 1, And, Cmp, Concat, Add, Mul, Unary, Atom };
-
-struct Expr {
-    std::string s;
-    int prec = Atom;
-};
+namespace blocks_detail {
 
 std::string luaString(const std::string& s) {
     std::string o = "\"";
@@ -43,6 +31,23 @@ std::string luaString(const std::string& s) {
     }
     return o + "\"";
 }
+
+}  // namespace blocks_detail
+
+namespace {
+
+using K = BlockKind;
+using F = BlockField;
+
+// ---- Lua ----------------------------------------------------------------
+
+// Lua 5.2 binary precedence, low to high; atoms are names, calls, literals.
+enum Prec { Or = 1, And, Cmp, Concat, Add, Mul, Unary, Atom };
+
+struct Expr {
+    std::string s;
+    int prec = Atom;
+};
 
 bool allDigits(std::string_view s) {
     return !s.empty() && std::all_of(s.begin(), s.end(), [](char c) { return c >= '0' && c <= '9'; });
@@ -207,6 +212,12 @@ struct Gen {
         return luaString(b.field);
     }
 
+    // A trigger box by its object's name: the export gives scripts the indexes.
+    std::string trigger(const Block& b, const std::string& at) {
+        if (b.field.empty()) error(at, "no trigger chosen");
+        return triggerBoxExpr(b.field);
+    }
+
     std::string colour(const Block& b, const std::string& at) {
         int r = 0, g = 0, bl = 0;
         if (!parseBlockColor(b.field, r, g, bl)) error(at, b.field.empty() ? "no colour chosen" : "not a colour: " + b.field);
@@ -306,6 +317,8 @@ struct Gen {
         }
         if (op == "position_x" || op == "position_y" || op == "position_z")
             return {"Entity.GetPosition(" + object(b, at).s + ")." + op.substr(9), Atom};
+        if (op == "in_trigger") return {"Trigger.IsInside(" + trigger(b, at) + ")", Atom};
+        if (op == "in_range") return {"Interact.IsInside(" + object(b, at).s + ")", Atom};
         // nil (no such path) reads 0, so = < > keep working.
         if (op == "path_progress") return {"(Path.GetProgress(" + object(b, at).s + ") or 0)", Atom};
         if (op == "path_running") return {"Path.IsRunning(" + object(b, at).s + ")", Atom};
@@ -400,6 +413,8 @@ struct Gen {
                 line(out, depth, "Light.SetEnabled(" + light(b, at) + (op == "light_on" ? ", true)" : ", false)"));
             } else if (op == "particles_play" || op == "particles_stop") {
                 line(out, depth, std::string(op == "particles_play" ? "Particles.Play(" : "Particles.Stop(") + emitter(b, at) + ")");
+            } else if (op == "trigger_on" || op == "trigger_off") {
+                line(out, depth, "Trigger.SetEnabled(" + trigger(b, at) + (op == "trigger_on" ? ", true)" : ", false)"));
             } else if (op == "particles_burst") {
                 const std::string e = emitter(b, at);
                 line(out, depth, "Particles.Burst(" + e + ", " + input(b, 0, at).s + ")");

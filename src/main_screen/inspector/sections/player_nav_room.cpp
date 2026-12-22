@@ -1,4 +1,5 @@
 #include "main_screen/inspector/sections/sections.h"
+#include "triggernames.hh"
 
 namespace mainscreen {
 
@@ -100,10 +101,26 @@ void triggerSection(ObjectInspector& cx) {
         const splash::TriggerComponent& tr = *o->trigger;
         top = y;
         compSection("s_trigger", editor::ComponentKind::Trigger);
+        {
+            const ImRect sr = row("ltshape", "Shape", "What the player walks into. A Sphere or an upright Cylinder has no corners to catch on; "
+                                                     "a Cylinder ignores the object's rotation.");
+            nameRect("obj.tshape", sr);
+            static const char* const shapes[3] = {"Box", "Sphere", "Cylinder"};
+            const int pick = dropdownMenu("tshape", sr, nullptr, shapes[int(tr.shape)], {shapes[0], shapes[1], shapes[2]}, int(tr.shape));
+            if (pick >= 0) doc.edit(path, [pick](splash::Object& ob) { ob.trigger->shape = splash::TriggerShape(pick); });
+        }
         float sz[3] = {tr.size.x, tr.size.y, tr.size.z};
-        commit(vec3Field("tsize", row("ltsize", "Size", "The box, in metres, centred on the object."), fmtFixed(tr.size.x).c_str(),
-                         fmtFixed(tr.size.y).c_str(), fmtFixed(tr.size.z).c_str(), nullptr, sz),
-               "tsize", [&](splash::Object& ob) { ob.trigger->size = {std::max(0.0f, sz[0]), std::max(0.0f, sz[1]), std::max(0.0f, sz[2])}; });
+        if (tr.shape != splash::TriggerShape::Box) {
+            cx.number("tradius", "Radius", "From the middle to the edge, before the object's scale.", tr.size.x * 0.5f, "m", "tradius", 0, 500,
+                      [](splash::Object& ob, float v) { ob.trigger->size.x = ob.trigger->size.z = v * 2; });
+            if (tr.shape == splash::TriggerShape::Cylinder)
+                cx.number("theight", "Height", "From bottom to top, centred on the object.", tr.size.y, "m", "theight", 0, 1000,
+                          [](splash::Object& ob, float v) { ob.trigger->size.y = v; });
+        } else {
+            commit(vec3Field("tsize", row("ltsize", "Size", "The box, in metres, centred on the object."), fmtFixed(tr.size.x).c_str(),
+                             fmtFixed(tr.size.y).c_str(), fmtFixed(tr.size.z).c_str(), nullptr, sz),
+                   "tsize", [&](splash::Object& ob) { ob.trigger->size = {std::max(0.0f, sz[0]), std::max(0.0f, sz[1]), std::max(0.0f, sz[2])}; });
+        }
         bool found = !tr.lua.empty() && doc.fileExists(tr.lua);
         if (slotField(st, doc, static_cast<int>(AssetSlot::TriggerLua), path, "tlua", "obj.tlua", row("ltlua", "Script", "The script, blocks or Lua, that gets the enter and exit calls. Click to pick one."), icon::fileCode,
                        tr.lua.empty() || found ? kind::script : color::warn, tr.lua.empty() ? "None" : fileName(tr.lua).c_str(), nullptr))
@@ -144,6 +161,22 @@ void triggerSection(ObjectInspector& cx) {
                                                       "turning off a Trigger above it changes it.");
             nameRect("obj.tindex", fr);
             text(dl, ImVec2(fr.Min.x, centerY(f.regular, type::body, fr.Min.y, fr.Max.y)), f.regular, type::body, col, shown.c_str());
+            // The same box in a script: its object's name.
+            if (ti >= 0) {
+                int twin = -1;
+                const std::vector<splash::FlatObject> flat = splash::flatten(doc.scene());
+                const std::vector<const splash::FlatObject*> boxes = splash::exportedTriggers(flat);
+                for (int i = 0; i < ti && twin < 0; i++)
+                    if (boxes[size_t(i)]->object->name == self->name) twin = i;
+                const std::string expr = twin < 0 ? splash::triggerBoxExpr(self->name)
+                                                  : "Same name as Trigger " + std::to_string(twin) + ": rename the object";
+                const ImRect nr = row("ltname", "In scripts", "How a script writes this box's index, by the object's name: Trigger.IsInside(TriggerBoxes.Door), "
+                                                             "or index == TriggerBoxes.Door in onTriggerEnter. It stays right when other Triggers come and go.");
+                nameRect("obj.tname", nr);
+                text(dl, ImVec2(nr.Min.x, centerY(f.regular, type::body, nr.Min.y, nr.Max.y)), f.regular, type::body,
+                     twin < 0 ? color::textDim : color::warn, expr.c_str());
+                report("tname", "trigger name: " + expr);
+            }
             report("tindex", "trigger: " + (self ? self->name : std::string()) + " index " + (ti < 0 ? std::string("none") : std::to_string(ti)));
         }
         static const std::string zoneTip = reverbTip(

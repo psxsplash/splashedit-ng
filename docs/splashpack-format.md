@@ -115,7 +115,7 @@ Cursor model: the reader walks a cursor from `data + headerSize` through section
 ### 2.1 Lua file metadata (cursor, immediately after header)
 `luaFileCount` x 8 bytes: `{ u32 dataOffset (backfilled at end, absolute), u32 length }`. Length = bytecode length if `CompiledLuaBytecode` has an entry keyed by the source text, else UTF-8 byte count of source. Reader: `struct LuaFile { union{u32 luaCodeOffset; const char* luaCode}; u32 length; }` (R:lua.h:12).
 List order: unique `exporter.LuaFile` in exporter order, then `sceneLuaFile` if not present, then trigger-box lua files (uniqueness via `List.Contains`, i.e. Unity object equality).
-This exporter puts generated files first: the strings library when the scene carries strings, then the timeline events constants when the scene names timeline events (`_G.TimelineEvents = { Name = id, ... }`, core/timelineevents.cpp; ids as the `luaEvent` keys hold them, sec. 2.15), so every later script sees both when it runs.
+This exporter puts generated files first: the Trigger boxes' names when a script uses `TriggerBoxes`, the strings library when the scene carries strings, then the timeline events constants when the scene names timeline events (`_G.TimelineEvents = { Name = id, ... }`, core/timelineevents.cpp; ids as the `luaEvent` keys hold them, sec. 2.15), so every later script sees both when it runs.
 
 ### 2.2 GameObjects (cursor) - 92 bytes each, `gameObjectCount`
 Reader: `static_assert(sizeof(GameObject) == 92`.
@@ -139,7 +139,7 @@ Reader flag semantics: R:gameobject.hh `kActive=0x01, kSkinned=0x10, DYNAMIC_LIT
 Only objects with `CollisionType == Dynamic` and a mesh. `{ i32 AABB x6 (of renderMesh.bounds, same transform as 2.2), u8 collisionType=1, u8 layerMask=0xFF, u16 gameObjectIndex, u32 0 }`. Reader: `SPLASHPACKCollider`, `static_assert == 32`.
 
 ### 2.4 Trigger boxes (cursor) - 32 bytes each, `triggerBoxCount`
-`{ i32 minX = fp12(wMin.x/gte), minY = fp12(-wMax.y/gte), minZ = fp12(wMin.z/gte), maxX = fp12(wMax.x/gte), maxY = fp12(-wMin.y/gte), maxZ = fp12(wMax.z/gte); i16 luaFileIndex (-1 none); u8 reverbPreset (0 = not a reverb zone; was pad); u8 0; u32 0 }`, bounds = `PSXTriggerBox.GetWorldBounds()` (AABB of the 8 rotated corners of a box `size` centred on `transform.position`). Reader: `SPLASHPACKTriggerBox`, 32 bytes.
+`{ i32 minX = fp12(wMin.x/gte), minY = fp12(-wMax.y/gte), minZ = fp12(wMin.z/gte), maxX = fp12(wMax.x/gte), maxY = fp12(-wMin.y/gte), maxZ = fp12(wMax.z/gte); i16 luaFileIndex (-1 none); u8 reverbPreset (0 = not a reverb zone; was pad); u8 shape (0 box, 1 sphere, 2 upright cylinder, inside these bounds; was pad); u32 0 }`, bounds = `PSXTriggerBox.GetWorldBounds()` (AABB of the 8 rotated corners of a box `size` centred on `transform.position`). Reader: `SPLASHPACKTriggerBox`, 32 bytes.
 
 ### 2.5 BVH (cursor) - `AlignToFourBytes` first (W:522-523)
 No counts in the section (they live in the header). `bvhNodeCount` x 32 B nodes, then `bvhTriangleRefCount` x 4 B refs.
@@ -148,7 +148,7 @@ Reader: `BVHNode` 32 B, `TriangleRef` 4 B; only read `if (header->bvhNodeCount >
 Builder facts needed for determinism (W:BVH.cs): max 64 tris/leaf, max depth 16, min 8 tris to split, 8-bin SAH on centroids, traversal/intersect cost 1.0; nodes numbered by BFS (queue), left before right; each leaf's refs are sorted with `List<T>.Sort` by `objectIndex` only (introsort, **unstable**) and appended in node order. Triangle source: `mesh.triangles` in index order of every **active** exporter with a mesh; `triangleIndex = i/3`. Vertices transformed with `localToWorldMatrix.MultiplyPoint3x4`. Triangle indices are indices into `mesh.triangles` (all submeshes concatenated), which equals the Tri order in the pack because `PSXMesh` iterates submeshes in order (but see sec. 7, item 9). This exporter builds the BVH over its exported Tris instead (in Tri order, corners in authored order for a Tri that was not cut), since cutting repeating textures breaks the one-to-one mapping.
 
 ### 2.6 Interactables (cursor) - `AlignToFourBytes` first; 32 bytes each (28 before v27)
-`{ i32 radiusSquared = fp12(radius^2 / (gte*gte)); u8 interactButton; u8 flags (bit0 repeatable, bit1 showPrompt, bit2 requireLineOfSight); u16 cooldownFrames; u16 currentCooldown=0; u16 gameObjectIndex (0xFFFF if not found); char promptCanvasName[16]; i16 facingCosine = round(cos(facingAngle) * 4096); u16 reserved = 0 }`. Name: bytes `(byte)canvasName[i]` for i < min(len,15), rest zero. `facingCosine` (v27) is the cosine of the widest angle between the player's forward direction and the object that still passes requireLineOfSight; 0 is 90 degrees, and the reader fills 0 into records from older packs. Reader `Interactable`, `static_assert == 32`, `kInteractableSizeV26 = 28`.
+`{ i32 radiusSquared = fp12(radius^2 / (gte*gte)); u8 interactButton; u8 flags (bit0 repeatable, bit1 showPrompt, bit2 requireLineOfSight, bit6 box shape: the radius is measured from the object's bounds); u16 cooldownFrames; u16 currentCooldown=0; u16 gameObjectIndex (0xFFFF if not found); char promptCanvasName[16]; i16 facingCosine = round(cos(facingAngle) * 4096); u16 reserved = 0 }`. Name: bytes `(byte)canvasName[i]` for i < min(len,15), rest zero. `facingCosine` (v27) is the cosine of the widest angle between the player's forward direction and the object that still passes requireLineOfSight; 0 is 90 degrees, and the reader fills 0 into records from older packs. Reader `Interactable`, `static_assert == 32`, `kInteractableSizeV26 = 28`.
 
 ### 2.7 Agents (cursor) - 28 bytes each, then packed waypoints
 Pass 1: `agentCount` x `SPLASHPACKAgentV2` (28 B):
@@ -247,7 +247,7 @@ Untextured: UVs all zero, `tpage = 0xFFFF`, clut = 0. Reader: `Tri`, `static_ass
 Caps: 16 cutscenes, 16 tracks, 64 keyframes/track, 64 audio events, 16 skin-anim events, names 24 chars (writer consts, equal to R:cutscene.hh).
 `AlignToFourBytes`; table of `n` x 12 B `{u32 dataOffset, u8 nameLen, u8[3] pad, u32 nameOffset}`; then per cutscene (each starting `AlignToFourBytes`):
 - Header 20 B: `{ u16 durationFrames; u8 trackCount; u8 audioEventCount; u32 tracksOffset; u32 audioEventsOffset (0 if none); u8 skinAnimEventCount; u8[3] 0; u32 skinAnimEventsOffset (0 if none) }`
-- (align4) tracks, 12 B each: `{ u8 trackType; u8 keyframeCount; u8 targetNameLen; u8 lightIndex (light tracks: the light table index; particle tracks: the particle table index) or 0 (room and Lua event tracks too); u32 targetNameOffset (0 if no name); u32 keyframesOffset }`
+- (align4) tracks, 12 B each: `{ u8 trackType; u8 keyframeCount; u8 targetNameLen; u8 lightIndex (light tracks: the light table index; particle tracks: the particle table index; camera position, camera rotation and object position tracks: flags, bits 0-2 leave X, Y, Z alone, bit 3 the keys are offsets from where the target starts, psxsplash TrackAxisFlags) or 0 (room and Lua event tracks too); u32 targetNameOffset (0 if no name); u32 keyframesOffset }`
 - per track (align4) keyframes, 8 B each, sorted by frame (`List.Sort`, unstable): `{ u16 (interp<<13 | frame & 0x1FFF); i16 v[3] }`. Value encodings by `PSXTrackType`:
 
 | id | type | v[0..2] |

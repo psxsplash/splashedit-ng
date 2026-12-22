@@ -155,11 +155,26 @@ std::optional<ExportResult> writeSequenceTables(BakedExport& bk) {
             for (const BakedClip& b : so.clips) t.clips.push_back(b.name);
             skinTargets.push_back(std::move(t));
         }
+        // Object rotation tracks with axes left alone or offset keys, worked out from the scene.
+        std::deque<std::vector<CutsceneTrack>> baked;
+        auto tracksOf = [&](const std::vector<CutsceneTrack>& tracks) -> const std::vector<CutsceneTrack>& {
+            std::vector<CutsceneTrack>& out = baked.emplace_back(tracks);
+            for (CutsceneTrack& t : out) {
+                if (t.type != TrackType::ObjectRotation || (!t.keepAxes && !t.relative)) continue;
+                for (const ExpObject& e : exporters)
+                    if (e.obj->name == t.target) {
+                        const Vec3 r = eulerAngles(e.flat->worldRotation);
+                        t = bakeRotationAxes(t, {r.x, r.y, r.z});
+                        break;
+                    }
+            }
+            return out;
+        };
         std::vector<Sequence> cs, as;
         for (const Cutscene& c : scene.cutscenes)
-            cs.push_back({c.name, c.durationFrames, c.tracks, &c.audioEvents, c.skinEvents});
+            cs.push_back({c.name, c.durationFrames, tracksOf(c.tracks), &c.audioEvents, c.skinEvents});
         for (const Animation& a : scene.animations)
-            as.push_back({a.name, a.durationFrames, a.tracks, nullptr, a.skinEvents});
+            as.push_back({a.name, a.durationFrames, tracksOf(a.tracks), nullptr, a.skinEvents});
         if (!cs.empty())
             writeSequences(w, cutsceneTableOffsetPos, cs, false, objectNames, offObjectNames, clipNames, skinTargets, canvases,
                            lightNames, particleNames, roomCount, scene.timelineEvents, options.vram, gte, res);

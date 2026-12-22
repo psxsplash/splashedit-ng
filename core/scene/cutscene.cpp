@@ -35,6 +35,13 @@ json writeTrack(const CutsceneTrack& t) {
     }
     json j = {{"type", enumTo(t.type, kTrackTypes)}, {"target", t.target}, {"keyframes", keys}};
     if (t.type == TrackType::FollowPath) j["path"] = t.path;
+    if (hasAxes(t.type) && t.keepAxes) {
+        std::string axes;
+        for (int i = 0; i < 3; i++)
+            if (!(t.keepAxes & (1 << i))) axes += "xyz"[i];
+        j["axes"] = axes;
+    }
+    if (hasAxes(t.type) && t.relative) j["relative"] = true;
     putExtras(j, t.extra);
     return j;
 }
@@ -82,6 +89,18 @@ CutsceneTrack readTrack(const json& tj, const Bad& bad) {
     t.type = enumFrom(tj.at("type"), kTrackTypes);
     t.target = tj.value("target", "");
     if (t.type == TrackType::FollowPath) t.path = tj.value("path", "");
+    if (hasAxes(t.type)) {
+        if (tj.contains("axes")) {
+            const std::string axes = tj["axes"].get<std::string>();
+            t.keepAxes = 7;
+            for (char ch : axes) {
+                if (ch < 'x' || ch > 'z') bad("track axes must be some of x, y and z, not '" + axes + "'");
+                t.keepAxes &= uint8_t(~(1 << (ch - 'x')));
+            }
+            if (t.keepAxes == 7) bad("a track needs at least one of the axes x, y and z");
+        }
+        t.relative = tj.value("relative", false);
+    }
     for (const json& kj : tj.value("keyframes", json::array())) {
         Keyframe k;
         k.frame = kj.value("frame", 0);
@@ -245,6 +264,27 @@ bool defaultClipLoop(const std::string& name) {
         if (letter) word += char(std::tolower(ch));
     }
     return false;
+}
+
+CutsceneTrack bakeRotationAxes(CutsceneTrack t, const std::array<float, 3>& start) {
+    if (t.type != TrackType::ObjectRotation || (!t.keepAxes && !t.relative) || t.keyframes.empty()) return t;
+    int first = t.keyframes.front().frame;
+    for (Keyframe& k : t.keyframes) {
+        first = std::min(first, k.frame);
+        for (int i = 0; i < 3; i++) {
+            if (t.keepAxes & (1 << i)) k.value[size_t(i)] = start[size_t(i)];
+            else if (t.relative) k.value[size_t(i)] += start[size_t(i)];
+        }
+    }
+    // The engine blends into a late first key from 0, 0, 0.
+    if (first > 0) {
+        Keyframe k;
+        k.value = start;
+        t.keyframes.insert(t.keyframes.begin(), k);
+    }
+    t.keepAxes = 0;
+    t.relative = false;
+    return t;
 }
 
 }  // namespace splash

@@ -176,7 +176,8 @@ void testBlocks() {
         if (it->kind == splash::BlockKind::Hat) hatStacks.push_back({blk(std::string(it->op).c_str(), "L1")});
     CHECK(lua(blockScript({}, hatStacks)) ==
           "function onCreate(self)\nend\n\nfunction onUpdate(self, dt)\nend\n\nfunction onCollideWithPlayer(self)\nend\n\n"
-          "function onInteract(self)\nend\n\nfunction onButtonPress(self, button)\n    if button == Input.L1 then\n    end\nend\n\n"
+          "function onInteract(self)\nend\n\nfunction onInteractEnter(self)\nend\n\nfunction onInteractExit(self)\nend\n\n"
+          "function onButtonPress(self, button)\n    if button == Input.L1 then\n    end\nend\n\n"
           "function onButtonRelease(self, button)\n    if button == Input.L1 then\n    end\nend\n\n"
           "function onEnable(self)\nend\n\nfunction onDisable(self)\nend\n\n"
           "function onSceneCreationEnd()\nend\n\nfunction onTriggerEnter(index)\nend\n\nfunction onTriggerExit(index)\nend\n");
@@ -275,6 +276,15 @@ void testBlocks() {
               "function onInteract(self)\n    Light.SetEnabled(Light.Find(\"Beacon \\\"1\\\"\"), true)\n"
               "    Light.SetEnabled(Light.Find(\"Lamp\"), false)\nend\n");
         CHECK(error(blockScript({}, {{blk("on_create"), blk("light_on")}})) == "stack 1, block 2 (light_on): no light chosen");
+        // Triggers by their object's name, from a trigger's own script too.
+        CHECK(lua(blockScript({}, {{blk("on_trigger_enter"), blk("trigger_off", "Door"), blk("trigger_on", "Back yard")}})) ==
+              "function onTriggerEnter(index)\n    Trigger.SetEnabled(TriggerBoxes.Door, false)\n"
+              "    Trigger.SetEnabled(TriggerBoxes[\"Back yard\"], true)\nend\n");
+        CHECK(expr(blk("in_trigger", "Door")) == "Trigger.IsInside(TriggerBoxes.Door)");
+        CHECK(expr(blk("in_trigger", "end")) == "Trigger.IsInside(TriggerBoxes[\"end\"])");
+        CHECK(expr(blk("in_range", "self")) == "Interact.IsInside(self)");
+        CHECK(error(blockScript({}, {{blk("on_create"), blk("trigger_on")}})) == "stack 1, block 2 (trigger_on): no trigger chosen");
+        CHECK(splash::blockNameError("Trigger") == "\"Trigger\" is reserved" && splash::blockNameError("TriggerBoxes") == "\"TriggerBoxes\" is reserved");
         // Scene scripts can switch lights too: Light.Find needs no self.
         CHECK(lua(blockScript({}, {{blk("on_scene_start"), blk("light_off", "Lamp")}})) ==
               "function onSceneCreationEnd()\n    Light.SetEnabled(Light.Find(\"Lamp\"), false)\nend\n");
@@ -381,7 +391,7 @@ void testBlocks() {
         labelsOk = labelsOk && (std::string(s.label).find("%f") != std::string::npos) == (s.field != splash::BlockField::None);
         labelsOk = labelsOk && (s.kind == splash::BlockKind::CBlock) == (s.bodies > 0);
     }
-    CHECK(ops.size() == splash::blockCatalogue().size() && hats == 11 && hatsFirst && labelsOk);
+    CHECK(ops.size() == splash::blockCatalogue().size() && hats == 13 && hatsFirst && labelsOk);
     CHECK(splash::findBlockSpec("move_by") && splash::findBlockSpec("move_by")->args == 3 && !splash::findBlockSpec("fly"));
     CHECK(splash::blockButtons().size() == 18 && splash::blockButtons().front() == "CROSS" && splash::blockButtons().back() == "MOUSE_RIGHT");
 
