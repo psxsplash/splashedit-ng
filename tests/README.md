@@ -1338,3 +1338,10 @@ screenshot (`control <name> at x0,y0 x1,y1`). All read back from the saved scene
 
 `emulator_tests` (in ctest) stops a child that ignores being asked to close, the way pcsx-redux
 without its UI ignores WM_CLOSE on Windows; `stop()` must still return.
+
+`gui/test_ingame.py` plays with a stand-in for `assets/livestate.lua` that answers with a crate's
+place: the inspector's In the game section must show it, a typed X and the Active switch must reach
+the stand-in, and Copy position to the scene must be in the saved scene. Needs a display (CI runs it
+under `xvfb-run`).
+
+    python3 -m pytest tests/gui/test_ingame.py --editor <splashedit> [--keep screenshot prefix]
