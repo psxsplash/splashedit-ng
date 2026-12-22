@@ -238,6 +238,9 @@ Random.GeneratorSeed(newSeed: number)
 
 Scene.Load(sceneIndex: number)
 Scene.GetIndex(): integer
+Scene.Spawn(poolName: string, x: num, y: num, z: num, rotationY?: num): EntityObject?
+Scene.Despawn(object: EntityObject): boolean
+Scene.PoolCount(poolName: string): active: integer, capacity: integer
 
 Room.SetVisible(room: number, visible: boolean, force?: boolean)
 Room.IsVisible(room: number): boolean?

@@ -39,7 +39,8 @@ std::vector<sortcheck::Tri> worldTriangles(const std::vector<ExpObject>& exporte
                 o.v[k] = at + rotate(e.flat->worldRotation, {float(t.v[k].vx), -float(t.v[k].vy), float(t.v[k].vz)});
             o.object = uint32_t(i);
             o.decal = t.decal;
-            if (cutout) o.v[1] = o.v[2] = o.v[0];  // kept, empty, for the indices
+            // A spawn pool's copies are not where the scene has the object.
+            if (cutout || e.obj->spawnPool > 0) o.v[1] = o.v[2] = o.v[0];  // kept, empty, for the indices
         }
     }
     firstTri.push_back(uint32_t(out.size()));

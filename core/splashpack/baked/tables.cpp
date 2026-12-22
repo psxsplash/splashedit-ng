@@ -574,6 +574,32 @@ void writeMemCardRecord(BakedExport& bk) {
     }
 }
 
+// The spawn pools (v35, psxsplash spawnpool.hh): {u16 count, u16 0}, 8-byte
+// records {u16 first object, u16 count, u32 name offset}, then the
+// NUL-terminated names the offsets point at.
+void writeSpawnPools(BakedExport& bk) {
+    auto& w = bk.w;
+    if (bk.pools.empty()) return;
+    w.align4();
+    const size_t start = w.pos();
+    w.patchU32(bk.spawnPoolTableOffsetPos, uint32_t(start));
+    w.u16(uint16_t(bk.pools.size()));
+    w.u16(0);
+    std::vector<size_t> namePos;
+    for (const PoolOut& p : bk.pools) {
+        w.u16(p.first);
+        w.u16(p.count);
+        namePos.push_back(w.pos());
+        w.u32(0);
+    }
+    for (size_t i = 0; i < bk.pools.size(); i++) {
+        w.patchU32(namePos[i], uint32_t(w.pos()));
+        w.bytes(bk.pools[i].name);
+        w.u8(0);
+    }
+    bk.res.stats.spawnPoolTableBytes = uint32_t(w.pos() - start);
+}
+
 void writeStreamTable(BakedExport& bk) {
     auto& res = bk.res;
     auto& streamRegions = bk.streamRegions;

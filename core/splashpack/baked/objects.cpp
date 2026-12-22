@@ -244,6 +244,76 @@ std::optional<ExportResult> collectExporters(BakedExport& bk) {
     return std::nullopt;
 }
 
+// Spawn pools: an object with a pool exports as that many copies of itself,
+// back to back, each an ordinary game object (its own triangles, collider, skin
+// and BVH refs), so every count and meter sees them. The engine loads them
+// inactive and Scene.Spawn hands them out.
+std::optional<ExportResult> copySpawnPools(BakedExport& bk) {
+    auto& res = bk.res;
+    for (const FlatObject& fo : bk.flat) {
+        const Object& o = *fo.object;
+        if (!fo.activeInHierarchy || o.spawnPool <= 0) continue;
+        const std::string where = o.name + ": ";
+        if (o.spawnPool > kMaxSpawnPoolCopies)
+            res.errors.push_back(where + "a spawn pool holds at most " + std::to_string(kMaxSpawnPoolCopies) +
+                                 " copies, this one asks for " + std::to_string(o.spawnPool));
+        if (!o.mesh && !o.script)
+            res.errors.push_back(where + "a spawn pool's object needs a Mesh or a Script component, there is nothing to spawn");
+        const char* comp = o.player ? "Player" : o.trigger ? "Trigger" : o.interactable ? "Interactable" : o.agent ? "Agent"
+                         : o.navigation ? "Navigation" : o.room ? "Room" : o.portal ? "Portal" : o.walkoff ? "Walk-off zone"
+                         : o.path ? "Path" : o.followPath ? "Follow path" : o.fixedCamera ? "Fixed camera" : o.terrain ? "Terrain"
+                         : o.particles ? "Particle Emitter" : o.decal ? "Decal" : o.light ? "Light" : nullptr;
+        if (comp)
+            res.errors.push_back(where + "a spawn pool's object cannot have a " + comp +
+                                 " component: the copies would share it. Remove it or set Pool to Off");
+        if (!o.children.empty())
+            res.warnings.push_back(where + "a spawn pool copies the object alone; its children are exported once "
+                                           "and do not move with a spawned copy");
+    }
+    if (!res.ok()) return res;
+    std::vector<ExpObject> out;
+    out.reserve(bk.exporters.size());
+    for (ExpObject& e : bk.exporters) {
+        for (int c = 1; c < e.obj->spawnPool; c++) out.push_back(e);
+        out.push_back(std::move(e));
+    }
+    bk.exporters = std::move(out);
+    if (bk.exporters.size() > size_t(kMaxObjects))
+        res.errors.push_back("the scene exports " + std::to_string(bk.exporters.size()) +
+                             " objects (spawn pool copies included) and a splashpack holds " + std::to_string(kMaxObjects) +
+                             ". Lower a Spawn pool or merge small props into one mesh");
+    if (!res.ok()) return res;
+    return std::nullopt;
+}
+
+// The runs of copies for the spawn pool table, in object order.
+std::optional<ExportResult> listSpawnPools(BakedExport& bk) {
+    auto& res = bk.res;
+    const auto& ex = bk.exporters;
+    for (size_t i = 0; i < ex.size();) {
+        const Object& o = *ex[i].obj;
+        size_t j = i + 1;
+        while (j < ex.size() && ex[j].obj == &o) j++;
+        if (o.spawnPool > 0) {
+            const std::string name = o.spawnPoolName.empty() ? o.name : o.spawnPoolName;
+            if (std::any_of(bk.pools.begin(), bk.pools.end(), [&](const PoolOut& p) { return p.name == name; }))
+                res.errors.push_back(o.name + ": another spawn pool is already called \"" + name +
+                                     "\"; Scene.Spawn would only find the first. Give each pool its own name");
+            bk.pools.push_back({uint16_t(i), uint16_t(j - i), name});
+        }
+        i = j;
+    }
+    if (bk.pools.size() > size_t(kMaxSpawnPools))
+        res.errors.push_back("the scene has " + std::to_string(bk.pools.size()) + " spawn pools and psxsplash holds " +
+                             std::to_string(kMaxSpawnPools));
+    if (!res.ok()) return res;
+    res.stats.spawnPools = int(bk.pools.size());
+    return std::nullopt;
+}
+
+// A pool's second and later copies: what is said about the object is said once.
+bool laterCopy(const std::vector<ExpObject>& ex, size_t i) { return i > 0 && ex[i].obj->spawnPool > 0 && ex[i - 1].obj == ex[i].obj; }
+
 void orderExporters(BakedExport& bk) {
     auto& options = bk.options;
     auto& exporters = bk.exporters;
@@ -314,7 +384,7 @@ std::optional<ExportResult> bakeSkins(BakedExport& bk) {
             for (auto& m : errs) res.errors.push_back(where + m);
             so.clips.push_back(std::move(b));
         }
-        if (clamped)
+        if (clamped && !laterCopy(exporters, i))
             res.warnings.push_back(where + "bone values outside the 4.12 range were clamped (bone moves more than " +
                                    std::to_string(int(8 * gte)) + " units from its bind position?)");
         {
@@ -355,7 +425,7 @@ std::optional<ExportResult> buildTriangles(BakedExport& bk) {
             case DynamicLighting::Auto: e.dynamicLit = reaching > 0; break;
         }
         e.dynamicLitSmooth = e.dynamicLit && e.mc->dynamicLighting == DynamicLighting::Smooth;
-        if (e.dynamicLit && reaching > kMaxLightsPerMesh)
+        if (e.dynamicLit && reaching > kMaxLightsPerMesh && !laterCopy(exporters, size_t(&e - exporters.data())))
             res.warnings.push_back(e.obj->name + ": " + std::to_string(reaching) +
                                    " runtime point lights reach it and the PS1 lights a mesh with " +
                                    std::to_string(kMaxLightsPerMesh) + " (the first in scene order): " + names);

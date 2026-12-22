@@ -101,6 +101,8 @@ struct Resolver {
         empty.name = std::move(o.name);
         empty.active = o.active;
         empty.startActive = o.startActive;
+        empty.spawnPool = o.spawnPool;
+        empty.spawnPoolName = std::move(o.spawnPoolName);
         empty.transform = o.transform;
         empty.extra = std::move(o.extra);
         empty.prefab = std::move(o.prefab);
@@ -149,6 +151,8 @@ struct Resolver {
         content.name = std::move(o.name);
         content.active = o.active;
         content.startActive = o.startActive;
+        content.spawnPool = o.spawnPool;
+        content.spawnPoolName = std::move(o.spawnPoolName);
         content.transform = o.transform;
         content.extra = std::move(o.extra);
         content.prefab = std::move(o.prefab);

@@ -78,11 +78,13 @@ void writeHeader(BakedExport& bk) {
     const bool v34 = std::any_of(exporters.begin(), exporters.end(), [](const ExpObject& e) {
         return std::any_of(e.tris.begin(), e.tris.end(), [](const PsxTri& t) { return t.blend != Blend::Opaque; });
     });
-    const bool v33 = v34 || turnRaw != 80 || sprintByte != 0 || threshRaw != 64;
+    // v35 adds the spawn pool table offset (4 bytes at 176).
+    const bool v35 = !bk.pools.empty();
+    const bool v33 = v35 || v34 || turnRaw != 80 || sprintByte != 0 || threshRaw != 64;
     const bool v30Header = hasShine || manySkinClips || hasParticles || v33;
     w.u8('S');
     w.u8('P');
-    w.u16(v34 ? 34 : v33 ? 33 : hasParticles ? particles::kSplashpackVersion : manySkinClips ? 31 : hasShine ? 30 : !backgrounds.empty() ? 29 : hasShadows ? 28 : 27);
+    w.u16(v35 ? 35 : v34 ? 34 : v33 ? 33 : hasParticles ? particles::kSplashpackVersion : manySkinClips ? 31 : hasShine ? 30 : !backgrounds.empty() ? 29 : hasShadows ? 28 : 27);
     w.u16(uint16_t(luaFiles.size()));
     w.u16(uint16_t(exporters.size()));
     res.stats.gameObjects = int(exporters.size());
@@ -201,6 +203,10 @@ void writeHeader(BakedExport& bk) {
         w.u8(uint8_t(sprintByte));
         w.u8(uint8_t(threshRaw));
     }
+    if (v35) {
+        bk.spawnPoolTableOffsetPos = w.pos();
+        w.u32(0);
+    }
 }
 
 void writeLuaMetadata(BakedExport& bk) {
@@ -237,7 +243,7 @@ void writeGameObjects(BakedExport& bk) {
         // A streamed object draws nothing until the stream table attaches its region.
         w.u16(streamed[oi] ? 0 : uint16_t(e.tris.size()));
         w.i16(e.obj->script ? luaIndex(e.obj->script->lua) : int16_t(-1));
-        w.u32((e.obj->startActive ? 1u : 0u) | (e.obj->skin ? 0x10u : 0u) | (hasLights && e.dynamicLit ? 0x10000u : 0u) |
+        w.u32((e.obj->loadsActive() ? 1u : 0u) | (e.obj->skin ? 0x10u : 0u) | (hasLights && e.dynamicLit ? 0x10000u : 0u) |
               (hasLights && e.dynamicLitSmooth ? 0x20000u : 0u));
         {
             auto it = std::find_if(interactables.begin(), interactables.end(),

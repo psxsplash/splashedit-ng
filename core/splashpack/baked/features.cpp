@@ -52,6 +52,7 @@ std::optional<ExportResult> buildNavigation(BakedExport& bk) {
     // Over the scene's objects; parts cut out for streaming share their mesh.
     for (size_t oi = 0; oi < sceneObjects; oi++) {
         const ExpObject& e = exporters[oi];
+        if (e.obj->spawnPool > 0) continue;  // its copies are not there when the scene loads
         NavInputObject n{e.obj->collider && e.obj->collider->kind == ColliderKind::Static,
                          e.obj->collider && e.obj->collider->platform,
                          e.flat->localToWorld,
@@ -142,11 +143,14 @@ void collectShadows(BakedExport& bk) {
     {
         std::set<const FlatObject*> seen;
         std::string dropped;
+        const Object* lastDropped = nullptr;
         for (size_t oi = 0; oi < exporters.size(); oi++) {
             const ExpObject& e = exporters[oi];
-            if (e.mc->shadow != ShadowMode::Blob || !seen.insert(e.flat).second) continue;
+            const bool pooled = e.obj->spawnPool > 0;  // a blob for every copy
+            if (e.mc->shadow != ShadowMode::Blob || (!seen.insert(e.flat).second && !pooled)) continue;
             if (shadows.size() == size_t(shadow::kMaxSceneShadows)) {
-                dropped += (dropped.empty() ? "" : ", ") + e.obj->name;
+                if (lastDropped != e.obj) dropped += (dropped.empty() ? "" : ", ") + e.obj->name;
+                lastDropped = e.obj;
                 continue;
             }
             const float size = std::clamp(e.mc->shadowSize, shadow::kMinSize, shadow::kMaxSize);
@@ -156,7 +160,7 @@ void collectShadows(BakedExport& bk) {
             // A static collider stands in a hole of the nav it cuts, on the
             // ground, where that is right.
             const bool staticProp = e.obj->collider && e.obj->collider->kind == ColliderKind::Static;
-            if (!st.navOutlines.empty() && !staticProp) {
+            if (!st.navOutlines.empty() && !staticProp && !pooled) {
                 const Bounds lb = e.pieceBounds ? *e.pieceBounds : e.mesh->bounds();
                 float bottom = 0, top = 0;
                 for (int c = 0; c < 8; c++) {

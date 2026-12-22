@@ -205,7 +205,7 @@ Vec3 findCamPoint(Vec3 origin, float height, const std::vector<ExpObject>& expor
     double bestT = 100.0;
     bool hit = false;
     for (const ExpObject& e : exporters) {
-        if (!e.obj->active || !e.flat->activeInHierarchy) continue;
+        if (!e.obj->active || !e.flat->activeInHierarchy || e.obj->spawnPool > 0) continue;
         const Mat34& m = e.flat->localToWorld;
         for (const auto& sm : e.mesh->submeshes)
             for (size_t i = 0; i + 2 < sm.size(); i += 3) {

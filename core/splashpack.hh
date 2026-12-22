@@ -43,6 +43,12 @@ struct StreamWarning {
 // Ordering table size limits. The low end is Renderer::WORLD_DEPTH_MIN: the
 // table must reach past the 2D bands. The exporter clamps overrides to these.
 constexpr uint32_t kOtMin = 256, kOtMax = 65536;
+// Spawn pools (psxsplash spawnpool.hh MAX_SPAWN_POOLS) and the copies the
+// editor lets one object ask for.
+constexpr int kMaxSpawnPools = 64;
+constexpr int kMaxSpawnPoolCopies = 255;
+// Objects one pack holds: the header counts them in a u16.
+constexpr int kMaxObjects = 65535;
 // Splashpack header byte after the fog density (psxsplash renderFlags).
 constexpr uint8_t kRenderFlagEdgeFade = 1;
 // Bits 1-4: the scene's reverb preset (core/reverb.hh), bit 7: CD music feeds
@@ -211,6 +217,8 @@ struct ExportStats {
     };
     std::vector<NavRegionInfo> navInfo;
     int shadows = 0;  // blob shadow records written (v28 when not 0)
+    int spawnPools = 0;                // spawn pool records written (v35 when not 0)
+    uint32_t spawnPoolTableBytes = 0;  // the table and its names
     // Particle emitters written (v32 when not 0) and their pools: the most
     // particles alive at once (the sum of Max particles), the heap block
     // psxsplash allocates for them when the scene loads (counted in the RAM

@@ -26,7 +26,7 @@ void planStreaming(const Scene& scene, std::vector<ExpObject>& exporters, std::v
     std::vector<std::vector<float>> triLowY;  // per candidate, per tri: lowest world Y (scene view overlay)
     for (size_t i = 0; i < exporters.size(); i++) {
         const ExpObject& e = exporters[i];
-        if (e.tris.empty() || e.obj->script || e.obj->skin || e.obj->agent) continue;
+        if (e.tris.empty() || e.obj->script || e.obj->skin || e.obj->agent || e.obj->spawnPool > 0) continue;
         if (e.obj->collider && e.obj->collider->kind == ColliderKind::Dynamic) continue;
         if (std::any_of(interactables.begin(), interactables.end(), [&](const FlatObject* fo) { return fo->object == e.obj; }))
             continue;

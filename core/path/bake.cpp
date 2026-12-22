@@ -326,13 +326,13 @@ PathBake bakePaths(const Scene& in, const std::function<std::string(const std::s
     // objects only), one without a script of its own when there is one.
     const PathInfo* host = nullptr;
     for (const PathInfo& p : paths)
-        if (p.fo->object->startActive && !p.fo->object->script) {
+        if (p.fo->object->loadsActive() && !p.fo->object->script) {
             host = &p;
             break;
         }
     if (!host)
         for (const PathInfo& p : paths)
-            if (p.fo->object->startActive) {
+            if (p.fo->object->loadsActive()) {
                 host = &p;
                 break;
             }

@@ -1,5 +1,6 @@
 #include "editor/livestate.hh"
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <sstream>
@@ -46,7 +47,7 @@ std::optional<LiveWant> liveWantFor(const splash::Scene& scene, const splash::Ob
             if (!exported(*o) || name.empty()) return std::nullopt;
             return LiveWant{name, nth};
         }
-        if (fo.activeInHierarchy && exported(*fo.object) && packed(*fo.object) == name) nth++;
+        if (fo.activeInHierarchy && exported(*fo.object) && packed(*fo.object) == name) nth += std::max(1, fo.object->spawnPool);
     }
     return std::nullopt;
 }
