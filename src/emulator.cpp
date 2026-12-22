@@ -162,6 +162,8 @@ bool Emulator::startShell(const std::string& dir, std::string* error) {
 bool Emulator::write(const std::string& text) {
     SDL_IOStream* in = m_proc && m_shell ? SDL_GetProcessInput(m_proc) : nullptr;
     if (!in) return false;
+    // cmd.exe's prompt, a space, does not belong before what the command prints.
+    if (m_partial.find_first_not_of(' ') == std::string::npos) m_partial.clear();
     // Not flushed: SDL holds nothing back, and on Windows a flush waits until
     // the shell has read it, which it does not do while a command runs.
     return SDL_WriteIO(in, text.data(), text.size()) == text.size();

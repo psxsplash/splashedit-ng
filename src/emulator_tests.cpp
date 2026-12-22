@@ -265,7 +265,7 @@ int main(int argc, char** argv) {
         auto childPid = [&] {
             long long child = 0;
             for (const std::string& l : sh.output())
-                if (l.rfind("pid ", 0) == 0) child = std::atoll(l.c_str() + 4);
+                if (const size_t at = l.find("pid "); at != std::string::npos) child = std::atoll(l.c_str() + at + 4);  // after cmd.exe's prompt
             return child;
         };
         auto ends = [&](long long child) {
