@@ -457,13 +457,13 @@ void testTerrainGrid() {
             CHECK(r.stats.terrainMeshes.size() == 1 && r.stats.terrainMeshes[0].object == 4 && r.stats.terrainMeshes[0].why.find("4 terrains before it") != std::string::npos);
         }
         // Past 64 cells a side there is no mesh to fall back to.
-        splash::resampleTerrain(t, 80);
+        splash::resampleTerrain(t, 96);
         splash::ExportOptions dry;
         dry.dryRun = true;
         CHECK(splash::exportSplashpack(sc, dir, dir / "c.splashpack", dry).ok());
         t.asMesh = true;
         const splash::ExportResult r = splash::exportSplashpack(sc, dir, dir / "c.splashpack", dry);
-        CHECK(!r.ok() && r.errors[0].find("80 cells a side is too many for a mesh") != std::string::npos);
+        CHECK(!r.ok() && r.errors[0].find("96 cells a side is too many for a mesh") != std::string::npos);
     }
 }
 
