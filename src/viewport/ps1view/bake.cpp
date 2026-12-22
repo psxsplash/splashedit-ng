@@ -41,7 +41,7 @@ void Ps1View::setBlend(unsigned program, splash::Blend b) {
     else glEnable(GL_BLEND);
 }
 
-void Ps1View::drawBlended(Vec3 forward, const float fog[3]) {
+void Ps1View::drawBlended(const std::function<float(const Vertex&)>& depth, const float fog[3]) {
     struct Item {
         float depth;
         int batch, start;
@@ -52,10 +52,7 @@ void Ps1View::drawBlended(Vec3 forward, const float fog[3]) {
         if (b.blend == splash::Blend::Opaque) continue;
         for (int i = b.start; i + 2 < b.start + b.count; i += 3) {
             float far = -1e30f;
-            for (int k = 0; k < 3; k++) {
-                const Vertex& v = m_verts[size_t(i + k)];
-                far = std::max(far, dot(forward, Vec3{v.px, v.py, v.pz}));
-            }
+            for (int k = 0; k < 3; k++) far = std::max(far, depth(m_verts[size_t(i + k)]));
             order.push_back({far, int(bi), i});
         }
     }
@@ -69,6 +66,7 @@ void Ps1View::drawBlended(Vec3 forward, const float fog[3]) {
         const bool half = b.blend == splash::Blend::Half;
         glUniform3f(glGetUniformLocation(m_prog, "uFog"), half ? fog[0] : 0, half ? fog[1] : 0, half ? fog[2] : 0);
         setBlend(m_prog, b.blend);
+        if (m_bakeCam) glUniform1i(glGetUniformLocation(m_prog, "uUntextured"), b.tex == m_white ? 1 : 0);
         glBindTexture(GL_TEXTURE_2D, b.tex);
         glDrawArrays(GL_TRIANGLES, order[i].start, GLsizei((end - i) * 3));
         i = end;
@@ -213,15 +211,13 @@ bool Ps1View::bake(const splash::BgCamera& cam, const std::vector<bool>& include
     // colour itself (the viewport draws those twice as bright).
     const GLint untexturedAt = glGetUniformLocation(m_prog, "uUntextured");
     for (const Batch& bt : m_batches) {
-        // Semi-transparent ones come last; in the fog what they add or take off goes to nothing.
-        const bool fades = bt.blend != splash::Blend::Opaque && bt.blend != splash::Blend::Half;
-        glUniform3f(glGetUniformLocation(m_prog, "uFog"), fades ? 0 : fog[0], fades ? 0 : fog[1], fades ? 0 : fog[2]);
-        setBlend(m_prog, bt.blend);
+        if (bt.blend != splash::Blend::Opaque) continue;
         glUniform1i(untexturedAt, bt.tex == m_white ? 1 : 0);
         glBindTexture(GL_TEXTURE_2D, bt.tex);
         glDrawArrays(GL_TRIANGLES, bt.start, bt.count);
     }
-    setBlend(m_prog, splash::Blend::Opaque);
+    // The corners are clip positions here: their w is the view distance.
+    drawBlended([](const Vertex& v) { return v.pw; }, fog);
     glUniform1i(untexturedAt, 0);
     glUniform1i(glGetUniformLocation(m_prog, "uPreClip"), 0);
     glBindVertexArray(0);

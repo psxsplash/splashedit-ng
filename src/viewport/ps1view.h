@@ -302,7 +302,7 @@ class Ps1View {
     // The semi-transparent triangles, farthest first as the console sorts
     // them, each blended over the picture so far. `fog`: the scene's fog
     // colour, what a half blend fades to; the others fade to nothing.
-    void drawBlended(Vec3 forward, const float fog[3]);
+    void drawBlended(const std::function<float(const Vertex&)>& depth, const float fog[3]);
     // Sets GL and the shader's uAlpha to blend as the GPU's mode does; Opaque turns blending off.
     void setBlend(unsigned program, splash::Blend b);
 

@@ -3,7 +3,7 @@
 # on every colour of a texture a blended material draws with and on no other,
 # splashpack v34 only when something blends, and the same picture data for an
 # opaque material that shares the texture.
-import json, os, struct, subprocess
+import json, os, shutil, struct, subprocess
 import splashdiff
 from support import TESTS as here
 from support.splashpack import field
@@ -32,6 +32,8 @@ def clut(pack, name):
 
 def test_meshblend(cli, check, tmp_path):
     base = json.load(open(os.path.join(COURTYARD, 'courtyard.scene'), encoding='utf-8'))
+    project = os.path.join(tmp_path, 'courtyard')
+    shutil.copytree(COURTYARD, project)
     byTexture = {}
     for name, m in meshes(base['objects']):
         byTexture.setdefault(m['materials'][0]['texture'], []).append(name)
@@ -42,13 +44,10 @@ def test_meshblend(cli, check, tmp_path):
     def export(edit, tag):
         s = json.loads(json.dumps(base))
         edit(dict(meshes(s['objects'])))
-        scene = os.path.join(COURTYARD, 'meshblend_%s_%d.scene' % (tag, os.getpid()))
+        scene = os.path.join(project, tag + '.scene')
         out = os.path.join(tmp_path, tag + '.splashpack')
-        try:
-            json.dump(s, open(scene, 'w', encoding='utf-8'))
-            r = subprocess.run([cli, 'export', scene, '-o', out], capture_output=True, text=True)
-        finally:
-            os.remove(scene)
+        json.dump(s, open(scene, 'w', encoding='utf-8'))
+        r = subprocess.run([cli, 'export', scene, '-o', out], capture_output=True, text=True)
         check('%s exports' % tag, r.returncode == 0, (r.stdout + r.stderr)[-500:])
         return splashdiff.Pack(out)
 
@@ -61,7 +60,7 @@ def test_meshblend(cli, check, tmp_path):
         p = export(lambda m: m[blended]['materials'][0].update(blend=mode), mode)
         check('%s: splashpack v34' % mode, field(p.d, 'version') == 34, field(p.d, 'version'))
         check('%s: flag 0x10 and GPU mode %d on every triangle of it' % (mode, gpu),
-              {f & 0x70 for f in flags(p, blended)} == {0x10 | gpu << 5}, flags(p, blended))
+              {f & 0xf0 for f in flags(p, blended)} == {0x10 | gpu << 5}, flags(p, blended))
         check('%s: not on an object that shares its texture' % mode, not any(f & 0x70 for f in flags(p, opaque)), flags(p, opaque))
         words = clut(p, blended)
         check('%s: STP on every colour of its texture' % mode, any(words) and all(w == 0 or w & 0x8000 for w in words), words[:8])
@@ -73,6 +72,15 @@ def test_meshblend(cli, check, tmp_path):
         m[blended]['materials'][0].update(texture='', blend='subtract')
     p = export(bare, 'untextured')
     check('an untextured material blends too', {f & 0x70 for f in flags(p, blended)} == {0x10 | 2 << 5}, flags(p, blended))
+
+    # A palette sidecar that sets STP on a colour picks what blends: that
+    # colour only, black as 0x0001, and flag 0x80 so the rest fogs as opaque.
+    with open(os.path.join(project, shared + '.palette.json'), 'w') as f:
+        json.dump({'version': 1, 'source': 'quantize', 'entries': {'1': {'color': '#ff0000', 'stp': True}, '2': '#000000'}}, f)
+    p = export(lambda m: m[blended]['materials'][0].update(blend='half'), 'sidecar')
+    words = clut(p, blended)
+    check('a sidecar\'s STP colour is the only one that blends', [i for i, w in enumerate(words) if w & 0x8000] == [1] and words[2] == 1, words[:8])
+    check('and its triangles say so', {f & 0xf0 for f in flags(p, blended)} == {0x90}, flags(p, blended))
 
     bad = json.loads(json.dumps(base))
     dict(meshes(bad['objects']))[blended]['materials'][0]['blend'] = 'glass'

@@ -93,7 +93,16 @@ struct Resync {
     }
     bool setMaterials(splash::MeshComponent& m, const std::vector<splash::Material>& mats) {
         if (sameMaterials(m.materials, mats)) return false;
-        m.materials = mats;
+        // What the model has no word on stays as it was set here.
+        std::vector<splash::Material> next = mats;
+        for (size_t i = 0; i < std::min(next.size(), m.materials.size()); ++i) {
+            const splash::Material& was = m.materials[i];
+            next[i].shine = was.shine;
+            next[i].bitDepth = was.bitDepth;
+            next[i].paletteGroup = was.paletteGroup;
+            next[i].blend = was.blend;
+        }
+        m.materials = std::move(next);
         return true;
     }
     // The skin of an object drawing a skinned mesh of the model: the model's

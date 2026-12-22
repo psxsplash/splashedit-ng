@@ -320,7 +320,7 @@ unsigned Ps1View::render(int panelW, int panelH, int lines) {
     // Semi-transparent materials over all of that, and their shine over them.
     if (std::any_of(m_batches.begin(), m_batches.end(), [](const Batch& b) { return b.blend != splash::Blend::Opaque; })) {
         meshPass(true);
-        drawBlended(bFwd, fog);
+        drawBlended([&](const Vertex& v) { return dot(bFwd, Vec3{v.px, v.py, v.pz}); }, fog);
         glUniform3f(glGetUniformLocation(m_prog, "uFog"), 0, 0, 0);
         drawShine(bRight, bUp, true);
         meshPass(false);

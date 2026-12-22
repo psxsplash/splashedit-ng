@@ -69,7 +69,7 @@ struct Material {
     std::string paletteGroup = {};
     // Drawn semi-transparent (splashpack Tri flag 0x10). Its texture gets STP
     // on every texel it draws, unless its palette sidecar sets STP on colours
-    // of its own: then only those blend.
+    // of its own: then only those blend, and black is drawn one step off black.
     Blend blend = Blend::Opaque;
 };
 

@@ -196,7 +196,11 @@ std::optional<ExportResult> collectExporters(BakedExport& bk) {
                 continue;
             }
             // A palette sidecar that sets STP itself picks the colours that blend.
-            if (blendedTextures.count(blendKey(*e.mc, mat)) && !hasStpColour(textureStore.back())) setSemiTransparent(textureStore.back());
+            if (blendedTextures.count(blendKey(*e.mc, mat))) {
+                PsxTexture& t = textureStore.back();
+                if (hasStpColour(t)) unblendBlack(t);
+                else setSemiTransparent(t);
+            }
             textureStore.back().source = mat.texture;
             textureStore.back().paletteGroup = group;
             cache[key] = &textureStore.back();
