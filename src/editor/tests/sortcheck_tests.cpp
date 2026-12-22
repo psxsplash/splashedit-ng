@@ -3,7 +3,10 @@
 // corner, so a long triangle in front loses to a short one behind it.
 #include "test_helpers.hh"
 
+#include "navpoints.hh"
 #include "sortcheck.hh"
+
+#include <cmath>
 
 using namespace edtest;
 using splash::sortcheck::Tri;
@@ -76,6 +79,35 @@ void testSortInterpenetration() {
     }
 }
 
+// Two triangles of floor running under the camera, cut at the near plane and
+// split near it: every pixel under the horizon is still floor, at its depth.
+void testSortNearFloor() {
+    using splash::sortcheck::kHeight, splash::sortcheck::kWidth;
+    const Options o;
+    const float eyeY = 90, pitch = 0.4f;
+    std::vector<Tri> t;
+    quad(t, 0, -3000, -3000, 3000, 3000, 0);
+    Pixels px;
+    const View v{{0, eyeY, 0}, 0, pitch};
+    splash::sortcheck::draw(t, nullptr, v, o, px);
+    int floor = 0, holes = 0, off = 0;
+    for (int y = 0; y < kHeight; y++)
+        for (int x = 0; x < kWidth; x++) {
+            // How far the pixel's ray drops per unit of depth: where it meets the floor.
+            const float up = -(float(y) + 0.5f - kHeight * 0.5f) / (v.h * 0.5f);
+            const float down = std::sin(pitch) - up * std::cos(pitch);
+            if (down <= 0 || eyeY / down > 2000) continue;
+            const float z = eyeY / down;
+            floor++;
+            const size_t i = size_t(y * kWidth + x);
+            if (px.truth[i] == Pixels::kNone) holes++;
+            else if (std::abs(px.truthZ[i] - z) > z * 0.02f) off++;
+        }
+    CHECK(floor > 10000);
+    CHECK(holes == 0);
+    CHECK(off == 0);
+}
+
 // A floor in front of a short wall that hangs below it: the
 // floor's farthest corner is past the wall, so the wall behind draws over it.
 // Cut into strips, the floor's near strips win again.
@@ -104,6 +136,22 @@ void testSortAccumulate() {
     CHECK(worst[1] < worst[0] / 4);
 }
 
+// Which nav region a head at a height stands on, and the topmost for a camera.
+void testNavRegionUnder() {
+    splash::ExportStats s;
+    auto region = [&](float x0, float x1, float y) {
+        s.navOutlines.push_back({{x0, y, 0}, {x1, y, 0}, {x1, y, 4}, {x0, y, 4}});
+        s.navInfo.push_back({});
+        s.navInfo.back().planeD = y;
+    };
+    region(0, 4, 0), region(2, 6, 3);
+    CHECK(splash::navRegionUnder(s, 1, 1, 1.8f) == 0 && splash::navRegionUnder(s, 3, 1, 1.8f) == 0);
+    CHECK(splash::navRegionUnder(s, 3, 1, 4.8f) == 1 && splash::navRegionUnder(s, 3, 1, 1e9f) == 1);
+    CHECK(splash::navRegionUnder(s, 5, 1, 1.8f) == -1 && splash::navRegionUnder(s, 7, 1, 1e9f) == -1);
+}
+
+TEST(SortCheck, testNavRegionUnder) { testNavRegionUnder(); }
 TEST(SortCheck, testSortClean) { testSortClean(); }
+TEST(SortCheck, testSortNearFloor) { testSortNearFloor(); }
 TEST(SortCheck, testSortInterpenetration) { testSortInterpenetration(); }
 TEST(SortCheck, testSortAccumulate) { testSortAccumulate(); }

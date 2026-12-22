@@ -517,7 +517,7 @@ void statusBar(ImDrawList* dl, ImVec2 size, const editor::Document& doc, State& 
                 const ImVec2 at = ImGui::GetCursorScreenPos(), ls = measure(f.medium, type::caption, label);
                 const ImRect link(at, at + ls);
                 ImGui::Dummy(ls);
-                const std::string id = "problems.show" + std::to_string(i);
+                const std::string id = "problems.show" + std::to_string(wi);
                 const Hit lh = interact(id.c_str(), link);
                 nameRect(id, link);
                 tooltip("Puts the Scene view's camera where the game draws the most of it wrong");

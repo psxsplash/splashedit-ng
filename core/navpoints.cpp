@@ -81,4 +81,16 @@ std::vector<NavPoint> navPoints(const ExportStats& s, int maxPoints, float* spac
     return out;
 }
 
+int navRegionUnder(const ExportStats& s, float x, float z, float top) {
+    int best = -1;
+    float highest = 0;
+    for (size_t r = 0; r < std::min(s.navOutlines.size(), s.navInfo.size()); r++) {
+        if (s.navOutlines[r].size() < 3 || !insideConvex(s.navOutlines[r], x, z)) continue;
+        const ExportStats::NavRegionInfo& info = s.navInfo[r];
+        const float y = info.planeA * x + info.planeB * z + info.planeD;
+        if (y <= top && (best < 0 || y > highest)) best = int(r), highest = y;
+    }
+    return best;
+}
+
 }  // namespace splash

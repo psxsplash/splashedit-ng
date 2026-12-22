@@ -80,8 +80,12 @@ Vec3 trackAt(const CutsceneTrack& t, int frame) {
 
 // Where the camera can be: the player's eye over the nav floor, level and
 // looking down a little, and each key of a cutscene's camera.
-std::vector<View> cameraViews(const BakedExport& bk, size_t triangles) {
-    std::vector<View> views;
+struct Pose {
+    View view;
+    bool cutscene = false;
+};
+std::vector<Pose> cameraViews(const BakedExport& bk, size_t triangles) {
+    std::vector<Pose> views;
     const float gte = bk.gte;
     const float up = bk.playerHeight * 4096.f / gte;
     const size_t poses = std::clamp<size_t>(kMaxDrawn / std::max<size_t>(triangles, 1), kMinPoses, size_t(kStandPoints * kYaws * 2));
@@ -100,7 +104,7 @@ std::vector<View> cameraViews(const BakedExport& bk, size_t triangles) {
     constexpr float kTurn = 6.2831853f;
     for (const Vec3& e : eyes)
         for (int y = 0; y < kYaws; y++)
-            for (float pitch : {0.f, kTurn / 16}) views.push_back({e, kTurn * float(y) / kYaws, pitch});
+            for (float pitch : {0.f, kTurn / 16}) views.push_back({{e, kTurn * float(y) / kYaws, pitch}});
     for (const Cutscene& c : bk.scene.cutscenes) {
         const CutsceneTrack *pos = nullptr, *rot = nullptr, *lens = nullptr;
         for (const CutsceneTrack& t : c.tracks) {
@@ -119,11 +123,11 @@ std::vector<View> cameraViews(const BakedExport& bk, size_t triangles) {
             const Vec3 r = trackAt(*rot, f) * (kTurn / 360.f);
             View v{toGte(trackAt(*pos, f), gte), r.y, r.x};
             if (lens && f >= firstKey(*lens)) v.h = std::clamp(trackAt(*lens, f).x, 1.f, 1024.f);
-            views.push_back(v);
+            views.push_back({v, true});
         }
     }
     if (views.size() > poses) {
-        std::vector<View> kept;
+        std::vector<Pose> kept;
         for (size_t i = 0; i < poses; i++) kept.push_back(views[i * views.size() / poses]);
         views = std::move(kept);
     }
@@ -172,13 +176,20 @@ struct RoomSight {
     }
 };
 
-std::vector<uint32_t> visibleThroughRooms(const RoomSet& rs, const View& v, float gte, const std::vector<uint32_t>& firstTri) {
+std::vector<uint32_t> visibleThroughRooms(const RoomSet& rs, const ExportStats& st, const Pose& pose, float gte,
+                                          const std::vector<uint32_t>& firstTri) {
+    const View& v = pose.view;
     RoomSight s{rs, gte, v, std::vector<bool>(rs.rooms.size(), false)};
     const Vec3 at = v.eye * (gte / 4096.f);
-    // The smallest room around the camera, with a margin (roommath::roomContaining).
+    // The room of the nav region under the player, or under a cutscene's
+    // camera (SceneManager::GameTick); with none, the smallest room around the
+    // camera, with a margin (roommath::roomContaining).
     size_t room = rs.rooms.size();
+    if (const int r = navRegionUnder(st, at.x, at.z, pose.cutscene ? 1e9f : at.y); r >= 0 && st.navInfo[size_t(r)].room >= 0)
+        room = size_t(st.navInfo[size_t(r)].room);
+    const bool walked = room < rs.rooms.size();
     float least = 0;
-    for (size_t r = 0; r < rs.realRooms(); r++) {
+    for (size_t r = 0; !walked && r < rs.realRooms(); r++) {
         const RoomOut& o = rs.rooms[r];
         const float m = 0.5f * gte;
         if (at.x < o.min.x - m || at.x > o.max.x + m || at.y < o.min.y - m || at.y > o.max.y + m || at.z < o.min.z - m || at.z > o.max.z + m)
@@ -207,6 +218,8 @@ constexpr float kTouch = 0.02f;
 // building standing in uneven ground crosses it everywhere and gets well under
 // one percent wrong; a prop sunk through the floor three or four.
 constexpr float kCrossShare = 0.01f, kLongShare = 0.03f;
+// From here on it is a warning however short the front triangle is.
+constexpr float kBlatantShare = 0.1f;
 constexpr size_t kMaxSortWarnings = 5;
 
 // Warnings for the pairs worth fixing, worst first, one per two names.
@@ -227,7 +240,7 @@ void warnSorting(BakedExport& bk, const std::vector<sortcheck::Pair>& pairs, con
         e.crossing = !same && sortcheck::meshesCross(&tris[firstTri[a]], firstTri[a + 1] - firstTri[a], &tris[firstTri[b]],
                                                      firstTri[b + 1] - firstTri[b], kTouch * 4096.f / bk.gte);
         // Cutting the front triangle up helps only when it is long.
-        if (!e.crossing && (e.share < kLongShare || e.frontEdge <= 2 * bk.playerHeight)) continue;
+        if (!e.crossing && e.share < kBlatantShare && (e.share < kLongShare || e.frontEdge <= 2 * bk.playerHeight)) continue;
         told.insert(std::minmax(e.behind, e.front));
         if (told.size() > kMaxSortWarnings) {
             more++;
@@ -259,7 +272,7 @@ void checkSorting(BakedExport& bk) {
     st.sortErrors.clear();
     std::vector<uint32_t> firstTri;
     const std::vector<sortcheck::Tri> tris = worldTriangles(bk.exporters, bk.gte, firstTri);
-    const std::vector<View> views = cameraViews(bk, tris.size());
+    const std::vector<Pose> views = cameraViews(bk, tris.size());
     st.sortViews = int(views.size());
     sortcheck::Options o;
     o.otSize = st.orderingTableSize;
@@ -268,17 +281,17 @@ void checkSorting(BakedExport& bk) {
     sortcheck::Pixels px;
     for (size_t i = 0; i < views.size(); i++) {
         if (bk.rooms.empty()) {
-            sortcheck::draw(tris, nullptr, views[i], o, px);
+            sortcheck::draw(tris, nullptr, views[i].view, o, px);
         } else {
-            const std::vector<uint32_t> seen = visibleThroughRooms(bk.rooms, views[i], bk.gte, firstTri);
-            sortcheck::draw(tris, &seen, views[i], o, px);
+            const std::vector<uint32_t> seen = visibleThroughRooms(bk.rooms, st, views[i], bk.gte, firstTri);
+            sortcheck::draw(tris, &seen, views[i].view, o, px);
         }
         sortcheck::accumulate(tris, px, int(i), o, pairs);
     }
     std::stable_sort(pairs.begin(), pairs.end(), [](const auto& a, const auto& b) { return a.worst > b.worst; });
     const float unit = bk.gte / 4096.f;
     for (const sortcheck::Pair& p : pairs) {
-        const View& v = views[size_t(p.view)];
+        const View& v = views[size_t(p.view)].view;
         st.sortErrors.push_back({bk.exporters[p.behind].obj->name, bk.exporters[p.front].obj->name,
                                  float(p.worst) * sortcheck::kPixelShare, p.views, false,
                                  sortcheck::longestEdge(tris[p.behindTri]) * unit, sortcheck::longestEdge(tris[p.frontTri]) * unit,
