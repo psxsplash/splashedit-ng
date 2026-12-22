@@ -172,6 +172,9 @@ void collectShine(BakedExport& bk);
 std::optional<ExportResult> collectParticles(BakedExport& bk);
 void sizeBumpAllocator(BakedExport& bk);
 
+// What the console draws in the wrong order (baked/sorting.cpp).
+void checkSorting(BakedExport& bk);
+
 // The header and the tables before the mesh data (baked/header.cpp).
 void writeHeader(BakedExport& bk);
 void writeLuaMetadata(BakedExport& bk);

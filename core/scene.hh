@@ -198,9 +198,15 @@ struct NavigationComponent {
     ExtraKeys extra;
 };
 
+// What a Trigger tests the player against, psxsplash's triggershape::Shape.
+enum class TriggerShape : uint8_t { Box, Sphere, Cylinder };
+
 // PSXTriggerBox: an axis-aligned box (in world space, after the object's
 // transform) whose Lua script gets enter/exit callbacks.
 struct TriggerComponent {
+    TriggerShape shape = TriggerShape::Box;
+    // Before the object's transform. A sphere's diameter is x; an upright
+    // cylinder's diameter is x and its height y.
     Vec3 size{1, 1, 1};
     std::string lua;  // empty = none
     // Reverb preset (core/reverb.hh) while the player is inside, 0 = the box
@@ -254,6 +260,9 @@ struct AudioComponent {
 // PSXInteractable
 struct InteractableComponent {
     float radius = 2.0f;
+    // Measured from the object's bounds, so the area is a box grown by the
+    // radius on every side; off, from the object's position (a sphere).
+    bool box = false;
     int button = 14;  // pad bit, 14 = Cross
     bool repeatable = true;
     uint16_t cooldownFrames = 30;
@@ -755,6 +764,13 @@ struct Keyframe {
     ExtraKeys extra;
 };
 
+// Tracks that can drive some axes only, or move from the start (psxsplash's
+// TrackAxisFlags; object rotation is worked out at export, bakeRotationAxes).
+inline bool hasAxes(TrackType t) {
+    return t == TrackType::CameraPosition || t == TrackType::CameraRotation || t == TrackType::ObjectPosition ||
+           t == TrackType::ObjectRotation;
+}
+
 struct CutsceneTrack {
     TrackType type = TrackType::ObjectPosition;
     // Object tracks: object name. UI canvas tracks: canvas name. UI element
@@ -764,9 +780,20 @@ struct CutsceneTrack {
     // the camera.
     std::string target;
     std::string path;  // follow path tracks only: the path object's name
+    // Camera and object position and rotation tracks (hasAxes): the axes the
+    // track leaves alone (bit 0 x, 1 y, 2 z), and whether its keys are offsets
+    // from where the target is when playback starts.
+    uint8_t keepAxes = 0;
+    bool relative = false;
     std::vector<Keyframe> keyframes;
     ExtraKeys extra;
 };
+
+// An object rotation track with its axes and offsets worked into its keys: the
+// engine keeps no angles for an object, so an axis left alone and the start of
+// an offset are the rotation the object has in the scene (`start`, degrees as
+// keys have them).
+CutsceneTrack bakeRotationAxes(CutsceneTrack t, const std::array<float, 3>& start);
 
 struct CutsceneAudioEvent {
     int frame = 0;
@@ -840,7 +867,21 @@ struct FlatObject {
 
 // An object's Trigger box in world space: the axis-aligned bounds of the
 // box after the object's transform, which is what the splashpack stores.
+inline Vec3 axisScale(const Mat34& m);
 inline void triggerWorldBox(const FlatObject& fo, Vec3* mn, Vec3* mx) {
+    if (fo.object->trigger && fo.object->trigger->shape != TriggerShape::Box) {
+        // Round shapes ignore the rotation; a sphere takes the largest scale,
+        // a cylinder the larger of its two sideways ones.
+        const TriggerComponent& t = *fo.object->trigger;
+        const Vec3 c = fo.localToWorld.position(), s = axisScale(fo.localToWorld);
+        const bool sphere = t.shape == TriggerShape::Sphere;
+        const float side = s.x > s.z ? s.x : s.z;
+        const float r = t.size.x * 0.5f * (sphere && s.y > side ? s.y : side);
+        const Vec3 half{r, sphere ? r : t.size.y * 0.5f * s.y, r};
+        *mn = c - half;
+        *mx = c + half;
+        return;
+    }
     const Vec3 half = fo.object->trigger ? fo.object->trigger->size * 0.5f : Vec3{};
     for (int i = 0; i < 8; i++) {
         const Vec3 c{(i & 1) ? half.x : -half.x, (i & 2) ? half.y : -half.y, (i & 4) ? half.z : -half.z};
@@ -848,6 +889,12 @@ inline void triggerWorldBox(const FlatObject& fo, Vec3* mn, Vec3* mx) {
         *mn = i ? vmin(*mn, p) : p;
         *mx = i ? vmax(*mx, p) : p;
     }
+}
+
+// The scale of a transform along each local axis.
+inline Vec3 axisScale(const Mat34& m) {
+    const Vec3 o = m.position();
+    return {magnitude(m.point({1, 0, 0}) - o), magnitude(m.point({0, 1, 0}) - o), magnitude(m.point({0, 0, 1}) - o)};
 }
 
 // An object's Room box in world space: the axis-aligned bounds of the

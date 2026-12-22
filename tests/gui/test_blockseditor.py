@@ -160,7 +160,7 @@ def test_blockseditor(editor, cli, check):
     # decides which one that is.
     hats = [v for k, v in c.items() if k.startswith('blocks.palette.on_')]
     dis = max(hats, key=lambda r: r[1])
-    _, cw = run(['--wheel', '%d,%d,-2' % (dis[0] + 40, dis[1]), '--wait', '3'])
+    _, cw = run(['--wheel', '%d,%d,-4' % (dis[0] + 40, dis[1]), '--wait', '3'])
     check('the palette offers no "when destroyed" hat',
           'blocks.palette.on_disable' in cw and 'blocks.palette.on_scene_start' in cw and 'blocks.palette.on_destroy' not in cw,
           sorted(k for k in cw if k.startswith('blocks.palette.on_')))

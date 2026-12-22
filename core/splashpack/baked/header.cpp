@@ -281,7 +281,7 @@ void writeTriggerBoxes(BakedExport& bk) {
         w.i32(toWorldFixed12(mx.z / gte));
         w.i16(t.lua.empty() ? int16_t(-1) : luaIndex(t.lua));
         w.u8(uint8_t(t.reverb));  // reverbPreset (was padding): 0 = not a reverb zone
-        w.u8(0);
+        w.u8(uint8_t(t.shape));   // was padding: an engine without shapes tests the bounds
         // The game object the box moves with, index + 1; 0 = fixed in the world
         // (no game object, as with a bare trigger, or a streamed one, which
         // never moves). The bounds stay in world space.
@@ -333,7 +333,7 @@ void writeInteractables(BakedExport& bk) {
                                [&](const ExpObject& e) { return e.obj == fo->object; });
         w.i32(toWorldFixed12(it.radius * it.radius / (gte * gte)));
         w.u8(uint8_t(it.button));
-        w.u8(uint8_t((it.repeatable ? 1 : 0) | (it.showPrompt ? 2 : 0) | (it.lineOfSight ? 4 : 0)));
+        w.u8(uint8_t((it.repeatable ? 1 : 0) | (it.showPrompt ? 2 : 0) | (it.lineOfSight ? 4 : 0) | (it.box ? 0x40 : 0)));
         w.u16(it.cooldownFrames);
         w.u16(0);  // current cooldown (runtime)
         w.u16(ex == exporters.end() ? 0xFFFF : uint16_t(ex - exporters.begin()));

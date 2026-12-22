@@ -452,7 +452,21 @@ void shadowReport(viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const std::vect
     }
 }
 
-void sceneOverlays(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const std::vector<splash::FlatObject>& flats,
+// A circle around c: `u` and `v` are its two radii as vectors.
+static void ringOutline(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, splash::Vec3 c, splash::Vec3 u, splash::Vec3 v,
+                        ImU32 col, float thick) {
+    constexpr int kSeg = 48;
+    ImVec2 p[kSeg];
+    bool ok[kSeg];
+    for (int k = 0; k < kSeg; k++) {
+        const float a = 6.2831853f * k / kSeg;
+        ok[k] = view.project(toGl(c + u * std::cos(a) + v * std::sin(a)), mn, sz, &p[k]);
+    }
+    for (int k = 0; k < kSeg; k++)
+        if (ok[k] && ok[(k + 1) % kSeg]) dl->AddLine(p[k], p[(k + 1) % kSeg], col, thick);
+}
+
+void sceneOverlays(const editor::Document& doc, ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const std::vector<splash::FlatObject>& flats,
                           const std::vector<splash::FlatObject>& shown, const splash::Object* sel,
                           const std::optional<splash::ExportResult>& res, State& st) {
     navOverlay(dl, view, mn, sz, st, res);
@@ -510,7 +524,27 @@ void sceneOverlays(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz
         if (fo.object->trigger) {
             splash::Vec3 lo, hi;
             splash::triggerWorldBox(fo, &lo, &hi);
-            selectionOutline(dl, view, mn, sz, toGl(lo), toGl(hi), overlayCol(kind::trigger, hot ? 255 : 200), hot ? 2.0f : 1.5f);
+            const ImU32 col = overlayCol(kind::trigger, hot ? 255 : 200);
+            const float thick = hot ? 2.0f : 1.5f;
+            const splash::Vec3 c = (lo + hi) * 0.5f, h = (hi - lo) * 0.5f;
+            const splash::Vec3 x{h.x, 0, 0}, yy{0, h.y, 0}, z{0, 0, h.z};
+            switch (fo.object->trigger->shape) {
+                case splash::TriggerShape::Box: selectionOutline(dl, view, mn, sz, toGl(lo), toGl(hi), col, thick); break;
+                case splash::TriggerShape::Sphere:
+                    ringOutline(dl, view, mn, sz, c, x, z, col, thick);
+                    ringOutline(dl, view, mn, sz, c, x, yy, col, thick);
+                    ringOutline(dl, view, mn, sz, c, z, yy, col, thick);
+                    break;
+                case splash::TriggerShape::Cylinder:
+                    ringOutline(dl, view, mn, sz, c - yy, x, z, col, thick);
+                    ringOutline(dl, view, mn, sz, c + yy, x, z, col, thick);
+                    for (const splash::Vec3& side : {x, x * -1.0f, z, z * -1.0f}) {
+                        ImVec2 a, b;
+                        if (view.project(toGl(c + side - yy), mn, sz, &a) && view.project(toGl(c + side + yy), mn, sz, &b))
+                            dl->AddLine(a, b, col, thick);
+                    }
+                    break;
+            }
         }
         if (fo.object->walkoff) {
             splash::Vec3 lo, hi;
@@ -520,16 +554,14 @@ void sceneOverlays(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz
         if (fo.object->interactable && fo.object->interactable->radius > 0) {
             const splash::Vec3 c = fo.localToWorld.position();
             const float rad = fo.object->interactable->radius;
-            constexpr int kSeg = 48;
-            ImVec2 p[kSeg];
-            bool ok[kSeg];
-            for (int k = 0; k < kSeg; k++) {
-                const float a = 6.2831853f * k / kSeg;
-                ok[k] = view.project(toGl(c + splash::Vec3{rad * std::cos(a), 0, rad * std::sin(a)}), mn, sz, &p[k]);
-            }
             const ImU32 col = overlayCol(kind::interact, hot ? 255 : 210);
-            for (int k = 0; k < kSeg; k++)
-                if (ok[k] && ok[(k + 1) % kSeg]) dl->AddLine(p[k], p[(k + 1) % kSeg], col, hot ? 2.0f : 1.5f);
+            splash::Vec3 lo, hi;
+            if (fo.object->interactable->box && fo.object->mesh && meshWorldBounds(doc, fo, &lo, &hi)) {
+                const splash::Vec3 grow{rad, rad, rad};
+                selectionOutline(dl, view, mn, sz, toGl(lo - grow), toGl(hi + grow), col, hot ? 2.0f : 1.5f);
+            } else {
+                ringOutline(dl, view, mn, sz, c, {rad, 0, 0}, {0, 0, rad}, col, hot ? 2.0f : 1.5f);
+            }
         }
         // An agent's senses and patrol only while it is selected (they cover a lot).
         if (fo.object->agent && hot) agentOverlay(dl, view, mn, sz, fo);

@@ -1,4 +1,5 @@
 #include "splashpack/baked/stages.hh"
+#include "triggernames.hh"
 
 namespace splash {
 
@@ -68,24 +69,44 @@ std::optional<ExportResult> loadScriptsAndAudio(BakedExport& bk) {
     for (const FlatObject* t : triggers) addLua(t->object->trigger->lua);
     // The paths' library: loaded at boot like every Lua file, on no object.
     if (gen && !gen->library.empty()) addLua(gen->library);
+    // A script's Lua, by its path.
+    std::string boxes;  // the Trigger boxes' names (core/triggernames.hh)
+    auto source = [&](const std::string& p) {
+        if (p == kTriggerBoxesPath) return boxes;
+        std::string src;
+        auto g = gen ? gen->files.find(p) : std::map<std::string, std::string>::const_iterator{};
+        if (gen && g != gen->files.end()) {
+            // The host's own script, then the paths' tick (core/path.cpp).
+            if (p == gen->host && !gen->hostUser.empty()) {
+                std::string user = readFile(root / gen->hostUser);
+                if (fs::path(gen->hostUser).extension() == ".blocks") user = blocksFileToLua(user, gen->hostUser);
+                src = "do " + user + "\nend\n";
+            }
+            src += g->second;
+        } else {
+            src = readFile(root / p);
+            if (fs::path(p).extension() == ".blocks") src = blocksFileToLua(src, p);
+        }
+        return src;
+    };
+    // The names cost Lua heap, so only a scene whose scripts use them has them.
+    // Loaded first: every script sees _G.TriggerBoxes when it runs.
+    const bool namesBoxes = std::any_of(luaFiles.begin(), luaFiles.end(), [&](const std::string& p) {
+        try {
+            return !triggerBoxRefs(source(p)).empty();
+        } catch (const std::exception&) {
+            return false;  // reported below
+        }
+    });
+    if (namesBoxes) {
+        boxes = triggerBoxesLua(triggers);
+        luaFiles.insert(luaFiles.begin(), kTriggerBoxesPath);
+    }
     std::vector<std::string> sheetNames;
     for (const SpriteSheet& sh : scene.spriteSheets) sheetNames.push_back(sh.name);
     for (const std::string& p : luaFiles) {
         try {
-            std::string src;
-            auto g = gen ? gen->files.find(p) : std::map<std::string, std::string>::const_iterator{};
-            if (gen && g != gen->files.end()) {
-                // The host's own script, then the paths' tick (core/path.cpp).
-                if (p == gen->host && !gen->hostUser.empty()) {
-                    std::string user = readFile(root / gen->hostUser);
-                    if (fs::path(gen->hostUser).extension() == ".blocks") user = blocksFileToLua(user, gen->hostUser);
-                    src = "do " + user + "\nend\n";
-                }
-                src += g->second;
-            } else {
-                src = readFile(root / p);
-                if (fs::path(p).extension() == ".blocks") src = blocksFileToLua(src, p);
-            }
+            std::string src = source(p);
             // The bundled engines have no Lua compiler: text loaded at run time fails there.
             std::string runtime = runtimeLuaWarning(p, runtimeLuaUses(src));
             if (!runtime.empty()) res.warnings.push_back(std::move(runtime));
@@ -97,6 +118,8 @@ std::optional<ExportResult> loadScriptsAndAudio(BakedExport& bk) {
                 }
             // A literal sheet name the scene does not have: magenta or -1 on the console.
             for (std::string& w : spriteSheetRefWarnings(p, spriteSheetRefs(src), sheetNames)) res.warnings.push_back(std::move(w));
+            if (p != kTriggerBoxesPath)
+                for (std::string& w : triggerBoxRefWarnings(p, triggerBoxRefs(src), triggers)) res.warnings.push_back(std::move(w));
             luaSources.push_back(src);
             if (options.luaBytecode) {
                 // A path's host runs its own script first, on the same lines,

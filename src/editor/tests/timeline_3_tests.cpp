@@ -127,5 +127,65 @@ void testTimelinePreview() {
     CHECK(bytes(dir / "before.scene") == bytes(dir / "after.scene") && !bytes(dir / "after.scene").empty());
 }
 
+// A track that leaves axes alone, or whose keys are offsets from the start (#375).
+void testTrackAxes() {
+    using splash::TrackType;
+    auto keyed = [](TrackType type, const char* target, std::initializer_list<std::pair<int, std::array<float, 3>>> keys) {
+        splash::CutsceneTrack t;
+        t.type = type;
+        t.target = target;
+        for (auto [f, v] : keys) {
+            splash::Keyframe k;
+            k.frame = f;
+            k.value = v;
+            t.keyframes.push_back(k);
+        }
+        return t;
+    };
+    splash::Scene sc = sample();  // A at x 1
+    sc.objects[0].transform.position = {1, 2, 3};
+    sc.objects[0].transform.rotation = editor::quatEuler({0, 30, 0});
+    splash::Cutscene cs;
+    cs.name = "intro";
+    cs.tracks.push_back(keyed(TrackType::ObjectPosition, "A", {{0, {1, 2, 3}}, {10, {5, 4, 3}}}));
+    cs.tracks.push_back(keyed(TrackType::ObjectRotation, "A", {{0, {0, 30, 0}}, {10, {0, 300, 0}}}));
+    cs.tracks.push_back(keyed(TrackType::ObjectActive, "A", {{0, {1, 0, 0}}}));
+    sc.cutscenes.push_back(cs);
+    editor::Document d;
+    d.reset(sc);
+    const editor::SeqRef ref{editor::SeqKind::Cutscene, 0};
+    auto tracks = [&]() -> const std::vector<splash::CutsceneTrack>& { return *editor::seqTracks(d, ref); };
+    auto at = [&](int t, float f) { return editor::sampleAt(d, ref, t, f); };
+    auto close = [](const editor::KeyValue& a, float x, float y, float z) {
+        return std::fabs(a[0] - x) < 0.2f && std::fabs(a[1] - y) < 0.2f && std::fabs(a[2] - z) < 0.2f;
+    };
+
+    // Only Y: x and z stay the object's.
+    CHECK(editor::setTrackAxes(d, ref, 0, 5, false) && close(at(0, 10), 1, 4, 3));
+    CHECK(editor::trackLabel(tracks()[0]) == "A: Position (Y)");
+    CHECK(!editor::setTrackAxes(d, ref, 0, 7, false));  // one axis has to stay
+    CHECK(!editor::setTrackAxes(d, ref, 0, 5, false) && !editor::setTrackAxes(d, ref, 2, 1, false));
+
+    // Offsets: the keys are converted, the motion is the same, and follows the object.
+    CHECK(editor::setTrackAxes(d, ref, 0, 0, true) && close(at(0, 0), 1, 2, 3) && close(at(0, 10), 5, 4, 3) && close(at(0, 5), 3, 3, 3));
+    CHECK(near3(tracks()[0].keyframes[1].value, 4, 2, 0));
+    CHECK(editor::setTrackAxes(d, ref, 1, 0, true) && close(at(1, 0), 0, 30, 0) && close(at(1, 10), 0, 300, 0));
+    CHECK(near3(tracks()[1].keyframes[0].value, 0, 0, 0));
+    // A new key on the curve is an offset too.
+    CHECK(editor::addKey(d, ref, 0, 5) && near3(tracks()[0].keyframes[1].value, 2, 1, 0));
+    d.undo();
+    CHECK(editor::setTrackAxes(d, ref, 0, 0, false) && near3(tracks()[0].keyframes[1].value, 5, 4, 3));
+
+    // Object rotation is worked out for the engine: the scene's angles on the
+    // axes left alone, and a key at frame 0 to blend from.
+    splash::CutsceneTrack r = keyed(TrackType::ObjectRotation, "A", {{10, {5, 90, 7}}});
+    r.keepAxes = 5;
+    r.relative = true;
+    const splash::CutsceneTrack b = splash::bakeRotationAxes(r, {1, 30, 2});
+    CHECK(b.keyframes.size() == 2 && b.keyframes[0].frame == 0 && near3(b.keyframes[0].value, 1, 30, 2));
+    CHECK(near3(b.keyframes[1].value, 1, 120, 2) && !b.keepAxes && !b.relative);
+}
+
+TEST(Timeline, testTrackAxes) { testTrackAxes(); }
 TEST(Timeline, testScreenFxFontBin) { testScreenFxFontBin(); }
 TEST(Timeline, testTimelinePreview) { testTimelinePreview(); }

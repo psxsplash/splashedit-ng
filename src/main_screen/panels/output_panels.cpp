@@ -36,6 +36,8 @@ BlocksView::Context blockContext(const editor::Document& doc) {
         if (fo.activeInHierarchy && fo.object->light && fo.object->light->runtime) add(c.lights, fo.object->name);
     for (const splash::FlatObject& fo : splash::flatten(doc.scene()))
         if (fo.activeInHierarchy && fo.object->particles) add(c.emitters, fo.object->name);
+    const std::vector<splash::FlatObject> flat = splash::flatten(doc.scene());
+    for (const splash::FlatObject* fo : splash::exportedTriggers(flat)) add(c.triggers, fo->object->name);
     // The project's string keys and the scene's UI text elements ("Canvas/Element").
     editor::projectStrings().sync(doc.projectRoot());
     for (const splash::StringEntry& e : editor::projectStrings().table().entries) add(c.stringKeys, e.key);

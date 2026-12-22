@@ -26,9 +26,9 @@ def read(d):
         dur, ntr, nau, troff, auoff = struct.unpack_from('<HBBII', d, doff)
         tracks = []
         for t in range(ntr):
-            typ, nk, tnl, _, tnoff, kfoff = struct.unpack_from('<BBBBII', d, troff + t * 12)
+            typ, nk, tnl, index, tnoff, kfoff = struct.unpack_from('<BBBBII', d, troff + t * 12)
             keys = [struct.unpack_from('<Hhhh', d, kfoff + k * 8) for k in range(nk)]
-            tracks.append(dict(type=typ, target=cstr(d, tnoff),
+            tracks.append(dict(type=typ, target=cstr(d, tnoff), index=index,
                                keys=[(k[0] & 0x1FFF, k[0] >> 13, k[1:]) for k in keys]))
         audio = [struct.unpack_from('<HBBB', d, auoff + a * 8) for a in range(nau)]
         out[cstr(d, noff)] = dict(duration=dur, tracks=tracks, audio=audio)
@@ -92,6 +92,27 @@ def test_cutscene(cli, tmp_path, check):
     ]:
         r, _ = export(edit)
         check('rejects ' + name, r.returncode != 0, r.stdout + r.stderr)
+    # Axes and offsets: psxsplash's TrackAxisFlags in the index byte, bits 0-2 an axis
+    # left alone, 3 offsets. Object rotation has none: its keys take the scene's angles.
+    def axes(s):
+        crate = next(o for o in s['objects'] if o['name'] == 'Crate')
+        crate['transform']['rotation'] = [0.0, 0.70710678, 0.0, 0.70710678]  # 90 degrees about y
+        s['cutscenes'][0]['tracks'] = [
+            {'type': 'objectPosition', 'target': 'Crate', 'axes': 'y', 'keyframes': [{'frame': 0, 'value': [0, 1, 0]}]},
+            {'type': 'cameraPosition', 'relative': True, 'keyframes': [{'frame': 0, 'value': [0, 0, 1]}]},
+            {'type': 'cameraRotation', 'axes': 'xz', 'relative': True, 'keyframes': [{'frame': 0, 'value': [0, 0, 0]}]},
+            {'type': 'objectRotation', 'target': 'Crate', 'axes': 'x', 'relative': True,
+             'keyframes': [{'frame': 30, 'value': [-45, 7, 7]}]}]
+    r, d = export(axes)
+    t = {tr['type']: tr for tr in read(d)['slide']['tracks']} if d else {}
+    check('axes export', r.returncode == 0, r.stderr)
+    if t:
+        check('axes flags', [t[k]['index'] for k in (2, 0, 1, 3)] == [5, 8, 10, 0], t)
+        check('object rotation from the scene', t[3]['keys'] == [(0, 0, (0, 512, 0)), (30, 0, (256, 512, 0))], t[3])
+    r, _ = export(lambda s: s['cutscenes'][0]['tracks'][0].update(axes=''))
+    check('rejects no axes', r.returncode != 0 and 'at least one' in r.stderr, r.stderr)
+    r, _ = export(lambda s: s['cutscenes'][0]['tracks'][0].update(axes='xw'))
+    check('rejects an unknown axis', r.returncode != 0 and "'xw'" in r.stderr, r.stderr)
     # psxsplash cutscene.hh MAX_TRACKS is 16: sixteen tracks export and read back, a seventeenth is refused.
     r, d = export(lambda s: s['cutscenes'][0].update(tracks=s['cutscenes'][0]['tracks'] * 8))
     n16 = len(read(d).get('slide', dict(tracks=[]))['tracks']) if d else -1

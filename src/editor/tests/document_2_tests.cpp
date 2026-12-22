@@ -225,6 +225,15 @@ void testTriggerWorldBox() {
     fo.localToWorld = splash::Mat34::trs({0, 0, 0}, splash::Quat{0, 0, 0, 1}, {2, 1, 0.5f});
     splash::triggerWorldBox(fo, &mn, &mx);
     CHECK(near(mn, {-2, -2, -1.5f}) && near(mx, {2, 2, 1.5f}));  // scale stretches the box
+    // Round shapes: a sphere of diameter x under the largest scale, an upright
+    // cylinder of diameter x and height y whatever the rotation.
+    o.trigger->shape = splash::TriggerShape::Sphere;
+    splash::triggerWorldBox(fo, &mn, &mx);
+    CHECK(near(mn, {-2, -2, -2}) && near(mx, {2, 2, 2}));
+    o.trigger->shape = splash::TriggerShape::Cylinder;
+    fo.localToWorld = splash::Mat34::trs({1, 2, 3}, splash::Quat{s45, 0, 0, s45}, {1, 0.5f, 3});
+    splash::triggerWorldBox(fo, &mn, &mx);
+    CHECK(near(mn, {-2, 1, 0}) && near(mx, {4, 3, 6}));
 }
 
 // #370: the Trigger inspector's Index is the box's record in the pack, the

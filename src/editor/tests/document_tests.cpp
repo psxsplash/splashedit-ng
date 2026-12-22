@@ -250,7 +250,7 @@ void testReverb() {
     pc.height = 3;
     door.portal = pc;
     splash::Object zone = object("Zone", {2, 1, 3});
-    zone.trigger = splash::TriggerComponent{{2, 2, 2}, "", 3, {}};  // Studio medium
+    zone.trigger = splash::TriggerComponent{splash::TriggerShape::Box, {2, 2, 2}, "", 3, {}};  // Studio medium
     splash::Object wet = object("Wet", {}), dry = object("Dry", {});
     wet.audio = splash::AudioComponent{};
     wet.audio->clip = "audio/noise.wav";

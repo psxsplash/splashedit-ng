@@ -75,6 +75,8 @@ struct TimelineClipboard {
         splash::TrackType type;
         std::string target;
         splash::Keyframe key;
+        uint8_t keepAxes = 0;  // the track's, for one the paste adds
+        bool relative = false;
     };
     std::vector<Key> keys;
     std::vector<splash::CutsceneAudioEvent> audio;
@@ -214,6 +216,11 @@ bool removeTrack(Document& doc, SeqRef ref, int track);
 // target already follows a path here, or the track limit).
 int addFollowPathTrack(Document& doc, SeqRef ref, const std::string& target, const std::string& path);
 bool setTrackPath(Document& doc, SeqRef ref, int track, const std::string& path);
+// Which axes a camera or object position or rotation track leaves alone (bit 0
+// x, 1 y, 2 z) and whether its keys are offsets from where the target starts.
+// The keys are converted when `relative` changes, so the preview stays as it
+// was. Refused for another track type, no axis left, or no change.
+bool setTrackAxes(Document& doc, SeqRef ref, int track, uint8_t keepAxes, bool relative);
 // The scene's path objects that export (the names Follow Path tracks take).
 std::vector<std::string> pathNames(const Document& doc);
 // Points the track at another target, keys unchanged. Refused for tracks
@@ -363,6 +370,9 @@ float applyCurve(float t, splash::Interp mode);
 // the first key added to an empty track takes the target's current value, and
 // a camera track whose first key is after frame 0 blends in from the player's view.
 KeyValue initialValue(const Document& doc, const splash::CutsceneTrack& track);
+// The track's authored curve at a frame, in its keys' own units (offsets for a
+// relative track): what a new key there takes.
+KeyValue authoredAt(const Document& doc, const splash::CutsceneTrack& track, float frame);
 // sampleFixed() with initialValue() and the scene's GTE scaling: what the
 // console shows at that frame.
 KeyValue sampleAt(const Document& doc, SeqRef ref, int track, float frame);

@@ -505,10 +505,29 @@ void statusBar(ImDrawList* dl, ImVec2 size, const editor::Document& doc, State& 
             ImGui::TextUnformatted(e.c_str());
             ImGui::PopStyleColor();
         }
-        for (const std::string& w : res->warnings) {
+        for (size_t wi = 0; wi < res->warnings.size(); wi++) {
             ImGui::PushStyleColor(ImGuiCol_Text, color::warn);
-            ImGui::TextUnformatted(w.c_str());
+            ImGui::TextUnformatted(res->warnings[wi].c_str());
             ImGui::PopStyleColor();
+            // A draw order problem has a place to look from.
+            for (size_t i = 0; i < res->stats.sortErrors.size(); i++) {
+                const splash::ExportStats::SortError& e = res->stats.sortErrors[i];
+                if (e.warning != int(wi)) continue;
+                const char* label = "Show where";
+                const ImVec2 at = ImGui::GetCursorScreenPos(), ls = measure(f.medium, type::caption, label);
+                const ImRect link(at, at + ls);
+                ImGui::Dummy(ls);
+                const std::string id = "problems.show" + std::to_string(wi);
+                const Hit lh = interact(id.c_str(), link);
+                nameRect(id, link);
+                tooltip("Puts the Scene view's camera where the game draws the most of it wrong");
+                text(ImGui::GetWindowDrawList(), at, f.medium, type::caption, lh.hover > 0 ? color::text : color::accent, label);
+                if (lh.clicked) {
+                    st.lookFrom = LookFrom{e.eye, e.yaw, e.pitch};
+                    ImGui::CloseCurrentPopup();
+                }
+                break;
+            }
         }
         if (!built.empty()) {
             // The other scenes of the last build over the build list (and its own errors, like a file that does not load).

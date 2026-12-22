@@ -257,6 +257,7 @@ bool BlocksView::known(splash::BlockField f, const std::string& value, const Con
         case splash::BlockField::Cutscene: return in(c.cutscenes);
         case splash::BlockField::Light: return in(c.lights);
         case splash::BlockField::Emitter: return in(c.emitters);
+        case splash::BlockField::Trigger: return in(c.triggers);
         case splash::BlockField::StringKey: return in(c.stringKeys);
         case splash::BlockField::UiText: return in(c.uiTexts);
         case splash::BlockField::Device:
