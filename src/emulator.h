@@ -1,5 +1,5 @@
-// The pcsx-redux process Play starts: output captured line by line, stopped
-// with the editor.
+// A process the editor starts: the pcsx-redux of Play, or a console's command
+// shell. Output captured line by line, stopped with the editor.
 #pragma once
 
 #include <cstdint>
@@ -23,8 +23,14 @@ public:
     // started through childTrampoline with a parent-death signal. macOS has
     // no such mechanism here: a player outlives an editor that crashes.
     bool start(const std::vector<std::string>& cmd, std::string* error);
+    // Starts the system's command shell (sh, cmd.exe) in `dir`, reading its
+    // commands from write(). Not a terminal: programs that draw a screen or
+    // ask for a password do not work in it. stop() also ends what it started.
+    bool startShell(const std::string& dir, std::string* error);
+    // Sends `text` to a shell's input. False when it cannot take it.
+    bool write(const std::string& text);
     // Call first thing in main() of a program that uses start(): true when
-    // this process is start()'s trampoline (Linux), with `exitCode` to return
+    // this process is start()'s trampoline (Linux, macOS for a shell), with `exitCode` to return
     // if it could not become the real program. Never true elsewhere.
     static bool childTrampoline(int argc, char** argv, int* exitCode);
     // Call once a frame: collects output and notices the process exiting.
@@ -39,13 +45,19 @@ public:
     const std::deque<std::string>& output() const { return m_lines; }
     // Lines printed since start(), including those output() has dropped.
     uint64_t lineCount() const { return m_total; }
+    // What it printed since the last line end (a prompt, a question).
+    const std::string& partial() const { return m_partial; }
     // Adds a line of the editor's own to the output, as if printed (start() clears it).
     void note(const std::string& line);
 
 private:
+    bool launch(const std::vector<std::string>& cmd, const char* dir, bool shell, std::string* error);
+    void killTree(bool force);
     void drain();
     void addText(const char* data, size_t n);
     SDL_Process* m_proc = nullptr;
+    void* m_job = nullptr;  // Windows: the shell's job object
+    bool m_shell = false;
     std::optional<int> m_exit;
     std::deque<std::string> m_lines;
     std::string m_partial;

@@ -405,25 +405,7 @@ void playOutput(State& st, const editor::Document& doc, bool docked, bool inWind
             restartPlay(st, doc);
     }
     // Out in its own window the header's Attach brings it back (drawPanelWindow).
-    if (!inWindow) {
-        const char* moveLabel = docked ? "Pop up" : "Dock";
-        const float mw = buttonWidth(icon::panelTop, moveLabel);
-        const ImVec2 mp(c.x + ImGui::GetContentRegionAvail().x - mw, c.y);
-        if (button(docked ? "play.popup" : "play.dock", mp, icon::panelTop, moveLabel, ButtonKind::Ghost, nullptr,
-                   docked ? "Show the output in a popup off the status bar again, as it was"
-                          : "Keep the output on screen in a Console tab beside the Project panel")) {
-            setConsoleDocked(st, !docked);
-            if (docked) p.openOutput = true;
-        }
-        nameRect(docked ? "play.popup" : "play.dock", ImRect(mp, mp + ImVec2(mw, size::field + 6)));
-        // Beside it: out to a window of its own (#345).
-        const float dw = buttonWidth(icon::appWindow, "Own window");
-        const ImVec2 dp(mp.x - space::sm - dw, c.y);
-        if (button("play.detach", dp, icon::appWindow, "Own window", ButtonKind::Ghost, nullptr,
-                   "Show the output in a window of its own, outside the editor's; closing that window brings it back"))
-            setPanelDetached(st, editor::DetachPanel::Console, true);
-        nameRect("play.detach", ImRect(dp, dp + ImVec2(dw, size::field + 6)));
-    }
+    if (!inWindow) consoleMoveButtons(st, c, docked);
     ImGui::Dummy(ImVec2(1, size::field + 6));
 }
 
@@ -522,33 +504,12 @@ void consoleTab(State& st, ImDrawList* dl, const editor::Document& doc, float ta
     nameRect("console.panel", r);
     const ImRect body(ImVec2(r.Min.x + pad, head.Max.y + pad), ImVec2(r.Max.x - pad, r.Max.y - pad));
     const bool hasOutput = !p.cons[0].emu.output().empty() || p.relay;
-    if (!hasOutput) {
-        Fonts& f = fonts();
-        const float cy = head.GetCenter().y;
-        text(dl, ImVec2(head.Min.x + tabsW + space::md, cy - 8), f.medium, type::label, color::textDim,
-             p.build.valid() ? "Building for Play..." : "Nothing printed yet: Play (F5) prints here.");
-        const char* label = "Pop up";
-        const float mw = buttonWidth(icon::panelTop, label);
-        const ImVec2 mp(head.Max.x - space::md - mw, cy - (size::field + 6) / 2);
-        if (button("play.popup", mp, icon::panelTop, label, ButtonKind::Ghost, nullptr,
-                   "Show the output in a popup off the status bar again, as it was"))
-            setConsoleDocked(st, false);
-        nameRect("play.popup", ImRect(mp, mp + ImVec2(mw, size::field + 6)));
-        const float dw = buttonWidth(icon::appWindow, "Own window");
-        const ImVec2 dp(mp.x - space::sm - dw, mp.y);
-        if (button("play.detach", dp, icon::appWindow, "Own window", ButtonKind::Ghost, nullptr,
-                   "Show the output in a window of its own, outside the editor's; closing that window brings it back"))
-            setPanelDetached(st, editor::DetachPanel::Console, true);
-        nameRect("play.detach", ImRect(dp, dp + ImVec2(dw, size::field + 6)));
-        scriptLine("console.dock", "console: docked, empty");
-        return;
-    }
     ImGui::SetCursorScreenPos(body.Min);
     ImGui::BeginChild("##consoletab", body.GetSize(), ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
                                                                                ImGuiWindowFlags_NoBackground);
-    playOutput(st, doc, true);
+    consoleStack(st, doc, false);
     ImGui::EndChild();
-    scriptLine("console.dock", "console: docked");
+    scriptLine("console.dock", hasOutput ? "console: docked" : "console: docked, empty");
 }
 
 }  // namespace mainscreen

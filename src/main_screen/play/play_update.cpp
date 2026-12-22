@@ -36,6 +36,7 @@ void updatePlay(State& st, const editor::Document& doc) {
         }
     }
     for (State::Play::Console& c : p.cons) c.emu.poll();
+    pollConsoles(st);
     // Every console's link reports; console 1's lines also its render reports.
     for (int k = 0; k < editor::kMaxPlayers; ++k) {
         State::Play::Console& c = p.cons[size_t(k)];

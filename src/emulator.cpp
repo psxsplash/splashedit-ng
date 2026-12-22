@@ -14,12 +14,17 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#elif defined(__linux__)
+#else
 #include <signal.h>
-#include <sys/prctl.h>
 #include <unistd.h>
 
 #include <cerrno>
+#ifdef __linux__
+#include <sys/prctl.h>
+#endif
+#ifdef __APPLE__
+#include <mach-o/dyld.h>
+#endif
 #endif
 
 static constexpr size_t kMaxLines = 400;
@@ -32,26 +37,26 @@ Emulator::~Emulator() { stop(); }
 // One job for every player, never closed: when this process ends, however it
 // ends, the system closes the handle and kills what is in the job. Not
 // inheritable, so a player holds no handle that would keep the job open.
+static HANDLE killOnCloseJob() {
+    HANDLE j = CreateJobObjectW(nullptr, nullptr);
+    if (!j) return nullptr;
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION li = {};
+    li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    if (!SetInformationJobObject(j, JobObjectExtendedLimitInformation, &li, sizeof li)) {
+        CloseHandle(j);
+        return nullptr;
+    }
+    return j;
+}
 static HANDLE playerJob() {
-    static HANDLE job = [] {
-        HANDLE j = CreateJobObjectW(nullptr, nullptr);
-        if (!j) return HANDLE(nullptr);
-        JOBOBJECT_EXTENDED_LIMIT_INFORMATION li = {};
-        li.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
-        if (!SetInformationJobObject(j, JobObjectExtendedLimitInformation, &li, sizeof li)) {
-            CloseHandle(j);
-            return HANDLE(nullptr);
-        }
-        return j;
-    }();
+    static HANDLE job = killOnCloseJob();
     return job;
 }
 
 // Into the job straight after it starts (SDL cannot start it suspended);
 // what it starts later is in the job too. Best effort: if it fails the
 // player runs as before, stopped with the editor but not on a crash.
-static void joinPlayerJob(int64_t pid) {
-    HANDLE job = playerJob();
+static void joinJob(HANDLE job, int64_t pid) {
     if (!job || pid <= 0) return;
     HANDLE proc = OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, FALSE, DWORD(pid));
     if (!proc) return;
@@ -83,7 +88,35 @@ static bool runnable(const std::string& prog) {
 }
 #endif
 
+#ifndef _WIN32
+// As kTrampoline, for a shell: it leads a process group of its own, so that
+// stop() reaches the commands it is running.
+static const char kShellTrampoline[] = "--splashedit-shell-of";
+
+static std::string selfPath() {
+#ifdef __APPLE__
+    char buf[4096];
+    uint32_t n = sizeof buf;
+    return _NSGetExecutablePath(buf, &n) == 0 ? buf : std::string();
+#else
+    return "/proc/self/exe";
+#endif
+}
+#endif
+
 bool Emulator::childTrampoline(int argc, char** argv, int* exitCode) {
+#ifndef _WIN32
+    if (argc >= 4 && std::strcmp(argv[1], kShellTrampoline) == 0) {
+        setpgid(0, 0);
+#ifdef __linux__
+        prctl(PR_SET_PDEATHSIG, SIGHUP);
+#endif
+        execvp(argv[3], argv + 3);
+        std::fprintf(stderr, "Cannot start %s: %s\n", argv[3], std::strerror(errno));
+        *exitCode = 127;
+        return true;
+    }
+#endif
 #ifdef __linux__
     if (argc < 4 || std::strcmp(argv[1], kTrampoline) != 0) return false;
     // Killed when the thread that started it ends: start() runs on the
@@ -106,8 +139,27 @@ bool Emulator::childTrampoline(int argc, char** argv, int* exitCode) {
 #endif
 }
 
-bool Emulator::start(const std::vector<std::string>& cmd, std::string* error) {
+bool Emulator::start(const std::vector<std::string>& cmd, std::string* error) { return launch(cmd, nullptr, false, error); }
+
+bool Emulator::startShell(const std::string& dir, std::string* error) {
+#ifdef _WIN32
+    // UTF-8 output, and a prompt that is only a space: the editor shows the commands typed.
+    const std::vector<std::string> cmd = {"cmd.exe", "/D", "/Q", "/K", "chcp 65001>nul & prompt $S"};
+#else
+    const std::vector<std::string> cmd = {"/bin/sh"};
+#endif
+    return launch(cmd, dir.empty() ? nullptr : dir.c_str(), true, error);
+}
+
+bool Emulator::write(const std::string& text) {
+    SDL_IOStream* in = m_proc && m_shell ? SDL_GetProcessInput(m_proc) : nullptr;
+    if (!in) return false;
+    return SDL_WriteIO(in, text.data(), text.size()) == text.size() && SDL_FlushIO(in);
+}
+
+bool Emulator::launch(const std::vector<std::string>& cmd, const char* dir, bool shell, std::string* error) {
     stop();
+    m_shell = shell;
     m_exit.reset();
     m_lines.clear();
     m_partial.clear();
@@ -117,14 +169,18 @@ bool Emulator::start(const std::vector<std::string>& cmd, std::string* error) {
     // Through this program again (the child's /proc/self/exe is this
     // program's image until it execs, even if the file was replaced since),
     // which sets the parent-death signal and becomes `cmd`, keeping its pid.
-    if (!cmd.empty() && runnable(cmd[0])) run.insert(run.begin(), {"/proc/self/exe", kTrampoline, std::to_string(getpid())});
+    if (!shell && !cmd.empty() && runnable(cmd[0])) run.insert(run.begin(), {"/proc/self/exe", kTrampoline, std::to_string(getpid())});
+#endif
+#ifndef _WIN32
+    if (shell && !selfPath().empty()) run.insert(run.begin(), {selfPath(), kShellTrampoline, std::to_string(getpid())});
 #endif
     std::vector<const char*> args;
     for (const std::string& a : run) args.push_back(a.c_str());
     args.push_back(nullptr);
     SDL_PropertiesID props = SDL_CreateProperties();
     SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, args.data());
-    SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, SDL_PROCESS_STDIO_NULL);
+    SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, shell ? SDL_PROCESS_STDIO_APP : SDL_PROCESS_STDIO_NULL);
+    if (dir) SDL_SetStringProperty(props, SDL_PROP_PROCESS_CREATE_WORKING_DIRECTORY_STRING, dir);
     SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
     SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true);
     m_proc = SDL_CreateProcessWithProperties(props);
@@ -134,7 +190,8 @@ bool Emulator::start(const std::vector<std::string>& cmd, std::string* error) {
         return false;
     }
 #ifdef _WIN32
-    joinPlayerJob(pid());
+    if (shell) m_job = killOnCloseJob();
+    joinJob(shell ? m_job : playerJob(), pid());
 #endif
     return true;
 }
@@ -188,19 +245,44 @@ void Emulator::poll() {
     m_exit = code;
 }
 
+// Ends the process, a shell with everything it started.
+void Emulator::killTree(bool force) {
+#ifdef _WIN32
+    if (m_job) {
+        CloseHandle(m_job);
+        m_job = nullptr;
+        return;
+    }
+#else
+    if (m_shell) {
+        // No group: it was stopped before it made one, or all of it has ended.
+        if (kill(-pid_t(pid()), force ? SIGKILL : SIGTERM) == 0 || errno != ESRCH) return;
+    }
+#endif
+    SDL_KillProcess(m_proc, force);
+}
+
 void Emulator::stop() {
+#ifdef _WIN32
+    // A shell that ended by itself may have left something running.
+    if (!m_proc && m_job) {
+        CloseHandle(m_job);
+        m_job = nullptr;
+    }
+#endif
     if (!m_proc) return;
     // Ask first, then force. On Windows the polite kill posts WM_CLOSE, which
     // pcsx-redux run without its UI never reads, so waiting on it alone hangs.
     int code = 0;
     bool ended = false;
-    if (SDL_KillProcess(m_proc, false)) {
-        for (Uint64 start = SDL_GetTicks(); !ended && SDL_GetTicks() - start < kStopGraceMs; SDL_Delay(10))
-            ended = SDL_WaitProcess(m_proc, false, &code);
-    }
+    killTree(false);
+    for (Uint64 start = SDL_GetTicks(); !ended && SDL_GetTicks() - start < kStopGraceMs; SDL_Delay(10))
+        ended = SDL_WaitProcess(m_proc, false, &code);
     if (!ended) {
-        SDL_KillProcess(m_proc, true);
+        killTree(true);
         SDL_WaitProcess(m_proc, true, &code);
+    } else if (m_shell) {
+        killTree(true);  // the shell went, a command that ignores being asked may not have
     }
     drain();
     SDL_DestroyProcess(m_proc);

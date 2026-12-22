@@ -225,6 +225,57 @@ int main(int argc, char** argv) {
     check(took < 5000, "stop() returns although the child ignores being asked to close");
     check(!emu.running(), "nothing running after stop()");
 
+    // A command shell: takes commands one after another, keeps its state
+    // between them, starts in the folder asked for, and stop() ends what it runs.
+    {
+        Emulator sh;
+        auto saw = [&](const char* what) {
+            for (Uint64 t = SDL_GetTicks(); SDL_GetTicks() - t < 10000; SDL_Delay(10)) {
+                sh.poll();
+                for (const std::string& l : sh.output())
+                    if (l.find(what) != std::string::npos) return true;
+            }
+            return false;
+        };
+        char* base = SDL_GetCurrentDirectory();
+        const std::string dir = std::string(base ? base : ".") + "/emulator_tests_shell";
+        SDL_free(base);
+        SDL_CreateDirectory(dir.c_str());
+        check(sh.startShell(dir, &error), "a shell starts");
+#ifdef _WIN32
+        sh.write("cd\n");
+        check(saw("emulator_tests_shell"), "it starts in the folder asked for");
+        sh.write("set KEPT=yes\n");
+        sh.write("echo kept %KEPT%\n");
+#else
+        sh.write("pwd\n");
+        check(saw("emulator_tests_shell"), "it starts in the folder asked for");
+        sh.write("KEPT=yes\n");
+        sh.write("echo kept $KEPT\n");
+#endif
+        check(saw("kept yes"), "one shell runs every command");
+        sh.write("\"" + std::string(argv[0]) + "\" --stubborn-child\n");
+        check(saw("ready"), "a command runs in it");
+        const long long shell = (long long)sh.pid();
+        t0 = SDL_GetTicks();
+        sh.stop();
+        took = SDL_GetTicks() - t0;
+        check(!sh.running() && took < 5000, "stop() ends the shell while a command runs");
+#ifdef _WIN32
+        (void)shell;
+#else
+        bool left = true;
+        for (Uint64 t = SDL_GetTicks(); left && SDL_GetTicks() - t < 5000; SDL_Delay(10)) left = kill(pid_t(-shell), 0) == 0;
+        check(!left, "and the command with it, though it ignores being asked");
+#endif
+        check(!sh.write("echo late\n"), "a stopped shell takes no input");
+        check(sh.startShell(dir, &error), "and it starts again");
+        sh.write("exit 3\n");
+        for (Uint64 t = SDL_GetTicks(); sh.running() && SDL_GetTicks() - t < 10000; SDL_Delay(10)) sh.poll();
+        check(!sh.running() && sh.exitCode() == 3, "exit ends it with its code");
+        SDL_RemovePath(dir.c_str());
+    }
+
 #if defined(_WIN32) || defined(__linux__)
     // The parent killed outright: its child goes with it.
     {
