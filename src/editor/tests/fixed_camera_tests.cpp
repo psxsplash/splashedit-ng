@@ -63,6 +63,7 @@ void testFixedCameraModel() {
     m.mesh.emplace();
     m.mesh->mesh = "meshes/statue.mesh";
     m.mesh->keep3dInFixedCameras = true;
+    m.mesh->hidden = true;
     s.objects.push_back(m);
     splash::Object plain;
     plain.name = "Plain";
@@ -83,6 +84,8 @@ void testFixedCameraModel() {
     CHECK(fc.h == 150 && fc.layers == 6 && fc.bitDepth == splash::BitDepth::Bpp8 && fc.showAtStart && fc.bake == "bakes/x-Hall_cam.bgbake");
     CHECK(back.objects[1].mesh->keep3dInFixedCameras);
     CHECK(!back.objects[2].mesh->keep3dInFixedCameras);
+    CHECK(text.find("\"hidden\": true") != std::string::npos && text.find("\"hidden\": false") == std::string::npos);
+    CHECK(back.objects[1].mesh->hidden && !back.objects[2].mesh->hidden);
     CHECK(back.objects[2].mesh->extra.empty());
     // An explicit false is a known key, not an unknown one kept for saving.
     std::string withFalse = text;
@@ -146,6 +149,8 @@ void testFixedCameraBakedSet() {
     splash::Object empty;                                               // 9 no mesh
     empty.name = "Empty";
     s.objects.push_back(empty);
+    s.objects.push_back(mesh("Barrier"));                               // 10 hidden
+    s.objects.back().mesh->hidden = true;
     splash::Cutscene cs;
     cs.name = "open";
     splash::CutsceneTrack t;
@@ -154,7 +159,7 @@ void testFixedCameraBakedSet() {
     cs.tracks.push_back(t);
     s.cutscenes.push_back(cs);
     const std::vector<bool> b = splash::bakedObjects(s, splash::flatten(s), {});
-    const std::vector<bool> want = {true, false, false, false, false, false, false, true, false, false};
+    const std::vector<bool> want = {true, false, false, false, false, false, false, true, false, false, false};
     CHECK(b == want);
     // A script naming an object in quotes keeps it 3D (it can Entity.Find it and move it).
     s.settings.script = "scripts/scene.lua";

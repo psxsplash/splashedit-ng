@@ -133,6 +133,9 @@ void testDecalClip() {
     splash::Object a;
     a.agent = splash::AgentComponent{};
     CHECK(splash::decalExclusion(a) == "an agent");
+    splash::Object h;
+    h.mesh.emplace().hidden = true;
+    CHECK(splash::decalExclusion(h) == "hidden");
 }
 
 // A floor mesh and a decal object over it export the pieces as the decal

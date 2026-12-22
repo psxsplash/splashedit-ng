@@ -36,7 +36,7 @@ ObjectLook lookOf(const splash::Object& o, bool expanded) {
     if (o.terrain) return lookOf(K::Terrain);
     if (o.path && !o.mesh) return lookOf(K::Path);
     if (o.particles && !o.mesh) return lookOf(K::Particles);
-    if (o.mesh) return lookOf(K::Mesh);
+    if (o.mesh) return o.mesh->hidden ? ObjectLook{icon::eyeOff, kind::mesh} : lookOf(K::Mesh);
     if (o.script && !o.collider) return {icon::script, kind::script};
     if (o.player) return lookOf(K::Player);
     if (o.trigger) return lookOf(K::Trigger);

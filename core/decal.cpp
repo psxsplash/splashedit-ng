@@ -152,6 +152,7 @@ std::string decalExclusion(const Object& o) {
     // Both move the mesh at runtime; baked pieces would stay where it started.
     if (o.followPath) return "on a path";
     if (o.agent) return "an agent";
+    if (o.mesh && o.mesh->hidden) return "hidden";
     return {};
 }
 

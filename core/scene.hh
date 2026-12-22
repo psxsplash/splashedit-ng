@@ -120,6 +120,9 @@ struct MeshComponent {
     // drawn while one shows; on, it stays 3D (it moves, or must sort with
     // the characters).
     bool keep3dInFixedCameras = false;
+    // Loads not drawn and without its shadow, while the object still collides,
+    // triggers and runs its script (Entity.SetVisible shows it).
+    bool hidden = false;
     ExtraKeys extra;
 };
 
