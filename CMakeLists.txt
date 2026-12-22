@@ -174,6 +174,7 @@ add_library(splasheditdoc STATIC
     src/editor/panel_window.cpp
     src/editor/host_input.cpp
     src/editor/luadebug.cpp
+    src/editor/livestate.cpp
     src/editor/perfmap.cpp
     src/editor/linkplay.cpp
     src/editor/relay/hub.cpp
@@ -269,6 +270,7 @@ add_executable(editor_tests
     src/editor/tests/gpu_tests.cpp
     src/editor/tests/hardware_tests.cpp
     src/editor/tests/licences_tests.cpp
+    src/editor/tests/livestate_tests.cpp
     src/editor/tests/log_view_tests.cpp
     src/editor/tests/lua_debug_tests.cpp
     src/editor/tests/lua_editor_tests.cpp
@@ -423,6 +425,7 @@ add_executable(splashedit
     src/main_screen/inspector/sections/agent_path.cpp
     src/main_screen/inspector/sections/camera_particles_decal.cpp
     src/main_screen/inspector/sections/collider_light_script.cpp
+    src/main_screen/inspector/sections/in_game.cpp
     src/main_screen/inspector/sections/interact_audio_skin.cpp
     src/main_screen/inspector/sections/mesh.cpp
     src/main_screen/inspector/sections/player_nav_room.cpp

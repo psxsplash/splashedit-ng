@@ -291,6 +291,9 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
                        .rowH = rowH, .folded = folded, .top = top, .row = row, .fold = fold, .sectionEnd = sectionEnd,
                        .card = card, .fileCard = fileCard, .commit = commit, .removeFlag = removeFlag};
 
+    // What the object is doing in the running game.
+    inGameSection(cx);
+
     // A prefab instance: its file, Open (prefab mode) and Unpack. Its
     // components below come from the file, so they show disabled.
     prefabInstanceSection(cx);

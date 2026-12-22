@@ -22,6 +22,7 @@
 #include "editor/asset_browser_view.hh"
 #include "editor/hardware.hh"
 #include "editor/live_export.hh"
+#include "editor/livestate.hh"
 #include "editor/meter_fixes.hh"
 #include "editor/log_view.hh"
 #include "editor/model_import.hh"
@@ -294,6 +295,23 @@ struct State {
             size_t scenes = 0;
         } playLaunch, hwLaunch, discLaunch, playerLaunch;
         bool openSetup = false, openOutput = false;
+        // The live inspector (editor/livestate.hh, inspector/sections/in_game.cpp):
+        // what was asked of which console, its last answer, and a change of the
+        // position the game has not shown yet, held until `heldUntil`.
+        struct Live {
+            std::optional<editor::LiveWant> want;
+            uint64_t wantedAt = 0;  // when a section last asked; it stops asking once none does
+            int console = 0;
+            uint64_t readAt = 0;
+            editor::LiveState state;
+            editor::LiveMove held;
+            editor::LiveChange change;  // not taken by the game yet
+            // The object `forObject` was worked out from, and the edit it was at.
+            std::optional<editor::ObjectPath> path;
+            unsigned revision = 0;
+            std::optional<editor::LiveWant> forObject;
+            uint64_t heldUntil = 0;
+        } live;
         // The Console panel's stack (#416, panels/consoles.cpp): Play's output,
         // Run on hardware's, what each build reported, and command shells.
         // `selected` is a kind below or a terminal's id. The logs drop out of
