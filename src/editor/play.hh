@@ -333,7 +333,8 @@ bool playsMoviesOverPcdrv(const std::filesystem::path& exe);
 
 // Program and arguments that boot psxsplash on the files in `dir`. With a
 // `captureScript` (the editor's assets/framecapture.lua) redux also runs it
-// (-dofile), which answers capture requests (requestCapture). With a
+// (-dofile), which answers capture requests (requestCapture), and
+// livestate.lua beside it (editor/livestate.hh). With a
 // `console` directory (editor::consoleDir; Play passes one for every
 // console, 1 or more) redux reads its settings there (-portable) and, with a
 // captureScript, runs console/capturedir.lua first, so the capture files

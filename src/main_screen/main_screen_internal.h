@@ -968,6 +968,10 @@ std::string cutTo(ImFont* font, float size, const std::string& s, float room);
 
 void playOutput(State& st, const editor::Document& doc, bool docked, bool inWindow = false);
 
+// The live inspector's files: called once a frame, reads the last answer and
+// stops asking when the inspector no longer shows it.
+void pollLive(State& st);
+
 float playStatus(ImDrawList* dl, ImRect bar, float x, float maxX, State& st, const editor::Document& doc);
 
 ImRect consoleDock(State& st, ImRect area);

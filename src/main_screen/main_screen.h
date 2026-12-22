@@ -22,6 +22,7 @@
 #include "editor/asset_browser_view.hh"
 #include "editor/hardware.hh"
 #include "editor/live_export.hh"
+#include "editor/livestate.hh"
 #include "editor/meter_fixes.hh"
 #include "editor/log_view.hh"
 #include "editor/model_import.hh"
@@ -294,6 +295,19 @@ struct State {
             size_t scenes = 0;
         } playLaunch, hwLaunch, discLaunch, playerLaunch;
         bool openSetup = false, openOutput = false;
+        // The live inspector (editor/livestate.hh, inspector/sections/in_game.cpp):
+        // what was asked of which console, its last answer, and a change of the
+        // position the game has not shown yet, held until `heldUntil`.
+        struct Live {
+            std::optional<editor::LiveWant> want;
+            uint64_t wantedAt = 0;  // when a section last asked; it stops asking once none does
+            int console = 0;
+            uint64_t readAt = 0;
+            editor::LiveState state;
+            editor::LiveMove held;
+            editor::LiveChange change;  // not taken by the game yet
+            uint64_t heldUntil = 0;
+        } live;
         // Export (Ctrl+B): a disc image built in the background, where it goes,
         // and whether the setup popup was opened for it rather than for Play.
         std::future<splash::DiscResult> disc;
