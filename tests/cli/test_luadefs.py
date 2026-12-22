@@ -4,12 +4,13 @@ path_api.inc and strings_api.inc that it adds to the definitions only.
 
 Every psxsplash table is a ---@class with its global; every constant a
 ---@field of its table's class; every function and callback a function stub
-with a type for each parameter, made of names the file declares. The Lua standard library rows
+with the types tools/lua_types.txt gives it. The Lua standard library rows
 are not re-declared (lua-language-server has its own), and nothing in the
 file is a function the table does not have. The file is ASCII.
 """
 import os
 import re
+import sys
 
 from support import TESTS as here
 
@@ -23,7 +24,7 @@ def inc_rows(path):
     return out
 
 
-def test_luadefs(check):
+def test_luadefs(check, tmp_path):
     inc = os.path.join(here, '..', 'src', 'editor', 'lua_api.inc')
     defs = os.path.join(here, '..', 'src', 'editor', 'psxsplash.d.lua')
     hand = [os.path.join(here, '..', 'src', 'editor', f) for f in ('path_api.inc', 'strings_api.inc', 'scene_names_api.inc')]
@@ -85,34 +86,33 @@ def test_luadefs(check):
     extra = sorted(set(stubs) - known)
     check('every function in psxsplash.d.lua is a row of lua_api.inc or a hand-kept table', not extra, extra[:10])
 
-    # Types: a ---@param for every parameter, and only names declared here or lua-ls's own.
-    untyped = []
+    # Types: each stub's parameters, results and call forms are the ones of tools/lua_types.txt.
+    sys.path.insert(0, os.path.join(here, '..', 'tools'))
+    import gen_lua_api
+    classes, aliases, functions = gen_lua_api.read_types(os.path.join(here, '..', 'tools', 'lua_types.txt'))
+    check('lua_types.txt has a line for every function and no other', set(functions) == set(stubs), sorted(set(functions) ^ set(stubs))[:10])
+    wrong = []
     for name, i in stubs.items():
-        params = [p.strip() for p in re.search(r'\((.*)\)', lines[i]).group(1).split(',') if p.strip()]
-        above, j = [], i - 1
-        while j >= 0 and lines[j].startswith('---'):
-            m = re.match(r'---@param (\w+|\.\.\.)\?? .', lines[j])
-            if m:
-                above.insert(0, m.group(1))
+        j = i
+        while j and lines[j - 1].startswith('---'):
             j -= 1
-        if above != params:
-            untyped.append((name, params, above))
-    check('every parameter has a type', not untyped, untyped[:5])
-    declared = set(re.findall(r'^---@(?:class|alias) (\w+)', text, re.M))
-    builtin = {'any', 'nil', 'boolean', 'string', 'number', 'integer', 'table', 'function', 'fun'}
-    used, vague = set(), []
-    for l in lines:
-        m = re.match(r'---@(?:param (?:\w+|\.\.\.)\??|return|field \S+|overload|alias \w+|operator \w+) ?(.*)', l)
-        if not m:
-            continue
-        spec = re.sub(r'"[^"]*"', '', m.group(1).split(' # ')[0])
-        if l.startswith('---@return'):
-            spec = re.sub(r'\s+(\w+|\.\.\.)$', '', spec)
-        spec = re.sub(r'\w+\??:', '', spec)  # parameter names in fun(...) and call forms
-        used |= set(re.findall(r'[A-Za-z_]\w*', spec))
-        if re.search(r'\bany\b', spec):
-            vague.append(l)
-    check('every type is declared in psxsplash.d.lua or built in', used <= declared | builtin, sorted(used - declared - builtin))
-    check('any only where anything goes', len(vague) <= 8, vague)
-    rooms = {'SetVisible', 'IsVisible', 'GetCurrent', 'Count'}
-    check('Room is there', rooms <= {s.split('.')[1] for s in stubs if s.startswith('Room.')}, sorted(stubs)[:3])
+        tags = [l for l in lines[j:i] if l.startswith('---@')]
+        want = [l for l in gen_lua_api.function_stub(name, '', '', functions.get(name, [([], [])])) if l.startswith('---@')]
+        if tags != want:
+            wrong.append((name, tags, want))
+    check('the stubs carry its types', not wrong, wrong[:3])
+    for name, base, fields, operators in classes:
+        at = next((i for i, l in enumerate(lines) if re.match(r'---@class %s\b' % name, l)), None)
+        got = [] if at is None else lines[at + 1:at + 1 + len(fields) + len(operators) + 40]
+        lost = [f for f in fields if '---@field %s %s' % f not in got] + [o for o in operators if '---@operator ' + o not in got]
+        check('class %s is written' % name, at is not None and not lost, lost)
+    bad = os.path.join(tmp_path, 'bad.txt')
+    for text, why in (('Actor.Find(name: strin): ActorObject?', 'a misspelt type'), ('Actor.Find(name): string', 'a parameter without a type'),
+                      ('class V: Vectr {}', 'a misspelt base')):
+        open(bad, 'w').write('class ActorObject {}\n' + text + '\n')
+        try:
+            gen_lua_api.read_types(bad)
+            stopped = False
+        except SystemExit:
+            stopped = True
+        check('the generator stops on ' + why, stopped)

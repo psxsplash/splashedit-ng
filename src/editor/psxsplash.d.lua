@@ -41,7 +41,7 @@
 ---@class EntityObject: ActorObject
 ---@field position Vector3
 ---@field rotation Vector3
----@field rotationY FixedPointObject
+---@field rotationY num
 ---@field active boolean
 ---@field [string] any
 
@@ -410,7 +410,7 @@ Net = {}
 ---@param baud? number
 ---@param rxMode? number
 ---@param server? string
----@overload fun(server: string, rxMode?: number)
+---@overload fun(server: string, rxMode?: number): boolean
 ---@return boolean
 function Net.Connect(baud, rxMode, server) end
 
@@ -1381,7 +1381,7 @@ Room = {}
 ---
 --- `Room.SetVisible(room, visible [, force])`
 ---@param room number
----@param visible? boolean
+---@param visible boolean
 ---@param force? boolean
 function Room.SetVisible(room, visible, force) end
 
@@ -2411,15 +2411,15 @@ function FixedPoint.new(integer, fraction) end
 ---@return FixedPointObject
 function FixedPoint.newFromRaw(raw_value) end
 
---- Get raw value. A method: call it as fp:raw().
+--- Get raw value. Call it as FixedPoint.raw(fp).
 ---
 --- `FixedPoint.raw(self)`
 ---@param self FixedPointObject
 ---@return integer
 function FixedPoint.raw(self) end
 
---- Method to convert to a simple number (for simple calculations). A method: call it as
---- fp:toNumber().
+--- Method to convert to a simple number (for simple calculations). Call it as
+--- FixedPoint.toNumber(fp).
 ---
 --- `FixedPoint.toNumber(self)`
 ---@param self FixedPointObject

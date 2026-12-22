@@ -38,7 +38,7 @@ operator FixedPointObject concat(any): string
 class VectorArg { x?: num, y?: num, z?: num }
 class Vector3: VectorArg { x: num, y: num, z: num }
 class ActorObject {}
-class EntityObject: ActorObject { position: Vector3, rotation: Vector3, rotationY: FixedPointObject, active: boolean, [string]: any }
+class EntityObject: ActorObject { position: Vector3, rotation: Vector3, rotationY: num, active: boolean, [string]: any }
 class Point2D { [1]: number, [2]: number }
 class RGB { [1]: number, [2]: number, [3]: number }
 class PlayOptions { loop?: boolean, onComplete?: fun() }
@@ -90,7 +90,7 @@ Agent.ClearWaypoints(actor: ActorObject)
 Agent.SetPatrolEnabled(actor: ActorObject, bool: boolean)
 
 Net.Connect(baud?: number, rxMode?: number, server?: string): boolean
-  | (server: string, rxMode?: number)
+  | (server: string, rxMode?: number): boolean
 Net.Disconnect()
 Net.IsConnected(): boolean
 Net.IsHost(): boolean
@@ -234,7 +234,7 @@ Random.GeneratorSeed(newSeed: number)
 Scene.Load(sceneIndex: number)
 Scene.GetIndex(): integer
 
-Room.SetVisible(room: number, visible?: boolean, force?: boolean)
+Room.SetVisible(room: number, visible: boolean, force?: boolean)
 Room.IsVisible(room: number): boolean?
 Room.GetCurrent(): integer?
 Room.Count(): integer

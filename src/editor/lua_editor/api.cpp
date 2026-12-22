@@ -72,7 +72,7 @@ std::string_view luarcJson() {
     // bit32 and debug only. The rest of what lua-ls knows is turned off.
     // The weak checks let a script hand Entity.Find's result straight to a
     // function, and a vector's component (a number or a FixedPoint) to one
-    // that takes either; indexing what may be nil still warns.
+    // that takes either; reading a field of a local that may be nil still warns.
     return "{\n"
            "  \"$schema\": \"https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json\",\n"
            "  \"runtime.version\": \"Lua 5.2\",\n"
