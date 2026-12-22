@@ -377,17 +377,19 @@ void writeShadows(BakedExport& bk) {
     const auto& hasShadows = bk.hasShadows;
     auto& w = bk.w;
     auto& shadowTableOffsetPos = bk.shadowTableOffsetPos;
-    // ---- shadows (v28): {u16 count, u16 0}, then 8-byte records
+    // ---- shadows (v28): {u16 count, i8 sun slope X, i8 sun slope Z}, then 8-byte records
     // {u16 object, u8 mode, u8 darkness, u16 size, u16 fade height}
     if (hasShadows) {
         w.align4();
         w.patchU32(shadowTableOffsetPos, uint32_t(w.pos()));
         w.u16(uint16_t(shadows.size()));
-        w.u16(0);
+        const bool silhouettes = std::any_of(shadows.begin(), shadows.end(),
+                                             [](const ShadowOut& so) { return so.mode == shadow::kModeSilhouette; });
+        w.u16(silhouettes ? shadow::sunWord(shadow::sunSlopes(bk.flat)) : uint16_t(0));
         const uint16_t fade = uint16_t(clampv(roundToInt(shadow::kFadeHeight / gte * 4096.f), 1, 65535));
         for (const ShadowOut& so : shadows) {
             w.u16(so.object);
-            w.u8(shadow::kModeBlob);
+            w.u8(so.mode);
             w.u8(so.darkness);
             w.u16(so.size);
             w.u16(fade);

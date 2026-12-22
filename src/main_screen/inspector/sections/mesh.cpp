@@ -457,21 +457,22 @@ void meshSection(ObjectInspector& cx) {
                         : "Not used: only Baked vertex lighting uses it. Bakes the lighting as if the surface were smoothly curved.",
                   m.smoothNormals, [](splash::Object& ob) { ob.mesh->smoothNormals = !ob.mesh->smoothNormals; });
         if (!baked) dimFrom(smoothTop);
-        // A blob shadow on the floor under the object (core/shadow.hh), drawn
+        // A shadow on the floor under the object (core/shadow.hh), drawn
         // by the console and previewed in the scene view.
         {
-            const bool blob = m.shadow == splash::ShadowMode::Blob;
+            const bool blob = m.shadow == splash::ShadowMode::Blob, casts = m.shadow != splash::ShadowMode::Off;
             const ImRect shRow =
                 row("lshadow", "Shadow",
-                    "Blob draws a soft dark disc on the floor under this object on the console: on the nav floor, or under the "
-                    "object's bounds when it has none. It shrinks and fades as the object rises and is gone 2.5 m up. At most "
-                    "32 per scene.");
+                    "Drawn on the console, on the nav floor under this object, or under its bounds when there is none. It fades "
+                    "as the object rises and is gone 2.5 m up. Blob is a soft dark disc. Silhouette is the object's own shape, "
+                    "thrown away from the runtime point lights near it, else from the strongest directional light; it draws "
+                    "the object's triangles a second time, flat. At most 32 per scene.");
             nameRect("obj.shadow", shRow);
-            const int shPick = dropdownMenu("obj.shadow", shRow, nullptr, blob ? "Blob" : "Off", {"Off", "Blob"}, blob ? 1 : 0);
-            if (shPick >= 0 && (shPick == 1) != blob) {
+            const int shPick = dropdownMenu("obj.shadow", shRow, nullptr, kShadowNames[int(m.shadow)], {"Off", "Blob", "Silhouette"}, int(m.shadow));
+            if (shPick >= 0 && shPick != int(m.shadow)) {
                 const float size = shPick == 1 ? blobShadowSize(doc, *o) : m.shadowSize;
                 doc.edit(path, [shPick, size](splash::Object& ob) {
-                    ob.mesh->shadow = shPick == 1 ? splash::ShadowMode::Blob : splash::ShadowMode::Off;
+                    ob.mesh->shadow = splash::ShadowMode(shPick);
                     if (shPick == 1) ob.mesh->shadowSize = size;
                 });
             }
@@ -485,17 +486,22 @@ void meshSection(ObjectInspector& cx) {
                        [&](splash::Object& ob) {
                            ob.mesh->shadowSize = splash::clampv(sv, splash::shadow::kMinSize, splash::shadow::kMaxSize);
                        });
+            }
+            if (casts) {
                 float dv = m.shadowDarkness;
                 const ImRect darkRow = row("lshdark", "Darkness",
-                                           "How much the blob darkens the floor at its centre: 0 leaves it as it is, 100 "
-                                           "turns it black. The console subtracts this from the floor's colour, fading "
-                                           "to nothing at the rim.");
+                                           blob ? "How much the blob darkens the floor at its centre: 0 leaves it as it is, 100 "
+                                                  "turns it black. The console subtracts this from the floor's colour, fading "
+                                                  "to nothing at the rim."
+                                                : "How much the shadow darkens the floor: 0 leaves it as it is, 100 turns it "
+                                                  "black. The console subtracts this from the floor's colour.");
                 nameRect("obj.shadowdark", darkRow);
                 commit(numberField("shdark", darkRow, fmtShort(m.shadowDarkness).c_str(), "%", 0, nullptr, &dv), "shdark",
                        [&](splash::Object& ob) { ob.mesh->shadowDarkness = splash::clampv(dv, 0.f, 100.f); });
             }
             report("shadow", blob ? "shadow: blob size " + fmtShort(m.shadowSize) + " darkness " +
                                         fmtShort(m.shadowDarkness) + " " + o->name
+                                  : casts ? "shadow: silhouette darkness " + fmtShort(m.shadowDarkness) + " " + o->name
                                   : std::string());
         }
         // Only asked once the scene has a Fixed camera to bake it into.

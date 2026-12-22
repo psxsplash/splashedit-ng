@@ -40,14 +40,14 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
     const splash::Scene* drawn = view.drawnScene();
     const bool previewing = drawn && drawn != &doc.scene();
     const std::vector<splash::FlatObject> shown = previewing ? splash::flatten(*drawn) : flats;
-    // Blob shadows on the floor, drawn by the view in this frame's render,
+    // Shadows on the floor, drawn by the view in this frame's render,
     // depth tested so the objects in front of them stay as they are.
-    std::vector<SceneBlob> blobs;
-    if (st.gizmos) blobs = sceneBlobs(doc, shown, st.live.result());
+    SceneShadows shadows;
+    if (st.gizmos) shadows = sceneShadows(doc, shown, st.live.result());
     {
         static_assert(splash::shadow::kRimVerts == 8, "Ps1View::Blob has eight rim points");
         std::vector<viewport::Ps1View::Blob> drawnBlobs;
-        for (const SceneBlob& sb : blobs) {
+        for (const SceneBlob& sb : shadows.blobs) {
             if (!sb.blob.visible) continue;
             viewport::Ps1View::Blob vb;
             vb.centre = toGl(sb.blob.centre);
@@ -56,6 +56,18 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
             drawnBlobs.push_back(vb);
         }
         view.setBlobs(std::move(drawnBlobs));
+        std::vector<viewport::Ps1View::Silhouette> drawnSilhouettes;
+        const editor::PickMesh& tris = view.drawnTriangles();
+        for (const SceneSilhouette& ss : shadows.silhouettes) {
+            if (!ss.shadow.visible) continue;
+            viewport::Ps1View::Silhouette vs;
+            vs.darkness = ss.shadow.darkness;
+            for (const editor::TriangleRange& r : tris.ranges)
+                if (r.object == int(ss.index))
+                    for (size_t k = r.first * 3; k < (r.first + r.count) * 3; k++) vs.corners.push_back(toGl(ss.shadow.flatten(tris.positions[k])));
+            drawnSilhouettes.push_back(std::move(vs));
+        }
+        view.setSilhouettes(std::move(drawnSilhouettes));
     }
     // The Player view (#356): each frame the camera is put at the player's
     // start eye with the engine's field of view, so what drags and the wheel
@@ -317,7 +329,7 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
     particleOverlay(dl, view, mn, sz, doc, shown);
 
     // The blob shadows the view drew, for scripted tests.
-    if (st.gizmos) shadowReport(view, mn, sz, blobs);
+    if (st.gizmos) shadowReport(view, mn, sz, shadows);
 
     // Selection outline and the tool's gizmo follow the selected object.
     // The rest of a multi-selection is outlined too, a little fainter (#263).

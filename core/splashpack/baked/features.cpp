@@ -137,44 +137,54 @@ void collectShadows(BakedExport& bk) {
     auto& shadows = bk.shadows;
     auto& hasShadows = bk.hasShadows;
     ExportStats& st = res.stats;
-    // Blob shadows (v28), in game object order. A streamed object cut into
-    // parts keeps one blob, on its first part.
+    // Shadows (v28), in game object order. A streamed object cut into parts
+    // keeps one shadow, on its first part.
     {
         std::set<const FlatObject*> seen;
         std::string dropped;
         for (size_t oi = 0; oi < exporters.size(); oi++) {
             const ExpObject& e = exporters[oi];
-            if (e.mc->shadow != ShadowMode::Blob || !seen.insert(e.flat).second) continue;
+            if (e.mc->shadow == ShadowMode::Off || !seen.insert(e.flat).second) continue;
             if (shadows.size() == size_t(shadow::kMaxSceneShadows)) {
                 dropped += (dropped.empty() ? "" : ", ") + e.obj->name;
                 continue;
             }
-            const float size = std::clamp(e.mc->shadowSize, shadow::kMinSize, shadow::kMaxSize);
-            shadows.push_back({uint16_t(oi), shadow::darknessByte(e.mc->shadowDarkness),
-                               uint16_t(clampv(roundToInt(size / gte * 4096.f), 1, 65535))});
-            // On a scene with nav, a blob off it lies flat under the object.
+            // The parts' silhouettes would overlap and darken twice.
+            bool silhouette = e.mc->shadow == ShadowMode::Silhouette;
+            if (silhouette && oi + 1 < exporters.size() && exporters[oi + 1].flat == e.flat) {
+                silhouette = false;
+                res.warnings.push_back(e.obj->name +
+                                       ": world streaming cuts it into parts, so it gets a Blob shadow instead of a Silhouette");
+            }
+            const Bounds lb = e.pieceBounds ? *e.pieceBounds : e.mesh->bounds();
+            Vec3 lo, hi;
+            for (int c = 0; c < 8; c++) {
+                const Vec3 p = e.flat->localToWorld.point(lb.center + Vec3{c & 1 ? lb.extents.x : -lb.extents.x,
+                                                                           c & 2 ? lb.extents.y : -lb.extents.y,
+                                                                           c & 4 ? lb.extents.z : -lb.extents.z});
+                lo = c == 0 ? p : vmin(lo, p);
+                hi = c == 0 ? p : vmax(hi, p);
+            }
+            const float bottom = lo.y, top = hi.y;
+            const float size = silhouette ? shadow::silhouetteEdgeFade(hi.x - lo.x, hi.z - lo.z)
+                                          : std::clamp(e.mc->shadowSize, shadow::kMinSize, shadow::kMaxSize);
+            shadows.push_back({uint16_t(oi), silhouette ? shadow::kModeSilhouette : shadow::kModeBlob,
+                               shadow::darknessByte(e.mc->shadowDarkness),
+                               uint16_t(clampv(roundToInt(size / gte * 4096.f), 1, 65535)),
+                               silhouette ? shadow::silhouetteBumpBytes(e.tris.size()) : shadow::kBumpBytes});
+            // On a scene with nav, a shadow off it lies flat under the object.
             // A static collider stands in a hole of the nav it cuts, on the
             // ground, where that is right.
             const bool staticProp = e.obj->collider && e.obj->collider->kind == ColliderKind::Static;
             if (!st.navOutlines.empty() && !staticProp) {
-                const Bounds lb = e.pieceBounds ? *e.pieceBounds : e.mesh->bounds();
-                float bottom = 0, top = 0;
-                for (int c = 0; c < 8; c++) {
-                    const float y = e.flat->localToWorld.point(lb.center + Vec3{c & 1 ? lb.extents.x : -lb.extents.x,
-                                                                                c & 2 ? lb.extents.y : -lb.extents.y,
-                                                                                c & 4 ? lb.extents.z : -lb.extents.z}).y;
-                    bottom = c == 0 ? y : std::min(bottom, y);
-                    top = c == 0 ? y : std::max(top, y);
-                }
-                if (shadow::blobFor(e.flat->localToWorld.position(), bottom, top, size, e.mc->shadowDarkness,
-                                    st.navOutlines, st.navInfo).region < 0)
-                    res.warnings.push_back(e.obj->name +
-                                           ": its Blob shadow has no navigation floor under it where the scene starts, so "
+                if (shadow::floorUnder(e.flat->localToWorld.position(), bottom, top, st.navOutlines, st.navInfo).region < 0)
+                    res.warnings.push_back(e.obj->name + ": its " + (silhouette ? "Silhouette" : "Blob") +
+                                           " shadow has no navigation floor under it where the scene starts, so "
                                            "it lies flat under the object's bounds until the object moves over the floor");
             }
         }
         if (!dropped.empty())
-            res.warnings.push_back("the scene has more blob shadows than the PS1 draws (" +
+            res.warnings.push_back("the scene has more shadows than the PS1 draws (" +
                                    std::to_string(shadow::kMaxSceneShadows) + "); left out: " + dropped);
     }
     hasShadows = !shadows.empty();
@@ -304,7 +314,7 @@ void sizeBumpAllocator(BakedExport& bk) {
     auto& shadows = bk.shadows;
     ExportStats& st = res.stats;
     st.bumpAllocatorNeed = bumpAllocatorNeed(scene, exporters, streamed, st.streamDrawTris, canvases, vram) +
-                           uint32_t(shadows.size()) * shadow::kBumpBytes + st.particleBumpBytes + clutCycleBumpBytes(vram);
+                           st.particleBumpBytes + clutCycleBumpBytes(vram);
     {
         auto screenTrack = [](const std::vector<CutsceneTrack>& tracks) {
             return std::any_of(tracks.begin(), tracks.end(), [](const CutsceneTrack& t) {
@@ -321,6 +331,7 @@ void sizeBumpAllocator(BakedExport& bk) {
         // while a trail forces the mask bit (psxsplash Renderer::emitPaletteUploads).
         if (clutCycleBumpBytes(vram) > 0) st.bumpAllocatorNeed += kFragMaskControl + (lua || screenTracks ? kFragMaskControl : 0);
     }
+    for (const ShadowOut& so : shadows) st.bumpAllocatorNeed += so.bumpBytes;
     // A background showing adds a sprite (20 bytes as a fragment) and a TPage
     // (8) per image column and layer tile, every frame.
     {

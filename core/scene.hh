@@ -21,9 +21,8 @@ enum class VertexColorMode : uint8_t { Baked, Flat, Mesh, Painted };
 enum class ColliderKind : uint8_t { None, Static, Dynamic };
 enum class LightKind : uint8_t { Directional, Point, Spot };
 enum class DynamicLighting : uint8_t { Auto, On, Off, Smooth };
-// A shadow under the object on the console (core/shadow.hh). Silhouette is
-// reserved in the splashpack (mode 2).
-enum class ShadowMode : uint8_t { Off, Blob };
+// A shadow under the object on the console (core/shadow.hh).
+enum class ShadowMode : uint8_t { Off, Blob, Silhouette };
 enum class SceneType : uint8_t { Exterior = 0, Interior = 1 };
 enum class NavPartition : uint8_t { Watershed = 0, Monotone = 1, Layer = 2 };
 

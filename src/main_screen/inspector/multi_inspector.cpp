@@ -471,12 +471,12 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
             if (pick >= 0) editAll([&](splash::Object& ob) { ob.mesh->dynamicLighting = lights[pick]; });
         }
         {
-            const bool blob = m.shadow == splash::ShadowMode::Blob;
             const bool mixed = !all([&](const splash::Object& o) { return o.mesh->shadow == m.shadow; });
             const int pick = pickRow("shadow", "lshadow", "Shadow",
-                                     "Blob draws a soft dark disc on the floor under each object on the console. It shrinks and fades as "
-                                     "the object rises and is gone 2.5 m up. At most 32 per scene.",
-                                     blob ? 1 : 0, mixed, blob ? "Blob" : "Off", {"Off", "Blob"});
+                                     "Drawn on the floor under each object on the console; it fades as the object rises and is gone "
+                                     "2.5 m up. Blob is a soft dark disc, Silhouette the object's own shape, thrown away from the "
+                                     "light. At most 32 per scene.",
+                                     int(m.shadow), mixed, kShadowNames[int(m.shadow)], {"Off", "Blob", "Silhouette"});
             if (pick >= 0) {
                 // Switched to Blob with the size never set: each fitted to its own footprint, as with one object.
                 std::vector<float> sizes;
@@ -486,18 +486,18 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
                 doc.editEach(paths, [&](const editor::ObjectPath& p, splash::Object& ob) {
                     const size_t k = size_t(std::find(paths.begin(), paths.end(), p) - paths.begin());
                     if (pick == 1 && ob.mesh->shadow != splash::ShadowMode::Blob && k < sizes.size()) ob.mesh->shadowSize = sizes[k];
-                    ob.mesh->shadow = pick == 1 ? splash::ShadowMode::Blob : splash::ShadowMode::Off;
+                    ob.mesh->shadow = splash::ShadowMode(pick);
                 });
             }
         }
-        if (all([](const splash::Object& o) { return o.mesh->shadow != splash::ShadowMode::Off; })) {
+        if (all([](const splash::Object& o) { return o.mesh->shadow == splash::ShadowMode::Blob; }))
             num("shadowsize", "Size", "Radius of each blob on the floor while its object stands on it.",
                 [](const splash::Object& o) { return o.mesh->shadowSize; }, "m", splash::shadow::kMinSize, splash::shadow::kMaxSize,
                 [](splash::Object& ob, float v) { ob.mesh->shadowSize = v; });
-            num("shadowdark", "Darkness", "How much the blobs darken the floor at their centre: 0 leaves it as it is, 100 turns it black.",
+        if (all([](const splash::Object& o) { return o.mesh->shadow != splash::ShadowMode::Off; }))
+            num("shadowdark", "Darkness", "How much the shadows darken the floor (a blob, at its centre): 0 leaves it as it is, 100 turns it black.",
                 [](const splash::Object& o) { return o.mesh->shadowDarkness; }, "%", 0, 100,
                 [](splash::Object& ob, float v) { ob.mesh->shadowDarkness = v; });
-        }
         sectionEnd(top);
     }
 
