@@ -2,6 +2,7 @@
 // docs/scene-format.md for the file format.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -589,7 +590,7 @@ struct UIFont {
     ExtraKeys extra;
 };
 
-enum class UIElementType : uint8_t { Image = 0, Box = 1, Text = 2, Progress = 3, Line = 4 };
+enum class UIElementType : uint8_t { Image = 0, Box = 1, Text = 2, Progress = 3, Line = 4, Triangle = 5 };
 
 // A UI element's Blend. The splashpack stores its value in bits 1-3 of the
 // element flags byte (psxsplash src/uiblend.hh). The export sets STP on the
@@ -630,7 +631,15 @@ struct UIElement {
     // Progress
     std::array<float, 3> background{0.2f, 0.2f, 0.2f};
     int value = 0;  // 0..100
-    // Image
+    // Triangle: its points as fractions 0..1 of the rect, so it moves and scales
+    // with it, and a colour per point that multiplies the element's: 0.5 (128)
+    // leaves it as it is, 1 doubles it. Without a texture or sheet it is untextured.
+    std::array<std::array<float, 2>, 3> points{{{0.5f, 0}, {1, 1}, {0, 1}}};
+    std::array<std::array<float, 3>, 3> vertexColors{{{0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f}}};
+    // The texture point under each, as fractions of the texture (of the cell,
+    // with a sheet); unset = the points themselves, the texture laid over the rect.
+    std::optional<std::array<std::array<float, 2>, 3>> uv;
+    // Image and Triangle
     std::string texture;  // project-relative image
     BitDepth bitDepth = BitDepth::Bpp8;
     bool cutout = true;
@@ -719,6 +728,24 @@ struct Tilemap {
 // The font a text element draws with: its own when it names one, else its
 // canvas's default font; empty means the system font.
 const std::string& effectiveFont(const UICanvas& canvas, const UIElement& e);
+
+// Whether `e` is of a type that takes a texture or a sheet's cell (Image, Triangle).
+bool takesTexture(const UIElement& e);
+
+// ---- Triangle elements, with the arithmetic of psxsplash's src/uitriangle.hh.
+// A fraction 0..1 as the 4.12 the export writes.
+int uiFraction12(float f);
+// Where the points of `e` land when its rect is x, y, w, h.
+std::array<std::array<int, 2>, 3> uiTrianglePoints(const UIElement& e, int x, int y, int w, int h);
+// A point's colour channel as drawn: the element's times the point's / 128.
+inline uint8_t uiVertexColor(uint8_t element, uint8_t vertex) { return uint8_t(std::min(255, (int(element) * vertex) >> 7)); }
+// A colour channel 0..1 as the byte the export writes.
+uint8_t uiColorByte(float c);
+// The texel under each point, from the corner of a texture (or cell) texW x
+// texH texels, for a rect of w x h pixels. A coordinate of 1 with `uv` unset is
+// one past the last texel while the texture is drawn below 2x, as a scaled
+// Image is, so every texel shows; from 2x up, or with its own uv, the last one.
+std::array<std::array<int, 2>, 3> uiTriangleTexels(const UIElement& e, int w, int h, int texW, int texH);
 
 // Cutscene track types, numbered as psxsplash's TrackType.
 enum class TrackType : uint8_t {

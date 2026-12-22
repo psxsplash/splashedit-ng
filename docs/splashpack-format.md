@@ -351,7 +351,7 @@ Order: font descriptors, canvas descriptors, then for each canvas with elements 
 
 | off | size | field |
 |---|---|---|
-| 0 | 1 | type (Image 0, Box 1, Text 2, Progress 3, Line 4) |
+| 0 | 1 | type (Image 0, Box 1, Text 2, Progress 3, Line 4, Triangle 5) |
 | 1 | 1 | flags (bit0 startVisible) |
 | 2 | 1 | nameLen |
 | 3 | 1 | pad |
@@ -384,6 +384,14 @@ This exporter (`core/splashpack.cpp`, `writeUi`) writes the same records with th
   rounding error of each anchor at the project resolution is added to x/w (y/h), and the element
   lands on the pixel the scene asks for: a bar anchored 0..1 at 320 wide resolves to 320 px, where
   2.4.0's bake gives 318 (tests/cli/test_ui.py, which fails with the correction removed).
+- A Triangle (type 5) has a u32 at the start of its type data, the offset of its record; the other 12
+  bytes are 0. The records of a canvas follow its element array, before its strings, each 4-byte aligned
+  and 36 bytes (psxsplash `src/uitriangle.hh`, `UITriangleData`), read in place and never written:
+  `{i16 points[3][2] (4.12 fractions of the element's rect, 0..4096); u8 colors[3][3] (128 = neutral);
+  u8 flags (bit 0 textured); u8 texpageX, texpageY; u16 clutX, clutY; u8 bitDepthIndex; u8 uv[3][2]
+  (texels from the page's corner); u8 0}`. A point lands at `rectX + ((fx * w + 2048) >> 12)`; its colour
+  is `min(255, element * point >> 7)`. In a `.loading` pack the record is the same. There is no version
+  bump: an engine without the type loads the element, answers 5 for it, and draws nothing.
 - Line endpoints are written as i16 in both the layout and the type data.
 - More than 24 canvases, 256 elements, 255 elements in one canvas or 3 fonts fails the export; the
   loader would drop the rest.

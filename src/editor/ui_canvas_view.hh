@@ -189,6 +189,11 @@ private:
     // another canvas starts back at the top.
     float m_cvScroll = 0;
     int m_cvScrolled = -1;
+    // The same for the element inspector, and the canvas and element it is for.
+    float m_elScroll = 0;
+    std::array<int, 2> m_elScrolled{-1, -1};
+    // Scrolls an inspector drawn from `top` to `bottom` in `r` with the wheel, when it is taller than the panel.
+    void scrollInspector(ImDrawList* dl, ImRect r, float top, float bottom, float& scroll);
     // The Scene fonts section: the project's font files (.ttf, .otf, .png),
     // listed again every couple of seconds; each font's sample line, drawn
     // by uic::renderSample into a texture; what the section last reported.

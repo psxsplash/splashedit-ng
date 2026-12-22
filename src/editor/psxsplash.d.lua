@@ -1872,7 +1872,7 @@ function UI.SetFrame(handle, cell) end
 ---@return integer
 function UI.GetFrame(handle) end
 
---- 0=Image, 1=Box, 2=Text, 3=Progress, 4=Line
+--- 0=Image, 1=Box, 2=Text, 3=Progress, 4=Line, 5=Triangle
 ---
 --- `UI.GetElementType(handle)`
 ---@param handle ElementId

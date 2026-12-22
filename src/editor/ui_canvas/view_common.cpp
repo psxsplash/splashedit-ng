@@ -72,6 +72,7 @@ const char* typeIcon(UIElementType t) {
         case UIElementType::Text: return icon::type;
         case UIElementType::Progress: return icon::gauge;
         case UIElementType::Line: return icon::slash;
+        case UIElementType::Triangle: return icon::triangle;
     }
     return icon::square;
 }
@@ -83,6 +84,7 @@ ImU32 typeColor(UIElementType t) {
         case UIElementType::Text: return rgb(0xf2c25c);
         case UIElementType::Progress: return rgb(0x46c98a);
         case UIElementType::Line: return rgb(0xb49dff);
+        case UIElementType::Triangle: return rgb(0xff9f6b);
     }
     return color::textDim;
 }

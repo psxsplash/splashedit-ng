@@ -17,7 +17,7 @@ void stripUnknownElements(std::vector<UICanvas>& canvases, ExportResult& res) {
             }
 }
 
-uint8_t rgbByte(float c) { return uint8_t(clampv(roundToInt(c * 255.f), 0, 255)); }
+uint8_t rgbByte(float c) { return uiColorByte(c); }
 
 BakedAxis bakeAxis(float amin, float amax, int pos, int size, int res) {
     BakedAxis b;
@@ -29,6 +29,18 @@ BakedAxis bakeAxis(float amin, float amax, int pos, int size, int res) {
     b.pos = int16_t(clampv(pos + errMin, -32768, 32767));
     b.size = int16_t(clampv(b.amin == b.amax ? size : size + errMax - errMin, -32768, 32767));
     return b;
+}
+
+// An element's width and height in pixels, its anchors resolved.
+std::array<int, 2> uiElementSize(const UIElement& e, const VramSettings& vs) {
+    const int res[2] = {vs.resolutionX, vs.resolutionY};
+    std::array<int, 2> out{};
+    for (size_t a = 0; a < 2; a++) {
+        out[a] = e.rect[a + 2];
+        if (e.anchorMin[a] != e.anchorMax[a])
+            out[a] += roundToInt(e.anchorMax[a] * float(res[a])) - roundToInt(e.anchorMin[a] * float(res[a]));
+    }
+    return out;
 }
 
 void writeUi(BinWriter& w, size_t tableOffsetPos, const std::vector<UICanvas>& canvases,
@@ -71,6 +83,13 @@ void writeUi(BinWriter& w, size_t tableOffsetPos, const std::vector<UICanvas>& c
         w.align4();
         w.patchU32(dataPos[ci], uint32_t(w.pos()));
         std::vector<std::pair<size_t, std::string>> strings;
+        std::vector<std::pair<size_t, size_t>> triangles;  // where the record's offset goes, the element
+        // The texture an Image or Triangle draws: its own, or its sheet's.
+        auto textureOf = [&](size_t ei) -> const PsxTexture* {
+            const int si = uiSheets[ci][ei];
+            if (uiTextures[ci][ei]) return uiTextures[ci][ei];
+            return si >= 0 && size_t(si) < spriteTextures.size() ? spriteTextures[size_t(si)] : nullptr;
+        };
         for (size_t ei = 0; ei < cv.elements.size(); ei++) {
             const UIElement& e = cv.elements[ei];
             std::string name = truncateUtf16(e.name, 24);
@@ -109,9 +128,7 @@ void writeUi(BinWriter& w, size_t tableOffsetPos, const std::vector<UICanvas>& c
             switch (e.type) {
             case UIElementType::Image: {
                 const int si = uiSheets[ci][ei];
-                const PsxTexture* t = uiTextures[ci][ei];
-                if (!t && si >= 0 && size_t(si) < spriteTextures.size()) t = spriteTextures[size_t(si)];
-                if (t) {
+                if (const PsxTexture* t = textureOf(ei)) {
                     int expander = 16 / int(t->bitDepth);
                     const int baseU = t->packingX * expander, baseV = t->packingY;
                     int u0 = baseU, v0 = baseV, u1 = baseU + t->width - 1, v1 = baseV + t->height - 1;
@@ -159,6 +176,10 @@ void writeUi(BinWriter& w, size_t tableOffsetPos, const std::vector<UICanvas>& c
                 w.i16(int16_t(e.to[0]));
                 w.i16(int16_t(e.to[1]));
                 break;
+            case UIElementType::Triangle:
+                triangles.push_back({w.pos(), ei});
+                w.u32(0);
+                break;
             default:
                 break;
             }
@@ -167,6 +188,41 @@ void writeUi(BinWriter& w, size_t tableOffsetPos, const std::vector<UICanvas>& c
             if (!text.empty()) strings.push_back({w.pos(), text});
             w.u32(0);
             w.u32(0);
+        }
+        // Triangle records (36 bytes, psxsplash src/uitriangle.hh UITriangleData).
+        for (const auto& [at, ei] : triangles) {
+            const UIElement& e = cv.elements[ei];
+            const PsxTexture* t = textureOf(ei);
+            w.align4();
+            w.patchU32(at, uint32_t(w.pos()));
+            for (const auto& p : e.points)
+                for (float f : p) w.i16(int16_t(uiFraction12(f)));
+            for (const auto& c : e.vertexColors)
+                for (float v : c) w.u8(rgbByte(v));
+            w.u8(t ? 1 : 0);  // bit 0: textured
+            w.u8(t ? t->texpageX : 0);
+            w.u8(t ? t->texpageY : 0);
+            w.u16(t ? t->clutPackingX : 0);
+            w.u16(t ? t->clutPackingY : 0);
+            w.u8(!t || t->bitDepth == BitDepth::Bpp4 ? 0 : t->bitDepth == BitDepth::Bpp8 ? 1 : 2);
+            std::array<std::array<int, 2>, 3> uv{};
+            if (t) {
+                int u0 = t->packingX * (16 / int(t->bitDepth)), v0 = t->packingY, tw = t->width, th = t->height;
+                if (const int si = uiSheets[ci][ei]; si >= 0) {
+                    const SpriteSheet& sh = spriteSheets[size_t(si)];
+                    const int cols = t->width / sh.cellW;
+                    u0 += (e.cell % cols) * sh.cellW;
+                    v0 += (e.cell / cols) * sh.cellH;
+                    tw = sh.cellW;
+                    th = sh.cellH;
+                }
+                const std::array<int, 2> size = uiElementSize(e, vs);
+                uv = uiTriangleTexels(e, size[0], size[1], tw, th);
+                for (auto& p : uv) p = {std::min(255, u0 + p[0]), std::min(255, v0 + p[1])};
+            }
+            for (const auto& p : uv)
+                for (int c : p) w.u8(uint8_t(c));
+            w.u8(0);
         }
         for (auto& [at, str] : strings) {
             w.patchU32(at, uint32_t(w.pos()));

@@ -122,6 +122,10 @@ uint32_t bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& obj
                 case UIElementType::Progress: n += 2 * (kFragRect + (el.blend != UIBlend::Opaque ? kFragTPage : 0)); break;
                 case UIElementType::Line: n += kFragLine + (el.blend != UIBlend::Opaque ? kFragTPage : 0); break;
                 case UIElementType::Image: n += 2 * kFragTexturedTri; break;
+                // Its draw mode goes in a TPage before it; gouraud or not can change from Lua.
+                case UIElementType::Triangle:
+                    n += (el.texture.empty() && el.sheet.empty() ? kFragGouraudTri : kFragTexturedTri) + kFragTPage;
+                    break;
                 case UIElementType::Text:
                     if (!effectiveFont(cv, el).empty()) n += kFragTPage + uint64_t(kUiTextMax) * kFragSprite;
                     break;

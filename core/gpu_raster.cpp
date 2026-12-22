@@ -16,12 +16,6 @@ namespace {
 // channels by position in a 4x4 block.
 const int kDither[4][4] = {{-4, 0, -3, 1}, {2, -2, 3, -1}, {-3, 1, -4, 0}, {3, -1, 2, -2}};
 
-struct Point {
-    int x, y;
-    int r, g, b;
-    int u, v;
-};
-
 int clamp8(int v) { return v < 0 ? 0 : v > 255 ? 255 : v; }
 
 // One primitive's pixel pipeline: texture fetch, modulation, dither,
@@ -139,19 +133,19 @@ bool edgeTooLong(const Point& a, const Point& b) { return std::abs(a.x - b.x) > 
 // coordinates are the barycentric blend at the pixel, rounded to nearest
 // (psx-spx gives no precision; the rounding, exact halves included, is what
 // pcsx-redux does, measured on hand-built dumps).
-void triangle(Painter& p, Point a, Point b, Point c, bool gouraud) {
+// The corners are where they land (offset applied); `pairs` is Options::reduxPairs.
+template <typename Plot>
+void walkTriangle(const Point& a, Point b, Point c, bool gouraud, bool textured, bool pairs, int minX, int minY, int maxX, int maxY,
+                  Plot&& plot) {
     if (edgeTooLong(a, b) || edgeTooLong(b, c) || edgeTooLong(c, a)) return;
-    a.x += p.st.offsetX, a.y += p.st.offsetY;
-    b.x += p.st.offsetX, b.y += p.st.offsetY;
-    c.x += p.st.offsetX, c.y += p.st.offsetY;
     long long area = (long long)(b.x - a.x) * (c.y - a.y) - (long long)(b.y - a.y) * (c.x - a.x);
     if (area == 0) return;
     if (area < 0) {
         std::swap(b, c);
         area = -area;
     }
-    const int x0 = std::max({std::min({a.x, b.x, c.x}), p.st.areaX1}), x1 = std::min({std::max({a.x, b.x, c.x}), p.st.areaX2});
-    const int y0 = std::max({std::min({a.y, b.y, c.y}), p.st.areaY1}), y1 = std::min({std::max({a.y, b.y, c.y}), p.st.areaY2});
+    const int x0 = std::max({std::min({a.x, b.x, c.x}), minX}), x1 = std::min({std::max({a.x, b.x, c.x}), maxX});
+    const int y0 = std::max({std::min({a.y, b.y, c.y}), minY}), y1 = std::min({std::max({a.y, b.y, c.y}), maxY});
     // Edge p->q: E(x,y) = (q.x-p.x)(y-p.y) - (q.y-p.y)(x-p.x). With this winding the inside is positive;
     // a left edge runs upwards (dy < 0) and a top edge rightwards (dy == 0, dx > 0).
     struct Edge {
@@ -182,7 +176,7 @@ void triangle(Painter& p, Point a, Point b, Point c, bool gouraud) {
         return (den & (den - 1)) == 0;
     };
     const bool upR = colourHalfUp(a.r, b.r, c.r), upG = colourHalfUp(a.g, b.g, c.g), upB = colourHalfUp(a.b, b.b, c.b);
-    const bool pairs = gouraud && p.textured && p.gpu.options.reduxPairs;
+    pairs = pairs && gouraud && textured;
     for (int y = y0; y <= y1; ++y) {
         int spanStart = -1;
         for (int x = x0; x <= x1; ++x) {
@@ -199,13 +193,19 @@ void triangle(Painter& p, Point a, Point b, Point c, bool gouraud) {
                 bl = lerp(a.b, b.b, c.b, c0, c1, c2, upB);
             }
             int u = 0, v = 0;
-            if (p.textured) {
+            if (textured) {
                 u = lerp(a.u, b.u, c.u, w0, w1, w2, true);
                 v = lerp(a.v, b.v, c.v, w0, w1, w2, true);
             }
-            p.plot(x, y, r, g, bl, u, v);
+            plot(x, y, r, g, bl, u, v);
         }
     }
+}
+
+void triangle(Painter& p, Point a, Point b, Point c, bool gouraud) {
+    for (Point* q : {&a, &b, &c}) q->x += p.st.offsetX, q->y += p.st.offsetY;
+    walkTriangle(a, b, c, gouraud, p.textured, p.gpu.options.reduxPairs, p.st.areaX1, p.st.areaY1, p.st.areaX2, p.st.areaY2,
+                 [&](int x, int y, int r, int g, int bl, int u, int v) { p.plot(x, y, r, g, bl, u, v); });
 }
 
 Point point(const gpudump::Vertex& v) { return Point{v.x, v.y, v.r, v.g, v.b, v.u, v.v}; }
@@ -307,6 +307,11 @@ void copyVram(Gpu& gpu, const Command& c, int32_t id) {
 }
 
 }  // namespace
+
+void triangle(const Point& a, const Point& b, const Point& c, bool gouraud, bool textured, int width, int height,
+              const std::function<void(int, int, int, int, int, int, int)>& plot) {
+    walkTriangle(a, b, c, gouraud, textured, false, 0, 0, width - 1, height - 1, plot);
+}
 
 void Gpu::clear() {
     std::fill(vram.begin(), vram.end(), 0);

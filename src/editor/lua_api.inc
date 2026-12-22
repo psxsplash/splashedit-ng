@@ -294,7 +294,7 @@
 {"UI", "SetProgressColors", ApiKind::Function, "UI.SetProgressColors(handle, bgR, bgG, bgB, fillR, fillG, fillB)", ""},
 {"UI", "SetFrame", ApiKind::Function, "UI.SetFrame(handle, cell)", "SetFrame does nothing on an Image that is not backed by a sheet."},
 {"UI", "GetFrame", ApiKind::Function, "UI.GetFrame(handle)", "SetFrame does nothing on an Image that is not backed by a sheet."},
-{"UI", "GetElementType", ApiKind::Function, "UI.GetElementType(handle)", "0=Image, 1=Box, 2=Text, 3=Progress, 4=Line"},
+{"UI", "GetElementType", ApiKind::Function, "UI.GetElementType(handle)", "0=Image, 1=Box, 2=Text, 3=Progress, 4=Line, 5=Triangle"},
 {"UI", "GetElementCount", ApiKind::Function, "UI.GetElementCount(canvasIndex)", "Number of elements in canvas"},
 {"UI", "GetElementByIndex", ApiKind::Function, "UI.GetElementByIndex(canvasIndex, i)", "Get element by position -> handle"},
 {"UI", "DrawLine", ApiKind::Function, "UI.DrawLine(p1, p2, color)", "Draw a single-pixel gouraud line from p1 to p2. Each argument is a 2- or 3-element array table: {x, y} for the points, {r, g, b} for the color."},

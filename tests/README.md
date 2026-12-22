@@ -588,6 +588,18 @@ With a directory, the screenshots are saved there as `se-uiblend-canvas.png`,
 
     python3 -m pytest tests/gui/test_uiblend.py --editor <splashedit>
 
+`gui/test_uitriangle.py` makes a Triangle element from the UI tab's add menu (`ui.addel`, `ui.addel/Triangle`):
+it must fill its rect untextured, show its three round handles (`ui.point/A` to `C`) and its point,
+colour and texture rows, and the preview must fill the triangle and leave its rect's corner empty.
+Dragging `ui.point/B` moves that point by the drag and nothing else, stops at the rect's edge, and one
+Ctrl+Z takes it back. With a texture the texel rows (`ui.uv0a` to `ui.uv2b`) show, and a typed texel is
+saved as a fraction in `uv`. `editor_tests` covers the scene JSON, the export bytes, the loading screen's
+pack, the problems and the preview (`testUiTriangle...`), and draws `ui/triangle.scene` against
+`ui/triangle-runtime.png`, psxsplash's own frame of it. With a directory, the screenshots are saved there
+as `se-uitriangle-new.png` and `se-uitriangle-textured.png`.
+
+    python3 -m pytest tests/gui/test_uitriangle.py --editor <splashedit>
+
 `gui/test_uifonts.py` drives the canvas inspector's Scene fonts section on the same copy of
 `ui/ui.scene`. With `--ui` the editor prints each font as `uicanvas: fonts: <i> <name> ttf <source>
 <size>px vram <bytes>` (or `bitmap <png> <w>x<h>`, or `error <why>`), `uicanvas: fonts: count <n>
