@@ -226,8 +226,8 @@ PSXMath.Min(a: number, b: number): integer
   | (a: num, b: num): FixedPointObject
 PSXMath.Max(a: number, b: number): integer
   | (a: num, b: num): FixedPointObject
-PSXMath.Cos(degrees: number): FixedPointObject
-PSXMath.Sin(degrees: number): FixedPointObject
+PSXMath.Cos(degrees: num): FixedPointObject
+PSXMath.Sin(degrees: num): FixedPointObject
 PSXMath.Convert3DTo2D(vec3: VectorArg): x: integer, y: integer, visible: boolean
 
 Random.Number(max: number): integer
