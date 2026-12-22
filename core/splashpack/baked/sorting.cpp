@@ -15,9 +15,9 @@ using sortcheck::View;
 // About this many places to stand, each looked around from.
 constexpr int kStandPoints = 48;
 constexpr int kYaws = 8;
-// Triangles drawn at most, over all poses: about 0.2 s. A bigger scene is
-// looked at from fewer places.
-constexpr size_t kMaxDrawn = 6'000'000;
+// Triangles gone through at most, over all poses (0.05 to 0.2 us each on a
+// desktop, by how many are on screen). A bigger scene gets fewer poses.
+constexpr size_t kMaxDrawn = 2'500'000, kMinPoses = 16;
 
 Vec3 toGte(const Vec3& p, float gte) { return p * (4096.f / gte); }
 
@@ -31,15 +31,51 @@ std::vector<sortcheck::Tri> worldTriangles(const std::vector<ExpObject>& exporte
         if (!e.obj->active) continue;
         const Vec3 at = toGte(e.flat->worldPosition, gte);
         for (const PsxTri& t : e.tris) {
+            // What is behind a hole in a cutout texture shows through it, and
+            // where the holes are is not looked at: left out.
+            const bool cutout = t.textureIndex >= 0 && e.finalTextures[size_t(t.textureIndex)]->cutout;
             sortcheck::Tri& o = out.emplace_back();
             for (int k = 0; k < 3; k++)
                 o.v[k] = at + rotate(e.flat->worldRotation, {float(t.v[k].vx), -float(t.v[k].vy), float(t.v[k].vz)});
             o.object = uint32_t(i);
             o.decal = t.decal;
+            if (cutout) o.v[1] = o.v[2] = o.v[0];  // kept, empty, for the indices
         }
     }
     firstTri.push_back(uint32_t(out.size()));
     return out;
+}
+
+int firstKey(const CutsceneTrack& t) {
+    int first = t.keyframes.front().frame;
+    for (const Keyframe& k : t.keyframes) first = std::min(first, k.frame);
+    return first;
+}
+
+// A camera track at `frame`, at or after its first key, as the cutscene
+// player has it: the later key's curve, and angles the short way round.
+Vec3 trackAt(const CutsceneTrack& t, int frame) {
+    const Keyframe *a = nullptr, *b = nullptr;
+    for (const Keyframe& k : t.keyframes) {
+        if (k.frame <= frame && (!a || k.frame >= a->frame)) a = &k;
+        if (k.frame > frame && (!b || k.frame < b->frame)) b = &k;
+    }
+    const Vec3 p{a->value[0], a->value[1], a->value[2]};
+    if (!b) return p;
+    float s = float(frame - a->frame) / float(b->frame - a->frame);
+    switch (b->interp) {
+        case Interp::Linear: break;
+        case Interp::Step: s = 0; break;
+        case Interp::EaseIn: s = s * s; break;
+        case Interp::EaseOut: s = s * (2 - s); break;
+        case Interp::EaseInOut: s = s * s * (3 - 2 * s); break;
+    }
+    Vec3 d = Vec3{b->value[0], b->value[1], b->value[2]} - p;
+    if (t.type == TrackType::CameraRotation) {
+        auto shortWay = [](float v) { return v - 360.f * std::floor((v + 180.f) / 360.f); };
+        d = {shortWay(d.x), shortWay(d.y), shortWay(d.z)};
+    }
+    return p + d * s;
 }
 
 // Where the camera can be: the player's eye over the nav floor, level and
@@ -48,12 +84,13 @@ std::vector<View> cameraViews(const BakedExport& bk, size_t triangles) {
     std::vector<View> views;
     const float gte = bk.gte;
     const float up = bk.playerHeight * 4096.f / gte;
-    const size_t poses = std::clamp<size_t>(kMaxDrawn / std::max<size_t>(triangles, 1), 16, size_t(kStandPoints * kYaws * 2));
+    const size_t poses = std::clamp<size_t>(kMaxDrawn / std::max<size_t>(triangles, 1), kMinPoses, size_t(kStandPoints * kYaws * 2));
     std::vector<Vec3> eyes;
     std::vector<NavPoint> stand;
-    // With Fixed cameras the player's eye is not where the scene is seen from,
-    // and what they see is baked in the right order.
-    if ((bk.playerObj || bk.navObj) && bk.backgrounds.empty()) {
+    // A scene that starts on a Fixed camera is not seen from the player's eye,
+    // and what that camera sees is baked in the right order.
+    const bool fixedCamera = std::any_of(bk.backgrounds.begin(), bk.backgrounds.end(), [](const BgOut& b) { return b.showAtStart; });
+    if ((bk.playerObj || bk.navObj) && !fixedCamera) {
         eyes.push_back(toGte(bk.playerPos, gte));
         stand = navPoints(bk.res.stats, int(poses / (kYaws * 2)));
     }
@@ -64,39 +101,37 @@ std::vector<View> cameraViews(const BakedExport& bk, size_t triangles) {
     for (const Vec3& e : eyes)
         for (int y = 0; y < kYaws; y++)
             for (float pitch : {0.f, kTurn / 16}) views.push_back({e, kTurn * float(y) / kYaws, pitch});
-    auto at = [](const CutsceneTrack& t, int frame) {
-        const Keyframe *a = nullptr, *b = nullptr;
-        for (const Keyframe& k : t.keyframes) {
-            if (k.frame <= frame && (!a || k.frame >= a->frame)) a = &k;
-            if (k.frame >= frame && (!b || k.frame < b->frame)) b = &k;
-        }
-        if (!a) a = b;
-        if (!b) b = a;
-        const float s = b->frame > a->frame ? float(frame - a->frame) / float(b->frame - a->frame) : 0.f;
-        const Vec3 p{a->value[0], a->value[1], a->value[2]}, q{b->value[0], b->value[1], b->value[2]};
-        return p + (q - p) * s;
-    };
     for (const Cutscene& c : bk.scene.cutscenes) {
-        const CutsceneTrack *pos = nullptr, *rot = nullptr;
+        const CutsceneTrack *pos = nullptr, *rot = nullptr, *lens = nullptr;
         for (const CutsceneTrack& t : c.tracks) {
             if (t.keyframes.empty()) continue;
             if (t.type == TrackType::CameraPosition) pos = &t;
             if (t.type == TrackType::CameraRotation) rot = &t;
+            if (t.type == TrackType::CameraH) lens = &t;
         }
         if (!pos || !rot) continue;  // the rest of the pose is wherever the player left the camera
+        const int from = std::max(firstKey(*pos), firstKey(*rot));  // before, it comes from there too
         std::set<int> frames;
         for (const CutsceneTrack* t : {pos, rot})
-            for (const Keyframe& k : t->keyframes) frames.insert(k.frame);
+            for (const Keyframe& k : t->keyframes)
+                if (k.frame >= from) frames.insert(k.frame);
         for (int f : frames) {
-            const Vec3 r = at(*rot, f) * (kTurn / 360.f);
-            views.push_back({toGte(at(*pos, f), gte), r.y, r.x});
+            const Vec3 r = trackAt(*rot, f) * (kTurn / 360.f);
+            View v{toGte(trackAt(*pos, f), gte), r.y, r.x};
+            if (lens && f >= firstKey(*lens)) v.h = std::clamp(trackAt(*lens, f).x, 1.f, 1024.f);
+            views.push_back(v);
         }
+    }
+    if (views.size() > poses) {
+        std::vector<View> kept;
+        for (size_t i = 0; i < poses; i++) kept.push_back(views[i * views.size() / poses]);
+        views = std::move(kept);
     }
     return views;
 }
 
 // The rooms psxsplash draws from `view`: the one the camera is in and those
-// seen through portals (Renderer::RenderWithRooms). Empty = every triangle.
+// seen through portals (Renderer::RenderWithRooms).
 struct RoomSight {
     const RoomSet& rs;
     float gte;
@@ -104,6 +139,7 @@ struct RoomSight {
     std::vector<bool> seen;
 
     void look(size_t room, float x0, float y0, float x1, float y1, int depth) {
+        if (seen[room]) return;
         seen[room] = true;
         if (depth == 0) return;
         const float cy = std::cos(view.yaw), sy = std::sin(view.yaw), cp = std::cos(view.pitch), sp = std::sin(view.pitch);
@@ -112,6 +148,9 @@ struct RoomSight {
         for (uint32_t i = 0; i < r.portalRefCount; i++) {
             const RoomPortalRef& ref = rs.portalRefs[r.firstPortalRef + i];
             const PortalFrame& f = rs.portals[ref.portalIndex].frame;
+            // Seen from behind by more than a quarter unit: facing away.
+            const float side = dot(toGte(f.center, gte) - view.eye, f.normal);
+            if (rs.portals[ref.portalIndex].roomA == room ? side < -1024 : side > 1024) continue;
             float a0 = 1e9f, b0 = 1e9f, a1 = -1e9f, b1 = -1e9f;
             int behind = 0;
             for (int c = 0; c < 4; c++) {
@@ -136,15 +175,20 @@ struct RoomSight {
 std::vector<uint32_t> visibleThroughRooms(const RoomSet& rs, const View& v, float gte, const std::vector<uint32_t>& firstTri) {
     RoomSight s{rs, gte, v, std::vector<bool>(rs.rooms.size(), false)};
     const Vec3 at = v.eye * (gte / 4096.f);
-    bool inside = false;
+    // The smallest room around the camera, with a margin (roommath::roomContaining).
+    size_t room = rs.rooms.size();
+    float least = 0;
     for (size_t r = 0; r < rs.realRooms(); r++) {
         const RoomOut& o = rs.rooms[r];
-        if (at.x < o.min.x || at.x > o.max.x || at.y < o.min.y || at.y > o.max.y || at.z < o.min.z || at.z > o.max.z) continue;
-        inside = true;
-        s.look(r, -160.f / 120, -1, 160.f / 120, 1, 8);
+        const float m = 0.5f * gte;
+        if (at.x < o.min.x - m || at.x > o.max.x + m || at.y < o.min.y - m || at.y > o.max.y + m || at.z < o.min.z - m || at.z > o.max.z + m)
+            continue;
+        const Vec3 d = o.max - o.min;
+        const float area = d.x * d.y + d.y * d.z + d.x * d.z;
+        if (room == rs.rooms.size() || area < least) room = r, least = area;
     }
-    s.seen.back() = true;
-    if (!inside) std::fill(s.seen.begin(), s.seen.end(), true);
+    if (room < rs.rooms.size()) s.look(room, -160.f / v.h, -120.f / v.h, 160.f / v.h, 120.f / v.h, 8);
+    s.seen.back() = true;  // the triangles in no room are always drawn
     std::vector<uint32_t> out;
     for (size_t r = 0; r < rs.rooms.size(); r++)
         if (s.seen[r])
@@ -165,20 +209,26 @@ constexpr float kTouch = 0.02f;
 constexpr float kCrossShare = 0.01f, kLongShare = 0.03f;
 constexpr size_t kMaxSortWarnings = 5;
 
-// Warnings for the pairs worth fixing, worst first, one per two objects.
-void warnSorting(BakedExport& bk, const std::vector<sortcheck::Pair>& pairs) {
+// Warnings for the pairs worth fixing, worst first, one per two names.
+void warnSorting(BakedExport& bk, const std::vector<sortcheck::Pair>& pairs, const std::vector<sortcheck::Tri>& tris,
+                 const std::vector<uint32_t>& firstTri) {
     ExportStats& st = bk.res.stats;
-    std::set<std::pair<uint32_t, uint32_t>> told;
+    std::set<std::pair<std::string, std::string>> told;
     size_t more = 0;
     for (size_t i = 0; i < pairs.size(); i++) {
         const uint32_t a = pairs[i].behind, b = pairs[i].front;
+        ExportStats::SortError& e = st.sortErrors[i];
+        if (e.share < kCrossShare) break;
+        // Streaming cuts one object into several, all with its name.
+        const bool same = bk.exporters[a].obj == bk.exporters[b].obj;
         // A skinned mesh is posed on the console, and moves.
         if (bk.exporters[a].obj->skin || bk.exporters[b].obj->skin) continue;
-        ExportStats::SortError& e = st.sortErrors[i];
+        if (told.count(std::minmax(e.behind, e.front))) continue;
+        e.crossing = !same && sortcheck::meshesCross(&tris[firstTri[a]], firstTri[a + 1] - firstTri[a], &tris[firstTri[b]],
+                                                     firstTri[b + 1] - firstTri[b], kTouch * 4096.f / bk.gte);
         // Cutting the front triangle up helps only when it is long.
-        const bool tooLong = e.share >= kLongShare && e.frontEdge > 2 * bk.playerHeight;
-        const bool sunk = a != b && e.crossing && e.share >= kCrossShare;
-        if ((!sunk && !tooLong) || !told.insert(std::minmax(a, b)).second) continue;
+        if (!e.crossing && (e.share < kLongShare || e.frontEdge <= 2 * bk.playerHeight)) continue;
+        told.insert(std::minmax(e.behind, e.front));
         if (told.size() > kMaxSortWarnings) {
             more++;
             continue;
@@ -186,15 +236,16 @@ void warnSorting(BakedExport& bk, const std::vector<sortcheck::Pair>& pairs) {
         const std::string share = std::to_string(std::max(1, roundToInt(e.share * 100)));
         char edge[32];
         std::snprintf(edge, sizeof edge, "%.1f", double(e.frontEdge));
-        if (sunk)
-            e.warning = e.behind + " and " + e.front + " cut through each other: the PS1 has no depth buffer, so " + e.behind +
-                        " shows through " + e.front + " on up to " + share +
-                        "% of the screen. Move them apart, or cut away the part that is inside";
+        e.warning = int(bk.res.warnings.size());
+        if (e.crossing)
+            bk.res.warnings.push_back(e.behind + " and " + e.front + " cut through each other: the PS1 has no depth buffer, so " +
+                                      e.behind + " shows through " + e.front + " on up to " + share +
+                                      "% of the screen. Move them apart, or cut away the part that is inside");
         else
-            e.warning = (a == b ? e.behind + " draws over nearer parts of itself" : e.behind + " draws over " + e.front + ", which is nearer,") +
-                        " on up to " + share + "% of the screen: the PS1 sorts whole triangles by their farthest corner, and " + e.front +
-                        " has one " + edge + " units long there. Cut " + e.front + " into smaller triangles";
-        bk.res.warnings.push_back(e.warning);
+            bk.res.warnings.push_back((same ? e.behind + " draws over nearer parts of itself"
+                                            : e.behind + " draws over " + e.front + ", which is nearer,") +
+                                      " on up to " + share + "% of the screen: the PS1 sorts whole triangles by their farthest corner, and " +
+                                      e.front + " has one " + edge + " units long there. Cut " + e.front + " into smaller triangles");
     }
     if (more)
         bk.res.warnings.push_back(std::to_string(more) + (more == 1 ? " more pair" : " more pairs") +
@@ -228,15 +279,12 @@ void checkSorting(BakedExport& bk) {
     const float unit = bk.gte / 4096.f;
     for (const sortcheck::Pair& p : pairs) {
         const View& v = views[size_t(p.view)];
-        const bool crossing = sortcheck::meshesCross(&tris[firstTri[p.behind]], firstTri[p.behind + 1] - firstTri[p.behind],
-                                                     &tris[firstTri[p.front]], firstTri[p.front + 1] - firstTri[p.front],
-                                                     kTouch / unit);
         st.sortErrors.push_back({bk.exporters[p.behind].obj->name, bk.exporters[p.front].obj->name,
-                                 float(p.worst) * sortcheck::kPixelShare, p.views, crossing,
+                                 float(p.worst) * sortcheck::kPixelShare, p.views, false,
                                  sortcheck::longestEdge(tris[p.behindTri]) * unit, sortcheck::longestEdge(tris[p.frontTri]) * unit,
-                                 v.eye * unit, v.yaw, v.pitch, {}});
+                                 v.eye * unit, v.yaw, v.pitch, -1});
     }
-    warnSorting(bk, pairs);
+    warnSorting(bk, pairs, tris, firstTri);
 }
 
 }  // namespace baked_export

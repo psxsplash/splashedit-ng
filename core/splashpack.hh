@@ -272,13 +272,13 @@ struct ExportStats {
         std::string behind, front;
         float share = 0;
         int views = 0;
-        bool crossing = false;  // their meshes cut through each other
+        bool crossing = false;  // their meshes cut through each other; looked at for the big ones only
         // Longest edges of the two triangles there, world units. The front one
         // loses because its farthest corner is farther than the back one's.
         float behindEdge = 0, frontEdge = 0;
         Vec3 eye;
         float yaw = 0, pitch = 0;
-        std::string warning;  // its line in ExportResult::warnings, empty for the small ones
+        int warning = -1;  // its line in the export's own warnings, -1 for none
     };
     std::vector<SortError> sortErrors;
     int sortViews = 0;

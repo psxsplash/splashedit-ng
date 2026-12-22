@@ -4,6 +4,13 @@
 
 namespace splash {
 
+// Warnings ahead of the ones there, which the sort errors point at.
+static void putFirst(ExportResult& res, const std::vector<std::string>& warnings) {
+    res.warnings.insert(res.warnings.begin(), warnings.begin(), warnings.end());
+    for (ExportStats::SortError& e : res.stats.sortErrors)
+        if (e.warning >= 0) e.warning += int(warnings.size());
+}
+
 ExportResult exportSplashpack(const Scene& scene, const fs::path& root, const fs::path& out,
                               const ExportOptions& options) {
     // Localised strings first: keyed UI texts take the default language, and
@@ -20,7 +27,7 @@ ExportResult exportSplashpack(const Scene& scene, const fs::path& root, const fs
     // when the game starts (core/strings.cpp), so the card buffer is allocated.
     if (!sb.library.empty() && table.rememberOnCard && res.stats.memCardUse.empty())
         res.stats.memCardUse = sb.libraryPath + ": loads the language from the card";
-    res.warnings.insert(res.warnings.begin(), sb.warnings.begin(), sb.warnings.end());
+    putFirst(res, sb.warnings);
     return res;
 }
 
@@ -74,7 +81,7 @@ ExportResult exportSplashpackPaths(const Scene& scene, const fs::path& root, con
                                        std::to_string(route.size()) + " points: it walks only as near as the nav allows there");
         }
     res.errors.insert(res.errors.begin(), pb.errors.begin(), pb.errors.end());
-    res.warnings.insert(res.warnings.begin(), pb.warnings.begin(), pb.warnings.end());
+    putFirst(res, pb.warnings);
     return res;
 }
 

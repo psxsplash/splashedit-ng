@@ -8,10 +8,9 @@ namespace splash::sortcheck {
 
 namespace {
 
-// psxsplash renderer.hh: the clipper's near plane, the lowest world bucket and
-// the depth under which a triangle goes through the clipper; screenmode.hh:
-// half the box the GPU can rasterize, less the clipper's margin.
-constexpr float kClipNear = 8, kWorldDepthMin = 14, kNearSZ = 61;
+// psxsplash renderer.hh: the clipper's near plane and the lowest world bucket;
+// screenmode.hh: half the box the GPU can rasterize, less the clipper's margin.
+constexpr float kClipNear = 8, kWorldDepthMin = 14;
 constexpr float kBoxX = 511 - 4, kBoxY = 255 - 4;
 constexpr float kSplitQ = 32;   // renderer.hh SPLIT_ERR_Q, quarter pixels
 constexpr float kDecalBias = 2;  // otdepth.hh kDecalDepthBias
@@ -33,7 +32,9 @@ struct Eye {
 struct Raster {
     Pixels& out;
     std::vector<float> bucket;  // of the triangle on top, per pixel
-    float hx;                   // projection distance in our pixels
+    float h;                    // projection distance at 320x240
+    float hx;                   // the same in our pixels
+    float lastBucket;
 
     // One piece, view-space corners in front of the near plane.
     void piece(const Vec3& a, const Vec3& b, const Vec3& c, uint32_t index, bool decal) {
@@ -47,6 +48,7 @@ struct Raster {
         const float area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]);
         if (area <= 0) return;  // back face: Y points down here, so a front face turns clockwise
         float key = std::max(std::floor(std::max({a.z, b.z, c.z})), kWorldDepthMin);
+        key = std::min(key, lastBucket);  // what reaches past the table goes in its last bucket
         if (decal) key = std::max(key - kDecalBias, kWorldDepthMin);
         const int x0 = std::max(0, int(std::ceil(std::min({x[0], x[1], x[2]}) - 0.5f)));
         const int x1 = std::min(kWidth - 1, int(std::floor(std::max({x[0], x[1], x[2]}) - 0.5f)));
@@ -107,10 +109,10 @@ constexpr uint8_t kSplitCount[8] = {1, 2, 2, 3, 2, 3, 3, 4};
 
 // What reaches the near plane or leaves the box the GPU can draw is cut, and
 // each piece sorts by its own farthest corner.
-void clipped(Raster& r, const Vec3& a, const Vec3& b, const Vec3& c, uint32_t index, bool decal, const Options& o) {
+void clipped(Raster& r, const Vec3& a, const Vec3& b, const Vec3& c, uint32_t index, bool decal) {
     const Vec3 v[3] = {a, b, c};
     auto inBox = [&](const Vec3& p) {
-        return p.z >= kNearSZ && std::fabs(p.x) * o.h <= kBoxX * p.z && std::fabs(p.y) * o.h <= kBoxY * p.z;
+        return p.z >= r.h * 0.5f + 1 && std::fabs(p.x) * r.h <= kBoxX * p.z && std::fabs(p.y) * r.h <= kBoxY * p.z;
     };
     if (inBox(v[0]) && inBox(v[1]) && inBox(v[2])) {
         r.piece(v[0], v[1], v[2], index, decal);
@@ -122,10 +124,10 @@ void clipped(Raster& r, const Vec3& a, const Vec3& b, const Vec3& c, uint32_t in
         auto dist = [&](const Vec3& p) {
             switch (plane) {
                 case 0: return p.z - kClipNear;
-                case 1: return kBoxX * p.z + o.h * p.x;
-                case 2: return kBoxX * p.z - o.h * p.x;
-                case 3: return kBoxY * p.z + o.h * p.y;
-                default: return kBoxY * p.z - o.h * p.y;
+                case 1: return kBoxX * p.z + r.h * p.x;
+                case 2: return kBoxX * p.z - r.h * p.x;
+                case 3: return kBoxY * p.z + r.h * p.y;
+                default: return kBoxY * p.z - r.h * p.y;
             }
         };
         int out2 = 0;
@@ -151,8 +153,8 @@ void draw(const std::vector<Tri>& all, const std::vector<uint32_t>* tris, const 
     out.consoleZ.assign(n, inf);
     out.truthZ.assign(n, inf);
     const Eye eye(view);
-    Raster r{out, std::vector<float>(n, inf), o.h * float(kWidth) / 320.f};
-    const float sideX = 160.f / o.h, sideY = 120.f / o.h;
+    Raster r{out, std::vector<float>(n, inf), view.h, view.h * float(kWidth) / 320.f, float(o.otSize) - 1};
+    const float sideX = 160.f / view.h, sideY = 120.f / view.h;
     const size_t count = tris ? tris->size() : all.size();
     for (size_t k = 0; k < count; k++) {
         const uint32_t index = tris ? (*tris)[k] : uint32_t(k);
@@ -164,15 +166,15 @@ void draw(const std::vector<Tri>& all, const std::vector<uint32_t>* tris, const 
         if (beyond([&](const Vec3& p) { return p.x > sideX * p.z; }) || beyond([&](const Vec3& p) { return p.x < -sideX * p.z; }) ||
             beyond([&](const Vec3& p) { return p.y > sideY * p.z; }) || beyond([&](const Vec3& p) { return p.y < -sideY * p.z; }))
             continue;
-        const unsigned edges = lo < o.h * 0.5f ? splitEdges(v, o.h) : 0;
+        const unsigned edges = lo < view.h * 0.5f ? splitEdges(v, view.h) : 0;
         if (edges == 0) {
-            clipped(r, v[0], v[1], v[2], index, t.decal, o);
+            clipped(r, v[0], v[1], v[2], index, t.decal);
             continue;
         }
         const Vec3 c[6] = {v[0], v[1], v[2], (v[0] + v[1]) * 0.5f, (v[1] + v[2]) * 0.5f, (v[2] + v[0]) * 0.5f};
         for (int k = 0; k < kSplitCount[edges]; k++) {
             const uint8_t* id = kSplitKids[edges][k];
-            clipped(r, c[id[0]], c[id[1]], c[id[2]], index, t.decal, o);
+            clipped(r, c[id[0]], c[id[1]], c[id[2]], index, t.decal);
         }
     }
 }
@@ -239,23 +241,33 @@ bool trianglesCross(const Tri& a, const Tri& b, float slack) {
 bool meshesCross(const Tri* a, size_t na, const Tri* b, size_t nb, float slack) {
     struct Box {
         Vec3 lo, hi;
+        size_t tri;
     };
-    auto boxOf = [](const Tri& t) { return Box{vmin(vmin(t.v[0], t.v[1]), t.v[2]), vmax(vmax(t.v[0], t.v[1]), t.v[2])}; };
+    auto boxes = [](const Tri* t, size_t n) {
+        std::vector<Box> out(n);
+        for (size_t i = 0; i < n; i++)
+            out[i] = {vmin(vmin(t[i].v[0], t[i].v[1]), t[i].v[2]), vmax(vmax(t[i].v[0], t[i].v[1]), t[i].v[2]), i};
+        return out;
+    };
     auto apart = [](const Box& p, const Box& q) {
         return p.lo.x > q.hi.x || q.lo.x > p.hi.x || p.lo.y > q.hi.y || q.lo.y > p.hi.y || p.lo.z > q.hi.z || q.lo.z > p.hi.z;
     };
-    if (na == 0 || nb == 0) return false;
-    Box whole = boxOf(b[0]);
-    std::vector<Box> bb(nb);
-    for (size_t j = 0; j < nb; j++) {
-        bb[j] = boxOf(b[j]);
-        whole = {vmin(whole.lo, bb[j].lo), vmax(whole.hi, bb[j].hi)};
-    }
-    for (size_t i = 0; i < na; i++) {
-        const Box ab = boxOf(a[i]);
-        if (apart(ab, whole)) continue;
-        for (size_t j = 0; j < nb; j++)
-            if (!apart(ab, bb[j]) && trianglesCross(a[i], b[j], slack)) return true;
+    // Only what lies in the other mesh's bounds, both sorted along x.
+    auto within = [&](std::vector<Box> of, const std::vector<Box>& in) {
+        if (in.empty()) return std::vector<Box>();
+        Box whole = in[0];
+        for (const Box& b : in) whole.lo = vmin(whole.lo, b.lo), whole.hi = vmax(whole.hi, b.hi);
+        std::erase_if(of, [&](const Box& b) { return apart(b, whole); });
+        std::sort(of.begin(), of.end(), [](const Box& p, const Box& q) { return p.lo.x != q.lo.x ? p.lo.x < q.lo.x : p.tri < q.tri; });
+        return of;
+    };
+    const std::vector<Box> all = boxes(b, nb), ab = within(boxes(a, na), all), bb = within(all, ab);
+    float widest = 0;
+    for (const Box& q : bb) widest = std::max(widest, q.hi.x - q.lo.x);
+    for (const Box& p : ab) {
+        auto it = std::lower_bound(bb.begin(), bb.end(), p.lo.x - widest, [](const Box& q, float x) { return q.lo.x < x; });
+        for (; it != bb.end() && it->lo.x <= p.hi.x; ++it)
+            if (!apart(p, *it) && trianglesCross(a[p.tri], b[it->tri], slack)) return true;
     }
     return false;
 }

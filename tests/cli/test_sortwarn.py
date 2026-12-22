@@ -1,7 +1,9 @@
 # Export warnings for what the ordering table draws in the wrong order
-# (core/splashpack/baked/sorting.cpp), on a floor and a cylinder: sunk through
-# the floor it warns however finely the floor is cut, standing on it never.
-import json, math, os, re, subprocess
+# (core/splashpack/baked/sorting.cpp), on a floor and what is in or under it:
+# a sunk cylinder crosses it, a big block under a single floor quad draws over
+# it (but not under a cut up one), a hole texture in front is left out, objects
+# of one name warn once, and a cutscene camera is looked through.
+import json, math, re, struct, subprocess, zlib
 
 
 def mesh(tris):
@@ -9,7 +11,7 @@ def mesh(tris):
     for p in tris:
         u, v = [[p[i][k] - p[0][k] for k in range(3)] for i in (1, 2)]
         n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]
-        l = math.sqrt(sum(c * c for c in n))
+        l = math.sqrt(sum(c * c for c in n)) or 1.0
         for c in p:
             m['submeshes'][0].append(len(m['positions']) // 3)
             m['positions'] += c
@@ -34,30 +36,77 @@ def cylinder(r, y0, y1, k=12):
     return out
 
 
+def box(w, y0, y1, d):
+    x, z = w / 2, d / 2
+    c = [(-x, -z), (x, -z), (x, z), (-x, z)]
+    out = [[[-x, y1, -z], [-x, y1, z], [x, y1, z]], [[-x, y1, -z], [x, y1, z], [x, y1, -z]]]
+    for i in range(4):
+        (ax, az), (bx, bz) = c[i], c[(i + 1) % 4]
+        a, b, t, u = [ax, y0, az], [bx, y0, bz], [bx, y1, bz], [ax, y1, az]
+        out += [[a, t, b], [a, u, t]]
+    return out
+
+
+def png(path, rgba):
+    raw = b''.join(b'\0' + bytes(rgba) * 16 for _ in range(16))
+    chunk = lambda t, d: struct.pack('>I', len(d)) + t + d + struct.pack('>I', zlib.crc32(t + d))
+    open(path, 'wb').write(b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>IIBBBBB', 16, 16, 8, 6, 0, 0, 0)) +
+                           chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
+
+
 def test_sortwarn(cli, tmp_path, check):
     def obj(name, comps, pos=(0, 0, 0)):
         return {'name': name, 'transform': {'position': list(pos), 'rotation': [0, 0, 0, 1], 'scale': [1, 1, 1]},
                 'components': comps}
 
-    def export(name, cells, base):
-        json.dump(mesh(floor(cells)), open(tmp_path / 'floor.mesh', 'w'))
-        json.dump(mesh(cylinder(0.6, base, 1.2)), open(tmp_path / 'cyl.mesh', 'w'))
-        part = lambda n: {'type': 'mesh', 'mesh': n, 'materials': [{}]}
-        scene = {'format': 'splashedit-ng/scene', 'version': 1, 'settings': {'gteScaling': 100.0}, 'objects': [
-            obj('Floor', [part('floor.mesh'), {'type': 'collider', 'kind': 'static'}]),
-            obj('Cylinder', [part('cyl.mesh')], (1, 0, 1)),
-            obj('Player', [{'type': 'player'}], (0, 0, -5))]}
-        path = tmp_path / (name + '.scene')
-        json.dump(scene, open(path, 'w'))
-        r = subprocess.run([cli, 'export', str(path), '-o', str(tmp_path / 'o.splashpack'), '--stats'], capture_output=True, text=True)
+    PLAYER = obj('Player', [{'type': 'player'}], (0, 0, -5))
+    png(tmp_path / 'hole.png', (0, 0, 0, 0))
+
+    def part(name, tris, pos=(0, 0, 0), texture=None, collider=False):
+        file = '%s%d.mesh' % (name, len(tris))
+        json.dump(mesh(tris), open(tmp_path / file, 'w'))
+        comps = [{'type': 'mesh', 'mesh': file, 'materials': [{'texture': texture} if texture else {}]}]
+        return obj(name, comps + ([{'type': 'collider', 'kind': 'static'}] if collider else []), pos)
+
+    def export(name, objects, cutscenes=()):
+        scene = {'format': 'splashedit-ng/scene', 'version': 1, 'settings': {'gteScaling': 100.0}, 'objects': objects,
+                 'cutscenes': list(cutscenes)}
+        json.dump(scene, open(tmp_path / 'scene.scene', 'w'))
+        r = subprocess.run([cli, 'export', str(tmp_path / 'scene.scene'), '-o', str(tmp_path / 'o.splashpack'), '--stats'],
+                           capture_output=True, text=True)
         check(name + ' exports', r.returncode == 0, r.stderr)
-        views = re.search(r'^sort views=(\d+) pairs=(\d+)', r.stdout, re.M)
-        check(name + ' was looked at', views and int(views[1]) > 100, r.stdout)
-        return [l for l in r.stderr.splitlines() if 'cut through' in l or 'draws over' in l], r.stdout
+        m = re.search(r'^sort views=(\d+) pairs=(\d+)', r.stdout, re.M)
+        check(name + ' was looked at', m and int(m[1]) > 0, r.stdout)
+        warns = [l for l in r.stderr.splitlines() if 'cut through' in l or 'draws over' in l]
+        return warns, int(m[2]), r.stdout
 
     for cells in (1, 16):
-        warns, out = export('sunk%d' % cells, cells, -1.0)
+        ground = part('Floor', floor(cells), collider=True)
+        warns, _, out = export('sunk', [ground, part('Cylinder', cylinder(0.6, -1.0, 1.2), (1, 0, 1)), PLAYER])
         check('a cylinder sunk through a floor of %d cells warns once, naming both' % (cells * cells),
               len(warns) == 1 and 'Cylinder and Floor cut through each other' in warns[0], (warns, out))
-        warns, out = export('on%d' % cells, cells, 0.0)
+        warns, _, out = export('on', [ground, part('Cylinder', cylinder(0.6, 0.0, 1.2), (1, 0, 1)), PLAYER])
         check('standing on it does not', warns == [], (warns, out))
+        # A block under the floor, not touching it: the floor's near edge sorts
+        # behind it only while the floor is one big quad.
+        warns, _, out = export('under', [ground, part('Block', box(4, -3.0, -0.5, 4)), PLAYER])
+        want = (len(warns) == 1 and 'Block draws over Floor' in warns[0] and 'Cut Floor' in warns[0]) if cells == 1 else warns == []
+        check('a block under a %d-cell floor: %s' % (cells * cells, 'warned' if cells == 1 else 'silent'), want, (warns, out))
+
+    warns, _, out = export('holes', [part('Floor', floor(1), collider=True, texture='hole.png'),
+                                     part('Block', box(4, -3.0, -0.5, 4)), PLAYER])
+    check('a texture with holes in front is left out', warns == [], (warns, out))
+
+    pillars = [part('Pillar', cylinder(0.6, -1.0, 1.2), (x, 0, z)) for x in (-2, 2) for z in (0, 3)]
+    warns, _, out = export('four', [part('Floor', floor(16), collider=True), PLAYER] + pillars)
+    check('four objects named Pillar warn once', len(warns) == 1, (warns, out))
+
+    # No player; a cutscene camera turning from yaw 350 to 10 degrees looks
+    # along +Z the whole way (never back), so only a cylinder in front shows.
+    key = lambda f, *v: {'frame': f, 'value': list(v)}
+    for z, seen in ((-3, False), (3, True)):
+        cut = {'name': 'c', 'durationFrames': 100, 'tracks': [
+            {'type': 'cameraPosition', 'keyframes': [key(0, 0, 1.8, 0), key(50, 0, 1.8, 0)]},
+            {'type': 'cameraRotation', 'keyframes': [key(0, 22, 350, 0), key(100, 22, 10, 0)]}]}
+        _, pairs, out = export('cutscene', [part('Floor', floor(16)), part('Cylinder', cylinder(0.6, -1.0, 1.2), (0, 0, z))], [cut])
+        check('a cylinder %s the camera: %s' % ('before' if seen else 'behind', 'seen' if seen else 'not'), (pairs > 0) == seen, out)

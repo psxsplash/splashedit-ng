@@ -26,12 +26,12 @@ struct Tri {
 struct View {
     Vec3 eye;
     float yaw = 0, pitch = 0;
+    float h = 120;  // projection distance at 320x240
 };
 
 struct Options {
     uint32_t otSize = 65536;      // the ordering table: a triangle wholly past it is not drawn
     float farZ = 0;               // fog wall in GTE units, 0 = none
-    float h = 120;                // projection distance at 320x240
     // A pixel counts as wrong when the surface drawn there is farther than the
     // one that should be by more than this share of the nearer one's depth, so
     // touching and near-coplanar surfaces (a crate's foot on the floor) do not.
