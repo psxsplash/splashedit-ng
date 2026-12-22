@@ -51,9 +51,9 @@ void Ps1View::drawBlended(const std::function<float(const Vertex&)>& depth, cons
         const Batch& b = m_batches[bi];
         if (b.blend == splash::Blend::Opaque) continue;
         for (int i = b.start; i + 2 < b.start + b.count; i += 3) {
-            float far = -1e30f;
-            for (int k = 0; k < 3; k++) far = std::max(far, depth(m_verts[size_t(i + k)]));
-            order.push_back({far, int(bi), i});
+            float farthest = -1e30f;
+            for (int k = 0; k < 3; k++) farthest = std::max(farthest, depth(m_verts[size_t(i + k)]));
+            order.push_back({farthest, int(bi), i});
         }
     }
     std::stable_sort(order.begin(), order.end(), [](const Item& a, const Item& b) { return a.depth > b.depth; });
