@@ -434,13 +434,24 @@ void sizeBumpAllocator(BakedExport& bk) {
         for (const BgOut& b : backgrounds) most = std::max(most, b.image.size() + b.layers.size());
         st.bumpAllocatorNeed += uint32_t(most * 28);
     }
-    // A terrain's quads: in the fog or the edge fade each is two triangles with
-    // a fog pass, and near the camera some are split.
+    // A terrain's quads: in the fog or the edge fade a textured one has a
+    // second quad over it, any other is two triangles with a fog pass, and near
+    // the camera some are split.
     const bool fades = scene.settings.fog.enabled || scene.settings.edgeFade;
     int terrainQuads = 0;
+    uint32_t terrainBytes = 0;
     for (const ExpObject& e : exporters)
-        if (e.heightmap) terrainQuads += e.heightmap->quadBudget;
-    if (terrainQuads) st.bumpAllocatorNeed += uint32_t(terrainQuads) * (fades ? 2 * (kFragTexturedTri + kFragGouraudTri) : 52) + 8192;
+        if (e.heightmap) {
+            const bool masked = std::any_of(e.heightmap->layer.begin(), e.heightmap->layer.end(), [&](const HeightmapOut::Layer& l) {
+                return l.texture >= 0 && foggedByMask(*e.finalTextures[size_t(l.texture)], vram);
+            });
+            terrainQuads += e.heightmap->maxQuads;
+            const bool plain = std::any_of(e.heightmap->layer.begin(), e.heightmap->layer.end(), [](const HeightmapOut::Layer& l) { return l.texture < 0; });
+            terrainBytes += uint32_t(e.heightmap->maxQuads) *
+                            (!fades ? 52 : masked ? 4 * kFragTexturedTri : plain ? 2 * (kFragTexturedTri + kFragGouraudTri) : 88);
+        }
+    // It stops at the last eighth of the buffer (Renderer::renderTerrainPatch).
+    if (terrainQuads) st.bumpAllocatorNeed += (terrainBytes + 8192) / 7 * 8;
     st.trianglesInView = st.streamDrawTris + uint64_t(terrainQuads) * 2;
     {
         uint64_t streamTotal = 0, streamShiny = 0;

@@ -87,7 +87,8 @@ struct HeightmapOut {
     std::vector<Layer> layer;
     int tileShift = 0;                      // a texture copy spans 1 << tileShift cells
     int lodCells = 0;                       // quads of one cell are drawn up to here
-    int quadBudget = 0;                     // most quads a frame
+    int quadBudget = 0;                     // quads a frame the engine stays under where it can
+    int maxQuads = 0;                       // most quads a frame
 };
 
 struct ExpObject {
@@ -207,9 +208,16 @@ PsxVert toPsxVertex(Vec3 vertex, float gte, Vec3 normal, Vec2 uv, int width, int
 
 void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, Color ambient, ExportResult& res);
 
+// Whether fog on this texture goes through the mask CLUT of its depth (Tri
+// flag 0x2), which leaves its transparent texels alone.
+inline bool foggedByMask(const PsxTexture& tex, const VramLayout& vram) {
+    return tex.cutout && tex.hasPalette &&
+           ((tex.bitDepth == BitDepth::Bpp4 && vram.fogMaskClut4 >= 0) || (tex.bitDepth == BitDepth::Bpp8 && vram.fogMaskClut8 >= 0));
+}
+
 // Why psxsplash cannot draw the object's terrain from its grid, empty when it
 // can: it is exported as a mesh then.
-std::string heightmapProblem(const ExpObject& e, const TerrainComponent& t);
+std::string heightmapProblem(const ExpObject& e, const TerrainComponent& t, float gte);
 // Fills e.heightmap from the terrain's grid, and e.drawn for the decals on it.
 // `colours`: of the terrain mesh's vertices, which are the grid's points.
 void buildHeightmap(ExpObject& e, const TerrainComponent& t, float gte, const std::vector<Color>& colours);

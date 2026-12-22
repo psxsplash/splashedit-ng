@@ -35,7 +35,7 @@ bool stepTerrainStroke(TerrainStroke& s, Document& doc, splash::Vec3 worldHit, f
 void endTerrainStroke(TerrainStroke& s, Document& doc);
 
 // Inspector edits, each one undo step. Resolution resamples the grid; a terrain
-// the console draws from its grid takes the nearest multiple of 16.
+// the console draws from its grid takes 16 or the nearest multiple of 32.
 bool setTerrainResolution(Document& doc, const ObjectPath& path, int resolution);
 bool setTerrainSize(Document& doc, const ObjectPath& path, float sizeX, float sizeZ, const std::string& mergeKey = {});
 
@@ -43,7 +43,7 @@ bool setTerrainSize(Document& doc, const ObjectPath& path, float sizeX, float si
 // (M from the last export's regions this terrain falls in; -1 = unknown).
 std::string terrainInfoLine(int triangles, int streamRegions);
 // Its counterpart for a terrain drawn from its grid, from the last export:
-// "N KB of RAM, and at most M triangles a frame". Empty for bytes < 0.
+// "N KB of RAM, and about M triangles a frame at most". Empty for bytes < 0.
 std::string terrainGridLine(int bytes, int quads);
 // The texture repeat nearest to `cells` that the terrain can have: a power of
 // two up to 16, or anything to 256 when it is exported as a mesh.

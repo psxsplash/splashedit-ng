@@ -106,7 +106,7 @@ Field table (writer order = reader struct order; `writer.Write('S')` writes the 
 | 176 | 4 | u32 | spawnPoolTableOffset | v35 (header 180 bytes): written only when the scene has a spawn pool; backfilled after the spawn pool chunk (sec. 2.23a); 0 in a v36 pack without one |
 | 180 | 4 | u32 | terrainTableOffset | v36 (header 184 bytes): written only when the scene has a terrain drawn from its grid; sec. 2.23b |
 
-Reader gating (R:splashpack.cpp): agentCount only used if `version>=22`; skin table `version>=18`; memcard `>=21`; sprite/sceneHash `>=22`; tilemap `>=23`; lights `>=24`; render buffer sizes `>=25`; skin bind positions and joint names `>=26`; interactable facing cosine (32-byte records) `>=27`; stream table `>=21`; per-cutscene/animation skin events `>=19`; shadow table `>=28` and offset != 0; baked backgrounds `>=29` and offset != 0; shine `>=30` and offset != 0; more than 16 clips on a skin `>=31` (no layout change); particle table `>=32` and offset != 0; turn speed, sprint mode and stick threshold `>=33`; semi-transparent triangles `>=34` (no layout change). The writer emits v27 (v28 with shadows, v29 with a baked Fixed camera, v30 with a shine, v31 with a skin of more than 16 clips, v32 with particle emitters, v33 with non-default turn speed, sprint mode or stick threshold, v34 with a semi-transparent material), so all gates are satisfied.
+Reader gating (R:splashpack.cpp): agentCount only used if `version>=22`; skin table `version>=18`; memcard `>=21`; sprite/sceneHash `>=22`; tilemap `>=23`; lights `>=24`; render buffer sizes `>=25`; skin bind positions and joint names `>=26`; interactable facing cosine (32-byte records) `>=27`; stream table `>=21`; per-cutscene/animation skin events `>=19`; shadow table `>=28` and offset != 0; baked backgrounds `>=29` and offset != 0; shine `>=30` and offset != 0; more than 16 clips on a skin `>=31` (no layout change); particle table `>=32` and offset != 0; turn speed, sprint mode and stick threshold `>=33`; semi-transparent triangles `>=34` (no layout change); spawn pool table `>=35` and offset != 0; terrain table `>=36` and offset != 0. The writer emits v27 (v28 with shadows, v29 with a baked Fixed camera, v30 with a shine, v31 with a skin of more than 16 clips, v32 with particle emitters, v33 with non-default turn speed, sprint mode or stick threshold, v34 with a semi-transparent material, v35 with a spawn pool, v36 with a terrain drawn from its grid), so all gates are satisfied.
 
 ---
 
@@ -440,19 +440,19 @@ splashedit-ng (`core/worldstream.cpp`, scene setting `streamWorld`) writes the s
 | 4 | `i32 originX, originZ`: the grid's corner from the object's position, `fp12(m / gte)` |
 | 12 | `i32 cellX, cellZ`: cell size, `fp12(m / gte) * 65536`; grid line i is at `(i * cell + 0x8000) >> 16` |
 | 20 | `i16 minY, maxY` of every height |
-| 24 | `u8 rootStep`: cells per quad of the coarsest patches (4 x 4 quads), the largest of 4, 8, 16 that divides the grid |
+| 24 | `u8 rootStep`: cells per quad of the coarsest patches (4 x 4 quads): the largest of 4, 8, 16 whose patches divide the grid evenly (16 cells: 4) |
 | 25 | `u8 tileShift`: a texture copy spans `1 << tileShift` cells |
 | 26 | `u8 layerCount`: 1 to 8 (the editor writes up to 4) |
 | 27 | `u8 lodCells`: quads of one cell are drawn this many cells around the camera, at least 12 |
-| 28 | `u16 quadBudget`: most quads a frame, `u16 0` |
+| 28 | `u16 quadBudget`: quads a frame the engine lowers the detail to stay under; a view that needs more at the least detail is still drawn, `u16 0` |
 | 32 | `u32 chunksOffset`: `chunksX * chunksZ` x `u32`, a chunk's offset each, row by row |
 | 36 | `u32 layersOffset` |
 
-A layer is 40 B: `u16 tpage; u16 clut; u32 coloursOffset` (256 GP0 colour words, the layer's tint in them when it has no texture); `u8 textured; u8 0;` then five times `{u8 u, u8 v, i16 du, i16 dv}`, where quads of 1, 2, 4, 8 and 16 cells find one copy of the texture: the texel at its low x and low z corner and the texels to the other side (the editor writes the same five times).
+A layer is 40 B: `u16 tpage; u16 clut; u32 coloursOffset` (256 GP0 colour words, the layer's tint in them when it has no texture); `u8 flags` (1 textured, 2 a paletted cutout that fogs through the mask CLUT, 4 moved by the object's UV offset); `u8 0;` then five times `{u8 u, u8 v, i16 du, i16 dv}`, where quads of 1, 2, 4, 8 and 16 cells find one copy of the texture: the texel at its low x and low z corner and the texels to the other side (the editor writes the same five times).
 
 A chunk is 1044 B, all of it needed to draw its cells: `i16 minY, maxY; i16 height[17 * 17]` (rows of rising x, z rising row by row, `fp12(-m / gte)`), `u8 colour[17 * 17]` (index in each layer's colour words), then a nibble per cell, the even column in the low half: the 16 x 16 cells' layers, then the commonest layer of each 2 x 2, 4 x 4, 8 x 8 and 16 x 16 block (171 B), and 2 B of padding. Bit 3 of a cell's nibble is a hole, not drawn and without a floor (the editor writes none). Rows and columns 0 and 16 are the neighbours' too.
 
-A cell's two triangles meet along the shorter of its diagonals (by height difference; equal ones alternate, `(column + row) & 1`). A terrain that cannot be drawn this way (rotated, lit at runtime, shiny, a semi-transparent layer, a grid that is not a multiple of 16, a texture repeat that is not 1, 2, 4, 8 or 16 cells) is written as a mesh, with a warning, up to 64 cells a side.
+A cell's two triangles meet along the shorter of its diagonals (by height difference; equal ones alternate, `(column + row) & 1`). A terrain that cannot be drawn this way (rotated, lit at runtime, shiny, a semi-transparent layer, a grid that is not 16 or a multiple of 32, cells under a 4096th of a GTE unit, a side over 7.7 GTE units or 16 times the other, a texture repeat that is not 1, 2, 4, 8 or 16 cells) is written as a mesh, with a warning, up to 64 cells a side.
 
 ### 2.24 Final backfills (order): pixelDataOffset=0, atlas/CLUT/audio/font data offsets=0, memcard offset, stream offset, then lua offsets, then mesh offsets. The pack ends at the last section written (no trailing pad guaranteed).
 

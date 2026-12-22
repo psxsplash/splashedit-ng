@@ -449,16 +449,23 @@ std::optional<ExportResult> buildTriangles(BakedExport& bk) {
     for (ExpObject& e : exporters) {
         if (auto grid = bk.terrainGrids.find(e.obj); grid != bk.terrainGrids.end()) {
             const bool asMesh = e.obj->terrain->asMesh;
-            std::string problem = asMesh ? std::string() : heightmapProblem(e, grid->second);
+            std::string problem = asMesh ? std::string() : heightmapProblem(e, grid->second, gte);
             if (problem.empty() && heightmaps >= kMaxSceneTerrains)
                 problem = "the scene has " + std::to_string(kMaxSceneTerrains) + " terrains before it, the most the console draws from their grids";
             if (!asMesh && problem.empty()) {
                 buildHeightmap(e, grid->second, gte, meshColors(*e.flat, *e.mc, *e.mesh, lights, ambient));
                 bk.hasHeightmaps = true;
+                const auto [lo, hi] = std::minmax_element(grid->second.heights.begin(), grid->second.heights.end());
+                if (const float most = std::max(-*lo, *hi) * e.flat->lossyScale.y; most > 8 * gte)
+                    res.warnings.push_back(e.obj->name + ": its ground goes " + std::to_string(int(most)) + " m from the object's height, and is cut off flat at " +
+                                           std::to_string(int(8 * gte)) + " m, the most at the scene's GTE scaling");
                 heightmaps++;
                 continue;
             }
-            if (!asMesh) res.warnings.push_back(e.obj->name + ": exported as a mesh, which costs far more RAM and time to draw: " + problem);
+            if (!asMesh) {
+                res.warnings.push_back(e.obj->name + ": exported as a mesh, which costs far more RAM and time to draw: " + problem);
+                res.stats.terrainMeshes.push_back({int(e.flat - bk.flat.data()), problem});
+            }
             if (const int n = grid->second.resolution; n > kTerrainMaxMeshResolution)
                 res.errors.push_back(e.obj->name + ": " + std::to_string(n) + " cells a side is too many for a mesh, " +
                                      std::to_string(kTerrainMaxMeshResolution) + " is the most: lower its resolution" +

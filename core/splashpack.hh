@@ -227,8 +227,15 @@ struct ExportStats {
         int cells;
         uint32_t bytes;
         int quads;
+        int object;  // depth-first index in the scene
     };
     std::vector<TerrainInfo> terrains;
+    // Terrains exported as a mesh for want of something their grid needs.
+    struct TerrainMesh {
+        int object;
+        std::string why;
+    };
+    std::vector<TerrainMesh> terrainMeshes;
     // Particle emitters written (v32 when not 0) and their pools: the most
     // particles alive at once (the sum of Max particles), the heap block
     // psxsplash allocates for them when the scene loads (counted in the RAM

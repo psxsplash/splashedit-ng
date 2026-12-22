@@ -115,7 +115,7 @@ def test_terrain(editor, keep, check):
         W(5) + ['--wait-export'] + W(5)
     (n, h, layers), lines, _ = run('resolution', typed)
     tris = [l for l in lines if l.startswith('statusbar: tris ')]
-    check('the triangle meter starts at 32 x 32 cells', tris and tris[0].startswith('statusbar: tris 1600/2000'), tris)
+    check('the triangle meter starts at 32 x 32 cells', tris and tris[0].startswith('statusbar: tris 1984/2000'), tris)
     check('the triangle meter follows the resolution', tris and tris[-1] == 'statusbar: tris 512/2000 good', tris)
     check('the saved grid is 16 x 16 cells', n == 16 and len(h) == 17 * 17 and len(layers) == 256, (n, len(h)))
 

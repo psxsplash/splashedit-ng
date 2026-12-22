@@ -14,6 +14,14 @@ namespace {
 constexpr int kChunkCells = 16, kChunkSide = 17, kLevels = 5;
 constexpr size_t kChunkBytes = 1044, kLayerBytes = 40, kRecordBytes = 40;
 constexpr int kMinDetailCells = 12, kMaxDetailCells = 64;
+constexpr float kMaxUnits = 7.7f;  // a side, in GTE units: 16 bits hold 8 from the camera
+constexpr float kMaxAspect = 16;   // kTerrainMaxAspect
+
+std::string metres(float m) {
+    char b[32];
+    std::snprintf(b, sizeof b, "%.3g m", double(m));
+    return b;
+}
 
 using Rgb = std::array<uint8_t, 3>;
 
@@ -76,13 +84,17 @@ int chunksOf(const HeightmapOut& h) { return h.cells / kChunkCells; }
 
 }  // namespace
 
-std::string heightmapProblem(const ExpObject& e, const TerrainComponent& t) {
-    if (t.resolution % kChunkCells) return "its resolution is not a multiple of 16";
-    if (t.tileCells & (t.tileCells - 1)) return "its textures repeat every " + std::to_string(t.tileCells) + " cells, not 1, 2, 4, 8 or 16";
+std::string heightmapProblem(const ExpObject& e, const TerrainComponent& t, float gte) {
+    if (t.resolution != kChunkCells && t.resolution % (2 * kChunkCells)) return "its resolution is not 16 or a multiple of 32";
+    if (t.tileCells > kChunkCells || (t.tileCells & (t.tileCells - 1))) return "its textures repeat every " + std::to_string(t.tileCells) + " cells, not 1, 2, 4, 8 or 16";
     const Quat q = e.flat->worldRotation;
     if (std::fabs(q.x) > 1e-4f || std::fabs(q.y) > 1e-4f || std::fabs(q.z) > 1e-4f) return "it is rotated";
     const Vec3 s = e.flat->lossyScale;
     if (!(s.x > 0) || !(s.y > 0) || !(s.z > 0)) return "its scale is not above 0";
+    const float sizeX = t.sizeX * s.x, sizeZ = t.sizeZ * s.z, longer = std::max(sizeX, sizeZ), shorter = std::min(sizeX, sizeZ);
+    if (longer > kMaxUnits * gte) return "it is " + metres(longer) + " long and " + metres(kMaxUnits * gte) + " is the most at the scene's GTE scaling";
+    if (shorter < longer / kMaxAspect) return "one side is over 16 times as long as the other";
+    if (shorter / float(t.resolution) < 1.01f * gte / 4096) return "its cells are smaller than the console can place, " + metres(gte / 4096);
     if (e.obj->spawnPool > 0) return "it is a spawn pool";
     if (e.dynamicLit) return "runtime lights reach it (set its Runtime lighting to Off to bake them out)";
     if (e.shine) return "it shines";
@@ -121,9 +133,15 @@ void buildHeightmap(ExpObject& e, const TerrainComponent& t, float gte, const st
     for (uint8_t l : t.cellLayers) h.layers.push_back(uint8_t(std::min<size_t>(l, layers - 1)));
     while ((1 << h.tileShift) < t.tileCells) h.tileShift++;
     h.lodCells = std::clamp(t.detailCells, kMinDetailCells, kMaxDetailCells);
-    // The patches a radius of 12 cells draws, and more as the radius grows, up
-    // to the engine's list (Renderer::kMaxTerrainPatches).
-    h.quadBudget = std::min(h.cells * h.cells, 16 * std::min(128, 50 * h.lodCells / kMinDetailCells));
+    // The most patches of 16 quads a view takes at a radius of 12 cells
+    // (views_fit_the_budget in psxsplash tests/host/test_terrain.cpp), and more
+    // as the radius grows, up to the engine's list (Renderer::kMaxTerrainPatches).
+    const bool square = std::fabs(double(h.cellX) / h.cellZ - 1) < 0.01;
+    const int patches = h.cells <= 128 || (h.cells % 64 == 0 && square) ? 62 : 96;
+    h.maxQuads = std::min(h.cells * h.cells, 16 * std::min(128, patches * h.lodCells / kMinDetailCells));
+    // Over this the engine lowers the detail, for the frame rate; the views
+    // that need more all the same are few.
+    h.quadBudget = std::min(h.maxQuads, 16 * 50 * h.lodCells / kMinDetailCells);
     // What decals lie on: the triangles drawn at full detail.
     const Mesh& m = *e.mesh;
     for (const auto& tri : m.submeshes)
@@ -206,7 +224,9 @@ void writeTerrains(BakedExport& bk) {
             w.u16(tpage);
             w.u16(clut);
             w.u32(uint32_t(colours));
-            w.u8(l.texture >= 0 ? 1 : 0);
+            // Textured, with transparent texels fog leaves alone (Tri flag 2), moved by the object's UV offset.
+            const PsxTexture* tex = l.texture < 0 ? nullptr : e.finalTextures[size_t(l.texture)];
+            w.u8(!tex ? 0 : uint8_t(1 | (foggedByMask(*tex, bk.vram) ? 2 : 0) | (e.mc->uvOffsetMaterial == l.texture ? 4 : 0)));
             w.u8(0);
             for (int k = 0; k < kLevels; k++) {
                 w.u8(uint8_t(u));
@@ -254,7 +274,7 @@ void writeTerrains(BakedExport& bk) {
                 }
                 w.u16(0);
             }
-        bk.res.stats.terrains.push_back({e.obj->name, h.cells, uint32_t(heightmapBytes(h)), h.quadBudget});
+        bk.res.stats.terrains.push_back({e.obj->name, h.cells, uint32_t(heightmapBytes(h)), h.maxQuads, int(e.flat - bk.flat.data())});
     }
 }
 

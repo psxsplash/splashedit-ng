@@ -80,7 +80,7 @@ bool setTerrainResolution(Document& doc, const ObjectPath& path, int resolution)
     if (!editable(doc, path)) return false;
     const splash::Object* o = doc.object(path);
     if (o->terrain->asMesh) resolution = std::clamp(resolution, 1, splash::kTerrainMaxMeshResolution);
-    else resolution = std::clamp((resolution + 8) / 16 * 16, 16, splash::kTerrainMaxResolution);
+    else resolution = resolution < 24 ? 16 : std::clamp((resolution + 16) / 32 * 32, 32, splash::kTerrainMaxResolution);
     if (resolution == o->terrain->resolution) return false;
     return doc.edit(path, [resolution](splash::Object& ob) {
         if (ob.terrain) splash::resampleTerrain(*ob.terrain, resolution);
@@ -107,7 +107,7 @@ int terrainTileCells(const splash::TerrainComponent& t, int cells) {
 
 std::string terrainGridLine(int bytes, int quads) {
     if (bytes < 0) return {};
-    return std::to_string((bytes + 512) / 1024) + " KB of RAM, and at most " + std::to_string(quads * 2) + " triangles a frame";
+    return std::to_string((bytes + 512) / 1024) + " KB of RAM, and about " + std::to_string(quads * 2) + " triangles a frame at most";
 }
 
 std::string terrainInfoLine(int triangles, int streamRegions) {

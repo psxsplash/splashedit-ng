@@ -217,7 +217,7 @@ void testTerrain() {
             CHECK(editor::terrainTileCells(t, 3) == 3 && editor::terrainTileCells(t, 300) == 256);
         }
         CHECK(doc.undo() && doc.scene().objects[0].terrain->heights == before);
-        CHECK(editor::terrainGridLine(21996, 800) == "21 KB of RAM, and at most 1600 triangles a frame" && editor::terrainGridLine(-1, 0).empty());
+        CHECK(editor::terrainGridLine(21996, 800) == "21 KB of RAM, and about 1600 triangles a frame at most" && editor::terrainGridLine(-1, 0).empty());
         CHECK(editor::terrainInfoLine(2048, 4) == "2048 triangles, 4 regions when streamed");
     }
     // Add component: a flat grid, its layers in a mesh, a static collider.
@@ -333,7 +333,7 @@ void testTerrainGrid() {
         CHECK(r.stats.triangles == 0 && r.stats.terrains.size() == 1);
         if (r.stats.terrains.size() != 1) return;
         const splash::ExportStats::TerrainInfo& info = r.stats.terrains[0];
-        CHECK(info.name == "Ground" && info.cells == 32 && info.quads == 800 && r.stats.trianglesInView == 1600);
+        CHECK(info.name == "Ground" && info.cells == 32 && info.quads == 992 && info.object == 0 && r.stats.trianglesInView == 1984);
         CHECK(rd16(b, 2) == 36);
         const size_t table = rd32(b, 180), rec = table + 4;
         CHECK(table && table % 4 == 0 && rd16(b, table) == 1);
@@ -429,6 +429,24 @@ void testTerrainGrid() {
         sc.objects[0].mesh->materials[0].blend = splash::Blend::Add;
         CHECK(meshed("semi-transparent"));
         sc.objects[0].mesh->materials[0].blend = splash::Blend::Opaque;
+        const auto size = [&](float x, float z) { t.sizeX = x, t.sizeZ = z; };
+        size(800, 800);
+        CHECK(meshed("770 m is the most"));
+        size(300, 18);
+        CHECK(meshed("over 16 times"));
+        size(0.6f, 0.6f);
+        CHECK(meshed("smaller than"));
+        size(48, 48);
+        t.heights[40] = 900;
+        {
+            splash::ExportOptions dry;
+            dry.dryRun = true;
+            const splash::ExportResult r = splash::exportSplashpack(sc, dir, dir / "c.splashpack", dry);
+            CHECK(r.stats.terrains.size() == 1 && std::any_of(r.warnings.begin(), r.warnings.end(), [](const std::string& w) {
+                return w.find("goes 900 m") != std::string::npos && w.find("cut off flat at 800 m") != std::string::npos;
+            }));
+        }
+        t.heights[40] = 0;
         {
             splash::Scene five;
             for (int i = 0; i < 5; i++) five.objects.push_back(terrainObject(("G" + std::to_string(i)).c_str(), 16, 16, [](float, float) { return 0.f; }));
@@ -436,6 +454,7 @@ void testTerrainGrid() {
             dry.dryRun = true;
             const splash::ExportResult r = splash::exportSplashpack(five, dir, dir / "d.splashpack", dry);
             CHECK(r.ok() && r.stats.terrains.size() == 4 && r.stats.triangles == 512);
+            CHECK(r.stats.terrainMeshes.size() == 1 && r.stats.terrainMeshes[0].object == 4 && r.stats.terrainMeshes[0].why.find("4 terrains before it") != std::string::npos);
         }
         // Past 64 cells a side there is no mesh to fall back to.
         splash::resampleTerrain(t, 80);

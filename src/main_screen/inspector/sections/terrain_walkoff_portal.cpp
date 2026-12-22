@@ -54,7 +54,7 @@ void terrainSection(ObjectInspector& cx) {
                 // Resolution: changing it resamples the heights and layers (one undo step).
                 const ImRect fr = row("ltres", "Resolution",
                                       tc.asMesh ? "Cells per side, 1 to 64. Two triangles a cell; changing it resamples the heights."
-                                                : "Cells per side, 16 to 256 in steps of 16. Changing it resamples the heights.");
+                                                : "Cells per side: 16, or 32 to 256 in steps of 32. Changing it resamples the heights.");
                 nameRect("obj.tres", fr);
                 float nv = float(tc.resolution);
                 const std::string shown = std::to_string(tc.resolution);
@@ -85,11 +85,13 @@ void terrainSection(ObjectInspector& cx) {
             const splash::ExportStats::TerrainInfo* grid = nullptr;
             std::string asMeshWhy;
             if (res && res->ok()) {
+                const std::vector<splash::FlatObject> flat = splash::flatten(doc.scene());
+                int at = 0;
+                while (at < int(flat.size()) && flat[size_t(at)].object != doc.object(path)) at++;
                 for (const splash::ExportStats::TerrainInfo& t : res->stats.terrains)
-                    if (t.name == name) grid = &t;
-                const std::string head = name + ": exported as a mesh";
-                for (const std::string& w : res->warnings)
-                    if (w.rfind(head, 0) == 0) asMeshWhy = "Exported" + w.substr(name.size() + 10);
+                    if (t.object == at) grid = &t;
+                for (const splash::ExportStats::TerrainMesh& t : res->stats.terrainMeshes)
+                    if (t.object == at) asMeshWhy = "Exported as a mesh, which costs far more RAM and time to draw: " + t.why;
             }
             const bool mesh = tc.asMesh || !asMeshWhy.empty();
             // What it costs: triangles, stream regions, and the measured frame rate.
