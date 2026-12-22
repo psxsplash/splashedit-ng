@@ -29,7 +29,56 @@ namespace viewport {
 using namespace gl;
 using namespace detail;
 
-void Ps1View::drawShine(Vec3 right, Vec3 up) {
+void Ps1View::setBlend(unsigned program, splash::Blend b) {
+    using splash::Blend;
+    glUniform1f(glGetUniformLocation(program, "uAlpha"), b == Blend::Half ? 0.5f : b == Blend::AddQuarter ? 0.25f : 1.0f);
+    const GLenum equation = b == Blend::Subtract ? GL_FUNC_REVERSE_SUBTRACT : GL_FUNC_ADD;
+    glBlendEquationSeparate_(equation, equation);
+    // The picture's own alpha stays 1: the panel draws it over its background.
+    const GLenum src = b == Blend::Half || b == Blend::AddQuarter ? GL_SRC_ALPHA : GL_ONE;
+    glBlendFuncSeparate_(src, b == Blend::Half ? GL_ONE_MINUS_SRC_ALPHA : GL_ONE, GL_ZERO, GL_ONE);
+    if (b == Blend::Opaque) glDisable(GL_BLEND);
+    else glEnable(GL_BLEND);
+}
+
+void Ps1View::drawBlended(Vec3 forward, const float fog[3]) {
+    struct Item {
+        float depth;
+        int batch, start;
+    };
+    std::vector<Item> order;
+    for (size_t bi = 0; bi < m_batches.size(); bi++) {
+        const Batch& b = m_batches[bi];
+        if (b.blend == splash::Blend::Opaque) continue;
+        for (int i = b.start; i + 2 < b.start + b.count; i += 3) {
+            float far = -1e30f;
+            for (int k = 0; k < 3; k++) {
+                const Vertex& v = m_verts[size_t(i + k)];
+                far = std::max(far, dot(forward, Vec3{v.px, v.py, v.pz}));
+            }
+            order.push_back({far, int(bi), i});
+        }
+    }
+    std::stable_sort(order.begin(), order.end(), [](const Item& a, const Item& b) { return a.depth > b.depth; });
+    glBindVertexArray(m_vao);
+    glDepthMask(GL_FALSE);
+    for (size_t i = 0; i < order.size();) {
+        size_t end = i + 1;
+        while (end < order.size() && order[end].batch == order[i].batch && order[end].start == order[end - 1].start + 3) end++;
+        const Batch& b = m_batches[size_t(order[i].batch)];
+        const bool half = b.blend == splash::Blend::Half;
+        glUniform3f(glGetUniformLocation(m_prog, "uFog"), half ? fog[0] : 0, half ? fog[1] : 0, half ? fog[2] : 0);
+        setBlend(m_prog, b.blend);
+        glBindTexture(GL_TEXTURE_2D, b.tex);
+        glDrawArrays(GL_TRIANGLES, order[i].start, GLsizei((end - i) * 3));
+        i = end;
+    }
+    setBlend(m_prog, splash::Blend::Opaque);
+    glDepthMask(GL_TRUE);
+    glBindVertexArray(0);
+}
+
+void Ps1View::drawShine(Vec3 right, Vec3 up, bool blended) {
     m_shineVerts.resize(m_shineSrc.size());
     for (size_t i = 0; i < m_shineSrc.size(); i++) {
         const ShineVert& s = m_shineSrc[i];
@@ -43,20 +92,17 @@ void Ps1View::drawShine(Vec3 right, Vec3 up) {
     glBindVertexArray(m_shineVao);
     glBindBuffer(GL_ARRAY_BUFFER, m_shineVbo);
     glBufferData(GL_ARRAY_BUFFER, m_shineVerts.size() * sizeof(Vertex), m_shineVerts.data(), GL_STREAM_DRAW);
-    glEnable(GL_BLEND);
     glDepthFunc(GL_LEQUAL);
     glDepthMask(GL_FALSE);
     for (const ShineBatch& b : m_shineBatches) {
-        if (b.half) glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        else glBlendFunc(GL_ONE, GL_ONE);
-        glUniform1f(glGetUniformLocation(m_prog, "uAlpha"), b.half ? 0.5f : 1.0f);
+        if (b.blended != blended) continue;
+        setBlend(m_prog, b.half ? splash::Blend::Half : splash::Blend::Add);
         glBindTexture(GL_TEXTURE_2D, b.tex);
         glDrawArrays(GL_TRIANGLES, b.start, b.count);
     }
-    glUniform1f(glGetUniformLocation(m_prog, "uAlpha"), 1.0f);
+    setBlend(m_prog, splash::Blend::Opaque);
     glDepthMask(GL_TRUE);
     glDepthFunc(GL_LESS);
-    glDisable(GL_BLEND);
     glBindVertexArray(0);
 }
 
@@ -167,10 +213,15 @@ bool Ps1View::bake(const splash::BgCamera& cam, const std::vector<bool>& include
     // colour itself (the viewport draws those twice as bright).
     const GLint untexturedAt = glGetUniformLocation(m_prog, "uUntextured");
     for (const Batch& bt : m_batches) {
+        // Semi-transparent ones come last; in the fog what they add or take off goes to nothing.
+        const bool fades = bt.blend != splash::Blend::Opaque && bt.blend != splash::Blend::Half;
+        glUniform3f(glGetUniformLocation(m_prog, "uFog"), fades ? 0 : fog[0], fades ? 0 : fog[1], fades ? 0 : fog[2]);
+        setBlend(m_prog, bt.blend);
         glUniform1i(untexturedAt, bt.tex == m_white ? 1 : 0);
         glBindTexture(GL_TEXTURE_2D, bt.tex);
         glDrawArrays(GL_TRIANGLES, bt.start, bt.count);
     }
+    setBlend(m_prog, splash::Blend::Opaque);
     glUniform1i(untexturedAt, 0);
     glUniform1i(glGetUniformLocation(m_prog, "uPreClip"), 0);
     glBindVertexArray(0);

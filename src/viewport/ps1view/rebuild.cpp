@@ -76,10 +76,11 @@ void Ps1View::rebuild() {
     for (auto& [key, c] : m_cycling) c.used = false;
     m_cycleSeen.clear();
 
-    // Collect geometry into per-texture buckets.
-    std::map<unsigned, std::vector<Vertex>> buckets;
-    std::map<unsigned, std::vector<BakeAttr>> attrBuckets;  // m_bakeWantAttrs: in step with buckets
-    std::map<std::pair<unsigned, bool>, std::vector<ShineVert>> shineBuckets;
+    // Collect geometry into buckets by blend and texture.
+    using BucketKey = std::pair<splash::Blend, unsigned>;
+    std::map<BucketKey, std::vector<Vertex>> buckets;
+    std::map<BucketKey, std::vector<BakeAttr>> attrBuckets;  // m_bakeWantAttrs: in step with buckets
+    std::map<std::tuple<unsigned, bool, bool>, std::vector<ShineVert>> shineBuckets;  // texture, half, blended material
     std::map<std::string, splash::Mesh>& meshCache = m_meshCache;
     if (m_doc->loadId() != m_meshCacheLoad || m_doc->assetsId() != m_meshCacheAssets) {
         meshCache.clear();
@@ -208,7 +209,7 @@ void Ps1View::rebuild() {
                 if (ts != m_texSize.end() && ts->second.first > 1 && ts->second.second > 1)
                     duv = {(*uvOff)[0] / float(ts->second.first - 1), -(*uvOff)[1] / float(ts->second.second - 1)};
             }
-            std::vector<Vertex>& bucket = buckets[tex];
+            std::vector<Vertex>& bucket = buckets[{mat.blend, tex}];
             const std::vector<int> tri = editor::exportOrder(*mesh, mesh->submeshes[sub]);
             // The same triangles in Unity world space for picking, tagged with the object.
             const size_t firstTri = m_pick.positions.size() / 3;
@@ -223,7 +224,8 @@ void Ps1View::rebuild() {
             std::vector<ShineVert>* shine = nullptr;
             const float grey = std::clamp(mat.shine.strength, 0.0f, 1.0f) * 0.5f;
             if (!m_bakeCam && !mat.shine.texture.empty())
-                shine = &shineBuckets[{textureFor(mat.shine.texture), mat.shine.blend == splash::ShineBlend::Half}];
+                shine = &shineBuckets[{textureFor(mat.shine.texture), mat.shine.blend == splash::ShineBlend::Half,
+                                       mat.blend != splash::Blend::Opaque}];
             auto shineNormal = [&](size_t i) {
                 const splash::Vec3 n = mesh->normals[i], s = fo.lossyScale;
                 const splash::Vec3 q{s.x != 0 ? n.x / (s.x * s.x) : 0.f, s.y != 0 ? n.y / (s.y * s.y) : 0.f,
@@ -272,7 +274,7 @@ void Ps1View::rebuild() {
             }
             if (m_bakeCam) bakeClip(fo, *mesh, tri, &bucket[firstVertex]);
             if (m_bakeWantAttrs) {
-                std::vector<BakeAttr>& ab = attrBuckets[tex];
+                std::vector<BakeAttr>& ab = attrBuckets[{mat.blend, tex}];
                 for (int idx : tri) {
                     const size_t i = size_t(idx);
                     BakeAttr a;
@@ -318,18 +320,22 @@ void Ps1View::rebuild() {
     }
 
     // One batch per texture; the sky is drawn separately in screen space.
-    for (auto& [tex, verts] : buckets) {
-        if (verts.empty()) continue;
-        int start = (int)m_verts.size();
-        m_verts.insert(m_verts.end(), verts.begin(), verts.end());
-        if (m_bakeWantAttrs) m_bakeAttrs.insert(m_bakeAttrs.end(), attrBuckets[tex].begin(), attrBuckets[tex].end());
-        m_batches.push_back({tex, start, (int)verts.size()});
-    }
+    // The semi-transparent ones go last, after the decals.
+    auto addBatches = [&](bool blended) {
+        for (auto& [key, verts] : buckets) {
+            if (verts.empty() || (key.first != splash::Blend::Opaque) != blended) continue;
+            int start = (int)m_verts.size();
+            m_verts.insert(m_verts.end(), verts.begin(), verts.end());
+            if (m_bakeWantAttrs) m_bakeAttrs.insert(m_bakeAttrs.end(), attrBuckets[key].begin(), attrBuckets[key].end());
+            m_batches.push_back({key.second, start, (int)verts.size(), false, key.first});
+        }
+    };
+    addBatches(false);
     for (auto& [key, verts] : shineBuckets) {
         if (verts.empty()) continue;
         int start = (int)m_shineSrc.size();
         m_shineSrc.insert(m_shineSrc.end(), verts.begin(), verts.end());
-        m_shineBatches.push_back({key.first, key.second, start, (int)verts.size()});
+        m_shineBatches.push_back({std::get<0>(key), std::get<1>(key), std::get<2>(key), start, (int)verts.size()});
     }
     for (auto& [tex, verts] : decalBuckets) {
         if (verts.empty()) continue;
@@ -338,6 +344,7 @@ void Ps1View::rebuild() {
         if (m_bakeWantAttrs) m_bakeAttrs.insert(m_bakeAttrs.end(), decalAttrs[tex].begin(), decalAttrs[tex].end());
         m_batches.push_back({tex, start, (int)verts.size(), true});
     }
+    addBatches(true);
 
     // Frame the scene bounds from the current eye direction so any scene fits.
     splash::Bounds bounds;

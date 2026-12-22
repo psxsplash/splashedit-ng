@@ -97,6 +97,18 @@ std::optional<ExportResult> collectExporters(BakedExport& bk) {
     auto& exporters = bk.exporters;
     std::map<std::tuple<std::string, int, bool>, std::vector<uint16_t>> groupPalettes;  // (group, depth, cutout)
     std::map<std::string, PsxTexture*> shineCache;  // reflection textures by bit depth and path
+    // What a semi-transparent material draws with gets STP on its texels: the
+    // texture at that depth, or the whole palette group with its one CLUT, for
+    // every material that uses it (an opaque one draws the same with it).
+    std::set<std::string> blendedTextures;
+    auto blendKey = [](const MeshComponent& mc, const Material& mat) {
+        const std::string group = materialPaletteGroup(mc, mat), depth = std::to_string(int(materialDepth(mc, mat)));
+        return group.empty() ? "t" + depth + mat.texture : "g" + depth + group;
+    };
+    for (const FlatObject& fo : flat)
+        if (fo.activeInHierarchy && fo.object->mesh)
+            for (const Material& mat : fo.object->mesh->materials)
+                if (mat.blend != Blend::Opaque && !mat.texture.empty()) blendedTextures.insert(blendKey(*fo.object->mesh, mat));
     for (const FlatObject& fo : flat) {
         // An object that is off, or under an off parent, is not in the pack at
         // all (Unity's FindObjectsByType skips it), so its components are not
@@ -183,6 +195,8 @@ std::optional<ExportResult> collectExporters(BakedExport& bk) {
                 res.errors.push_back(ex.what());
                 continue;
             }
+            // A palette sidecar that sets STP itself picks the colours that blend.
+            if (blendedTextures.count(blendKey(*e.mc, mat)) && !hasStpColour(textureStore.back())) setSemiTransparent(textureStore.back());
             textureStore.back().source = mat.texture;
             textureStore.back().paletteGroup = group;
             cache[key] = &textureStore.back();

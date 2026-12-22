@@ -8,6 +8,7 @@ json writeMaterial(const Material& mat) {
     mj["color"] = json::array({mat.color[0], mat.color[1], mat.color[2], mat.color[3]});
     if (mat.bitDepth) mj["bitDepth"] = int(*mat.bitDepth);
     if (!mat.paletteGroup.empty()) mj["paletteGroup"] = mat.paletteGroup;
+    if (mat.blend != Blend::Opaque) mj["blend"] = enumTo(mat.blend, kBlends);
     if (!mat.shine.texture.empty())
         mj["shine"] = {{"texture", mat.shine.texture},
                        {"strength", mat.shine.strength},

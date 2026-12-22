@@ -85,6 +85,14 @@ uint32_t bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& obj
     // half blend under fog a texture page before the fog pass; a scene with
     // any shine one more texture page a frame (psxsplash insertShinePass).
     bool anyShine = false, streamShine = false;
+    // A semi-transparent triangle sets the additive blend back after it unless
+    // that is its own, and an untextured one its blend before it (psxsplash
+    // Renderer::emitTriangle). It has a fog pass at most as an opaque one does.
+    uint64_t streamBlend = 0;
+    auto blendBytes = [](const PsxTri& t) -> uint64_t {
+        if (t.blend == Blend::Opaque) return 0;
+        return ((t.blend != Blend::Add) + (t.textureIndex < 0)) * kFragTPage;
+    };
     uint64_t streamFog = 0;
     auto shineBytes = [&](const ExpObject& e, const PsxTri& t) -> uint64_t {
         if (!t.shine || !e.shineTexture) return 0;
@@ -95,15 +103,16 @@ uint32_t bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& obj
         for (const PsxTri& t : objs[i].tris) {
             if (t.shine && objs[i].shineTexture) (streamed[i] ? streamShine : anyShine) = true;
             if (streamed[i]) {
+                streamBlend = std::max(streamBlend, blendBytes(t));
                 if (t.textureIndex >= 0) streamFog = std::max(streamFog, fogBytes(objs[i], t));
                 continue;
             }
-            n += (t.textureIndex < 0 ? kFragGouraudTri : kFragTexturedTri + fogBytes(objs[i], t)) + shineBytes(objs[i], t);
+            n += (t.textureIndex < 0 ? kFragGouraudTri : kFragTexturedTri + fogBytes(objs[i], t)) + shineBytes(objs[i], t) + blendBytes(t);
         }
     }
     if (anyShine || streamShine) n += kFragTPage;
     if (fog) streamFog = std::max<uint64_t>(streamFog, kFragGouraudTri);
-    n += streamTris * (kFragTexturedTri + streamFog + (streamShine ? kFragTexturedTri + kFragTPage : 0));
+    n += streamTris * (kFragTexturedTri + streamFog + streamBlend + (streamShine ? kFragTexturedTri + kFragTPage : 0));
     // A blended Box, Progress bar or Line sets its blend mode with a TPage per
     // primitive (psxsplash UISystem::insertBlendMode). An Image's sprite and
     // TPage (28) are less than its two triangles (80), so it counts as those.

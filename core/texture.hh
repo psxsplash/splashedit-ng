@@ -125,6 +125,9 @@ PsxTexture convertTexture(const Image& img, BitDepth depth, bool cutout, const s
 // transparent; on an opaque primitive STP changes nothing (nothing in
 // psxsplash sets the mask bit, GP0 E6).
 void setSemiTransparent(PsxTexture& t);
+// Whether a palette sidecar chose STP for a colour of `t`: a word with STP
+// other than 0x8000, which is how plain opaque black is stored.
+bool hasStpColour(const PsxTexture& t);
 
 // The members of a palette group as the exporter finds them: every distinct
 // texture of an active object's textured material whose paletteGroup is

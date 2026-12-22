@@ -194,6 +194,7 @@ class Ps1View {
         int start;
         int count;
         bool decal = false;  // drawn after the rest, pulled towards the eye by a polygon offset
+        splash::Blend blend = splash::Blend::Opaque;  // others come last, see drawBlended
     };
 
     void rebuild();
@@ -289,6 +290,7 @@ class Ps1View {
     struct ShineBatch {
         unsigned tex;
         bool half;
+        bool blended;  // on a semi-transparent material: drawn after it
         int start;
         int count;
     };
@@ -296,7 +298,13 @@ class Ps1View {
     std::vector<ShineBatch> m_shineBatches;
     std::vector<Vertex> m_shineVerts;
     unsigned m_shineVao = 0, m_shineVbo = 0;
-    void drawShine(Vec3 right, Vec3 up);
+    void drawShine(Vec3 right, Vec3 up, bool blended);
+    // The semi-transparent triangles, farthest first as the console sorts
+    // them, each blended over the picture so far. `fog`: the scene's fog
+    // colour, what a half blend fades to; the others fade to nothing.
+    void drawBlended(Vec3 forward, const float fog[3]);
+    // Sets GL and the shader's uAlpha to blend as the GPU's mode does; Opaque turns blending off.
+    void setBlend(unsigned program, splash::Blend b);
 
   public:
     // Shine overlay triangles the last rebuild collected (scripted checks).
