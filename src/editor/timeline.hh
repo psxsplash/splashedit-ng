@@ -441,10 +441,11 @@ struct Preview {
     std::optional<float> cameraH;                // projection H, 1..1024
     ScreenPose screen;
     // By particle track target: the commands the emitter gets, and the frame.
+    // The particles are drawn over the scene, so these pose nothing in it.
     std::map<std::string, std::vector<splash::particles::Command>> particles;
     int frame = 0;  // 0 without particle tracks
     bool empty() const {
-        return objects.empty() && lights.empty() && particles.empty() && !cameraPosition && !cameraRotation && !cameraH && screen.empty();
+        return objects.empty() && lights.empty() && !cameraPosition && !cameraRotation && !cameraH && screen.empty();
     }
     bool operator==(const Preview&) const = default;
 };

@@ -146,12 +146,12 @@ State simulate(const Record& r, int ticks) {
     return e;
 }
 
-State simulateCommands(const Record& r, const std::vector<Command>& commands, int frame) {
-    State e = simulate(r, 0);
-    size_t next = 0;
-    for (int f = 0; f <= frame; f++) {
-        for (; next < commands.size() && commands[next].frame <= f; next++) {
-            const Command& c = commands[next];
+void runCommands(const Record& r, const std::vector<Command>& commands, State& e, int from, int to) {
+    for (int f = from + 1; f <= to; f++) {
+        if (f > 0)
+            for (int t = 0; t < kTicksPerSecond / 30; t++) tick(r, e);
+        for (const Command& c : commands) {
+            if (c.frame != f) continue;
             switch (ParticleAction(c.action)) {
                 case ParticleAction::Stop: e.playing = false; break;
                 case ParticleAction::Play: play(r, e); break;
@@ -161,9 +161,12 @@ State simulateCommands(const Record& r, const std::vector<Command>& commands, in
                 case ParticleAction::Clear: e.head = e.count = 0; break;
             }
         }
-        if (f < frame)
-            for (int t = 0; t < kTicksPerSecond / 30; t++) tick(r, e);
     }
+}
+
+State simulateCommands(const Record& r, const std::vector<Command>& commands, int frame) {
+    State e = simulate(r, 0);
+    runCommands(r, commands, e, -1, frame);
     return e;
 }
 

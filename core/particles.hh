@@ -111,7 +111,9 @@ struct Command {
     bool operator==(const Command&) const = default;
 };
 // The emitter `frame` frames into a sequence that started with the scene,
-// having had the `commands` (in frame order) up to and on that frame.
+// having had the `commands` up to and on that frame.
 State simulateCommands(const Record& r, const std::vector<Command>& commands, int frame);
+// The same, on from frame `from` (-1: before the first) to `to`.
+void runCommands(const Record& r, const std::vector<Command>& commands, State& e, int from, int to);
 
 }  // namespace splash::particles

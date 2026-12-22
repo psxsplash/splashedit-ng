@@ -829,6 +829,10 @@ struct ParticlePreview {
     double idleSince = -1;
     splash::particles::State state;
     bool reported = false;
+    // With a particle track: the emitter `posedFrame` frames in, for `posedBy`.
+    splash::particles::State posed;
+    int posedFrame = -1;
+    std::vector<splash::particles::Command> posedBy;
 };
 
 void particleOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const editor::Document& doc,

@@ -618,6 +618,7 @@ LuaGen blocksToLua(const BlockScript& script) {
                 if (p.task) {
                     std::string name(hat.name);
                     if (buttons) name += "_" + std::string(kButtons[a]);
+                    if (events) name += "_" + eventNames[a];
                     if (count > 1) name += "_" + std::to_string(++n);
                     tasks.push_back(name);
                     p.code = pad(d) + "startTask(\"" + name + "\", function()\n" + p.code + pad(d) + "end)\n";

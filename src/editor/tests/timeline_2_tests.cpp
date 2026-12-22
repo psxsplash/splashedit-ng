@@ -783,7 +783,7 @@ void testParticleTrack() {
     // The Scene view gets the commands, and the frame to run them to.
     {
         const editor::Preview p = editor::samplePreview(d, cut, 30.5f);
-        CHECK(!p.empty() && p.objects.empty() && p.frame == 30 && p.particles.size() == 1);
+        CHECK(p.empty() && p.frame == 30 && p.particles.size() == 1);
         CHECK((p.particles.at("Sparks") == std::vector<splash::particles::Command>{{10, 1, 4}, {25, 2, 7}}));
     }
 
