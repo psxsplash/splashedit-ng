@@ -88,3 +88,17 @@ splashedit_licence(ID font-inter NAME "Inter (font)" URL "https://github.com/rsm
     FILE "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/Inter-LICENSE.txt")
 splashedit_licence(ID font-lucide NAME "Lucide (icon font)" URL "https://lucide.dev"
     FILE "${CMAKE_CURRENT_SOURCE_DIR}/assets/fonts/Lucide-LICENSE.txt")
+
+# What the coverage check would ask about and needs no entry of its own.
+splashedit_no_licence(splashcore "ours")
+splashedit_no_licence(splasheditdoc "ours")
+splashedit_no_licence(recast "=recastnavigation")
+splashedit_no_licence(stbvorbis "=stb")
+splashedit_no_licence(zlib "=third_party/zlib")
+splashedit_no_licence(fmt "=third_party/support/third_party/fmt")
+splashedit_no_licence(support "=third_party/support")
+splashedit_no_licence(Threads "the system's thread library, not shipped")
+splashedit_no_licence(OpenGL "the system's driver, not shipped")
+splashedit_no_licence(assets/brand "the project's own logo, icons and boot jingle")
+splashedit_no_licence(templates "ours: made by make_templates")
+splashedit_no_licence(examples "ours: made by make_example")
