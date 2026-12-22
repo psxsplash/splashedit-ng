@@ -23,14 +23,13 @@ namespace splash {
 // debug builds start up to about 6 KB higher. psxsplash#169 took 70976 bytes
 // of UI, collision and memory card buffers out of the BSS (0x800c4850 before)
 // and allocates them per scene: uiPoolBytes, collisionBytes, memCardBytes.
-constexpr uint32_t kEngineHeapStart = 0x800b5f70;
+constexpr uint32_t kEngineHeapStart = 0x800b6770;
 // psyqo's allocator hands out nothing past this.
 constexpr uint32_t kEngineHeapTop = 0x801ffff8;
 constexpr size_t kEngineHeapBytes = kEngineHeapTop - kEngineHeapStart;
-// The stack grows down from 0x801fff00 into the same space. Provisional: about
-// 41 KB deep, measured in pcsx-redux on a 6.5k-triangle test scene (the lowest
-// RAM it wrote), not a bound for every scene.
-constexpr size_t kEngineStackReserve = 41 * 1024;
+// The heap stops this far below the top of RAM and leaves the rest to the
+// stack: the engine's __stack_reserve (its Makefile and xmake.lua).
+constexpr size_t kEngineStackReserve = 0x8000;
 // What the RAM meter offers a scene.
 constexpr size_t kEngineRamCapacity = kEngineHeapBytes - kEngineStackReserve;
 
