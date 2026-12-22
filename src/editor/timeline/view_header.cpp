@@ -246,6 +246,32 @@ void TimelinePanel::trackMenu(editor::Document& doc) {
                 ImGui::MenuItem("Drive instead", nullptr, false, false);
                 if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Camera and rumble tracks have no target");
             }
+            if (splash::hasAxes(t.type)) {
+                ImGui::Separator();
+                const bool object = editor::needsTarget(t.type);
+                const char* who = object ? "object" : "camera";
+                for (int i = 0; i < 3; ++i) {
+                    const bool on = !(t.keepAxes & (1 << i));
+                    const std::string item = std::string("Animate ") + "XYZ"[i];
+                    const uint8_t keep = uint8_t(t.keepAxes ^ (1 << i));
+                    if (ImGui::MenuItem(item.c_str(), nullptr, on, keep != 7)) editor::setTrackAxes(doc, m_ref, ti, keep, t.relative);
+                    nameRect("timeline.trackmenu/" + item, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+                    if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                        ImGui::SetTooltip(keep == 7                                 ? "A track needs one axis"
+                                          : t.type == TrackType::ObjectRotation ? "Off: the %s keeps the angle it has in the scene"
+                                                                                : "Off: the %s keeps its own value on this axis",
+                                          who);
+                }
+                if (ImGui::MenuItem("Keys are offsets from the start", nullptr, t.relative))
+                    editor::setTrackAxes(doc, m_ref, ti, t.keepAxes, !t.relative);
+                nameRect("timeline.trackmenu/offset", ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+                if (ImGui::IsItemHovered())
+                    ImGui::SetTooltip(t.type == TrackType::ObjectRotation
+                                          ? "The keys turn the %s from the rotation it has in the scene.\nThe keys are converted, the motion stays the same."
+                                          : "The keys move the %s from where it is when playback starts.\nThe keys are converted, the motion stays the same.",
+                                      who);
+                ImGui::Separator();
+            }
             if (ImGui::MenuItem("Remove track")) {
                 editor::removeTrack(doc, m_ref, ti);
                 m_sel = {};

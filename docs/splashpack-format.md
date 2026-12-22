@@ -247,7 +247,7 @@ Untextured: UVs all zero, `tpage = 0xFFFF`, clut = 0. Reader: `Tri`, `static_ass
 Caps: 16 cutscenes, 16 tracks, 64 keyframes/track, 64 audio events, 16 skin-anim events, names 24 chars (writer consts, equal to R:cutscene.hh).
 `AlignToFourBytes`; table of `n` x 12 B `{u32 dataOffset, u8 nameLen, u8[3] pad, u32 nameOffset}`; then per cutscene (each starting `AlignToFourBytes`):
 - Header 20 B: `{ u16 durationFrames; u8 trackCount; u8 audioEventCount; u32 tracksOffset; u32 audioEventsOffset (0 if none); u8 skinAnimEventCount; u8[3] 0; u32 skinAnimEventsOffset (0 if none) }`
-- (align4) tracks, 12 B each: `{ u8 trackType; u8 keyframeCount; u8 targetNameLen; u8 lightIndex (light tracks: the light table index; particle tracks: the particle table index) or 0 (room and Lua event tracks too); u32 targetNameOffset (0 if no name); u32 keyframesOffset }`
+- (align4) tracks, 12 B each: `{ u8 trackType; u8 keyframeCount; u8 targetNameLen; u8 lightIndex (light tracks: the light table index; particle tracks: the particle table index; camera position, camera rotation and object position tracks: flags, bits 0-2 leave X, Y, Z alone, bit 3 the keys are offsets from where the target starts, psxsplash TrackAxisFlags) or 0 (room and Lua event tracks too); u32 targetNameOffset (0 if no name); u32 keyframesOffset }`
 - per track (align4) keyframes, 8 B each, sorted by frame (`List.Sort`, unstable): `{ u16 (interp<<13 | frame & 0x1FFF); i16 v[3] }`. Value encodings by `PSXTrackType`:
 
 | id | type | v[0..2] |

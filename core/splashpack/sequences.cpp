@@ -212,6 +212,7 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
             w.u8(uint8_t(n.size()));
             w.u8(isLight(t.type)      ? uint8_t(lightIndex(t.target))
                  : isParticle(t.type) ? uint8_t(particleIndex(t.target))
+                 : hasAxes(t.type)    ? uint8_t((t.keepAxes & 7) | (t.relative ? 8 : 0))
                                       : 0);
             trackNamePos.push_back(w.pos());
             w.u32(0);

@@ -764,6 +764,13 @@ struct Keyframe {
     ExtraKeys extra;
 };
 
+// Tracks that can drive some axes only, or move from the start (psxsplash's
+// TrackAxisFlags; object rotation is worked out at export, bakeRotationAxes).
+inline bool hasAxes(TrackType t) {
+    return t == TrackType::CameraPosition || t == TrackType::CameraRotation || t == TrackType::ObjectPosition ||
+           t == TrackType::ObjectRotation;
+}
+
 struct CutsceneTrack {
     TrackType type = TrackType::ObjectPosition;
     // Object tracks: object name. UI canvas tracks: canvas name. UI element
@@ -773,9 +780,20 @@ struct CutsceneTrack {
     // the camera.
     std::string target;
     std::string path;  // follow path tracks only: the path object's name
+    // Camera and object position and rotation tracks (hasAxes): the axes the
+    // track leaves alone (bit 0 x, 1 y, 2 z), and whether its keys are offsets
+    // from where the target is when playback starts.
+    uint8_t keepAxes = 0;
+    bool relative = false;
     std::vector<Keyframe> keyframes;
     ExtraKeys extra;
 };
+
+// An object rotation track with its axes and offsets worked into its keys: the
+// engine keeps no angles for an object, so an axis left alone and the start of
+// an offset are the rotation the object has in the scene (`start`, degrees as
+// keys have them).
+CutsceneTrack bakeRotationAxes(CutsceneTrack t, const std::array<float, 3>& start);
 
 struct CutsceneAudioEvent {
     int frame = 0;

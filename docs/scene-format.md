@@ -253,6 +253,11 @@ An optional top-level array, played from Lua with `Cutscene.Play(name)`.
 ]
 ```
 
+Camera and object position and rotation tracks can have `"axes": "y"`, the axes they drive (some of
+`xyz`, absent for all three; the others keep what they have), and `"relative": true`, keys that are
+offsets from where the target is when playback starts. For `objectRotation` both work from the
+rotation the object has in the scene.
+
 Track types and the units of `value`: `cameraPosition`, `objectPosition` (scene units; at most 8 PSX
 units, 8 x gteScaling, from the origin), `cameraRotation`, `objectRotation` (Euler degrees, as the
 object transform), `objectActive`, `uiCanvasVisible`, `uiElementVisible`, `rumbleSmall` (x above 0.5

@@ -52,4 +52,7 @@ private:
     std::vector<splash::TimelineEvent> m_before, m_after;
 };
 
+// setTrackAxes()'s edit: the flags, and `shift` added to every key (edit.cpp).
+bool replaceTrackAxes(Document& doc, SeqRef ref, int track, uint8_t keepAxes, bool relative, const KeyValue& shift);
+
 }  // namespace editor::timeline_detail

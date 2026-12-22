@@ -382,6 +382,14 @@ void TimelinePanel::keyRow(ImDrawList* dl, ImRect r, editor::Document& doc) {
             std::snprintf(id, sizeof id, "kv%d", c);
             const std::string txt = mixed ? std::string("mixed") : fmtNum(v);
             const ImRect vr(ImVec2(x, cy - 12), ImVec2(x + fw, cy + 12));
+            if (splash::hasAxes(t.type) && (t.keepAxes & (1 << c))) {
+                const std::string kept = std::string(xyz[c]) + "  not keyed";
+                text(dl, ImVec2(x + space::xs, cy - 9), f.regular, type::label, color::textFaint, kept.c_str());
+                if (ImGui::IsMouseHoveringRect(vr.Min, vr.Max))
+                    tooltip("This track leaves the axis alone. Turn it back on in the track's menu.");
+                x += fw + space::xs;
+                continue;
+            }
             FieldEdit fe = numberField(id, vr, txt.c_str(), nullptr, nv == 1 ? 0 : axes[c], nv == 1 ? nullptr : (rgbTrack ? rgbl[c] : xyz[c]), &v,
                                        false, mixed);
             nameRect(std::string("timeline.") + id, vr);

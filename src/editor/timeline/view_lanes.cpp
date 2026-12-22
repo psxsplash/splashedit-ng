@@ -181,7 +181,7 @@ void TimelinePanel::lanes(ImDrawList* dl, ImRect labels, ImRect body, editor::Do
         if (iconButton("rm", ImRect(ImVec2(row.Max.x - 28, y + 4), ImVec2(row.Max.x - 6, y + 20)), icon::x, false, "Remove this track", btn))
             removeTrack = i;
         bool menu = iconButton("menu", ImRect(ImVec2(row.Max.x - 52, y + 4), ImVec2(row.Max.x - 30, y + 20)), icon::ellipsis, m_menuTrack == i,
-                               "Retarget or remove this track (or right-click the lane name)", btn);
+                               "Retarget this track, pick its axes, or remove it (or right-click the lane name)", btn);
         ImGui::PopID();
         if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Right) && ImGui::IsWindowHovered()) menu = true;
         if (menu) {
