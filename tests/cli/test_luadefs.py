@@ -3,13 +3,14 @@ written by tools/gen_lua_api.py from the same rows, plus the hand-kept
 path_api.inc and strings_api.inc that it adds to the definitions only.
 
 Every psxsplash table is a ---@class with its global; every constant a
----@field of its table's class; every function a function stub with a
----@return; every callback a function stub. The Lua standard library rows
+---@field of its table's class; every function and callback a function stub
+with the types tools/lua_types.txt gives it. The Lua standard library rows
 are not re-declared (lua-language-server has its own), and nothing in the
 file is a function the table does not have. The file is ASCII.
 """
 import os
 import re
+import sys
 
 from support import TESTS as here
 
@@ -23,7 +24,7 @@ def inc_rows(path):
     return out
 
 
-def test_luadefs(check):
+def test_luadefs(check, tmp_path):
     inc = os.path.join(here, '..', 'src', 'editor', 'lua_api.inc')
     defs = os.path.join(here, '..', 'src', 'editor', 'psxsplash.d.lua')
     hand = [os.path.join(here, '..', 'src', 'editor', f) for f in ('path_api.inc', 'strings_api.inc', 'scene_names_api.inc')]
@@ -73,7 +74,7 @@ def test_luadefs(check):
                 missing.append('constant %s.%s' % (table, name))
         elif kind == 'Function':
             i = stubs.get(table + '.' + name)
-            if i is None or not lines[i - 1].startswith('---@return any'):
+            if i is None:
                 missing.append('function %s.%s' % (table, name))
         elif kind == 'Callback':
             if name not in stubs:
@@ -84,3 +85,34 @@ def test_luadefs(check):
     known = {(t + '.' + n if t else n) for t, n, k in psx if k in ('Function', 'Callback')}
     extra = sorted(set(stubs) - known)
     check('every function in psxsplash.d.lua is a row of lua_api.inc or a hand-kept table', not extra, extra[:10])
+
+    # Types: each stub's parameters, results and call forms are the ones of tools/lua_types.txt.
+    sys.path.insert(0, os.path.join(here, '..', 'tools'))
+    import gen_lua_api
+    classes, aliases, functions = gen_lua_api.read_types(os.path.join(here, '..', 'tools', 'lua_types.txt'))
+    check('lua_types.txt has a line for every function and no other', set(functions) == set(stubs), sorted(set(functions) ^ set(stubs))[:10])
+    wrong = []
+    for name, i in stubs.items():
+        j = i
+        while j and lines[j - 1].startswith('---'):
+            j -= 1
+        tags = [l for l in lines[j:i] if l.startswith('---@')]
+        want = [l for l in gen_lua_api.function_stub(name, '', '', functions.get(name, [([], [])])) if l.startswith('---@')]
+        if tags != want:
+            wrong.append((name, tags, want))
+    check('the stubs carry its types', not wrong, wrong[:3])
+    for name, base, fields, operators in classes:
+        at = next((i for i, l in enumerate(lines) if re.match(r'---@class %s\b' % name, l)), None)
+        got = [] if at is None else lines[at + 1:at + 1 + len(fields) + len(operators) + 40]
+        lost = [f for f in fields if '---@field %s %s' % f not in got] + [o for o in operators if '---@operator ' + o not in got]
+        check('class %s is written' % name, at is not None and not lost, lost)
+    bad = os.path.join(tmp_path, 'bad.txt')
+    for text, why in (('Actor.Find(name: strin): ActorObject?', 'a misspelt type'), ('Actor.Find(name): string', 'a parameter without a type'),
+                      ('class V: Vectr {}', 'a misspelt base')):
+        open(bad, 'w').write('class ActorObject {}\n' + text + '\n')
+        try:
+            gen_lua_api.read_types(bad)
+            stopped = False
+        except SystemExit:
+            stopped = True
+        check('the generator stops on ' + why, stopped)
