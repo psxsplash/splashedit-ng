@@ -131,6 +131,7 @@ void inGameSection(ObjectInspector& cx) {
                     o->transform.position + worldToParentDelta(toWorld ? &*toWorld : nullptr, *keep - fo.worldPosition);
                 doc.edit(cx.path, [local](splash::Object& ob) { ob.transform.position = local; });
                 doc.endMerge();
+                p.gameFocus = false;  // the scene is being edited: Ctrl+S and Ctrl+Z are the editor's
                 break;
             }
         }
