@@ -1021,7 +1021,7 @@ system. Needs a display.
 
     python3 -m pytest tests/gui/test_projectmenu.py --editor <splashedit>
 
-`gui/test_projectfile.py` makes a project file from the Project settings tab (`@project.makefile`,
+`gui/test_projectfilegui.py` makes a project file from the Project settings tab (`@project.makefile`,
 which prints `projectfile: made courtyard.psxsplashproj`) and sees the build list go there; opens a
 project by its file from the command line, File > Open and a drop on the window; shares a font from
 one scene (`@cvfont.0.share`), adds it in another (`@cvfonts.addshared`) and stops sharing it
@@ -1030,7 +1030,7 @@ whose file cannot be read. `cli/test_projectfile.py` does the conversion with `s
 project-file` and checks that export and disc read their settings from the result. `editor_tests`
 covers the model (`ProjectFile`). The GUI one needs a display.
 
-    python3 -m pytest tests/gui/test_projectfile.py --editor <splashedit> --cli <splashpack-cli>
+    python3 -m pytest tests/gui/test_projectfilegui.py --editor <splashedit> --cli <splashpack-cli>
     python3 -m pytest tests/cli/test_projectfile.py --cli <splashpack-cli>
 
 `cli/test_template.py` checks the shipped templates (`templates/<id>/`, made by `make_templates`): each

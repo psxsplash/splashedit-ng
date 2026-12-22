@@ -16,7 +16,7 @@ from support.script import click
 SETTINGS = click('inspector.tab/Project settings')
 
 
-def test_projectfile(editor, cli, check, tmp_path):
+def test_projectfilegui(editor, cli, check, tmp_path):
     def run(args, env=None, shot=None):
         cmd = [editor, '--size', '1600x960'] + args + ['--wait', '5', '--screenshot', shot or str(tmp_path / 'shot.png')]
         r = launch(cmd, env=dict(ENV, **(env or {})), timeout=180)
