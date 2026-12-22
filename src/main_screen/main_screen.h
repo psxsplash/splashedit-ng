@@ -311,6 +311,7 @@ struct State {
             };
             std::vector<std::unique_ptr<Terminal>> terminals;
             int selected = kPlay;
+            bool typing = false;  // a terminal's command field had the keyboard when last drawn
             std::deque<std::string> build;
             uint64_t buildTotal = 0, buildGone = 0, hwGone = 0;
             editor::LogView buildLog;

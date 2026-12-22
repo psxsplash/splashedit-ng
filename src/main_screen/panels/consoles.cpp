@@ -119,6 +119,7 @@ void terminalPane(State& st, Consoles::Terminal& t, float footH) {
     const bool enter = ImGui::InputTextWithHint(("##" + who + "in").c_str(), "Type a command, Enter runs it", buf,
                                                 sizeof buf, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackHistory,
                                                 recall, &t);
+    st.play.consoles.typing = ImGui::IsItemActive();
     nameRect(who + ".input", ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
     t.typed = buf;
     ImGui::PopStyleVar(2);
@@ -191,6 +192,7 @@ void pollConsoles(State& st) {
 void consoleStack(State& st, const editor::Document& doc, bool inWindow) {
     State::Play& p = st.play;
     Consoles& c = p.consoles;
+    c.typing = false;
     const std::vector<Row> rows = stackRows(st);
     const ImVec2 o = ImGui::GetCursorScreenPos(), room = ImGui::GetContentRegionAvail();
     const float listW = std::clamp(room.x * 0.2f, 130.0f, 190.0f), rowH = size::field + 4;
