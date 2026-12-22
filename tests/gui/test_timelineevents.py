@@ -97,3 +97,12 @@ def test_timelineevents(editor, check):
     check('a typed name becomes event Bell, id 4', saved.get('timelineEvents', [])[-1:] == [{'name': 'Bell', 'id': 4}],
           saved.get('timelineEvents'))
     check('and the key fires it', k['value'][0] == 4, k)
+
+    # The pencil renames an event, the trash removes one no key fires.
+    saved, _ = run('ping', click('timeline.key.0.0') + click('timeline.kpick') + click('timeline.kpick.rename/Door') +
+                   ['--key', 'ctrl+a', '--text', 'Gate', '--key', 'enter'] + W(4), animTracks=LUA)
+    check('Door is renamed, id and key kept', saved['timelineEvents'][0] == {'name': 'Gate', 'id': 3} and
+          saved['animations'][0]['tracks'][0]['keyframes'][0]['value'][0] == 3, saved['timelineEvents'])
+    saved, _ = run('ping', click('timeline.key.0.0') + click('timeline.kpick') + click('timeline.kpick.remove/Alarm') +
+                   click('timeline.kpick.remove/Door'), animTracks=LUA)
+    check('Alarm goes, Door stays: a key fires it', saved['timelineEvents'] == [{'name': 'Door', 'id': 3}], saved.get('timelineEvents'))

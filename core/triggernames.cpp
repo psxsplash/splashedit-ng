@@ -24,11 +24,11 @@ std::string triggerBoxesLua(const std::vector<const FlatObject*>& triggers) {
     return L + "}\n";
 }
 
-std::vector<std::string> triggerBoxRefWarnings(const std::string& script, const std::vector<TriggerBoxRef>& refs,
+std::vector<std::string> triggerBoxRefWarnings(const std::string& script, const std::vector<TableRef>& refs,
                                                const std::vector<const FlatObject*>& triggers) {
     std::vector<std::string> out;
     std::set<std::string> said;
-    for (const TriggerBoxRef& r : refs) {
+    for (const TableRef& r : refs) {
         if (r.name.empty() || !said.insert(r.name).second) continue;
         int first = -1, count = 0;
         for (size_t i = 0; i < triggers.size(); i++) {

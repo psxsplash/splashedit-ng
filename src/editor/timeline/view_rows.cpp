@@ -116,35 +116,84 @@ void TimelinePanel::addEventPopups(editor::Document& doc) {
                 nameRect("timeline.kpick/" + rooms[i], ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
             }
         } else if (type == TrackType::LuaEvent) {
-            for (const splash::TimelineEvent& e : doc.scene().timelineEvents) {
-                const std::string row = e.name + "  (" + std::to_string(e.id) + ")";
-                if (ImGui::MenuItem(row.c_str())) pick(e.id);
-                nameRect("timeline.kpick/" + e.name, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
-            }
-            if (!doc.scene().timelineEvents.empty()) ImGui::Separator();
-            // A new name: added to the scene's events with the next id, and picked.
-            ImGui::SetNextItemWidth(160);
-            const bool enter = ImGui::InputTextWithHint("##newevent", "New event name", m_newEvent, sizeof m_newEvent,
-                                                        ImGuiInputTextFlags_EnterReturnsTrue);
-            nameRect("timeline.kpick.new", ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
-            const bool ok = splash::isLuaName(m_newEvent) && !std::any_of(doc.scene().timelineEvents.begin(), doc.scene().timelineEvents.end(),
-                                                                          [&](const splash::TimelineEvent& e) { return e.name == m_newEvent; });
-            ImGui::SameLine();
-            const bool add = ImGui::MenuItem("Add", nullptr, false, ok);
-            nameRect("timeline.kpick.add", ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
-            if ((enter && ok) || add) {
-                if (std::optional<int> id = editor::addTimelineEvent(doc, m_newEvent)) pick(*id);
-                m_newEvent[0] = 0;
-                ImGui::CloseCurrentPopup();
-            }
-            if (m_newEvent[0] && !ok)
-                ImGui::TextDisabled("A Lua name (letters, digits, _), not taken");
+            eventPicker(doc, pick);
         } else {
             ImGui::CloseCurrentPopup();
         }
         ImGui::EndPopup();
     }
     popPopupStyle();
+}
+
+void TimelinePanel::eventPicker(editor::Document& doc, const std::function<void(int)>& pick) {
+    const std::vector<splash::TimelineEvent> events = doc.scene().timelineEvents;
+    auto taken = [&](const char* name, std::optional<int> but) {
+        return std::any_of(events.begin(), events.end(), [&](const splash::TimelineEvent& e) { return e.name == name && e.id != but; });
+    };
+    if (ImGui::IsWindowAppearing()) m_renamingEvent.reset();
+    const float rowW = 230, btn = ImGui::GetFrameHeight();
+    for (const splash::TimelineEvent& e : events) {
+        ImGui::PushID(e.id);
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        if (m_renamingEvent == e.id) {
+            ImGui::SetNextItemWidth(rowW);
+            if (m_renameEventFocus) ImGui::SetKeyboardFocusHere();
+            m_renameEventFocus = false;
+            const bool enter = ImGui::InputText("##rename", m_eventName, sizeof m_eventName,
+                                                ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+            nameRect("timeline.kpick.name", ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+            const bool ok = splash::isLuaName(m_eventName) && !taken(m_eventName, e.id);
+            if (enter && ok) {
+                renameEvent(doc, e.id, m_eventName);
+                m_renamingEvent.reset();
+            } else if (enter || (ImGui::IsItemDeactivated() && !ImGui::IsKeyPressed(ImGuiKey_Escape, false))) {
+                m_renameEventFocus = enter;  // refused: the caret stays, the reason is under the field
+                if (!enter) m_renamingEvent.reset();
+            } else if (ImGui::IsItemDeactivated()) {
+                m_renamingEvent.reset();
+            }
+            if (!ok) ImGui::TextDisabled("A Lua name (letters, digits, _), not taken");
+            ImGui::PopID();
+            continue;
+        }
+        const int uses = editor::timelineEventUses(doc, e.id);
+        const std::string row = e.name + "  (" + std::to_string(e.id) + ")";
+        if (ImGui::Selectable(row.c_str(), false, 0, ImVec2(rowW - 2 * btn, 0))) pick(e.id);
+        nameRect("timeline.kpick/" + e.name, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+        const ImVec2 after = ImGui::GetCursorScreenPos();
+        const float cy = (ImGui::GetItemRectMin().y + ImGui::GetItemRectMax().y) * 0.5f;
+        const ImRect pen(ImVec2(at.x + rowW - 2 * btn, cy - btn * 0.5f), ImVec2(at.x + rowW - btn, cy + btn * 0.5f));
+        const ImRect bin(ImVec2(pen.Max.x, pen.Min.y), ImVec2(at.x + rowW, pen.Max.y));
+        if (iconButton("kpick.pen", pen, icon::pencil, false, "Rename this event, in the scene's scripts too")) {
+            m_renamingEvent = e.id;
+            m_renameEventFocus = true;
+            std::snprintf(m_eventName, sizeof m_eventName, "%s", e.name.c_str());
+        }
+        nameRect("timeline.kpick.rename/" + e.name, pen);
+        const std::string why = uses ? std::to_string(uses) + (uses == 1 ? " key fires" : " keys fire") + " this event: delete " +
+                                           (uses == 1 ? "it" : "them") + " or give " + (uses == 1 ? "it" : "them") + " another event first"
+                                     : std::string("Remove this event from the scene");
+        if (iconButton("kpick.bin", bin, icon::trash, false, why.c_str(), color::textDim, uses == 0)) editor::removeTimelineEvent(doc, e.id);
+        nameRect("timeline.kpick.remove/" + e.name, bin);
+        ImGui::SetCursorScreenPos(after);
+        ImGui::PopID();
+    }
+    if (!events.empty()) ImGui::Separator();
+    // A new name: added to the scene's events with the next id, and picked.
+    ImGui::SetNextItemWidth(160);
+    const bool enter = ImGui::InputTextWithHint("##newevent", "New event name", m_newEvent, sizeof m_newEvent,
+                                                ImGuiInputTextFlags_EnterReturnsTrue);
+    nameRect("timeline.kpick.new", ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+    const bool ok = splash::isLuaName(m_newEvent) && !taken(m_newEvent, std::nullopt);
+    ImGui::SameLine();
+    const bool add = ImGui::MenuItem("Add", nullptr, false, ok);
+    nameRect("timeline.kpick.add", ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+    if ((enter && ok) || add) {
+        if (std::optional<int> id = editor::addTimelineEvent(doc, m_newEvent)) pick(*id);
+        m_newEvent[0] = 0;
+        ImGui::CloseCurrentPopup();
+    }
+    if (m_newEvent[0] && !ok) ImGui::TextDisabled("A Lua name (letters, digits, _), not taken");
 }
 
 void TimelinePanel::keyRow(ImDrawList* dl, ImRect r, editor::Document& doc) {

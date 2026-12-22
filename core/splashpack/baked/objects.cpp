@@ -346,7 +346,7 @@ std::optional<ExportResult> buildTriangles(BakedExport& bk) {
     const Color ambient{a[0], a[1], a[2]};
     for (ExpObject& e : exporters) buildTris(e, gte, e.dynamicLit ? bakedOnlyLights : lights, ambient, res);
     if (!res.ok()) return res;
-    addDecals(exporters, textureStore, imageFor, gte, lights, bakedOnlyLights, ambient, res);
+    addDecals(exporters, textureStore, imageFor, gte, res);
     if (!res.ok()) return res;
     return std::nullopt;
 }

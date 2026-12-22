@@ -71,7 +71,8 @@ public:
         // lights: the runtime point lights, the ones Light.Find can reach.
         // emitters: objects with a Particle Emitter, the names Particles.Play takes.
         // triggers: objects with an exported Trigger, the names TriggerBoxes has.
-        std::vector<std::string> objects, sounds, cutscenes, lights, emitters, triggers;
+        // events: the scene's named Timeline events.
+        std::vector<std::string> objects, sounds, cutscenes, lights, emitters, triggers, events;
         // stringKeys: the project's string table; uiTexts: "Canvas/Element" text elements.
         std::vector<std::string> stringKeys, uiTexts;
     };

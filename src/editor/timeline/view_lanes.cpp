@@ -144,20 +144,20 @@ void TimelinePanel::lanes(ImDrawList* dl, ImRect labels, ImRect body, editor::Do
         dl->AddLine(ImVec2(row.Min.x, row.Max.y - 0.5f), ImVec2(row.Max.x, row.Max.y - 0.5f), color::border);
         const ImU32 tc = trackColor(t.type);
         dl->AddRectFilled(ImVec2(row.Min.x + 6, y + 8), ImVec2(row.Min.x + 9, y + kLaneH - 8), tc, 2);
-        const std::string who = t.target.empty() ? (t.type == TrackType::RumbleSmall || t.type == TrackType::RumbleLarge ? "Rumble"
-                                                    : splash::isScreenTrack(t.type)                                       ? "Screen"
-                                                                                                                         : "Camera")
-                                                 : t.target;
+        const std::string full = editor::trackLabel(t);
+        const std::string who = t.target.empty() ? full.substr(0, full.find(": ")) : t.target;
         const float tx = row.Min.x + 18;
         ImGui::PushClipRect(row.Min, ImVec2(row.Max.x - 54, row.Max.y), true);
         text(dl, ImVec2(tx, y + 4), f.medium, type::label, color::text, who.c_str());
         ImGui::PopClipRect();
-        const std::string full = editor::trackLabel(t);
         const char* prop = full.c_str() + full.find(": ") + 2;
         text(dl, ImVec2(tx, y + 21), f.regular, type::caption, tc, prop);
         // What the track samples at the scrub head, as the console rounds it.
         // UI and rumble tracks have nothing in the Scene view: this is their preview.
-        const std::string val = t.keyframes.empty() ? std::string("no keys") : fmtValue(t.type, editor::sampleAt(doc, m_ref, i, m_frame));
+        // A command track has done nothing before its first key.
+        const bool before = !t.keyframes.empty() && editor::isEventTrack(t.type) &&
+                            std::all_of(t.keyframes.begin(), t.keyframes.end(), [&](const splash::Keyframe& k) { return float(k.frame) > m_frame; });
+        const std::string val = t.keyframes.empty() ? std::string("no keys") : before ? std::string() : fmtValue(doc, t.type, editor::sampleAt(doc, m_ref, i, m_frame));
         const float vw = measure(f.regular, type::caption, val.c_str()).x;
         const float px = tx + measure(f.regular, type::caption, prop).x + space::sm;
         const float vx = std::max(px, row.Max.x - space::sm - vw);
@@ -484,7 +484,7 @@ void TimelinePanel::lanes(ImDrawList* dl, ImRect labels, ImRect body, editor::Do
             if (const splash::Keyframe* kf = editor::key(doc, m_ref, hit->key)) {
                 const TrackType ty = tracks[size_t(hit->key.track)].type;
                 const bool noCurve = editor::isDiscrete(ty) || editor::isEventTrack(ty);
-                std::snprintf(tip, sizeof tip, "Frame %d: %s%s%s", kf->frame, fmtValue(ty, kf->value).c_str(), noCurve ? "" : ", ",
+                std::snprintf(tip, sizeof tip, "Frame %d: %s%s%s", kf->frame, fmtValue(doc, ty, kf->value).c_str(), noCurve ? "" : ", ",
                               noCurve ? "" : kInterpNames[int(kf->interp)]);
                 tooltip(tip);
             }

@@ -292,6 +292,10 @@ void particleOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 
         // The record as exported (world position, no followed object), played.
         P::Record r = P::particleRecord(name, pe, fo.localToWorld, gte, 0, P::kNoAnim, P::kNoObject);
         r.flags |= P::kFlagAutoplay;
+        // An emitter with a track in the sequence the timeline previews shows
+        // what its keys have done to it by the scrub head.
+        const auto commands = view.preview().particles.find(name);
+        const bool driven = commands != view.preview().particles.end();
         std::string key = splash::writeObjectsText({*fo.object});
         for (int32_t v : r.pos) key += "/" + std::to_string(v);
         key += "/" + std::to_string(gte);
@@ -302,6 +306,21 @@ void particleOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 
             pv.key = key;
             pv.start = now;
             pv.state = P::simulate(r, 0);
+        }
+        if (driven) {
+            // On from the last frame while it plays, from the start when it goes back.
+            P::Record own = r;
+            if (!pe.autoplay) own.flags &= uint8_t(~P::kFlagAutoplay);
+            const int frame = view.preview().frame;
+            if (pv.posedFrame < 0 || frame < pv.posedFrame || pv.posedBy != commands->second) {
+                pv.posed = P::simulate(own, 0);
+                pv.posedFrame = -1;
+                pv.posedBy = commands->second;
+            }
+            P::runCommands(own, pv.posedBy, pv.posed, pv.posedFrame, frame);
+            pv.posedFrame = frame;
+            scriptLine(("particles." + name).c_str(),
+                       "particle preview: " + name + " frame " + std::to_string(frame) + " live " + std::to_string(pv.posed.count));
         }
         const int want = int((now - pv.start) * P::kTicksPerSecond);
         // At most two seconds of catching up a frame (a long stall jumps).
@@ -321,9 +340,10 @@ void particleOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 
         const viewport::Vec3 uy{up.x * hM * 0.5f, up.y * hM * 0.5f, up.z * hM * 0.5f};
         ImRect box(ImVec2(FLT_MAX, FLT_MAX), ImVec2(-FLT_MAX, -FLT_MAX));
         int drawn = 0;
-        uint32_t slot = pv.state.head;
-        for (uint16_t k = 0; k < pv.state.count; k++, slot = slot + 1 >= r.maxParticles ? 0 : slot + 1) {
-            const P::Particle& p = pv.state.particles[slot];
+        const P::State& state = driven ? pv.posed : pv.state;
+        uint32_t slot = state.head;
+        for (uint16_t k = 0; k < state.count; k++, slot = slot + 1 >= r.maxParticles ? 0 : slot + 1) {
+            const P::Particle& p = state.particles[slot];
             const float s = gte / 16777216.f;
             const splash::Vec3 wpos{float(p.pos[0]) * s, -float(p.pos[1]) * s, float(p.pos[2]) * s};
             const viewport::Vec3 c = toGl(wpos);
@@ -354,7 +374,7 @@ void particleOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 
             drawn++;
         }
         if (drawn) nameRect("vp.ptbox." + name, box);
-        if (!pv.reported && pv.ticks >= 120) {
+        if (!driven && !pv.reported && pv.ticks >= 120) {
             pv.reported = true;
             scriptLine(nullptr, "particle preview: " + name + " tick 120 live " + std::to_string(pv.state.count) + " drawn " +
                                     std::to_string(drawn));

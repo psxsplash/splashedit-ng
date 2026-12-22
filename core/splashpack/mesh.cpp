@@ -124,10 +124,15 @@ void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, C
                     if (q.w[j] > q.w[best]) best = j;
                 return uint8_t(e.vertexBone[size_t(ids[best])]);
             };
+            auto drawn = [&](const std::array<Corner, 3>& t) {
+                auto rgb = [](const Corner& q) { return Vec3{q.color.r, q.color.g, q.color.b}; };
+                e.drawn.push_back({{t[0].pos, t[1].pos, t[2].pos}, {rgb(t[0]), rgb(t[1]), rgb(t[2])}});
+            };
             std::vector<std::array<Corner, 3>> pieces;
             if (texIndex == -1 || !tileTriangle(k, pieces, lerpCorner)) {
                 // One texture copy covers it: emit it as authored, corners in mesh order for the BVH.
                 e.tris.push_back({{convert(k[0]), convert(k[1]), convert(k[2])}, texIndex, shiny});
+                drawn(k);
                 for (int v : {tri[i], tri[i + 1], tri[i + 2]}) e.triPositions.push_back(m.positions[size_t(v)]);
                 if (!e.vertexBone.empty())
                     for (const Corner& q : k) e.triBones.push_back(bonesFor(q));
@@ -135,6 +140,7 @@ void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, C
             }
             for (const auto& pc : pieces) {
                 e.tris.push_back({{convert(pc[0]), convert(pc[1]), convert(pc[2])}, texIndex, shiny});
+                drawn(pc);
                 for (const Corner& q : pc) e.triPositions.push_back(q.pos);
                 if (!e.vertexBone.empty())
                     for (const Corner& q : pc) e.triBones.push_back(bonesFor(q));

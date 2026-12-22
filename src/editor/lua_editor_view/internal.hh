@@ -87,7 +87,8 @@ ImRect infoCard(ImVec2 at, bool above, const std::string& sig, const std::string
 std::string signatureOf(const lua::Lookup& l);
 std::string docOf(const lua::Lookup& l);
 void squiggle(ImDrawList* dl, float x0, float x1, float y, ImU32 col);
-void openCompletion(ScriptTabs::Tab& t, bool forced);
+// `scene`: the open scene's names, for TimelineEvents. and TriggerBoxes.
+void openCompletion(ScriptTabs::Tab& t, bool forced, const BlocksView::Context& scene);
 void acceptCompletion(ScriptTabs::Tab& t);
 void gotoDefinition(ScriptTabs::Tab& t, lua::Pos p, double now);
 const char* kindBadge(lua::ItemKind k, ImU32* col);

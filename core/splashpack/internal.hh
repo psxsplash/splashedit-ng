@@ -82,6 +82,7 @@ struct ExpObject {
     std::vector<int> vertexBone;             // skinned only: bone per mesh vertex
     std::vector<uint8_t> triBones;           // skinned only: bone per Tri vertex, Tri order
     std::vector<Vec3> triPositions;          // mesh-space corners of each Tri, Tri order (BVH input)
+    std::vector<DecalTriangle> drawn;        // each Tri as decals see it, wound as drawn; emptied by addDecals
     bool dynamicLit = false;                 // runtime point lights are applied on the console
     bool dynamicLitSmooth = false;           // per vertex instead of per triangle
     std::optional<Bounds> pieceBounds{};     // streaming cut this object: mesh-space bounds of its part

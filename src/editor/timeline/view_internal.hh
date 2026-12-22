@@ -32,7 +32,8 @@ constexpr float kAutoScrollBase = 240, kAutoScrollGain = 8, kAutoScrollMax = 240
 
 ImU32 trackColor(TrackType t);
 ImU32 withAlpha(ImU32 c, int a);
-std::string fmtValue(TrackType t, const KeyValue& v);
+// `doc` names a key's room and Lua event.
+std::string fmtValue(const editor::Document& doc, TrackType t, const KeyValue& v);
 std::string fmtNum(float v);
 extern const char* kInterpNames[];
 int tickStep(float ppf);

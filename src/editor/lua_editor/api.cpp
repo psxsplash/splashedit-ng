@@ -28,7 +28,7 @@ const std::vector<ApiSymbol>& api() {
 #include "editor/lua_api.inc"
 #include "editor/path_api.inc"
 #include "editor/strings_api.inc"
-#include "editor/triggers_api.inc"
+#include "editor/scene_names_api.inc"
     };
     return v;
 }
@@ -70,6 +70,9 @@ std::string_view luaDefinitions() {
 std::string_view luarcJson() {
     // psxlua is Lua 5.2.4; its linit.c opens base, coroutine, table, string,
     // bit32 and debug only. The rest of what lua-ls knows is turned off.
+    // The weak checks let a script hand Entity.Find's result straight to a
+    // function, and a vector's component (a number or a FixedPoint) to one
+    // that takes either; reading a field of a local that may be nil still warns.
     return "{\n"
            "  \"$schema\": \"https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json\",\n"
            "  \"runtime.version\": \"Lua 5.2\",\n"
@@ -87,7 +90,9 @@ std::string_view luarcJson() {
            "    \"string.buffer\": \"disable\",\n"
            "    \"table.clear\": \"disable\",\n"
            "    \"table.new\": \"disable\"\n"
-           "  }\n"
+           "  },\n"
+           "  \"type.weakNilCheck\": true,\n"
+           "  \"type.weakUnionCheck\": true\n"
            "}\n";
 }
 

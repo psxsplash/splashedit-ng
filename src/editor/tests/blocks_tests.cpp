@@ -180,7 +180,8 @@ void testBlocks() {
           "function onButtonPress(self, button)\n    if button == Input.L1 then\n    end\nend\n\n"
           "function onButtonRelease(self, button)\n    if button == Input.L1 then\n    end\nend\n\n"
           "function onEnable(self)\nend\n\nfunction onDisable(self)\nend\n\n"
-          "function onSceneCreationEnd()\nend\n\nfunction onTriggerEnter(index)\nend\n\nfunction onTriggerExit(index)\nend\n");
+          "function onSceneCreationEnd()\nend\n\nfunction onTriggerEnter(index)\nend\n\nfunction onTriggerExit(index)\nend\n\n"
+          "function onTimelineEvent(eventId, eventNumber)\n    if eventId == TimelineEvents.L1 then\n    end\nend\n");
     // psxsplash never calls onDestroy: no hat offers it, and a saved stack
     // under the old hat is an error rather than a silently loose stack.
     CHECK(!splash::findBlockSpec("on_destroy"));
@@ -285,6 +286,19 @@ void testBlocks() {
         CHECK(expr(blk("in_range", "self")) == "Interact.IsInside(self)");
         CHECK(error(blockScript({}, {{blk("on_create"), blk("trigger_on")}})) == "stack 1, block 2 (trigger_on): no trigger chosen");
         CHECK(splash::blockNameError("Trigger") == "\"Trigger\" is reserved" && splash::blockNameError("TriggerBoxes") == "\"TriggerBoxes\" is reserved");
+        // Timeline events: an arm per event, in the order of their first stack.
+        CHECK(lua(blockScript({}, {{blk("on_timeline_event", "Door"), blk("trigger_off", "Door")},
+                                   {blk("on_timeline_event", "Bell"), blk("log", "", {blk("event_number")})},
+                                   {blk("on_timeline_event", "Door"), blk("trigger_on", "Door")}})) ==
+              "function onTimelineEvent(eventId, eventNumber)\n    if eventId == TimelineEvents.Door then\n"
+              "        Trigger.SetEnabled(TriggerBoxes.Door, false)\n\n        Trigger.SetEnabled(TriggerBoxes.Door, true)\n"
+              "    elseif eventId == TimelineEvents.Bell then\n        Debug.Log(eventNumber)\n    end\nend\n");
+        CHECK(error(blockScript({}, {{blk("on_timeline_event")}})) == "stack 1, block 1 (on_timeline_event): no event chosen");
+        CHECK(error(blockScript({}, {{blk("on_timeline_event", "Back yard")}})) ==
+              "stack 1, block 1 (on_timeline_event): \"Back yard\" is not an event's name");
+        CHECK(error(blockScript({}, {{blk("on_create"), blk("log", "", {blk("event_number")})}})) ==
+              "stack 1, block 2 (log), input 1 (event_number): the event's number is only there under a timeline event");
+        CHECK(splash::blockNameError("eventNumber") == "\"eventNumber\" is reserved");
         // Scene scripts can switch lights too: Light.Find needs no self.
         CHECK(lua(blockScript({}, {{blk("on_scene_start"), blk("light_off", "Lamp")}})) ==
               "function onSceneCreationEnd()\n    Light.SetEnabled(Light.Find(\"Lamp\"), false)\nend\n");
@@ -391,7 +405,7 @@ void testBlocks() {
         labelsOk = labelsOk && (std::string(s.label).find("%f") != std::string::npos) == (s.field != splash::BlockField::None);
         labelsOk = labelsOk && (s.kind == splash::BlockKind::CBlock) == (s.bodies > 0);
     }
-    CHECK(ops.size() == splash::blockCatalogue().size() && hats == 13 && hatsFirst && labelsOk);
+    CHECK(ops.size() == splash::blockCatalogue().size() && hats == 14 && hatsFirst && labelsOk);
     CHECK(splash::findBlockSpec("move_by") && splash::findBlockSpec("move_by")->args == 3 && !splash::findBlockSpec("fly"));
     CHECK(splash::blockButtons().size() == 18 && splash::blockButtons().front() == "CROSS" && splash::blockButtons().back() == "MOUSE_RIGHT");
 

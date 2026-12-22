@@ -1339,3 +1339,18 @@ screenshot (`control <name> at x0,y0 x1,y1`). All read back from the saved scene
 
 `emulator_tests` (in ctest) stops a child that ignores being asked to close, the way pcsx-redux
 without its UI ignores WM_CLOSE on Windows; `stop()` must still return.
+It does the same for the command shell a console terminal runs, checks that what a shell started ends
+with it (stopped, or after `exit`), and feeds it output without line ends or pauses.
+
+`gui/test_consolestack.py` works the docked Console's list (#416): + opens a terminal, typed commands
+print in it, the trash can removes it, and a Play adds its build and comes to the front. Needs a
+display (CI runs it under `xvfb-run`).
+
+    python3 -m pytest tests/gui/test_consolestack.py --editor <splashedit> --emulator-tests <emulator_tests>
+
+`gui/test_ingame.py` plays with a stand-in for `assets/livestate.lua` that answers with a crate's
+place: the inspector's In the game section must show it, a typed X and the Active switch must reach
+the stand-in, and Copy position to the scene must be in the saved scene. Needs a display (CI runs it
+under `xvfb-run`).
+
+    python3 -m pytest tests/gui/test_ingame.py --editor <splashedit> [--keep screenshot prefix]

@@ -291,7 +291,11 @@ std::vector<std::string> reduxCommand(const PlayTools& t, const fs::path& dir, c
     if (pcdrvNet) a.push_back("-pcdrvnet");
     if (!console.empty()) a.insert(a.end(), {"-portable", utf8(console)});
     if (!captureScript.empty() && !console.empty()) a.insert(a.end(), {"-dofile", utf8(console / "capturedir.lua")});
-    if (!captureScript.empty()) a.insert(a.end(), {"-dofile", utf8(captureScript)});
+    if (!captureScript.empty()) {
+        a.insert(a.end(), {"-dofile", utf8(captureScript)});
+        const fs::path live = captureScript.parent_path() / "livestate.lua";
+        if (fs::is_regular_file(live, ec)) a.insert(a.end(), {"-dofile", utf8(live)});
+    }
     return a;
 }
 
