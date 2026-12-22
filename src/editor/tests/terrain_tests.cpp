@@ -429,6 +429,14 @@ void testTerrainGrid() {
         sc.objects[0].mesh->materials[0].blend = splash::Blend::Add;
         CHECK(meshed("semi-transparent"));
         sc.objects[0].mesh->materials[0].blend = splash::Blend::Opaque;
+        {
+            splash::Scene five;
+            for (int i = 0; i < 5; i++) five.objects.push_back(terrainObject(("G" + std::to_string(i)).c_str(), 16, 16, [](float, float) { return 0.f; }));
+            splash::ExportOptions dry;
+            dry.dryRun = true;
+            const splash::ExportResult r = splash::exportSplashpack(five, dir, dir / "d.splashpack", dry);
+            CHECK(r.ok() && r.stats.terrains.size() == 4 && r.stats.triangles == 512);
+        }
         // Past 64 cells a side there is no mesh to fall back to.
         splash::resampleTerrain(t, 80);
         splash::ExportOptions dry;

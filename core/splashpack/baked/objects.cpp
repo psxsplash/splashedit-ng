@@ -445,13 +445,17 @@ std::optional<ExportResult> buildTriangles(BakedExport& bk) {
     }
     const auto& a = bk.scene.settings.ambient;
     const Color ambient{a[0], a[1], a[2]};
+    int heightmaps = 0;
     for (ExpObject& e : exporters) {
         if (auto grid = bk.terrainGrids.find(e.obj); grid != bk.terrainGrids.end()) {
             const bool asMesh = e.obj->terrain->asMesh;
-            const std::string problem = asMesh ? std::string() : heightmapProblem(e, grid->second);
+            std::string problem = asMesh ? std::string() : heightmapProblem(e, grid->second);
+            if (problem.empty() && heightmaps >= kMaxSceneTerrains)
+                problem = "the scene has " + std::to_string(kMaxSceneTerrains) + " terrains before it, the most the console draws from their grids";
             if (!asMesh && problem.empty()) {
                 buildHeightmap(e, grid->second, gte, meshColors(*e.flat, *e.mc, *e.mesh, lights, ambient));
                 bk.hasHeightmaps = true;
+                heightmaps++;
                 continue;
             }
             if (!asMesh) res.warnings.push_back(e.obj->name + ": exported as a mesh, which costs far more RAM and time to draw: " + problem);

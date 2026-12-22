@@ -128,7 +128,7 @@ def test_terrain(editor, keep, check):
     how = [l for l in lines if l.startswith('terrain: as a ')]
     check('the terrain is drawn from its grid', how and how[0].startswith('terrain: as a grid, detail 12'), how)
     check('a longer detail distance draws more', how and how[-1] == 'terrain: as a grid, detail 24, 1024 quads a frame', how)
-    if keep: shutil.copy(shot, os.path.splitext(keep)[0] + '-grid.png')
+    if keep: shutil.copy(shot, keep)
     scene = json.load(open(os.path.join(os.path.dirname(shot), 'ground.scene'), encoding='utf-8'))
     t = next(c for c in scene['objects'][0]['components'] if c['type'] == 'terrain')
     check('the scene has the texture repeat and the detail distance', t['tileCells'] == 8 and t['detailCells'] == 24, t)
@@ -137,4 +137,4 @@ def test_terrain(editor, keep, check):
     tris = [l for l in lines if l.startswith('statusbar: tris ')]
     check('Export as a mesh turns it into one', how and how[-1] == 'terrain: as a mesh', how)
     check('as a mesh every triangle counts', tris and tris[-1].startswith('statusbar: tris 2048/2000'), tris)
-    if keep: shutil.copy(shot, os.path.splitext(keep)[0] + '-mesh.png')
+    if keep: shutil.copy(shot, keep)

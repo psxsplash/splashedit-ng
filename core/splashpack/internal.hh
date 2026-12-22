@@ -116,6 +116,7 @@ struct RuntimeLight {
     const FlatObject* flat;
     const LightComponent* light;
 };
+constexpr int kMaxSceneTerrains = 4;     // MAX_SCENE_TERRAINS in psxsplash terrain.hh
 constexpr size_t kMaxSceneLights = 16;   // MAX_SCENE_LIGHTS in psxsplash lightmath.hh
 // psxsplash screenfx.cpp kMaskY: its dither masks (32 words) and CLUT (16) at x 960..1007, rows 456-463.
 constexpr int kScreenFxMaskY = 456;
