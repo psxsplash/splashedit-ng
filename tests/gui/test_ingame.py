@@ -12,7 +12,8 @@ GAME = r'''
 import os, sys, time
 d = sys.argv[1]
 at, flags = [2 << 12, -(1 << 12), 3 << 12], 1
-for _ in range(1200):
+emulator = os.getppid()
+while os.getppid() == emulator:  # two runs share the Play directory: this one ends with its emulator
     time.sleep(0.05)
     try:
         want = open(os.path.join(d, 'live.want')).read().strip()
