@@ -231,7 +231,7 @@ void roomSection(ObjectInspector& cx) {
                                                          "Scripts (Room.SetVisible) and room tracks change it.");
             nameRect("obj.rstart", sr);
             static const char* const starts[3] = {"Through portals", "Hidden", "Always"};
-            const int pick = dropdownMenu("rstart", sr, nullptr, starts[int(rm.start)], {starts[0], starts[1], starts[2]}, int(rm.start));
+            const int pick = dropdownMenu("obj.rstart", sr, nullptr, starts[int(rm.start)], {starts[0], starts[1], starts[2]}, int(rm.start));
             if (pick >= 0) doc.edit(path, [pick](splash::Object& ob) { ob.room->start = splash::RoomStart(pick); });
         }
         // What the last live export made of this room. Drawn from the first
