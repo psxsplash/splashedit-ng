@@ -127,7 +127,7 @@ def test_decal(editor, cli, keep, check):
         # Tri flags at +50 of each 52-byte Tri: count the decal ones (0x8, with the cutout 0x2) across the mesh data.
         flagged = sum(1 for at in range(0, len(d) - 52, 4) if struct.unpack_from('<H', d, at + 50)[0] & 0xfffb == 0x0a and
                       struct.unpack_from('<H', d, at + 44)[0] & 0x200)
-        check('the pack has the decal pieces with Tri flag 0x8', flagged >= int(cm[-1].group(5)), (flagged, cm[-1].group(5)))
+        check('the pack has the Scene view\'s decal pieces, with Tri flag 0x8', flagged == int(cm[-1].group(5)), (flagged, cm[-1].group(5)))
 
     # 2. Drop, then Ctrl+Z: one undo step.
     project2, scene2 = project_copy()

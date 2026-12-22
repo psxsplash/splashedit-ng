@@ -37,13 +37,15 @@ struct TileCorner {
     splash::Vec3 pos;
     splash::Vec2 uv;
     Vec3 col;
-    Vec3 n{0, 0, 0};  // in render space, on a shiny material
+    splash::Vec3 baked;  // the mesh's colour, without the material's
+    Vec3 n{0, 0, 0};     // in render space, on a shiny material
 };
 
 TileCorner lerpTileCorner(const TileCorner& a, const TileCorner& b, float t) {
     return {a.pos + (b.pos - a.pos) * t,
             {a.uv.x + (b.uv.x - a.uv.x) * t, a.uv.y + (b.uv.y - a.uv.y) * t},
             {a.col.x + (b.col.x - a.col.x) * t, a.col.y + (b.col.y - a.col.y) * t, a.col.z + (b.col.z - a.col.z) * t},
+            a.baked + (b.baked - a.baked) * t,
             {a.n.x + (b.n.x - a.n.x) * t, a.n.y + (b.n.y - a.n.y) * t, a.n.z + (b.n.z - a.n.z) * t}};
 }
 
@@ -173,7 +175,11 @@ void Ps1View::rebuild() {
         // A prefab edited on its own seldom carries a light, and baked
         // lighting without one is black: drawn at the neutral colour instead.
         if (prefabUnlit) colors.clear();
-        decalSurfaces.push_back(splash::decalSurface(int(fi), *mesh, fo.localToWorld, colors, splash::decalExclusion(*fo.object)));
+        // Decals take the triangles drawn below, cut where a texture repeats, as in the export.
+        splash::DecalSurface& decalOn = decalSurfaces.emplace_back();
+        decalOn.object = int(fi);
+        decalOn.excluded = splash::decalExclusion(*fo.object);
+        const bool mirrored = splash::mirrors(fo.localToWorld);
         // A Full bake lights per pixel what the exporter lights per vertex
         // (meshColors' Baked mode, and a painted layer that no longer fits),
         // with its lighting normals.
@@ -234,6 +240,7 @@ void Ps1View::rebuild() {
                 k.pos = wp[i];
                 k.uv = haveUv ? mesh->uv[i] : splash::Vec2{};
                 k.col = i < colors.size() ? Vec3{colors[i].x, colors[i].y, colors[i].z} : Vec3{0.5f, 0.5f, 0.5f};
+                k.baked = i < colors.size() ? colors[i] : splash::Vec3{1, 1, 1};
                 if (!textured) k.col = {k.col.x * mat.color[0], k.col.y * mat.color[1], k.col.z * mat.color[2]};
                 if (shine) k.n = shineNormal(i);
                 return k;
@@ -243,6 +250,10 @@ void Ps1View::rebuild() {
                 if (!shine) return;
                 const Vec3 n = normalize(k.n);
                 shine->push_back({k.pos.x, k.pos.y, -k.pos.z, n.x, n.y, n.z, grey});
+            };
+            auto emitTriangle = [&](const std::array<TileCorner, 3>& t) {
+                for (const TileCorner& c : t) emit(c);
+                splash::addDecalTriangle(decalOn, {{t[0].pos, t[1].pos, t[2].pos}, {t[0].baked, t[1].baked, t[2].baked}}, mirrored);
             };
             // A texture repeating across a face is cut into the pieces the
             // exporter makes, each drawn affine on its own as the console
@@ -254,11 +265,10 @@ void Ps1View::rebuild() {
                 std::array<TileCorner, 3> t{corner(tri[k]), corner(tri[k + 1]), corner(tri[k + 2])};
                 pieces.clear();
                 if (!cut || !splash::tileTriangle(t, pieces, lerpTileCorner)) {
-                    for (const TileCorner& c : t) emit(c);
+                    emitTriangle(t);
                     continue;
                 }
-                for (const auto& pc : pieces)
-                    for (const TileCorner& c : pc) emit(c);
+                for (const auto& pc : pieces) emitTriangle(pc);
             }
             if (m_bakeCam) bakeClip(fo, *mesh, tri, &bucket[firstVertex]);
             if (m_bakeWantAttrs) {

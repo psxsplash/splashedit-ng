@@ -28,7 +28,7 @@ void addDecals(std::vector<ExpObject>& exporters, std::deque<PsxTexture>& textur
         ExpObject& e = exporters[i];
         if (!decals.empty() && !e.drawn.empty())
             surfaces.push_back(decalSurface(int(i), e.drawn, e.flat->localToWorld, decalExclusion(*e.obj)));
-        e.drawn = {};
+        std::vector<DecalTriangle>().swap(e.drawn);
     }
     std::map<std::string, PsxTexture*> cache;
     for (size_t di : decals) {

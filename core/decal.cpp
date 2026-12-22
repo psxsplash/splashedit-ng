@@ -155,52 +155,25 @@ std::string decalExclusion(const Object& o) {
     return {};
 }
 
-DecalSurface decalSurface(int object, const Mesh& mesh, const Mat34& m, const std::vector<Vec3>& vertexColors,
-                          std::string excluded) {
-    DecalSurface s;
-    s.object = object;
-    s.excluded = std::move(excluded);
-    auto linear = [&](Vec3 v) {
-        return Vec3{m.m[0][0] * v.x + m.m[0][1] * v.y + m.m[0][2] * v.z, m.m[1][0] * v.x + m.m[1][1] * v.y + m.m[1][2] * v.z,
-                    m.m[2][0] * v.x + m.m[2][1] * v.y + m.m[2][2] * v.z};
-    };
-    for (const std::vector<int>& sub : mesh.submeshes) {
-        for (size_t i = 0; i + 2 < sub.size(); i += 3) {
-            int ids[3] = {sub[i], sub[i + 1], sub[i + 2]};
-            bool bad = false;
-            for (int id : ids)
-                if (id < 0 || size_t(id) >= mesh.positions.size()) bad = true;
-            if (bad) continue;
-            Vec3 w[3];
-            for (int k = 0; k < 3; k++) w[k] = m.point(mesh.positions[size_t(ids[k])]);
-            // The exporter winds a face by its first corner's normal (buildTris).
-            if (size_t(ids[0]) < mesh.normals.size() &&
-                dot(cross(w[1] - w[0], w[2] - w[0]), linear(mesh.normals[size_t(ids[0])])) < 0) {
-                std::swap(ids[1], ids[2]);
-                std::swap(w[1], w[2]);
-            }
-            for (int k = 0; k < 3; k++) {
-                s.positions.push_back(w[k]);
-                if (!vertexColors.empty())
-                    s.colors.push_back(size_t(ids[k]) < vertexColors.size() ? vertexColors[size_t(ids[k])] : Vec3{1, 1, 1});
-            }
-        }
+bool mirrors(const Mat34& m) {
+    const Vec3 x{m.m[0][0], m.m[1][0], m.m[2][0]}, y{m.m[0][1], m.m[1][1], m.m[2][1]}, z{m.m[0][2], m.m[1][2], m.m[2][2]};
+    return dot(cross(x, y), z) < 0;
+}
+
+void addDecalTriangle(DecalSurface& s, const DecalTriangle& t, bool mirrored) {
+    for (int k : {0, mirrored ? 2 : 1, mirrored ? 1 : 2}) {
+        s.positions.push_back(t.p[k]);
+        s.colors.push_back(t.color[k]);
     }
-    return s;
 }
 
 DecalSurface decalSurface(int object, const std::vector<DecalTriangle>& triangles, const Mat34& m, std::string excluded) {
     DecalSurface s;
     s.object = object;
     s.excluded = std::move(excluded);
-    // A mirroring transform turns the winding around.
-    const Vec3 x{m.m[0][0], m.m[1][0], m.m[2][0]}, y{m.m[0][1], m.m[1][1], m.m[2][1]}, z{m.m[0][2], m.m[1][2], m.m[2][2]};
-    const bool mirrored = dot(cross(x, y), z) < 0;
+    const bool mirrored = mirrors(m);
     for (const DecalTriangle& t : triangles)
-        for (int k : {0, mirrored ? 2 : 1, mirrored ? 1 : 2}) {
-            s.positions.push_back(m.point(t.p[k]));
-            s.colors.push_back(t.color[k]);
-        }
+        addDecalTriangle(s, {{m.point(t.p[0]), m.point(t.p[1]), m.point(t.p[2])}, {t.color[0], t.color[1], t.color[2]}}, mirrored);
     return s;
 }
 

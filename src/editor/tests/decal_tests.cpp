@@ -297,6 +297,12 @@ void testDecalExport() {
         across += !within;
     }
     CHECK(across == 0);
+    // The same floor mirrored still faces up and takes the decal.
+    scene.objects[0].transform.scale = {-1, 1, 1};
+    r = splash::exportSplashpack(scene, dir, dir / "out" / "scene.splashpack");
+    CHECK(r.ok());
+    CHECK(r.stats.triangles == int(ground.size() + over.size()));
+    scene.objects[0].transform.scale = {1, 1, 1};
 
     // Add component.
     splash::Object fresh = named("Empty");
