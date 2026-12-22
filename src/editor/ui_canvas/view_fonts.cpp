@@ -140,7 +140,7 @@ void CanvasView::fontsSection(ImDrawList* dl, float x0, float x1, float* yp, edi
         // A line per font: which one, how many text elements use it, Delete.
         const int uses = uic::fontUses(doc.scene(), uf.name);
         char head[96];
-        std::snprintf(head, sizeof head, "%s %d of %d   %s", uf.shared ? "Shared font" : "Font", i + 1, n,
+        std::snprintf(head, sizeof head, "%s %d of %d   %s", uf.shared ? "Shared" : "Font", i + 1, n,
                       uses == 0 ? "unused" : uses == 1 ? "used by 1 text element" : (std::to_string(uses) + " text elements").c_str());
         text(dl, ImVec2(x0 + space::sm, rows.y + 8), f.medium, type::caption, color::textDim, head);
         const char* delTip = "Removes the font. Text elements and canvases that use it go back to the system font (a text element "

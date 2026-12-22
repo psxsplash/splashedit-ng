@@ -34,7 +34,7 @@ Doc emptyProject() { return Doc{{"format", kFormat}, {"version", kVersion}}; }
 // The project file `file`, or why it cannot be used.
 Doc readDoc(const fs::path& file, std::string* error) {
     auto bad = [&](const std::string& why) {
-        if (error) *error = utf8(file.filename()) + ": " + why;
+        if (error) *error = utf8(file.filename()) + " " + why;
         return Doc();
     };
     std::ifstream in(file, std::ios::binary);
