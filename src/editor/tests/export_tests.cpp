@@ -520,7 +520,7 @@ void testLiveExport() {
     CHECK(live.lastGood() && live.lastGood()->stats.engine.heapStart == bigger.heapStart);
     live.setEngine({});
     CHECK(live.resultRevision() == d.revision());
-    const size_t before = live.result()->stats.splashpackBytes;
+    const size_t before = live.result()->stats.triBytes;
     CHECK(d.duplicateObject({0}));
     live.update(d, 10.5);
     CHECK(!live.busy());
@@ -528,7 +528,7 @@ void testLiveExport() {
     CHECK(live.busy());
     live.wait();
     CHECK(live.resultRevision() == d.revision());
-    CHECK(live.result()->stats.splashpackBytes > before);
+    CHECK(live.result()->stats.triBytes > before);
     live.update(d, 20.0);
     CHECK(!live.busy());  // nothing changed since the last export
 }
