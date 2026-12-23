@@ -392,6 +392,11 @@ Player.SetPosition(position: VectorArg)
 Player.GetPosition(): Vector3
 Player.SetRotation(rotation: VectorArg)
 Player.GetRotation(): Vector3
+Player.SetMoveYaw(yaw: FixedPoint|number|nil)
+Player.GetMoveDirection(): FixedPoint?
+Player.IsGrounded(): boolean
+Player.GetVerticalSpeed(): FixedPoint
+Player.SetVerticalSpeed(speed: FixedPoint|number)
 Player.SetAction(action: number, inputs?: Button|Button[])
 Player.GetAction(action: number): Button[]?
 Player.ResetActions()
