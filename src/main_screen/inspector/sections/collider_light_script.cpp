@@ -14,6 +14,7 @@ void colliderSection(ObjectInspector& cx) {
     auto& fold = cx.fold;
     auto& sectionEnd = cx.sectionEnd;
     auto& removeFlag = cx.removeFlag;
+    auto& toggleRow = cx.toggleRow;
     if (o->collider) {
         top = y;
         fold(section("s_col", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::square, kind::collider, "Collider", true, true, true,
@@ -22,9 +23,15 @@ void colliderSection(ObjectInspector& cx) {
         // Menu order follows the tooltip: Static, Dynamic, None.
         const splash::ColliderKind kinds[3] = {splash::ColliderKind::Static, splash::ColliderKind::Dynamic, splash::ColliderKind::None};
         int cur = (int)(std::find(std::begin(kinds), std::end(kinds), o->collider->kind) - std::begin(kinds));
-        int pick = dropdownMenu("shape", row("lshape", "Shape", "Static never moves. Dynamic can be moved by scripts. None turns collision off."),
-                                nullptr, colliderLabel(o->collider->kind), {"Static", "Dynamic", "None"}, cur);
+        const ImRect shapeRow =
+            row("lshape", "Shape", "Static never moves. Dynamic can be moved by scripts. None turns collision off.");
+        nameRect("obj.shape", shapeRow);  // its items are shape/<label>
+        int pick = dropdownMenu("shape", shapeRow, nullptr, colliderLabel(o->collider->kind), {"Static", "Dynamic", "None"}, cur);
         if (pick >= 0) doc.edit(path, [&](splash::Object& ob) { ob.collider->kind = kinds[pick]; });
+        // Only static colliders are in the navigation bake, which reads it.
+        if (o->collider->kind == splash::ColliderKind::Static)
+            toggleRow("platform", "Platform", kPlatformTip, o->collider->platform,
+                      [](splash::Object& ob) { ob.collider->platform = !ob.collider->platform; });
         sectionEnd(top);
     }
 }

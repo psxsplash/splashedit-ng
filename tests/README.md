@@ -708,6 +708,11 @@ display (CI runs it under `xvfb-run`).
 
     python3 -m pytest tests/gui/test_decal.py --editor <splashedit> [--keep screenshot.png]
 
+`gui/test_platformswitch.py` checks the Platform switch of a static collider: saved, undone, switched on
+several objects at once, and absent on a dynamic collider. Needs a display.
+
+    python3 -m pytest tests/gui/test_platformswitch.py --editor <splashedit>
+
 `gui/test_statusbudget.py` checks the status bar's Triangles meter and what the meters show when the
 live export fails. It builds a temp project with one flat grid mesh: 1700 triangles must print
 `statusbar: tris 1700/2000 warn` (the most triangles in view against the psxsplash docs' 2000 per
