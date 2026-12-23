@@ -208,6 +208,12 @@ Audio.StopCDDA()
 Audio.TellCDDA(callback: fun(position: FixedPointObject))
 Audio.SetCDDAVolume(left: number, right: number)
 
+Music.Play(name: string): boolean
+Music.Stop()
+Music.SetVolume(volume: number)
+Music.IsPlaying(name?: string): boolean
+Music.Position(): order: integer?, row: integer?
+
 Debug.Log(message: any)
 Debug.DrawLine(start: VectorArg, end_: VectorArg, color?: any)
 Debug.DrawBox(center: VectorArg, size: VectorArg, color?: any)

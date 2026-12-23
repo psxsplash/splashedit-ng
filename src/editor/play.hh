@@ -235,7 +235,8 @@ std::vector<std::string> missingHardwareTools(const PlayTools& tools);
 // Every scene packs VRAM with the project's vram.json (loadVramSettings),
 // as does reloadForPlay. When every scene exports, the same files also go
 // into dir/psxsplash.bin (splash::writePcdrvImage), which psxsplash's archive loader
-// reads over PCdrv; a PCdrv-loader build from before it reads the files.
+// reads over PCdrv, with the songs of the project's disc.json (one that fails is a warning); a
+// PCdrv-loader build from before it reads the files.
 splash::ExportResult exportForPlay(const std::vector<const splash::Scene*>& scenes,
                                    const std::filesystem::path& projectRoot, const std::filesystem::path& dir,
                                    const std::vector<std::string>& names = {});

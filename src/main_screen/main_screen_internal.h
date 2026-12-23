@@ -537,6 +537,14 @@ void SDLCALL onTrackPicked(void*, const char* const* files, int);
 
 extern const SDL_DialogFileFilter kAudioFilter[];
 
+extern std::mutex g_songMutex;
+
+extern std::optional<std::string> g_songPicked;
+
+void SDLCALL onSongPicked(void*, const char* const* files, int);
+
+extern const SDL_DialogFileFilter kSongFilter[];
+
 extern std::mutex g_movieMutex;
 
 extern std::optional<std::string> g_moviePicked;
@@ -908,14 +916,14 @@ static constexpr const char* kFacingHint =
     "n: back to the camera, s: facing it; pass the object's yaw minus Camera.GetRotation().y";
 
 // The files the Project settings tab offers: the project's scenes, audio
-// files and movies, from one walk of its folder. The first walk for a
+// files, movies and songs, from one walk of its folder. The first walk for a
 // project is made at once; after that the folder is walked again every
 // second off the frame, and the lists are swapped in when it is done: three
 // walks of a big project folder on the frame stalled the editor every second,
 // and with it the pad input Play gets (#369).
 struct ProjectFileLists {
     std::vector<std::filesystem::path> scenes;
-    std::vector<std::string> audio, movies;  // project-relative, '/' separators
+    std::vector<std::string> audio, movies, songs;  // project-relative, '/' separators
 };
 
 const ProjectFileLists& projectFileLists(const std::filesystem::path& root, double now);
