@@ -39,6 +39,17 @@ static void testTvPreview() {
         t.safeArea = true, t.tvAspect = false, t.look = int(tv::Look::Composite), t.uiSafeArea = true, t.scaleLock = true;
         const editor::PlayTools back = editor::savePlayTools(cfg, t) ? editor::loadPlayTools(cfg) : editor::PlayTools{};
         CHECK(back.safeArea && !back.tvAspect && back.look == int(tv::Look::Composite) && back.uiSafeArea && back.scaleLock);
+        CHECK(back.snapSteps == editor::SnapSteps{});
+        // The snap steps: as set, held to what their fields take, the usual ones for what is not a number.
+        t.snapSteps = {0.05f, 22.5f, 0.25f};
+        CHECK(editor::savePlayTools(cfg, t) && editor::loadPlayTools(cfg).snapSteps == t.snapSteps);
+        const auto stepsOf = [&](const char* value) {
+            const fs::path f = g_outDir / "tv" / "steps.cfg";
+            std::ofstream(f) << "snap_steps=" << value << "\n";
+            return editor::loadPlayTools(f).snapSteps;
+        };
+        CHECK(stepsOf("0,-5,99") == (editor::SnapSteps{0.01f, 0.1f, 10}));
+        CHECK(stepsOf("1,x") == (editor::SnapSteps{1, 15, 0.1f}));
         const editor::PlayTools none = editor::loadPlayTools(g_outDir / "tv" / "absent.cfg");
         CHECK(!none.safeArea && none.tvAspect && none.look == 0 && !none.uiSafeArea && !none.scaleLock);
         // Saved as integer; a play.cfg from before integer scaling says square, read as integer.
