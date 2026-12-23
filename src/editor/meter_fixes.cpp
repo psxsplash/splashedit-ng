@@ -616,7 +616,8 @@ MeterFixResult findMeterFixes(const splash::Scene& scene, const std::filesystem:
         f.detail = "Back to Auto: what the scene can draw at its depth";
         cands.push_back(std::move(f));
     }
-    if (scene.settings.bumpAllocatorSize > 0 && s.bumpAllocatorSize > s.bumpAllocatorAuto) {
+    // Between Auto and the worst case it may be there because Play left triangles out.
+    if (scene.settings.bumpAllocatorSize > 0 && s.bumpAllocatorSize > s.bumpAllocatorNeed) {
         MeterFix f;
         f.kind = MeterFix::Kind::ResetBumpAllocator;
         f.title = "Bump allocator: " + std::to_string(s.bumpAllocatorSize / 1024) + " \xe2\x86\x92 " +
