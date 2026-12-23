@@ -6,8 +6,8 @@
 # exports with them (splashpack v36, one record of three versions).
 import json, os, re, struct, subprocess, tempfile
 from support.editor import launch
-from support.pixels import pixels
-from support.png import write_png
+from support.pixels import region
+from support.png import read_png_rgb, write_png_rgb_px
 from support.script import W, click_inview, typed_inview
 
 
@@ -28,7 +28,7 @@ def test_lod(editor, keep, check):
     proj = os.path.join(root, 'p')
     for d in ('meshes', 'textures'): os.makedirs(os.path.join(proj, d))
     json.dump(wall(20, 4), open(os.path.join(proj, 'meshes', 'wall.mesh'), 'w'))
-    write_png(os.path.join(proj, 'textures', 'halves.png'), 32, 32, lambda x, y: (255, 0, 0) if x < 16 else (0, 0, 0))
+    write_png_rgb_px(os.path.join(proj, 'textures', 'halves.png'), 32, 32, lambda x, y: (255, 0, 0) if x < 16 else (0, 0, 0))
     scene = os.path.join(proj, 'a.scene')
     json.dump({'format': 'splashedit-ng/scene', 'version': 1, 'settings': {}, 'objects': [
         {'name': 'Wall', 'active': True, 'transform': {'position': [0, 0, 0], 'rotation': [0, 0, 0, 1], 'scale': [1, 1, 1]},
@@ -70,7 +70,8 @@ def test_lod(editor, keep, check):
     def reds(png):
         # The reds in the scene view, but for the lines of gizmos and the outline.
         x0, y0, x1, y1 = rects['vp.view']
-        return [p[0] for p in pixels(png, (x0, y0, x1, y1)) if p[0] > 40 and p[1] < 12 and p[2] < 12]
+        w, h, rows = read_png_rgb(png)
+        return [p[0] for p in region((w, h, 3, rows), x0, y0, x1, y1) if p[0] > 40 and p[1] < 12 and p[2] < 12]
     if 'vp.view' in rects and os.path.exists(far) and os.path.exists(near):
         a, b = reds(near), reds(far)
         check('close by it has its texture, full red', bool(a) and max(a) > 220, (len(a), max(a or [0])))
