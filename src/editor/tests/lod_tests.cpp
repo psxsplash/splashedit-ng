@@ -186,6 +186,7 @@ TEST(Lod, problems) {
 // A level can be any mesh: the buffers and the meter take the largest version.
 TEST(Lod, largerLevel) {
     Project p("lod-larger");
+    p.scene.settings.fog.enabled = p.scene.settings.edgeFade = false;  // 40 bytes a triangle
     const splash::ExportResult plain = p.exported();
     splash::saveMesh(wall(20), p.dir / "models/large.mesh");
     p.mesh().lods = {{"models/large.mesh", 25, false, {}}};
@@ -208,6 +209,7 @@ TEST(Lod, decal) {
     poster.decal = splash::DecalComponent{};
     poster.decal->texture = "t.png";
     poster.transform.position = {5, 5, 0};
+    poster.transform.rotation = {0, 1, 0, 0};  // out of the wall, which faces -z
     p.scene.objects.push_back(poster);
     CHECK(p.exported().ok());
     const auto records = [&] {
