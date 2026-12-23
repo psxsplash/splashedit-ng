@@ -254,7 +254,7 @@ public:
     // unrelated object at the same place does not count.
     std::optional<ObjectPath> pasteObjects(const std::string& text, const std::optional<ObjectPath>& after,
                                            float step = kPasteStep);
-    // The snap grid's step (0.25 m), the one paste offsets copies by.
+    // How far aside a pasted copy goes at least; the snap grid can make it more.
     static constexpr float kPasteStep = 0.25f;
     // Moves the object at `from`, with its children, to be child `index` of
     // `toParent` (empty = the scene root), keeping where it is in the world.

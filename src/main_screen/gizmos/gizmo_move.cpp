@@ -190,9 +190,9 @@ void moveGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, edi
             }
             // Snap the moved world coordinates to the grid.
             if (moved && (st.snap || io.KeyCtrl)) {
-                const float step = 0.25f;
+                const float step = st.play.tools.snapSteps.move;
                 for (int i = 0; i < 3; ++i)
-                    if (drag.handle == i || (drag.handle == 3 && i != 1)) component(nw, i) = std::round(component(nw, i) / step) * step;
+                    if (drag.handle == i || (drag.handle == 3 && i != 1)) component(nw, i) = editor::snapTo(component(nw, i), step);
             }
             if (!drag.group.empty()) {
                 const splash::Vec3 d = nw - drag.startWorld;

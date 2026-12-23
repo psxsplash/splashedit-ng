@@ -119,7 +119,7 @@ void rotateGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, e
                 drag.accum += editor::angleStep(drag.lastAngle, a);
                 drag.lastAngle = a;
             }
-            float deg = editor::rotateDragDegrees(drag.accum * drag.sign, st.snap || io.KeyCtrl);
+            float deg = editor::rotateDragDegrees(drag.accum * drag.sign, st.snap || io.KeyCtrl ? st.play.tools.snapSteps.turn : 0);
             drag.shown = deg;
             if (!drag.group.empty()) {
                 const float rad = deg * (editor::kPi / 180.0f);
@@ -399,7 +399,7 @@ void scaleGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ed
         if (ImGui::IsMouseDown(0)) {
             ImVec2 m = io.MousePos - drag.startMouse;
             float factor = 1 + (m.x * drag.axisDir.x + m.y * drag.axisDir.y) / drag.handlePx;
-            const bool snap = st.snap || io.KeyCtrl;
+            const float snap = st.snap || io.KeyCtrl ? st.play.tools.snapSteps.scale : 0;
             splash::Vec3 ns = drag.startScale;
             if (drag.handle < 3) {
                 component(ns, drag.handle) = editor::scaleAxis(drag.startScale[drag.handle], factor, snap);
