@@ -138,7 +138,7 @@ static bool closedMesh(const ExpObject& e) {
     using Corner = std::array<int, 4>;
     std::map<std::pair<Corner, Corner>, int> edges;
     for (size_t t = 0; t < e.tris.size(); t++) {
-        if (e.tris[t].decal) continue;  // lies on the surface
+        if (e.tris[t].decal) return false;  // it may lie on another mesh
         Corner c[3];
         for (size_t k = 0; k < 3; k++) {
             const PsxVert& v = e.tris[t].v[k];
