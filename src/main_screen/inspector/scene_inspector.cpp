@@ -124,7 +124,7 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
             "the triangles that do not fit are not drawn (Play counts them); sprites, text and effects that do not fit stop "
             "the game with \"Out of memory\". Larger costs twice its size in RAM, one per frame being drawn. "
             "psxsplash calls it the bump allocator. Auto has room for every triangle of a small scene, and for half of what a larger "
-            "one has over 64 KB: no view shows a whole level.",
+            "one has over 64 KB, as a view seldom shows a whole level.",
             "bytes", set.bumpAllocatorSize, buAuto, buUsed, &splash::SceneSettings::bumpAllocatorSize});
     if (buUsed) caption("Up to " + std::to_string(buUsed / 28) + " plain triangles per frame", color::textFaint);
     if (peak)

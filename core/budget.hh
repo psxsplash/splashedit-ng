@@ -137,7 +137,7 @@ inline size_t memCardBytes(const ExportStats& s) { return s.memCardUse.empty() ?
 // what faces away or is off screen is never drawn. The busiest view of 3,000
 // and 5,500 triangle levels took 28% and 25% of room for all.
 // The engine keeps an eighth of the buffer free of world triangles for what is
-// drawn after them unchecked (`after`), which has to fit there.
+// drawn after them (`after`), which has to fit there.
 inline uint32_t bumpAllocatorAuto(uint64_t need, uint64_t world, uint64_t after) {
     constexpr uint64_t kWhole = 64 * 1024;
     const uint64_t spare = world > kWhole ? (world - kWhole) / 2 : 0;

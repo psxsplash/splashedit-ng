@@ -304,8 +304,10 @@ void sizeBumpAllocator(BakedExport& bk) {
     auto& shadows = bk.shadows;
     ExportStats& st = res.stats;
     const BumpNeed drawn = bumpAllocatorNeed(scene, exporters, streamed, st.streamDrawTris, canvases, vram);
-    uint64_t need = drawn.world + st.particleBumpBytes + clutCycleBumpBytes(vram);
-    uint64_t after = drawn.ui + shadows.size() * shadow::kBumpBytes;  // drawn unchecked, see bumpAllocatorAuto
+    // What is drawn after the world, see bumpAllocatorAuto. Particles and the
+    // palette uploads check for room, but only for their own: what they take
+    // is gone for the sprites, text and effects after them.
+    uint64_t after = drawn.ui + shadows.size() * shadow::kBumpBytes + st.particleBumpBytes + clutCycleBumpBytes(vram);
     {
         auto screenTrack = [](const std::vector<CutsceneTrack>& tracks) {
             return std::any_of(tracks.begin(), tracks.end(), [](const CutsceneTrack& t) {
@@ -329,7 +331,7 @@ void sizeBumpAllocator(BakedExport& bk) {
         for (const BgOut& b : backgrounds) most = std::max(most, b.image.size() + b.layers.size());
         after += most * 28;
     }
-    need += after;
+    const uint64_t need = drawn.world + after;
     st.bumpAllocatorNeed = uint32_t(std::min<uint64_t>((need + 3) & ~uint64_t(3), UINT32_MAX));
     st.bumpAllocatorAuto = bumpAllocatorAuto(need, drawn.world, after);
     st.trianglesInView = st.streamDrawTris;
