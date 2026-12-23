@@ -1,4 +1,5 @@
 #include "gpudump.hh"
+#include "compactmesh.hh"
 
 #include <cstring>
 #include <fstream>
@@ -481,26 +482,26 @@ bool parseTagScene(const std::vector<uint8_t>& b, TagScene& out, std::string* er
     const uint32_t version = rd16(b, 2), luaFiles = rd16(b, 4), objects = rd16(b, 6);
     // The exporter writes v27 to v33 (core/splashpack.cpp, header). A newer version may
     // grow the header, so it is refused rather than misread: bump this with it.
-    if (version > 34) return bad("splashpack version newer than this reader");
+    if (version > 34 && version != splash::kCompactMeshVersion) return bad("splashpack version newer than this reader");
     // splashpackHeaderSize (docs/splashpack-format.md, header).
     const size_t header = version >= 33 ? 176 : version >= 32 ? 172 : version >= 30 ? 168 : version >= 29 ? 164 : version >= 28 ? 160 : version >= 25 ? 156 : version >= 24 ? 148 : version >= 22 ? 144 : version >= 21 ? 128 : 120;
     const size_t table = header + 8 * size_t(luaFiles);
-    constexpr size_t kObject = 92, kTri = 52;
+    constexpr size_t kObject = 92;
     if (table + kObject * objects > b.size()) return bad("splashpack object table runs past the end");
     size_t names = rd32(b, 60);
     out.objects.resize(objects);
     for (uint32_t i = 0; i < objects; ++i) {
         TagScene::Object& o = out.objects[i];
         const size_t at = table + kObject * i;
-        const uint32_t tris = rd32(b, at);
         o.triangles = uint16_t(rd16(b, at + 52));
-        o.streamed = tris == 0;
+        o.streamed = rd32(b, at) == 0;
         if (o.streamed) o.triangles = 0;
-        if (tris + kTri * size_t(o.triangles) > b.size()) return bad("splashpack triangles run past the end");
+        const std::vector<uint8_t> tris = splash::packTriangles(b, at);
+        if (o.triangles && tris.empty()) return bad("splashpack triangles run past the end");
         o.looks.resize(o.triangles);
         for (uint32_t t = 0; t < o.triangles; ++t) {
-            const size_t q = tris + kTri * t;
-            const uint32_t tpage = rd16(b, q + 44), clutX = rd16(b, q + 46), clutY = rd16(b, q + 48);
+            const size_t q = splash::kTriBytes * t;
+            const uint32_t tpage = rd16(tris, q + 44), clutX = rd16(tris, q + 46), clutY = rd16(tris, q + 48);
             o.looks[t] = ((clutY << 6 | clutX) & 0xffff) << 16 | (tpage & 0x19f);
         }
         if (names && names < b.size()) {

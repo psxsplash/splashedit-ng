@@ -122,7 +122,7 @@ Reader: `static_assert(sizeof(GameObject) == 92`.
 
 | off | size | field | writer |
 |---|---|---|---|
-| 0 | 4 | meshOffset (u32; union with `Tri*`) | placeholder, backfilled at end with the absolute offset of this object's tri array, or **0 if streamed** |
+| 0 | 4 | meshOffset (u32; union with `Tri*` and `CompactMesh*`) | placeholder, backfilled at end with the absolute offset of this object's tri array, or of its compact mesh when flag 0x100000 is set (2.12), or **0 if streamed** |
 | 4 | 12 | position i32 x3 | `ConvertWorldToFixed12(pos.x / gte)`, `(-pos.y / gte)`, `(pos.z / gte)`; pos = `transform.localToWorldMatrix.GetPosition()` |
 | 16 | 36 | rotation i32[9], row-major `[r][c]` | `ConvertRotationToPSXMatrix(transform.rotation)`; each value is an int16-range fp12 stored as `int32` (`writer.Write((int)rot[r, c])`) |
 | 52 | 2 | polyCount u16 | `streamed ? 0 : exporter.Mesh.Triangles.Count` |
@@ -239,6 +239,18 @@ no `dofile` or `loadfile`. Export warns about a script that uses any of them.
 | 50 | 2 | flags: bit0 = `exporter.UVOffsetMaterial == tri.TextureIndex`; bit1 = paletted cutout texture whose depth has a fog mask CLUT |
 
 Untextured: UVs all zero, `tpage = 0xFFFF`, clut = 0. Reader: `Tri`, `static_assert(sizeof(Tri) == 52`, `UNTEXTURED_TPAGE = 0xFFFF`, `ANIM_FLAG = 0x1`, `CUTOUT_FLAG = 0x2`. Same record is used in `.geo`.
+
+**Compact meshes (v37).** When the Tri records of a scene take more than 128 KB (`kCompactAboveBytes`), each object that is not skinned, streamed or shiny has a compact mesh instead, if that is smaller (`core/compactmesh.cpp`; reader: `src/compactmesh.hh`), and object flag 0x100000. Triangle i is the one Tri i would have been, so BVH and room references do not change. A 12-byte header, then the arrays with nothing between them. A reference from one to another is a u16 counting 4-byte words from the start of the header, so a mesh over 256 KB keeps its Tri records:
+
+| size | content |
+|---|---|
+| 12 | u16 triangles, corners, faces, materials, colours, normals |
+| 8 per triangle | references to 3 corners and a face |
+| 8 per corner | i16 x,y,z, reference to a colour |
+| 8 per face | uv (u,v) for v0,v1,v2, reference to a material |
+| 8 per material | tpage, clutX, clutY, flags, as at 44 of a Tri |
+| 4 per colour | r,g,b,0 |
+| 6 per normal | i16 x,y,z, one per triangle if the object is lit at run time (flag 0x10000), else none |
 
 ### 2.13 Object name table (header nameTableOffset). `AlignToFourBytes`, then per exporter `{u8 len, bytes(UTF-8 of name truncated to 24 chars), 0}`. Reader walks `nameLen + 1` bytes per object.
 

@@ -81,6 +81,10 @@ struct ExportStats {
     int reverbPreset = 0;
     size_t reverbBytes = 0;
     int triangles = 0;
+    // The mesh data in the splashpack, what it would take as 52-byte Tri
+    // records, and how many objects have a compact mesh instead (compactmesh.hh).
+    size_t meshBytes = 0, triBytes = 0;
+    int compactMeshes = 0;
     // Most triangles that can be in view in one frame: every triangle of the
     // objects that do not stream plus streamDrawTris (the same worst case
     // bumpAllocatorNeed sizes the render buffer for). A shiny triangle counts

@@ -78,11 +78,13 @@ void writeHeader(BakedExport& bk) {
     const bool v34 = std::any_of(exporters.begin(), exporters.end(), [](const ExpObject& e) {
         return std::any_of(e.tris.begin(), e.tris.end(), [](const PsxTri& t) { return t.blend != Blend::Opaque; });
     });
-    const bool v33 = v34 || turnRaw != 80 || sprintByte != 0 || threshRaw != 64;
+    // v37 changes no layout either: some meshes are compact (compactmesh.hh).
+    const bool v37 = st.compactMeshes > 0;
+    const bool v33 = v37 || v34 || turnRaw != 80 || sprintByte != 0 || threshRaw != 64;
     const bool v30Header = hasShine || manySkinClips || hasParticles || v33;
     w.u8('S');
     w.u8('P');
-    w.u16(v34 ? 34 : v33 ? 33 : hasParticles ? particles::kSplashpackVersion : manySkinClips ? 31 : hasShine ? 30 : !backgrounds.empty() ? 29 : hasShadows ? 28 : 27);
+    w.u16(v37 ? kCompactMeshVersion : v34 ? 34 : v33 ? 33 : hasParticles ? particles::kSplashpackVersion : manySkinClips ? 31 : hasShine ? 30 : !backgrounds.empty() ? 29 : hasShadows ? 28 : 27);
     w.u16(uint16_t(luaFiles.size()));
     w.u16(uint16_t(exporters.size()));
     res.stats.gameObjects = int(exporters.size());
@@ -238,7 +240,7 @@ void writeGameObjects(BakedExport& bk) {
         w.u16(streamed[oi] ? 0 : uint16_t(e.tris.size()));
         w.i16(e.obj->script ? luaIndex(e.obj->script->lua) : int16_t(-1));
         w.u32((e.obj->startActive ? 1u : 0u) | (e.obj->skin ? 0x10u : 0u) | (hasLights && e.dynamicLit ? 0x10000u : 0u) |
-              (hasLights && e.dynamicLitSmooth ? 0x20000u : 0u));
+              (hasLights && e.dynamicLitSmooth ? 0x20000u : 0u) | (bk.compact[oi] ? kCompactMeshFlag : 0u));
         {
             auto it = std::find_if(interactables.begin(), interactables.end(),
                                    [&](const FlatObject* fo) { return fo->object == e.obj; });

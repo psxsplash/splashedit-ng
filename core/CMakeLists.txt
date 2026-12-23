@@ -150,6 +150,7 @@ add_library(splashcore STATIC
     import/detail.cpp
     simplify.cpp
     sortcheck.cpp
+    compactmesh.cpp
     decal.cpp
     unity_import/yaml.cpp
     unity_import/project.cpp
