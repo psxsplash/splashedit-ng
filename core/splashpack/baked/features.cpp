@@ -303,8 +303,9 @@ void sizeBumpAllocator(BakedExport& bk) {
     auto& streamed = bk.streamed;
     auto& shadows = bk.shadows;
     ExportStats& st = res.stats;
-    st.bumpAllocatorNeed = bumpAllocatorNeed(scene, exporters, streamed, st.streamDrawTris, canvases, vram) +
-                           uint32_t(shadows.size()) * shadow::kBumpBytes + st.particleBumpBytes + clutCycleBumpBytes(vram);
+    const BumpNeed drawn = bumpAllocatorNeed(scene, exporters, streamed, st.streamDrawTris, canvases, vram);
+    uint64_t need = drawn.world + st.particleBumpBytes + clutCycleBumpBytes(vram);
+    uint64_t after = drawn.ui + shadows.size() * shadow::kBumpBytes;  // drawn unchecked, see bumpAllocatorAuto
     {
         auto screenTrack = [](const std::vector<CutsceneTrack>& tracks) {
             return std::any_of(tracks.begin(), tracks.end(), [](const CutsceneTrack& t) {
@@ -316,18 +317,21 @@ void sizeBumpAllocator(BakedExport& bk) {
         for (const Cutscene& c : scene.cutscenes) screenTracks = screenTracks || screenTrack(c.tracks);
         for (const Animation& a : scene.animations) screenTracks = screenTracks || screenTrack(a.tracks);
         const bool lua = !luaFiles.empty();
-        st.bumpAllocatorNeed += screenLayersBumpBytes(scene, lua, screenTracks);
+        after += screenLayersBumpBytes(scene, lua, screenTracks);
         // Palette cycling's uploads sit between two MaskControls, the second only
         // while a trail forces the mask bit (psxsplash Renderer::emitPaletteUploads).
-        if (clutCycleBumpBytes(vram) > 0) st.bumpAllocatorNeed += kFragMaskControl + (lua || screenTracks ? kFragMaskControl : 0);
+        if (clutCycleBumpBytes(vram) > 0) after += kFragMaskControl + (lua || screenTracks ? kFragMaskControl : 0);
     }
     // A background showing adds a sprite (20 bytes as a fragment) and a TPage
     // (8) per image column and layer tile, every frame.
     {
         size_t most = 0;
         for (const BgOut& b : backgrounds) most = std::max(most, b.image.size() + b.layers.size());
-        st.bumpAllocatorNeed += uint32_t(most * 28);
+        after += most * 28;
     }
+    need += after;
+    st.bumpAllocatorNeed = uint32_t(std::min<uint64_t>((need + 3) & ~uint64_t(3), UINT32_MAX));
+    st.bumpAllocatorAuto = bumpAllocatorAuto(need, drawn.world, after);
     st.trianglesInView = st.streamDrawTris;
     {
         uint64_t streamTotal = 0, streamShiny = 0;
@@ -346,7 +350,7 @@ void sizeBumpAllocator(BakedExport& bk) {
         if (streamTotal > 0) st.trianglesInView += (st.streamDrawTris * streamShiny + streamTotal - 1) / streamTotal;
     }
     st.bumpAllocatorSize = scene.settings.bumpAllocatorSize > 0 ? (uint32_t(scene.settings.bumpAllocatorSize) + 3) & ~3u
-                                                                 : st.bumpAllocatorNeed;
+                                                                 : st.bumpAllocatorAuto;
 }
 
 }  // namespace baked_export

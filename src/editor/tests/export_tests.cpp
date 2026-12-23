@@ -138,7 +138,8 @@ void testExportStats() {
 
     // Overrides replace the estimate in the pack and in the RAM meter; an
     // ordering table below the minimum is raised to it.
-    CHECK(d.stats.orderingTableSize == d.stats.orderingTableNeed && d.stats.bumpAllocatorSize == d.stats.bumpAllocatorNeed);
+    CHECK(d.stats.orderingTableSize == d.stats.orderingTableNeed && d.stats.bumpAllocatorSize == d.stats.bumpAllocatorAuto &&
+          d.stats.bumpAllocatorAuto <= d.stats.bumpAllocatorNeed);
     scene.settings.orderingTableSize = 10;
     scene.settings.bumpAllocatorSize = 4001;
     splash::ExportResult o = splash::exportSplashpack(scene, project, dir / "scene.splashpack", dry);
@@ -255,6 +256,16 @@ void testObjectRamBudget() {
     // Geometry alone over budget is not the object count's fault.
     s.splashpackBytes = splash::kEngineRamCapacity;
     CHECK(!splash::objectsBindRam(s));
+}
+
+// Auto for the primitive buffer: all of a small world, half of the rest of a
+// large one, and an eighth of it no less than what is drawn after the world.
+void testBumpAllocatorAuto() {
+    CHECK(splash::bumpAllocatorAuto(65536 + 500, 65536, 500) == 65536 + 500);
+    CHECK(splash::bumpAllocatorAuto(265536 + 500, 265536, 500) == 165536 + 500);
+    CHECK(splash::bumpAllocatorAuto(265536 + 25000, 265536, 25000) == 200000);
+    CHECK(splash::bumpAllocatorAuto(265536 + 50000, 265536, 50000) == 265536 + 50000);  // never over the worst case
+    CHECK(splash::bumpAllocatorAuto(1001, 0, 1001) == 1004);
 }
 
 // The RAM meter's capacity is the bundled engine's heap less the stack
@@ -669,6 +680,7 @@ TEST(Export, testCatalog) { testCatalog(); }
 TEST(Export, testExportStats) { testExportStats(); }
 TEST(Export, testOrderingTableReach) { testOrderingTableReach(); }
 TEST(Export, testObjectRamBudget) { testObjectRamBudget(); }
+TEST(Export, testBumpAllocatorAuto) { testBumpAllocatorAuto(); }
 TEST(Export, testEngineRamCapacity) { testEngineRamCapacity(); }
 TEST(Export, testScriptWithoutMesh) { testScriptWithoutMesh(); }
 TEST(Export, testRuntimeLuaScan) { testRuntimeLuaScan(); }
