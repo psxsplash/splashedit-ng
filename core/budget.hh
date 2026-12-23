@@ -131,6 +131,20 @@ inline size_t collisionBytes(const ExportStats& s) {
 }
 inline size_t memCardBytes(const ExportStats& s) { return s.memCardUse.empty() ? 0 : kMemCardBufferBytes; }
 
+// What Auto gives the primitive buffer. psxsplash leaves out the triangles that
+// do not fit a frame and goes on, so room for all of the world at once is only
+// kept for a small scene, which a camera can take in whole; of the rest, half:
+// what faces away or is off screen is never drawn. The busiest view of 3,000
+// and 5,500 triangle levels took 28% and 25% of room for all.
+// The engine keeps an eighth of the buffer free of world triangles for what is
+// drawn after them (`after`), which has to fit there.
+inline uint32_t bumpAllocatorAuto(uint64_t need, uint64_t world, uint64_t after) {
+    constexpr uint64_t kWhole = 64 * 1024;
+    const uint64_t spare = world > kWhole ? (world - kWhole) / 2 : 0;
+    const uint64_t n = std::min(need, std::max(need - spare, 8 * after));
+    return uint32_t(std::min<uint64_t>((n + 3) & ~uint64_t(3), UINT32_MAX));
+}
+
 // Renderer::Configure allocates two ordering tables and two bump allocators
 // on the heap, sized from the splashpack (ExportStats::rendererBytes), and the
 // frustum culling output, one entry per BVH triangle reference. LoadScene

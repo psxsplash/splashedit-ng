@@ -93,8 +93,9 @@ struct ExportStats {
     int shinyObjects = 0;
     // psxsplash render buffers. The *Need values are the exporter's worst case
     // for this scene; the plain ones are what the splashpack carries, which is
-    // the scene's override when it has one.
-    uint32_t orderingTableNeed = 0, bumpAllocatorNeed = 0;
+    // the scene's override when it has one. bumpAllocatorAuto is what it
+    // carries without one: less than the worst case in a large scene.
+    uint32_t orderingTableNeed = 0, bumpAllocatorNeed = 0, bumpAllocatorAuto = 0;
     uint32_t orderingTableSize = 0, bumpAllocatorSize = 0;
     // Set by exportBuild on scene 0 when a later scene of the build needs
     // more: the sizes the scene alone would have had (orderingTableSize and

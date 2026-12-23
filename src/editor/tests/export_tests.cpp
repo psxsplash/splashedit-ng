@@ -138,7 +138,8 @@ void testExportStats() {
 
     // Overrides replace the estimate in the pack and in the RAM meter; an
     // ordering table below the minimum is raised to it.
-    CHECK(d.stats.orderingTableSize == d.stats.orderingTableNeed && d.stats.bumpAllocatorSize == d.stats.bumpAllocatorNeed);
+    CHECK(d.stats.orderingTableSize == d.stats.orderingTableNeed && d.stats.bumpAllocatorSize == d.stats.bumpAllocatorAuto &&
+          d.stats.bumpAllocatorAuto <= d.stats.bumpAllocatorNeed);
     scene.settings.orderingTableSize = 10;
     scene.settings.bumpAllocatorSize = 4001;
     splash::ExportResult o = splash::exportSplashpack(scene, project, dir / "scene.splashpack", dry);
@@ -257,14 +258,24 @@ void testObjectRamBudget() {
     CHECK(!splash::objectsBindRam(s));
 }
 
+// Auto for the primitive buffer: all of a small world, half of the rest of a
+// large one, and an eighth of it no less than what is drawn after the world.
+void testBumpAllocatorAuto() {
+    CHECK(splash::bumpAllocatorAuto(65536 + 500, 65536, 500) == 65536 + 500);
+    CHECK(splash::bumpAllocatorAuto(265536 + 500, 265536, 500) == 165536 + 500);
+    CHECK(splash::bumpAllocatorAuto(265536 + 25000, 265536, 25000) == 200000);
+    CHECK(splash::bumpAllocatorAuto(265536 + 50000, 265536, 50000) == 265536 + 50000);  // never over the worst case
+    CHECK(splash::bumpAllocatorAuto(1001, 0, 1001) == 1004);
+}
+
 // The RAM meter's capacity is the bundled engine's heap less the stack
 // (budget.hh). Measured on psxsplash.ps-exe in pcsx-redux, one 5512-triangle
 // scene the meter put at 1241734 bytes booted and ran, one of 6050 triangles
 // at 1347438 bytes crashed; the meter read 86% and 93% when it
 // still had the heap of an older engine and no stack.
 void testEngineRamCapacity() {
-    CHECK(splash::kEngineHeapStart == 0x800bb048u);
-    CHECK(splash::kEngineHeapBytes == size_t(0x801ffff8u - 0x800bb048u));
+    CHECK(splash::kEngineHeapStart == 0x800bb054u);
+    CHECK(splash::kEngineHeapBytes == size_t(0x801ffff8u - 0x800bb054u));
     CHECK(splash::kEngineStackReserve == 32 * 1024);
     splash::ExportStats s;
     const size_t capacity = splash::ramBudget(s).capacity;
@@ -669,6 +680,7 @@ TEST(Export, testCatalog) { testCatalog(); }
 TEST(Export, testExportStats) { testExportStats(); }
 TEST(Export, testOrderingTableReach) { testOrderingTableReach(); }
 TEST(Export, testObjectRamBudget) { testObjectRamBudget(); }
+TEST(Export, testBumpAllocatorAuto) { testBumpAllocatorAuto(); }
 TEST(Export, testEngineRamCapacity) { testEngineRamCapacity(); }
 TEST(Export, testScriptWithoutMesh) { testScriptWithoutMesh(); }
 TEST(Export, testRuntimeLuaScan) { testRuntimeLuaScan(); }
