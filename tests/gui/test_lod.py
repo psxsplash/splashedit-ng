@@ -30,7 +30,7 @@ def test_lod(editor, keep, check):
     json.dump(wall(20, 4), open(os.path.join(proj, 'meshes', 'wall.mesh'), 'w'))
     write_png_rgb_px(os.path.join(proj, 'textures', 'halves.png'), 32, 32, lambda x, y: (255, 0, 0) if x < 16 else (0, 0, 0))
     scene = os.path.join(proj, 'a.scene')
-    json.dump({'format': 'splashedit-ng/scene', 'version': 1, 'settings': {}, 'objects': [
+    json.dump({'format': 'splashedit-ng/scene', 'version': 1, 'settings': {'fog': {'enabled': False, 'color': [0.5, 0.5, 0.6], 'density': 5}, 'edgeFade': False}, 'objects': [
         {'name': 'Wall', 'active': True, 'transform': {'position': [0, 0, 0], 'rotation': [0, 0, 0, 1], 'scale': [1, 1, 1]},
          'components': [{'type': 'mesh', 'mesh': 'meshes/wall.mesh', 'materials': [{'texture': 'textures/halves.png', 'color': [1, 1, 1, 1]}],
                          'bitDepth': 8, 'vertexColors': 'flat', 'flatColor': [128, 128, 128]}], 'children': []}]}, open(scene, 'w'))
@@ -50,14 +50,14 @@ def test_lod(editor, keep, check):
     near = os.path.join(root, 'near.png')
     rc, rects, out = run(['--key', 'f'] + W(10) + click_inview('obj.lodmake') + W(10) + click_inview('obj.lodmake') + W(10) +
                          typed_inview('obj.lod.1.from', '12') + click_inview('obj.lod.1.flat') + typed_inview('obj.lod.2.from', '4000') +
-                         ['--key', 'ctrl+s'] + W(10) + ['--wait-export', '--shot', near, '--wheel', '800,400,-60'] + W(20), far)
+                         ['--key', 'ctrl+s'] + W(10) + ['--wait-export', '--shot', near, '--wheel', '800,400,-8'] + W(20), far)
     check('the editor ran to its screenshot', rc == 0 and os.path.exists(far) and os.path.exists(near), out[-10:])
     missing = [l for l in out if 'no such control drawn' in l]
     check('every control the script names was drawn', not missing, missing)
     files = sorted(os.listdir(os.path.join(proj, 'lods'))) if os.path.isdir(os.path.join(proj, 'lods')) else []
     mesh = json.load(open(scene))['objects'][0]['components'][0]
     lods = mesh.get('lods', [])
-    check('two levels saved, their distances as typed (at most 2000)', [l.get('from') for l in lods] == [12, 2000], lods)
+    check('two levels saved, their distances as typed (at most the farthest the engine looks)', [l.get('from') for l in lods] == [12, 799], lods)
     check('only the first without its texture', [l.get('untextured') for l in lods] == [True, None], lods)
     check('each is a file of its own in lods/', len(files) == 2 and sorted('lods/' + f for f in files) == sorted(l['mesh'] for l in lods),
           (files, lods))
@@ -67,15 +67,18 @@ def test_lod(editor, keep, check):
     check('the Scene view goes from the mesh to level 1', shown[-1:] == ['scene view: levels of detail Wall 1'] and
           'scene view: levels of detail Wall 0' in shown, shown)
 
-    def reds(png):
-        # The reds in the scene view, but for the lines of gizmos and the outline.
+    def halves(png):
+        """Red and dark pixels in the middle of the scene view, away from its toolbars."""
         x0, y0, x1, y1 = rects['vp.view']
-        w, h, rows = read_png_rgb(png)
-        return [p[0] for p in region((w, h, 3, rows), x0, y0, x1, y1) if p[0] > 40 and p[1] < 12 and p[2] < 12]
+        w, h = (x1 - x0) // 4, (y1 - y0) // 4
+        iw, ih, rows = read_png_rgb(png)
+        px = region((iw, ih, 3, rows), x0 + w, y0 + h, x1 - w, y1 - h)
+        return sum(p[0] - max(p[1:]) > 30 for p in px), sum(max(p) < 100 for p in px)
     if 'vp.view' in rects and os.path.exists(far) and os.path.exists(near):
-        a, b = reds(near), reds(far)
-        check('close by it has its texture, full red', bool(a) and max(a) > 220, (len(a), max(a or [0])))
-        check('far away one colour, half as red', bool(b) and sorted(b)[len(b) // 2] in range(100, 156), (len(b), sorted(b)[len(b) // 2:][:1]))
+        a, b = halves(near), halves(far)
+        print('red and dark pixels near', a, 'far', b)
+        check('close by it is half red, half black', min(a) > 5000, a)
+        check('far away red all over', b[0] > 1000 and b[1] < 20, b)
 
     pack = os.path.join(root, 'out.splashpack')
     e = subprocess.run([cli, 'export', scene, '-o', pack], capture_output=True, text=True)
