@@ -258,6 +258,9 @@ MemCard.FreeBlocks(port: number): blocks: integer?, err: string?
 Cutscene.Play(name: string, options?: PlayOptions)
 Cutscene.Stop()
 Cutscene.IsPlaying(): boolean
+Cutscene.Pause()
+Cutscene.Resume()
+Cutscene.IsPaused(): boolean
 
 Movie.Play(name: string, options?: MovieOptions): boolean
 Movie.Stop(): boolean
@@ -270,10 +273,16 @@ Movie.StopOn()
 Animation.Play(name: string, options?: PlayOptions)
 Animation.Stop(name?: string)
 Animation.IsPlaying(name: string): boolean
+Animation.Pause(name?: string)
+Animation.Resume(name?: string)
+Animation.IsPaused(name: string): boolean
 
 SkinnedAnim.Play(objectName: string, clipName: string, options?: SkinnedAnimOptions)
 SkinnedAnim.Stop(objectName: string)
 SkinnedAnim.IsPlaying(objectName: string): boolean
+SkinnedAnim.Pause(objectName?: string)
+SkinnedAnim.Resume(objectName?: string)
+SkinnedAnim.IsPaused(objectName: string): boolean
 SkinnedAnim.GetClip(objectName: string): string?
 SkinnedAnim.GetBone(objectName: string, bone: string|number, offset?: VectorArg, rotation?: VectorArg): position: Vector3?, rotation: Vector3?
 

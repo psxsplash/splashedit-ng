@@ -168,7 +168,7 @@ std::optional<SeqRef> addSequence(Document& doc, SeqKind kind, const std::string
 // than kMaxSeqName, or taken by another sequence of the same kind.
 std::string seqNameProblem(const Document& doc, SeqRef ref, const std::string& name);
 // Lua plays a sequence by name: Cutscene.Play(name) for a cutscene, and
-// Animation.Play(name), Animation.Stop(name) and Animation.IsPlaying(name)
+// Animation.Play(name), Stop, IsPlaying, Pause, Resume and IsPaused
 // for an animation (psxsplash luaapi.cpp; Cutscene.Stop and IsPlaying take
 // no name). `lua` with each such call whose first argument is a quoted
 // string literal spelling exactly `from` (no escapes) changed to spell `to`;
