@@ -5,7 +5,7 @@ namespace mainscreen {
 // The rotate gizmo: three world-axis rings (the axes move uses) at the move
 // gizmo's screen size. Dragging a ring turns the object about that axis by
 // the mouse's angle around the gizmo's centre on screen; snapping rounds the
-// turn to 15 degrees. One drag is one undo step.
+// turn to the set step. One drag is one undo step.
 // With `group`, every item turns about the world axis through the centre
 // `fo` sits at: its rotation turns and its origin swings round the centre.
 void rotateGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, editor::Document& doc, const splash::FlatObject& fo,
