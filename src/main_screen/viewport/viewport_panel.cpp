@@ -2,6 +2,54 @@
 
 namespace mainscreen {
 
+namespace {
+
+// The steps the gizmos snap to, under the arrow beside the magnet: saved with
+// Play's tools, like the Game view's toggles. Fields named snap.move, snap.turn
+// and snap.scale for scripted checks.
+void snapStepsPopup(State& st, ImRect anchor) {
+    const char* id = "##snapsteps";
+    placePopupBelow(id, anchor);
+    pushPopupStyle();
+    if (ImGui::BeginPopup(id)) {
+        struct Row {
+            const char *id, *label, *tip, *unit;
+            float editor::SnapSteps::* step;
+            int decimals;
+        };
+        static const Row rows[3] = {
+            {"snap.move", "Move", "Grid moved objects, waypoints and path points snap to, in metres.", "m", &editor::SnapSteps::move, 3},
+            {"snap.turn", "Rotate", "Steps the Rotate tool turns by.", "deg", &editor::SnapSteps::turn, 2},
+            {"snap.scale", "Scale", "Steps the Scale tool scales by.", "", &editor::SnapSteps::scale, 3},
+        };
+        editor::SnapSteps& steps = st.play.tools.snapSteps;
+        const float labelW = 56, fieldW = 96, rowH = size::field + space::xs;
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        bool done = false;
+        for (int i = 0; i < 3; ++i) {
+            const Row& row = rows[i];
+            const ImVec2 min = at + ImVec2(0, float(i) * rowH);
+            const ImRect field = property(row.id, ImRect(min, min + ImVec2(labelW + fieldW, size::field)), labelW, row.label, row.tip);
+            nameRect(row.id, field);
+            float v = steps.*row.step;
+            const FieldEdit fe = numberField((std::string(row.id) + ".field").c_str(), field, fmtShort(v, row.decimals).c_str(), row.unit, 0, nullptr, &v);
+            if (fe.changed) {
+                steps.*row.step = v;
+                steps = editor::clampSnapSteps(steps);
+            }
+            done |= fe.done;
+        }
+        ImGui::SetCursorScreenPos(at);
+        ImGui::Dummy(ImVec2(labelW + fieldW, 3 * rowH - space::xs));
+        if (done && !st.play.settingsFile.empty()) editor::savePlayTools(st.play.settingsFile, st.play.tools);
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleVar(4);
+    ImGui::PopStyleColor(2);
+}
+
+}  // namespace
+
 void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, viewport::Ps1View& view) {
     // Into prefab mode: the scene's camera kept and the prefab framed; back
     // out, the camera put back where it was.
@@ -151,12 +199,21 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
         if (iconButton("tool", tr, tIcons[i], st.tool == i, tTips[i])) st.tool = i;
         ImGui::PopID();
     }
-    ImRect snap(ImVec2(tools.Max.x + space::sm, p.y), ImVec2(tools.Max.x + space::sm + 34, p.y + 32));
+    // The magnet switches snapping; the arrow beside it opens the steps.
+    ImRect snap(ImVec2(tools.Max.x + space::sm, p.y), ImVec2(tools.Max.x + space::sm + 34 + 16, p.y + 32));
     dl->AddRectFilled(snap.Min, snap.Max, rgb(0x0e1014, 210), radius::button + 2);
     dl->AddRect(snap.Min, snap.Max, rgb(0xffffff, 14), radius::button + 2);
-    if (iconButton("snap", ImRect(snap.Min + ImVec2(2, 2), snap.Max - ImVec2(2, 2)), icon::magnet, st.snap,
-                   st.snap ? "Snap to grid: 0.25 m" : "Snap to grid: off (hold Ctrl to snap to 0.25 m)"))
+    const ImRect magnetR(snap.Min + ImVec2(2, 2), ImVec2(snap.Min.x + 32, snap.Max.y - 2));
+    const ImRect stepsR(ImVec2(magnetR.Max.x, magnetR.Min.y), snap.Max - ImVec2(2, 2));
+    const editor::SnapSteps& steps = st.play.tools.snapSteps;
+    const std::string stepsNow = fmtShort(steps.move) + " m, " + fmtShort(steps.turn, 1) + " degrees, scale " + fmtShort(steps.scale);
+    nameRect("vp.snap", magnetR);
+    nameRect("vp.snapsteps", stepsR);
+    if (iconButton("snap", magnetR, icon::magnet, st.snap,
+                   ((st.snap ? "Snap: on. " : "Snap: off, hold Ctrl to snap. ") + stepsNow).c_str()))
         st.snap = !st.snap;
+    if (iconButton("snapsteps", stepsR, icon::chevronDown, false, "How far moving, rotating and scaling snap")) ImGui::OpenPopup("##snapsteps");
+    snapStepsPopup(st, snap);
     ImRect giz(ImVec2(snap.Max.x + space::sm, p.y), ImVec2(snap.Max.x + space::sm + 34, p.y + 32));
     dl->AddRectFilled(giz.Min, giz.Max, rgb(0x0e1014, 210), radius::button + 2);
     dl->AddRect(giz.Min, giz.Max, rgb(0xffffff, 14), radius::button + 2);

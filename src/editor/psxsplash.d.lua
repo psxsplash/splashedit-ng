@@ -2592,22 +2592,21 @@ FixedPoint = {}
 ---@return FixedPointObject
 function FixedPoint.new(integer, fraction) end
 
---- Create a new FixedPoint from raw value
+--- The value whose raw number, in 1/4096ths, is raw_value.
 ---
 --- `FixedPoint.newFromRaw(raw_value)`
 ---@param raw_value number
 ---@return FixedPointObject
 function FixedPoint.newFromRaw(raw_value) end
 
---- Get raw value. Call it as FixedPoint.raw(fp).
+--- The value in 1/4096ths, a whole number. Also fp:raw().
 ---
 --- `FixedPoint.raw(self)`
 ---@param self FixedPointObject
 ---@return integer
 function FixedPoint.raw(self) end
 
---- Method to convert to a simple number (for simple calculations). Call it as
---- FixedPoint.toNumber(fp).
+--- The nearest whole number. Also fp:toNumber().
 ---
 --- `FixedPoint.toNumber(self)`
 ---@param self FixedPointObject
