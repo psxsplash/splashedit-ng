@@ -62,6 +62,16 @@ static void testRamPartSizes() {
     s.triggerBoxes = 40;
     CHECK(splash::collisionBytes(s) == 19072 + 64 * 52 + 32 * 36);
 
+    // Hit boxes: a record, an entry in the sorted list and two bits per other one (HitBoxes::bytesFor).
+    s = {};
+    s.hitBoxes = 3;
+    CHECK(splash::collisionBytes(s) == 216);
+    s.hitBoxes = 40;
+    s.triggerBoxes = 1;
+    CHECK(splash::collisionBytes(s) == 3200 + 36);
+    s.hitBoxes = 200;
+    CHECK(splash::collisionBytes(s) == 12288 + 36);
+
     // The memory card buffer: all of it or none.
     s = {};
     s.memCardUse = "scripts/save.lua line 2: MemCard.Save";

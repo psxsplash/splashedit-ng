@@ -153,10 +153,10 @@ struct ExportStats {
     size_t stringsLuaBytes = 0;
     // What psxsplash sizes its per-scene UI, collision and memory card
     // allocations by (budget.hh): the UI canvases and their elements the
-    // splashpack writes, its Dynamic colliders and Trigger boxes, and where a
+    // splashpack writes, its Dynamic colliders, Trigger boxes and Hit boxes, and where a
     // script first saves to or loads from the card ("scripts/x.lua line 3:
     // MemCard.Save"; "" when none does).
-    int uiCanvases = 0, uiElements = 0, colliders = 0, triggerBoxes = 0;
+    int uiCanvases = 0, uiElements = 0, colliders = 0, triggerBoxes = 0, hitBoxes = 0;
     std::string memCardUse;
 
     // Nav bake (Player or Navigation object). psxsplash only hands the camera
@@ -479,6 +479,8 @@ int exportedTriggerIndex(const Scene& scene, const Object* object);
 // psxsplash's CollisionSystem::MAX_TRIGGER_BOXES: boxes past it are not
 // registered and never fire.
 constexpr int kEngineTriggerBoxes = 32;
+// psxsplash's HitBoxes::MAX, the same for Hit boxes.
+constexpr int kEngineHitBoxes = 128;
 // The Problems entry of a 640x480 scene whose textures did not fit beside its
 // frame buffer: what is left of VRAM and what to cut.
 struct PsxTexture;

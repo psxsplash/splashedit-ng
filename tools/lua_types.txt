@@ -295,6 +295,12 @@ Trigger.IsInside(index: number): boolean
 Trigger.GetInside(): ...: integer
 Trigger.SetEnabled(index: number, enabled: boolean, fireEvents?: boolean)
 Trigger.IsEnabled(index: number): boolean
+Collision.GetGroups(object: EntityObject): integer
+Collision.SetGroups(object: EntityObject, groups: integer)
+Collision.GetHits(object: EntityObject): integer
+Collision.SetHits(object: EntityObject, groups: integer)
+Collision.InGroup(object: EntityObject, groups: integer): boolean
+Collision.IsTouching(object: EntityObject, other: EntityObject): boolean
 
 UI.FindCanvas(name: string): CanvasId
 UI.SetCanvasVisible(nameOrIndex: string|CanvasId, bool: boolean)
@@ -396,6 +402,9 @@ onDisable(self: EntityObject)
 onEnable(self: EntityObject)
 onInteract(self: EntityObject)
 onInteractEnter(self: EntityObject)
+onCollision(self: EntityObject, other: EntityObject)
+onCollisionEnd(self: EntityObject, other: EntityObject)
+onLeaveWalkable(self: EntityObject)
 onInteractExit(self: EntityObject)
 onNetData(str: string)
 onNetEvent(id: integer, arg: integer)

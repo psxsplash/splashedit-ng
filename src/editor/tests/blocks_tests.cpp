@@ -177,6 +177,7 @@ void testBlocks() {
     CHECK(lua(blockScript({}, hatStacks)) ==
           "function onCreate(self)\nend\n\nfunction onUpdate(self, dt)\nend\n\nfunction onCollideWithPlayer(self)\nend\n\n"
           "function onInteract(self)\nend\n\nfunction onInteractEnter(self)\nend\n\nfunction onInteractExit(self)\nend\n\n"
+          "function onCollision(self)\nend\n\nfunction onCollisionEnd(self)\nend\n\nfunction onLeaveWalkable(self)\nend\n\n"
           "function onButtonPress(self, button)\n    if button == Input.L1 then\n    end\nend\n\n"
           "function onButtonRelease(self, button)\n    if button == Input.L1 then\n    end\nend\n\n"
           "function onEnable(self)\nend\n\nfunction onDisable(self)\nend\n\n"
