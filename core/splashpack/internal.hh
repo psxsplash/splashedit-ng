@@ -189,6 +189,8 @@ void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, C
 
 bool lightReaches(const RuntimeLight& rl, const Mat34& m, const Bounds& local);
 
+// A world box as 6 fp12 words, min then max, Y down.
+void writeWorldBox(BinWriter& w, const Vec3& mn, const Vec3& mx, float gte);
 void writeWorldAabb(BinWriter& w, const Mat34& m, const Bounds& local, float gte);
 
 void writeRotation(BinWriter& w, Quat q);

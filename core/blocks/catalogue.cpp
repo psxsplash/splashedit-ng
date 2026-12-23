@@ -26,6 +26,12 @@ const std::vector<BlockSpec> kCatalogue = {
      "Runs the blocks under it when the player comes within this object's Interactable radius, whichever way they face."},
     {"on_interact_exit", K::Hat, "when the player goes out of range", 0, 0, F::None, "Events",
      "Runs the blocks under it when the player leaves this object's Interactable radius, or the object is switched off with them in it."},
+    {"on_collision", K::Hat, "when this hits something", 0, 0, F::None, "Events",
+     "Runs the blocks under it when this object's Hit box starts to touch an object in a group it hits."},
+    {"on_collision_end", K::Hat, "when this stops touching it", 0, 0, F::None, "Events",
+     "Runs the blocks under it when this object's Hit box no longer touches an object it hit, or that object is switched off."},
+    {"on_leave_walkable", K::Hat, "when this leaves the walkable floor", 0, 0, F::None, "Events",
+     "Runs the blocks under it when this object moves to where no walkable floor is under it, as at a wall or a ledge."},
     {"on_button_press", K::Hat, "when %f is pressed by %p", 0, 0, F::Button, "Events",
      "Runs the blocks under it when the chosen button is pressed, by any player or only the chosen one (1 to 8)."},
     {"on_button_release", K::Hat, "when %f is released by %p", 0, 0, F::Button, "Events",
@@ -226,6 +232,9 @@ const Hat kHats[] = {
     {"on_interact", "onInteract", "self", true},
     {"on_interact_enter", "onInteractEnter", "self", true},
     {"on_interact_exit", "onInteractExit", "self", true},
+    {"on_collision", "onCollision", "self", true},
+    {"on_collision_end", "onCollisionEnd", "self", true},
+    {"on_leave_walkable", "onLeaveWalkable", "self", true},
     {"on_button_press", "onButtonPress", "self, button", true},
     {"on_button_release", "onButtonRelease", "self, button", true},
     {"on_enable", "onEnable", "self", true},
@@ -243,13 +252,14 @@ const std::set<std::string, std::less<>> kReserved = {
     // event parameters
     "self", "dt", "index", "button", "byPlayer", "eventId", "eventNumber",
     // psxsplash API tables
-    "Actor", "Agent", "Animation", "Audio", "Camera", "Controls", "Convert", "Cutscene", "Debug", "Entity",
+    "Actor", "Agent", "Animation", "Audio", "Camera", "Collision", "CollisionGroup", "Controls", "Convert", "Cutscene", "Debug", "Entity",
     "FixedPoint", "Input", "Interact", "Light", "MemCard", "Net", "Persist", "Player", "PSXMath", "Random", "Scene",
     "Screen", "SkinnedAnim", "Sprite", "Tile", "Timer", "Trigger", "UI", "Vec3",
     // tables the export generates
     "Strings", "TimelineEvents", "TriggerBoxes",
     // event functions: a local of that name would capture the function
     "onCreate", "onUpdate", "onCollideWithPlayer", "onInteract", "onInteractEnter", "onInteractExit",
+    "onCollision", "onCollisionEnd", "onLeaveWalkable",
     "onButtonPress", "onButtonRelease", "onEnable",
     "onDisable", "onSceneCreationStart", "onSceneCreationEnd", "onTriggerEnter", "onTriggerExit",
     "onTimelineEvent",

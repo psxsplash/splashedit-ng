@@ -90,6 +90,7 @@ constexpr ImU32 player = rgb(0xff8fb1);
 constexpr ImU32 collider = rgb(0x46c98a);
 constexpr ImU32 nav = rgb(0x9fd36b);
 constexpr ImU32 trigger = rgb(0xe08cff);
+constexpr ImU32 hitBox = rgb(0xff7a6b);
 constexpr ImU32 interact = rgb(0xffb86b);
 constexpr ImU32 room = rgb(0x40e0d0);
 constexpr ImU32 portal = rgb(0xffe14d);
@@ -729,6 +730,8 @@ void scaleGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ed
                        const GizmoItems* group = nullptr);
 
 const std::optional<splash::Bounds>& localBounds(const editor::Document& doc, const std::string& path);
+// Sets the object's Hit box to its mesh's bounds; nothing without a usable mesh.
+void fitHitBox(const editor::Document& doc, splash::Object& o);
 
 void selectedBoxGl(const editor::Document& doc, const splash::FlatObject& fo, viewport::Vec3* lo,
                           viewport::Vec3* hi);
@@ -887,6 +890,9 @@ const char* bppLabel(splash::BitDepth d);
 const char* lightingLabel(splash::VertexColorMode m);
 
 const char* colliderLabel(splash::ColliderKind k);
+// The Platform switch of a static collider, one object or several.
+inline constexpr const char* kPlatformTip =
+    "The player can jump onto it and walk off its edges. For raised blocks whose top is wider than twice the player's Radius.";
 
 const char* lightKindLabel(splash::LightKind k);
 
