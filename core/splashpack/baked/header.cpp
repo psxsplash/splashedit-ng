@@ -73,11 +73,16 @@ void writeHeader(BakedExport& bk) {
     const int turnRaw = int(std::clamp(std::lround(bk.turnSpeed / 180.f * 4096.f / 30.f), 0L, 65535L));
     const int threshRaw = int(std::clamp(std::lround(bk.stickThreshold * 127.f), 1L, 127L));
     const int sprintByte = bk.sprintToggle ? 1 : 0;
-    const bool v33 = turnRaw != 80 || sprintByte != 0 || threshRaw != 64;
+    // v34 changes no layout: v33's header, and Tri flag 0x10 with a blend mode
+    // in the two bits above it, which an older psxsplash would draw opaque.
+    const bool v34 = std::any_of(exporters.begin(), exporters.end(), [](const ExpObject& e) {
+        return std::any_of(e.tris.begin(), e.tris.end(), [](const PsxTri& t) { return t.blend != Blend::Opaque; });
+    });
+    const bool v33 = v34 || turnRaw != 80 || sprintByte != 0 || threshRaw != 64;
     const bool v30Header = hasShine || manySkinClips || hasParticles || v33;
     w.u8('S');
     w.u8('P');
-    w.u16(v33 ? 33 : hasParticles ? particles::kSplashpackVersion : manySkinClips ? 31 : hasShine ? 30 : !backgrounds.empty() ? 29 : hasShadows ? 28 : 27);
+    w.u16(v34 ? 34 : v33 ? 33 : hasParticles ? particles::kSplashpackVersion : manySkinClips ? 31 : hasShine ? 30 : !backgrounds.empty() ? 29 : hasShadows ? 28 : 27);
     w.u16(uint16_t(luaFiles.size()));
     w.u16(uint16_t(exporters.size()));
     res.stats.gameObjects = int(exporters.size());

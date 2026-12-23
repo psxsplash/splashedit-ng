@@ -48,6 +48,13 @@ struct Shine {
     ShineBlend blend = ShineBlend::Add;
 };
 
+// How a material or a UI element is drawn over what is behind it: opaque, or
+// one of the PS1's four semi-transparency modes (B behind, F in front):
+// (B + F) / 2, B + F, B - F, B + F / 4. The console blends an untextured
+// primitive everywhere and a textured one only at its texels with STP (bit
+// 15) set.
+enum class Blend : uint8_t { Opaque = 0, Half = 1, Add = 2, Subtract = 3, AddQuarter = 4 };
+
 struct Material {
     std::string texture;  // project-relative path, empty = untextured
     std::array<float, 4> color{1, 1, 1, 1};
@@ -60,6 +67,10 @@ struct Material {
     // share one palette, one CLUT in VRAM. Empty = its own palette; ignored at
     // 16bpp. After bitDepth for the same reason.
     std::string paletteGroup = {};
+    // Drawn semi-transparent (splashpack Tri flag 0x10). Its texture gets STP
+    // on every texel it draws, unless its palette sidecar sets STP on colours
+    // of its own: then only those blend, and black is drawn one step off black.
+    Blend blend = Blend::Opaque;
 };
 
 // The clips a skin may carry: SKINMESH_MAX_CLIPS in psxsplash skinmesh.hh.
@@ -580,15 +591,12 @@ struct UIFont {
 
 enum class UIElementType : uint8_t { Image = 0, Box = 1, Text = 2, Progress = 3, Line = 4 };
 
-// How an element is drawn over what is already on screen: opaque, or one of
-// the PS1's four semi-transparency modes (B = what is behind, F = the element's
-// colour). The values are the code the splashpack stores in bits 1-3 of the
-// element flags byte (psxsplash src/uiblend.hh). A textured primitive (Image,
-// Text) blends only the texels with STP (bit 15) set, so the export sets it on
-// the drawn texels or CLUT entries of a blended image and on the palette of a
+// A UI element's Blend. The splashpack stores its value in bits 1-3 of the
+// element flags byte (psxsplash src/uiblend.hh). The export sets STP on the
+// drawn texels or CLUT entries of a blended image and on the palette of a
 // grey font a blended text uses; psxsplash sets it on a binary font's white.
 // Text in the system font always draws opaque (psyqo's chainprintf).
-enum class UIBlend : uint8_t { Opaque = 0, Half = 1, Add = 2, Subtract = 3, AddQuarter = 4 };
+using UIBlend = Blend;
 struct UICanvas;
 struct UIElement;
 // Whether element `e` of `canvas` draws with its blend: every one but Text in

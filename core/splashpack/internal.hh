@@ -59,6 +59,7 @@ struct PsxTri {
     int textureIndex;     // -1 = untextured
     bool shine = false;   // drawn again through the object's reflection texture (Tri flag 0x4)
     bool decal = false;   // a decal piece (core/decal.hh): Tri flag 0x8
+    Blend blend = Blend::Opaque;  // Tri flag 0x10, and the GPU's blend mode in the two bits above it
 };
 
 struct Color {

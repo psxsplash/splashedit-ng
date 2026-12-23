@@ -362,13 +362,16 @@ void remapTextures(BakedExport& bk) {
     auto& vram = bk.vram;
     // Remap each object's texture list to the packed (deduplicated) textures.
     std::map<std::string, PsxTexture*> packedBySource;
+    auto keyOf = [](const PsxTexture& t) {
+        return t.source + "#" + std::to_string(int(t.bitDepth)) + "#" + t.paletteGroup + (t.semiTransparent ? "#stp" : "");
+    };
     for (Atlas& a : vram.atlases)
-        for (PsxTexture* t : a.textures) packedBySource[t->source + "#" + std::to_string(int(t->bitDepth)) + "#" + t->paletteGroup] = t;
+        for (PsxTexture* t : a.textures) packedBySource[keyOf(*t)] = t;
     for (ExpObject& e : exporters) {
         std::vector<int> remap(e.textures.size(), -1);
         for (size_t i = 0; i < e.textures.size(); i++) {
             const PsxTexture* t = e.textures[i];
-            auto it = packedBySource.find(t->source + "#" + std::to_string(int(t->bitDepth)) + "#" + t->paletteGroup);
+            auto it = packedBySource.find(keyOf(*t));
             if (it == packedBySource.end()) continue;
             auto f = std::find(e.finalTextures.begin(), e.finalTextures.end(), it->second);
             if (f == e.finalTextures.end()) {

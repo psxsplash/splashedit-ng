@@ -69,7 +69,8 @@ def test_skininfo(editor, keep, check):
     shot = os.path.join(tmp, 'skin.png')
 
     # At 15 fps: two bones, both clips, sizes that add up, the row in the panel.
-    lines, rects = run([], shot=shot)
+    show = ['--scroll-to', '@obj.skininfo', '--wait', '3']
+    lines, rects = run(show, shot=shot)
     head, clips = parse(lines)
     check('Arm prints its skin: 2 bones, 2 clips', head is not None and head[0] == 2 and len(lines) == 3 and
           lines[0].startswith('skin: Arm bones 2 clips 2 bytes '), lines)
@@ -83,7 +84,7 @@ def test_skininfo(editor, keep, check):
 
     # Before the export lands the row already has its full height: same rect,
     # no skin: lines (the export is held back 60 s).
-    early, early_rects = run([], wait_export=False, env={'SPLASHEDIT_EXPORT_DELAY_MS': '60000'})
+    early, early_rects = run(show, wait_export=False, env={'SPLASHEDIT_EXPORT_DELAY_MS': '60000'})
     check('before the export there are no skin lines', early == [], early)
     check('and the Baked row is already its final size', early_rects.get('obj.skininfo') == rects.get('obj.skininfo'),
           (early_rects.get('obj.skininfo'), rects.get('obj.skininfo')))

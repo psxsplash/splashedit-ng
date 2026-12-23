@@ -32,6 +32,7 @@ Object readObject(const json& j) {
                     mat.bitDepth = BitDepth(mbd);
                 }
                 if (mj.contains("paletteGroup")) mat.paletteGroup = mj["paletteGroup"].get<std::string>();
+                if (mj.contains("blend")) mat.blend = enumFrom(mj["blend"], kBlends);
                 if (mj.contains("shine") && mj["shine"].is_object()) {
                     const json& sj = mj["shine"];
                     if (sj.contains("texture") && !sj["texture"].is_null()) mat.shine.texture = sj["texture"].get<std::string>();
