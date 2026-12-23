@@ -62,6 +62,7 @@ ExportResult exportSplashpackBaked(const Scene& scene, const fs::path& root, con
     writeBackgrounds(bk);
     writeShine(bk);
     writeParticleTable(bk);
+    writeLodTable(bk);
     writeMemCardRecord(bk);
     writeStreamTable(bk);
     saveSplashpackAndGeo(bk);

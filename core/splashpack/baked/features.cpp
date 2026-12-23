@@ -338,6 +338,7 @@ void sizeBumpAllocator(BakedExport& bk) {
     {
         uint64_t streamTotal = 0, streamShiny = 0;
         for (size_t i = 0; i < exporters.size(); i++) {
+            if (isLodVersion(*exporters[i].obj)) continue;
             uint64_t shiny = 0;
             if (exporters[i].shineTexture)
                 for (const PsxTri& t : exporters[i].tris) shiny += t.shine;

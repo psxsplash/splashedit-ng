@@ -133,6 +133,7 @@ add_library(splashcore STATIC
     splashpack/lighting.cpp
     splashpack/mesh.cpp
     splashpack/sequences.cpp
+    splashpack/lod.cpp
     splashpack/streaming.cpp
     splashpack/ui.cpp
     splashpack/util.cpp

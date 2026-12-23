@@ -96,6 +96,16 @@ struct SkinComponent {
     ExtraKeys extra;
 };
 
+// A simpler version of a mesh, drawn in its place from `from` metres away
+// (measured to the object's bounds) up to where the next one starts.
+struct LodLevel {
+    std::string mesh;  // project-relative path to a .mesh, with the object's materials
+    float from = 20;
+    bool untextured = false;  // each material's average colour in place of its texture
+    ExtraKeys extra;
+};
+constexpr size_t kMaxLodLevels = 3;  // psxsplash LOD_MAX_VERSIONS, less the object's own mesh
+
 struct MeshComponent {
     std::string mesh;  // project-relative path to a .mesh
     std::vector<Material> materials;
@@ -120,6 +130,9 @@ struct MeshComponent {
     // drawn while one shows; on, it stays 3D (it moves, or must sort with
     // the characters).
     bool keep3dInFixedCameras = false;
+    std::vector<LodLevel> lods;  // nearest first
+    float lodHideFrom = 0;       // metres from which nothing of it is drawn; 0 = never
+    int lodLevel = 0;            // not saved: 1.. on the objects the exporter makes of `lods`, -1 on theirs
     ExtraKeys extra;
 };
 

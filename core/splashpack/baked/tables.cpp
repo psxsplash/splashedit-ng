@@ -541,6 +541,42 @@ void writeShine(BakedExport& bk) {
     }
 }
 
+void writeLodTable(BakedExport& bk) {
+    if (!bk.hasLods) return;
+    // ---- levels of detail (v36): {u16 count, u16 0}, then 24-byte records
+    // (psxsplash lodmath.hh LodRecord).
+    auto& w = bk.w;
+    std::map<const Object*, uint16_t> index;
+    std::vector<size_t> bases;
+    for (size_t i = 0; i < bk.exporters.size(); i++) {
+        index[bk.exporters[i].obj] = uint16_t(i);
+        const MeshComponent& mc = *bk.exporters[i].mc;
+        if (!mc.lods.empty() || mc.lodHideFrom > 0) bases.push_back(i);
+    }
+    w.align4();
+    w.patchU32(bk.lodTableOffsetPos, uint32_t(w.pos()));
+    w.u16(uint16_t(bases.size()));
+    w.u16(0);
+    const auto distance = [&](float metres) { return uint16_t(std::clamp(std::lround(metres / bk.gte * 4096.f), 1L, 0x7fffL)); };
+    for (size_t b : bases) {
+        const MeshComponent& mc = *bk.exporters[b].mc;
+        std::array<uint16_t, 4> objects{uint16_t(b), 0, 0, 0}, distances{};
+        size_t n = 1;
+        for (const Object& c : bk.exporters[b].obj->children)
+            if (isLodVersion(c) && index.count(&c)) {
+                distances[n - 1] = distance(mc.lods[size_t(c.mesh->lodLevel) - 1].from);
+                objects[n++] = index[&c];
+            }
+        distances[n - 1] = mc.lodHideFrom > 0 ? distance(mc.lodHideFrom) : uint16_t(0);
+        for (uint16_t o : objects) w.u16(o);
+        w.u8(uint8_t(n));
+        w.u8(mc.lodHideFrom > 0);
+        w.u16(0);
+        for (uint16_t d : distances) w.u16(d);
+        w.u32(0);
+    }
+}
+
 void writeParticleTable(BakedExport& bk) {
     auto& emitters = bk.emitters;
     const auto& hasParticles = bk.hasParticles;

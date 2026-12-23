@@ -131,6 +131,8 @@ struct BakedExport {
     size_t backgroundTableOffsetPos = 0;
     size_t shineTableOffsetPos = 0;
     size_t particleTableOffsetPos = 0;
+    size_t lodTableOffsetPos = 0;
+    bool hasLods = false;
     std::vector<size_t> luaOffsetPos;
     std::vector<size_t> meshOffsetPos;
     std::function<void(BinWriter&, const ExpObject&, const PsxTri&)> writeTri;
@@ -205,6 +207,7 @@ void writeShadows(BakedExport& bk);
 void writeBackgrounds(BakedExport& bk);
 void writeShine(BakedExport& bk);
 void writeParticleTable(BakedExport& bk);
+void writeLodTable(BakedExport& bk);
 void writeMemCardRecord(BakedExport& bk);
 void writeStreamTable(BakedExport& bk);
 

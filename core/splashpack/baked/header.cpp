@@ -80,11 +80,14 @@ void writeHeader(BakedExport& bk) {
     });
     // v35 changes no layout either: some meshes are compact (compactmesh.hh).
     const bool v35 = st.compactMeshes > 0;
-    const bool v33 = v35 || v34 || turnRaw != 80 || sprintByte != 0 || threshRaw != 64;
+    // v36 adds the offset of the table of levels of detail (4 bytes at 176).
+    bk.hasLods = std::any_of(exporters.begin(), exporters.end(),
+                             [](const ExpObject& e) { return !e.mc->lods.empty() || e.mc->lodHideFrom > 0; });
+    const bool v33 = bk.hasLods || v35 || v34 || turnRaw != 80 || sprintByte != 0 || threshRaw != 64;
     const bool v30Header = hasShine || manySkinClips || hasParticles || v33;
     w.u8('S');
     w.u8('P');
-    w.u16(v35 ? kCompactMeshVersion : v34 ? 34 : v33 ? 33 : hasParticles ? particles::kSplashpackVersion : manySkinClips ? 31 : hasShine ? 30 : !backgrounds.empty() ? 29 : hasShadows ? 28 : 27);
+    w.u16(bk.hasLods ? 36 : v35 ? kCompactMeshVersion : v34 ? 34 : v33 ? 33 : hasParticles ? particles::kSplashpackVersion : manySkinClips ? 31 : hasShine ? 30 : !backgrounds.empty() ? 29 : hasShadows ? 28 : 27);
     w.u16(uint16_t(luaFiles.size()));
     w.u16(uint16_t(exporters.size()));
     res.stats.gameObjects = int(exporters.size());
@@ -202,6 +205,10 @@ void writeHeader(BakedExport& bk) {
         w.u16(uint16_t(turnRaw));
         w.u8(uint8_t(sprintByte));
         w.u8(uint8_t(threshRaw));
+    }
+    if (bk.hasLods) {
+        bk.lodTableOffsetPos = w.pos();
+        w.u32(0);
     }
 }
 

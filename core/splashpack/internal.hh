@@ -148,6 +148,12 @@ struct SkinTarget {
 // the psyqo primitive: GouraudTriangle 6 words, GouraudTexturedTriangle 9,
 // Rectangle 3, Sprite 4, Line 3, TPage 1, TexturedQuad 9, MaskControl 1 and
 // psxsplash screenfx.cpp's one-word TexWindow.
+// The scene with each mesh's levels of detail as nameless children of its object
+// (MeshComponent::lodLevel), or nothing when it has none. Problems go in res.
+std::optional<Scene> expandLods(const Scene& scene, const fs::path& root, ExportResult& res);
+// Whether e is a farther version of another object: drawn in place of it.
+inline bool isLodVersion(const Object& o) { return o.mesh && o.mesh->lodLevel > 0; }
+
 constexpr uint32_t kFragGouraudTri = 28, kFragTexturedTri = 40, kFragRect = 16, kFragSprite = 20, kFragLine = 16,
                    kFragTPage = 8, kFragTexturedQuad = 40, kFragMaskControl = 8, kFragTexWindow = 8;
 // The screen psxsplash draws: the pack's video mode byte is 0, 320x240 progressive

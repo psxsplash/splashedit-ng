@@ -365,6 +365,8 @@ std::optional<ExportResult> buildTriangles(BakedExport& bk) {
     const Color ambient{a[0], a[1], a[2]};
     for (ExpObject& e : exporters) buildTris(e, gte, e.dynamicLit ? bakedOnlyLights : lights, ambient, res);
     if (!res.ok()) return res;
+    for (ExpObject& e : exporters)
+        if (isLodVersion(*e.obj)) e.drawn.clear();  // a decal lies on the nearest version only
     addDecals(exporters, textureStore, imageFor, gte, res);
     if (!res.ok()) return res;
     return std::nullopt;

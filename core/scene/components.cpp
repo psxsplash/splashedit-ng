@@ -37,6 +37,17 @@ json writeMesh(const MeshComponent& m) {
     // The painted layer, rrggbb hex per vertex (encodeVertexPaint); only once painted.
     if (!m.paint.empty()) j["paintColors"] = encodeVertexPaint(m.paint);
     if (m.keep3dInFixedCameras) j["keep3dInFixedCameras"] = true;
+    if (!m.lods.empty()) {
+        json levels = json::array();
+        for (const LodLevel& l : m.lods) {
+            json lj = {{"mesh", l.mesh}, {"from", l.from}};
+            if (l.untextured) lj["untextured"] = true;
+            putExtras(lj, l.extra);
+            levels.push_back(lj);
+        }
+        j["lods"] = levels;
+    }
+    if (m.lodHideFrom > 0) j["lodHideFrom"] = m.lodHideFrom;
     putExtras(j, m.extra);
     return j;
 }

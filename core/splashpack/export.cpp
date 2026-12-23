@@ -13,6 +13,13 @@ static void putFirst(ExportResult& res, const std::vector<std::string>& warnings
 
 ExportResult exportSplashpack(const Scene& scene, const fs::path& root, const fs::path& out,
                               const ExportOptions& options) {
+    ExportResult lods;
+    if (const std::optional<Scene> expanded = expandLods(scene, root, lods)) {
+        if (!lods.ok()) return lods;
+        ExportResult res = exportSplashpack(*expanded, root, out, options);
+        putFirst(res, lods.warnings);
+        return res;
+    }
     // Localised strings first: keyed UI texts take the default language, and
     // the scene's keys become the strings library.
     const StringTable table = readStringTable(stringTablePath(root));

@@ -482,9 +482,9 @@ bool parseTagScene(const std::vector<uint8_t>& b, TagScene& out, std::string* er
     const uint32_t version = rd16(b, 2), luaFiles = rd16(b, 4), objects = rd16(b, 6);
     // The exporter writes v27 to v33 (core/splashpack.cpp, header). A newer version may
     // grow the header, so it is refused rather than misread: bump this with it.
-    if (version > 35) return bad("splashpack version newer than this reader");
+    if (version > 36) return bad("splashpack version newer than this reader");
     // splashpackHeaderSize (docs/splashpack-format.md, header).
-    const size_t header = version >= 33 ? 176 : version >= 32 ? 172 : version >= 30 ? 168 : version >= 29 ? 164 : version >= 28 ? 160 : version >= 25 ? 156 : version >= 24 ? 148 : version >= 22 ? 144 : version >= 21 ? 128 : 120;
+    const size_t header = version >= 36 ? 180 : version >= 33 ? 176 : version >= 32 ? 172 : version >= 30 ? 168 : version >= 29 ? 164 : version >= 28 ? 160 : version >= 25 ? 156 : version >= 24 ? 148 : version >= 22 ? 144 : version >= 21 ? 128 : 120;
     const size_t table = header + 8 * size_t(luaFiles);
     constexpr size_t kObject = 92;
     if (table + kObject * objects > b.size()) return bad("splashpack object table runs past the end");

@@ -100,6 +100,7 @@ BumpNeed bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& obj
         return kFragTexturedTri + (fog && half && t.textureIndex >= 0 ? kFragTPage : 0);
     };
     for (size_t i = 0; i < objs.size(); i++) {
+        if (isLodVersion(*objs[i].obj)) continue;  // never drawn beside its larger one
         for (const PsxTri& t : objs[i].tris) {
             if (t.shine && objs[i].shineTexture) (streamed[i] ? streamShine : anyShine) = true;
             if (streamed[i]) {

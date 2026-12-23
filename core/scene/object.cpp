@@ -62,11 +62,22 @@ Object readObject(const json& j) {
                 m.paint = std::move(*p);
             }
             m.keep3dInFixedCameras = c.value("keep3dInFixedCameras", false);
+            if (c.contains("lods"))
+                for (const json& lj : c["lods"]) {
+                    LodLevel l;
+                    l.mesh = lj.at("mesh").get<std::string>();
+                    l.from = lj.value("from", l.from);
+                    l.untextured = lj.value("untextured", false);
+                    json known = {{"mesh", nullptr}, {"from", nullptr}, {"untextured", nullptr}};
+                    l.extra = extrasOf(lj, known);
+                    m.lods.push_back(std::move(l));
+                }
+            m.lodHideFrom = c.value("lodHideFrom", 0.f);
             {
                 // The shadow keys are the mesh's own even when they hold the default;
                 // keep3dInFixedCameras is written only when on, so an explicit false is known too.
                 json written = writeMesh(m);
-                for (const char* k : {"shadow", "shadowSize", "shadowDarkness", "keep3dInFixedCameras"}) written[k] = nullptr;
+                for (const char* k : {"shadow", "shadowSize", "shadowDarkness", "keep3dInFixedCameras", "lods", "lodHideFrom"}) written[k] = nullptr;
                 m.extra = extrasOf(c, written);
             }
             o.mesh = m;

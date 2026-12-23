@@ -27,6 +27,7 @@ void planStreaming(const Scene& scene, std::vector<ExpObject>& exporters, std::v
     for (size_t i = 0; i < exporters.size(); i++) {
         const ExpObject& e = exporters[i];
         if (e.tris.empty() || e.obj->script || e.obj->skin || e.obj->agent) continue;
+        if (isLodVersion(*e.obj) || (e.mc && (!e.mc->lods.empty() || e.mc->lodHideFrom > 0))) continue;
         if (e.obj->hitBox || (e.obj->collider && e.obj->collider->kind == ColliderKind::Dynamic)) continue;
         if (std::any_of(interactables.begin(), interactables.end(), [&](const FlatObject* fo) { return fo->object == e.obj; }))
             continue;
