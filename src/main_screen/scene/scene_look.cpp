@@ -12,6 +12,7 @@ ObjectLook lookOf(editor::ComponentKind k) {
         case K::Player: return {icon::user, kind::player};
         case K::Navigation: return {icon::grid, kind::nav};
         case K::Trigger: return {icon::maximize, kind::trigger};
+        case K::HitBox: return {icon::squareDashed, kind::hitBox};
         case K::Interactable: return {icon::pointer, kind::interact};
         case K::Audio: return {icon::volume, kind::audio};
         case K::Skin: return {icon::play, kind::camera};
@@ -41,6 +42,7 @@ ObjectLook lookOf(const splash::Object& o, bool expanded) {
     if (o.player) return lookOf(K::Player);
     if (o.trigger) return lookOf(K::Trigger);
     if (o.interactable) return lookOf(K::Interactable);
+    if (o.hitBox) return lookOf(K::HitBox);
     if (o.audio) return lookOf(K::Audio);
     if (o.portal) return lookOf(K::Portal);
     if (o.room) return lookOf(K::Room);

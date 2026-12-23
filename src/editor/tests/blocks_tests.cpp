@@ -177,6 +177,7 @@ void testBlocks() {
     CHECK(lua(blockScript({}, hatStacks)) ==
           "function onCreate(self)\nend\n\nfunction onUpdate(self, dt)\nend\n\nfunction onCollideWithPlayer(self)\nend\n\n"
           "function onInteract(self)\nend\n\nfunction onInteractEnter(self)\nend\n\nfunction onInteractExit(self)\nend\n\n"
+          "function onCollision(self)\nend\n\nfunction onCollisionEnd(self)\nend\n\nfunction onLeaveWalkable(self)\nend\n\n"
           "function onButtonPress(self, button)\n    if button == Input.L1 then\n    end\nend\n\n"
           "function onButtonRelease(self, button)\n    if button == Input.L1 then\n    end\nend\n\n"
           "function onEnable(self)\nend\n\nfunction onDisable(self)\nend\n\n"
@@ -405,7 +406,7 @@ void testBlocks() {
         labelsOk = labelsOk && (std::string(s.label).find("%f") != std::string::npos) == (s.field != splash::BlockField::None);
         labelsOk = labelsOk && (s.kind == splash::BlockKind::CBlock) == (s.bodies > 0);
     }
-    CHECK(ops.size() == splash::blockCatalogue().size() && hats == 14 && hatsFirst && labelsOk);
+    CHECK(ops.size() == splash::blockCatalogue().size() && hats == 17 && hatsFirst && labelsOk);
     CHECK(splash::findBlockSpec("move_by") && splash::findBlockSpec("move_by")->args == 3 && !splash::findBlockSpec("fly"));
     CHECK(splash::blockButtons().size() == 18 && splash::blockButtons().front() == "CROSS" && splash::blockButtons().back() == "MOUSE_RIGHT");
 

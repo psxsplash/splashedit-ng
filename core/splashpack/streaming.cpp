@@ -27,7 +27,7 @@ void planStreaming(const Scene& scene, std::vector<ExpObject>& exporters, std::v
     for (size_t i = 0; i < exporters.size(); i++) {
         const ExpObject& e = exporters[i];
         if (e.tris.empty() || e.obj->script || e.obj->skin || e.obj->agent) continue;
-        if (e.obj->collider && e.obj->collider->kind == ColliderKind::Dynamic) continue;
+        if (e.obj->hitBox || (e.obj->collider && e.obj->collider->kind == ColliderKind::Dynamic)) continue;
         if (std::any_of(interactables.begin(), interactables.end(), [&](const FlatObject* fo) { return fo->object == e.obj; }))
             continue;
         if (trackTargets.count(e.obj->name) || namedInLua(e.obj->name)) continue;
@@ -56,7 +56,7 @@ void planStreaming(const Scene& scene, std::vector<ExpObject>& exporters, std::v
     };
     if (cands.empty()) {
         warn(StreamProblem::NothingStreams, "Nothing can stream",
-             "Objects with a script, a skin, an interaction, an agent, a dynamic collider or an animation track stay loaded, and so "
+             "Objects with a script, a skin, an interaction, an agent, a dynamic collider, a hit box or an animation track stay loaded, and so "
              "do objects a script names. Take the script off scenery that does not need one, or turn streaming off.");
         return;
     }
