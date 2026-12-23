@@ -255,7 +255,7 @@ static void gizmoCube(ImDrawList* dl, const viewport::Ps1View& view, ImRect r, s
 // local) ending in cubes, a centre cube for uniform scale, and a square
 // between each pair of handles that scales that pair together. Dragging a
 // handle by its own screen length doubles that axis; the centre scales by
-// the drag up and to the right, a square by the drag out through it. Snapping rounds to 0.1, and no component
+// the drag up and to the right, a square by the drag out through it. Snapping rounds to the set step, and no component
 // ever reaches zero or changes sign. One drag is one undo step.
 // With `group`, the handles lie along the primary object's axes at the
 // centre `fo` sits at. Each item's own scale changes as the primary's would
