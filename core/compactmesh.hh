@@ -1,5 +1,5 @@
 // A mesh whose triangles share their corners (psxsplash src/compactmesh.hh,
-// splashpack v37): 12 to 20 bytes a triangle in a usual level, against the 52
+// splashpack v35): 12 to 20 bytes a triangle in a usual level, against the 52
 // of a Tri record.
 #pragma once
 
@@ -11,7 +11,7 @@ namespace splash {
 
 constexpr size_t kTriBytes = 52;
 constexpr uint32_t kCompactMeshFlag = 0x100000;  // object flag: meshOffset is a compact mesh
-constexpr uint16_t kCompactMeshVersion = 37;
+constexpr uint16_t kCompactMeshVersion = 35;
 // Up to this many bytes of Tri records a scene keeps them, and exports for the
 // engines that do not know compact meshes.
 constexpr size_t kCompactAboveBytes = 128 * 1024;

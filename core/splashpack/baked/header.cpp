@@ -78,13 +78,13 @@ void writeHeader(BakedExport& bk) {
     const bool v34 = std::any_of(exporters.begin(), exporters.end(), [](const ExpObject& e) {
         return std::any_of(e.tris.begin(), e.tris.end(), [](const PsxTri& t) { return t.blend != Blend::Opaque; });
     });
-    // v37 changes no layout either: some meshes are compact (compactmesh.hh).
-    const bool v37 = st.compactMeshes > 0;
-    const bool v33 = v37 || v34 || turnRaw != 80 || sprintByte != 0 || threshRaw != 64;
+    // v35 changes no layout either: some meshes are compact (compactmesh.hh).
+    const bool v35 = st.compactMeshes > 0;
+    const bool v33 = v35 || v34 || turnRaw != 80 || sprintByte != 0 || threshRaw != 64;
     const bool v30Header = hasShine || manySkinClips || hasParticles || v33;
     w.u8('S');
     w.u8('P');
-    w.u16(v37 ? kCompactMeshVersion : v34 ? 34 : v33 ? 33 : hasParticles ? particles::kSplashpackVersion : manySkinClips ? 31 : hasShine ? 30 : !backgrounds.empty() ? 29 : hasShadows ? 28 : 27);
+    w.u16(v35 ? kCompactMeshVersion : v34 ? 34 : v33 ? 33 : hasParticles ? particles::kSplashpackVersion : manySkinClips ? 31 : hasShine ? 30 : !backgrounds.empty() ? 29 : hasShadows ? 28 : 27);
     w.u16(uint16_t(luaFiles.size()));
     w.u16(uint16_t(exporters.size()));
     res.stats.gameObjects = int(exporters.size());
