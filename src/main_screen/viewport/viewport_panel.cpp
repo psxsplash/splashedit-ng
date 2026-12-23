@@ -28,6 +28,7 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
     view.clean = st.viewMode == 1;
     view.cullBack = st.cullBack;
     view.wireframe = st.wireframe;
+    view.fullDetail = st.tool == 4;  // Paint works on the object's own mesh
     scriptLine("view.faces", std::string("scene view: cull back faces ") + (st.cullBack ? "on" : "off") + ", wireframe " +
                                  (st.wireframe ? "on" : "off"));
     // In pixels, so the clean view stays sharp at any UI scale or pixel density.
@@ -287,6 +288,12 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
     // The selected path's points drag the same way, on the horizontal plane
     // at their own world height; the scene keeps them in object space.
     pathPointDrag(st, doc, view, r, mn, sz, sel, previewing);
+    if (namedRectsOn()) {
+        std::string levels;
+        for (const auto& [object, level] : view.lodLevels())
+            if (object < shown.size()) levels += " " + shown[object].object->name + " " + std::to_string(level);
+        scriptLine("view.lods", levels.empty() ? std::string() : "scene view: levels of detail" + levels);
+    }
     // Scripted tests: how many triangles the scene view draws a shine over.
     if (namedRectsOn()) {
         static size_t shineReported = 0;

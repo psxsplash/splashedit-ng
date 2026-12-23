@@ -90,6 +90,8 @@ void modelImportSection(ObjectInspector& cx);
 // sections/mesh.cpp
 void meshSection(ObjectInspector& cx);
 void shineSection(ObjectInspector& cx, const ImRect& add, float& bottom);
+// sections/levels_of_detail.cpp
+void lodSection(ObjectInspector& cx, float& bottom);
 // sections/collider_light_script.cpp
 void colliderSection(ObjectInspector& cx);
 void lightSection(ObjectInspector& cx);

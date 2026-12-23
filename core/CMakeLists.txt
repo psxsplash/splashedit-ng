@@ -153,6 +153,7 @@ add_library(splashcore STATIC
     sortcheck.cpp
     compactmesh.cpp
     decal.cpp
+    lod.cpp
     unity_import/yaml.cpp
     unity_import/project.cpp
     unity_import/builtin_meshes.cpp

@@ -644,6 +644,7 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     // so an object without shine draws every other row where it always did.
     float bottom = add.Max.y;
     shineSection(cx, add, bottom);
+    lodSection(cx, bottom);
     if (lockedFrom) {
         ImGui::EndDisabled();
         // Drawn over what it covers: the custom-drawn fields ignore ImGui's disabled alpha.

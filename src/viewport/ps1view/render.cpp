@@ -111,8 +111,24 @@ bool Ps1View::init() {
     return true;
 }
 
+// The level for the view's distance; back to a nearer one takes a sixteenth
+// less, as on the console (psxsplash lodmath.hh).
+size_t Ps1View::lodLevelAt(const LodShown& l) const {
+    if (fullDetail || m_ortho) return 0;
+    const auto gap = [](float v, float lo, float hi) { return v < lo ? lo - v : v > hi ? v - hi : 0.f; };
+    const splash::Vec3 d{gap(m_eye.x, l.lo.x, l.hi.x), gap(m_eye.y, l.lo.y, l.hi.y), gap(-m_eye.z, l.lo.z, l.hi.z)};
+    const float distance = std::sqrt(splash::sqrMagnitude(d));
+    size_t level = 0;
+    while (level < l.from.size() && distance >= (level < l.level ? l.from[level] * 15 / 16 : l.from[level])) level++;
+    return level;
+}
+
+bool Ps1View::lodsChanged() const {
+    return std::any_of(m_lods.begin(), m_lods.end(), [&](const LodShown& l) { return lodLevelAt(l) != l.level; });
+}
+
 void Ps1View::sync() {
-    if (!m_built || m_previewDirty || (m_doc && m_doc->revision() != m_builtRevision)) {
+    if (!m_built || m_previewDirty || lodsChanged() || (m_doc && m_doc->revision() != m_builtRevision)) {
         if (m_doc) m_builtRevision = m_doc->revision();
         m_previewDirty = false;
         rebuild();

@@ -20,6 +20,7 @@
 #include "gl.h"
 #include "scene.hh"
 #include "decal.hh"
+#include "lod.hh"
 #include "splashpack.hh"
 #include "terrain.hh"
 #include "uvtile.hh"
@@ -60,6 +61,8 @@ void Ps1View::rebuild() {
     m_pick.clear();
     m_decalInfo.clear();
     m_posed.reset();
+    const std::vector<LodShown> lodsBefore = std::move(m_lods);
+    m_lods.clear();
     if (!m_doc) {
         // No scene: the screen-space sky fills the background on its own.
         m_built = true;
@@ -90,6 +93,7 @@ void Ps1View::rebuild() {
                 if (id != m_white && id != m_fallback) glDeleteTextures(1, &id);
         if (m_doc->assetsId() != m_meshCacheAssets) {
             m_texCache.clear();
+            m_averages.clear();
             for (auto& [key, c] : m_cycling)
                 if (c.id) glDeleteTextures(1, &c.id);
             m_cycling.clear();
@@ -97,24 +101,70 @@ void Ps1View::rebuild() {
         m_meshCacheLoad = m_doc->loadId();
         m_meshCacheAssets = m_doc->assetsId();
     }
-    auto meshCacheKey = [](const std::string& p) { return p; };
     m_pick.clear();
     std::set<std::string> uvPosed;
     std::vector<splash::DecalSurface> decalSurfaces;  // every drawn mesh, for the decals below
     const bool prefabUnlit = m_doc->inPrefabMode() && std::none_of(flats.begin(), flats.end(), [](const splash::FlatObject& fo) {
         return fo.activeInHierarchy && fo.object->light && fo.object->light->enabled;
     });
+    const auto meshAt = [&](const std::string& path) -> const splash::Mesh* {
+        const auto it = meshCache.find(path);
+        if (it != meshCache.end()) return &it->second;
+        try {
+            splash::Mesh m = splash::loadMesh(m_doc->resolve(path));
+            return &(meshCache[path] = std::move(m));
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "viewport: cannot load mesh %s: %s\n", path.c_str(), e.what());
+            return nullptr;
+        }
+    };
+    const auto averageOf = [&](const std::string& texture) {
+        const auto it = m_averages.find(texture);
+        if (it != m_averages.end()) return it->second;
+        std::array<float, 3> average{1, 1, 1};
+        try {
+            average = splash::averageColour(splash::loadImage(m_doc->resolve(texture)));
+        } catch (const std::exception&) {
+        }
+        return m_averages[texture] = average;
+    };
+    // A bake draws the full mesh, and so does the console with a Fixed camera in the scene.
+    const bool useLods = !m_bakeCam && !m_bakeWantAttrs &&
+                         std::none_of(flats.begin(), flats.end(), [](const splash::FlatObject& fo) { return fo.object->fixedCamera.has_value(); });
     for (size_t fi = 0; fi < flats.size(); ++fi) {
         const splash::FlatObject& fo = flats[fi];
         // Inactive objects ship switched off and the runtime skips them until a
         // script turns them on; their lights still bake, so only meshes drop out.
         if (!fo.activeInHierarchy || !fo.object->active || !fo.object->mesh) continue;
         if (m_include && (fi >= m_include->size() || !(*m_include)[fi])) continue;
-        const splash::MeshComponent& mc = *fo.object->mesh;
+        const splash::MeshComponent& own = *fo.object->mesh;
+        // The level of detail for the view's distance, in place of the object's own mesh.
+        splash::Object version;
+        if (useLods && !own.lods.empty() && !fo.object->terrain && !fo.object->skin) {
+            if (const splash::Mesh* base = meshAt(own.mesh); base && !base->positions.empty()) {
+                LodShown l{fi, fo.localToWorld.point(base->positions[0]), {}, {}, 0};
+                l.hi = l.lo;
+                for (const splash::Vec3& p : base->positions) {
+                    const splash::Vec3 w = fo.localToWorld.point(p);
+                    l.lo = {std::min(l.lo.x, w.x), std::min(l.lo.y, w.y), std::min(l.lo.z, w.z)};
+                    l.hi = {std::max(l.hi.x, w.x), std::max(l.hi.y, w.y), std::max(l.hi.z, w.z)};
+                }
+                for (const splash::LodLevel& level : own.lods) l.from.push_back(level.from);
+                for (const LodShown& b : lodsBefore)
+                    if (b.object == fi && b.from.size() == l.from.size()) l.level = b.level;
+                l.level = lodLevelAt(l);
+                const splash::Mesh* shown = l.level > 0 ? meshAt(own.lods[l.level - 1].mesh) : nullptr;
+                if (shown) {
+                    version.mesh = splash::lodVersion(own, l.level - 1, averageOf);
+                    if (own.vertexColors == splash::VertexColorMode::Painted) version.mesh->paint = splash::lodPaint(own.paint, *base, *shown);
+                }
+                m_lods.push_back(std::move(l));
+            }
+        }
+        const splash::MeshComponent& mc = version.mesh ? *version.mesh : own;
         if ((mc.mesh.empty() && !fo.object->terrain) || mc.materials.empty()) continue;
         const splash::Mesh* mesh = nullptr;
         splash::Mesh terrainMesh;
-        auto mit = meshCache.find(meshCacheKey(mc.mesh));
         if (fo.object->terrain) {
             // Built from the grid every rebuild (the exporter's builder), so a
             // brush stroke shows as it is painted.
@@ -130,16 +180,8 @@ void Ps1View::rebuild() {
             }
             terrainMesh = splash::buildTerrainMesh(*t, int(mc.materials.size()));
             mesh = &terrainMesh;
-        } else if (mit != meshCache.end()) {
-            mesh = &mit->second;
-        } else {
-            try {
-                splash::Mesh m = splash::loadMesh(m_doc->resolve(mc.mesh));
-                mesh = &(meshCache[meshCacheKey(mc.mesh)] = std::move(m));
-            } catch (const std::exception& e) {
-                std::fprintf(stderr, "viewport: cannot load mesh %s: %s\n", mc.mesh.c_str(), e.what());
-                continue;
-            }
+        } else if (mesh = meshAt(mc.mesh); !mesh) {
+            continue;
         }
         if (mesh->positions.empty() || mesh->normals.size() != mesh->positions.size()) continue;
 
@@ -172,7 +214,9 @@ void Ps1View::rebuild() {
         if (auto pit = m_preview.objects.find(fo.object->name); pit != m_preview.objects.end() && pit->second.uvOffset &&
                                                               uvPosed.insert(fo.object->name).second)
             uvOff = pit->second.uvOffset;
-        std::vector<splash::Vec3> colors = splash::exportVertexColors(flats, fo, *mesh, scene.settings.ambient);
+        splash::FlatObject coloured = fo;
+        if (version.mesh) coloured.object = &version;
+        std::vector<splash::Vec3> colors = splash::exportVertexColors(flats, coloured, *mesh, scene.settings.ambient);
         // A prefab edited on its own seldom carries a light, and baked
         // lighting without one is black: drawn at the neutral colour instead.
         if (prefabUnlit) colors.clear();

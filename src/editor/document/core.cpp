@@ -216,6 +216,8 @@ void Document::recount() { m_objectCount = countObjects(m_scene.objects); }
 void Document::cacheAssets(const splash::Object& o) {
     if (o.mesh) {
         if (!o.mesh->mesh.empty() && !m_meshes.count(o.mesh->mesh)) m_meshes[o.mesh->mesh] = analyseMesh(resolve(o.mesh->mesh));
+        for (const splash::LodLevel& l : o.mesh->lods)
+            if (!l.mesh.empty() && !m_meshes.count(l.mesh)) m_meshes[l.mesh] = analyseMesh(resolve(l.mesh));
         for (const splash::Material& mat : o.mesh->materials)
             for (const std::string* p : {&mat.texture, &mat.shine.texture})
                 if (!p->empty() && !m_textures.count(*p)) m_textures[*p] = analyseTexture(resolve(*p));
@@ -493,6 +495,8 @@ bool Document::hasWarning(const splash::Object& o) const {
             if (const TextureInfo* t = texture(mat.texture); t && t->status != AssetStatus::Ok) return true;
             if (const TextureInfo* t = texture(mat.shine.texture); t && t->status != AssetStatus::Ok) return true;
         }
+        for (const splash::LodLevel& l : o.mesh->lods)
+            if (const MeshInfo* mi = mesh(l.mesh); !mi || mi->status != AssetStatus::Ok) return true;
         if (couldBe4bpp(*o.mesh)) return true;
         if (missingMeshColors(*o.mesh)) return true;
         if (paintMismatch(*o.mesh)) return true;

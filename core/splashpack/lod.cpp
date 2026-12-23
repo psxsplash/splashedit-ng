@@ -1,5 +1,6 @@
 #include "splashpack/internal.hh"
 
+#include "lod.hh"
 #include "texture.hh"
 
 namespace splash {
@@ -7,19 +8,6 @@ namespace splash {
 namespace splashpack_detail {
 
 namespace {
-
-// The average of a texture's opaque texels, as a factor of the material's colour.
-std::array<float, 3> averageColour(const Image& img) {
-    std::array<double, 3> sum{};
-    double weight = 0;
-    for (const Image::Px& p : img.pixels) {
-        if (p.a < 0.5f) continue;
-        sum[0] += p.r, sum[1] += p.g, sum[2] += p.b;
-        weight += 1;
-    }
-    if (weight == 0) return {1, 1, 1};
-    return {float(sum[0] / weight), float(sum[1] / weight), float(sum[2] / weight)};
-}
 
 bool hasFixedCamera(const std::vector<Object>& objects) {
     return std::any_of(objects.begin(), objects.end(), [](const Object& o) { return o.fixedCamera || hasFixedCamera(o.children); });
@@ -39,9 +27,10 @@ bool expand(Object& o, const fs::path& root, bool leaveOut, ExportResult& res) {
         drop();
         return any;
     }
-    if (o.skin || leaveOut) {
-        res.warnings.push_back(o.name + (o.skin ? ": a skinned mesh has no levels of detail; they are left out"
-                                                : ": a scene with Fixed cameras has no levels of detail; they are left out"));
+    if (o.skin || o.terrain || leaveOut) {
+        res.warnings.push_back(o.name + (o.skin      ? ": a skinned mesh has no levels of detail; they are left out"
+                                         : o.terrain ? ": a terrain has no levels of detail; they are left out"
+                                                     : ": a scene with Fixed cameras has no levels of detail; they are left out"));
         drop();
         return any;
     }
@@ -53,23 +42,17 @@ bool expand(Object& o, const fs::path& root, bool leaveOut, ExportResult& res) {
         if (l.mesh.empty()) res.errors.push_back(which + " has no mesh");
         if (!(l.from > last)) res.errors.push_back(which + " has to start farther away than the one before it");
         last = l.from;
+        if (l.mesh.empty()) continue;
         Object v;
         v.startActive = o.startActive;
-        v.mesh = mc;
-        v.mesh->mesh = l.mesh;
-        v.mesh->paint.clear();
-        v.mesh->shadow = ShadowMode::Off;
-        v.mesh->lods.clear();
-        v.mesh->lodHideFrom = 0;
-        v.mesh->lodLevel = int(i) + 1;
-        if (l.untextured)
-            for (Material& m : v.mesh->materials) {
-                if (m.texture.empty()) continue;
-                const std::array<float, 3> average = averageColour(loadImage(root / m.texture));
-                for (size_t c = 0; c < 3; c++) m.color[c] *= average[c];
-                m.texture.clear();
-                m.shine = {};
-            }
+        try {
+            const Mesh mesh = loadMesh(root / l.mesh);
+            v.mesh = lodVersion(mc, i, [&](const std::string& t) { return averageColour(loadImage(root / t)); });
+            if (mc.vertexColors == VertexColorMode::Painted) v.mesh->paint = lodPaint(mc.paint, loadMesh(root / mc.mesh), mesh);
+        } catch (const std::exception& e) {
+            res.errors.push_back(which + ": " + e.what());
+            continue;
+        }
         o.children.push_back(std::move(v));
     }
     if (mc.lodHideFrom > 0 && !(mc.lodHideFrom > last))

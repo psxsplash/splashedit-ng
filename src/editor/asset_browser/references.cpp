@@ -38,6 +38,7 @@ void visitObjectPaths(SceneT& o, const std::string& names, std::vector<int>& pat
             fn("Texture", names, path, m.texture);
             fn("Shine", names, path, m.shine.texture);
         }
+        for (auto& l : o.mesh->lods) fn("Level of detail", names, path, l.mesh);
     }
     if (o.skin) {
         for (auto& c : o.skin->clips) fn("Skin clip", names, path, c);

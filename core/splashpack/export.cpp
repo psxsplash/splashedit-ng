@@ -17,6 +17,13 @@ ExportResult exportSplashpack(const Scene& scene, const fs::path& root, const fs
     if (const std::optional<Scene> expanded = expandLods(scene, root, lods)) {
         if (!lods.ok()) return lods;
         ExportResult res = exportSplashpack(*expanded, root, out, options);
+        // Indices into the scene as given, which has no versions in it.
+        const std::vector<FlatObject> flat = flatten(*expanded);
+        const auto inScene = [&](int& index) {
+            index -= int(std::count_if(flat.begin(), flat.begin() + index, [](const FlatObject& f) { return isLodVersion(*f.object); }));
+        };
+        for (ExportStats::WalkoffInfo& w : res.stats.walkoffZones) inScene(w.flatIndex);
+        for (ExportStats::AgentInfo& a : res.stats.agents) inScene(a.flatIndex);
         putFirst(res, lods.warnings);
         return res;
     }
