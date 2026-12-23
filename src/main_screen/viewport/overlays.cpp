@@ -541,14 +541,13 @@ void sceneOverlays(const editor::Document& doc, ImDrawList* dl, viewport::Ps1Vie
                     dl->AddText(f.semibold, type::body, lb - measure(f.semibold, type::body, "B") * 0.5f, col, "B");
             }
         }
-        if (fo.object->trigger) {
-            splash::Vec3 lo, hi;
-            splash::triggerWorldBox(fo, &lo, &hi);
-            const ImU32 col = overlayCol(kind::trigger, hot ? 255 : 200);
+        // A Trigger's or Hit box's shape in its world bounds.
+        auto shapeOutline = [&](splash::TriggerShape shape, const splash::Vec3& lo, const splash::Vec3& hi, ImU32 base) {
+            const ImU32 col = overlayCol(base, hot ? 255 : 200);
             const float thick = hot ? 2.0f : 1.5f;
             const splash::Vec3 c = (lo + hi) * 0.5f, h = (hi - lo) * 0.5f;
             const splash::Vec3 x{h.x, 0, 0}, yy{0, h.y, 0}, z{0, 0, h.z};
-            switch (fo.object->trigger->shape) {
+            switch (shape) {
                 case splash::TriggerShape::Box: selectionOutline(dl, view, mn, sz, toGl(lo), toGl(hi), col, thick); break;
                 case splash::TriggerShape::Sphere:
                     ringOutline(dl, view, mn, sz, c, x, z, col, thick);
@@ -565,6 +564,16 @@ void sceneOverlays(const editor::Document& doc, ImDrawList* dl, viewport::Ps1Vie
                     }
                     break;
             }
+        };
+        if (fo.object->trigger) {
+            splash::Vec3 lo, hi;
+            splash::triggerWorldBox(fo, &lo, &hi);
+            shapeOutline(fo.object->trigger->shape, lo, hi, kind::trigger);
+        }
+        if (fo.object->hitBox) {
+            splash::Vec3 lo, hi;
+            splash::hitBoxWorldBox(fo, &lo, &hi);
+            shapeOutline(fo.object->hitBox->shape, lo, hi, kind::hitBox);
         }
         if (fo.object->walkoff) {
             splash::Vec3 lo, hi;

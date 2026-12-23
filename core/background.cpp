@@ -37,7 +37,7 @@ bool staticMesh(const FlatObject& fo, const std::set<std::string>& moved) {
     if (!fo.activeInHierarchy) return false;
     const Object& o = *fo.object;
     if (!o.mesh || o.mesh->mesh.empty() || o.mesh->keep3dInFixedCameras) return false;
-    if (o.script || o.skin || o.agent || o.player || o.interactable) return false;
+    if (o.script || o.skin || o.agent || o.player || o.interactable || o.hitBox) return false;
     if (!o.startActive) return false;
     if (o.collider && o.collider->kind == ColliderKind::Dynamic) return false;
     return !moved.count(o.name);

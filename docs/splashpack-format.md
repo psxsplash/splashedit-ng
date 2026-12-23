@@ -137,6 +137,7 @@ Reader flag semantics: R:gameobject.hh `kActive=0x01, kSkinned=0x10, DYNAMIC_LIT
 
 ### 2.3 Colliders (cursor) - 32 bytes each, `colliderCount`
 Only objects with `CollisionType == Dynamic` and a mesh. `{ i32 AABB x6 (of renderMesh.bounds, same transform as 2.2), u8 collisionType=1, u8 layerMask=0xFF, u16 gameObjectIndex, u32 0 }`. Reader: `SPLASHPACKCollider`, `static_assert == 32`.
+After them, in the same table and count, the `hitbox` components, in game object order: `{ i32 AABB x6 (the shape's world bounds, as 2.4), u8 collisionType=0, u8 groups (bits 0..6 = A..G), u16 gameObjectIndex, u8 hits (bits 0..6, bit 7 = the player), u8 shape (as 2.4), u16 0 }`. An engine without hit boxes reads them as colliders that stop nobody.
 
 ### 2.4 Trigger boxes (cursor) - 32 bytes each, `triggerBoxCount`
 `{ i32 minX = fp12(wMin.x/gte), minY = fp12(-wMax.y/gte), minZ = fp12(wMin.z/gte), maxX = fp12(wMax.x/gte), maxY = fp12(-wMin.y/gte), maxZ = fp12(wMax.z/gte); i16 luaFileIndex (-1 none); u8 reverbPreset (0 = not a reverb zone; was pad); u8 shape (0 box, 1 sphere, 2 upright cylinder, inside these bounds; was pad); u32 0 }`, bounds = `PSXTriggerBox.GetWorldBounds()` (AABB of the 8 rotated corners of a box `size` centred on `transform.position`). Reader: `SPLASHPACKTriggerBox`, 32 bytes.

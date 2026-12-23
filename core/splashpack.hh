@@ -93,8 +93,9 @@ struct ExportStats {
     int shinyObjects = 0;
     // psxsplash render buffers. The *Need values are the exporter's worst case
     // for this scene; the plain ones are what the splashpack carries, which is
-    // the scene's override when it has one.
-    uint32_t orderingTableNeed = 0, bumpAllocatorNeed = 0;
+    // the scene's override when it has one. bumpAllocatorAuto is what it
+    // carries without one: less than the worst case in a large scene.
+    uint32_t orderingTableNeed = 0, bumpAllocatorNeed = 0, bumpAllocatorAuto = 0;
     uint32_t orderingTableSize = 0, bumpAllocatorSize = 0;
     // Set by exportBuild on scene 0 when a later scene of the build needs
     // more: the sizes the scene alone would have had (orderingTableSize and
@@ -153,10 +154,10 @@ struct ExportStats {
     size_t stringsLuaBytes = 0;
     // What psxsplash sizes its per-scene UI, collision and memory card
     // allocations by (budget.hh): the UI canvases and their elements the
-    // splashpack writes, its Dynamic colliders and Trigger boxes, and where a
+    // splashpack writes, its Dynamic colliders, Trigger boxes and Hit boxes, and where a
     // script first saves to or loads from the card ("scripts/x.lua line 3:
     // MemCard.Save"; "" when none does).
-    int uiCanvases = 0, uiElements = 0, colliders = 0, triggerBoxes = 0;
+    int uiCanvases = 0, uiElements = 0, colliders = 0, triggerBoxes = 0, hitBoxes = 0;
     std::string memCardUse;
 
     // Nav bake (Player or Navigation object). psxsplash only hands the camera
@@ -479,6 +480,8 @@ int exportedTriggerIndex(const Scene& scene, const Object* object);
 // psxsplash's CollisionSystem::MAX_TRIGGER_BOXES: boxes past it are not
 // registered and never fire.
 constexpr int kEngineTriggerBoxes = 32;
+// psxsplash's HitBoxes::MAX, the same for Hit boxes.
+constexpr int kEngineHitBoxes = 128;
 // The Problems entry of a 640x480 scene whose textures did not fit beside its
 // frame buffer: what is left of VRAM and what to cut.
 struct PsxTexture;

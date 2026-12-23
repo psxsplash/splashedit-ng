@@ -124,7 +124,7 @@ void testMeterFixes() {
             if (f.kind == editor::MeterFix::Kind::ResetOrderingTable)
                 CHECK(f.saving(editor::FixMeter::Ram) == 2LL * (4000 - (long long)base.orderingTableNeed) * 4);
             else
-                CHECK(f.saving(editor::FixMeter::Ram) == 2LL * (400000 - (long long)base.bumpAllocatorNeed));
+                CHECK(f.saving(editor::FixMeter::Ram) == 2LL * (400000 - (long long)base.bumpAllocatorAuto));
         }
     }
     // a.png 16 -> 8 and 16 -> 4, b.png 8 -> 4; both overrides.
