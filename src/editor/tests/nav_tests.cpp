@@ -534,7 +534,48 @@ void testAgent() {
                       [](const std::string& m) { return m.find("can't move: the scene has no nav regions") != std::string::npos; }));
 }
 
+// A platform's edges are walk-offs, but not the one with a wall behind it that
+// leaves no room to stand there.
+void testPlatformWalls() {
+    static std::vector<splash::Vec3> cube;
+    static const std::vector<int> tris = {0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1,
+                                          1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3, 7, 4, 3, 4, 0};
+    cube = {{-0.5f, 0.5f, -0.5f}, {-0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, -0.5f},
+            {-0.5f, -0.5f, -0.5f}, {-0.5f, -0.5f, 0.5f}, {0.5f, -0.5f, 0.5f}, {0.5f, -0.5f, -0.5f}};
+    auto box = [](splash::Vec3 pos, splash::Vec3 size, bool platform) {
+        return splash::NavInputObject{true, platform, splash::Mat34::trs(pos, splash::Quat{0, 0, 0, 1}, size), &cube, tris,
+                                      splash::Bounds({0, 0, 0}, {1, 1, 1})};
+    };
+    // The wall's face is `gap` metres behind the block's.
+    auto wayOff = [&](float gap, float wallHeight) {
+        std::vector<std::string> errors;
+        const splash::NavMesh nav = splash::buildNavRegions(
+            {box({0, -0.05f, 0}, {20, 0.1f, 20}, false), box({0, 0.4f, 0}, {4, 0.8f, 4}, true),
+             box({0, wallHeight / 2, 2.1f + gap}, {8, wallHeight, 0.2f}, false)},
+            splash::NavBuildParams{}, {0, 0, -5}, errors);
+        CHECK(errors.empty());
+        bool front = false, back = false;
+        int platforms = 0;
+        for (const splash::NavRegion& r : nav.regions) {
+            if (!(r.flags & 1)) continue;
+            platforms++;
+            for (size_t j = 0; j < r.verts.size(); j++) {
+                if (!(r.walkoffEdgeMask >> j & 1)) continue;
+                const float z = (r.verts[j].y + r.verts[(j + 1) % r.verts.size()].y) * 0.5f;
+                front = front || z < -1.2f;
+                back = back || z > 1.2f;
+            }
+        }
+        CHECK(platforms > 0 && front);
+        return back;
+    };
+    CHECK(!wayOff(0.4f, 3));
+    CHECK(wayOff(2.5f, 3));
+    CHECK(wayOff(0.4f, 0.9f));  // low enough to step onto
+}
+
 TEST(Nav, testNavInfo) { testNavInfo(); }
+TEST(Nav, testPlatformWalls) { testPlatformWalls(); }
 TEST(Nav, testNavPresets) { testNavPresets(); }
 TEST(Nav, testNavWalkoff) { testNavWalkoff(); }
 TEST(Nav, testAgent) { testAgent(); }
