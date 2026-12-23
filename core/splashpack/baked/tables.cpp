@@ -550,8 +550,7 @@ void writeLodTable(BakedExport& bk) {
     std::vector<size_t> bases;
     for (size_t i = 0; i < bk.exporters.size(); i++) {
         index[bk.exporters[i].obj] = uint16_t(i);
-        const MeshComponent& mc = *bk.exporters[i].mc;
-        if (!mc.lods.empty() || mc.lodHideFrom > 0) bases.push_back(i);
+        if (!bk.exporters[i].mc->lods.empty() || hideFrom(bk.exporters[i]) > 0) bases.push_back(i);
     }
     w.align4();
     w.patchU32(bk.lodTableOffsetPos, uint32_t(w.pos()));
@@ -560,6 +559,7 @@ void writeLodTable(BakedExport& bk) {
     const auto distance = [&](float metres) { return uint16_t(std::clamp(std::lround(metres / bk.gte * 4096.f), 1L, 0x7fffL)); };
     for (size_t b : bases) {
         const MeshComponent& mc = *bk.exporters[b].mc;
+        const float hide = hideFrom(bk.exporters[b]);
         std::array<uint16_t, 4> objects{uint16_t(b), 0, 0, 0}, distances{};
         size_t n = 1;
         for (const Object& c : bk.exporters[b].obj->children)
@@ -567,10 +567,10 @@ void writeLodTable(BakedExport& bk) {
                 distances[n - 1] = distance(mc.lods[size_t(c.mesh->lodLevel) - 1].from);
                 objects[n++] = index[&c];
             }
-        distances[n - 1] = mc.lodHideFrom > 0 ? distance(mc.lodHideFrom) : uint16_t(0);
+        distances[n - 1] = hide > 0 ? distance(hide) : uint16_t(0);
         for (uint16_t o : objects) w.u16(o);
         w.u8(uint8_t(n));
-        w.u8(mc.lodHideFrom > 0);
+        w.u8(hide > 0);
         w.u16(0);
         for (uint16_t d : distances) w.u16(d);
         w.u32(0);

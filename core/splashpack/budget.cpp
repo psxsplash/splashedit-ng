@@ -99,8 +99,8 @@ BumpNeed bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& obj
         const bool half = e.shine && e.shine->blend == ShineBlend::Half;
         return kFragTexturedTri + (fog && half && t.textureIndex >= 0 ? kFragTPage : 0);
     };
-    for (size_t i = 0; i < objs.size(); i++) {
-        if (isLodVersion(*objs[i].obj)) continue;  // never drawn beside its larger one
+    n += sumDrawn(objs, [&](size_t i) {
+        uint64_t bytes = 0;
         for (const PsxTri& t : objs[i].tris) {
             if (t.shine && objs[i].shineTexture) (streamed[i] ? streamShine : anyShine) = true;
             if (streamed[i]) {
@@ -108,9 +108,10 @@ BumpNeed bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& obj
                 if (t.textureIndex >= 0) streamFog = std::max(streamFog, fogBytes(objs[i], t));
                 continue;
             }
-            n += (t.textureIndex < 0 ? kFragGouraudTri : kFragTexturedTri + fogBytes(objs[i], t)) + shineBytes(objs[i], t) + blendBytes(t);
+            bytes += (t.textureIndex < 0 ? kFragGouraudTri : kFragTexturedTri + fogBytes(objs[i], t)) + shineBytes(objs[i], t) + blendBytes(t);
         }
-    }
+        return bytes;
+    });
     if (anyShine || streamShine) n += kFragTPage;
     if (fog) streamFog = std::max<uint64_t>(streamFog, kFragGouraudTri);
     n += streamTris * (kFragTexturedTri + streamFog + streamBlend + (streamShine ? kFragTexturedTri + kFragTPage : 0));

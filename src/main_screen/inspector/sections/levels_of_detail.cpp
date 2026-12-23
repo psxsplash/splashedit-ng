@@ -1,4 +1,5 @@
 #include "editor/lod_edit.hh"
+#include "lod.hh"
 #include "main_screen/inspector/sections/sections.h"
 
 namespace mainscreen {
@@ -28,6 +29,7 @@ void lodSection(ObjectInspector& cx, float& bottom) {
             if (ob.mesh && i < ob.mesh->lods.size()) fn(ob.mesh->lods[i]);
         });
     };
+    const float farthest = std::floor(splash::lodFarthest(doc.scene().settings.gteScaling));
     std::string line = "lods: " + o->name;
     std::optional<size_t> remove;
     for (size_t i = 0; i < lods.size(); i++) {
@@ -61,7 +63,7 @@ void lodSection(ObjectInspector& cx, float& bottom) {
         nameRect("obj." + n + ".remove", bin);
         if (iconButton((n + ".remove").c_str(), bin, icon::trash, false, "Remove this level")) remove = i;
         cx.number((n + ".from").c_str(), "From", "How far the camera has to be from the object for this level, in metres to the nearest side of its bounds.",
-                  l.from, "m", ("lodfrom" + std::to_string(i)).c_str(), 0.1f, 2000,
+                  l.from, "m", ("lodfrom" + std::to_string(i)).c_str(), 0.1f, farthest,
                   [i](splash::Object& ob, float v) {
                       if (ob.mesh && i < ob.mesh->lods.size()) ob.mesh->lods[i].from = v;
                   });
@@ -88,7 +90,7 @@ void lodSection(ObjectInspector& cx, float& bottom) {
     if (o->mesh) {
         const splash::MeshComponent& now = *o->mesh;
         cx.number("lodhide", "Hide from", "From this distance on the object is not drawn at all. 0 always draws it. The Scene view keeps showing it.",
-                  now.lodHideFrom, "m", "lodhide", 0, 2000, [](splash::Object& ob, float v) {
+                  now.lodHideFrom, "m", "lodhide", 0, farthest, [](splash::Object& ob, float v) {
                       if (ob.mesh) ob.mesh->lodHideFrom = v;
                   });
         if (now.lodHideFrom > 0 && !now.lods.empty() && !(now.lodHideFrom > now.lods.back().from))
@@ -109,7 +111,11 @@ void lodSection(ObjectInspector& cx, float& bottom) {
         } else {
             namedCaption(cx.dl, cx.f, x0, x1, y, "obj.lodblocked", blocked, color::textDim);
         }
-        if ((!now.lods.empty() || now.lodHideFrom > 0) && sceneHasFixedCamera(doc.scene().objects))
+        const auto fixedCamera = [&] {
+            const std::vector<splash::FlatObject> flat = splash::flatten(doc.scene());
+            return std::any_of(flat.begin(), flat.end(), [](const splash::FlatObject& fo) { return fo.activeInHierarchy && fo.object->fixedCamera; });
+        };
+        if ((!now.lods.empty() || now.lodHideFrom > 0) && fixedCamera())
             namedCaption(cx.dl, cx.f, x0, x1, y, "obj.lodfixed", "Left out of the export: the scene has Fixed cameras.", color::warn);
     }
     cx.report("lods", line);

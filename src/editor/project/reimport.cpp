@@ -47,6 +47,7 @@ struct Resync {
     std::string nodePrefix;  // models/<name>/
     fs::path project;        // set: skins' clip sources are imported again too
     std::vector<std::string> problems;
+    std::vector<std::string> lodsGone;  // objects whose levels of detail had the old mesh's origin
     bool toMerged = false, toTree = false;
     std::map<std::string, size_t> nodeOfMesh;
     std::vector<std::vector<size_t>> childNodes;  // per node; the last entry holds the top-level nodes
@@ -176,6 +177,10 @@ struct Resync {
         o.transform = *self;
         for (size_t i = 0; i < kids.size(); ++i) o.children[i].transform = kids[i];
         o.mesh->mesh = toNode ? node.mesh : model.mesh;
+        if (!o.mesh->lods.empty()) {
+            o.mesh->lods.clear();
+            lodsGone.push_back(o.name);
+        }
         setMaterials(*o.mesh, toNode ? node.materials : model.materials);
         return true;
     }
@@ -277,6 +282,8 @@ Reimported applyReimport(Document& doc, StagedModel& s, std::optional<bool> wasM
         if (sync.walk(copy)) trees.push_back({ObjectPath{int(i)}, std::move(copy)});
     }
     r.objects = doc.replaceTrees(std::move(trees));
+    for (const std::string& o : sync.lodsGone)
+        r.model.warnings.push_back(o + ": its levels of detail were made for the mesh it had before and are removed: make them again");
     for (const std::string& p : sync.problems) r.model.warnings.push_back("clips from another file were not imported again: " + p);
     // Clip sources' clips rewritten in place: what shows them reads them again.
     std::vector<std::string> clips;

@@ -22,6 +22,9 @@ std::array<float, 3> averageColour(const Image& img);
 MeshComponent lodVersion(const MeshComponent& base, size_t level,
                          const std::function<std::array<float, 3>(const std::string& texture)>& average);
 
+// The farthest distance psxsplash can switch at, in metres (0x7fff world units, lodmath.hh).
+inline float lodFarthest(float gteScaling) { return 0x7fff * gteScaling / 4096.f; }
+
 // The colours painted on `base` (one per vertex) carried over to `version`: each
 // vertex takes that of the nearest one, on the same side of a hard edge.
 std::vector<std::array<uint8_t, 3>> lodPaint(const std::vector<std::array<uint8_t, 3>>& paint, const Mesh& base, const Mesh& version);

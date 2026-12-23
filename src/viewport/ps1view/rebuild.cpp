@@ -130,7 +130,10 @@ void Ps1View::rebuild() {
     };
     // A bake draws the full mesh, and so does the console with a Fixed camera in the scene.
     const bool useLods = !m_bakeCam && !m_bakeWantAttrs &&
-                         std::none_of(flats.begin(), flats.end(), [](const splash::FlatObject& fo) { return fo.object->fixedCamera.has_value(); });
+                         std::none_of(flats.begin(), flats.end(), [](const splash::FlatObject& fo) { return fo.activeInHierarchy && fo.object->fixedCamera; });
+    const bool hasDecal = std::any_of(flats.begin(), flats.end(), [](const splash::FlatObject& fo) {
+        return fo.activeInHierarchy && fo.object->decal.has_value();
+    });
     for (size_t fi = 0; fi < flats.size(); ++fi) {
         const splash::FlatObject& fo = flats[fi];
         // Inactive objects ship switched off and the runtime skips them until a
@@ -140,6 +143,7 @@ void Ps1View::rebuild() {
         const splash::MeshComponent& own = *fo.object->mesh;
         // The level of detail for the view's distance, in place of the object's own mesh.
         splash::Object version;
+        const splash::Mesh* decalMesh = nullptr;  // its own mesh, when that is not the one drawn
         if (useLods && !own.lods.empty() && !fo.object->terrain && !fo.object->skin) {
             if (const splash::Mesh* base = meshAt(own.mesh); base && !base->positions.empty()) {
                 LodShown l{fi, fo.localToWorld.point(base->positions[0]), {}, {}, 0};
@@ -155,6 +159,7 @@ void Ps1View::rebuild() {
                 l.level = lodLevelAt(l);
                 const splash::Mesh* shown = l.level > 0 ? meshAt(own.lods[l.level - 1].mesh) : nullptr;
                 if (shown) {
+                    decalMesh = base;
                     version.mesh = splash::lodVersion(own, l.level - 1, averageOf);
                     if (own.vertexColors == splash::VertexColorMode::Painted) version.mesh->paint = splash::lodPaint(own.paint, *base, *shown);
                 }
@@ -299,7 +304,7 @@ void Ps1View::rebuild() {
             };
             auto emitTriangle = [&](const std::array<TileCorner, 3>& t) {
                 for (const TileCorner& c : t) emit(c);
-                splash::addDecalTriangle(decalOn, {{t[0].pos, t[1].pos, t[2].pos}, {t[0].baked, t[1].baked, t[2].baked}}, mirrored);
+                if (!decalMesh) splash::addDecalTriangle(decalOn, {{t[0].pos, t[1].pos, t[2].pos}, {t[0].baked, t[1].baked, t[2].baked}}, mirrored);
             };
             // A texture repeating across a face is cut into the pieces the
             // exporter makes, each drawn affine on its own as the console
@@ -327,6 +332,29 @@ void Ps1View::rebuild() {
                     if (!textured) a.ar = mat.color[0], a.ag = mat.color[1], a.ab = mat.color[2];
                     a.lit = lit ? 1.f : 0.f;
                     ab.push_back(a);
+                }
+            }
+        }
+        // A decal lies on the object's own mesh whatever is drawn, as in the export.
+        if (decalMesh && hasDecal) {
+            std::vector<splash::Vec3> baked = splash::exportVertexColors(flats, fo, *decalMesh, scene.settings.ambient);
+            if (prefabUnlit) baked.clear();
+            const bool uvs = decalMesh->uv.size() == decalMesh->positions.size();
+            for (size_t sub = 0; sub < decalMesh->submeshes.size(); ++sub) {
+                const std::vector<int> tri = editor::exportOrder(*decalMesh, decalMesh->submeshes[sub]);
+                const bool textured = !own.materials[std::min(sub, own.materials.size() - 1)].texture.empty();
+                for (size_t k = 0; k + 2 < tri.size(); k += 3) {
+                    std::array<TileCorner, 3> t;
+                    for (size_t j = 0; j < 3; ++j) {
+                        const size_t i = size_t(tri[k + j]);
+                        t[j].pos = fo.localToWorld.point(decalMesh->positions[i]);
+                        t[j].uv = uvs ? decalMesh->uv[i] : splash::Vec2{};
+                        t[j].baked = i < baked.size() ? baked[i] : splash::Vec3{1, 1, 1};
+                    }
+                    std::vector<std::array<TileCorner, 3>> pieces;
+                    if (!textured || !uvs || !splash::tileTriangle(t, pieces, lerpTileCorner)) pieces = {t};
+                    for (const auto& p : pieces)
+                        splash::addDecalTriangle(decalOn, {{p[0].pos, p[1].pos, p[2].pos}, {p[0].baked, p[1].baked, p[2].baked}}, mirrored);
                 }
             }
         }

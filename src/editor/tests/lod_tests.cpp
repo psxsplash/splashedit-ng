@@ -161,6 +161,13 @@ TEST(Lod, problems) {
     p.mesh().lods.assign(4, {"models/far.mesh", 0, false, {}});
     for (size_t i = 0; i < 4; i++) p.mesh().lods[i].from = 10 * float(i + 1);
     CHECK(has(p.exported().errors, "Wall: at most 3 levels"));
+    // A child of a parent that is off is not exported either.
+    splash::Scene under = p.scene;
+    splash::Object parent = named("Parent");
+    parent.active = false;
+    parent.children.push_back(under.objects[0]);
+    under.objects[0] = parent;
+    CHECK(splash::exportSplashpack(under, p.dir, p.dir / "under.splashpack").ok());
     // Off, the object is not in the game and neither are they.
     p.scene.objects[0].active = false;
     CHECK(p.exported().ok() && p.exported().stats.triangles == 0);
@@ -168,8 +175,56 @@ TEST(Lod, problems) {
     p.mesh().lods.resize(1);
     splash::Object cam = named("Cam");
     cam.fixedCamera = splash::FixedCameraComponent{};
+    cam.active = false;
     p.scene.objects.push_back(cam);
+    CHECK(p.exported().warnings.empty() || !has(p.exported().warnings, "levels of detail"));
+    CHECK(p.exported().stats.triangles == 218);
+    p.scene.objects.back().active = true;
     CHECK(has(p.exported().warnings, "Wall: a scene with Fixed cameras has no levels of detail"));
+}
+
+// A level can be any mesh: the buffers and the meter take the largest version.
+TEST(Lod, largerLevel) {
+    Project p("lod-larger");
+    const splash::ExportResult plain = p.exported();
+    splash::saveMesh(wall(20), p.dir / "models/large.mesh");
+    p.mesh().lods = {{"models/large.mesh", 25, false, {}}};
+    const splash::ExportResult r = p.exported();
+    CHECK(r.ok() && r.stats.triangles == 1000 && r.stats.trianglesInView == 800 && plain.stats.trianglesInView == 200);
+    CHECK(r.stats.bumpAllocatorNeed == plain.stats.bumpAllocatorNeed + 600 * 40);
+    CHECK(has(r.warnings, "Wall: level of detail 1 has 800 triangles, more than the 200 drawn nearer"));
+    // 0x7fff world units are as far as the engine looks.
+    p.scene.settings.gteScaling = 10;
+    CHECK(!has(p.exported().warnings, "levels of detail reach"));
+    p.mesh().lods[0].from = 100;
+    CHECK(has(p.exported().warnings, "Wall: levels of detail reach 79 m"));
+}
+
+// A decal goes when all it lies on is hidden.
+TEST(Lod, decal) {
+    Project p("lod-decal");
+    p.mesh().lodHideFrom = 90;
+    splash::Object poster = named("Poster");
+    poster.decal = splash::DecalComponent{};
+    poster.decal->texture = "t.png";
+    poster.transform.position = {5, 5, 0};
+    p.scene.objects.push_back(poster);
+    CHECK(p.exported().ok());
+    const auto records = [&] {
+        const std::vector<uint8_t> b = p.pack();
+        std::vector<std::array<uint32_t, 4>> out;  // object, count, hideLast, first distance
+        if (word(b, 2, 2) != 36) return out;
+        const size_t table = word(b, 176, 4);
+        for (size_t i = 0; i < word(b, table, 2); i++) {
+            const size_t r = table + 4 + 24 * i;
+            out.push_back({word(b, r, 2), word(b, r + 8, 1), word(b, r + 9, 1), word(b, r + 12, 2)});
+        }
+        return out;
+    };
+    const uint32_t far = uint32_t(std::lround(90 / p.scene.settings.gteScaling * 4096.f));
+    CHECK(records() == (std::vector<std::array<uint32_t, 4>>{{0, 1, 1, far}, {2, 1, 1, far}}));
+    p.mesh().lodHideFrom = 0;
+    CHECK(p.exported().ok() && records().empty());
 }
 
 // The colours painted on an object are on its versions too.

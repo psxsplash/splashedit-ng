@@ -103,6 +103,10 @@ void testSetPivot() {
     const std::vector<splash::Vec3> w0 = world({0}, true), w1 = world({1});
     const splash::Transform t0 = doc.object({0})->transform, t1 = doc.object({1})->transform,
                             tl = doc.object({0, 0})->transform;
+    // Not while an object drawing the mesh has levels of detail, which have its origin.
+    doc.edit({1}, [](splash::Object& o) { o.mesh->lods = {{"lods/cube_1.mesh", 20, false, {}}}; });
+    CHECK(editor::pivotBlocker(doc, {0}).find("levels of detail") != std::string::npos);
+    CHECK(doc.undo() && editor::pivotBlocker(doc, {0}).empty());
     const std::string meshBefore = bytes(proj / node), sideBefore = bytes(side);
     const size_t steps = doc.historySize();
     std::string err;

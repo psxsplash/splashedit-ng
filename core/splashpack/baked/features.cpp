@@ -337,19 +337,18 @@ void sizeBumpAllocator(BakedExport& bk) {
     st.trianglesInView = st.streamDrawTris;
     {
         uint64_t streamTotal = 0, streamShiny = 0;
-        for (size_t i = 0; i < exporters.size(); i++) {
-            if (isLodVersion(*exporters[i].obj)) continue;
+        st.trianglesInView += sumDrawn(exporters, [&](size_t i) -> uint64_t {
             uint64_t shiny = 0;
             if (exporters[i].shineTexture)
                 for (const PsxTri& t : exporters[i].tris) shiny += t.shine;
-            st.shineTriangles += shiny;
+            if (!isLodVersion(*exporters[i].obj)) st.shineTriangles += shiny;
             if (streamed[i]) {
                 streamTotal += exporters[i].tris.size();
                 streamShiny += shiny;
-            } else {
-                st.trianglesInView += exporters[i].tris.size() + shiny;
+                return 0;
             }
-        }
+            return exporters[i].tris.size() + shiny;
+        });
         if (streamTotal > 0) st.trianglesInView += (st.streamDrawTris * streamShiny + streamTotal - 1) / streamTotal;
     }
     st.bumpAllocatorSize = scene.settings.bumpAllocatorSize > 0 ? (uint32_t(scene.settings.bumpAllocatorSize) + 3) & ~3u

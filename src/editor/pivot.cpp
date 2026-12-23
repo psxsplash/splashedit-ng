@@ -76,6 +76,18 @@ int moveStored(std::vector<splash::Object>& stored, const std::vector<splash::Ob
     return n;
 }
 
+// The first object with levels of detail of `mesh`, or with `mesh` as one of its own.
+std::string lodUser(const std::vector<splash::Object>& objects, const std::string& mesh) {
+    for (const splash::Object& o : objects) {
+        if (o.mesh && !o.mesh->lods.empty() &&
+            (o.mesh->mesh == mesh ||
+             std::any_of(o.mesh->lods.begin(), o.mesh->lods.end(), [&](const splash::LodLevel& l) { return l.mesh == mesh; })))
+            return o.name;
+        if (std::string who = lodUser(o.children, mesh); !who.empty()) return who;
+    }
+    return {};
+}
+
 bool isPrefabFile(const fs::path& f) {
     std::string e = utf8(f.extension());
     for (char& c : e) c = char(std::tolower(static_cast<unsigned char>(c)));
@@ -143,6 +155,8 @@ std::optional<FileSwapsCommand::File> moveFile(const fs::path& root, const fs::p
     }
     splash::Scene filled = stored;
     splash::resolvePrefabs(filled, root);
+    if (std::string who = lodUser(filled.objects, mesh); !who.empty())
+        throw std::runtime_error(who + " in " + rel + " has levels of detail with this mesh: remove them, set the pivot and make them again");
     if (moveStored(stored.objects, filled.objects, mesh, delta, false) == 0) return std::nullopt;
     std::string after;
     try {
@@ -197,6 +211,9 @@ std::optional<Target> target(const Document& doc, const ObjectPath& path, std::s
     }
     if (t.data.skin) return refuse("a skinned mesh keeps the skeleton's origin: its bones and animations are in that space");
     if (t.data.positions.empty()) return refuse(t.mesh + " has no vertices");
+    // Levels of detail share the mesh's origin and are files of their own.
+    if (std::string who = lodUser(doc.scene().objects, t.mesh); !who.empty())
+        return refuse(who + " has levels of detail with this mesh: remove them, set the pivot and make them again");
     // In prefab mode the scenes (or prefabs) waiting behind this one are in
     // memory, maybe with changes not saved: neither they nor their files can
     // be kept in place from here.

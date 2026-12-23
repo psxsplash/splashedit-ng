@@ -89,7 +89,14 @@ struct ExpObject {
     std::optional<Bounds> pieceBounds{};     // streaming cut this object: mesh-space bounds of its part
     const Shine* shine = nullptr;            // the shine the object draws (its first shiny material's)
     PsxTexture* shineTexture = nullptr;      // its reflection texture, every texel STP
+    float surfaceHideFrom = 0;               // a decal's: all it lies on is gone from here on (MeshComponent::lodHideFrom), 0 = never
 };
+
+// From how many metres nothing of e is drawn, 0 = never. A decal without a mesh
+// of its own goes with what it lies on.
+inline float hideFrom(const ExpObject& e) {
+    return e.mc->lodHideFrom > 0 ? e.mc->lodHideFrom : e.mesh->positions.empty() ? e.surfaceHideFrom : 0;
+}
 
 // A runtime point light (light table, v24). Scene order is table order, which
 // decides which four light a crowded mesh (MAX_LIGHTS_PER_MESH).
@@ -153,6 +160,10 @@ struct SkinTarget {
 std::optional<Scene> expandLods(const Scene& scene, const fs::path& root, ExportResult& res);
 // Whether e is a farther version of another object: drawn in place of it.
 inline bool isLodVersion(const Object& o) { return o.mesh && o.mesh->lodLevel > 0; }
+struct ExpObject;
+// Adds up what `cost` says of each object, an object with levels of detail
+// counted once, at its most expensive version.
+uint64_t sumDrawn(const std::vector<ExpObject>& objs, const std::function<uint64_t(size_t)>& cost);
 
 constexpr uint32_t kFragGouraudTri = 28, kFragTexturedTri = 40, kFragRect = 16, kFragSprite = 20, kFragLine = 16,
                    kFragTPage = 8, kFragTexturedQuad = 40, kFragMaskControl = 8, kFragTexWindow = 8;

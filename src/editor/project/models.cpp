@@ -449,6 +449,7 @@ PlacedModel applyPlace(Document& doc, StagedModel& s, const std::optional<Object
     const splash::Object* target = replace ? doc.object(*replace) : nullptr;
     if (target && target->mesh) {
         doc.edit(*replace, [&](splash::Object& o) {
+            if (o.mesh->mesh != r.model.mesh) o.mesh->lods.clear();  // versions of the mesh before
             o.mesh->mesh = r.model.mesh;
             o.mesh->materials = r.model.materials;
             if (r.model.skinned && !o.skin) o.skin = modelSkin(r.model);

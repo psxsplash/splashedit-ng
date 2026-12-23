@@ -82,7 +82,7 @@ void writeHeader(BakedExport& bk) {
     const bool v35 = st.compactMeshes > 0;
     // v36 adds the offset of the table of levels of detail (4 bytes at 176).
     bk.hasLods = std::any_of(exporters.begin(), exporters.end(),
-                             [](const ExpObject& e) { return !e.mc->lods.empty() || e.mc->lodHideFrom > 0; });
+                             [](const ExpObject& e) { return !e.mc->lods.empty() || hideFrom(e) > 0; });
     const bool v33 = bk.hasLods || v35 || v34 || turnRaw != 80 || sprintByte != 0 || threshRaw != 64;
     const bool v30Header = hasShine || manySkinClips || hasParticles || v33;
     w.u8('S');

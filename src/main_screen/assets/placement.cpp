@@ -151,6 +151,7 @@ static void placeMesh(State& st, editor::Document& doc, const viewport::Ps1View&
             if (!m.texture.empty()) assets.push_back(m.texture);
     if (to.replace && doc.object(*to.replace) && doc.object(*to.replace)->mesh) {
         doc.edit(*to.replace, [&](splash::Object& o) {
+            if (o.mesh->mesh != mesh) o.mesh->lods.clear();  // versions of the mesh before
             o.mesh->mesh = mesh;
             if (like) o.mesh->materials = like->materials;
         });
