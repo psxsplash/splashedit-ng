@@ -134,7 +134,9 @@ void discSettingsSection(ProjectSettings& cx) {
         const std::string shown = cur == 0 ? "None" : cur == 1 ? "psxsplash" : licenceFile;
         const ImRect lr = row("ldisclicence", "Licence",
                               "The licence data in the disc's first 16 sectors. A retail console's BIOS checks it before booting; "
-                              "emulators and modded consoles do not need it.");
+                              "emulators and modded consoles do not need it. In pcsx-redux, the Japanese BIOSes and the "
+                              "European PSone's (4.4E, 4.5E) stop at the Sony screen for any logo but Sony's, the psxsplash "
+                              "one included; not measured on a console.");
         nameRect("disc.licence", lr);
         const int pick =
             dropdownMenu("disc.licence", lr, nullptr, shown.c_str(), {"None", "psxsplash", "Choose file...", "Build..."}, cur);
@@ -192,7 +194,7 @@ void discSettingsSection(ProjectSettings& cx) {
         // One dim line, then room for the error, there from the first frame
         // so nothing below moves when one shows.
         const std::string about = cur == 0   ? "No licence data: with a Sony BIOS some emulators then glitch"
-                                  : cur == 1 ? "psxsplash licence: the boot logo reads Created with psxsplash"
+                                  : cur == 1 ? "psxsplash licence, with its own boot logo. May not start on Japanese consoles"
                                              : licenceFile;
         {
             // Fixed heights (two lines, then three), whatever the text wraps to.
@@ -290,8 +292,9 @@ void discSettingsSection(ProjectSettings& cx) {
                                         {regionItems[0], regionItems[1], regionItems[2]}, curRegion);
             if (rp >= 0) buildRegion = splash::LicenceRegion(rp);
             {
-                const char* note = "The Japanese BIOS (SCPH-5500) shows its menu for a licence whose text is not Sony's, "
-                                   "and stops at the intro for a logo that is not Sony's (measured in pcsx-redux).";
+                const char* note = "Japanese BIOSes and the European PSone's (4.4E, 4.5E) stop at the Sony screen for a "
+                                   "logo that is not Sony's; the SCPH-5500 goes to its menu for text that is not "
+                                   "Sony's (seen in pcsx-redux, not measured on a console).";
                 const float nh = f.regular->CalcTextSizeA(type::caption, FLT_MAX, tw, note).y;
                 dl->AddText(f.regular, type::caption, ImVec2(tx, y - 2), color::textFaint, note, nullptr, tw);
                 y += nh + space::xs;
