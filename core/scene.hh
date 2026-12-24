@@ -34,9 +34,31 @@ using ExtraKeys = std::vector<std::pair<std::string, std::string>>;
 // Scene and mesh file format version this build reads and writes.
 constexpr int kFormatVersion = 1;
 
+// How a shine overlay meets what is under it: added (chrome, glass,
+// highlights), or averaged 50/50 with it (paint, which keeps its colour).
+enum class ShineBlend : uint8_t { Add = 0, Half = 1 };
+
+// Environment-mapped reflection (psxsplash shinemath.hh): the console draws
+// the material, then the same triangles again through `texture`, with UVs
+// from the vertex normals as the camera sees them (the top of the image is
+// what faces up), at `strength`. Off while `texture` is empty.
+struct Shine {
+    std::string texture;  // project-relative path, empty = no shine
+    float strength = 0.5f;  // 0..1, the overlay at full is the image as is
+    ShineBlend blend = ShineBlend::Add;
+};
+
+// How a material or a UI element is drawn over what is behind it: opaque, or
+// one of the PS1's four semi-transparency modes (B behind, F in front):
+// (B + F) / 2, B + F, B - F, B + F / 4. The console blends an untextured
+// primitive everywhere and a textured one only at its texels with STP (bit
+// 15) set.
+enum class Blend : uint8_t { Opaque = 0, Half = 1, Add = 2, Subtract = 3, AddQuarter = 4 };
+
 struct Material {
     std::string texture;  // project-relative path, empty = untextured
     std::array<float, 4> color{1, 1, 1, 1};
+    Shine shine;
     ExtraKeys extra;
     // Texture bit depth for this material; unset = the mesh component's.
     // Last and defaulted, so {texture, color, extra} initialisers stay as they are.
@@ -45,12 +67,25 @@ struct Material {
     // share one palette, one CLUT in VRAM. Empty = its own palette; ignored at
     // 16bpp. After bitDepth for the same reason.
     std::string paletteGroup = {};
+    // Drawn semi-transparent (splashpack Tri flag 0x10). Its texture gets STP
+    // on every texel it draws, unless its palette sidecar sets STP on colours
+    // of its own: then only those blend, and black is drawn one step off black.
+    Blend blend = Blend::Opaque;
 };
+
+// The clips a skin may carry: SKINMESH_MAX_CLIPS in psxsplash skinmesh.hh.
+// psxsplash kept 16 before splashpack v31; a pack with a skin of more than
+// kSkinMaxClipsV28 clips is written as v31, with the v30 header. A psxsplash
+// that refuses packs newer than it knows refuses that one before v31; an
+// older one checks only a minimum version, so it loads such a pack and
+// misreads the skin.
+constexpr int kSkinMaxClips = 32;
+constexpr int kSkinMaxClipsV28 = 16;
 
 // Skinned mesh: a named clip set played by SkinnedAnim.Play. Requires a mesh
 // component whose .mesh carries a skeleton.
 struct SkinComponent {
-    std::vector<std::string> clips;  // project-relative .anim paths, at most 16
+    std::vector<std::string> clips;  // project-relative .anim paths, at most kSkinMaxClips
     // Model files (project-relative) whose animations the skin plays besides
     // its own model's: each one's clips are imported onto the skin's skeleton
     // by joint name, with the import settings of the skin's model, into
@@ -81,6 +116,10 @@ struct MeshComponent {
     ShadowMode shadow = ShadowMode::Off;
     float shadowSize = 0.5f;     // blob radius on the floor, metres
     float shadowDarkness = 60;   // percent taken off the floor at the centre
+    // A static mesh is baked into every Fixed camera's background and not
+    // drawn while one shows; on, it stays 3D (it moves, or must sort with
+    // the characters).
+    bool keep3dInFixedCameras = false;
     ExtraKeys extra;
 };
 
@@ -147,6 +186,14 @@ struct PlayerComponent {
     float playerRadius = 0.5f;
     float moveSpeed = 3.0f;
     float sprintSpeed = 8.0f;
+    // Degrees per second at full stick (the engine default, 80 fp12 pi-units per
+    // 30 fps frame); buttons turn at 70% of it. sprintToggle: a press starts
+    // sprinting and a second press ends it, else it sprints while held.
+    float turnSpeed = 105.46875f;
+    bool sprintToggle = false;
+    // How far a stick must be pushed (fraction of full deflection, 0.01..1)
+    // before its directions count as buttons (Input.LSUP and the rest).
+    float stickThreshold = 0.5f;
     NavBakeSettings nav;
     float jumpHeight = 2.0f;
     float gravity = 20.0f;
@@ -162,11 +209,33 @@ struct NavigationComponent {
     ExtraKeys extra;
 };
 
+// What a Trigger tests the player against, psxsplash's triggershape::Shape.
+enum class TriggerShape : uint8_t { Box, Sphere, Cylinder };
+
 // PSXTriggerBox: an axis-aligned box (in world space, after the object's
 // transform) whose Lua script gets enter/exit callbacks.
 struct TriggerComponent {
+    TriggerShape shape = TriggerShape::Box;
+    // Before the object's transform. A sphere's diameter is x; an upright
+    // cylinder's diameter is x and its height y.
     Vec3 size{1, 1, 1};
     std::string lua;  // empty = none
+    // Reverb preset (core/reverb.hh) while the player is inside, 0 = the box
+    // is not a reverb zone. The innermost zone wins over rooms and the scene.
+    int reverb = 0;
+    ExtraKeys extra;
+};
+
+// A hit box: a shape on an object that other objects' hit boxes touch, for
+// onCollision(self, other). Eight bits, psxsplash's HitBox::groups and ::hits.
+constexpr int kHitGroups = 7;             // A to G, bits 0 to 6
+constexpr uint8_t kHitsPlayer = 0x80;     // in `hits` only
+struct HitBoxComponent {
+    TriggerShape shape = TriggerShape::Box;
+    Vec3 center{0, 0, 0};  // before the object's transform, as size (TriggerComponent)
+    Vec3 size{1, 1, 1};
+    uint8_t groups = 0;  // the groups it is in
+    uint8_t hits = 0;    // the groups it hits: it gets onCollision for objects in them
     ExtraKeys extra;
 };
 
@@ -176,6 +245,9 @@ struct TriggerComponent {
 struct RoomComponent {
     Vec3 size{1, 1, 1};
     Vec3 offset{};
+    // Reverb preset (core/reverb.hh) while the camera is in the room, 0 =
+    // the scene's.
+    int reverb = 0;
     ExtraKeys extra;
 };
 
@@ -203,12 +275,18 @@ struct AudioComponent {
     bool loop = false;
     int defaultVolume = 100;
     bool trimLeadingSilence = false;
+    // The clip's voices feed the reverb (psxsplash EON). Off for clips that
+    // should stay dry wherever they play: UI sounds, music stingers.
+    bool reverbSend = true;
     ExtraKeys extra;
 };
 
 // PSXInteractable
 struct InteractableComponent {
     float radius = 2.0f;
+    // Measured from the object's bounds, so the area is a box grown by the
+    // radius on every side; off, from the object's position (a sphere).
+    bool box = false;
     int button = 14;  // pad bit, 14 = Cross
     bool repeatable = true;
     uint16_t cooldownFrames = 30;
@@ -290,6 +368,69 @@ struct FollowPathComponent {
     ExtraKeys extra;
 };
 
+// A fixed camera (Resident Evil, Final Fantasy VII): the editor renders its
+// view once (Bake) into a background image and layer tiles; the game shows
+// that instead of drawing the scene's static meshes (Background.Show).
+// Looks along the object's +Z.
+constexpr int kFixedCameraMaxLayers = 8;
+// How a Fixed camera's bake is rendered. Ps1: as the Scene view draws it,
+// lit by the exporter's vertex colours at the console's 320x240. Full: lit
+// per pixel by every light with soft shadows, supersampled and filtered
+// down to 320x240 (src/viewport/ps1view/bake.cpp).
+enum class BakeQuality : uint8_t { Ps1, Full };
+struct FixedCameraComponent {
+    int h = 120;                         // projection distance (GTE H): 120 = 90 degrees tall
+    int layers = 4;                      // most layer tiles per 16x16 cell (depth slices), 0..8; 0 = image only
+    BitDepth bitDepth = BitDepth::Bpp16; // 16 or 8
+    bool showAtStart = false;
+    BakeQuality quality = BakeQuality::Full;
+    std::string bake;                    // project-relative bake file (.bgbake), empty = not baked
+    ExtraKeys extra;
+};
+
+// Billboard particles cut from a sprite sheet (core/particles.hh has the
+// console's simulation, which the Scene view preview runs too). Spawned at the
+// object's position: `rate` a second while playing, plus `burst` at once when
+// it starts. Each lives `lifetime` seconds, starts at `velocity` (metres per
+// second, in the object's space, so rotating the object aims it) plus a random
+// +-`spread` per world axis, falls by `gravity` (metres per second per second,
+// down) and fades from startColor to endColor (0.5 = the sheet's own colours,
+// as UI images). One-shot emitters (loop off) emit for `duration` seconds.
+// Lua and Blocks start and stop it by the object's name (Particles.Play).
+struct ParticleEmitterComponent {
+    std::string sheet;  // sprite sheet name
+    std::string anim;   // an animation of that sheet, played over each particle's life; empty = `cell`
+    int cell = 0;
+    float rate = 10;      // particles per second
+    int burst = 0;        // spawned at once by Play
+    float lifetime = 1.5f;  // seconds
+    Vec3 velocity{0, 2, 0};
+    Vec3 spread{0.5f, 0.5f, 0.5f};
+    float gravity = 2.0f;
+    std::array<float, 3> startColor{0.5f, 0.5f, 0.5f};
+    std::array<float, 3> endColor{0.5f, 0.5f, 0.5f};
+    float size = 0.25f;     // metres, the billboard's width (its height follows the cell)
+    int maxParticles = 32;  // the pool, allocated when the scene loads
+    bool loop = true;
+    bool autoplay = true;
+    float duration = 1.0f;  // seconds, one-shot emitters only
+    ExtraKeys extra;
+};
+
+// A decal: a box on its object (width x height in the object's local X and Y,
+// depth along Z, all scaled by the object's scale) that projects a texture along
+// the object's local -Z onto the static meshes under it. The exporter clips it
+// to their triangles and ships the pieces as this object's own triangles
+// (core/decal.hh); the engine draws them just in front of the surface.
+struct DecalComponent {
+    std::string texture;  // project-relative path, empty = nothing to draw
+    float width = 1.0f;   // metres
+    float height = 1.0f;
+    float depth = 0.5f;   // box thickness: surfaces within depth / 2 of the object's plane
+    std::array<float, 3> color{1, 1, 1};  // times the surface's lighting under it
+    ExtraKeys extra;
+};
+
 struct Transform {
     Vec3 position;
     Quat rotation;
@@ -300,6 +441,12 @@ struct Object {
     std::string name;
     bool active = true;       // exported at all; off leaves the object out of the pack
     bool startActive = true;  // exported objects only: shown and colliding when the scene loads
+    // A spawn pool: the export writes this many copies of the object, all
+    // inactive, for Scene.Spawn(spawnPoolName, ...) to hand out. 0 = not a pool.
+    int spawnPool = 0;
+    std::string spawnPoolName;  // empty = the object's name
+    // Shown and colliding when the scene loads: a pool's copies never are.
+    bool loadsActive() const { return startActive && spawnPool <= 0; }
     Transform transform;
     std::optional<MeshComponent> mesh;
     std::optional<ColliderComponent> collider;
@@ -308,6 +455,7 @@ struct Object {
     std::optional<PlayerComponent> player;
     std::optional<NavigationComponent> navigation;
     std::optional<TriggerComponent> trigger;
+    std::optional<HitBoxComponent> hitBox;
     std::optional<RoomComponent> room;
     std::optional<WalkoffComponent> walkoff;
     std::optional<PortalComponent> portal;
@@ -318,6 +466,9 @@ struct Object {
     std::optional<TerrainComponent> terrain;
     std::optional<PathComponent> path;
     std::optional<FollowPathComponent> followPath;
+    std::optional<FixedCameraComponent> fixedCamera;
+    std::optional<ParticleEmitterComponent> particles;
+    std::optional<DecalComponent> decal;
     std::vector<std::string> unknownComponents;  // components of an unknown type, as JSON text
     std::vector<Object> children;
     ExtraKeys extra;
@@ -363,15 +514,30 @@ constexpr int kMemCardIconSize = 16;
 // psxsplash's filename is region + product + key, cut at 20 characters.
 constexpr size_t kMemCardFilenameMax = 20;
 
+// The psxsplash screen a scene runs at, the splashpack header byte videoMode.
+// 640x480 is interlaced with one frame buffer: sharp text for title screens,
+// menus and dialogue cards, at the cost of VRAM (the buffer covers x 0..639,
+// y 0..479) and fill rate (a frame must finish within one field).
+enum class VideoMode : uint8_t { W320x240 = 0, W640x480i = 1 };
+
 struct SceneSettings {
     float gteScaling = 100.f;
+    VideoMode videoMode = VideoMode::W320x240;
     SceneType sceneType = SceneType::Exterior;
     FogSettings fog;
+    // Light every Baked vertex starts from before the scene's lights are
+    // added (the sum is still clamped to 0.8 a channel). Black, the default,
+    // is not saved.
+    std::array<float, 3> ambient{0.f, 0.f, 0.f};
     // psxsplash fades everything to the background colour over the last
     // eighth of the distance it draws to (the ordering table, or the fog wall
     // when nearer), so nothing pops in at the edge. Saved only when off: a
     // scene without the key reads as on.
     bool edgeFade = true;
+    // Reverb preset (core/reverb.hh) where no room or zone sets one, and
+    // whether CD music feeds the reverb too. Saved only when not the default.
+    int reverb = 0;
+    bool cdReverb = false;
     std::string networkId;
     std::string script;  // scene Lua file, empty = none
     // psxsplash render buffers: ordering table buckets and bump allocator
@@ -408,7 +574,8 @@ constexpr int kVramWidth = 1024, kVramHeight = 512;
 
 // A project's VRAM settings file (vram.json): only the prohibited areas are
 // stored, as {"prohibited": [{"x":..,"y":..,"w":..,"h":..}]}; resolution and
-// buffering are psxsplash's fixed 320x240 dual vertical layout. A missing or
+// buffering are psxsplash's 320x240 dual vertical layout (a 640x480 scene's
+// own layout is vramForScene). A missing or
 // unreadable file reads as the defaults; entries that are not objects with
 // four numbers are skipped; areas are clamped into VRAM with w, h >= 1.
 // writeVramSettings returns false when the file cannot be written.
@@ -416,6 +583,9 @@ VramSettings readVramSettings(const std::filesystem::path& file);
 bool writeVramSettings(const std::filesystem::path& file, const VramSettings& vs);
 // One area clamped as readVramSettings clamps it.
 VramSettings::Area clampVramArea(VramSettings::Area a);
+// The VRAM layout a scene exports with: the project's prohibited areas and
+// its 320x240 double buffer, or for a 640x480 scene one 640x480 buffer.
+VramSettings vramForScene(const VramSettings& project, VideoMode mode);
 
 // A custom font for UI text, rasterised at export. Either `source` (a TTF/OTF
 // rasterised at `size` pixels per em) or `bitmap` (a 256-wide PNG of glyph
@@ -433,10 +603,25 @@ struct UIFont {
     // Bitmap fonts: per-character advance (0x20..0x7F). Empty = measured from
     // each cell's ink.
     std::vector<int> advances;
+    // Keep 15 grey levels of ink (bitmap luma, TTF coverage) instead of one;
+    // the text colour still tints them.
+    bool greyLevels = false;
     ExtraKeys extra;
 };
 
 enum class UIElementType : uint8_t { Image = 0, Box = 1, Text = 2, Progress = 3, Line = 4 };
+
+// A UI element's Blend. The splashpack stores its value in bits 1-3 of the
+// element flags byte (psxsplash src/uiblend.hh). The export sets STP on the
+// drawn texels or CLUT entries of a blended image and on the palette of a
+// grey font a blended text uses; psxsplash sets it on a binary font's white.
+// Text in the system font always draws opaque (psyqo's chainprintf).
+using UIBlend = Blend;
+struct UICanvas;
+struct UIElement;
+// Whether element `e` of `canvas` draws with its blend: every one but Text in
+// the system font (see effectiveFont).
+bool blendable(const UICanvas& canvas, const UIElement& e);
 
 // One UI element. Layout is in screen pixels. Each axis is anchored to a
 // fraction of the screen: with anchorMin == anchorMax on an axis, rect x/y is
@@ -450,6 +635,9 @@ struct UIElement {
     std::array<int, 4> rect{0, 0, 16, 16};  // x, y, w, h
     std::array<float, 2> anchorMin{0, 0}, anchorMax{0, 0};
     std::array<float, 3> color{1, 1, 1};
+    // Every type but system-font Text (see UIBlend, blendable); kept but not
+    // exported on that one.
+    UIBlend blend = UIBlend::Opaque;
     // Text
     std::string text;
     std::string font;  // UIFont name, empty = system font
@@ -506,6 +694,9 @@ struct SpriteSheet {
     std::string texture;  // project-relative image
     BitDepth bitDepth = BitDepth::Bpp4;
     int cellW = 16, cellH = 16;
+    // STP on every drawn texel (16 bpp) or CLUT colour (4/8 bpp), so a
+    // blended UI.DrawTexturedTriangle blends it; opaque drawing is unchanged.
+    bool semiTransparent = false;
     std::vector<SpriteAnim> anims;
     ExtraKeys extra;
     bool operator==(const SpriteSheet&) const = default;
@@ -555,18 +746,45 @@ enum class TrackType : uint8_t {
     UICanvasVisible = 5, UIElementVisible = 6, UIProgress = 7, UIPosition = 8, UIColor = 9, CameraH = 10,
     RumbleSmall = 11, RumbleLarge = 12, ObjectUVOffset = 13, LightPosition = 14, LightColor = 15,
     LightIntensity = 16, LightRadius = 17, LightEnabled = 18,
+    // Screen effects, cutscenes only, no target.
+    ScreenFade = 19, ScreenFadeColor = 20, Letterbox = 21, Shake = 22, Trail = 23,
+    // Particle emitter commands: targets an emitter by its object's name, as
+    // light tracks target a light; the export writes its particle table index.
+    // Each key fires once: value[0] the action (ParticleAction), value[1] the
+    // count for a burst.
+    ParticleEvent = 24,
+    // Room visibility commands, no target: each key fires once, as
+    // Room.SetVisible(room, visible, force): value[0] the room index (0-based,
+    // exported Room objects in flatten order), value[1] visible and value[2]
+    // force (above 0.5 = on). One track can drive several rooms.
+    RoomVisible = 25,
+    // Scene script events, no target: each key fires once and calls the scene
+    // script's onTimelineEvent(id, arg): value[0] the event id (one of the
+    // scene's timelineEvents), value[1] the arg.
+    LuaEvent = 26,
     // Editor only, never in a pack: the exporter bakes it into a Camera or
     // Object Position track (core/path.hh bakeFollowTrack). Its keys hold
     // progress along `path` (0..1) in value[0]; no target = the camera.
     FollowPath = 200
 };
+inline bool isScreenTrack(TrackType t) { return int(t) >= 19 && int(t) <= 23; }
+inline bool isLightTrack(TrackType t) { return int(t) >= 14 && int(t) <= 18; }
+// Tracks whose keys are one-shot commands, fired once when playback reaches
+// their frame (psxsplash commandkeys.hh): particle, room and Lua event tracks.
+inline bool isCommandTrack(TrackType t) { return int(t) >= 24 && int(t) <= 26; }
+// What a particle track's key does to its emitter (psxsplash particleevent.hh).
+enum class ParticleAction : uint8_t { Stop = 0, Play = 1, Burst = 2, Clear = 3 };
 enum class Interp : uint8_t { Linear = 0, Step = 1, EaseIn = 2, EaseOut = 3, EaseInOut = 4 };
 
 // A key. `value` is in the track's own units: world units for positions,
 // degrees for rotations, 0/1 for on/off tracks, 0..100 for progress, pixels
 // for UI position and UV offset, 0..1 colour, raw projection H, 0..255 rumble;
 // light tracks: world units for position and radius, 0..1 colour, the light's
-// intensity, 0/1 enabled.
+// intensity, 0/1 enabled; screen tracks: fade amount 0..1, fade colour 0..1,
+// letterbox bar height and shake amplitude in pixels, trail 0/1; particle
+// tracks: the action (0 stop, 1 play, 2 burst, 3 clear) and a burst's count;
+// room tracks: the room index, visible 0/1, force 0/1; Lua event tracks: the
+// event id and the arg.
 struct Keyframe {
     int frame = 0;  // 0..8191
     std::array<float, 3> value{0, 0, 0};
@@ -574,17 +792,36 @@ struct Keyframe {
     ExtraKeys extra;
 };
 
+// Tracks that can drive some axes only, or move from the start (psxsplash's
+// TrackAxisFlags; object rotation is worked out at export, bakeRotationAxes).
+inline bool hasAxes(TrackType t) {
+    return t == TrackType::CameraPosition || t == TrackType::CameraRotation || t == TrackType::ObjectPosition ||
+           t == TrackType::ObjectRotation;
+}
+
 struct CutsceneTrack {
     TrackType type = TrackType::ObjectPosition;
     // Object tracks: object name. UI canvas tracks: canvas name. UI element
     // tracks: "canvas/element". Light tracks: the runtime light's object name.
-    // Camera and rumble tracks: empty. Follow path: the object, or empty for
+    // Particle tracks: the emitter's object name.
+    // Camera, rumble, room and Lua event tracks: empty. Follow path: the object, or empty for
     // the camera.
     std::string target;
     std::string path;  // follow path tracks only: the path object's name
+    // Camera and object position and rotation tracks (hasAxes): the axes the
+    // track leaves alone (bit 0 x, 1 y, 2 z), and whether its keys are offsets
+    // from where the target is when playback starts.
+    uint8_t keepAxes = 0;
+    bool relative = false;
     std::vector<Keyframe> keyframes;
     ExtraKeys extra;
 };
+
+// An object rotation track with its axes and offsets worked into its keys: the
+// engine keeps no angles for an object, so an axis left alone and the start of
+// an offset are the rotation the object has in the scene (`start`, degrees as
+// keys have them).
+CutsceneTrack bakeRotationAxes(CutsceneTrack t, const std::array<float, 3>& start);
 
 struct CutsceneAudioEvent {
     int frame = 0;
@@ -622,6 +859,16 @@ struct Animation {
     ExtraKeys extra;
 };
 
+// A named Lua event of the scene: what a Lua event key fires. The key holds
+// the id; the export gives scripts the names as TimelineEvents.<name> = id
+// (core/timelineevents.hh). Ids are explicit so renaming or removing an event
+// leaves the other keys alone.
+struct TimelineEvent {
+    std::string name;  // a Lua identifier
+    int id = 1;        // -32768..32767
+    ExtraKeys extra;
+};
+
 struct Scene {
     SceneSettings settings;
     std::vector<Object> objects;
@@ -631,6 +878,7 @@ struct Scene {
     std::vector<UICanvas> canvases;
     std::vector<Cutscene> cutscenes;
     std::vector<Animation> animations;
+    std::vector<TimelineEvent> timelineEvents;
     ExtraKeys extra;
 };
 
@@ -645,16 +893,43 @@ struct FlatObject {
     bool activeInHierarchy;  // Unity's meaning: the object's own active flag and every ancestor's are on
 };
 
-// An object's Trigger box in world space: the axis-aligned bounds of the
-// box after the object's transform, which is what the splashpack stores.
-inline void triggerWorldBox(const FlatObject& fo, Vec3* mn, Vec3* mx) {
-    const Vec3 half = fo.object->trigger ? fo.object->trigger->size * 0.5f : Vec3{};
+// A Trigger's or Hit box's shape in world space: the axis-aligned bounds of it
+// after the object's transform, which is what the splashpack stores.
+inline Vec3 axisScale(const Mat34& m);
+inline void shapeWorldBox(const FlatObject& fo, TriggerShape shape, const Vec3& center, const Vec3& size, Vec3* mn, Vec3* mx) {
+    if (shape != TriggerShape::Box) {
+        // Round shapes ignore the rotation; a sphere takes the largest scale,
+        // a cylinder the larger of its two sideways ones.
+        const Vec3 c = fo.localToWorld.point(center), s = axisScale(fo.localToWorld);
+        const bool sphere = shape == TriggerShape::Sphere;
+        const float side = s.x > s.z ? s.x : s.z;
+        const float r = size.x * 0.5f * (sphere && s.y > side ? s.y : side);
+        const Vec3 half{r, sphere ? r : size.y * 0.5f * s.y, r};
+        *mn = c - half;
+        *mx = c + half;
+        return;
+    }
+    const Vec3 half = size * 0.5f;
     for (int i = 0; i < 8; i++) {
         const Vec3 c{(i & 1) ? half.x : -half.x, (i & 2) ? half.y : -half.y, (i & 4) ? half.z : -half.z};
-        const Vec3 p = fo.localToWorld.point(c);
+        const Vec3 p = fo.localToWorld.point(center + c);
         *mn = i ? vmin(*mn, p) : p;
         *mx = i ? vmax(*mx, p) : p;
     }
+}
+inline void hitBoxWorldBox(const FlatObject& fo, Vec3* mn, Vec3* mx) {
+    const HitBoxComponent& h = *fo.object->hitBox;
+    shapeWorldBox(fo, h.shape, h.center, h.size, mn, mx);
+}
+inline void triggerWorldBox(const FlatObject& fo, Vec3* mn, Vec3* mx) {
+    const std::optional<TriggerComponent>& t = fo.object->trigger;
+    shapeWorldBox(fo, t ? t->shape : TriggerShape::Box, {}, t ? t->size : Vec3{}, mn, mx);
+}
+
+// The scale of a transform along each local axis.
+inline Vec3 axisScale(const Mat34& m) {
+    const Vec3 o = m.position();
+    return {magnitude(m.point({1, 0, 0}) - o), magnitude(m.point({0, 1, 0}) - o), magnitude(m.point({0, 0, 1}) - o)};
 }
 
 // An object's Room box in world space: the axis-aligned bounds of the

@@ -5,6 +5,7 @@
 
 #include <chrono>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <optional>
 #include <string>
@@ -12,6 +13,7 @@
 #include <vector>
 
 #include "disc.hh"
+#include "player.hh"
 #include "editor/document.hh"
 #include "import.hh"
 
@@ -33,8 +35,9 @@ bool saveBuildList(const std::filesystem::path& project, const std::vector<std::
 // areas (rectangles of VRAM, in 16-bit words and lines, that the packer
 // keeps textures and CLUTs out of) as
 // {"prohibited": [{"x": 512, "y": 0, "w": 64, "h": 64}]}. Resolution and
-// buffering are not stored: psxsplash always draws 320x240 into framebuffers
-// at (0,0) and (0,256). loadVramSettings reads it; a missing or unreadable
+// buffering are not stored: psxsplash draws 320x240 into framebuffers at
+// (0,0) and (0,256), or a 640x480 scene into one at (0,0) (the scene's
+// videoMode, splash::vramForScene). loadVramSettings reads it; a missing or unreadable
 // file, or an empty `project`, reads as the defaults (no areas); malformed
 // entries are skipped and areas are clamped into the 1024x512 VRAM with w,
 // h >= 1. saveVramSettings writes it whole; false when it cannot be written.
@@ -50,6 +53,13 @@ bool saveVramSettings(const std::filesystem::path& project, const splash::VramSe
 splash::DiscSettings loadDiscSettings(const std::filesystem::path& project);
 bool saveDiscSettings(const std::filesystem::path& project, const splash::DiscSettings& s);
 
+// The project's standalone player settings: `project`/player.json (see
+// splash::PlayerSettings: the game name, the launcher's name, icon and
+// details, pcsx-redux's filtering, fast boot, window and own pcsx.json),
+// read and written as the disc settings are. Export Standalone Player reads it.
+splash::PlayerSettings loadPlayerSettings(const std::filesystem::path& project);
+bool savePlayerSettings(const std::filesystem::path& project, const splash::PlayerSettings& s);
+
 // The project-relative scenes a build writes, in order: the build list with
 // the entries whose file is gone left out. When that leaves nothing (the list
 // is empty or missing) it is `openScene` alone, the open scene's
@@ -58,8 +68,9 @@ std::vector<std::filesystem::path> buildScenes(const std::filesystem::path& proj
                                                const std::filesystem::path& openScene);
 
 // Makes `dir` a project: creates it and meshes/, textures/, scripts/, and
-// writes an empty scene named after the folder. A folder that already holds a
-// scene is refused, so New never overwrites one; open it instead. On success
+// writes an empty scene named after the folder. A folder that is a project
+// already (isProject) is refused, so New never overwrites one; open it
+// instead. On success
 // returns the new scene's file name, relative to `dir`.
 //
 // New Project's templates: the editor's templates/ folder holds one folder
@@ -89,6 +100,35 @@ struct NewProject {
     std::string error;  // empty on success
 };
 NewProject createProject(const std::filesystem::path& dir, const TemplateInfo* tmpl = nullptr);
+
+// What makes a folder a project: a .scene directly in it (firstScene), the
+// test New Project refuses a folder by and Open Project opens a folder by.
+bool isProject(const std::filesystem::path& dir);
+
+// The scene Open Project opens in `dir`: the first entry of its build list
+// that is a scene file directly in `dir`, else firstScene(dir). Empty when
+// `dir` is no project.
+std::filesystem::path projectStartScene(const std::filesystem::path& dir);
+
+// File > New Scene: an empty scene <name>.scene directly in `project`, where
+// its scenes live, added to the end of the build list the way the Build
+// scenes section adds one (to an empty list, `openScene`, the open scene's
+// project-relative path, goes first). The name is trimmed; an empty one, one
+// holding / \ or :, or one whose file is there already is refused. On
+// success `scene` is the new file, relative to `project`.
+NewProject createScene(const std::filesystem::path& project, const std::string& name,
+                            const std::filesystem::path& openScene);
+
+// `name` as a file name stem any file system takes: characters Windows
+// refuses (< > : " / \ | ? * and control characters) dropped, spaces and
+// dots trimmed from the ends, and a reserved device name (CON, NUL, COM1...)
+// given a trailing '_'. Empty when nothing is left.
+std::string safeFileStem(const std::string& name);
+// The file name stem Export offers for the disc image: the project's disc
+// volume name (disc.json), else the project folder's name, else
+// `sceneStem`, else "disc"; each through safeFileStem.
+std::string exportFileStem(const std::filesystem::path& project, const std::string& sceneStem);
+
 
 // Where Save As may put a scene: inside `project`, since every asset path in
 // it is relative to the project folder. Returns the path relative to the
@@ -166,7 +206,7 @@ std::string addInteractCallback(const std::string& text, bool blocks);
 // node, the file's tree kept: each with the node's local transform and, if it
 // has one, its mesh and materials. Every mesh component gets the settings'
 // bit depth and lighting. An object drawing a skinned mesh also gets a skin
-// component playing the model's clips (the first 16), when it has any.
+// component playing the model's clips (the first 32), when it has any.
 splash::Object modelObject(const splash::ImportedModel& model, const std::string& name,
                            const splash::ImportSettings& settings = {});
 
@@ -321,11 +361,14 @@ class RecentScenes {
     void add(const std::filesystem::path& scene);
     void remove(const std::filesystem::path& scene);
     const std::vector<std::filesystem::path>& items() const { return m_items; }
+    // Called with the items after each add or remove that changes them.
+    void onChange(std::function<void(const std::vector<std::filesystem::path>&)> f) { m_onChange = std::move(f); }
 
   private:
     void save() const;
     std::filesystem::path m_file;  // empty = kept in memory only
     std::vector<std::filesystem::path> m_items;
+    std::function<void(const std::vector<std::filesystem::path>&)> m_onChange;
 };
 
 }  // namespace editor

@@ -3,6 +3,7 @@
 // the undo history every edit goes through.
 #pragma once
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -31,8 +32,22 @@ struct MeshInfo {
     int submeshes = 0;  // submesh count (one material each), valid when Ok
     bool hasColors = false;  // vertex colours cover every vertex, as the exporter requires
     int vertices = 0;        // vertex count, valid when Ok
+    // Per submesh: its triangles, and what the export makes of them when it is
+    // textured (a texture repeating across a face is cut into one piece per copy).
+    std::vector<int> submeshTriangles, submeshTextured;
     std::string error;
 };
+
+// The triangles the export emits for an object drawing this mesh with mc's
+// materials (submesh i uses material min(i, count - 1)).
+inline int exportedTriangles(const MeshInfo& info, const splash::MeshComponent& mc) {
+    if (mc.materials.empty() || info.submeshTextured.size() != info.submeshTriangles.size()) return info.triangles;
+    int n = 0;
+    for (size_t i = 0; i < info.submeshTriangles.size(); i++)
+        n += mc.materials[std::min(i, mc.materials.size() - 1)].texture.empty() ? info.submeshTriangles[i]
+                                                                                 : info.submeshTextured[i];
+    return n;
+}
 
 // An audio clip's format and length, for the inspector's size estimate.
 struct AudioInfo {
@@ -239,7 +254,7 @@ public:
     // unrelated object at the same place does not count.
     std::optional<ObjectPath> pasteObjects(const std::string& text, const std::optional<ObjectPath>& after,
                                            float step = kPasteStep);
-    // The snap grid's step (0.25 m), the one paste offsets copies by.
+    // How far aside a pasted copy goes at least; the snap grid can make it more.
     static constexpr float kPasteStep = 0.25f;
     // Moves the object at `from`, with its children, to be child `index` of
     // `toParent` (empty = the scene root), keeping where it is in the world.

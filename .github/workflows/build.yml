@@ -5,17 +5,26 @@ on:
     branches: [main]
     tags: ['v*']
   pull_request:
+  # The engine job builds psxsplash at its main tip, so a psxsplash or nugget
+  # change can break the heap and psxlua-pin checks here with no splashedit-ng
+  # commit. A daily run of the engine job alone catches that.
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
 
 jobs:
   # psxsplash.ps-exe is MIPS code, identical on every OS, so it is built once
   # and shipped in each package: the PCdrv build Play boots, the CD-ROM build
   # (psxsplash-cdrom.ps-exe) Export puts on a disc, and the PCdrv builds with
-  # Build > Performance / Room Debug Overlay on: psxsplash-perf (FPS counter
-  # and heap bar), psxsplash-rooms (room wireframe) and psxsplash-perf-rooms.
+  # Build > Performance / Room Debug Overlay on: psxsplash-perf (FPS counter,
+  # heap bar and profiler), psxsplash-rooms (room wireframe) and psxsplash-perf-rooms.
   # Each also comes as <name>-nologo.ps-exe, built without the boot logo (every
   # feature in the engine Makefile's ALL_FEATURES but bootlogo): Play and Run on
   # hardware boot those with Build > Boot Logo in Test Runs off, and Export puts
   # psxsplash-cdrom-nologo on the disc when the project's Boot logo is Off.
+  # psxsplash-profiler (PROFILER=1, PCdrv, logo build only) is what Build >
+  # Performance Map boots: it walks the poses in perfmap.pos and prints their
+  # render times.
   engine:
     runs-on: ubuntu-24.04
     steps:
@@ -25,13 +34,15 @@ jobs:
           submodules: recursive
       # The editor compiles Lua on the host and every engine here is NOPARSER, so the psxlua
       # CMakeLists.txt pins must be the one this psxsplash's nugget records, or the shipped
-      # engines would misread the editor's bytecode while tests/luacheck.py stays green.
+      # engines would misread the editor's bytecode while tests/cli/test_lua.py stays green.
       - uses: actions/checkout@v4
         with:
           path: editor
           sparse-checkout: |
             CMakeLists.txt
             tools/psxluapin.sh
+            core/engine_info.hh
+            tools/engineheapcheck.sh
           sparse-checkout-cone-mode: false
       - name: psxlua pin matches the engine's
         run: bash editor/tools/psxluapin.sh . editor/CMakeLists.txt
@@ -61,21 +72,30 @@ jobs:
             if [ -n "$logo" ]; then set -- "FEATURES=$NOLOGO"; else set --; fi
             mk LOADER=cdrom "$@"
             mv psxsplash.ps-exe "$out/psxsplash-cdrom$logo"
-            mk FPSOVERLAY=1 MEMOVERLAY=1 "$@"
+            mk FPSOVERLAY=1 MEMOVERLAY=1 PROFILER=1 "$@"
+            grep -q "profiler.animation" psxsplash.ps-exe || { echo "no profiler in psxsplash-perf$logo"; exit 1; }
             mv psxsplash.ps-exe "$out/psxsplash-perf$logo"
             mk ROOMDEBUG=1 "$@"
             mv psxsplash.ps-exe "$out/psxsplash-rooms$logo"
-            mk FPSOVERLAY=1 MEMOVERLAY=1 ROOMDEBUG=1 "$@"
+            mk FPSOVERLAY=1 MEMOVERLAY=1 PROFILER=1 ROOMDEBUG=1 "$@"
+            grep -q "profiler.animation" psxsplash.ps-exe || { echo "no profiler in psxsplash-perf-rooms$logo"; exit 1; }
             mv psxsplash.ps-exe "$out/psxsplash-perf-rooms$logo"
             mk "$@"
+            # The editor's RAM meter is sized to this build's heap (core/engine_info.hh).
+            if [ -z "$logo" ]; then bash editor/tools/engineheapcheck.sh psxsplash.elf editor/core/engine_info.hh; fi
             mv psxsplash.ps-exe "$out/psxsplash$logo"
           done
+          # Build > Performance Map's engine: the profiler build, whose walk prints "psxsplash: perf ..." lines.
+          mk PROFILER=1
+          grep -q "psxsplash: perf begin" psxsplash.ps-exe || { echo "not a profiler build"; exit 1; }
+          mv psxsplash.ps-exe "$out/psxsplash-profiler"
           for v in "" -cdrom -perf -rooms -perf-rooms; do
             for logo in "" -nologo; do
               mv "$out/psxsplash$v$logo" psxsplash$v$logo.ps-exe
               test -f psxsplash$v$logo.ps-exe
             done
           done
+          mv "$out/psxsplash-profiler" psxsplash-profiler.ps-exe
           # The two must differ: a -nologo build that kept the logo would be the same bytes.
           if cmp -s psxsplash.ps-exe psxsplash-nologo.ps-exe; then echo "the -nologo build is the logo build"; exit 1; fi
       - uses: actions/upload-artifact@v4
@@ -87,6 +107,7 @@ jobs:
             psxsplash-perf.ps-exe
             psxsplash-rooms.ps-exe
             psxsplash-perf-rooms.ps-exe
+            psxsplash-profiler.ps-exe
             psxsplash-nologo.ps-exe
             psxsplash-cdrom-nologo.ps-exe
             psxsplash-perf-nologo.ps-exe
@@ -95,13 +116,16 @@ jobs:
 
   build:
     needs: engine
+    if: github.event_name != 'schedule'
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-24.04, macos-14]
+        os: [windows-latest, ubuntu-24.04, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
       - name: Linux dependencies
         if: runner.os == 'Linux'
         run: |
@@ -114,7 +138,7 @@ jobs:
       - name: Configure
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=ON -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON
       - name: Build
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --config Release --parallel 4
       # The sample games pinned in templates/samples.lock, so the checks
       # below (and New Project's) see them as the package ships them.
       - name: Fetch samples
@@ -126,370 +150,35 @@ jobs:
           cli=build/cli/splashpack-cli
           [ -f build/cli/Release/splashpack-cli.exe ] && cli=build/cli/Release/splashpack-cli.exe
           py=python3; command -v python3 >/dev/null || py=python
-          "$py" tests/roundtrip.py "$cli"
-          "$py" tests/luacheck.py "$cli"
-          "$py" tests/blockscheck.py "$cli"
-          "$py" tests/audiocheck.py "$cli"
-          "$py" tests/audioformatcheck.py "$cli"
-          "$py" tests/uicheck.py "$cli"
-          "$py" tests/stringscheck.py "$cli"
-          "$py" tests/cutscenecheck.py "$cli"
-          "$py" tests/skincheck.py "$cli"
-          "$py" tests/animcheck.py "$cli"
-          "$py" tests/multiclipcheck.py "$cli"
-          "$py" tests/lightcheck.py "$cli"
-          "$py" tests/interactcheck.py "$cli"
-          "$py" tests/agentcheck.py "$cli"
-          "$py" tests/memcardcheck.py "$cli"
-          "$py" tests/spritecheck.py "$cli"
-          "$py" tests/uispritecheck.py "$cli"
-          "$py" tests/importcheck.py "$cli"
-          "$py" tests/unityimportcheck.py "$cli"
-          "$py" tests/renderbufferscheck.py "$cli"
-          "$py" tests/blendcheck.py "$cli"
-          "$py" tests/disccheck.py "$cli"
-          "$py" tests/playercheck.py "$cli"
-          "$py" tests/cddacheck.py "$cli"
-          "$py" tests/templatecheck.py "$cli"
-          "$py" tests/samplecheck.py "$cli"
-          "$py" tests/bvhstatscheck.py "$cli"
-          "$py" tests/navstatscheck.py "$cli"
-          "$py" tests/splashdiffcheck.py "$cli"
-          "$py" tests/fogmaskcheck.py "$cli"
-          "$py" tests/iconcheck.py
-          "$py" tests/luadefscheck.py
+          # A venv: macOS's Homebrew python refuses a system-wide pip install (PEP 668).
+          "$py" -m venv --system-site-packages .venv-tests
+          vpy=.venv-tests/bin/python; [ -x "$vpy" ] || vpy=.venv-tests/Scripts/python.exe
+          "$vpy" -m pip install pytest
+          "$vpy" -m pytest tests/cli --cli "$cli" -v
       - name: Editor tests
         run: ctest --test-dir build -C Release --output-on-failure
+      # The Release build above never compiles a TU with MSVC's Debug
+      # settings (/RTC1, iterator debugging, the larger object files).
+      - name: Debug build (MSVC)
+        if: runner.os == 'Windows'
+        run: |
+          cmake -S . -B build-debug -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=ON -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON
+          cmake --build build-debug --config Debug --parallel 4 --target splashedit editor_tests
+      - name: Editor tests (MSVC Debug)
+        if: runner.os == 'Windows'
+        run: ctest --test-dir build-debug -C Debug -R editor_tests --output-on-failure
       - name: Game view keys
         if: runner.os == 'Linux'
         run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" sh tests/gamekeys.sh build/splashedit build/emulator_tests
       - name: Restart button
         if: runner.os == 'Linux'
         run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" sh tests/restartcheck.sh build/splashedit build/emulator_tests
-      - name: Script editor
+      - name: GUI tests (pytest)
         if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/scripteditorcheck.py build/splashedit
-      - name: Tab in the script editor
+        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" .venv-tests/bin/python -m pytest tests/gui --ignore=tests/gui/test_discmovielist.py --ignore=tests/gui/test_discsonglist.py --editor build/splashedit --cli build/cli/splashpack-cli --emulator-tests build/emulator_tests -v
+      - name: Disc movies and songs lists
         if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/luatabcheck.py build/splashedit
-      - name: External editor setup (lua-language-server)
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/luadefsguicheck.py build/splashedit
-      - name: Copy, cut and paste
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/clipboardcheck.py build/splashedit
-      - name: Copy and paste a colour field
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/colourclipcheck.py build/splashedit
-      - name: Colour pickers stay on screen
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/colourpopcheck.py build/splashedit
-      - name: Tileset cell picker stays on screen
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/tilepopcheck.py build/splashedit
-      - name: File field menu (Browse, Show in Project, Clear)
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/filepickercheck.py build/splashedit
-      - name: Export from the editor matches the CLI
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/exportflipcheck.py build/splashedit build/cli/splashpack-cli
-      - name: Export Standalone Player from the editor
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/playerguicheck.py build/splashedit
-      - name: Memory card settings
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/memcardeditcheck.py build/splashedit
-      - name: Sprite sheets
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/spritesheetcheck.py build/splashedit
-      - name: Sprite direction sets
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/dirsetcheck.py build/splashedit
-      - name: Prefabs
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/prefabcheck.py build/splashedit
-      - name: HUD sprites in the UI tab
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/uispriteguicheck.py build/splashedit
-      - name: Tilemap
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/tilemapcheck.py build/splashedit
-      - name: Tilemap tools
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/tilemap2check.py build/splashedit
-      - name: Timeline
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/timelinecheck.py build/splashedit
-      - name: Timeline preview
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/timelinepreviewcheck.py build/splashedit
-      - name: Frame debugger
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/framedebugcheck.py build/splashedit
-      - name: Paste offset
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/pasteoffsetcheck.py build/splashedit
-      - name: Import warnings
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/importwarningscheck.py build/splashedit
-      - name: Import to a triangle target
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/importtrianglescheck.py build/splashedit
-      - name: Import settings' Convert units
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/importunitscheck.py build/splashedit
-      - name: Import settings' Pivot
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/pivotcheck.py build/splashedit
-      - name: .blend import in the background
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/blendasynccheck.py build/splashedit
-      - name: Timeline edits
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/timelineeditcheck.py build/splashedit
-      - name: Project panel
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/assetbrowsercheck.py build/splashedit
-      - name: Model import in the background
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/asyncimportcheck.py build/splashedit
-      - name: Timeline selections and events
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/timelineselectcheck.py build/splashedit
-      - name: Timeline key and event row
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/timelinekeyrowcheck.py build/splashedit
-      - name: Scene fog, GTE scaling and scene type
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/scenefogcheck.py build/splashedit
-      - name: Scene edge fade switch
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/edgefadecheck.py build/splashedit
-      - name: Scene loading screen
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/loadingscreencheck.py build/splashedit
-      - name: Build scenes list
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/buildscenescheck.py build/splashedit
-      - name: New project templates
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/newprojectcheck.py build/splashedit
-      - name: Unity project import
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/unityimportguicheck.py build/splashedit
-      - name: Flat colour row
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/flatcolourcheck.py build/splashedit build/cli/splashpack-cli
-      - name: Build problems
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/buildproblemscheck.py build/splashedit
-      - name: VRAM layout
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/vramlayoutcheck.py build/splashedit
-      - name: Disc settings
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/discsettingscheck.py build/splashedit
-      - name: Disc licence builder
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/licencebuildcheck.py build/splashedit
-      - name: Disc licence boot screen preview
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/licencepreviewcheck.py build/splashedit
-      - name: Disc licence simulated boot screen
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/licencesimcheck.py build/splashedit build/cli/splashpack-cli
-      - name: Disc licence logo from a model
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/licencetmdcheck.py build/splashedit
-      - name: Disc music tracks
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/discmusiccheck.py build/splashedit
-      - name: Debug overlays
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/overlaycheck.py build/splashedit
-      - name: Build > Tools
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/toolscheck.py build/splashedit
-      - name: Menu check marks and dots
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/menumarkcheck.py build/splashedit
-      - name: Boot logo off
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/bootlogocheck.py build/splashedit build/emulator_tests
-      - name: Centre panel tabs
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/scripttabscheck.py build/splashedit
-      - name: Block editor
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/blockseditorcheck.py build/splashedit
-      - name: Light, Persist and name blocks
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/blockslightcheck.py build/splashedit
-      - name: New blocks and New Lua, block help
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/newscriptcheck.py build/splashedit
-      - name: Component fields in the object inspector
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/compfieldscheck.py build/splashedit
-      - name: Interactable onInteract event row
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/interacteventcheck.py build/splashedit
-      - name: Room and Portal components in the editor
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/roomscheck.py build/splashedit
-      - name: BVH preview in the editor
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/bvhcheck.py build/splashedit
-      - name: Nav region inspection in the editor
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/navinspectcheck.py build/splashedit
-      - name: Nav bake presets and details in the editor
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/navadvcheck.py build/splashedit
-      - name: Nav walk-off zones in the editor
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/walkoffcheck.py build/splashedit
-      - name: Terrain sculpting and painting in the editor
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/terraincheck.py build/splashedit
-      - name: Agents in the editor
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/agenteditcheck.py build/splashedit
-      - name: Paths in the editor
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/pathcheck.py build/splashedit
-      - name: Localised strings in the editor
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/stringseditorcheck.py build/splashedit
-      - name: Skin clip loop switches and the plays-once warning
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/cliploopcheck.py build/splashedit
-      - name: Skin clips from other model files and clip renames
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/multiclipguicheck.py build/splashedit
-      - name: Play output filter, copy and clear
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/consolecheck.py build/splashedit
-      - name: Run on hardware output filter, copy and clear
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/hwconsolecheck.py build/splashedit
-      - name: Triangles the engine lost, in the Game view and Render buffers
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/renderlostcheck.py build/splashedit
-      - name: Safe area guides, 4:3 and composite look in the Game view and UI tab
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/safeareacheck.py build/splashedit
-      - name: Play with 4 consoles through the relay, grid and Network view
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/relayviewcheck.py build/splashedit
-      - name: Far scenery pops in, warned with its fog fix
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/farpopcheck.py build/splashedit
-      - name: Inspector mesh colour and audio source info
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/inspectorinfocheck.py build/splashedit
-      - name: Inspector source info for Ogg and MP3 audio clips
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/audiofilecheck.py build/splashedit
-      - name: Inspector per-material texture and colour
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/materialscheck.py build/splashedit
-      - name: Inspector per-material bit depth
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/matdepthcheck.py build/splashedit
-      - name: Inspector palette group and its shared CLUT
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/palgroupcheck.py build/splashedit
-      - name: Inspector UV offset material and its export flags
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/uvoffsetcheck.py build/splashedit build/cli/splashpack-cli
-      - name: Status bar triangle meter and last good export
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/statusbudgetcheck.py build/splashedit
-      - name: Budget meters suggest fixes, Apply and undo
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/meterfixcheck.py build/splashedit
-      - name: Triangles meter fix simplifies a model, undo puts its files back
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/meterfixsimplifycheck.py build/splashedit
-      - name: VRAM meter fix drops a UI image and sprite sheet texture, Apply and undo
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/meterfixuicheck.py build/splashedit
-      - name: Scene network id field and exported hash
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/netidcheck.py build/splashedit build/cli/splashpack-cli
-      - name: Mesh texture alpha holes
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/meshalphacheck.py build/splashedit build/cli/splashpack-cli
-      - name: Inspector skinned mesh bones, clips and sizes
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/skininfocheck.py build/splashedit
-      - name: Object inspector scrolls
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/inspectorscrollcheck.py build/splashedit
-      - name: Scene panel scrolls
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/treescrollcheck.py build/splashedit
-      - name: Viewport trigger, interact and nav overlays
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/gizmocheck.py build/splashedit
-      - name: Scale lock and scale gizmo plane handles
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/scalelockcheck.py build/splashedit
-      - name: Multi-object selection, mixed inspector fields and group gizmo
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/multiselectcheck.py build/splashedit
-      - name: Multi-object Mesh, Script and Audio fields
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/multicompcheck.py build/splashedit
-      - name: Scrubbing mixed multi-object fields, Move to Top Level on several
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/multiscrubcheck.py build/splashedit
-      - name: Dragging a multi-selection in the Scene panel
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/multidragcheck.py build/splashedit
-      - name: Vertex colour painting in the Scene view
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/vertexpaintcheck.py build/splashedit
-      - name: Ambient occlusion bake into vertex colours
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/aobakecheck.py build/splashedit
-      - name: UI canvas editor
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/uicanvascheck.py build/splashedit
-      - name: UI inspector edit target
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/uiedittargetcheck.py build/splashedit
-      - name: UI element inspector
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/uiinspectorcheck.py build/splashedit
-      - name: UI scene fonts
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/uifontscheck.py build/splashedit
-      - name: UI canvas default font
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/cvfontcheck.py build/splashedit
-      - name: UI canvas header at a small window
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/uicanvassmallcheck.py build/splashedit
-      - name: UI image texture preview
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/uitexpreviewcheck.py build/splashedit
-      - name: Textures drawn nearest
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/nearestcheck.py build/splashedit
-      - name: UI scale (high-DPI)
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/uiscalecheck.py build/splashedit
-      - name: Window buttons (restore icon)
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/chromebuttoncheck.py build/splashedit
-      - name: Blob shadows
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/shadowcheck.py build/splashedit
-      - name: Blob shadows (depth tested, kept on the table)
-        if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" python3 tests/blobdepthcheck.py build/splashedit
+        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x1300x24" .venv-tests/bin/python -m pytest tests/gui/test_discmovielist.py tests/gui/test_discsonglist.py --editor build/splashedit -v
       # One download: the editor with its assets, the example project, the
       # engine and the latest pcsx-redux dev build for this OS.
       - uses: actions/download-artifact@v4
@@ -546,6 +235,8 @@ jobs:
               done ;;
           esac
           cp -R assets pkg/
+          # The licences of everything built into or shipped with the editor (cmake/licences_list.cmake).
+          cp build/generated/THIRD_PARTY_LICENSES.txt pkg/
           cp -R examples/courtyard pkg/examples/
           cp -R templates pkg/
           bash tools/fetch-samples.sh pkg/templates
@@ -556,6 +247,7 @@ jobs:
           test -f pkg/engine/psxsplash-perf.ps-exe
           test -f pkg/engine/psxsplash-rooms.ps-exe
           test -f pkg/engine/psxsplash-perf-rooms.ps-exe
+          test -f pkg/engine/psxsplash-profiler.ps-exe
           test -f pkg/engine/psxsplash-nologo.ps-exe
           test -f pkg/engine/psxsplash-cdrom-nologo.ps-exe
           test -f pkg/engine/psxsplash-perf-nologo.ps-exe

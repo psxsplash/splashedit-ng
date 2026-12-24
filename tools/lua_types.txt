@@ -1,0 +1,461 @@
+# The type of every argument and result of psxsplash's Lua API, for
+# src/editor/psxsplash.d.lua (gen_lua_api.py). Read them out of the function's
+# body in psxsplash's src/luaapi.cpp, the comments there leave things out.
+#
+#   Table.Function(name: type, optional?: type): type, name: type
+#     | (another: type)          another accepted call form of the function above
+#   class Name: Base { field: type, optional?: type }
+#   operator Class add(type): type
+#   alias Name = type
+#
+# num        read with readFP: a number or a FixedPointObject.
+# number     read as a plain number (32-bit integer): a FixedPointObject does not work.
+# integer    only for results; arguments are number, which is what Lua arithmetic infers.
+# type?      nil in normal use (not found, none), not only when an argument is wrong.
+# VectorArg  a table read with ReadVec3, Vector3 one the engine made.
+
+alias num = number|FixedPointObject
+alias CanvasId = integer
+alias ElementId = integer
+alias SpriteId = integer
+alias SheetId = integer
+alias EmitterId = integer
+alias LightId = integer
+alias SoundId = integer
+alias ChannelId = integer
+alias Button = integer
+alias Stick = integer
+alias PlayerNumber = integer
+alias BlendName = "opaque"|"half"|"add"|"subtract"|"addQuarter"
+
+class FixedPointObject { _raw: integer }
+operator FixedPointObject add(num): FixedPointObject
+operator FixedPointObject sub(num): FixedPointObject
+operator FixedPointObject mul(num): FixedPointObject
+operator FixedPointObject div(num): FixedPointObject
+operator FixedPointObject unm: FixedPointObject
+operator FixedPointObject concat(any): string
+class VectorArg { x?: num, y?: num, z?: num }
+class Vector3: VectorArg { x: num, y: num, z: num }
+class ActorObject {}
+class EntityObject: ActorObject { position: Vector3, rotation: Vector3, rotationY: num, active: boolean, [string]: any }
+class Point2D { [1]: number, [2]: number }
+class RGB { [1]: number, [2]: number, [3]: number }
+class PlayOptions { loop?: boolean, onComplete?: fun() }
+class SkinnedAnimOptions { loop?: boolean, fade?: number, onComplete?: fun() }
+class MovieOptions { skip?: boolean, loop?: boolean, overlay?: boolean, speed?: number, x?: number, y?: number, thenScene?: number, rgb24?: boolean, behind?: ElementId, onComplete?: fun(result: "ended"|"skipped"|"stopped"|"failed", shown: integer, dropped: integer), onUpdate?: fun(frame: integer) }
+class MovieTextureOptions { fps?: number, loop?: boolean, onComplete?: fun(result: "ended") }
+class TimelineEvents { [string]: integer }
+class TriggerBoxes { [string]: integer }
+class NetStats { socket: integer, bytesRx: integer, bytesTx: integer, rxIrqs: integer, rxOverflows: integer, rxHighWater: integer, rxCapacity: integer, txPending: integer, txHighWater: integer, txCapacity: integer, txRejected: integer, snapshotsDropped: integer, goodput: integer, inbound: integer, rttMillis: integer, rtoMillis: integer, rttSamples: integer, peerGoodput: integer, peerRttMillis: integer, latestDeferred: integer, pingDeferred: integer, heapKB: integer, padInits: integer, rxRevivals: integer, snapsPerSec: integer, lerpMs: integer, baud: integer, irqStorms: integer, txSpinTimeouts: integer, serialErrors: integer, rxOverrunErrors: integer, rxFramingErrors: integer, rxParityErrors: integer, rxDrainOverruns: integer, acksDeferred: integer, frames: integer, crcErrors: integer, resyncs: integer, queueDepth: integer, rxMode: integer }
+
+Actor.GetPlayer(): ActorObject
+Actor.Find(name: string|number): ActorObject?
+Actor.FindByIndex(index: number): ActorObject?
+Actor.GetCount(): integer
+Actor.IsPlayer(actor: ActorObject): boolean
+Actor.GetName(actor: ActorObject): string
+Actor.GetPosition(actor: ActorObject): Vector3
+Actor.GetPositionXZ(actor: ActorObject): x: integer, z: integer
+Actor.SetPosition(actor: ActorObject, tbl: VectorArg)
+Actor.GetRotation(actor: ActorObject): Vector3
+Actor.SetRotation(actor: ActorObject, tbl: VectorArg)
+Actor.GetEntity(actor: ActorObject): EntityObject?
+Actor.GetNavRegion(actor: ActorObject): integer?
+Actor.FindPath(actor: ActorObject, targetActor: ActorObject|VectorArg): Vector3[]?
+
+Agent.IsAgent(actor: ActorObject): boolean
+Agent.SetEnabled(actor: ActorObject, bool: boolean)
+Agent.IsEnabled(actor: ActorObject): boolean
+Agent.MoveTo(actor: ActorObject, vec3: VectorArg|ActorObject)
+Agent.SetTarget(actor: ActorObject, target: ActorObject)
+Agent.Stop(actor: ActorObject)
+Agent.IsMoving(actor: ActorObject): boolean
+Agent.GetTarget(actor: ActorObject): ActorObject?
+Agent.SetSpeed(actor: ActorObject, speed: num)
+Agent.GetSpeed(actor: ActorObject): integer
+Agent.GetState(actor: ActorObject): integer
+Agent.SetState(actor: ActorObject, state: number)
+Agent.CanSee(actor: ActorObject, target: ActorObject): boolean
+Agent.CanHear(actor: ActorObject, target: ActorObject): boolean
+Agent.SetVisionRange(actor: ActorObject, range: num)
+Agent.GetVisionRange(actor: ActorObject): integer
+Agent.SetVisionAngle(actor: ActorObject, deg: num)
+Agent.SetHearingRange(actor: ActorObject, range: num)
+Agent.GetHearingRange(actor: ActorObject): integer
+Agent.SetAlertTimeout(actor: ActorObject, frames: num)
+Agent.GetLastKnownPos(actor: ActorObject): Vector3?
+Agent.AddWaypoint(actor: ActorObject, vec3: VectorArg)
+Agent.ClearWaypoints(actor: ActorObject)
+Agent.SetPatrolEnabled(actor: ActorObject, bool: boolean)
+
+Net.Connect(baud?: number, rxMode?: number, server?: string): boolean
+  | (server: string, rxMode?: number): boolean
+Net.Disconnect()
+Net.IsConnected(): boolean
+Net.IsHost(): boolean
+Net.State(): integer
+Net.Stats(): NetStats
+Net.LocalSlot(): integer
+Net.PlayerCount(): integer
+Net.SetLocalAvatar(actor?: ActorObject)
+Net.SetReplicationEnabled(enabled: boolean)
+Net.SetRemoteAvatar(slot: number, actor?: ActorObject)
+Net.RegisterActor(actor: ActorObject): boolean
+Net.UnregisterActor(actor: ActorObject)
+Net.Send(eventId: number, arg?: number): boolean
+Net.SyncActor(actor: ActorObject): boolean
+Net.SendData(str: string): boolean
+Net.ReliableQueueDepth(): queued: integer, capacity: integer
+Net.SetPersistent(enabled: boolean)
+Net.IsPersistent(): boolean
+
+Entity.FindByScriptIndex(index: number): EntityObject?
+Entity.FindByIndex(index: number): EntityObject?
+Entity.Find(name: string|number): EntityObject?
+Entity.GetCount(): integer
+Entity.SetActive(object: EntityObject, active: boolean)
+Entity.IsActive(object: EntityObject): boolean
+Entity.GetPosition(object: EntityObject): Vector3
+Entity.SetPosition(object: EntityObject, tbl: VectorArg)
+Entity.GetRotationY(object: EntityObject): FixedPointObject
+Entity.SetRotationY(object: EntityObject, angle: num)
+Entity.SetRotation(object: EntityObject, tbl: VectorArg)
+Entity.GetForward(object: EntityObject): Vector3
+Entity.GetRight(object: EntityObject): Vector3
+Entity.GetUp(object: EntityObject): Vector3
+Entity.MoveForward(object: EntityObject, step: num)
+Entity.MoveBackward(object: EntityObject, step: num)
+Entity.MoveLeft(object: EntityObject, step: num)
+Entity.MoveRight(object: EntityObject, step: num)
+Entity.MoveUp(object: EntityObject, step: num)
+Entity.MoveDown(object: EntityObject, step: num)
+Entity.ForEach(callback: fun(object: EntityObject, index: integer))
+Entity.SetUVOffset(object: EntityObject, u: number, v: number)
+Entity.SetUVs(object: EntityObject, tbl: number[])
+Entity.SetTPage(object: EntityObject, tbl: number[])
+Entity.SetParent(parent_object: EntityObject, child_object: EntityObject, offset: VectorArg)
+
+Vec3.new(x?: num, y?: num, z?: num): Vector3
+Vec3.add(a: VectorArg, b: VectorArg): Vector3
+Vec3.sub(a: VectorArg, b: VectorArg): Vector3
+Vec3.mul(v: VectorArg, scalar: num): Vector3
+Vec3.dot(a: VectorArg, b: VectorArg): FixedPointObject
+Vec3.cross(a: VectorArg, b: VectorArg): Vector3
+Vec3.length(v: VectorArg): FixedPointObject
+Vec3.lengthSq(v: VectorArg): FixedPointObject
+Vec3.normalize(v: VectorArg): Vector3
+Vec3.distance(a: VectorArg, b: VectorArg): FixedPointObject
+Vec3.distanceSq(a: VectorArg, b: VectorArg): FixedPointObject
+Vec3.lerp(a: VectorArg, b: VectorArg, t: num): Vector3
+
+Input.IsPressedPlayer1(button: Button): boolean
+Input.IsReleasedPlayer1(button: Button): boolean
+Input.IsHeldPlayer1(button: Button): boolean
+Input.GetAnalogPlayer1(stick?: Stick): x: FixedPointObject, y: FixedPointObject
+Input.IsPressedPlayer2(button: Button): boolean
+Input.IsReleasedPlayer2(button: Button): boolean
+Input.IsHeldPlayer2(button: Button): boolean
+Input.GetAnalogPlayer2(stick?: Stick): x: FixedPointObject, y: FixedPointObject
+Input.IsPressed(player: PlayerNumber, button: Button): boolean
+Input.IsReleased(player: PlayerNumber, button: Button): boolean
+Input.IsHeld(player: PlayerNumber, button: Button): boolean
+Input.GetAnalog(player: PlayerNumber, stick?: Stick): x: FixedPointObject, y: FixedPointObject
+Input.GetDevice(player: PlayerNumber): "none"|"pad"|"analog"|"mouse"|"other"
+Input.GetMouse(player: PlayerNumber): dx: integer, dy: integer
+Input.BindToActor(player: PlayerNumber, actor?: ActorObject)
+Input.GetBoundActor(player: PlayerNumber): integer
+Input.SetAnalogDeadZone(x?: num)
+Input.GetAnalogDeadZone(): FixedPointObject
+
+Timer.GetFrameCount(): integer
+
+Camera.GetPosition(): Vector3
+Camera.SetPosition(position: VectorArg)
+Camera.GetRotation(): Vector3
+Camera.SetRotation(rotation: VectorArg)
+Camera.GetForward(): Vector3
+Camera.MoveForward(step: num)
+Camera.MoveBackward(step: num)
+Camera.MoveLeft(step: num)
+Camera.MoveRight(step: num)
+Camera.FollowPsxPlayer(follow: boolean)
+Camera.SetFollowTarget(actor: ActorObject)
+Camera.GetFollowTarget(): ActorObject?
+Camera.ClearFollowTarget()
+Camera.LookAt(target: VectorArg)
+  | (x?: num, y?: num, z?: num)
+Camera.GetH(): integer
+Camera.SetH(h: number)
+
+Screen.FadeOut(r?: number, g?: number, b?: number, frames?: number)
+Screen.FadeIn(frames?: number)
+Screen.Flash(r?: number, g?: number, b?: number, frames?: number)
+Screen.Shake(amplitude?: number, frames?: number)
+Screen.Letterbox(height?: number, frames?: number)
+Screen.Trail(strength?: number)
+Screen.IsFading(): boolean
+
+Audio.Play(soundId: SoundId|string, volume?: number, pan?: number): ChannelId
+Audio.Find(name: string): SoundId?
+Audio.Stop(channelId: ChannelId)
+Audio.SetVolume(channelId: ChannelId, volume: number, pan?: number)
+Audio.StopAll()
+Audio.PlayCDDA(trackNo: number, loop?: boolean)
+Audio.ResumeCDDA()
+Audio.PauseCDDA()
+Audio.StopCDDA()
+Audio.TellCDDA(callback: fun(position: FixedPointObject))
+Audio.SetCDDAVolume(left: number, right: number)
+
+Music.Play(name: string): boolean
+Music.Stop()
+Music.SetVolume(volume: number)
+Music.IsPlaying(name?: string): boolean
+Music.Position(): order: integer?, row: integer?
+
+Debug.Log(message: any)
+Debug.DrawLine(start: VectorArg, end_: VectorArg, color?: any)
+Debug.DrawBox(center: VectorArg, size: VectorArg, color?: any)
+
+Convert.IntToFp(intValue: number): FixedPointObject
+Convert.FpToInt(fpValue: FixedPointObject): integer
+
+PSXMath.Clamp(value: number, min: number, max: number): integer
+  | (value: num, min: num, max: num): FixedPointObject
+PSXMath.Lerp(a: number, b: number, t: number): integer
+  | (a: num, b: num, t: num): FixedPointObject
+PSXMath.Sign(value: num): integer
+PSXMath.Abs(value: number): integer
+  | (value: num): FixedPointObject
+PSXMath.Min(a: number, b: number): integer
+  | (a: num, b: num): FixedPointObject
+PSXMath.Max(a: number, b: number): integer
+  | (a: num, b: num): FixedPointObject
+PSXMath.Cos(degrees: num): FixedPointObject
+PSXMath.Sin(degrees: num): FixedPointObject
+PSXMath.Convert3DTo2D(vec3: VectorArg): x: integer, y: integer, visible: boolean
+
+Random.Number(max: number): integer
+Random.GeneratorNumber(max: number): integer
+Random.Range(min: number, max: number): integer
+Random.GeneratorRange(min: number, max: number): integer
+Random.GeneratorSeed(newSeed: number)
+
+Scene.Load(sceneIndex: number)
+Scene.GetIndex(): integer
+Scene.Spawn(poolName: string, x: num, y: num, z: num, rotationY?: num): EntityObject?
+Scene.Despawn(object: EntityObject): boolean
+Scene.PoolCount(poolName: string): active: integer, capacity: integer
+
+Room.SetVisible(room: number, visible: boolean, force?: boolean)
+Room.IsVisible(room: number): boolean?
+Room.GetCurrent(): integer?
+Room.Count(): integer
+
+Persist.Get(key: string|number): integer?
+Persist.Set(key: string|number, value?: number|boolean)
+
+MemCard.IsPresent(port: number): present: boolean, err: string?
+MemCard.Format(port: number): ok: boolean, err: string?
+MemCard.Save(port: number, key: string|number, table: table, title?: string): ok: boolean, err: string?
+MemCard.Load(port: number, key: string|number): data: table?, err: string?
+MemCard.Delete(port: number, key: string|number): ok: boolean, err: string?
+MemCard.List(port: number): names: string[]?, err: string?
+MemCard.FreeBlocks(port: number): blocks: integer?, err: string?
+
+Cutscene.Play(name: string, options?: PlayOptions)
+Cutscene.Stop()
+Cutscene.IsPlaying(): boolean
+Cutscene.Pause()
+Cutscene.Resume()
+Cutscene.IsPaused(): boolean
+
+Movie.Play(name: string, options?: MovieOptions): boolean
+Movie.Stop(): boolean
+Movie.IsPlaying(): boolean
+Movie.Frame(): integer
+Movie.ReadSpeed(): integer
+Movie.PlayOn(entity_or_UI_image: EntityObject|ElementId, name: string, options?: MovieTextureOptions): boolean
+Movie.StopOn()
+
+Animation.Play(name: string, options?: PlayOptions)
+Animation.Stop(name?: string)
+Animation.IsPlaying(name: string): boolean
+Animation.Pause(name?: string)
+Animation.Resume(name?: string)
+Animation.IsPaused(name: string): boolean
+
+SkinnedAnim.Play(object: string|EntityObject, clipName: string, options?: SkinnedAnimOptions)
+SkinnedAnim.Stop(object: string|EntityObject)
+SkinnedAnim.IsPlaying(object: string|EntityObject): boolean
+SkinnedAnim.Pause(object?: string|EntityObject)
+SkinnedAnim.Resume(object?: string|EntityObject)
+SkinnedAnim.IsPaused(object: string|EntityObject): boolean
+SkinnedAnim.GetClip(object: string|EntityObject): string?
+SkinnedAnim.GetBone(object: string|EntityObject, bone: string|number, offset?: VectorArg, rotation?: VectorArg): position: Vector3?, rotation: Vector3?
+
+Controls.SetEnabledPlayer1(bool: boolean)
+Controls.IsEnabledPlayer1(): boolean
+Controls.SetEnabledPlayer2(bool: boolean)
+Controls.IsEnabledPlayer2(): boolean
+
+Interact.SetEnabled(entity: EntityObject, bool: boolean)
+Interact.IsEnabled(entity: EntityObject): boolean
+Interact.SetRadius(entity: EntityObject, radius: num)
+Interact.GetRadius(entity: EntityObject): FixedPointObject
+Interact.SetFacingAngle(entity: EntityObject, angle: num)
+Interact.GetFacingAngle(entity: EntityObject): FixedPointObject
+Interact.IsInside(entity: EntityObject): boolean
+Interact.GetTarget(): EntityObject?
+
+Trigger.IsInside(index: number): boolean
+Trigger.GetInside(): ...: integer
+Trigger.SetEnabled(index: number, enabled: boolean, fireEvents?: boolean)
+Trigger.IsEnabled(index: number): boolean
+Collision.GetGroups(object: EntityObject): integer
+Collision.SetGroups(object: EntityObject, groups: integer)
+Collision.GetHits(object: EntityObject): integer
+Collision.SetHits(object: EntityObject, groups: integer)
+Collision.InGroup(object: EntityObject, groups: integer): boolean
+Collision.IsTouching(object: EntityObject, other: EntityObject): boolean
+
+UI.FindCanvas(name: string): CanvasId
+UI.SetCanvasVisible(nameOrIndex: string|CanvasId, bool: boolean)
+UI.IsCanvasVisible(nameOrIndex: string|CanvasId): boolean
+UI.FindElement(canvasIndex: CanvasId, name: string): ElementId
+UI.SetVisible(handle: ElementId, bool: boolean)
+UI.IsVisible(handle: ElementId): boolean
+UI.SetText(handle: ElementId, text: any)
+UI.GetText(handle: ElementId): string
+UI.SetProgress(handle: ElementId, value: num)
+UI.GetProgress(handle: ElementId): integer
+UI.SetColor(handle: ElementId, r: num, g: num, b: num)
+UI.GetColor(handle: ElementId): r: integer, g: integer, b: integer
+UI.SetPosition(handle: ElementId, x: num, y: num)
+UI.GetPosition(handle: ElementId): x: integer, y: integer
+UI.SetSize(handle: ElementId, w: num, h: num)
+UI.GetSize(handle: ElementId): w: integer, h: integer
+UI.SetProgressColors(handle: ElementId, bgR: num, bgG: num, bgB: num, fillR: num, fillG: num, fillB: num)
+UI.SetFrame(handle: ElementId, cell: number)
+UI.GetFrame(handle: ElementId): integer
+UI.GetElementType(handle: ElementId): integer
+UI.GetElementCount(canvasIndex: CanvasId): integer
+UI.GetElementByIndex(canvasIndex: CanvasId, i: number): ElementId
+UI.DrawLine(p1: Point2D, p2: Point2D, color: RGB)
+UI.DrawTriangle(p1: Point2D, p2: Point2D, p3: Point2D, c1: RGB, c2: RGB, c3: RGB)
+UI.DrawTexturedTriangle(sheet: string|SheetId, p1: Point2D, p2: Point2D, p3: Point2D, uv1: Point2D, uv2: Point2D, uv3: Point2D, c1: RGB, c2: RGB, c3: RGB, blend?: BlendName|number)
+  | (sheet: string|SheetId, p1: Point2D, p2: Point2D, p3: Point2D, uv1: Point2D, uv2: Point2D, uv3: Point2D, blend?: BlendName|number)
+
+Sprite.SheetIndex(name: string): SheetId
+Sprite.AnimIndex(name: string): integer
+Sprite.Create(sheetName: string|SheetId): SpriteId
+Sprite.Destroy(id: SpriteId)
+Sprite.SetPos(id: SpriteId, x: number, y: number)
+Sprite.SetWorldPos(id: SpriteId, x: num, y: num, z: num)
+Sprite.BindToActor(id: SpriteId, actor?: ActorObject, plane?: number, offsetX?: number, offsetY?: number)
+Sprite.SetFrame(id: SpriteId, cell: number)
+Sprite.PlayAnim(id: SpriteId, animName: string|number, restart?: boolean)
+Sprite.StopAnim(id: SpriteId)
+Sprite.SetFacingFromYaw(id: SpriteId, firstAnimName: string|number, directions: number, yaw: num)
+Sprite.SetVisible(id: SpriteId, bool: boolean)
+Sprite.IsVisible(id: SpriteId): boolean
+Sprite.SetFlip(id: SpriteId, flipX?: boolean, flipY?: boolean)
+Sprite.SetColor(id: SpriteId, r: number, g: number, b: number)
+Sprite.SetLayer(id: SpriteId, layer: number)
+Sprite.SetSize(id: SpriteId, w: number, h: number)
+Sprite.SetIgnoreViewOffset(id: SpriteId, bool: boolean)
+Sprite.SetViewOffset(x: number, y: number)
+Sprite.GetViewOffset(): x: integer, y: integer
+Sprite.Count(): integer
+
+Particles.Find(name: string): EmitterId?
+Particles.Play(emitter: string|EmitterId)
+Particles.Stop(emitter: string|EmitterId)
+Particles.Clear(emitter: string|EmitterId)
+Particles.Burst(emitter: string|EmitterId, count: number)
+Particles.IsPlaying(emitter: string|EmitterId): boolean
+Particles.Count(emitter: string|EmitterId): integer
+
+Light.Find(name: string): LightId?
+Light.SetPosition(light: LightId, vec3: VectorArg)
+Light.SetColor(light: LightId, r: number, g: number, b: number)
+Light.SetRadius(light: LightId, radius: num)
+Light.SetIntensity(light: LightId, intensity: num)
+Light.SetEnabled(light: LightId, enabled: boolean)
+
+Background.Show(name: string): boolean
+Background.Hide()
+Background.Current(): string?
+
+Tile.Walkable(x: number, z: number): boolean
+Tile.RayClear(x0: number, z0: number, x1: number, z1: number): boolean
+Tile.MoveActor(actor: ActorObject, dx: number, dz: number, ignoreWalls?: boolean): x: integer, z: integer
+Tile.Active(): boolean
+Tile.MapSize(): width: integer, height: integer, tileW: integer, tileH: integer
+Tile.ObjectCount(): integer
+Tile.ObjectAt(i: number): kind: integer?, id: integer?, x: integer?, z: integer?
+
+Player.SetPosition(position: VectorArg)
+  | (x: num, y: num, z: num)
+Player.GetPosition(): Vector3
+Player.SetRotation(rotation: VectorArg)
+Player.GetRotation(): Vector3
+Player.SetMoveYaw(yaw: FixedPoint|number|nil)
+Player.GetMoveDirection(): FixedPoint?
+Player.IsGrounded(): boolean
+Player.GetVerticalSpeed(): FixedPoint
+Player.SetVerticalSpeed(speed: FixedPoint|number)
+Player.SetAction(action: number, inputs?: Button|Button[])
+Player.GetAction(action: number): Button[]?
+Player.ResetActions()
+Player.SetProperty(property: number, value: num)
+Player.GetProperty(property: number): FixedPointObject|integer
+
+FixedPoint.new(integer: number, fraction?: number): FixedPointObject
+FixedPoint.newFromRaw(raw_value: number): FixedPointObject
+FixedPoint.raw(self: FixedPointObject): integer
+FixedPoint.toNumber(self: FixedPointObject): integer
+
+onButtonPress(self: EntityObject, button: Button, player: PlayerNumber)
+onButtonRelease(self: EntityObject, button: Button, player: PlayerNumber)
+onCollideWithPlayer(self: EntityObject)
+onCreate(self: EntityObject)
+onDisable(self: EntityObject)
+onEnable(self: EntityObject)
+onInteract(self: EntityObject)
+onInteractEnter(self: EntityObject)
+onCollision(self: EntityObject, other: EntityObject)
+onCollisionEnd(self: EntityObject, other: EntityObject)
+onLeaveWalkable(self: EntityObject)
+onInteractExit(self: EntityObject)
+onNetData(str: string)
+onNetEvent(id: integer, arg: integer)
+onPathBlocked(self: EntityObject)
+onPatrolPoint(self: EntityObject, index: integer)
+onRoomChange(oldRoom: integer?, newRoom: integer?)
+onSceneCreationEnd()
+onSceneCreationStart()
+onStateEnter(self: EntityObject, newState: integer, oldState: integer)
+onStateExit(self: EntityObject, state: integer)
+onTargetLost(self: EntityObject, target: EntityObject?)
+onTargetReached(self: EntityObject)
+onTargetSeen(self: EntityObject, target: EntityObject?)
+onTimelineEvent(id: integer, arg: integer)
+onTriggerEnter(index: integer)
+onTriggerExit(index: integer)
+onUpdate(self: EntityObject, dt: integer)
+
+Path.Start(path: string|EntityObject)
+Path.Stop(path: string|EntityObject)
+Path.IsRunning(path: string|EntityObject|Camera): boolean
+Path.GetProgress(path: string|EntityObject|Camera): integer?
+Path.SetProgress(path: string|EntityObject|Camera, percent: number)
+Path.RideCamera(path: string|EntityObject, faceAlong?: boolean)
+Path.StopCamera()
+
+Strings.Get(key: string): string
+Strings.Language(): string
+Strings.Languages(): string[]
+Strings.SetLanguage(id: string|number): boolean
+Strings.Save(): ok: boolean, error: string?

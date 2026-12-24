@@ -1,5 +1,50 @@
 # Tests
 
+## Running the CLI checks
+
+The checks that drive `splashpack-cli` (everything under `cli/`) run under pytest; CI runs them on
+Linux, macOS and Windows:
+
+    python -m pip install pytest
+    python -m pytest tests/cli --cli build/cli/splashpack-cli -v
+
+`--cli` is the `splashpack-cli` binary (`--editor` takes the `splashedit` binary for the GUI checks).
+One test file per old script, `cli/test_<name>.py`, one test function each (`test_blend.py` has four,
+where the old script's arms are independent and skip separately). A check is
+`check(name, ok, detail)`, the same shape as before, but a soft assert: the test goes on after a failed
+check and fails at the end listing every failed check by name. The run ends with a
+`named checks: N run, M failed` line. `conftest.py` holds the fixtures (`cli`, `check`,
+`courtyard_copy` for a fresh copy of `examples/courtyard`, pytest's own `tmp_path` for scratch space,
+removed afterwards); `support/` has what the scripts used to repeat: PNG reading and writing
+(`support.png`), and `field(d, 'agentCount')` / `cstr()` for reading the splashpack header at the
+offsets in `docs/splashpack-format.md` (`support.splashpack`). Run one file with
+`python -m pytest tests/cli/test_audio.py --cli <splashpack-cli>`.
+
+## Running the GUI checks
+
+The checks that drive `splashedit` through its scripted flags (`--click`, `--key`, `--wait`,
+`--screenshot` ...) run under pytest too, one file per old script in `gui/`; `luabootcheck.py`,
+`linkplaycheck.py` and `relayplaycheck.py` (they play on a real pcsx-redux, and CI does not run
+the last two) are still scripts, described below. The GUI tests need a display and software GL:
+
+    LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" \
+        python -m pytest tests/gui --editor build/splashedit --cli build/cli/splashpack-cli \
+        --emulator-tests build/emulator_tests -v
+
+`--editor` is the `splashedit` binary (the GUI tests skip without it), `--emulator-tests` the
+`emulator_tests` binary some of them start as a stand-in pcsx-redux, and `--keep PATH` is where a
+test that can keep a screenshot writes it (the old scripts' optional last argument). `check`,
+`cli` and the soft-assert behaviour are as for the CLI checks above. `support/editor.py` has what
+the scripts repeated: `ENV` (no real emulator or engine), `launch(cmd)` and
+`run_editor(editor, project, *flags)`, which run the editor with a timeout and return the result
+with `.out` (stdout and stderr together). Scratch folders made with `tempfile.mkdtemp()` land under
+the test's `tmp_path`. The other helpers the GUI checks used to copy are one module per concern in
+`support/`: `script` (the `--click`/`--dblclick`/`--text` flag lists), `pixels`, `rects`, `logs`
+(picking lines out of the output), `scenejson`, `projects` (temp projects), `timeline`, `blocks`
+and `discimage`; `support.png` also has the PNG readers and writers. A test that needs one
+imports it, under its old name where the file uses that (`read_png_rgb as png_rgb`).
+`gui/test_discmovielist.py` needs a display 1300 tall (its own CI step).
+
 ## Format check against Unity SplashEdit 2.4.0
 
 The exporter is not a port of 2.4.0 and does not try to match its output where 2.4.0 does worse
@@ -11,7 +56,7 @@ scene file (`unity/README.md` has the setup). `splashpack-cli` exports the dump,
 v27 by version, as the psxsplash reader does (2.4.0 writes v23, or v24 with point lights; this
 exporter writes v27), including the room block (rooms, portals, room triangle refs, cells). Packs of
 different versions are compared on the header fields both carry, and the version is reported as a
-difference. Sections it does not decode are reported as not compared. `splashdiffcheck.py` checks it
+difference. Sections it does not decode are reported as not compared. `cli/test_splashdiff.py` checks it
 on a scene with rooms and on a v23 pack (`splashdiff/v23.*`).
 
     splashpack-cli export <out>/<case>/ir/scene.scene -o cpp/<case>.splashpack \
@@ -87,20 +132,11 @@ palette minimises OKLab distance.
 
 The inspector shows a texture's source next to what the console will draw (`src/editor/
 texture_preview.*`: the same `splash::convertTexture` the exporter calls, decoded back to colour).
-`quantpreviewcheck.py` proves that preview is what psxsplash actually uploads. It exports a scene
-to a CD-ROM image, boots it in pcsx-redux headless (`boot/vramdump.lua` saves a state at a frame),
-lifts the GPU's 1 MB VRAM out of the uncompressed save state, reads each texture back through its
-atlas and CLUT exactly as the GPU samples it, and compares the 15-bit texels with the editor's
-`splashedit --dump-texture-preview` output for the same image, bit depth and cutout.
-
-    python3 quantpreviewcheck.py <splashedit> <splashpack-cli> <engine.ps-exe> <pcsx-redux> <bios.bin> [scene] [frame]
-
-The engine is a CD-ROM build of psxsplash (`make LOADER=cdrom`); scene defaults to
-`quantpreview/quantpreview.scene` (one crate per bit depth, textured with a dithering-heavy
-gradient) and frame to 1500 (past the boot splash, once the scene's atlases are uploaded). On the
-fixture every texel matches: 12288 compared, 0 differing, at 4, 8 and 16 bpp. Needs the BIOS, so it
-is **not in CI**. The editor-side unit test (`testTexturePreview` in `editor_tests`) makes the same
-comparison against the exported `.vram` file and **is** in CI.
+`Texture.testTexturePreview` in `editor_tests` proves that preview is what the export writes: it
+exports one crate per bit depth with `tests/quantpreview/gradient.png`, reads each texture back out of
+the `.vram` file through its atlas and CLUT, and compares the 15-bit texels with the preview's. It is
+in CI. (An older script, `quantpreviewcheck.py`, made the same comparison against the VRAM of a real
+pcsx-redux boot; it needed the BIOS, was never in CI, and is gone.)
 
 ## Boot check
 
@@ -119,21 +155,41 @@ psxsplash, `make LOADER=cdrom`), booted from its .cue through the BIOS and SYSTE
 
 Courtyard at frame 900 is pixel-identical between the disc and the PCdrv boot.
 
-`disccheck.py` builds a disc of the courtyard example with stand-in engines and reads it back: sync,
+`cli/test_disc.py` builds a disc of the courtyard example with stand-in engines and reads it back: sync,
 BCD address, subheader, EDC on every sector, P/Q parity on a sample (recomputed in Python from the
 Reed-Solomon generator), the ISO 9660 tree, SYSTEM.CNF in the first root sector, and the scene files
 byte-equal to `export --lua-bytecode`. A PCdrv engine must be refused. A second disc of two scenes
 (the courtyard, then a copy with fog on) must hold each under `SCENE<i>/SCENE_<i>.*`, byte-equal to
 that scene's own export, and no `SCENE2`.
 
-    python3 disccheck.py <splashpack-cli>
+    python3 -m pytest cli/test_disc.py --cli <splashpack-cli>
 
-`bvhstatscheck.py` exports the courtyard example with `--stats` and reads the
+`cli/test_discmovie.py` puts the three STR layouts and a .sbs on a disc and reads them back as a
+drive does: every sector's subheader as it went in, Form 2 sectors kept Form 2 with their EDC, 2048
+bytes a sector in the directory. What is no movie, and a name the disc cannot hold, write no image.
+`gui/test_discmovielist.py` drives the Disc section's Movies list through the GUI, in a display 1300 tall, and
+`gui/test_discsonglist.py` its Songs list, with `audio/tune.xm` (written by `audio/makesong.py`).
+
+    python3 -m pytest cli/test_discmovie.py --cli <splashpack-cli>
+    xvfb-run -a -s "-screen 0 1600x1300x24" python3 -m pytest tests/gui/test_discmovielist.py tests/gui/test_discsonglist.py --editor <splashedit>
+
+`cli/test_archive.py` builds `disc --archive` of the courtyard and a streamed copy with a CD-DA track
+and a stand-in archive engine, then reads it as psxsplash's archive loader does: the root at LBA 22
+lists SYSTEM.CNF and PSX.EXE, the PSX-ARC1 index at 23 is sorted by DJB2 hash with one entry per
+file `build` exports, at absolute LBAs in load order, each LZ4 (decoded in Python) or stored
+byte-equal to the export, `.geo` stored, the header margin covering LZ4's in-place margin, and 9000
+zero sectors closing the data track, a movie as a STREAM entry keeping each sector's subheader and
+its .sbs as a plain entry. `--archive` must refuse a CD-ROM engine; without it, an archive engine
+still gets an archive disc.
+
+    python3 -m pytest cli/test_archive.py --cli <splashpack-cli>
+
+`cli/test_bvhstats.py` exports the courtyard example with `--stats` and reads the
 `bvh nodes=N leaves=L depth=D refs=R` line: nodes and refs must match the splashpack header, refs the
 triangle count, leaves (N + 1) / 2 (every inner node has two children) and the depth at least
 log2(L). A copy without objects must print an empty BVH.
 
-    python3 bvhstatscheck.py <splashpack-cli>
+    python3 -m pytest cli/test_bvhstats.py --cli <splashpack-cli>
 
 Without nav regions psxsplash does not attach the camera to the player, so the camera stays at the
 origin facing +Z and the player start in the file has no effect. Put the objects at positive Z.
@@ -165,16 +221,16 @@ CLUT padding (half the pixels exact, half one dither step off). Against the wron
 
 ## Load and save
 
-`roundtrip.py` resaves scene and mesh files with `splashpack-cli resave` and checks that known values
+`cli/test_roundtrip.py` resaves scene and mesh files with `splashpack-cli resave` and checks that known values
 and unknown keys survive. Bad versions and malformed mesh arrays must fail to load. Sprite sheets
 come back with their defaults filled in and their unknown keys, and a scene without them writes no
 `spriteSheets` key.
 
-    python3 roundtrip.py <splashpack-cli>
+    python3 -m pytest cli/test_roundtrip.py --cli <splashpack-cli>
 
 ## Model import
 
-`importcheck.py` builds small glTF files (a .glb with an embedded texture, a .gltf with a data-URI
+`cli/test_import.py` builds small glTF files (a .glb with an embedded texture, a .gltf with a data-URI
 buffer, an external texture, no normals and a mirrored node), an OBJ+MTL whose texture is found by
 bare name in a Textures/ folder (and a missing one that only warns) and an ASCII FBX in Z-up
 centimetres (texture found in tex/), imports them with
@@ -187,17 +243,17 @@ FBX: each node's transform (X mirrored, rotation (x, y, z, w) -> (x, -y, -z, w))
 the tree over its own models/<stem>/<node>.mesh must give the baked mesh within 1e-4. A scene
 using the imports must export.
 
-    python3 importcheck.py <splashpack-cli>
+    python3 -m pytest cli/test_import.py --cli <splashpack-cli>
 
-`blendcheck.py` imports a .blend through a mock Blender (a Python script on PATH or named by
+`cli/test_blend.py` imports a .blend through a mock Blender (a Python script on PATH or named by
 SPLASHEDIT_BLENDER) that writes a GLB made from `skinimport/rig.gltf` where the export script
 asks, and checks the import writes the same files as that GLB imported directly, that a sidecar
 beside the .blend applies, and the errors when Blender fails, writes nothing or is not found. The
 mock arms print SKIP on Windows, where a shebang script cannot run.
 
-    python3 blendcheck.py <splashpack-cli>
+    python3 -m pytest cli/test_blend.py --cli <splashpack-cli>
 
-`blendasynccheck.py` drops a .blend in the editor with SPLASHEDIT_BLENDER naming a mock Blender
+`gui/test_blendasync.py` drops a .blend in the editor with SPLASHEDIT_BLENDER naming a mock Blender
 that waits until the check lets it finish. Blender runs on a worker thread, so 60 frames after the
 drop the import must still be running with the editor drawing frames (the screenshot then shows
 "Importing crate.blend with Blender... N s" and Cancel in the status bar); once it finishes the
@@ -207,9 +263,9 @@ the same cancel at the core level (`splash::BlendExport`). Needs a display (CI r
 `xvfb-run` on Linux); prints SKIP on Windows. A second argument copies the mid-import screenshot
 there.
 
-    python3 blendasynccheck.py <splashedit> [screenshot.png]
+    python3 -m pytest tests/gui/test_blendasync.py --editor <splashedit> [--keep screenshot.png]
 
-`asyncimportcheck.py` does the same for every model format: it builds an 80000-triangle glTF grid
+`gui/test_asyncimport.py` does the same for every model format: it builds an 80000-triangle glTF grid
 that takes a few seconds to import and drops it in the editor. The file is read and baked on a
 worker thread into a `splashedit-import-*` temporary folder, so 3 frames after the drop the import
 must still be running, and it reports the frames drawn meanwhile (at least 10); once it is built the
@@ -227,7 +283,7 @@ that a model whose name (file or baked mesh) appears in `models/` while it impor
 free name, outputs and node folder following it, and that the stale-folder sweep removes only
 `splashedit-import-*` folders older than an hour that no import holds. Needs a display (CI runs it under xvfb on Linux).
 
-    python3 asyncimportcheck.py <splashedit> [screenshot.png]
+    python3 -m pytest tests/gui/test_asyncimport.py --editor <splashedit> [--keep screenshot.png]
 
 ## Unity project import
 
@@ -246,7 +302,7 @@ report to `<destDir>/import-report.txt`.
 whose `m_Children` order differs from the file order, a cube with a PSXObjectExporter and Lua, a
 quad with a material and PNG, a prefab instance with a renamed and moved root, an overridden child
 field and an object the scene added under it (through a stripped transform), a UI canvas, a camera
-and an OBJ model. `unityimportcheck.py` imports it and checks the tree, the copied files, the
+and an OBJ model. `cli/test_unityimport.py` imports it and checks the tree, the copied files, the
 report, the summary and the refusals (a folder that is not empty, an unknown scene, a folder
 inside the Unity project), and exports the imported scene. When `/home/pixel/sources/psxsus` (or
 `$PSXSUS`) is there it also imports psxsus's five game scenes in the game's order and exports
@@ -254,23 +310,23 @@ each; otherwise it prints SKIP for that part. The unit tests (`testUnity*` in
 `editor_tests.cpp`) cover the YAML reader, the guid index, the hierarchy order, prefab
 overrides, the built-in meshes and the report.
 
-    python3 unityimportcheck.py <splashpack-cli>
+    python3 -m pytest cli/test_unityimport.py --cli <splashpack-cli>
 
-`unityimportguicheck.py` drives the dialog by control name: the form's controls, Import off while
+`gui/test_unityimportgui.py` drives the dialog by control name: the form's controls, Import off while
 the new project's folder is not empty, a scene switched on and moved first (it must come first in
 scenes.list), the report after an import, and the imported scene once the report is closed. Needs
 a display (CI runs it under xvfb on Linux).
 
-    python3 unityimportguicheck.py <splashedit> [screenshot dir]
+    python3 -m pytest tests/gui/test_unityimportgui.py --editor <splashedit>
 
 ## Lua compiler
 
-`luacheck.py` compiles every `lua/*.lua` with `splashpack-cli luac` and compares the result with
+`cli/test_lua.py` compiles every `lua/*.lua` with `splashpack-cli luac` and compares the result with
 `lua/expected/*.luac` byte for byte. The expected files come from psxsplash's `tools/luac_psx`
 running in pcsx-redux, so CI checks the host compiler without an emulator. The script also checks
 that a changed source gives different bytes and that a syntax error is reported.
 
-    python3 luacheck.py <splashpack-cli>
+    python3 -m pytest cli/test_lua.py --cli <splashpack-cli>
     splashpack-cli luac in.lua -o out.luac
 
 The files cover constant folding with 32-bit overflow, division and modulo by negative constants, hex, leading-zero and
@@ -298,33 +354,33 @@ is the one psxsplash's nugget records.
 
 ## Audio
 
-`audiocheck.py` encodes the WAVs in `audio/` at their own rate and compares the ADPCM with
-`audio/expected/`, which psxavenc (`-t spu -f <rate>`, plus `-L` for the looped files) wrote from the
-same 16-bit mono PCM. The encoder is libpsxav's, as in psxavenc, so these match byte for byte.
-Resampling is our own windowed sinc; psxavenc's goes through ffmpeg, so resampled clips differ.
+`cli/test_audio.py` encodes the WAVs in `audio/` at their own rate and compares the ADPCM with
+`audio/expected/`, written by the same encoder (pcsx-redux/support's `supportpsx/adpcm`). It also
+checks the block layout the engine plays: a silent lead block, one block per 28 samples (the last
+flagged loop end + repeat when looping, else followed by a trap block), zero padding to 64 bytes.
 
-    python3 audiocheck.py <splashpack-cli>
+    python3 -m pytest cli/test_audio.py --cli <splashpack-cli>
 
 `splashpack-cli audio <in.wav> -o <out> --rate <hz> [--loop] [--trim] --pcm <src.wav>` writes the
-PCM it starts from, which is what was fed to psxavenc to make the expected files.
+PCM it starts from.
 
 Clips can also be AIFF, MP3, Ogg Vorbis or FLAC. `audio/formats/` holds a 440 Hz tone as `tone.wav`
-and the same tone encoded to each (sox, lame, oggenc, flac). `audioformatcheck.py` decodes each
+and the same tone encoded to each (sox, lame, oggenc, flac). `cli/test_audioformat.py` decodes each
 through `splashpack-cli audio` and matches it against the WAV (the MP3 at its best lag, for the
-encoder delay), and exports an Audio source with the Ogg clip; `audiofilecheck.py` checks the
+encoder delay), and exports an Audio source with the Ogg clip; `gui/test_audiofile.py` checks the
 inspector's Source row for Ogg and MP3 clips.
 
-    python3 audioformatcheck.py <splashpack-cli>
-    xvfb-run -a python3 audiofilecheck.py <splashedit> [ogg.png]
+    python3 -m pytest cli/test_audioformat.py --cli <splashpack-cli>
+    xvfb-run -a python3 -m pytest tests/gui/test_audiofile.py --editor <splashedit> [--keep ogg.png]
 
 ## Cutscenes
 
-`cutscenecheck.py` exports `cutscene/cutscene.scene` with extra tracks and reads the cutscene table
+`cli/test_cutscene.py` exports `cutscene/cutscene.scene` with extra tracks and reads the cutscene table
 back the way psxsplash's loader does: per-type key encodings, key and audio event order, the
 `uiPosition` anchor correction, and that unknown targets and clips, too many tracks, repeated names
 and frames past 8191 fail the export.
 
-    python3 cutscenecheck.py <splashpack-cli>
+    python3 -m pytest cli/test_cutscene.py --cli <splashpack-cli>
 
 `cutscene/cutscene.scene` booted with `boot/boot.sh` (its script plays the cutscene in a loop) moves
 the crate right while the progress bar fills: at frames 300, 337 and 374 the crate's centre is at
@@ -332,7 +388,7 @@ x 127, 141 and 156.5 and the bar is 48, 96 and 141 px long.
 
 ## Skinned meshes
 
-`skincheck.py` exports `skin/skin.scene` (a two-joint arm from `skin/make_arm.py`) and reads the
+`cli/test_skin.py` exports `skin/skin.scene` (a two-joint arm from `skin/make_arm.py`) and reads the
 skinned-mesh table back the way psxsplash's loader does. It applies each baked bone matrix to the
 exported vertices the way the renderer does and compares with the clip's pose computed separately,
 for every frame, a child joint under a moving parent and a non-uniformly scaled object. It also
@@ -343,9 +399,9 @@ loop=0|1 <object>/<clip>` lines must match that table: bone, triangle, clip and 
 bytes from its name length byte through its last matrix, its loop flag, and a scene without skins prints
 none.
 
-    python3 skincheck.py <splashpack-cli>
+    python3 -m pytest cli/test_skin.py --cli <splashpack-cli>
 
-`agentcheck.py` exports `skin/skin.scene` with Agent components on the skinned Arm, on two mesh-less
+`cli/test_agent.py` exports `skin/skin.scene` with Agent components on the skinned Arm, on two mesh-less
 objects and on an inactive one, and reads the agent records back the way psxsplash's loader does
 (agentCount at header offset 114, 28-byte records right after the interactables, then the waypoints).
 Every field is compared with the conversions of `docs/splashpack-format.md` 2.7 computed in the check:
@@ -358,14 +414,14 @@ regions; none with the courtyard's nav bake), the `--stats` `agent object=G wayp
 clips=State:index,...|- <object>` lines (the clip written per state, `-` for none),
 refused bad values and that `resave` keeps the component.
 
-    python3 agentcheck.py <splashpack-cli>
+    python3 -m pytest cli/test_agent.py --cli <splashpack-cli>
 
 `skin/skin.scene` booted with `boot/boot.sh` (its script loops `bend`) shows the upper box swinging
 about the elbow.
 
 ## Memory card
 
-`memcardcheck.py` exports scenes with `settings.memCard` and reads the table back the way
+`cli/test_memcard.py` exports scenes with `settings.memCard` and reads the table back the way
 psxsplash's `splashpack.cpp` does: the header word at 120 (0 when saves are off, and then the same
 bytes as a scene without `memCard`), then the 464-byte record field by field at the loader's
 offsets. The three icon frames (made by the script as PNGs) must decode through the one shared CLUT
@@ -374,11 +430,11 @@ also checks the defaults, a 32-character title, the refused values (a 33-charact
 11-character product code, an empty product code, a one-letter region, a non-ASCII title, 4 frames,
 a 32x32 icon, a missing icon) and that `resave` keeps the fields and leaves defaults out.
 
-    python3 memcardcheck.py <splashpack-cli>
+    python3 -m pytest cli/test_memcard.py --cli <splashpack-cli>
 
 ## Sprite sheets
 
-`spritecheck.py` exports `sprite/sprite.scene` (two sheets made by `sprite/make_sheets.py`: `hero`
+`cli/test_sprite.py` exports `sprite/sprite.scene` (two sheets made by `sprite/make_sheets.py`: `hero`
 at 4 bpp in 16x16 cells, `fx` at 8 bpp in 12x8 cells; three animations) and reads the sprite table
 back the way psxsplash's `SpriteSystem` does: the header words at 128 (offset, 4-aligned), 132
 (sheets) and 134 (animations), the 20-byte sheet and 12-byte animation records in scene order and
@@ -400,7 +456,7 @@ image (not the loading canvas's) prints, in canvas order:
 
     ui image sheet=<sheet>|- cell=N <canvas>/<element>
 
-`uispritecheck.py` exports the same scene with a canvas of HUD sprites (UI images backed by a cell
+`cli/test_uisprite.py` exports the same scene with a canvas of HUD sprites (UI images backed by a cell
 of a sheet: hero cell 6, fx cell 5) and a plain image, and reads each image's 16 type-data bytes
 back the way `uisystem.cpp` does: page, CLUT and bit depth must be the sheet's, cellW/cellH/cols
 and baseU/baseV the sheet record's grid and u0/v0, u0..u1/v0..v1 the authored cell (inclusive last
@@ -409,9 +465,9 @@ fetches there through the `.vram` file that cell of the PNG, also after UI.SetFr
 another cell. Each sheet texture is in VRAM once; the plain image keeps bytes 11..15 zero; colour
 0.5 is 128. Export refuses a sheet the scene does not have and a cell past the sheet's last.
 
-    python3 uispritecheck.py <splashpack-cli>
+    python3 -m pytest cli/test_uisprite.py --cli <splashpack-cli>
 
-    python3 spritecheck.py <splashpack-cli>
+    python3 -m pytest cli/test_sprite.py --cli <splashpack-cli>
 
 Booted on psxsplash (pcdrv, e.g. psxsplash's `tests/boot/boot.sh` on the exported `scene_0.*` with
 token `SPRITE OK`), `sprite/sprite.lua` looks both sheets and the three animations up by name,
@@ -420,24 +476,29 @@ and prints `SPRITE OK` when `Sprite.Count()` is 2, else `SPRITE FAIL` and `BOOT 
 
 ## UI
 
-`uicheck.py` exports `ui/ui.scene`, reads the UI table back the way `uisystem.cpp` does and resolves
+`cli/test_ui.py` exports `ui/ui.scene`, reads the UI table back the way `uisystem.cpp` does and resolves
 each element with the engine's `resolveLayout` at 320x240: a bar anchored 0..1 must cover x 0-319
 and a box anchored to the right edge must end at x 319. It also checks font indices, line endpoints
 past 255, the font sheets in the .vram file (in the x = 960 column, one page each, clear of the
 system font, row 0 blank) and that an unknown font, 4 fonts, a repeated font name or 25 canvases
-fail the export.
+fail the export. Element flags: every element of the scene exports visible and opaque (0x01); with
+blends set, a box, bar or line carries the code in bits 1-3 (Subtract box 0x07, AddQuarter bar 0x09,
+hidden Add line 0x04, Half box 0x03) while text in the system font with a blend in the scene still
+exports 0x01, and an unknown blend name fails the export.
 
-    python3 uicheck.py <splashpack-cli>
+    python3 -m pytest cli/test_ui.py --cli <splashpack-cli>
 
 `splashpack-cli font <font.ttf> --size <px> -o sheet.png` (or `<bitmap.png> --cell <w>x<h>`) writes
 the glyph sheet export builds and prints its cell size and VRAM cost.
 
 `ui/ui.scene` booted with `boot/boot.sh` at frame 300 shows both Inter fonts, the system font, the
 progress bar, the image, a line ending at x 311 and the full-width bar, at the positions above.
-That frame is kept as `ui/ui-runtime.png` (psxsplash 669fb6b): `editor_tests` renders the scene
-with the UI tab's preview and requires the same pixels in 15-bit colour.
+That frame is kept as `ui/ui-runtime.png` (psxsplash 669fb6b; the image 'crate', 248..311 x
+80..143, from the same boot of psxsplash 4374c86, which draws 1:1 images one texel per pixel,
+psxsplash#135): `editor_tests` renders the scene with the UI tab's preview and requires the same
+pixels in 15-bit colour.
 
-`uicanvascheck.py` drives the UI tab (the canvas editor) on a copy of `ui/ui.scene`, started with
+`gui/test_uicanvas.py` drives the UI tab (the canvas editor) on a copy of `ui/ui.scene`, started with
 `--ui`, which opens the tab and prints where the canvas and the element list are. It drags an
 element on the canvas (and to 2 px from the screen edge, where it must snap onto it), resizes one
 by its corner handle, nudges with the arrows (Shift: 8 px), brings one forward with Ctrl+],
@@ -471,9 +532,9 @@ duplicate that would pass it, changes nothing and prints `uicanvas: notice Canno
 status bar shows it); one that makes exactly 255 goes through. `editor_tests` covers the same in
 the model (`testUiMultiSelect`).
 
-    python3 uicanvascheck.py <splashedit>
+    python3 -m pytest tests/gui/test_uicanvas.py --editor <splashedit>
 
-`uiinspectorcheck.py` drives the UI tab's element inspector on a copy of `ui/ui.scene` (started with
+`gui/test_uiinspector.py` drives the UI tab's element inspector on a copy of `ui/ui.scene` (started with
 `--ui`, elements selected by their list rows, fields by their named controls `ui.posa`, `ui.sizea`,
 ...). A drag on a pixel field moves it one per pixel at any value: 60 px on the Size W of the 300 px
 wide `title` adds at most 60 (the drag threshold takes the first few), where it used to add about 3
@@ -491,11 +552,20 @@ dragged from the Project panel (`textures/other.png`, found by searching), as a 
 .lua, and refuses a scene with a status message; its Browse opens in the project folder (any dialog
 whose caller names no folder does). With `SPLASHEDIT_FILE_DIALOG=pick:<file>` an open-file dialog
 shows nothing and answers `<file>` at once, printing `file dialog: <kind> picked <file>`
-(licencetmdcheck.py picks a model that way). Needs a display (CI runs it under `xvfb-run` on Linux).
+(gui/test_licencetmd.py picks a model that way). Needs a display (CI runs it under `xvfb-run` on Linux).
 
-    python3 uiinspectorcheck.py <splashedit>
+    python3 -m pytest tests/gui/test_uiinspector.py --editor <splashedit>
 
-`uispriteguicheck.py` drives the Image inspector's Sheet row on a project holding `sprite/`'s two
+`gui/test_fieldarrow.py` checks Up and Down in a number field being typed into (#158), on the same
+copy of `ui/ui.scene` with `--ui`: Up and Down step the typed value (one for a whole-number field)
+and stay in the field instead of moving the keyboard focus; Tab still moves on to the next field,
+typing into a field Tab reached still replaces its value, and Escape still cancels. It double-clicks
+`@ui.posa`, Tabs and presses keys, saves with Ctrl+S and reads the `title` element's rect. Needs a
+display.
+
+    python3 -m pytest tests/gui/test_fieldarrow.py --editor <splashedit>
+
+`gui/test_uispritegui.py` drives the Image inspector's Sheet row on a project holding `sprite/`'s two
 sheets and a canvas with one plain image: selected on the canvas, its Sheet menu (`ui.sheet`, items
 `ui.sheet/None`, `ui.sheet/<sheet>`) picks `hero`, the cell picker drawn over the sheet's texture
 (each cell a named control `ui.sheetcell/<n>`) takes cell 6 and Snap size (`ui.snapsize`) makes it
@@ -504,9 +574,22 @@ size <w>x<h>` (or `none`) when that changes. The saved scene must have `sheet`/`
 the canvas at 100% must show hero's cell 6 there, one Ctrl+Z takes back Snap size and another the
 cell, and None saves a plain image without the keys.
 
-    python3 uispriteguicheck.py <splashedit>
+    python3 -m pytest tests/gui/test_uispritegui.py --editor <splashedit>
 
-`uifontscheck.py` drives the canvas inspector's Scene fonts section on the same copy of
+`gui/test_uiblend.py` drives the element inspector's Blend row on a canvas of five opaque stripes with
+one grey box per row across them and the checkerboard: on a Box the menu (`ui.blend`, items
+`ui.blend/Opaque`, `ui.blend/50% (half)`, `ui.blend/Add`, `ui.blend/Subtract`, `ui.blend/Add 25%`)
+must save `"blend": "subtract"`, one Ctrl+Z must take back one pick and undo to Opaque must leave no
+`blend` key; on a system-font Text element the row must be there but open no menu and save nothing;
+on an Image the menu must open and `50% (half)` save `"blend": "half"`. With a box
+per mode, the canvas preview over the white stripe must be the GPU's 5-bit blend of grey and white
+(Half 189, Add and Add 25% white, Subtract 123), and a grey image over it 132 opaque, 189 at Half.
+With a directory, the screenshots are saved there as `se-uiblend-canvas.png`,
+`se-uiblend-image-opaque.png` and `se-uiblend-image-half.png`.
+
+    python3 -m pytest tests/gui/test_uiblend.py --editor <splashedit>
+
+`gui/test_uifonts.py` drives the canvas inspector's Scene fonts section on the same copy of
 `ui/ui.scene`. With `--ui` the editor prints each font as `uicanvas: fonts: <i> <name> ttf <source>
 <size>px vram <bytes>` (or `bitmap <png> <w>x<h>`, or `error <why>`), `uicanvas: fonts: count <n>
 add enabled|disabled` and `uicanvas: fonts: rename refused: <why>`, each when it changes. It checks
@@ -516,9 +599,9 @@ a name another font has, adds a third font (Add font then reports disabled and a
 nothing), deletes one (its text element goes back to the system font) and takes that back with
 Ctrl+Z. `editor_tests` covers the model (`testUiFonts`).
 
-    python3 uifontscheck.py <splashedit>
+    python3 -m pytest tests/gui/test_uifonts.py --editor <splashedit>
 
-`cvfontcheck.py` drives the canvas inspector's Default font row on the same copy of `ui/ui.scene`.
+`gui/test_cvfont.py` drives the canvas inspector's Default font row on the same copy of `ui/ui.scene`.
 With `--ui` the editor prints `uicanvas: default font <name|none>` and, for a selected text element,
 `uicanvas: element font <shown> width <px>` (the text's width in the font it resolves to), each when it changes. It checks the row and its menu (the system
 font and each scene font), picks `title` (reported, saved as the canvas's `defaultFont`, the text
@@ -527,9 +610,9 @@ elements' own fonts untouched), that the fontless text element `sys` then shows 
 and offers the system font), picks System again (saved as null) and takes a pick back with Ctrl+Z.
 `editor_tests` covers the model and the export (`testUiCanvasDefaultFont`, `testExportCanvasDefaultFont`).
 
-    python3 cvfontcheck.py <splashedit>
+    python3 -m pytest tests/gui/test_cvfont.py --editor <splashedit>
 
-`uicanvassmallcheck.py` opens the same UI tab at a small editor window (`--size 1024x768`) and reads
+`gui/test_uicanvassmall.py` opens the same UI tab at a small editor window (`--size 1024x768`) and reads
 the canvas header's layout, which the editor prints with `--ui` (each item as `x0-x1`, or `-` when it
 gives way). At 1024x768 the resolution and the hint text step aside so the toolbar (fit, zoom in and
 out, the zoom label, the snap switch) still fits, and the check asserts the buttons are present and
@@ -537,9 +620,9 @@ that no two header items overlap; it also requires the screen to fit at better t
 to 1600x960, the resolution and the hint must both show again. Needs a display (CI runs it under
 `xvfb-run`).
 
-    python3 uicanvassmallcheck.py <splashedit>
+    python3 -m pytest tests/gui/test_uicanvassmall.py --editor <splashedit>
 
-`uitexpreviewcheck.py` checks the UI tab's inspector shows an Image element's texture as the mesh
+`gui/test_uitexpreview.py` checks the UI tab's inspector shows an Image element's texture as the mesh
 inspector does: Source next to the PS1 image at the element's bit depth and cutout. The scene is a
 copy of `ui/ui.scene` whose image uses a generated 32 x 32 RGBA texture (a transparent left quarter,
 a gradient elsewhere) at 16 bpp with cutout on. With `--ui` the editor prints
@@ -549,9 +632,9 @@ not; picking 4 bpp in the Bit depth menu must re-quantize the PS1 pane (at most 
 pixels change, the Source pane's do not), and turning Cutout off must change the transparent quarter
 of the PS1 pane; the saved scene must carry both. Needs a display (CI runs it under `xvfb-run`).
 
-    python3 uitexpreviewcheck.py <splashedit>
+    python3 -m pytest tests/gui/test_uitexpreview.py --editor <splashedit>
 
-`meshalphacheck.py` checks a mesh texture with an alpha hole keeps it. It builds a temp project with
+`gui/test_meshalpha.py` checks a mesh texture with an alpha hole keeps it. It builds a temp project with
 one 4 x 4 quad on a green background, textured by a generated 32 x 32 red image whose middle 16 x 16
 texels are alpha 0, at 16 bpp. The viewport centre must show green through the hole and red must show
 around it; the mesh inspector must print `texture: holes yes <path>` and draw the `obj.texholes`
@@ -559,9 +642,28 @@ caption; `splashpack-cli export --stats` must report the texture cutout, with ev
 word 0x0000 and no other. The same quad with an opaque texture is the control (`texture: holes no`,
 no caption, red in the middle, no word 0). Needs a display (CI runs it under `xvfb-run`).
 
-    python3 meshalphacheck.py <splashedit> <splashpack-cli> [screenshot.png]
+    python3 -m pytest tests/gui/test_meshalpha.py --editor <splashedit> --cli <splashpack-cli> [--keep screenshot.png]
 
-`shadowcheck.py` checks blob shadows in the editor on a copy of the third-person template. With Player
+`gui/test_cull.py` checks the Scene view culls back faces as psxsplash does (#386). It builds a temp project
+with two 4 x 4 quads of the same corners in the same order on a green background: Front (red) with its
+normals toward the camera, Back (blue) with them away; the exporter turns each triangle to agree with
+its normals and the console draws the ones clockwise on screen, so only Front shows in game. By
+default (`scene view: cull back faces on, wireframe off`) the viewport must show red and no blue; with
+the toolbar's `vp.cull` clicked, or `--no-cull`, both; clicked twice, red only again. `vp.wire` must
+draw far fewer red pixels than the filled quad and still no blue. Needs a display (CI runs it under
+`xvfb-run`).
+
+    python3 -m pytest tests/gui/test_cull.py --editor <splashedit> [--keep screenshot.png]
+
+`gui/test_cullpickbake.py` checks picking and a Fixed camera's bake keep that cull. On test_cull.py's project a
+click where Back would be selects nothing with culling on (`selection: 0 all=`) and Back with
+`--no-cull`; a click on Front selects Front. A Fixed camera at (0, 0, -10) looking down +Z bakes
+Front's red and no blue pixel, with the Scene view's culling on and with `--no-cull`: the bake is what
+the console draws. Needs a display (CI runs it under `xvfb-run`).
+
+    python3 -m pytest tests/gui/test_cullpickbake.py --editor <splashedit>
+
+`gui/test_shadow.py` checks blob shadows in the editor on a copy of the third-person template. With Player
 Body selected it picks Blob from the mesh inspector's Shadow menu (`--click @obj.shadow/Blob`): the
 size must come from the body's 0.6 m footprint (`shadow: blob size 0.6 darkness 60 Player Body`), the
 `obj.shadowsize` and `obj.shadowdark` rows must show, and the scene view must print `shadow preview:
@@ -572,9 +674,47 @@ carry `"shadow": "blob"` and `"shadowSize": 0.75` and no default darkness, and `
 must write a v28 pack with one blob record at 153 darkness and size 0.75 m. Needs a display (CI runs it under
 `xvfb-run`).
 
-    python3 shadowcheck.py <splashedit> [screenshot.png]
+    python3 -m pytest tests/gui/test_shadow.py --editor <splashedit> [--keep screenshot.png]
 
-`statusbudgetcheck.py` checks the status bar's Triangles meter and what the meters show when the
+`gui/test_particles.py` checks particle emitters in the editor on a project made from `tests/particles/`
+(a sheet `spark`; `Fountain`, looping and autoplayed, 24 a second for 1.5 s in a pool of 40;
+`Sparks`, one-shot and animated, pool 48; a crate; an empty `Spare`). With Fountain selected the
+inspector's Particle emitter section and its `obj.pt*` controls must be drawn and print the saved
+values (`particles: Fountain sheet spark anim - cell 1 rate 24 ... pool 1156`); the Scene view
+preview, which runs core/particles.hh (the console's integer steps), must print `particle preview:
+Fountain tick 120 live 36 drawn D` (36 = the last 90 ticks' spawns, what psxsplash holds then) and its
+quads (`vp.ptbox.Fountain`) must show the warm start tint. The status bar's `statusbar: particles`
+line and its RAM line must equal `splashpack-cli export --stats` of the saved scene (2 emitters, 88
+particles, pool 2536 bytes, 3520 bytes of quads). The negative arm makes Fountain inactive: under 1%
+of those warm pixels, no bounds, and the meter counts Sparks alone. Then it types Rate and Max
+particles, picks the `twinkle` animation, turns Looping off (Duration appears) and Autoplay off, undoes
+a typed rate, and adds an emitter to `Spare` from the Add component picker, picking its sheet. Needs a
+display (CI runs it under `xvfb-run`). `tests/particles/` is also the source of psxsplash's
+`tests/boot/fixture-particles`; `testParticles` in editor_tests checks the scene file, the golden run
+psxsplash's host test checks, the v32 bytes and the meters against the table.
+
+    python3 -m pytest tests/gui/test_particles.py --editor <splashedit>
+
+`gui/test_decal.py` checks decals in the editor on a copy of the courtyard example with a cyan X
+(`textures/xmark.png`, transparent around it) added. Dragging it from the Project panel onto the floor
+in the Scene view must print `decal: placed Decal xmark on Floor at X Y Z normal 0.00 1.00 0.00 size
+1.00x1.00`, select the new object, and show the Decal section (`obj.dtexture`, `obj.dwidth`,
+`obj.dheight`, `obj.ddepth`, `obj.dcol`, `obj.dcovers`) with `decal: Decal xmark texture xmark.png size
+1x1 depth 0.5 colour #FFFFFF covers N triangles on 1 objects pieces P | Floor N`. Typing 1.5 into Width
+must take, the scene view must draw cyan where it was dropped (none there before), Ctrl+S must save the
+component, and `splashpack-cli export` must write its pieces with Tri flag 0x8. The same drop then Ctrl+Z
+must leave no decal. A decal in mid-air must cover nothing and warn (`obj.dnothing`); one over a crate
+whose collider is dynamic must skip it (`| skipped Crate dynamic`, `obj.dexcluded.Crate`). Needs a
+display (CI runs it under `xvfb-run`).
+
+    python3 -m pytest tests/gui/test_decal.py --editor <splashedit> [--keep screenshot.png]
+
+`gui/test_platformswitch.py` checks the Platform switch of a static collider: saved, undone, switched on
+several objects at once, and absent on a dynamic collider. Needs a display.
+
+    python3 -m pytest tests/gui/test_platformswitch.py --editor <splashedit>
+
+`gui/test_statusbudget.py` checks the status bar's Triangles meter and what the meters show when the
 live export fails. It builds a temp project with one flat grid mesh: 1700 triangles must print
 `statusbar: tris 1700/2000 warn` (the most triangles in view against the psxsplash docs' 2000 per
 frame) and 2100 `statusbar: tris 2100/2000 bad`, with a `statusbar: vram` line as the control. Then
@@ -582,14 +722,14 @@ it clicks Enable saves on a scene whose memory card product code is empty, which
 the bar must print `statusbar: export failed, meters from last good` and keep the tris line.
 Needs a display (CI runs it under `xvfb-run`).
 
-    python3 statusbudgetcheck.py <splashedit> [screenshot dir]
+    python3 -m pytest tests/gui/test_statusbudget.py --editor <splashedit>
 
-`fogmaskcheck.py` exports a fogged scene with a 4, an 8 and a 16 bpp cutout quad and checks the
+`cli/test_fogmask.py` exports a fogged scene with a 4, an 8 and a 16 bpp cutout quad and checks the
 fog mask CLUTs: header words at offsets 58 and 66 set, one 16 and one 256 entry CLUT
 `{0x0000, 0xFFFF, ...}` at those positions after the texture CLUTs in the `.vram`, and no two CLUTs
 overlapping. The same scene with fog off is the control (both words 0, no extra CLUT).
 
-    python3 fogmaskcheck.py <splashpack-cli>
+    python3 -m pytest cli/test_fogmask.py --cli <splashpack-cli>
 
 `gamekeys.sh` starts Play against a stand-in pcsx-redux (`emulator_tests` with
 `SPLASHEDIT_FAKE_REDUX` set publishes an empty display block), then presses arrows and Enter in
@@ -598,16 +738,16 @@ open afterwards. Needs a display (CI runs it under `xvfb-run`).
 
     sh gamekeys.sh <splashedit> <emulator_tests>
 
-`renderlostcheck.py` starts Play against a stand-in pcsx-redux (a shell script that prints two
+`gui/test_renderlost.py` starts Play against a stand-in pcsx-redux (a shell script that prints two
 `psxsplash: render lost` reports in turn, then stops, and runs `emulator_tests` from beside the
 editor for an empty display block). While they come the Game view must show the
 last one in plain words, and the scene's Render buffers section the worst count per cause over
 both; once they stop the Game view line must go and the Render buffers caption stay. Needs a
 display (CI runs it under `xvfb-run`).
 
-    python3 renderlostcheck.py <splashedit> [screenshot prefix]
+    python3 -m pytest tests/gui/test_renderlost.py --editor <splashedit> [--keep screenshot prefix]
 
-`safeareacheck.py` starts Play against a stand-in pcsx-redux (`emulator_tests` with
+`gui/test_safearea.py` starts Play against a stand-in pcsx-redux (`emulator_tests` with
 `SPLASHEDIT_FAKE_REDUX=<w>x<h>` publishes one frame of colour bars that size) and clicks the Game
 view's display bar. With the guides on, every edge of the action-safe (central 90%) and title-safe
 (80%) rectangles must be on the screenshot in its colour at the pixels `game.frame` gives, and with
@@ -616,7 +756,76 @@ S-video must blur a colour bar edge, Composite wider, RGB not at all, and both a
 240-line frame. The UI tab's header toggle must draw the same guides over the screen, and every
 toggle must be saved in the play settings. Needs a display (CI runs it under `xvfb-run`).
 
-    python3 safeareacheck.py <splashedit> [screenshot prefix]
+    python3 -m pytest tests/gui/test_safearea.py --editor <splashedit> [--keep screenshot prefix]
+
+`gui/test_gameview.py` starts Play against the same stand-in, with `SPLASHEDIT_FAKE_REDUX_FLIP=6`: vblanks
+at about 60 a second, the display area moved every 6 of them, and nothing moving while
+`pause.flag` is in its console directory, as `framecapture.lua` pauses pcsx-redux. The frame rate
+must read about 10 fps at about 60 Hz, Pause 0 and 0, Resume bring the vblanks back; Screenshot
+must write `screenshots/courtyard_001.png` in the project, 320x240 and equal to the frame pixel for
+pixel with the guides on; cropped to action or title safe the first colour bar edge must move left
+by the inset; with the overlay in strips the display bar must be in the top strip and the picture
+between the strips, and on hover nothing but the picture may be drawn with the pointer away; the VRAM window must open at 1x and show
+the frame at y 0 and y 256. Every toggle must be saved in the play settings. Needs a display (CI runs
+it under `xvfb-run`).
+
+    python3 -m pytest tests/gui/test_gameview.py --editor <splashedit> [--keep screenshot prefix]
+
+`gui/test_gamedock.py` starts Play against the same stand-in. On the UI tab and on a script tab the
+Game view must stay drawn beside the tab (right of the UI canvas, not over it); with
+`game_every_tab=0` in the play settings, or View > Game View on Every Tab turned off, the UI tab
+must show without it while the Scene tab still splits. View > Console must dock Play's output as
+a Console tab under the middle panel, the Game view above it and no popup open; docked, the status
+bar entry must bring the tab back to the front, and Pop up must put the output back in the status
+bar's popup. Both choices must be saved in the play settings. Needs a display (CI runs it under
+`xvfb-run`).
+
+    python3 -m pytest tests/gui/test_gamedock.py --editor <splashedit> [--keep screenshot prefix]
+
+`gui/test_detach.py` starts Play against the same stand-in. View > Game View in Own Window must open
+a second OS window with the game's picture in it (the stand-in's colour bars, not a blank window)
+while the Scene tab takes the split's room; the keyboard must be the controller there while that
+window has the focus and not once the main window has it; closing the window, or its Attach, must
+put the Game view back with every main-window control where it was before. Saved out
+(`game_detached=1`, `game_window=x,y,w,h`), the window must open at that size at the next Play.
+The Console's Own window must do the same for Play's output. View > Scene View in Own Window must
+draw the 3D Scene view in its own window (`--in view`; the scene rendered, not blank), where a click
+on a light's marker selects it, its move gizmo drags it, Ctrl+S saves and a model dropped there
+(`--in view --drop-now`) lands where the pointer meets the scene; the main window must give
+the Scene tab's room to the bottom dock (no hole), to the Game view while a game runs, or with
+neither show a note whose Attach brings the view back; closing its window or its Attach must put it
+back with every main-window control where it was, and `view_detached` / `view_window` must be
+saved and restored. Detached windows are written beside
+each screenshot as `<shot>-game.png` and `<shot>-console.png`; `--in game` (or `console`) sends the
+next scripted action to that window and aims its `@name` at that window's controls (listed as
+`control game:<name>`), `--close-window game` asks the window to close as its close button does,
+and `--focus-window game|console|main` raises one (with no window manager, as under xvfb, it also
+posts the focus events one would). Needs a display (CI runs it under `xvfb-run`).
+
+    python3 -m pytest tests/gui/test_detach.py --editor <splashedit> [--keep screenshot prefix]
+
+`gui/test_luabreakpoints.py` clicks a Lua tab's gutter: the click must set a breakpoint on that line
+(saved in the project's `.breakpoints.json`) and a second click clear it (the file going with the
+last one), while a click in the code beside it sets none. Play then runs a stand-in pcsx-redux (a
+shell script printing psxsplash's `psxsplash: lua break` stop reports, waiting on the `luabp.cmd`
+the editor writes, then running `emulator_tests` for the display block): Play must write
+`luabp.txt` with the breakpoint, the stop must open the script and fill the Debugger tab's locals
+and globals, Step must send `1 step` and Continue `2 continue`, and a breakpoint set while
+playing must reach `luabp.txt`. No Debugger tab before Play, nor with an engine that never says
+its debugger is on. Needs a display (CI runs it under `xvfb-run`).
+
+    python3 -m pytest tests/gui/test_luabreakpoints.py --editor <splashedit>
+
+`gui/test_perfmap.py` runs Build > Performance Map on a copy of the courtyard with a stand-in
+pcsx-redux (a Python script that copies `perfmap.pos` and prints psxsplash-profiler's `psxsplash:
+perf` walk lines, render growing along X, total flat). Play must boot `psxsplash-profiler.ps-exe`
+with a valid `perfmap.pos` (version 1, the points it reports sampling over the nav regions), the
+map must report min / median / max of the render times (not the totals), paint every region and
+point with its legend over the Scene view, and a plain Play afterwards must find no `perfmap.pos`.
+Without the profiler build beside the engine the map does not start pcsx-redux and says why.
+Needs a display (`xvfb-run`).
+
+    python3 -m pytest tests/gui/test_perfmap.py --editor <splashedit> [--keep screenshot folder]
 
 `linkplaycheck.py` plays a copy of the courtyard whose scripts call `Net.Connect()` and
 `Net.Send()` with 2 linked consoles, on a real pcsx-redux: both views must show frames, their
@@ -628,7 +837,7 @@ never gets a real pcsx-redux for its checks.
 
     python3 linkplaycheck.py <splashedit> [screenshot prefix]
 
-`scripteditorcheck.py` opens the courtyard example's `game_logic.lua` with Edit script, types a
+`gui/test_scripteditor.py` opens the courtyard example's `game_logic.lua` with Edit script, types a
 line and presses F5, then Ctrl+F5, with the script editor holding the keyboard. Each must save the
 tab before building, so the file on disk starts with the typed line; typing alone must not. Then
 New Lua, in the scene inspector and on an object whose Script component has no file: it writes
@@ -654,24 +863,41 @@ the editor itself:
 
 Needs a display (CI runs it under `xvfb-run` on Linux).
 
-    python3 scripteditorcheck.py <splashedit>
+    python3 -m pytest tests/gui/test_scripteditor.py --editor <splashedit>
 
-`exportflipcheck.py` lets the viewport draw the courtyard example, then exports a disc with
+`gui/test_exportflip.py` lets the viewport draw the courtyard example, then exports a disc with
 Ctrl+B and compares its `SCENE_0.{SPK,VRM,SPU}` with those of `splashpack-cli disc` byte for
 byte. The viewport loads its textures bottom row first; export must still decode them top row
 first. Needs a display (CI runs it under `xvfb-run` on Linux).
 
-    python3 exportflipcheck.py <splashedit> <splashpack-cli>
+    python3 -m pytest tests/gui/test_exportflip.py --editor <splashedit> --cli <splashpack-cli>
 
-`memcardeditcheck.py` edits the courtyard example's memory card settings in the scene inspector:
+`gui/test_memcardedit.py` edits the courtyard example's memory card settings in the scene inspector:
 the Enable saves switch, then the Save title field (Enter or clicking away commits, Escape
 cancels), saves with Ctrl+S and reads `settings.memCard` back from the scene. Saving alone must
 write no `memCard`, and one Ctrl+Z must take the title back and leave saves on. It folds the
 sections above and clicks the controls by name (`--click @s_render`, `@scene.mcenable`). Needs a display.
 
-    python3 memcardeditcheck.py <splashedit>
+    python3 -m pytest tests/gui/test_memcardedit.py --editor <splashedit>
 
-`spritesheetcheck.py` drives the scene inspector's Sprite sheets section (its last) on copies of the
+`gui/test_memcardicon.py` drags a 16x16 PNG from the Project panel onto the memory card Icon in the
+scene inspector (#160): dropped on Add it becomes a new frame, on a frame it replaces it, and a
+scene dropped there is refused ("That field does not take ..."). It scrolls to the Icon row with
+`--scroll-to @scene.mcicon.add` / `@scene.mcicon.0`, reads where it is drawn, drags there in a
+second run and reads `settings.memCard.icons` back from the saved scene. Needs a display.
+
+    python3 -m pytest tests/gui/test_memcardicon.py --editor <splashedit>
+
+`gui/test_spritesheetdrop.py` drags a PNG from the Project panel onto a sprite sheet's Texture in the
+scene inspector (#160), as onto a UI image's Texture: the sheet takes the dropped image (saved
+`spriteSheets[0].texture` and the `scene: sprite 0 ...` line), and a scene dropped there is refused
+("That field does not take ..."). It scrolls with `--scroll-to @scene.spritetex`, reads where the
+field is drawn and drags there in a second run. A second argument saves the screenshot after the
+drop. Needs a display.
+
+    python3 -m pytest tests/gui/test_spritesheetdrop.py --editor <splashedit> [--keep screenshot.png]
+
+`gui/test_spritesheet.py` drives the scene inspector's Sprite sheets section (its last) on copies of the
 courtyard example with `sprite/hero.png` added to its textures: Add sheet picks the image and makes
 sheet `hero` (4 bpp, 16x16 cells, one `idle` animation); a typed cell width, an added animation and
 its typed frames and frame time land in the saved scene's `spriteSheets` and in the section's
@@ -682,9 +908,9 @@ wrap; a 24 px cell on the 64 px texture must show in `scene: sprite problems` an
 export; the sheet's trash deletes it. Controls are checked to be on screen. A second argument saves
 the screenshot of the edited section.
 
-    python3 spritesheetcheck.py <splashedit> [shot.png]
+    python3 -m pytest tests/gui/test_spritesheet.py --editor <splashedit> [--keep shot.png]
 
-`dirsetcheck.py` drives the same section's Add direction set on copies of the courtyard example with
+`gui/test_dirset.py` drives the same section's Add direction set on copies of the courtyard example with
 `sprite/dirs.png` (64x64, 16x16 cells, made by `sprite/make_dirs.py`: cells 2d and 2d+1 filled with
 direction d's colour) added to its textures. The form's Create must refuse the default 8 x 4 frames
 (32 cells on a 16-cell sheet) with a message and add nothing; 8 directions of 2 frames must add
@@ -697,9 +923,9 @@ deleting `walk_e` from a set of 4 must raise the `scene: sprite warnings` line a
 Problems. A second argument saves the dial's screenshot (and the form's as `<name>-form.png`);
 `DIRSET_SCENE=<file>` keeps the 8-direction scene.
 
-    python3 dirsetcheck.py <splashedit> [shot.png]
+    python3 -m pytest tests/gui/test_dirset.py --editor <splashedit> [--keep shot.png]
 
-`prefabcheck.py` drives prefabs on copies of the courtyard example: a right-click on the Crates row
+`gui/test_prefab.py` drives prefabs on copies of the courtyard example: a right-click on the Crates row
 then `@treemenu/Create Prefab` must write `prefabs/Crates.prefab` with the three crates and make
 Crates its instance, and one Ctrl+Z must turn it back (the file stays). The whole round: Create, the
 `.prefab` dragged from the Project panel onto the viewport (`prefab: placed Crates (2)`), the first
@@ -709,9 +935,9 @@ objects, then two after Back; the saved prefab has two crates, the unpacked Crat
 and the scene holds `Crates (2)` as a link only (`prefab`, no `components` or `children`). A second
 argument saves the final screenshot.
 
-    python3 prefabcheck.py <splashedit> [shot.png]
+    python3 -m pytest tests/gui/test_prefab.py --editor <splashedit> [--keep shot.png]
 
-`scenefogcheck.py` drives the scene inspector's Rendering section on copies of the courtyard example:
+`gui/test_scenefog.py` drives the scene inspector's Rendering section on copies of the courtyard example:
 the Fog switch, Density typed (and clamped to 10), GTE scaling typed, Scene type picked from its
 menu (`@scenetype/Interior`), then Ctrl+S, reading `settings.fog`, `gteScaling` and `sceneType` back
 from the saved scene and the inspector's `scene: fog ...` line from its output. One Ctrl+Z each must
@@ -720,17 +946,28 @@ viewport must clear to it with fog off as well as on (psxsplash clears to it eve
 `culling` caption must read `frustum` with no Room, `rooms 2` with two, and not count a switched-off
 Room. Controls are clicked by name. Needs a display.
 
-    python3 scenefogcheck.py <splashedit>
+    python3 -m pytest tests/gui/test_scenefog.py --editor <splashedit>
 
-`edgefadecheck.py` drives the Rendering section's Edge fade switch (`@scene.edgefade`) on copies of
+`gui/test_edgefade.py` drives the Rendering section's Edge fade switch (`@scene.edgefade`) on copies of
 the courtyard example, whose scene file has no `edgeFade` key and so reads as on. Ctrl+S alone keeps
 no key; one click saves `"edgeFade": false` and the inspector's `scene: fog ...` line ends `edgefade
 0`; a second click removes the key again; one Ctrl+Z takes the click back; a scene saved with it off
 opens with it off and a click turns it on. Needs a display.
 
-    python3 edgefadecheck.py <splashedit>
+    python3 -m pytest tests/gui/test_edgefade.py --editor <splashedit>
 
-`materialscheck.py` drives the mesh inspector on copies of the courtyard example. A one-material
+`gui/test_reverb.py` drives the reverb rows on copies of the courtyard split into Rooms West and East, with
+a trigger box Zone and a looping clip Sound. The scene's picker (`@scene.reverb`, items
+`@scene.reverb/<label>`) and CD music switch (`@scene.cdreverb`), a Room's (`@obj.rreverb`) and a
+trigger zone's (`@obj.treverb`) pickers and the clip's send switch (`@obj.areverb`) each save by
+name only when not the default and print their `reverb: scene`, `reverb: room`, `reverb: trigger` or `reverb: send` line;
+the status bar's `statusbar: spu reverb <preset> <bytes> clips <end>` line names the largest preset and
+the SPU meter adds its work area to the clips. One Ctrl+Z undoes a pick. An optional second argument
+keeps the screenshot of the Room's inspector. Needs a display.
+
+    python3 -m pytest tests/gui/test_reverb.py --editor <splashedit> [--keep shot.png]
+
+`gui/test_materials.py` drives the mesh inspector on copies of the courtyard example. A one-material
 Crate keeps its Texture row (`obj.texture`), with a Colour row (`obj.matcol.0`) only when it has no
 texture. Given three materials (crate.png, a missing textures/nope.png, untextured) it must draw a
 row per material (`obj.texture.<i>`) inside `obj.panel`, the File not found card `obj.fixtex.1`, the
@@ -740,58 +977,72 @@ picker (`@obj.matcolpick.2`) is saved on that material only and one Ctrl+Z puts 
 dragged from the Project panel onto Material 3 sets that material only. An optional PNG path keeps
 the three-material screenshot.
 
-    python3 materialscheck.py <splashedit> [shot.png]
+    python3 -m pytest tests/gui/test_materials.py --editor <splashedit> [--keep shot.png]
 
-`loadingscreencheck.py` drives the scene inspector's Loading screen section on copies of the courtyard
+`gui/test_loadingscreen.py` drives the scene inspector's Loading screen section on copies of the courtyard
 example given two UI canvases, Title (a progress bar named `loading`) and Bare (no bar, a Line): picks
 each from the Canvas menu (`@scene.loading/Title`), then None, saves with Ctrl+S and reads
 `settings.loadingCanvas` back, and reads the inspector's `scene: loading ...` and `scene: loading
-warnings ...` lines (Bare: `bar,line`; Title: none). One Ctrl+Z takes a pick back. Two optional PNG
-paths keep the Title and Bare screenshots. Needs a display.
+warnings ...` lines (Bare: `bar,line`; Title: none). One Ctrl+Z takes a pick back. `--keep PREFIX` keeps the Title, Bare and missing-canvas
+screenshots as `PREFIX-title.png`, `PREFIX-bare.png` and `PREFIX-missing.png`. Needs a display.
 
-    python3 loadingscreencheck.py <splashedit> [title.png [bare.png]]
+    python3 -m pytest tests/gui/test_loadingscreen.py --editor <splashedit> [--keep <prefix>]
 
-`buildscenescheck.py` drives the scene inspector's Build scenes section on copies of the courtyard example
+`gui/test_buildscenes.py` drives the Build scenes section (the inspector's Project settings tab) on copies of the courtyard example
 with a second scene, `level2.scene`, beside it: adds both from the Add menu (`@build.add/level2.scene`),
 moves level2 up (`@build.up.1`) and removes the other (`@build.remove.1`), checking the editor's
 `build: 0 a.scene | 1 b.scene` line after each change, `scenes.list` and what the Add menu still offers;
 then adds level2 to an empty list, which puts the open scene first, and checks Ctrl+Z leaves the list and
 the scene unchanged. Controls are clicked by name. Needs a display.
 
-    python3 buildscenescheck.py <splashedit>
+    python3 -m pytest tests/gui/test_buildscenes.py --editor <splashedit>
 
-`newprojectcheck.py` drives File > New Project (Ctrl+N): checks the modal draws a card per template
+`gui/test_newproject.py` drives File > New Project (Ctrl+N): checks the modal draws a card per template
 (`@newproj.tmpl.empty`, `@newproj.tmpl.first-person`, `@newproj.tmpl.third-person`) and its name,
 location, Choose folder..., Create and Cancel controls; that Create does nothing without a name and
 Cancel closes it; then, for each template, types a name and a temp location and clicks Create, checking
 the `newproject: created <template id> <scene>` line, the scene on disk and opened, and for First and
 Third person a `.lua` and a `.blocks` script copied (template.json left behind). A folder that already
 holds a scene prints `newproject: failed ...` and keeps the modal open; with unsaved changes the Save
-changes prompt comes first. The optional PNG is the modal with Third person picked. With the
+changes prompt comes first. `--keep PATH` keeps the modal with Third person picked. With the
 Lamplighter sample fetched (`tools/fetch-samples.sh templates`) it also checks its card and that a
 project made from it prints `newproject: created lamplighter title.scene` (the first entry of its
 `scenes.list`), holds its four scenes, and that each exports with the `cli/splashpack-cli` beside the
-editor; unfetched, that fails unless `--allow-missing` is given. `--sample-shots <dir>` writes the modal
-with Lamplighter picked and the project it made. Needs a display.
+editor; unfetched, that fails. `--keep PATH` also writes the modal, Lamplighter picked, and the project it
+made to the folder `PATH-samples`. Needs a display.
 
-    python3 newprojectcheck.py <splashedit> [modal.png] [--allow-missing] [--sample-shots <dir>]
+    python3 -m pytest tests/gui/test_newproject.py --editor <splashedit> [--keep <modal.png>]
 
-`templatecheck.py` checks the shipped templates (`templates/<id>/`, made by `make_templates`): each
+`gui/test_projectmenu.py` drives the project-level File menu and the inspector's Project settings tab
+(#343) on copies of the courtyard example. The Inspector tab draws no build list, VRAM or disc control;
+the Project settings tab (`@inspector.tab/Project settings`) draws them whatever is selected. New
+Project refuses a folder that is a project already (it holds a `.scene`) with `newproject: failed ...
+already holds a project`, leaving it as it was. New Scene (`@newscene.name`, `@newscene.create`)
+prints `newscene: created level2.scene`, writes an empty scene beside the others and appends it to
+`scenes.list` after the open scene; a taken name prints `newscene: failed`. Open Project (Ctrl+Shift+O,
+answered with `SPLASHEDIT_FILE_DIALOG=pick:<folder>`) prints `openproject: opened <folder> <scene>`
+and lists the folder under Recent projects, or `openproject: failed` for a folder holding no scene.
+Export (Ctrl+B, dialog held) offers `<disc volume>.bin`, else `<project folder>.bin`, cleaned for a file
+system. Needs a display.
+
+    python3 -m pytest tests/gui/test_projectmenu.py --editor <splashedit>
+
+`cli/test_template.py` checks the shipped templates (`templates/<id>/`, made by `make_templates`): each
 template.json has a name, description and order, and each scene exports with the CLI without warnings,
 has a Player and nav regions, and attaches at least one Lua and one blocks script, the blocks
 converting to Lua; Third person's Lua camera script takes the camera over.
 
-    python3 templatecheck.py <splashpack-cli>
+    python3 -m pytest cli/test_template.py --cli <splashpack-cli>
 
-`samplecheck.py` checks the sample games pinned in `templates/samples.lock`, as `tools/fetch-samples.sh`
+`cli/test_sample.py` checks the sample games pinned in `templates/samples.lock`, as `tools/fetch-samples.sh`
 copies them into a templates folder (the tree's by default): Lamplighter's template.json is one New
 Project lists, by the name Lamplighter; its four scenes are at the top and its `scenes.list` starts on
 title.scene; each exports with the CLI and leaves the template untouched. A sample not fetched fails
-unless `--allow-missing` is given.
+unless `--allow-missing-samples` is given (the test then skips).
 
-    python3 samplecheck.py <splashpack-cli> [<templates-dir>] [--allow-missing]
+    python3 -m pytest cli/test_sample.py --cli <splashpack-cli> [--templates <templates-dir>] [--allow-missing-samples]
 
-`buildproblemscheck.py` presses F5 on courtyard copies whose `scenes.list` adds `level2.scene` (memory
+`gui/test_buildproblems.py` presses F5 on courtyard copies whose `scenes.list` adds `level2.scene` (memory
 card warnings), `level3.scene` (memory card errors) or `zbroken.scene` (not a scene), with pcsx-redux and
 the engine set to `/bin/true`. It checks the editor's `build report: Play scenes N errors E warnings W`,
 `problems: <pill>` and `playstatus: <status line>` lines: other scenes' problems are counted, the open
@@ -800,24 +1051,24 @@ the Problems popup gets its `problems.build` heading, and a second build replace
 `--wait-export` until the live export lands, so the pill has its count before the click opens the popup.
 Needs a display.
 
-    python3 buildproblemscheck.py <splashedit> [screenshot.png]
+    python3 -m pytest tests/gui/test_buildproblems.py --editor <splashedit> [--keep screenshot.png]
 
-`vramlayoutcheck.py` drives the scene inspector's VRAM layout section on copies of the courtyard example:
+`gui/test_vramlayout.py` drives the VRAM layout section (the inspector's Project settings tab) on copies of the courtyard example:
 Add area (`@vram.add`, a 64 x 64 area at 320,0), types a width into `@vram.w.0`, drags on the map
 (`--drag @vram.map,dx0,dy0,dx1,dy1`, offsets from the control's centre) to draw a second area snapped to
 8, and removes the first (`@vram.remove.0`), checking the editor's `vram: x,y,w,h | x,y,w,h` line after
 each change, `vram.json`, that it is no scene edit, and that the screenshot's map shows the area left in
 red (the map is the live export's, so this proves the live export packs with `vram.json`). Needs a display.
 
-    python3 vramlayoutcheck.py <splashedit>
+    python3 -m pytest tests/gui/test_vramlayout.py --editor <splashedit>
 
-`scripttabscheck.py` clicks the centre panel's tabs by name (`@tab.scene`, `@tab.ui`, `@tab.0`) on copies of
+`gui/test_scripttabs.py` clicks the centre panel's tabs by name (`@tab.scene`, `@tab.ui`, `@tab.0`) on copies of
 the courtyard example: back to Scene from an open script and from UI, and UI, the script and Scene in turn.
 The editor prints `scripttabs: active <tab>` each time a click brings a tab to the front. Needs a display.
 
-    python3 scripttabscheck.py <splashedit>
+    python3 -m pytest tests/gui/test_scripttabs.py --editor <splashedit>
 
-`blockseditorcheck.py` drives the block editor on copies of the courtyard example whose Game Logic runs
+`gui/test_blockseditor.py` drives the block editor on copies of the courtyard example whose Game Logic runs
 an empty block script (`blocks/editor/empty.blocks`): Edit script opens it in a blocks tab, "on_interact"
 is dragged from the palette onto the canvas and "hide" (after the Objects chip) under it, where it must
 snap; its field is typed to "Door" and Ctrl+S saves. The file must read exactly as the expected JSON and
@@ -830,9 +1081,9 @@ blocks` makes and remove the `.blocks`, the tab becoming a Lua tab whose menu ha
 Cancel leaves the file alone; an errored script is refused (`blocks: convert refused: ...`). Needs a
 display.
 
-    python3 blockseditorcheck.py <splashedit> [<splashpack-cli>]
+    python3 -m pytest tests/gui/test_blockseditor.py --editor <splashedit> --cli <splashpack-cli>
 
-`blockslightcheck.py` drives the light and Persist blocks on copies of the courtyard example with three
+`gui/test_blockslight.py` drives the light and Persist blocks on copies of the courtyard example with three
 lights added (a runtime point light, a baked one, a runtime one on an inactive object): "turn light ... on"
 from the Objects section must offer only the active runtime light in its field's list (what Light.Find can
 reach), "remember ... as ..." from Variables gets its name typed, and the saved file must make the expected
@@ -842,9 +1093,9 @@ Ctrl+Z takes it out; with no runtime lights the picker's one row says to turn Ru
 lights the inspector warns (`obj.lruntimemax`, scripted line `light: ...`) and its fix turns the light's off.
 With `--shot <png>` it also saves a picture of `blocks/beacon.blocks` in the tab, Beacon Light selected.
 
-    python3 blockslightcheck.py <splashedit> [<splashpack-cli>] [--shot <png>]
+    python3 -m pytest tests/gui/test_blockslight.py --editor <splashedit> --cli <splashpack-cli> [--keep <png>]
 
-`newscriptcheck.py` drives New blocks and New Lua on copies of the courtyard example: New blocks in the
+`gui/test_newscript.py` drives New blocks and New Lua on copies of the courtyard example: New blocks in the
 scene inspector, on Game Logic's Script component with no file (game_logic.lua takes the stem, so it
 writes `game_logic_2.blocks`) and on a Trigger box writes `scripts/<name>.blocks` with the starter's
 hats, the saved scene names it and a blocks tab opens; New Lua still writes a `.lua`. The Project
@@ -852,9 +1103,9 @@ panel's background menu writes `new_script.blocks` / `new_script.lua`. Then bloc
 block under the pointer, a canvas block under it and a selected one must show in the status line
 (the editor prints `blocks: help <op>`). Needs a display.
 
-    python3 newscriptcheck.py <splashedit>
+    python3 -m pytest tests/gui/test_newscript.py --editor <splashedit>
 
-`compfieldscheck.py` drives the object inspector's component rows on copies of the courtyard example
+`gui/test_compfields.py` drives the object inspector's component rows on copies of the courtyard example
 (components are added to the copied scene before launch): Interactable Button (picked from its menu),
 Repeatable, Cooldown, Show prompt and Prompt canvas; Player Sprint speed, Gravity, Step height, Max
 slope, Cell size and Cell height, and the same nav rows on a Navigation component (the voxel-count
@@ -863,9 +1114,9 @@ saved scene must report the edited cell size as the one the nav bake was asked f
 run saves with Ctrl+S and reads the fields back from the saved scene; Ctrl+Z must take back the last
 edit and keep the rest. Controls are clicked by name. Needs a display.
 
-    python3 compfieldscheck.py <splashedit>
+    python3 -m pytest tests/gui/test_compfields.py --editor <splashedit>
 
-`roomscheck.py` splits a copy of the courtyard example into two Rooms (West, East) with a Door portal
+`gui/test_rooms.py` splits a copy of the courtyard example into two Rooms (West, East) with a Door portal
 between them. It adds a Room and a Portal through the Add component picker, picks the portal's Room A
 and Room B from their dropdowns (`obj.pa`, `pa/West`), types its width, and reads the saved scene and
 the `portal: Door a=... b=... WxH [problems N]` lines the editor prints under scripted runs; one Ctrl+Z
@@ -876,27 +1127,27 @@ scene. A Room switched off (East), and a Room that is on under an off parent (Wi
 listed `<name>  (off)` in the pickers; Annex's hierarchy label is as dim as Wing's (screenshot pixels); selecting Annex draws the inspector caption `obj.inheritedoff`
 inside `obj.panel`, prints `object: Annex off via Wing` once, and its room line names Wing once the
 export lands. Last, the scene view is shot with the overlay toggle (`vp.gizmos`)
-on and off and the room boxes and portal opening are counted by colour, as in `gizmocheck.py`.
+on and off and the room boxes and portal opening are counted by colour, as in `gui/test_gizmo.py`.
 
-    python3 roomscheck.py <splashedit> [keep.png]
+    python3 -m pytest tests/gui/test_rooms.py --editor <splashedit> [--keep keep.png]
 
-`bvhcheck.py` opens a copy of the courtyard example, folds the Scene inspector's sections above BVH
+`gui/test_bvh.py` opens a copy of the courtyard example, folds the Scene inspector's sections above BVH
 and opens BVH (`s_bvh`, closed by default). The editor prints `bvh: nodes N leaves L depth D` once the
 live export lands, and `bvh: hidden` or `bvh: showing depth K boxes B` for what the viewport draws:
 `bvh.show` must draw all N boxes at depth D, typing 0 into `bvh.depth` must leave one box, and the
 toggle again hides them. The scene view shot with the boxes hidden and shown must differ.
 
-    python3 bvhcheck.py <splashedit> [keep.png]
+    python3 -m pytest tests/gui/test_bvh.py --editor <splashedit> [--keep keep.png]
 
-`inspectorscrollcheck.py` gives two objects on a copy of the courtyard example a spot Light, an
+`gui/test_inspectorscroll.py` gives two objects on a copy of the courtyard example a spot Light, an
 Interactable and an Audio clip, so their inspector is taller than the panel. Add component starts below
 the panel; the wheel over the inspector brings it into view and a click on it opens the picker; and
 inspecting the other object, as tall, starts at the top again. Rows are found by name (the scene
 tree's rows are `tree.<object name>`). Needs a display.
 
-    python3 inspectorscrollcheck.py <splashedit>
+    python3 -m pytest tests/gui/test_inspectorscroll.py --editor <splashedit>
 
-`treescrollcheck.py` adds 80 objects (Filler 1 to Filler 80) to a copy of the courtyard example, more
+`gui/test_treescroll.py` adds 80 objects (Filler 1 to Filler 80) to a copy of the courtyard example, more
 than the Scene panel fits. The last row starts below the visible rows (`treelist.panel`); the wheel
 over them brings it into view and a click selects it (the run prints `selected: <name>`); a row
 scrolled up under the filter field (`treesearch`), or one under the Assets footer, does not take a
@@ -905,16 +1156,16 @@ object scrolls its row into view at startup; and with the last group (Deep Group
 list back at the top, picking its child from its viewport marker (`vp.marker.Deep Child`) opens the
 group and scrolls to the row, while closing the group again by hand keeps it closed. Needs a display.
 
-    python3 treescrollcheck.py <splashedit>
+    python3 -m pytest tests/gui/test_treescroll.py --editor <splashedit>
 
-`gizmocheck.py` adds a Trigger (Gate) and an Interactable (Lever) to a copy of the courtyard example
+`gui/test_gizmo.py` adds a Trigger (Gate) and an Interactable (Lever) to a copy of the courtyard example
 and shoots the scene view twice, with the viewport's overlay toggle (`vp.gizmos`) on and off. Inside the
 viewport (`vp.view`), each pixel the "on" shot moved towards an overlay's colour counts for that
 overlay: the Trigger box, the Interactable's reach ring and the export's nav regions must each show up.
 
-    python3 gizmocheck.py <splashedit> [keep.png]
+    python3 -m pytest tests/gui/test_gizmo.py --editor <splashedit> [--keep keep.png]
 
-`walkoffcheck.py` adds a Nav walk-off zone from the Add component picker to an empty object (Ledge) over
+`gui/test_walkoff.py` adds a Nav walk-off zone from the Add component picker to an empty object (Ledge) over
 the courtyard floor's front edge and types its Size (`obj.wsize.x/.y/.z`). The editor prints
 `walkoff: Ledge edges N` from the live export: the default box floats above the floor (0, with the
 warning `obj.wstats` inside the section), 20 x 4 x 1 straddles the edge (N > 0), 20 x 1 x 1 floats again
@@ -923,9 +1174,9 @@ The saved scenes are exported again with `splashpack-cli export --stats`, whose 
 each zone's edges and the walk-off bits in the written nav regions (`mask_edges`): the box must add
 exactly the edges the inspector reported.
 
-    python3 walkoffcheck.py <splashedit> [keep.png]
+    python3 -m pytest tests/gui/test_walkoff.py --editor <splashedit> [--keep keep.png]
 
-`agenteditcheck.py` adds an Agent from the Add component picker to an empty object (Guard, turned 45
+`gui/test_agentedit.py` adds an Agent from the Add component picker to an empty object (Guard, turned 45
 degrees) on a copy of the courtyard example, types Move speed (`obj.agspeed`), adds waypoints with
 `agaddobj` (the object's world position) and `agaddview` (under the view centre, at the object's
 height), types `obj.agwp1.x`, then reorders (`obj.agwp1.up`), deletes (`obj.agwp0.del`) and undoes.
@@ -934,9 +1185,21 @@ saved scene must hold each edit. Dragging the waypoint dots in the viewport (`vp
 their own height, the first one even where it sits on the move gizmo's centre (the Guard stays put).
 The viewport draws the vision cone, hearing square and patrol in pink only with `vp.gizmos` on.
 
-    python3 agenteditcheck.py <splashedit> [keep.png]
+    python3 -m pytest tests/gui/test_agentedit.py --editor <splashedit> [--keep keep.png]
 
-`cliploopcheck.py` opens a copy of `tests/skin` (bend.anim loops, raise.anim plays once) with an Agent
+`gui/test_fixedcamera.py` adds a Fixed camera from the Add component picker to an empty object (Yard cam)
+on a copy of the courtyard example, types Layers (`obj.fclayers`), turns on Show at start
+(`obj.fcstart`) and presses Bake (`fcbake`): `bakes/courtyard-Yard_cam.bgbake` and its image and
+occluder depth must exist at 320x240, the depth file's occluder count match the bake file's, and the
+editor print `fixedcam: baked <file> occluders N layer tiles M` and `fixedcam: Yard cam h 120 fov 90
+... status Baked, M layer tiles, K KB VRAM (P% of it)`. Look through (`fclook`) prints `fixedcam: look through Yard cam`. The Crate's
+Keep 3D in fixed cameras switch (`obj.keep3d`, only drawn once a Fixed camera exists) saves on its mesh.
+After a Pillar moves in the saved scene, the next load says the scene changed since the bake and
+Problems counts a warning.
+
+    python3 -m pytest tests/gui/test_fixedcamera.py --editor <splashedit> [--keep keep.png]
+
+`gui/test_cliploop.py` opens a copy of `tests/skin` (bend.anim loops, raise.anim plays once) with an Agent
 on Arm whose Patrol plays raise. The Skinned animation section's switch per clip
 (`obj.skinloop.<i>`) rewrites the clip's `.anim` loop as one undo step: the file must say so, the
 export bake raise again as a loop (another frame count, `skin: clip raise frames F bytes N loops`), and
@@ -944,18 +1207,18 @@ Ctrl+Z put it all back. The Agent section's "Clip plays once" card (`obj.agonce<
 `agent: Arm plays once: raise`) shows while a held state plays a one-shot clip and goes once the clip
 loops, by the switch or by the card's fix.
 
-    python3 cliploopcheck.py <splashedit> [shot.png]
+    python3 -m pytest tests/gui/test_cliploop.py --editor <splashedit> [--keep shot.png]
 
-`timelinecheck.py` adds a cutscene to a copy of the courtyard example and opens it in the Timeline
+`gui/test_timeline.py` adds a cutscene to a copy of the courtyard example and opens it in the Timeline
 panel (`--timeline intro`, and once through the scene inspector's Edit in timeline). It scrubs the
 ruler, double-clicks a lane, drags a key, deletes a selected key with Delete while an object is
 selected, and undoes; each run saves with Ctrl+S and the check reads the saved scene: the new key
 sits at the scrub frame with the value the track had there, the dragged key keeps its value and
 curve, and Delete takes the key, not the object. Needs a display.
 
-    python3 timelinecheck.py <splashedit>
+    python3 -m pytest tests/gui/test_timeline.py --editor <splashedit>
 
-`timelinepreviewcheck.py` checks the Scene view's preview of the Timeline panel: on a copy of the
+`gui/test_timelinepreview.py` checks the Scene view's preview of the Timeline panel: on a copy of the
 courtyard example with a cutscene that lifts and turns the Crate, it scrubs to frame 0 and to 75 and
 compares the Scene view's pixels in the two screenshots, takes one more (`--shot-at 6`) on the very
 frame the scrub click presses and expects the frame 75 pose already there, saves while previewing and
@@ -963,9 +1226,9 @@ compares the file byte for byte with a save made without the timeline, and drags
 gizmo: at frame 0 (the scene's own pose) the drag moves it, at frame 75 (posed) the gizmo is hidden
 and the same drag writes nothing. Needs a display.
 
-    python3 timelinepreviewcheck.py <splashedit>
+    python3 -m pytest tests/gui/test_timelinepreview.py --editor <splashedit>
 
-`framedebugcheck.py` checks the Frame tab (the frame debugger) on `fixtures/frame/frame.gpd`, a
+`gui/test_framedebug.py` checks the Frame tab (the frame debugger) on `fixtures/frame/frame.gpd`, a
 408-byte GPU dump `fixtures/frame/make_fixture.py` builds by hand (a fill, a triangle, a gouraud
 quad, a 4-bit textured rect, a semi-transparent rect sent across two GP0 packets, a line): it opens
 it with `--frame`, clicks pixels of the image at 4x and expects the primitive that last wrote each
@@ -973,63 +1236,64 @@ it with `--frame`, clicks pixels of the image at 4x and expects the primitive th
 (`frame: step s/N`), and reads the screenshot: exact colours at texel centres, sharp 4x4 blocks,
 the selected primitive outlined. Needs a display.
 
-    python3 framedebugcheck.py <splashedit> [keep.png]
+    python3 -m pytest tests/gui/test_framedebug.py --editor <splashedit> [--keep keep.png]
 
-`pasteoffsetcheck.py` copies the courtyard example's Crate and pastes it three times: each copy
+`gui/test_pasteoffset.py` copies the courtyard example's Crate and pastes it three times: each copy
 must land one grid step (0.25 m) further along X, none on the original. A pasted group steps off
 its original with its children in place; Cut then Paste keeps the object where it was; Ctrl+Z
 takes a paste back. Reads the saved scene. Needs a display (CI runs it under `xvfb-run` on Linux).
 
-    python3 pasteoffsetcheck.py <splashedit> [screenshot.png]
+    python3 -m pytest tests/gui/test_pasteoffset.py --editor <splashedit> [--keep screenshot.png]
 
-`importwarningscheck.py` drops `skinimport/rig.gltf` (blended skin weights and cubic-spline keys,
+`gui/test_importwarnings.py` drops `skinimport/rig.gltf` (blended skin weights and cubic-spline keys,
 two import warnings) on the courtyard example's viewport. The status bar must count the warnings
 and point at the inspector, and the inspector's Import settings must list both: the editor prints
 the warnings it drew with the screenshot, and the screenshot must show their warning marks. Needs
 a display (CI runs it under `xvfb-run` on Linux).
 
-    python3 importwarningscheck.py <splashedit> [screenshot.png]
+    python3 -m pytest tests/gui/test_importwarnings.py --editor <splashedit> [--keep screenshot.png]
 
-`importtrianglescheck.py` drops a 3200-triangle grid it writes (40 x 40 quads with UVs) on the
+`gui/test_importtriangles.py` drops a 3200-triangle grid it writes (40 x 40 quads with UVs) on the
 courtyard example's viewport and types 800 into the inspector's Import settings Triangles field.
 The row must go from 3200 (bad against the 2000 in-view guide) to 3200 -> at most 800 (good), the
 sidecar must keep the target and the count before simplifying, the baked mesh on disk must have
 at most 800 triangles, and the screenshot must show the share in the good colour. Needs a display
 (CI runs it under `xvfb-run` on Linux).
 
-    python3 importtrianglescheck.py <splashedit> [screenshot.png]
+    python3 -m pytest tests/gui/test_importtriangles.py --editor <splashedit> [--keep screenshot.png]
 
-`importunitscheck.py` drops `unit_cm.fbx` (a 1 x 3 x 2 cm box from `fixtures/unity-models`) on the
+`gui/test_importunits.py` drops `unit_cm.fbx` (a 1 x 3 x 2 cm box from `fixtures/unity-models`) on the
 courtyard example's viewport: it must come in converted to metres (0.01 x 0.03 x 0.02). A second run
 clicks the inspector's Import settings Convert units toggle off: the sidecar must keep
 `convertUnits: false` and the model must be imported again at the file's numbers (1 x 3 x 2)
 (CI runs it under `xvfb-run` on Linux).
 
-    python3 importunitscheck.py <splashedit> [screenshot.png]
+    python3 -m pytest tests/gui/test_importunits.py --editor <splashedit> [--keep screenshot.png]
 
-`pivotcheck.py` drops a glTF cube whose node is moved, turned and scaled on the courtyard example's
+`gui/test_pivot.py` drops a glTF cube whose node is moved, turned and scaled on the courtyard example's
 viewport and uses the inspector's Import settings Pivot row: the row must be on for the mesh the cube
 draws, Bottom centre must leave that mesh file on its origin (lowest y 0, x and z centred) with the
 pivot kept in the sidecar, and Custom must open the x/y/z row without changing anything yet (CI runs it
 under `xvfb-run` on Linux).
 
-    python3 pivotcheck.py <splashedit> [screenshot.png]
+    python3 -m pytest tests/gui/test_pivot.py --editor <splashedit> [--keep screenshot.png]
 
-`timelineeditcheck.py` checks the Timeline's edits beyond keys on copies of the courtyard example
+`gui/test_timelineedit.py` checks the Timeline's edits beyond keys on copies of the courtyard example
 with two cutscenes: renaming one in the scene inspector (double-click the name) and from the
 timeline's sequence picker, undo of a rename, a taken name and a 25-character one refused, the
 rename rewriting the scene script's `Cutscene.Play("intro")` calls and a variable holding the name
 that the script plays (an "intro" that is only dialogue left alone and listed, path:line, in the
 status), deleting
-one from the inspector and undoing it, pointing a track at another object from its lane menu (and
+one from the inspector and undoing it, deleting a new animation the timeline shows from its picker
+(issue #358: the last one, which crashed the editor), pointing a track at another object from its lane menu (and
 undoing that), each read back from the saved scene; the Scene view previewing a light track and a
 UV offset track (pixels at frame 0 against frame 75) without touching the scene file; and, with
 `tests/skin`'s arm added, a skin clip event naming a clip the arm does not have drawn red in the skin
 lane while one naming its `raise` clip stays blue:
 
-    python3 timelineeditcheck.py <splashedit>
+    python3 -m pytest tests/gui/test_timelineedit.py --editor <splashedit>
 
-`assetbrowsercheck.py` drives the Project panel on copies of the courtyard example. Searching
+`gui/test_assetbrowser.py` drives the Project panel on copies of the courtyard example. Searching
 narrows the grid to the matching files from every folder. A model dragged from the panel onto the
 viewport is imported and added as one object, and one Ctrl+Z takes it back; a .mesh dragged onto a
 scene tree row becomes that object's child with the material of the objects already drawing it; a
@@ -1052,9 +1316,9 @@ grid showing another folder, makes `New Folder` in the root and shows the root t
 which is 46 px high (the Timeline's header) with Project in front too. Needs a display (CI runs it
 under `xvfb-run` on Linux).
 
-    python3 assetbrowsercheck.py <splashedit>
+    python3 -m pytest tests/gui/test_assetbrowser.py --editor <splashedit>
 
-`timelineselectcheck.py` checks the Timeline's selections and its audio lane on copies of the
+`gui/test_timelineselect.py` checks the Timeline's selections and its audio lane on copies of the
 courtyard example with two audio clips: a box dragged over empty lane space selecting keys on two
 lanes (Ctrl adding a second box), one key dragged moving them all, Delete removing them all, one
 Ctrl+Z taking each back; a box over a key and an audio event moving both; Ctrl+C / Ctrl+V pasting a
@@ -1064,9 +1328,9 @@ edge alone reaches, a box held there reaching a key at frame 400 the fitted view
 removes it), and after Shift+wheel pans the view, a key held past the left edge following it back to
 frame 0. All read back from the saved scene:
 
-    python3 timelineselectcheck.py <splashedit>
+    python3 -m pytest tests/gui/test_timelineselect.py --editor <splashedit>
 
-`timelinekeyrowcheck.py` drives the Timeline's bottom row on copies of the courtyard example with
+`gui/test_timelinekeyrow.py` drives the Timeline's bottom row on copies of the courtyard example with
 tests/skin's Arm and two audio clips. With a key selected: its X, Y and Z typed (one Ctrl+Z takes the
 Y back), its CURVE picked (Step, Out, In-out then Ctrl+Z), its FRAME typed, an on/off key flipped
 both ways, the row's x deleting it and a two-key selection. With a skin clip event: one added from the
@@ -1076,7 +1340,22 @@ Controls are clicked by name (`--click @timeline.kv1`, `--move @timeline.evclip/
 aims at where the frame before drew the control, and lists every named control with the end
 screenshot (`control <name> at x0,y0 x1,y1`). All read back from the saved scene:
 
-    python3 timelinekeyrowcheck.py <splashedit>
+    python3 -m pytest tests/gui/test_timelinekeyrow.py --editor <splashedit>
 
 `emulator_tests` (in ctest) stops a child that ignores being asked to close, the way pcsx-redux
 without its UI ignores WM_CLOSE on Windows; `stop()` must still return.
+It does the same for the command shell a console terminal runs, checks that what a shell started ends
+with it (stopped, or after `exit`), and feeds it output without line ends or pauses.
+
+`gui/test_consolestack.py` works the docked Console's list (#416): + opens a terminal, typed commands
+print in it, the trash can removes it, and a Play adds its build and comes to the front. Needs a
+display (CI runs it under `xvfb-run`).
+
+    python3 -m pytest tests/gui/test_consolestack.py --editor <splashedit> --emulator-tests <emulator_tests>
+
+`gui/test_ingame.py` plays with a stand-in for `assets/livestate.lua` that answers with a crate's
+place: the inspector's In the game section must show it, a typed X and the Active switch must reach
+the stand-in, and Copy position to the scene must be in the saved scene. Needs a display (CI runs it
+under `xvfb-run`).
+
+    python3 -m pytest tests/gui/test_ingame.py --editor <splashedit> [--keep screenshot prefix]

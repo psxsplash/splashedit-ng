@@ -1,0 +1,4 @@
+#!/bin/sh
+# The GUI tests put this first on PATH: an Open or Show in Folder the editor
+# does (SDL_OpenURL runs xdg-open) starts no browser or file manager.
+exit 0

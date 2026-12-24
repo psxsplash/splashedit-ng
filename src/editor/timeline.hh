@@ -9,15 +9,18 @@
 #include <string>
 #include <vector>
 
+#include "particles.hh"
 #include "scene.hh"
+#include "skin.hh"
 
 namespace editor {
 
 class Document;
 
-// psxsplash's limits (cutscene.hh) and frame rate.
+// psxsplash's limits (cutscene.hh, animation.hh) and frame rate.
 constexpr int kTimelineFps = 30;
-constexpr int kMaxTimelineTracks = 8;
+constexpr int kMaxCutsceneTracks = 16;   // cutscene.hh MAX_TRACKS
+constexpr int kMaxAnimationTracks = 8;   // animation.hh MAX_ANIM_TRACKS
 constexpr int kMaxTimelineKeys = 64;
 constexpr int kMaxTimelineFrame = 8191;  // 13 bits of the packed key
 // The exporter's name check (splashpack.cpp writeSequences): 1..24 UTF-16
@@ -33,6 +36,9 @@ constexpr int kMaxEventVolume = 128;
 constexpr int kMaxEventPan = 127;
 
 enum class SeqKind { Cutscene, Animation };
+
+// The runtime's track limit for this kind of sequence.
+constexpr int maxTracks(SeqKind k) { return k == SeqKind::Cutscene ? kMaxCutsceneTracks : kMaxAnimationTracks; }
 
 // A cutscene or an animation of the document's scene, by index.
 struct SeqRef {
@@ -70,6 +76,8 @@ struct TimelineClipboard {
         splash::TrackType type;
         std::string target;
         splash::Keyframe key;
+        uint8_t keepAxes = 0;  // the track's, for one the paste adds
+        bool relative = false;
     };
     std::vector<Key> keys;
     std::vector<splash::CutsceneAudioEvent> audio;
@@ -90,12 +98,43 @@ const char* trackTypeName(splash::TrackType t);
 int valueCount(splash::TrackType t);
 // The runtime holds the last key's value (on/off tracks) instead of interpolating.
 bool isDiscrete(splash::TrackType t);
+// Held from key to key (isDiscrete, the fade colour: three values, stepped,
+// and event tracks).
+bool isStepped(splash::TrackType t);
+// Each key is a one-shot command, not a value (particle, room and Lua event
+// tracks): no curve, drawn as points. Particle keys: value[0] the action,
+// value[1] a burst's count. Room keys: the room index, visible, force. Lua
+// event keys: the event id, the arg.
+bool isEventTrack(splash::TrackType t);
+// "Stop", "Play", "Burst", "Clear" for a particle key's value[0]; "?" else.
+const char* particleActionName(int action);
+// The export's particle table: the names of the active objects with a
+// Particle Emitter, in flatten order (a particle track writes the index).
+std::vector<std::string> particleEmitters(const Document& doc);
+// The export's rooms, numbered as Room.SetVisible numbers them: the names of
+// the exported Room objects in flatten order (a room key holds the index).
+std::vector<std::string> roomNames(const Document& doc);
+// A new key's value on a command track: particle Play; room 0 hidden; the
+// scene's first Lua event (id 0 when it names none) with arg 0.
+std::array<float, 3> defaultCommandKey(const Document& doc, splash::TrackType t);
+// Adds a named Lua event to the scene (Scene::timelineEvents) with the next
+// free id, as one undo step; returns the id, or nullopt when the name is not
+// a Lua identifier or another event has it.
+std::optional<int> addTimelineEvent(Document& doc, const std::string& name);
+// The Lua event keys of the scene's cutscenes and animations that fire it.
+int timelineEventUses(const Document& doc, int id);
+// Refused (no step) while a key fires it, or when no event has the id.
+bool removeTimelineEvent(Document& doc, int id);
 // Camera and rumble tracks drive no named target.
 bool needsTarget(splash::TrackType t);
 // Animations have no camera tracks.
 bool allowedIn(SeqKind kind, splash::TrackType t);
 // "Crate: Position", "Camera: Rotation", "hud/bar: Progress".
 std::string trackLabel(const splash::CutsceneTrack& t);
+// The camera track's tooltip: psxsplash starts a camera track from where the
+// camera is when the cutscene plays, so a first key after frame 0 blends in
+// from there and one at frame 0 cuts. Empty for other tracks and without keys.
+std::string cameraStartHint(const splash::CutsceneTrack& t);
 
 // Reading.
 bool valid(const Document& doc, SeqRef ref);
@@ -129,7 +168,7 @@ std::optional<SeqRef> addSequence(Document& doc, SeqKind kind, const std::string
 // than kMaxSeqName, or taken by another sequence of the same kind.
 std::string seqNameProblem(const Document& doc, SeqRef ref, const std::string& name);
 // Lua plays a sequence by name: Cutscene.Play(name) for a cutscene, and
-// Animation.Play(name), Animation.Stop(name) and Animation.IsPlaying(name)
+// Animation.Play(name), Stop, IsPlaying, Pause, Resume and IsPaused
 // for an animation (psxsplash luaapi.cpp; Cutscene.Stop and IsPlaying take
 // no name). `lua` with each such call whose first argument is a quoted
 // string literal spelling exactly `from` (no escapes) changed to spell `to`;
@@ -165,11 +204,25 @@ struct ScriptRenames {
 // it still holds what the step left there, so a file edited since is left
 // alone. `scripts` gets what was rewritten.
 bool renameSequence(Document& doc, SeqRef ref, const std::string& name, ScriptRenames* scripts = nullptr);
+// Renames the event and, in the same undo step, its name in the scene's
+// scripts on disk, as renameSequence does. Refused when `name` is not a Lua
+// identifier or an event has it.
+bool renameTimelineEvent(Document& doc, int id, const std::string& name, ScriptRenames* scripts = nullptr);
+// `lua` with TimelineEvents.<from> and TimelineEvents["<from>"] naming `to`,
+// and a block script with its "when timeline event fires" blocks of `from`
+// changed to `to`. `count` gets how many.
+std::string renameEventInLua(const std::string& lua, const std::string& from, const std::string& to, int* count = nullptr);
+std::string renameEventInBlocks(const std::string& text, const std::string& from, const std::string& to, int* count = nullptr);
 // Removes the sequence; the ones after it move down an index.
 bool removeSequence(Document& doc, SeqRef ref);
+// What a view that had `open` shows once `removed` is gone (call after
+// removeSequence): `open` itself, an index lower when one before it went;
+// for `open` itself, whatever slid into its place, else the first sequence,
+// else none. Always valid() or the empty SeqRef, never a dangling index.
+SeqRef shownAfterRemove(const Document& doc, SeqRef open, SeqRef removed);
 // The new track's index, or -1: the type is not allowed in this kind of
 // sequence, the target is missing where needed, the same type and target is
-// already there, or the sequence has kMaxTimelineTracks.
+// already there, or the sequence has maxTracks(ref.kind).
 int addTrack(Document& doc, SeqRef ref, splash::TrackType type, const std::string& target);
 bool removeTrack(Document& doc, SeqRef ref, int track);
 // A Follow Path track: target is the object that rides (empty = the camera,
@@ -177,12 +230,23 @@ bool removeTrack(Document& doc, SeqRef ref, int track);
 // target already follows a path here, or the track limit).
 int addFollowPathTrack(Document& doc, SeqRef ref, const std::string& target, const std::string& path);
 bool setTrackPath(Document& doc, SeqRef ref, int track, const std::string& path);
+// Which axes a camera or object position or rotation track leaves alone (bit 0
+// x, 1 y, 2 z) and whether its keys are offsets from where the target starts.
+// The keys are converted when `relative` changes, so the preview stays as it
+// was. Refused for another track type, no axis left, or no change.
+bool setTrackAxes(Document& doc, SeqRef ref, int track, uint8_t keepAxes, bool relative);
 // The scene's path objects that export (the names Follow Path tracks take).
 std::vector<std::string> pathNames(const Document& doc);
 // Points the track at another target, keys unchanged. Refused for tracks
 // with no target (camera, rumble), an empty or unchanged target, or one the
 // sequence already drives with this type.
 bool setTrackTarget(Document& doc, SeqRef ref, int track, const std::string& target);
+// A copy of the track, keys and all, on another target, added at the end;
+// the original is left as it was. One undo step. Returns the new track's
+// index, or -1 where setTrackTarget would refuse the target (no target to
+// take, an empty one, the track's own, or one the sequence already drives
+// with this type) or the sequence has maxTracks(ref.kind).
+int duplicateTrack(Document& doc, SeqRef ref, int track, const std::string& target);
 // What a track of this type can drive, as the export addresses it: objects
 // with a mesh, runtime point lights, canvases, "canvas/element". Empty for
 // camera and rumble tracks.
@@ -192,6 +256,9 @@ std::vector<std::string> targetsFor(const Document& doc, splash::TrackType type)
 // rounding), so adding a key leaves the motion as it was. Returns the key, or nullopt when the frame already has one or the
 // track is full.
 std::optional<KeyRef> addKey(Document& doc, SeqRef ref, int track, int frame, std::optional<KeyValue> value = std::nullopt);
+// The key on `track` at `frame`: the one there, or one added there as
+// addKey() does. nullopt for a bad track or a full one.
+std::optional<KeyRef> keyAtOrAdd(Document& doc, SeqRef ref, int track, int frame);
 // Moves every key in `keys` by `delta` frames. Refused when one would leave
 // 0..kMaxTimelineFrame or land on a key that is not moving. Returns the keys'
 // new addresses, in the order given. Consecutive moves with the same
@@ -233,9 +300,55 @@ int addSkinEvent(Document& doc, SeqRef ref, int frame, const std::string& object
 bool setSkinEvent(Document& doc, SeqRef ref, int index, splash::SkinAnimEvent ev, const std::string& mergeKey = {});
 bool setKeyValue(Document& doc, SeqRef ref, KeyRef k, KeyValue value, const std::string& mergeKey = {});
 bool setKeyInterp(Document& doc, SeqRef ref, KeyRef k, splash::Interp interp);
+
+// Several keys of one track edited together (#375). The track every key in
+// `keys` is on, or -1: none, or keys on different tracks.
+int keysTrack(const std::vector<KeyRef>& keys);
+// What the key row shows for keys on one track: the first key's frame, value
+// and curve, each marked mixed where another key differs. nullopt for keys on
+// different tracks (or a bad address).
+struct KeysShown {
+    int frame = 0;
+    KeyValue value{};
+    splash::Interp interp = splash::Interp::Linear;
+    bool frameMixed = false;
+    std::array<bool, 3> valueMixed{};
+    bool interpMixed = false;
+};
+std::optional<KeysShown> keysShown(const Document& doc, SeqRef ref, const std::vector<KeyRef>& keys);
+// Puts each of `keys` on its own frame in `frames` (as `keys`), one step.
+// Refused (nullopt, no step) when nothing moves, one would leave
+// 0..kMaxTimelineFrame, two would share a frame, or one would land on a key
+// that stays. Returns the keys' new addresses in the order given. Merges as
+// moveKeys() does.
+std::optional<std::vector<KeyRef>> setKeyFrames(Document& doc, SeqRef ref, const std::vector<KeyRef>& keys, const std::vector<int>& frames,
+                                                const std::string& mergeKey = {});
+// Value component `c` (0..2) of each of `keys` to its own entry of `values`, one step (merging by `mergeKey`).
+bool setKeysComponent(Document& doc, SeqRef ref, const std::vector<KeyRef>& keys, int c, const std::vector<float>& values,
+                      const std::string& mergeKey = {});
+// Every key's curve to `interp`, one step.
+bool setKeysInterp(Document& doc, SeqRef ref, const std::vector<KeyRef>& keys, splash::Interp interp);
 // Clamped to 1..kMaxTimelineFrame. Keys past the end stay (the runtime stops
 // at the length; they show greyed).
 bool setLength(Document& doc, SeqRef ref, int frames, const std::string& mergeKey = {});
+
+// The Timeline panel's lanes show frame `view0` at pixel `x0`, `ppf` pixels
+// a frame. The whole frame under pixel `x`: the nearest, 0..kMaxTimelineFrame
+// (where a double-click keys).
+int frameUnder(float x, float x0, float view0, float ppf);
+// The lanes' zoom range, pixels a frame.
+constexpr float kMinTimelinePpf = 0.2f, kMaxTimelinePpf = 40.0f;
+struct TimelineView {
+    float view0 = 0;  // the frame at pixel x0
+    float ppf = 6;
+};
+// The view zoomed by `factor` (ppf clamped to the range) keeping the frame
+// under pixel `x` where it is: Ctrl+wheel about the mouse, the zoom buttons
+// about the scrub head. `pad` is the lanes' margin left of frame 0.
+TimelineView zoomView(TimelineView v, float factor, float x, float x0, float pad);
+// The view panned `px` pixels right (the frames move left), as the wheel and a
+// middle-mouse drag do: view0 stays in -pad/ppf..kMaxTimelineFrame.
+TimelineView panView(TimelineView v, float px, float pad);
 
 // Sampling, in the track's own units. `frame` may be fractional (a sub-frame).
 // As the runtime: before the first key the track blends from `initial` (the
@@ -264,10 +377,16 @@ float applyCurve(float t, splash::Interp mode);
 // element's visible flag, a UI element's on-screen position
 // (splash::uiPositionTrackStart), its progress value (0..100) and its colour
 // (0..1, the fill of a progress bar), as psxsplash's CutscenePlayer reads them
-// from the UI system when the track starts; zero otherwise (object rotation
-// starts from 0,0,0 in the runtime too). So the first key added to an empty
-// track takes the target's current value.
+// from the UI system when the track starts; the camera's position and
+// rotation are the scene player's eye and start rotation (where the camera is
+// when the game starts, before the player moves; 0,0,0 without a player);
+// zero otherwise (object rotation starts from 0,0,0 in the runtime too). So
+// the first key added to an empty track takes the target's current value, and
+// a camera track whose first key is after frame 0 blends in from the player's view.
 KeyValue initialValue(const Document& doc, const splash::CutsceneTrack& track);
+// The track's authored curve at a frame, in its keys' own units (offsets for a
+// relative track): what a new key there takes.
+KeyValue authoredAt(const Document& doc, const splash::CutsceneTrack& track, float frame);
 // sampleFixed() with initialValue() and the scene's GTE scaling: what the
 // console shows at that frame.
 KeyValue sampleAt(const Document& doc, SeqRef ref, int track, float frame);
@@ -280,6 +399,19 @@ struct ObjectPose {
     std::optional<splash::Vec3> rotation;  // degrees, Quaternion.Euler, world space
     std::optional<bool> active;
     std::optional<std::array<float, 2>> uvOffset;  // texels, on the mesh's uvOffsetMaterial
+    // A skinned object's pose: one of its skin clips, maybe crossfading from
+    // another, as psxsplash has it `frames` 30 fps frames after
+    // SkinnedAnim.Play started the clip (the fade frame k is min(frames, N)).
+    // The Scene view draws the mesh bent by the bones the engine computes.
+    struct Skin {
+        int clip = 0;        // index into the skin's clips
+        uint16_t frames = 0;  // 30 fps frames since the clip started
+        int fromClip = -1;   // -1: no crossfade
+        uint16_t fromFrames = 0;  // how long the clip faded from had played when this one started
+        uint16_t fadeFrames = 0;  // N, 30 fps frames
+        bool operator==(const Skin&) const = default;
+    };
+    std::optional<Skin> skin;
     bool operator==(const ObjectPose&) const = default;
 };
 // A runtime point light's tracks.
@@ -291,13 +423,30 @@ struct LightPose {
     std::optional<bool> enabled;
     bool operator==(const LightPose&) const = default;
 };
+// The screen effect tracks: what the console draws over the picture.
+struct ScreenPose {
+    std::optional<float> fade;                       // 0..1 of the fade colour
+    std::optional<std::array<float, 3>> fadeColor;   // 0..1
+    std::optional<float> letterbox;                  // bar height, screen pixels
+    std::optional<float> shake;                      // amplitude, screen pixels
+    std::optional<bool> trail;
+    bool empty() const { return !fade && !fadeColor && !letterbox && !shake && !trail; }
+    bool operator==(const ScreenPose&) const = default;
+};
 struct Preview {
     std::map<std::string, ObjectPose> objects;  // by track target (object name)
     std::map<std::string, LightPose> lights;    // by track target (the light's object name)
     std::optional<splash::Vec3> cameraPosition;  // world units
     std::optional<splash::Vec3> cameraRotation;  // degrees
     std::optional<float> cameraH;                // projection H, 1..1024
-    bool empty() const { return objects.empty() && lights.empty() && !cameraPosition && !cameraRotation && !cameraH; }
+    ScreenPose screen;
+    // By particle track target: the commands the emitter gets, and the frame.
+    // The particles are drawn over the scene, so these pose nothing in it.
+    std::map<std::string, std::vector<splash::particles::Command>> particles;
+    int frame = 0;  // 0 without particle tracks
+    bool empty() const {
+        return objects.empty() && lights.empty() && !cameraPosition && !cameraRotation && !cameraH && screen.empty();
+    }
     bool operator==(const Preview&) const = default;
 };
 // Object position, rotation, active and UV offset tracks, light tracks and
@@ -313,7 +462,23 @@ Preview samplePreview(const Document& doc, SeqRef ref, float frame);
 // light's object (the Scene view lights from the scene it draws). UV offsets
 // are the renderer's to apply.
 void applyPreview(splash::Scene& scene, const Preview& preview);
+// The engine state a skin pose stands for, over the skin's baked clips:
+// each clip moved on from frame 0 one 30 fps frame at a time
+// (SkinPose_Advance, dt 4096), the faded-from one for fromFrames and then
+// frames more; the fade runs while frames < fadeFrames.
+splash::SkinPlay skinPlay(const ObjectPose::Skin& pose, const std::vector<splash::BakedClip>& clips);
 // Quaternion.Euler: about Z, then X, then Y (degrees).
 splash::Quat quatEuler(splash::Vec3 deg);
+// The Scene view's Player camera while the timeline is open on a cutscene
+// with camera tracks (#375): the eye, forward (unit, Unity space) and H the
+// tracks give at the scrub head, each one a track does not drive left at the
+// one given (the player's start eye, the project's H). nullopt when the
+// preview has no camera track. H is rounded to the engine's 1..1024.
+struct PreviewEye {
+    splash::Vec3 eye;
+    splash::Vec3 forward;
+    int h = 120;
+};
+std::optional<PreviewEye> previewEye(const Preview& p, splash::Vec3 eye, splash::Vec3 forward, int h);
 
 }  // namespace editor

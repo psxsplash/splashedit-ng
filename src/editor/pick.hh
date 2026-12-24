@@ -8,6 +8,10 @@
 
 #include "unitymath.hh"
 
+namespace splash {
+struct Mesh;
+}
+
 namespace editor {
 
 struct Ray {
@@ -35,14 +39,30 @@ struct PickMesh {
 
 struct PickHit {
     int object;
-    float t;  // ray parameter: origin + dir * t
+    float t;              // ray parameter: origin + dir * t
+    size_t triangle = 0;  // the soup triangle hit: positions[3 * triangle .. 3 * triangle + 2]
 };
 
-// Distance along the ray to the triangle, both faces counted, or nullopt.
-std::optional<float> rayTriangle(const Ray& ray, splash::Vec3 a, splash::Vec3 b, splash::Vec3 c);
+// Unit normal of the hit triangle, turned to face the ray's origin (both faces
+// pick), or {0, 0, 0} for a degenerate one.
+splash::Vec3 hitNormal(const Ray& ray, const PickMesh& mesh, const PickHit& hit);
 
-// The nearest hit in front of the ray's origin, or nullopt when it hits nothing.
-std::optional<PickHit> pickNearest(const Ray& ray, const PickMesh& mesh);
+// Distance along the ray to the triangle, or nullopt. Both faces count
+// unless `cullBack`: then only a triangle whose face normal, cross(b - a,
+// c - a), points back along the ray (toward its origin), the side the
+// Scene view and psxsplash draw once the corners are in the exporter's order.
+std::optional<float> rayTriangle(const Ray& ray, splash::Vec3 a, splash::Vec3 b, splash::Vec3 c, bool cullBack = false);
+
+// The nearest hit in front of the ray's origin, or nullopt when it hits
+// nothing. With `cullBack`, triangles facing away are passed through, as the
+// view culls them.
+std::optional<PickHit> pickNearest(const Ray& ray, const PickMesh& mesh, bool cullBack = false);
+
+// A submesh's corners in the order the exporter writes them (splashpack.cpp):
+// each triangle turned so its face normal agrees with its first corner's
+// normal. That order, not the file's, decides which side psxsplash draws
+// (NCLIP keeps the triangles clockwise on screen), so culling uses it.
+std::vector<int> exportOrder(const splash::Mesh& mesh, const std::vector<int>& tri);
 
 // Ray against a sphere (scene icons). Returns the entry distance.
 std::optional<float> raySphere(const Ray& ray, splash::Vec3 center, float radius);

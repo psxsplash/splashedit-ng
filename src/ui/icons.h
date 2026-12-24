@@ -53,6 +53,7 @@ inline constexpr const char* gamepad = "\xee\x83\x9f";         // e0df
 inline constexpr const char* wand = "\xee\x8d\x97";            // e357
 inline constexpr const char* help = "\xee\x82\x82";            // e082
 inline constexpr const char* link = "\xee\x84\x82";            // e102
+inline constexpr const char* unlink = "\xee\x86\x9c";          // e19c
 inline constexpr const char* type = "\xee\x86\x98";            // e198
 inline constexpr const char* image = "\xee\x83\xb6";           // e0f6
 inline constexpr const char* slash = "\xee\x94\x9d";           // e51d
@@ -63,7 +64,21 @@ inline constexpr const char* trash = "\xee\x86\x8e";           // e18e
 inline constexpr const char* gauge = "\xee\x86\xbf";           // e1bf
 inline constexpr const char* pencil = "\xee\x87\xb9";          // e1f9
 inline constexpr const char* squareDashed = "\xee\x87\x8b";    // e1cb
+inline constexpr const char* grip = "\xee\x8e\xb1";            // e3b1
 inline constexpr const char* paintBucket = "\xee\x8b\xa6";     // e2e6
 inline constexpr const char* pipette = "\xee\x84\xbb";         // e13b
 inline constexpr const char* brush = "\xee\x8b\xa7";           // e2e7 paintbrush
+inline constexpr const char* pause = "\xee\x84\xae";           // e12e
+inline constexpr const char* crop = "\xee\x82\xab";            // e0ab
+inline constexpr const char* imageDown = "\xee\x94\xbc";       // e53c
+inline constexpr const char* panelTop = "\xee\x90\xb5";        // e435
+inline constexpr const char* appWindow = "\xee\x90\xa6";       // e426
+inline constexpr const char* memoryStick = "\xee\x91\x85";     // e445
+inline constexpr const char* zoomIn = "\xee\x86\xb6";          // e1b6
+inline constexpr const char* zoomOut = "\xee\x86\xb7";         // e1b7
+inline constexpr const char* repeat = "\xee\x85\x86";          // e146
+
+// The Scale row's lock (#264): one chain in two states, whole while the
+// proportions are kept (on), broken while each axis scales alone (off).
+inline constexpr const char* scaleLock(bool on) { return on ? link : unlink; }
 }  // namespace icon

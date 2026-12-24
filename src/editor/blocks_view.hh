@@ -69,7 +69,10 @@ public:
     // "self" first), audio clip names, cutscene names.
     struct Context {
         // lights: the runtime point lights, the ones Light.Find can reach.
-        std::vector<std::string> objects, sounds, cutscenes, lights;
+        // emitters: objects with a Particle Emitter, the names Particles.Play takes.
+        // triggers: objects with an exported Trigger, the names TriggerBoxes has.
+        // events: the scene's named Timeline events.
+        std::vector<std::string> objects, sounds, cutscenes, lights, emitters, triggers, events;
         // stringKeys: the project's string table; uiTexts: "Canvas/Element" text elements.
         std::vector<std::string> stringKeys, uiTexts;
     };
@@ -112,6 +115,8 @@ private:
     Path m_selected;
     Path m_editing;   // a field being typed into
     Path m_picking;   // a field with its list open
+    bool m_pickPlayer = false;  // the list is its block's player's
+    Path m_colouring; // a colour field with its picker open
     std::string m_pickQuery;
     ImVec2 m_scroll{0, 0};
     float m_paletteScroll = 0;

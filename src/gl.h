@@ -36,11 +36,18 @@
     X(PFNGLBINDRENDERBUFFERPROC, glBindRenderbuffer)                         \
     X(PFNGLRENDERBUFFERSTORAGEPROC, glRenderbufferStorage)                   \
     X(PFNGLFRAMEBUFFERRENDERBUFFERPROC, glFramebufferRenderbuffer)           \
+    X(PFNGLDELETEFRAMEBUFFERSPROC, glDeleteFramebuffers)                     \
+    X(PFNGLDELETERENDERBUFFERSPROC, glDeleteRenderbuffers)                   \
     X(PFNGLGENERATEMIPMAPPROC, glGenerateMipmap)                             \
     X(PFNGLBINDSAMPLERPROC, glBindSampler)                                   \
     X(PFNGLACTIVETEXTUREPROC, glActiveTexture_)                             \
     X(PFNGLBLENDEQUATIONSEPARATEPROC, glBlendEquationSeparate_)              \
-    X(PFNGLBLENDFUNCSEPARATEPROC, glBlendFuncSeparate_)
+    X(PFNGLBLENDFUNCSEPARATEPROC, glBlendFuncSeparate_)                      \
+    X(PFNGLDELETEBUFFERSPROC, glDeleteBuffers)                               \
+    X(PFNGLDELETEVERTEXARRAYSPROC, glDeleteVertexArrays)                     \
+    X(PFNGLDRAWBUFFERSPROC, glDrawBuffers)                                   \
+    X(PFNGLTEXIMAGE3DPROC, glTexImage3D_)                                    \
+    X(PFNGLFRAMEBUFFERTEXTURELAYERPROC, glFramebufferTextureLayer)
 
 namespace gl {
 #define SPLASH_GL_DECLARE(type, name) extern type name;

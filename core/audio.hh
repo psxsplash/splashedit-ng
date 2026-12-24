@@ -1,5 +1,5 @@
 // Audio clips: WAV, AIFF, MP3, Ogg Vorbis or FLAC -> mono 16-bit PCM at the clip's rate -> SPU-ADPCM, laid
-// out the way `psxavenc -t spu -f <rate> [-L]` writes it (SplashEdit 2.4).
+// out as SplashEdit 2.4 wrote it.
 #pragma once
 
 #include <cstddef>
@@ -52,7 +52,7 @@ size_t resampledCount(size_t n, int from, int to);
 // (short)(clamp(x, -1, 1) * 32767), truncating like the C# cast.
 std::vector<int16_t> toPcm16(const std::vector<float>& samples);
 
-// psxavenc's SPU layout: a silent leading block, the ADPCM blocks (the last
+// The SPU layout: a silent leading block, the ADPCM blocks (the last
 // one flagged LOOP_REPEAT when looping), a LOOP_TRAP block when not looping,
 // zero padding to 64 bytes.
 std::vector<uint8_t> encodeSpuAdpcm(const std::vector<int16_t>& pcm, bool loop);

@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "engine_info.hh"
 #include "scene.hh"
 
 namespace splash {
@@ -23,6 +24,10 @@ struct ExportOptions {
     std::vector<std::string> objectOrder;
     // Store Lua scripts as psxlua bytecode (compileLua) instead of source.
     bool luaBytecode = false;
+    // With luaBytecode: keep line numbers and local names, each chunk named by
+    // its project path (Play, for the engine's Lua breakpoints). Costs pack
+    // bytes; disc builds leave it off.
+    bool luaDebugInfo = false;
     // Build everything but write no files; ExportResult::stats still fills in.
     bool dryRun = false;
 };
@@ -38,10 +43,36 @@ struct StreamWarning {
 // Ordering table size limits. The low end is Renderer::WORLD_DEPTH_MIN: the
 // table must reach past the 2D bands. The exporter clamps overrides to these.
 constexpr uint32_t kOtMin = 256, kOtMax = 65536;
+// Spawn pools (psxsplash spawnpool.hh MAX_SPAWN_POOLS) and the copies the
+// editor lets one object ask for.
+constexpr int kMaxSpawnPools = 64;
+constexpr int kMaxSpawnPoolCopies = 255;
+// Objects one pack holds: the header counts them in a u16.
+constexpr int kMaxObjects = 65535;
 // Splashpack header byte after the fog density (psxsplash renderFlags).
 constexpr uint8_t kRenderFlagEdgeFade = 1;
+// Bits 1-4: the scene's reverb preset (core/reverb.hh), bit 7: CD music feeds
+// the reverb. Older engines ignore them.
+constexpr uint8_t kRenderFlagReverbShift = 1, kRenderFlagReverbMask = 0x1E, kRenderFlagCdReverb = 0x80;
+// .spu clip pad byte: bit 0 the clip feeds the reverb, bits 4-7 the preset
+// whose work area psxsplash keeps free above the clips.
+constexpr uint8_t kClipReverbSend = 1, kClipReserveShift = 4;
 
 struct ExportStats {
+    // The engine the pack is for: its RAM is what the RAM meter offers. The
+    // bundled engine's unless the export read the one it boots (exportDisc, Play).
+    EngineInfo engine;
+    // Fixed cameras whose bake went into the pack (v29 background table).
+    int backgrounds = 0;
+    struct BackgroundInfo {
+        std::string object;
+        int layerTiles = 0;    // cut from the bake (before the kBgMaxLayerTiles cap)
+        int droppedTiles = 0;  // over the cap, left out
+        int vramBytes = 0;     // the whole atlases its image columns and layer sheets sit in, and their CLUTs
+        // Static meshes kept 3D because a script names them: (object, script).
+        std::vector<std::pair<std::string, std::string>> keptForScripts;
+    };
+    std::vector<BackgroundInfo> backgroundInfo;
     size_t splashpackBytes = 0, vramFileBytes = 0, spuFileBytes = 0;
     // VRAM: display and draw buffers, texture atlases (each width x 256 at
     // 16 bits per texel), CLUTs and font sheets.
@@ -50,15 +81,27 @@ struct ExportStats {
     // SPU RAM end address after psxsplash uploads every clip: the engine
     // starts at 0x1010 and rounds each clip's address and size up to 16 bytes.
     size_t spuEnd = 0;
+    // The reverb preset with the largest work area the scene uses (scene,
+    // rooms, trigger zones; 0 = none) and that work area: psxsplash keeps it
+    // free at the top of SPU RAM, above the clips.
+    int reverbPreset = 0;
+    size_t reverbBytes = 0;
     int triangles = 0;
     // Most triangles that can be in view in one frame: every triangle of the
     // objects that do not stream plus streamDrawTris (the same worst case
-    // bumpAllocatorNeed sizes the render buffer for).
+    // bumpAllocatorNeed sizes the render buffer for). A shiny triangle counts
+    // twice (its overlay is another textured triangle); in streamed objects,
+    // streamDrawTris times their share of shiny triangles.
     uint64_t trianglesInView = 0;
+    // Shine (v30): shiny triangles exported and the objects with a shine
+    // record.
+    uint64_t shineTriangles = 0;
+    int shinyObjects = 0;
     // psxsplash render buffers. The *Need values are the exporter's worst case
     // for this scene; the plain ones are what the splashpack carries, which is
-    // the scene's override when it has one.
-    uint32_t orderingTableNeed = 0, bumpAllocatorNeed = 0;
+    // the scene's override when it has one. bumpAllocatorAuto is what it
+    // carries without one: less than the worst case in a large scene.
+    uint32_t orderingTableNeed = 0, bumpAllocatorNeed = 0, bumpAllocatorAuto = 0;
     uint32_t orderingTableSize = 0, bumpAllocatorSize = 0;
     // Set by exportBuild on scene 0 when a later scene of the build needs
     // more: the sizes the scene alone would have had (orderingTableSize and
@@ -115,6 +158,13 @@ struct ExportStats {
     // What the generated Strings library (core/strings.hh) keeps on the Lua
     // heap, an estimate (its bytecode is in splashpackBytes).
     size_t stringsLuaBytes = 0;
+    // What psxsplash sizes its per-scene UI, collision and memory card
+    // allocations by (budget.hh): the UI canvases and their elements the
+    // splashpack writes, its Dynamic colliders, Trigger boxes and Hit boxes, and where a
+    // script first saves to or loads from the card ("scripts/x.lua line 3:
+    // MemCard.Save"; "" when none does).
+    int uiCanvases = 0, uiElements = 0, colliders = 0, triggerBoxes = 0, hitBoxes = 0;
+    std::string memCardUse;
 
     // Nav bake (Player or Navigation object). psxsplash only hands the camera
     // to the player when the scene has nav regions; with none it is a free
@@ -168,7 +218,21 @@ struct ExportStats {
     };
     std::vector<NavRegionInfo> navInfo;
     int shadows = 0;  // blob shadow records written (v28 when not 0)
+    int spawnPools = 0;                // spawn pool records written (v35 when not 0)
+    uint32_t spawnPoolTableBytes = 0;  // the table and its names
+    // Particle emitters written (v32 when not 0) and their pools: the most
+    // particles alive at once (the sum of Max particles), the heap block
+    // psxsplash allocates for them when the scene loads (counted in the RAM
+    // meter) and the render buffer bytes they can take a frame (in
+    // bumpAllocatorNeed).
+    int particleEmitters = 0, particleMax = 0;
+    uint32_t particlePoolBytes = 0, particleBumpBytes = 0;
     bool navIslands = false;
+    // The scene's GTE scaling (metres per GTE unit) and the player height the
+    // header carries, in PS1 units: where psxsplash puts the eye above the
+    // nav floor (Build > Performance Map turns floor points into eye points).
+    float gteScaling = 1.f;
+    int playerHeightPsx = 0;
     // Nav walk-off zones on active objects, in flatten order: the boundary
     // edges each one opened (an edge inside two counts for the first).
     struct WalkoffInfo {
@@ -208,6 +272,25 @@ struct ExportStats {
     };
     std::vector<SkinInfo> skins;
     std::vector<StreamWarning> streamWarnings;  // also in ExportResult::warnings, as one line each
+
+    // Pairs of objects psxsplash draws in the wrong order somewhere the camera
+    // can be, worst first (core/sortcheck.hh): `behind` covers `front`, which
+    // is nearer. `share` is the part of the screen it gets wrong at the worst
+    // of the `sortViews` poses looked from; that pose in world units and radians.
+    struct SortError {
+        std::string behind, front;
+        float share = 0;
+        int views = 0;
+        bool crossing = false;  // their meshes cut through each other; looked at for the big ones only
+        // Longest edges of the two triangles there, world units. The front one
+        // loses because its farthest corner is farther than the back one's.
+        float behindEdge = 0, frontEdge = 0;
+        Vec3 eye;
+        float yaw = 0, pitch = 0;
+        int warning = -1;  // its line in the export's own warnings, -1 for none
+    };
+    std::vector<SortError> sortErrors;
+    int sortViews = 0;
 
     // Rooms and portals (Room objects). Empty when the scene has none, and
     // then psxsplash renders static geometry through the BVH.
@@ -393,6 +476,25 @@ inline size_t agentBytes(const AgentComponent& a) {
 // correction to every key, so this is that position less the correction.
 std::array<int, 2> uiPositionTrackStart(const UIElement& e, const VramSettings& vs = {});
 
+// The Trigger boxes the splashpack writes, in record order: the objects with
+// a Trigger that are exported (on, under parents that are on), depth-first
+// pre-order as flatten walks them. A box's position in this list is the index
+// psxsplash passes to onTriggerEnter(index) and onTriggerExit(index); the
+// inspector shows it under the Trigger.
+std::vector<const FlatObject*> exportedTriggers(const std::vector<FlatObject>& flat);
+// `object`'s index in exportedTriggers(flatten(scene)), or -1 when it has no
+// Trigger or is not exported.
+int exportedTriggerIndex(const Scene& scene, const Object* object);
+// psxsplash's CollisionSystem::MAX_TRIGGER_BOXES: boxes past it are not
+// registered and never fire.
+constexpr int kEngineTriggerBoxes = 32;
+// psxsplash's HitBoxes::MAX, the same for Hit boxes.
+constexpr int kEngineHitBoxes = 128;
+// The Problems entry of a 640x480 scene whose textures did not fit beside its
+// frame buffer: what is left of VRAM and what to cut.
+struct PsxTexture;
+std::string hiresVramProblem(const std::vector<PsxTexture*>& textures);
+
 // `projectRoot` resolves the project-relative asset paths in the scene.
 // `out` is the .splashpack path; .vram and .spu are written next to it.
 ExportResult exportSplashpack(const Scene& scene, const std::filesystem::path& projectRoot,
@@ -423,9 +525,10 @@ ExportResult exportLoaderPack(const Scene& scene, const std::filesystem::path& p
 // order, 0..1 per channel (the shipped byte is the value * 255, truncated).
 // Material colour on untextured submeshes is not included. Baked meshes get
 // every enabled light; on a runtime-lit mesh the console adds the runtime
-// lights itself, which this approximates by baking them too.
+// lights itself, which this approximates by baking them too. `ambient` is
+// the scene's (SceneSettings::ambient), the start of every Baked sum.
 std::vector<Vec3> exportVertexColors(const std::vector<FlatObject>& flat, const FlatObject& object,
-                                     const Mesh& mesh);
+                                     const Mesh& mesh, const std::array<float, 3>& ambient);
 
 // The normals a Baked mesh with smoothNormals on is lit with: each averaged
 // over the vertices at exactly the same position.

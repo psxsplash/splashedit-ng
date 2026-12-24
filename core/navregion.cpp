@@ -152,28 +152,6 @@ void fitPlane(NavRegion& r, const std::vector<Vec3>& pts) {
     r.surfaceType = slope < 3.f ? 0 : slope < 25.f ? 1 : 2;
 }
 
-// PSXNavRegionBuilder.AssignRoomsFromPSXRooms: the smallest room whose box,
-// 0.5 larger per side, holds the region's centroid; 0xFF outside them all.
-void assignRoomsFromBoxes(NavMesh& nav, const std::vector<Bounds>& rooms) {
-    for (NavRegion& reg : nav.regions) {
-        const Vec3 c = centroid(reg);
-        uint8_t best = 0xFF;
-        float bestVolume = 0;
-        for (size_t r = 0; r < rooms.size() && r < 0xFF; r++) {
-            const Vec3 mn = rooms[r].min() - Vec3{0.5f, 0.5f, 0.5f};
-            const Vec3 mx = rooms[r].max() + Vec3{0.5f, 0.5f, 0.5f};
-            if (c.x < mn.x || c.x > mx.x || c.y < mn.y || c.y > mx.y || c.z < mn.z || c.z > mx.z) continue;
-            const Vec3 s = mx - mn;
-            const float vol = s.x * s.y * s.z;
-            if (best == 0xFF || vol < bestVolume) {
-                best = uint8_t(r);
-                bestVolume = vol;
-            }
-        }
-        reg.roomIndex = best;
-    }
-}
-
 // PSXNavRegionBuilder.AssignRoomsByBFS (no PSXRoom volumes)
 void assignRoomsByBfs(NavMesh& nav) {
     uint8_t room = 0;
@@ -199,8 +177,34 @@ void assignRoomsByBfs(NavMesh& nav) {
     }
 }
 
-// PSXNavRegionBuilder.ApplyPlatformFlags
-void applyPlatformFlags(NavMesh& nav, const std::vector<NavInputObject>& objects) {
+// True if the segment from `a` to `b` crosses a triangle of a static collider.
+bool crossesStatic(const std::vector<NavInputObject>& objects, Vec3 a, Vec3 b) {
+    const Vec3 dir = b - a;
+    for (const NavInputObject& o : objects) {
+        if (!o.walkable) continue;
+        for (size_t t = 0; t + 2 < o.triangles.size(); t += 3) {
+            const Vec3 v0 = o.localToWorld.point((*o.positions)[size_t(o.triangles[t])]);
+            const Vec3 e1 = o.localToWorld.point((*o.positions)[size_t(o.triangles[t + 1])]) - v0;
+            const Vec3 e2 = o.localToWorld.point((*o.positions)[size_t(o.triangles[t + 2])]) - v0;
+            const Vec3 p = cross(dir, e2);
+            const float det = dot(e1, p);
+            if (std::fabs(det) < 1e-9f) continue;
+            const Vec3 s = a - v0;
+            const float u = dot(s, p) / det;
+            if (u < 0 || u > 1) continue;
+            const Vec3 q = cross(s, e1);
+            const float v = dot(dir, q) / det, d = dot(e2, q) / det;
+            if (v >= 0 && u + v <= 1 && d >= 0 && d <= 1) return true;
+        }
+    }
+    return false;
+}
+
+// PSXNavRegionBuilder.ApplyPlatformFlags, but an edge with a wall behind it,
+// too close for the player to stand between, is no walk-off: nothing is baked
+// down there, and the player would fall out of the level. The edge lies a
+// radius inside the block's, so there is room from three radii on.
+void applyPlatformFlags(NavMesh& nav, const std::vector<NavInputObject>& objects, const NavBuildParams& params) {
     std::vector<Bounds> platformBounds;
     for (const NavInputObject& o : objects) {
         if (!o.platform) continue;
@@ -229,7 +233,18 @@ void applyPlatformFlags(NavMesh& nav, const std::vector<NavInputObject>& objects
             Vec3 mn = b.min(), mx = b.max();
             if (c.x >= mn.x && c.x <= mx.x && c.y >= mn.y && c.y <= mx.y && c.z >= mn.z && c.z <= mx.z) {
                 r.flags |= 0x01;
-                r.walkoffEdgeMask |= r.boundaryEdgeMask;
+                const size_t n = r.verts.size();
+                for (size_t j = 0; j < n && j < 8; j++) {
+                    if (!(r.boundaryEdgeMask & (1u << j))) continue;
+                    // Counter-clockwise, so outward is to the right of the edge.
+                    const Vec2 p = r.verts[j], q = r.verts[(j + 1) % n];
+                    const float ex = q.x - p.x, ez = q.y - p.y, len = std::sqrt(ex * ex + ez * ez);
+                    if (len <= 0) continue;
+                    const Vec2 mid{(p.x + q.x) * 0.5f, (p.y + q.y) * 0.5f};
+                    const Vec3 from{mid.x, evalY(r, mid) + params.maxStepHeight + 0.05f, mid.y};
+                    const float out = 3 * params.agentRadius / len;
+                    if (!crossesStatic(objects, from, from + Vec3{ez * out, 0, -ex * out})) r.walkoffEdgeMask |= uint8_t(1u << j);
+                }
                 break;
             }
         }
@@ -253,6 +268,39 @@ int findClosestRegion(const NavMesh& nav, Vec3 spawn) {
 }
 
 }  // namespace
+
+// PSXNavRegionBuilder.AssignRoomsFromPSXRooms, with the margin as a fallback:
+// the smallest room whose box holds the region's centroid; when none does, the
+// smallest whose box, 0.5 larger per side, holds it; 0xFF outside them all.
+// Testing the plain boxes first keeps a region lying inside a room at a doorway
+// in that room: with the margin alone, the smaller room beyond the door (or an
+// equal-sized room listed first) took it whenever its centroid came within 0.5
+// of that room's box, and psxsplash then started the portal walk there.
+// Ties keep the lower room index.
+void assignRoomsFromBoxes(NavMesh& nav, const std::vector<Bounds>& rooms) {
+    auto smallestHolding = [&](Vec3 c, float margin) {
+        uint8_t best = 0xFF;
+        float bestVolume = 0;
+        for (size_t r = 0; r < rooms.size() && r < 0xFF; r++) {
+            const Vec3 mn = rooms[r].min() - Vec3{margin, margin, margin};
+            const Vec3 mx = rooms[r].max() + Vec3{margin, margin, margin};
+            if (c.x < mn.x || c.x > mx.x || c.y < mn.y || c.y > mx.y || c.z < mn.z || c.z > mx.z) continue;
+            const Vec3 s = mx - mn;
+            const float vol = s.x * s.y * s.z;
+            if (best == 0xFF || vol < bestVolume) {
+                best = uint8_t(r);
+                bestVolume = vol;
+            }
+        }
+        return best;
+    };
+    for (NavRegion& reg : nav.regions) {
+        const Vec3 c = centroid(reg);
+        uint8_t best = smallestHolding(c, 0.f);
+        if (best == 0xFF) best = smallestHolding(c, 0.5f);
+        reg.roomIndex = best;
+    }
+}
 
 // Splits each region of `chf` (ids from `base`) along a square grid of
 // `tile` metres: a region's spans in different grid squares get different
@@ -532,7 +580,7 @@ NavMesh buildNavRegions(const std::vector<NavInputObject>& objects, const NavBui
         assignRoomsByBfs(nav);
     else
         assignRoomsFromBoxes(nav, roomBoxes);
-    applyPlatformFlags(nav, objects);
+    applyPlatformFlags(nav, objects, p);
     applyWalkoffZones(nav, walkoffBoxes);
     nav.startRegion = findClosestRegion(nav, spawn);
     return nav;

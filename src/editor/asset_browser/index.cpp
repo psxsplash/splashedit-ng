@@ -1,0 +1,137 @@
+#include "editor/asset_browser.hh"
+
+#include <algorithm>
+#include <cctype>
+#include <cstdio>
+#include <memory>
+#include <optional>
+#include <set>
+#include <system_error>
+
+#include "audio.hh"
+#include "blocks.hh"
+#include "editor/document.hh"
+#include "editor/asset_browser/internal.hh"
+#include "import.hh"
+
+namespace editor {
+
+namespace fs = std::filesystem;
+using namespace assets::detail;
+
+bool AssetIndex::scan(const fs::path& project) {
+    std::vector<AssetEntry> found;
+    std::set<std::string> files;  // every file seen, sidecars included
+    std::error_code ec;
+    if (!project.empty() && fs::is_directory(project, ec)) {
+        fs::recursive_directory_iterator it(project, fs::directory_options::skip_permission_denied, ec), end;
+        for (; !ec && it != end; it.increment(ec)) {
+            const fs::directory_entry& d = *it;
+            const std::string name = utf8(d.path().filename());
+            std::error_code sec;
+            const bool dir = d.is_directory(sec);
+            if (name.empty() || name[0] == '.') {
+                if (dir) it.disable_recursion_pending();
+                continue;
+            }
+            const std::string rel = utf8(d.path().lexically_relative(project));
+            files.insert(rel);
+            if (!dir && endsWith(lower(name), kSidecar)) continue;
+            AssetEntry e;
+            e.path = rel;
+            e.name = name;
+            e.folder = parentOf(rel);
+            e.type = classifyAsset(d.path(), dir);
+            if (!dir) e.size = d.file_size(sec);
+            e.mtime = d.last_write_time(sec);
+            found.push_back(std::move(e));
+        }
+    }
+    // What each imported model (one in models/ with a sidecar) wrote.
+    for (const AssetEntry& m : found) {
+        if (m.type != AssetType::Model || m.folder != "models" || !files.count(m.path + kSidecar)) continue;
+        const std::string stem = splash::importName(fromUtf8(m.name));
+        const std::string base = "models/" + stem;
+        for (AssetEntry& e : found) {
+            if (&e == &m || !e.madeBy.empty()) continue;
+            bool made = e.path == base + ".mesh" || e.path == base + ".png" || e.path == base || startsWith(e.path, base + "/");
+            if (!made && e.folder == "models" && startsWith(e.path, base + "_") && endsWith(e.path, ".png")) {
+                const std::string n = e.path.substr(base.size() + 1, e.path.size() - base.size() - 5);
+                made = !n.empty() && std::all_of(n.begin(), n.end(), [](char c) { return c >= '0' && c <= '9'; });
+            }
+            if (made) e.madeBy = m.path;
+        }
+    }
+    std::sort(found.begin(), found.end(), [](const AssetEntry& a, const AssetEntry& b) {
+        if (a.folder != b.folder) return a.folder < b.folder;
+        const bool fa = a.type == AssetType::Folder, fb = b.type == AssetType::Folder;
+        if (fa != fb) return fa;
+        const std::string la = lower(a.name), lb = lower(b.name);
+        return la != lb ? la < lb : a.name < b.name;
+    });
+    bool changed = project != m_project || found.size() != m_entries.size();
+    for (size_t i = 0; !changed && i < found.size(); ++i) {
+        const AssetEntry &a = found[i], &b = m_entries[i];
+        // A folder's own time is not compared: on Windows the time a listing
+        // reports for a folder can move by a few milliseconds between two
+        // scans of an unchanged tree. What a folder holds is compared
+        // through its own entries.
+        const bool timeMoved = a.type != AssetType::Folder && a.mtime != b.mtime;
+        changed = a.path != b.path || a.size != b.size || timeMoved || a.type != b.type || a.madeBy != b.madeBy;
+    }
+    if (!changed) return false;
+    m_project = project;
+    m_entries = std::move(found);
+    m_byPath.clear();
+    for (size_t i = 0; i < m_entries.size(); ++i) m_byPath[m_entries[i].path] = i;
+    ++m_generation;
+    return true;
+}
+
+const AssetEntry* AssetIndex::find(const std::string& path) const {
+    auto it = m_byPath.find(path);
+    return it == m_byPath.end() ? nullptr : &m_entries[it->second];
+}
+
+std::vector<std::string> AssetIndex::folders() const {
+    std::vector<std::string> out{""};
+    for (const AssetEntry& e : m_entries)
+        if (e.type == AssetType::Folder) out.push_back(e.path);
+    std::sort(out.begin() + 1, out.end());
+    return out;
+}
+
+std::vector<const AssetEntry*> AssetIndex::children(const std::string& folder) const {
+    std::vector<const AssetEntry*> out;
+    for (const AssetEntry& e : m_entries)
+        if (e.folder == folder) out.push_back(&e);
+    return out;
+}
+
+std::vector<const AssetEntry*> filterAssets(const AssetIndex& index, const AssetFilter& filter) {
+    std::vector<std::string> words;
+    {
+        std::string w;
+        for (char c : filter.query + " ") {
+            if (std::isspace(static_cast<unsigned char>(c))) {
+                if (!w.empty()) words.push_back(lower(w));
+                w.clear();
+            } else {
+                w += c;
+            }
+        }
+    }
+    if (words.empty() && filter.types == 0) return index.children(filter.folder);
+    std::vector<const AssetEntry*> out;
+    for (const AssetEntry& e : index.entries()) {
+        if (e.type == AssetType::Folder || !inside(e.path, filter.folder)) continue;
+        if (filter.types && !(filter.types & (1u << static_cast<unsigned>(e.type)))) continue;
+        const std::string name = lower(e.name);
+        bool all = true;
+        for (const std::string& w : words) all = all && name.find(w) != std::string::npos;
+        if (all) out.push_back(&e);
+    }
+    return out;
+}
+
+}  // namespace editor

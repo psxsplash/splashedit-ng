@@ -16,6 +16,7 @@ const std::vector<ComponentInfo>& components() {
         {ComponentKind::Player, "Player", "character controller spawn", "Where the player starts, and how it moves."},
         {ComponentKind::Navigation, "Navigation", "navmesh walkable bake", "Bakes walkable ground without a player."},
         {ComponentKind::Trigger, "Trigger box", "zone volume area enter exit", "Calls Lua when the player walks in or out."},
+        {ComponentKind::HitBox, "Hit box", "collision hit hurt projectile bullet shot enemy damage touch group overlap", "Calls Lua when this object touches another one."},
         {ComponentKind::Interactable, "Interactable", "button press use prompt", "Calls Lua when the player presses a button nearby."},
         {ComponentKind::Audio, "Audio clip", "sound sfx wav mp3 ogg music", "A sound Lua can play by name."},
         {ComponentKind::Skin, "Skinned animation", "skeleton bones clips anim", "Plays animation clips on a skinned mesh."},
@@ -26,6 +27,9 @@ const std::vector<ComponentInfo>& components() {
         {ComponentKind::Terrain, "Terrain", "landscape ground heightmap height field hills sculpt paint", "Ground you sculpt and paint in the Scene view."},
         {ComponentKind::Path, "Path", "curve route rail track spline waypoints moving platform patrol camera dolly", "A curve that objects, agents and the camera ride."},
         {ComponentKind::FollowPath, "Follow path", "ride move along curve route platform patrol", "Moves this object along a Path."},
+        {ComponentKind::FixedCamera, "Fixed camera", "baked background prerendered resident evil camera angle view", "A camera angle baked into a 2D background the characters walk in front of and behind."},
+        {ComponentKind::Particles, "Particle emitter", "particles fx effect smoke fire sparks dust rain snow fountain billboard", "Sprite sheet particles: rate, lifetime, velocity, gravity, colour over life."},
+        {ComponentKind::Decal, "Decal", "sticker graffiti crack poster blood splat projector texture", "Projects a texture onto the walls and floors under it."},
     };
     return list;
 }
@@ -45,6 +49,7 @@ bool hasComponent(const splash::Object& o, ComponentKind k) {
         case ComponentKind::Player: return o.player.has_value();
         case ComponentKind::Navigation: return o.navigation.has_value();
         case ComponentKind::Trigger: return o.trigger.has_value();
+        case ComponentKind::HitBox: return o.hitBox.has_value();
         case ComponentKind::Interactable: return o.interactable.has_value();
         case ComponentKind::Audio: return o.audio.has_value();
         case ComponentKind::Skin: return o.skin.has_value();
@@ -55,6 +60,9 @@ bool hasComponent(const splash::Object& o, ComponentKind k) {
         case ComponentKind::Terrain: return o.terrain.has_value();
         case ComponentKind::Path: return o.path.has_value();
         case ComponentKind::FollowPath: return o.followPath.has_value();
+        case ComponentKind::FixedCamera: return o.fixedCamera.has_value();
+        case ComponentKind::Particles: return o.particles.has_value();
+        case ComponentKind::Decal: return o.decal.has_value();
     }
     return false;
 }
@@ -67,6 +75,9 @@ std::string cannotAdd(const splash::Object& o, ComponentKind k) {
     if (k == ComponentKind::Terrain && o.mesh && !o.mesh->mesh.empty()) return "Has a model mesh";
     if (k == ComponentKind::Terrain && o.skin) return "Has a skin";
     if (k == ComponentKind::Skin && o.terrain) return "Is a terrain";
+    // Decal pieces are static triangles; a skinned object has none.
+    if (k == ComponentKind::Decal && o.skin) return "Not on a skinned mesh";
+    if (k == ComponentKind::Skin && o.decal) return "Not with a Decal";
     return {};
 }
 
@@ -80,6 +91,7 @@ bool addComponent(splash::Object& o, ComponentKind k) {
         case ComponentKind::Player: o.player.emplace(); break;
         case ComponentKind::Navigation: o.navigation.emplace(); break;
         case ComponentKind::Trigger: o.trigger.emplace(); break;
+        case ComponentKind::HitBox: o.hitBox.emplace().groups = 1; break;  // A: something can hit it
         case ComponentKind::Interactable: o.interactable.emplace(); break;
         case ComponentKind::Audio: o.audio.emplace().clipName = o.name; break;
         case ComponentKind::Skin: o.skin.emplace(); break;
@@ -103,6 +115,9 @@ bool addComponent(splash::Object& o, ComponentKind k) {
             o.path.emplace().points = {{-2, 0, 0}, {2, 0, 0}};
             break;
         case ComponentKind::FollowPath: o.followPath.emplace(); break;
+        case ComponentKind::FixedCamera: o.fixedCamera.emplace(); break;
+        case ComponentKind::Particles: o.particles.emplace(); break;
+        case ComponentKind::Decal: o.decal.emplace(); break;
     }
     return true;
 }
@@ -122,6 +137,7 @@ bool removeComponent(splash::Object& o, ComponentKind k) {
         case ComponentKind::Player: o.player.reset(); break;
         case ComponentKind::Navigation: o.navigation.reset(); break;
         case ComponentKind::Trigger: o.trigger.reset(); break;
+        case ComponentKind::HitBox: o.hitBox.reset(); break;
         case ComponentKind::Interactable: o.interactable.reset(); break;
         case ComponentKind::Audio: o.audio.reset(); break;
         case ComponentKind::Skin: o.skin.reset(); break;
@@ -132,6 +148,9 @@ bool removeComponent(splash::Object& o, ComponentKind k) {
         case ComponentKind::Terrain: o.terrain.reset(); break;
         case ComponentKind::Path: o.path.reset(); break;
         case ComponentKind::FollowPath: o.followPath.reset(); break;
+        case ComponentKind::FixedCamera: o.fixedCamera.reset(); break;
+        case ComponentKind::Particles: o.particles.reset(); break;
+        case ComponentKind::Decal: o.decal.reset(); break;
     }
     return true;
 }
@@ -154,6 +173,8 @@ const std::vector<ObjectPreset>& presets() {
         {"Agent (NPC)", "npc enemy guard ai patrol waypoint", "A character that walks the nav regions, patrols and senses the player.", {K::Agent}},
         {"Terrain", "landscape ground heightmap hills sculpt paint", "Ground you sculpt and paint in the Scene view.", {K::Terrain}},
         {"Path", "curve route rail track spline moving platform patrol camera dolly", "A curve that objects, agents and the camera ride.", {K::Path}},
+        {"Fixed camera", "baked background prerendered camera angle", "A camera angle baked into a 2D background.", {K::FixedCamera}},
+        {"Decal", "sticker graffiti crack poster blood splat", "Projects a texture onto the walls and floors under it.", {K::Decal}},
     };
     return list;
 }

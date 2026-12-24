@@ -49,15 +49,20 @@ VramLayout packVram(std::vector<PsxTexture*>& all, const VramSettings& s, std::v
     for (const auto& a : s.prohibited) reserved.push_back({a.x, a.y, a.w, a.h});
     reserved.push_back({0, 0, s.resolutionX, s.resolutionY});
     // SplashEdit 2.4 reserves the second buffer even with single buffering
-    // (and throws there); the dual layout is what it ever exported.
-    if (s.verticalBuffering)
+    // (and throws there); the dual layout is what it ever exported. A frame
+    // taller than 256 lines (640x480 interlaced) is psxsplash's single
+    // buffer, and a second one would not fit in VRAM's 512 rows.
+    const bool singleTallBuffer = s.resolutionY > 256 && !s.dualBuffering;
+    if (singleTallBuffer)
+        ;  // nothing more to reserve
+    else if (s.verticalBuffering)
         reserved.push_back({0, 256, s.resolutionX, s.resolutionY});
     else
         reserved.push_back({s.resolutionX, 0, s.resolutionX, s.resolutionY});
     reserved.push_back({960, 0, 64, kVramH});
 
     std::vector<Atlas> atlases;
-    using Key = std::tuple<std::string, int, bool, std::string>;
+    using Key = std::tuple<std::string, int, bool, std::string, bool>;
     std::map<Key, PsxTexture*> unique;
     std::vector<std::pair<PsxTexture*, PsxTexture*>> duplicates;
 
@@ -72,7 +77,7 @@ VramLayout packVram(std::vector<PsxTexture*>& all, const VramSettings& s, std::v
         int aw = atlasWidthFor(depth);
         atlases.push_back({depth, 0, 0, aw, {}, {}});
         for (PsxTexture* t : group) {
-            Key k{t->source, int(t->bitDepth), t->cutout, t->paletteGroup};
+            Key k{t->source, int(t->bitDepth), t->cutout, t->paletteGroup, t->semiTransparent};
             auto it = unique.find(k);
             if (it != unique.end()) {
                 duplicates.push_back({t, it->second});

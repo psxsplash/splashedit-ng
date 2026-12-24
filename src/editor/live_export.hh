@@ -30,6 +30,11 @@ public:
     // vram.json): the next update() exports again, after the settle time,
     // though the scene's revision is the same.
     void settingsChanged() { m_settingsGen++; }
+    // The engine the meters are for (the build Play boots): stamped on every
+    // result's stats.engine, the ones already kept included. Exports again
+    // nothing; only the capacity it carries changes.
+    void setEngine(const splash::EngineInfo& engine);
+    const splash::EngineInfo& engine() const { return m_engine; }
 
 private:
     void collect();
@@ -42,6 +47,7 @@ private:
     bool m_started = false;  // an export has been started for m_seenRev
     std::optional<splash::ExportResult> m_result;
     std::optional<splash::ExportResult> m_lastGood;
+    splash::EngineInfo m_engine;
 };
 
 }  // namespace editor

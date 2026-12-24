@@ -13,6 +13,8 @@
 #include <optional>
 #include <string>
 #include <tuple>
+#include <type_traits>
+#include <utility>
 #include <vector>
 
 #include "editor/document.hh"
@@ -31,6 +33,9 @@ struct Screen {
     int w = 320, h = 240;
 };
 Screen screenOf(const splash::VramSettings& vram);
+// The screen canvas `canvas` of `scene` is drawn on: the scene's video mode,
+// except its loading canvas, which psxsplash draws at 320x240 while loading.
+Screen screenOf(const splash::Scene& scene, int canvas);
 
 // A rectangle in screen pixels: x..x+w-1, y..y+h-1.
 struct Rect {
@@ -117,6 +122,36 @@ bool editElement(Document& doc, int c, int e, const std::function<void(splash::U
 // Runs `fn` on each element of `idx` (and its place in `idx`) as ONE edit.
 bool editElements(Document& doc, int c, const std::vector<int>& idx,
                   const std::function<void(splash::UIElement&, size_t)>& fn, const std::string& mergeKey = {});
+
+// ---- What several selected elements share (#364), for the inspector: a
+// field shows its value when every one has it, else "mixed"; an edit sets it
+// on all of them through editElements.
+// `get`'s value when it is the same for each element `idx` of `cv`, else
+// nullopt (mixed); nullopt too for none or an index that is not there.
+template <class Get>
+auto sharedValue(const splash::UICanvas& cv, const std::vector<int>& idx, Get get)
+    -> std::optional<std::decay_t<decltype(get(std::declval<const splash::UIElement&>()))>> {
+    std::optional<std::decay_t<decltype(get(std::declval<const splash::UIElement&>()))>> out;
+    for (int i : idx) {
+        if (i < 0 || size_t(i) >= cv.elements.size()) return std::nullopt;
+        auto v = get(cv.elements[size_t(i)]);
+        if (!out) out = std::move(v);
+        else if (!(*out == v)) return std::nullopt;
+    }
+    return out;
+}
+// Which fields the elements `idx` of `cv` all have, beyond position, visible
+// and colour. Type-specific ones only when every element is of that type.
+struct SharedFields {
+    bool look = false;      // none is of an unknown type: the appearance section
+    bool size = false;      // none is a line: size and anchor
+    bool blend = false;     // all can blend (boxes, bars, lines)
+    bool text = false;      // all are text: font
+    bool image = false;     // all are images without a sheet: bit depth and cutout
+    bool progress = false;  // all are progress bars: value and background
+    const char* colourLabel = "Colour";  // Tint when all are images, Fill when all are bars
+};
+SharedFields sharedFields(const splash::UICanvas& cv, const std::vector<int>& idx);
 // ---- Sheet-backed images: a UI Image showing one cell of a scene sprite sheet.
 // The sheet an Image names, or nullptr (a plain image, or no sheet of that name).
 const splash::SpriteSheet* imageSheet(const splash::Scene& scene, const splash::UIElement& e);
@@ -134,12 +169,13 @@ bool editCanvas(Document& doc, int c, const std::function<void(splash::UICanvas&
 // A new element of `type` on top of canvas `c`, centred, named after its type
 // and numbered when taken. Selects it and returns its index (-1: no canvas).
 int addElement(Document& doc, int c, splash::UIElementType type, Screen s);
-// A copy of element `e` right in front of it, 8 px down and right, renamed. Selects it.
+// A copy of element `e` right in front of it, in the same place, renamed. Selects it.
 int duplicateElement(Document& doc, int c, int e);
 bool deleteElement(Document& doc, int c, int e);
 // The same for a whole selection, as ONE undo step each. Duplicating puts each
 // copy right in front of its original and selects the copies; it returns how
-// many, or -2 (no change) when the canvas would pass kMaxCanvasElements.
+// many, or -2 (no change) when the canvas would pass kMaxCanvasElements. The
+// copies sit where their originals do (Copy then Paste gives an offset copy).
 bool deleteElements(Document& doc, int c, const std::vector<int>& idx);
 int duplicateElements(Document& doc, int c, const std::vector<int>& idx);
 std::string copyElementsText(const Document& doc, int c, const std::vector<int>& idx);
@@ -150,10 +186,11 @@ std::optional<Rect> clipboardBounds(const std::string& text, Screen s);
 // empty when there is no such element. Cut is this, then deleteElement.
 std::string copyElementText(const Document& doc, int c, int e);
 // Inserts the elements in clipboard `text` into canvas `c` right in front of
-// element `after` (on top of all when -1 or gone), as one undo step. Each one
-// moves 8 px down and right per copy already sitting where it would land, so
-// a paste next to its original never covers it (a cut one comes back in
-// place), and takes a name no element of the canvas has. Selects the last
+// element `after` (on top of all when -1 or gone), as one undo step. The group
+// moves 8 px down and right, all together, until none of its elements would
+// land exactly on one the canvas already held, so a paste next to its original
+// never covers it (a cut one comes back in place) and elements stacked in the
+// clipboard stay stacked; each takes a name no element of the canvas has. Selects the last
 // one and returns its index; -1, with no change, for text that is not UI
 // elements or no such canvas. All pasted elements end up selected. With `at`
 // the top-left of the pasted group's box lands there instead (no offset
@@ -261,8 +298,14 @@ std::vector<uint32_t> renderSample(const splash::Scene& scene, Assets& assets, c
 // texel 0 transparent; empty cells, holes, missing brushes and cells past the
 // sheet skipped. *tilemapTiles gets the tiles drawn, -1 when there is no
 // tilemap or no readable tileset.
+// Boxes, progress bars and lines with a blend (UIElement::blend) mix with what
+// is under them by the PS1's math: over something drawn, on its 15-bit colour
+// exactly as the GPU does; over a pixel nothing drew, on 8-bit channels with
+// `backdrop[pixel]` (0xAABBGGRR, w x h; without one, `background`), the
+// element's colour widened from 5 bits, and that pixel comes out opaque.
 std::vector<uint32_t> render(const splash::Scene& scene, const std::vector<bool>& show, Screen s, Assets& assets,
-                             uint32_t background, std::vector<uint8_t>* covered = nullptr, int* tilemapTiles = nullptr);
+                             uint32_t background, std::vector<uint8_t>* covered = nullptr, int* tilemapTiles = nullptr,
+                             const std::vector<uint32_t>* backdrop = nullptr);
 
 }  // namespace uic
 }  // namespace editor

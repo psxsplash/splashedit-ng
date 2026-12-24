@@ -4,6 +4,8 @@
 # usage: tests/gamekeys.sh <splashedit> <emulator_tests>
 set -u
 editor=$1 fake=$2
+# The do-nothing xdg-open first, as tests/support/editor.py does for the GUI tests.
+PATH="$(dirname "$0")/support/bin:$PATH"; export PATH
 out=$(mktemp -d)
 SPLASHEDIT_FAKE_REDUX=1 SPLASHEDIT_REDUX=$fake SPLASHEDIT_PSXSPLASH=$fake "$editor" --screenshot "$out/keys.png" \
     --key f5 --wait 120 --click 760,700 --key up --key up --key down --key enter --wait 10 > "$out/log.txt" 2>&1

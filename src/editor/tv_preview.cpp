@@ -8,9 +8,15 @@ namespace editor::tv {
 
 Rect displayRect(Rect p, int fw, int fh, bool tvAspect) {
     if (fw <= 0 || fh <= 0 || p.w() <= 0 || p.h() <= 0) return {p.x0, p.y0, p.x0, p.y0};
-    const float aspect = tvAspect ? 4.0f / 3.0f : float(fw) / float(fh);
-    const float w = std::floor(std::min(p.w(), p.h() * aspect) + 1e-3f);
-    const float h = std::floor(w / aspect + 1e-3f);
+    const int scale = int(std::floor(std::min(p.w() / float(fw), p.h() / float(fh)) + 1e-4f));
+    float w, h;
+    if (!tvAspect && scale >= 1) {
+        w = float(fw * scale), h = float(fh * scale);
+    } else {
+        const float aspect = 4.0f / 3.0f;
+        w = std::floor(std::min(p.w(), p.h() * aspect) + 1e-3f);
+        h = std::floor(w / aspect + 1e-3f);
+    }
     const float x0 = std::floor(p.x0 + (p.w() - w) * 0.5f), y0 = std::floor(p.y0 + (p.h() - h) * 0.5f);
     return {x0, y0, x0 + w, y0 + h};
 }
@@ -19,6 +25,15 @@ Rect safeRect(Rect f, float fraction) {
     const float ix = std::round(f.w() * (1 - fraction) * 0.5f), iy = std::round(f.h() * (1 - fraction) * 0.5f);
     return {f.x0 + ix, f.y0 + iy, f.x1 - ix, f.y1 - iy};
 }
+
+Crop cropDisplay(Rect panel, int fw, int fh, float fraction, bool tvAspect) {
+    Crop c;
+    c.src = fraction >= 1 ? Rect{0, 0, float(fw), float(fh)} : safeRect({0, 0, float(std::max(fw, 0)), float(std::max(fh, 0))}, fraction);
+    c.dst = displayRect(panel, int(c.src.w()), int(c.src.h()), tvAspect);
+    return c;
+}
+
+float cropFraction(int crop) { return crop == 1 ? kActionSafe : crop == 2 ? kTitleSafe : 1.0f; }
 
 namespace {
 

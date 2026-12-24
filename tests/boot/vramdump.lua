@@ -1,5 +1,5 @@
 -- Boots to frame BOOT_FRAME, writes the GPU's 1 MB VRAM to BOOT_OUT/vram.raw
--- (a PCSX-Redux save state, from which quantpreviewcheck.py lifts the VRAM
+-- (a PCSX-Redux save state, from which the VRAM can be lifted
 -- field), takes a screenshot too, prints their sizes and quits.
 local outdir = os.getenv('BOOT_OUT')
 local target = tonumber(os.getenv('BOOT_FRAME') or '600')

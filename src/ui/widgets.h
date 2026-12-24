@@ -11,6 +11,8 @@
 #include <string>
 #include <vector>
 
+#include "ui/number_expr.hh"
+#include "ui/scrub.hh"
 #include "ui/theme.h"
 
 // The editor's own widget layer. Everything is drawn with ImDrawList from
@@ -108,16 +110,33 @@ struct FieldEdit {
     int index = 0;         // component that changed, for vec3Field
     bool scrubbed = false; // the change came from a drag, not typing
     float scrubFrom = 0;   // with `scrubbed`: the value when the drag began (the drag has moved it by *edit - scrubFrom)
+    Relative typed;        // on for a typed +n, *n, /n into a mixed field (#376): apply it to each value it stands for
+    // The change is to be made to each value a mixed field stands for from
+    // its own (a drag, a typed relative entry), not one value set on all.
+    bool perValue() const { return scrubbed || typed.on; }
 };
+
+// What `own`, one of the values a mixed field stands for, becomes under
+// `fe` (with perValue()): a drag moves it by the drag's change
+// (ui::scrubOffset; `to` is the field's *edit), a typed relative entry works
+// on it (ui::relativeTo). Clamped to [lo, hi]; a whole-number field rounds it.
+inline float eachValue(const FieldEdit& fe, float own, float to, float lo, float hi, bool integer) {
+    return fe.typed.on ? relativeTo(own, fe.typed, lo, hi, integer) : scrubOffset(own, fe.scrubFrom, to, lo, hi, integer);
+}
 
 // A number in a well. With `edit`, it is editable: drag horizontally to
 // scrub (faster for larger values, Shift for fine steps), double-click to
-// type (Enter or clicking away commits, Esc cancels). `value` is the text shown.
+// type (Enter or clicking away commits, Esc cancels; while typing, Up and Down
+// step the typed value by ui::keyStep). `value` is the text shown. What is
+// typed may be arithmetic, on the value there with a leading +, * or / ("+15",
+// "*2", "90+15": ui::evalNumber); anything else leaves the value as it was.
 // An `integer` field (pixels, frames) scrubs one per pixel (ui/scrub.hh).
 // A `mixed` field stands for several objects whose values differ (#263):
 // `value` is drawn faint, typing starts empty, and any typed number counts
 // as a change even when it equals *edit. A scrub's change says so
-// (FieldEdit::scrubbed), so a mixed field can move each value by the drag.
+// (FieldEdit::scrubbed), so a mixed field can move each value by the drag;
+// so does a typed +n, *n, /n (FieldEdit::typed), to work on each value from
+// its own (ui::eachValue), while "90+15" sets them all to 105.
 FieldEdit numberField(const char* id, ImRect r, const char* value, const char* unit = nullptr, ImU32 axis = 0,
                       const char* axisLabel = nullptr, float* edit = nullptr, bool integer = false, bool mixed = false);
 // Three numberFields; `edit` points at three floats, `mixed` (when given) at three flags.
@@ -141,9 +160,11 @@ bool textEditing(const char* id);
 void textEditNewFrame();
 // `maxLen` caps what can be typed, in bytes (at most 255). `charFilter`, when
 // given, sees each typed character (ImGuiInputTextFlags_CallbackCharFilter):
-// it may change EventChar, or return 1 to drop it.
+// it may change EventChar, or return 1 to drop it. With `upDown`, it edits a
+// number: Up and Down step the typed value by upDown(Shift held) (ui/scrub.hh
+// stepTyped) and stay in the field rather than moving the keyboard focus.
 TextEdit textEdit(const char* id, ImRect field, ImFont* font, float size, float textX, float textRight, std::string* out,
-                  size_t maxLen = 255, ImGuiInputTextCallback charFilter = nullptr);
+                  size_t maxLen = 255, ImGuiInputTextCallback charFilter = nullptr, float (*upDown)(bool shift) = nullptr);
 // A one-line text value in a field well: a click starts typing, Enter or
 // clicking away commits, Esc cancels. Returns true on the frame a changed
 // value is committed, with it in `out`. `placeholder` shows faint while the
@@ -173,6 +194,26 @@ struct PickerItem {
     const char* unavailable;  // why it cannot be picked, shown instead of the blurb; nullptr = available
 };
 int picker(const char* id, ImVec2 pos, float width, const char* placeholder, std::string* query, const std::vector<PickerItem>& items);
+
+// A popup list's scrollbar (#378): when `content` px of rows overflow the
+// `view` they scroll in, a thin thumb at its right edge, `scroll` px down,
+// that can be dragged. scrollThumb registers the thumb, before the rows so
+// it wins the press where they meet (named `name` for scripted checks when
+// given); while it is held, ui::thumbDragScroll of the mouse's move is how
+// far to scroll. drawScrollThumb draws it, after the rows.
+Hit scrollThumb(const char* id, ImRect view, float scroll, float content, const std::string& name = {});
+void drawScrollThumb(ImDrawList* dl, ImRect view, float scroll, float content, bool hot);
+
+// The scroll of the open popup menu's rows (#378): kept with the popup, from
+// the top when it opens; the wheel over it and the thumb at the right of
+// `track` (named `thumb` for scripted checks when given) move it. The popup
+// window itself does not scroll, so the thumb and rows stay in step. Call it
+// before the rows; after them drawScrollThumb(dl, track, scroll, content, hot).
+struct MenuScroll {
+    float scroll;
+    bool hot;  // the thumb is hovered or held
+};
+MenuScroll menuScroll(ImRect track, float content, const std::string& thumb = {});
 
 // What an asset field asked for this frame: a left click (the caller opens
 // its picker) or a row of its right-click menu.
@@ -234,7 +275,17 @@ struct MenuItem {
 // A themed popup menu of `items` (open, sized and placed by the caller).
 // With a `name`, scripted checks find each row as <name>/<label>. Returns
 // the clicked row's run.
+// Items taller than `h` scroll (menuScroll); a row scrolled out of view is
+// not named. The menu's box is named <name>#popup, its thumb <name>/thumb.
 std::function<void()> menuRows(const std::vector<MenuItem>& items, float w, float h, const char* name = nullptr);
+// Places and sizes the next popup as a right-click menu `w` x `*h`: its top
+// left at `at`, its right edge on `flip.x` when there is no room on the right
+// and its bottom on `flip.y` when there is none below, inside the window
+// (ui::popupAt). `*h` becomes the height it gets; menuRows scrolls the rest.
+void placeMenu(ImVec2 at, ImVec2 flip, float w, float* h);
+// Begins the popup `id` as menuRows draws one: no padding, border, background
+// or decoration of ImGui's own, not movable. ImGui::EndPopup() when true.
+bool beginMenuPopup(const char* id);
 
 // The broadcast safe areas over a picture shown in `frame` (editor/tv_preview.hh):
 // action-safe (the central 90%) and title-safe (80%), 1-pixel lines on whole

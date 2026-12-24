@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <map>
 
+#include "editor/flat_object.hh"
 #include "editor/pick.hh"
 #include "editor/vertex_ao.hh"
 #include "splashpack.hh"
@@ -14,12 +15,6 @@ namespace editor {
 
 namespace {
 
-const splash::FlatObject* flatOf(const std::vector<splash::FlatObject>& flats, const splash::Object* o) {
-    for (const splash::FlatObject& fo : flats)
-        if (fo.object == o) return &fo;
-    return nullptr;
-}
-
 Rgb toBytes(splash::Vec3 c) { return {splash::colorToPsx(c.x), splash::colorToPsx(c.y), splash::colorToPsx(c.z)}; }
 
 uint8_t mix(uint8_t a, uint8_t b, float t) {
@@ -28,11 +23,11 @@ uint8_t mix(uint8_t a, uint8_t b, float t) {
 
 // World-space triangles of everything the occlusion bake lets occlude: each
 // active object's mesh, a terrain's as the exporter builds it from its grid.
-// Skinned meshes are left out, since they move at runtime.
+// Skinned meshes and spawn pools are left out, since they move at runtime.
 std::vector<AoTriangle> occluderTriangles(const Document& doc, const std::vector<splash::FlatObject>& flats) {
     std::vector<AoTriangle> out;
     for (const splash::FlatObject& fo : flats) {
-        if (!fo.activeInHierarchy || !fo.object->mesh || fo.object->skin) continue;
+        if (!fo.activeInHierarchy || !fo.object->mesh || fo.object->skin || fo.object->spawnPool > 0) continue;
         std::optional<splash::Mesh> built;
         const splash::Mesh* m = nullptr;
         if (fo.object->terrain) {
@@ -127,11 +122,12 @@ std::vector<Rgb> currentPaint(const Document& doc, const ObjectPath& path) {
     const splash::FlatObject* fo = flatOf(flats, o);
     if (!fo) return {};
     std::vector<Rgb> out;
-    for (const splash::Vec3& c : splash::exportVertexColors(flats, *fo, *m)) out.push_back(toBytes(c));
+    for (const splash::Vec3& c : splash::exportVertexColors(flats, *fo, *m, doc.scene().settings.ambient)) out.push_back(toBytes(c));
     return out;
 }
 
-std::optional<PaintHit> paintHit(const Document& doc, const std::vector<ObjectPath>& paths, splash::Vec3 origin, splash::Vec3 dir) {
+std::optional<PaintHit> paintHit(const Document& doc, const std::vector<ObjectPath>& paths, splash::Vec3 origin, splash::Vec3 dir,
+                                 bool cullBack) {
     const std::vector<splash::FlatObject> flats = splash::flatten(doc.scene());
     const Ray ray{origin, dir};
     std::optional<PaintHit> best;
@@ -146,16 +142,22 @@ std::optional<PaintHit> paintHit(const Document& doc, const std::vector<ObjectPa
         for (size_t i = 0; i < wp.size(); i++) wp[i] = fo->localToWorld.point(m->positions[i]);
         int hitTri[3] = {-1, -1, -1};
         float hitT = 0;
-        for (const std::vector<int>& sub : m->submeshes)
+        for (const std::vector<int>& file : m->submeshes) {
+            // Corners in the exporter's order, so the culled side is the one the view does not draw.
+            std::vector<int> sub;
+            for (size_t k = 0; k + 2 < file.size(); k += 3)
+                if (size_t(file[k]) < wp.size() && size_t(file[k + 1]) < wp.size() && size_t(file[k + 2]) < wp.size())
+                    sub.insert(sub.end(), {file[k], file[k + 1], file[k + 2]});
+            sub = exportOrder(*m, sub);
             for (size_t k = 0; k + 2 < sub.size(); k += 3) {
                 const size_t a = size_t(sub[k]), b = size_t(sub[k + 1]), c = size_t(sub[k + 2]);
-                if (a >= wp.size() || b >= wp.size() || c >= wp.size()) continue;
-                std::optional<float> t = rayTriangle(ray, wp[a], wp[b], wp[c]);
+                std::optional<float> t = rayTriangle(ray, wp[a], wp[b], wp[c], cullBack);
                 if (t && *t > 0 && (hitTri[0] < 0 || *t < hitT)) {
                     hitT = *t;
                     hitTri[0] = int(a), hitTri[1] = int(b), hitTri[2] = int(c);
                 }
             }
+        }
         if (hitTri[0] < 0 || (best && hitT >= bestT)) continue;
         const splash::Vec3 p = origin + dir * hitT;
         // Barycentric weights of the hit point, for the colour under it.

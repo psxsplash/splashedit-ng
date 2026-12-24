@@ -92,13 +92,18 @@ constexpr int kNavSpanBudget = 1000000;
 constexpr float kNavMinTile = 2.0f;
 
 // roomBoxes: the Room objects' world boxes (unexpanded) in room order. With
-// any, each region's roomIndex is the smallest room whose box (0.5 larger
-// per side) holds its centroid, else 0xFF; with none, connectivity islands.
+// any, each region's roomIndex is the smallest room whose box holds its
+// centroid, else the smallest whose box 0.5 larger per side does, else 0xFF;
+// with none, connectivity islands.
 // walkoffBoxes: the walk-off zones' world boxes; a boundary edge whose
 // midpoint (on the region's floor plane) lies inside one becomes walk-off.
 NavMesh buildNavRegions(const std::vector<NavInputObject>& objects, const NavBuildParams& params, Vec3 spawn,
                         std::vector<std::string>& errors, const std::vector<Bounds>& roomBoxes = {},
                         const std::vector<Bounds>& walkoffBoxes = {});
+
+// PSXNavRegionBuilder.AssignRoomsFromPSXRooms: sets each region's roomIndex
+// from the room boxes (see buildNavRegions), 0xFF outside them all.
+void assignRoomsFromBoxes(NavMesh& nav, const std::vector<Bounds>& rooms);
 
 // PSXNavRegionBuilder.ApplyWalkoffZones: sets walkoffEdgeMask bits for the
 // boundary edges whose midpoint lies inside a box (inclusive) and fills

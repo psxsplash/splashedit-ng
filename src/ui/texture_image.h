@@ -2,7 +2,9 @@
 
 #include <imgui.h>
 
+#include <cstdint>
 #include <functional>
+#include <vector>
 
 // Draw a GL texture with the filter set on the texture itself.
 //
@@ -23,5 +25,9 @@ void addTextureImageRounded(ImDrawList* dl, ImTextureID tex, const ImVec2& pMin,
 // Many images of one texture under one filter switch, so they batch into one
 // draw call: `draw` adds them (dl->AddImage). A tilemap's grid of tiles.
 void addTextureImages(ImDrawList* dl, const std::function<void()>& draw);
+
+// Uploads an RGBA8 top-down image into `tex` (made on first use), nearest
+// filtered so a PS1 texel stays a hard square when magnified.
+void uploadNearest(unsigned& tex, int w, int h, const std::vector<uint8_t>& rgba);
 
 }  // namespace ui

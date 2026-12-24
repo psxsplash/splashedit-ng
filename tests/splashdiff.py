@@ -18,7 +18,7 @@ import struct
 import sys
 from pathlib import Path
 
-HEADER = [  # (name, fmt) in order, 160 bytes (v28+); 156 in v25-v27, 148 in v24, 144 in v22-v23
+HEADER = [  # (name, fmt) in order, 176 bytes (v33); 172 in v32, 168 in v30-v31, 164 in v29, 160 in v28, 156 in v25-v27, 148 in v24, 144 in v22-v23
     ("magic", "2s"), ("version", "H"), ("luaFileCount", "H"), ("gameObjectCount", "H"),
     ("textureAtlasCount", "H"), ("clutCount", "H"), ("colliderCount", "H"), ("interactableCount", "H"),
     ("playerStartPos", "3h"), ("playerStartRot", "3h"), ("playerHeight", "H"), ("sceneLuaFileIndex", "h"),
@@ -29,28 +29,32 @@ HEADER = [  # (name, fmt) in order, 160 bytes (v28+); 156 in v25-v27, 148 in v24
     ("audioClipCount", "H"), ("fogMaskClut8", "H"), ("audioTableOffset", "I"), ("fogEnabled", "B"),
     ("fogRGB", "3B"), ("fogDensity", "B"), ("renderFlags", "B"), ("roomCount", "H"), ("portalCount", "H"),
     ("roomTriRefCount", "H"), ("cutsceneCount", "H"), ("roomCellCount", "H"), ("cutsceneTableOffset", "I"),
-    ("uiCanvasCount", "H"), ("uiFontCount", "B"), ("uiPad5", "B"), ("uiTableOffset", "I"),
+    ("uiCanvasCount", "H"), ("uiFontCount", "B"), ("videoMode", "B"), ("uiTableOffset", "I"),
     ("pixelDataOffset", "I"), ("animationCount", "H"), ("roomPortalRefCount", "H"),
     ("animationTableOffset", "I"), ("skinnedMeshCount", "H"), ("agentCount", "H"), ("skinTableOffset", "I"),
     ("memcardTableOffset", "I"), ("streamTableOffset", "I"), ("spriteTableOffset", "I"),
     ("spriteSheetCount", "H"), ("spriteAnimCount", "H"), ("sceneHash", "I"), ("tilemapTableOffset", "I"),
     ("lightTableOffset", "I"), ("orderingTableSize", "I"), ("bumpAllocatorSize", "I"),
-    ("shadowTableOffset", "I"),
+    ("shadowTableOffset", "I"), ("backgroundTableOffset", "I"), ("shineTableOffset", "I"), ("particleTableOffset", "I"),
+    ("turnSpeed", "H"), ("sprintMode", "B"), ("stickThreshold", "B"),
 ]
 OFFSET_FIELDS = {"nameTableOffset", "audioTableOffset", "cutsceneTableOffset", "uiTableOffset",
                  "animationTableOffset", "skinTableOffset", "memcardTableOffset", "streamTableOffset",
-                 "spriteTableOffset", "tilemapTableOffset", "lightTableOffset", "shadowTableOffset"}
-VERSIONS = range(23, 29)
+                 "spriteTableOffset", "tilemapTableOffset", "lightTableOffset", "shadowTableOffset",
+                 "backgroundTableOffset", "shineTableOffset", "particleTableOffset"}
+VERSIONS = range(23, 35)
 
 
-def header_size(version):  # psxsplash splashpack.cpp splashpackHeaderSize
-    return 160 if version >= 28 else 156 if version >= 25 else 148 if version >= 24 else 144
+def header_size(version):  # psxsplash splashpackversion.hh splashpackHeaderSize
+    return (176 if version >= 33 else 172 if version >= 32 else 168 if version >= 30 else 164 if version >= 29 else 160 if version >= 28
+            else 156 if version >= 25 else 148 if version >= 24 else 144)
 
 
 UNSUPPORTED = ["triggerBoxCount", "interactableCount", "audioClipCount",
                "cutsceneCount", "animationCount", "skinnedMeshCount", "agentCount", "uiCanvasCount",
                "uiFontCount", "spriteSheetCount", "memcardTableOffset", "streamTableOffset",
-               "tilemapTableOffset", "lightTableOffset", "shadowTableOffset"]
+               "tilemapTableOffset", "lightTableOffset", "shadowTableOffset", "backgroundTableOffset",
+               "shineTableOffset", "particleTableOffset"]
 
 
 class Pack:
@@ -77,7 +81,7 @@ class Pack:
             else:
                 self.h[name] = 0
             p += n
-        assert p == 160
+        assert p == 176
         p = size
         h = self.h
         self.lua = []

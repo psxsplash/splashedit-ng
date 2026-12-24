@@ -1,0 +1,6 @@
+[submodule "third_party/support"]
+	path = third_party/support
+	url = https://github.com/pcsx-redux/support
+[submodule "third_party/zlib"]
+	path = third_party/zlib
+	url = https://github.com/madler/zlib

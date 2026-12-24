@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks a packaged editor folder the way a user meets it.
 
-Every OS: the packaged editor's --version, read through a pipe, names an
+Every OS: THIRD_PARTY_LICENSES.txt sits at the package root, and the packaged editor's --version, read through a pipe, names an
 assets folder inside the package (so the editor finds what it ships with).
 Windows: splashedit.exe is a windowed program (no console window) and carries
 an icon and version details, and its Start tile manifest sits beside it with
@@ -156,6 +156,10 @@ def linux(pkg):
 if len(sys.argv) != 2:
     sys.exit(__doc__)
 pkg = sys.argv[1]
+# Every OS: the third-party licence texts ship at the package root.
+lic = os.path.join(pkg, "THIRD_PARTY_LICENSES.txt")
+check(os.path.isfile(lic) and os.path.getsize(lic) > 10000 and "Dear ImGui" in open(lic, errors="replace").read(),
+      "THIRD_PARTY_LICENSES.txt is in the package")
 if sys.platform == "win32":
     windows(pkg)
 elif sys.platform == "darwin":

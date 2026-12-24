@@ -48,7 +48,12 @@ public:
     // Takes the bottom of `area` (with a drag bar to resize) when open;
     // returns what is left above it.
     ImRect dock(ImRect area);
-    // Draws in the rect dock() took.
+    // Takes all of `area` (its own window, #345), in place of dock().
+    void fill(ImRect area) { m_rect = area; }
+    // Fits the sequence to the width again at the next draw (moved to or
+    // from its own window, its width changed).
+    void refit() { m_fitPending = true; }
+    // Draws in the rect dock() or fill() took.
     void draw(ImDrawList* dl, editor::Document& doc);
     // Inspector rows: each cutscene and animation with an Edit in timeline
     // button, then New cutscene and New animation. Returns the y under them.
@@ -72,8 +77,8 @@ public:
     // unsaved changes gets the same rewrite in its buffer (the file on disk
     // already has it), and the status bar the summary.
     struct Renamed {
-        editor::SeqKind kind;
-        std::string from, to;
+        // A Lua script's text, and a block script's, with the new name.
+        std::function<std::string(const std::string&)> lua, blocks;
         std::string summary;
     };
     std::optional<Renamed> takeRenamed() { return std::exchange(m_renamed, std::nullopt); }
@@ -92,6 +97,9 @@ private:
     void trackMenu(editor::Document& doc);
     // Renames, or says why not in the note.
     void rename(editor::Document& doc, editor::SeqRef ref, const std::string& name);
+    // The EVENT dropdown's rows: pick, rename, remove; and the field for a new one.
+    void eventPicker(editor::Document& doc, const std::function<void(int)>& pick);
+    void renameEvent(editor::Document& doc, int id, const std::string& name);
     void remove(editor::Document& doc, editor::SeqRef ref);
     void note(std::string msg);
     // The note: a refused rename, a deleted sequence; shown a few seconds.
@@ -104,6 +112,11 @@ private:
     int m_menuTrack = -1;
     float xOf(float frame) const;
     float frameAt(float x) const;
+    editor::TimelineView view() const { return {m_view0, m_ppf}; }
+    void setView(editor::TimelineView v) {
+        m_view0 = v.view0;
+        m_ppf = v.ppf;
+    }
     void fit(int length);
     void validate(const editor::Document& doc);
 
@@ -121,6 +134,14 @@ private:
     int m_addFrame = 0;
     // Where the bottom row's clip dropdown opens its menu.
     ImVec2 m_evClipAt, m_addAt;
+    // Where the key row's room or event dropdown opens its menu, and the name
+    // typed there for a new Lua event.
+    ImVec2 m_kPickAt;
+    char m_newEvent[32] = {};
+    // The event being renamed in the dropdown, and the name typed for it.
+    std::optional<int> m_renamingEvent;
+    bool m_renameEventFocus = false;
+    char m_eventName[32] = {};
     float m_frame = 0;
     bool m_playing = false;
     bool m_loop = true;
@@ -136,6 +157,17 @@ private:
     // A drag of the selection: the frame under the mouse when it started and
     // the whole frames applied so far.
     bool m_dragging = false;
+    // A drag on a key row field with several keys: the field, the keys and
+    // each one's frame and value when it began (#375).
+    struct KeyScrub {
+        std::string field;
+        std::vector<editor::KeyRef> keys;
+        std::vector<int> frames;
+        std::vector<editor::KeyValue> values;
+    };
+    KeyScrub m_keyScrub;
+    // A middle-mouse drag panning the lanes.
+    bool m_panning = false;
     float m_dragFrom = 0;
     int m_dragApplied = 0;
     // skinTargets() for the skin lane's missing objects and clips, and the
