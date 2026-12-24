@@ -413,7 +413,7 @@ std::vector<SceneBlob> sceneBlobs(const editor::Document& doc, const std::vector
     const std::vector<std::vector<splash::Vec3>>& outlines = nav ? res->stats.navOutlines : noOutlines;
     const std::vector<splash::ExportStats::NavRegionInfo>& info = nav ? res->stats.navInfo : noInfo;
     auto exported = [](const splash::FlatObject& fo) {
-        return fo.activeInHierarchy && fo.object->startActive && fo.object->mesh;
+        return fo.activeInHierarchy && fo.object->loadsActive() && fo.object->mesh;
     };
     std::vector<SceneBlob> out;
     std::vector<std::pair<const splash::Object*, splash::shadow::SupportBox>> boxes;

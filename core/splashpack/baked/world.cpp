@@ -249,11 +249,16 @@ void buildSceneBvh(BakedExport& bk) {
     std::vector<BvhInputObject> bvhIn;
     for (ExpObject& e : exporters) {
         // Over the exported Tris, which the engine's TriangleRef indexes into.
-        BvhInputObject b{e.obj->active, e.flat->localToWorld, &e.triPositions, {}};
+        // A pool's copies always move before they are seen: the engine draws
+        // moved objects without the BVH.
+        BvhInputObject b{e.obj->active && e.obj->spawnPool <= 0, e.flat->localToWorld, &e.triPositions, {}};
         for (size_t i = 0; i < e.triPositions.size(); i++) b.triangles.push_back(int(i));
         bvhIn.push_back(std::move(b));
     }
     bvh = buildBvh(bvhIn);
+    if (bvh.refs.size() > 65535)
+        res.errors.push_back("the scene has " + std::to_string(bvh.refs.size()) + " triangles that stand still and a splashpack holds 65535: "
+                             "turn world streaming on, or split the scene");
     st.bvhBoxes.clear();
     st.bvhDepth = 0;
     st.bvhBoxes.resize(bvh.nodes.size());
@@ -287,7 +292,7 @@ std::optional<ExportResult> buildRoomsAndReverb(BakedExport& bk) {
                              "streaming off");
     if (!res.ok()) return res;
     std::vector<RoomInputObject> roomIn;
-    for (ExpObject& e : exporters) roomIn.push_back({e.obj->active, e.flat->localToWorld, &e.triPositions});
+    for (ExpObject& e : exporters) roomIn.push_back({e.obj->active && e.obj->spawnPool <= 0, e.flat->localToWorld, &e.triPositions});
     rooms = buildRooms(roomObjs, roomIn, res.errors);
     if (!res.ok()) return res;
     // Reverb: the preset with the largest work area anything in the scene
@@ -327,9 +332,12 @@ void prepareTableCounts(BakedExport& bk) {
     // What psxsplash sizes the scene's UI and collision blocks by (budget.hh).
     ExportStats& st = bk.res.stats;
     st.colliders = colliderCount;
+    if (colliderCount > kEngineColliders)
+        bk.res.warnings.push_back("the scene has " + std::to_string(colliderCount) + " dynamic colliders (spawn pool copies included) and "
+                                  "psxsplash holds " + std::to_string(kEngineColliders) + ": the player walks through the ones after that");
     st.hitBoxes = hitBoxes;
     if (hitBoxes > kEngineHitBoxes)
-        bk.res.warnings.push_back("the scene has " + std::to_string(hitBoxes) + " hit boxes and psxsplash holds " +
+        bk.res.warnings.push_back("the scene has " + std::to_string(hitBoxes) + " hit boxes (spawn pool copies included) and psxsplash holds " +
                                   std::to_string(kEngineHitBoxes) + ": the ones after that, in tree order, touch nothing");
     colliderCount += hitBoxes;  // records of the same table
     st.triggerBoxes = int(bk.triggers.size());

@@ -244,6 +244,9 @@ Random.GeneratorSeed(newSeed: number)
 
 Scene.Load(sceneIndex: number)
 Scene.GetIndex(): integer
+Scene.Spawn(poolName: string, x: num, y: num, z: num, rotationY?: num): EntityObject?
+Scene.Despawn(object: EntityObject): boolean
+Scene.PoolCount(poolName: string): active: integer, capacity: integer
 
 Room.SetVisible(room: number, visible: boolean, force?: boolean)
 Room.IsVisible(room: number): boolean?
@@ -283,14 +286,14 @@ Animation.Pause(name?: string)
 Animation.Resume(name?: string)
 Animation.IsPaused(name: string): boolean
 
-SkinnedAnim.Play(objectName: string, clipName: string, options?: SkinnedAnimOptions)
-SkinnedAnim.Stop(objectName: string)
-SkinnedAnim.IsPlaying(objectName: string): boolean
-SkinnedAnim.Pause(objectName?: string)
-SkinnedAnim.Resume(objectName?: string)
-SkinnedAnim.IsPaused(objectName: string): boolean
-SkinnedAnim.GetClip(objectName: string): string?
-SkinnedAnim.GetBone(objectName: string, bone: string|number, offset?: VectorArg, rotation?: VectorArg): position: Vector3?, rotation: Vector3?
+SkinnedAnim.Play(object: string|EntityObject, clipName: string, options?: SkinnedAnimOptions)
+SkinnedAnim.Stop(object: string|EntityObject)
+SkinnedAnim.IsPlaying(object: string|EntityObject): boolean
+SkinnedAnim.Pause(object?: string|EntityObject)
+SkinnedAnim.Resume(object?: string|EntityObject)
+SkinnedAnim.IsPaused(object: string|EntityObject): boolean
+SkinnedAnim.GetClip(object: string|EntityObject): string?
+SkinnedAnim.GetBone(object: string|EntityObject, bone: string|number, offset?: VectorArg, rotation?: VectorArg): position: Vector3?, rotation: Vector3?
 
 Controls.SetEnabledPlayer1(bool: boolean)
 Controls.IsEnabledPlayer1(): boolean
