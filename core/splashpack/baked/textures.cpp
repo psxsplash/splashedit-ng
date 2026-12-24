@@ -168,9 +168,13 @@ void bakeBackgrounds(BakedExport& bk) {
         b.cam = bgEngineCamera(cam, fo.worldRotation);
         b.showAtStart = fc.showAtStart;
         const std::string id = fc.bake + "#";
+        const std::vector<uint16_t> palette = quantizeBackground(&px.image, fc.bitDepth);
+        auto convert = [&](const Image& img, bool cutout) {
+            return palette.empty() ? convertTexture(img, fc.bitDepth, cutout) : convertTexture(img, fc.bitDepth, cutout, palette);
+        };
         const std::vector<BgTileImage> tiles = backgroundTiles(px.image);
         for (size_t i = 0; i < tiles.size(); i++) {
-            textureStore.push_back(convertTexture(tiles[i].image, fc.bitDepth, false));
+            textureStore.push_back(convert(tiles[i].image, false));
             textureStore.back().source = id + "image" + std::to_string(i);
             b.image.push_back({tiles[i].x, tiles[i].y, tiles[i].image.width, tiles[i].image.height, 0, -1, 0, 0, &textureStore.back()});
         }
@@ -191,7 +195,7 @@ void bakeBackgrounds(BakedExport& bk) {
         std::vector<BgSheetSpot> spots;
         const std::vector<Image> sheets = layerSheets(px.image, lt, &spots);
         for (size_t i = 0; i < sheets.size(); i++) {
-            textureStore.push_back(convertTexture(sheets[i], fc.bitDepth, true));
+            textureStore.push_back(convert(sheets[i], true));
             textureStore.back().source = id + "layers" + std::to_string(i);
             b.sheets.push_back(&textureStore.back());
         }

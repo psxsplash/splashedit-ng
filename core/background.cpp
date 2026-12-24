@@ -544,6 +544,13 @@ Image crop(const Image& image, int x0, int y0, int w, int h, Keep keep, bool* an
 }
 }  // namespace
 
+std::vector<uint16_t> quantizeBackground(Image* image, BitDepth depth) {
+    if (depth == BitDepth::Bpp16) return {};
+    const std::vector<uint16_t> palette = buildPalette({image}, depth, true);
+    *image = decodeTexture(convertTexture(*image, depth, true, palette));
+    return palette;
+}
+
 std::vector<BgTileImage> backgroundTiles(const Image& image) {
     std::vector<BgTileImage> out;
     bool any = false;
