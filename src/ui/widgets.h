@@ -27,6 +27,8 @@ float anim(ImGuiID id, bool target, float speed = 14.0f);
 
 // Text drawing.
 ImVec2 measure(ImFont* font, float size, const char* text);
+// `s`, cut with "..." when it is wider than `width`.
+std::string fit(ImFont* font, float size, const std::string& s, float width);
 void text(ImDrawList* dl, ImVec2 pos, ImFont* font, float size, ImU32 col, const char* text);
 void textCentered(ImDrawList* dl, ImRect r, ImFont* font, float size, ImU32 col, const char* text);
 
@@ -176,7 +178,8 @@ bool textField(const char* id, ImRect r, const std::string& value, std::string* 
                size_t maxLen = 0, ImGuiInputTextCallback charFilter = nullptr, size_t countMax = 0);
 
 void dropdown(const char* id, ImRect r, const char* icon, const char* value);
-// A dropdown that opens a themed list under it. Returns the picked index, or -1.
+// A dropdown that opens a themed list under it, as wide as the field or its widest item needs up to 480 px; an item cut
+// even so shows whole in a tooltip (#520), as does a cut value in the closed field. Returns the picked index, or -1.
 int dropdownMenu(const char* id, ImRect r, const char* icon, const char* value, std::initializer_list<const char*> items, int current);
 int dropdownMenu(const char* id, ImRect r, const char* icon, const char* value, const std::vector<const char*>& items, int current);
 

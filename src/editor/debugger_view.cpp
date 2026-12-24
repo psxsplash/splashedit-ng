@@ -26,14 +26,6 @@ void say(const std::string& line) {
     std::fflush(stdout);
 }
 
-// `s` cut with "..." to fit `w` pixels in `font` at `size`.
-std::string fit(ImFont* font, float size, const std::string& s, float w) {
-    if (measure(font, size, s.c_str()).x <= w) return s;
-    std::string t = s;
-    while (!t.empty() && measure(font, size, (t + "...").c_str()).x > w) t.pop_back();
-    return t + "...";
-}
-
 ImU32 valueColor(const std::string& type) {
     if (type == "number") return code::number;
     if (type == "string") return code::string;
