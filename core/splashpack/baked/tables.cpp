@@ -87,13 +87,23 @@ void writeObjectNames(BakedExport& bk) {
     }
 }
 
+// A clip's near and far distance, unsigned 4.12 in PS1 units. 0, 0 stands for the
+// engine's own 82, 492, which are 2 m and 12 m at a GTE scaling of 100.
+static std::array<uint16_t, 2> clipDistances(const AudioComponent& a, float gte) {
+    if (a.farDistance > maxSoundDistance(gte)) return {0, 0};
+    const int nearRaw = roundToInt(a.nearDistance / gte * 4096.0f);
+    const int farRaw = std::max(roundToInt(a.farDistance / gte * 4096.0f), nearRaw + 1);
+    if (nearRaw == 82 && farRaw == 492) return {0, 0};
+    return {uint16_t(nearRaw), uint16_t(farRaw)};
+}
+
 void writeAudioTable(BakedExport& bk) {
     auto& audioSources = bk.audioSources;
     auto& audioData = bk.audioData;
     auto& w = bk.w;
     auto& audioTableOffsetPos = bk.audioTableOffsetPos;
     // ---- audio clip table (16 bytes each, then the names). The ADPCM goes in
-    // the .spu file, so dataOffset stays 0. Names are UTF-8 (2.4.0: ASCII).
+    // the .spu file. Names are UTF-8 (2.4.0: ASCII).
     if (!audioSources.empty()) {
         w.align4();
         w.patchU32(audioTableOffsetPos, uint32_t(w.pos()));
@@ -107,7 +117,7 @@ void writeAudioTable(BakedExport& bk) {
                 while (cut > 0 && (uint8_t(n[cut]) & 0xC0) == 0x80) cut--;
                 n.resize(cut);
             }
-            w.u32(0);
+            for (const uint16_t d : clipDistances(a, bk.gte)) w.u16(d);
             w.u32(uint32_t(audioData[i].size()));
             w.u16(uint16_t(a.sampleRate));
             w.u8(a.loop ? 1 : 0);

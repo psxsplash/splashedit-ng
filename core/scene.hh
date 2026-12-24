@@ -278,8 +278,15 @@ struct AudioComponent {
     // The clip's voices feed the reverb (psxsplash EON). Off for clips that
     // should stay dry wherever they play: UI sounds, music stingers.
     bool reverbSend = true;
+    // How far a sound of Audio.PlayAt is heard, in metres: full volume up to the
+    // first, silence from the second on. Always 0 <= near < far.
+    float nearDistance = 2.0f;
+    float farDistance = 12.0f;
     ExtraKeys extra;
 };
+
+// The furthest a clip's farDistance can be: the splashpack holds it as an unsigned 4.12.
+inline float maxSoundDistance(float gteScaling) { return 15.99f * gteScaling; }
 
 // PSXInteractable
 struct InteractableComponent {

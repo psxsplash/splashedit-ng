@@ -243,7 +243,7 @@ Untextured: UVs all zero, `tpage = 0xFFFF`, clut = 0. Reader: `Tri`, `static_ass
 
 ### 2.13 Object name table (header nameTableOffset). `AlignToFourBytes`, then per exporter `{u8 len, bytes(UTF-8 of name truncated to 24 chars), 0}`. Reader walks `nameLen + 1` bytes per object.
 
-### 2.14 Audio clip table (header audioTableOffset; only if audioClipCount>0). `AlignToFourBytes`, then `audioClipCount` x 16 B `{ u32 dataOffset=0, u32 sizeBytes, u16 sampleRate, u8 loop, u8 nameLen, u32 nameOffset }`, then all names (ASCII, NUL-terminated, name truncated to 255 chars) with nameOffset backfilled. Reader reads the same 16 B (R:splashpack.cpp "dataOff, size, rate, loop, nameLen, nameOff"); ADPCM data comes from `.spu`.
+### 2.14 Audio clip table (header audioTableOffset; only if audioClipCount>0). `AlignToFourBytes`, then `audioClipCount` x 16 B `{ u16 near, u16 far, u32 sizeBytes, u16 sampleRate, u8 loop, u8 nameLen, u32 nameOffset }`, then all names (ASCII, NUL-terminated, name truncated to 255 chars) with nameOffset backfilled. Reader reads the same 16 B; ADPCM data comes from `.spu`. `near` and `far` are the distances of `Audio.PlayAt` for this clip, `metres/gte*4096` unsigned; both 0 = the engine's own, 82 and 492 (2 m and 12 m at a GTE scaling of 100), and the exporter writes 0 for exactly those. They were one `u32 dataOffset`, 0 since v20, which engines without them read and drop, so the version stays.
 
 ### 2.15 Cutscenes (header cutsceneTableOffset; only if cutsceneCount>0) - `PSXCutsceneExporter.ExportCutscenes`
 Caps: 16 cutscenes, 16 tracks, 64 keyframes/track, 64 audio events, 16 skin-anim events, names 24 chars (writer consts, equal to R:cutscene.hh).

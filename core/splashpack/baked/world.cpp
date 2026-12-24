@@ -52,6 +52,12 @@ std::optional<ExportResult> loadScriptsAndAudio(BakedExport& bk) {
     // Audio clips: SPU-ADPCM, laid out as core/audio.hh's encodeSpuAdpcm writes it.
     for (const FlatObject* fo : audioSources) {
         const AudioComponent& a = *fo->object->audio;
+        const float most = maxSoundDistance(scene.settings.gteScaling);
+        // An untouched pair is written as the engine's own at any scaling.
+        const AudioComponent untouched;
+        if (a.farDistance > most && (a.farDistance != untouched.farDistance || a.nearDistance != untouched.nearDistance))
+            res.errors.push_back("object '" + fo->object->name + "': its sound is heard up to " + std::to_string(std::lround(a.farDistance)) +
+                                 " m, at this GTE scaling Far can be at most " + std::to_string(int(most)) + " m");
         std::vector<uint8_t> data;
         if (!a.clip.empty()) {
             try {
