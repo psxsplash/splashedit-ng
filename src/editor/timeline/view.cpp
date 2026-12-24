@@ -46,6 +46,13 @@ void TimelinePanel::validate(const editor::Document& doc) {
         m_sel = {};
         m_fitPending = true;
     }
+    // Tracks moved, added or removed since (or that undone): the selected keys
+    // are still the same ones.
+    const std::vector<splash::CutsceneTrack>* tracks = editor::seqTracks(doc, m_ref);
+    editor::TrackIds ids = tracks ? editor::trackIds(*tracks) : editor::TrackIds{};
+    if (m_selRef == m_ref) m_sel = editor::followTracks(std::move(m_sel), m_selTracks, ids);
+    m_selRef = m_ref;
+    m_selTracks = std::move(ids);
     std::erase_if(m_sel.keys, [&](const KeyRef& k) { return !editor::key(doc, m_ref, k); });
     const auto* audio = editor::seqAudio(doc, m_ref);
     const auto* skin = editor::seqSkin(doc, m_ref);
@@ -187,8 +194,11 @@ void TimelinePanel::draw(ImDrawList* dl, editor::Document& doc) {
         std::snprintf(tc, sizeof tc, "TRACKS  %d / %d", int(editor::seqTracks(doc, m_ref)->size()), editor::maxTracks(m_ref.kind));
         text(dl, ImVec2(corner.Min.x + space::md, corner.Min.y + 6), fonts().medium, type::caption, color::textFaint, tc);
         ruler(dl, rulerR, len);
-        lanes(dl, labels, body, doc);
+        // The key row before the lanes: a press on a lane selects at once, and
+        // a field being typed in commits on that same press, so it has to run
+        // while the selection is still the one it edits (#521).
         keyRow(dl, keyRowR, doc);
+        lanes(dl, labels, body, doc);
     }
     // The note (a refused rename, a delete), over the lanes' bottom right.
     if (ImGui::GetTime() < m_noteUntil) {

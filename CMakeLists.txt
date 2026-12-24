@@ -402,6 +402,7 @@ add_executable(splashedit
     src/ui/widgets/menus.cpp
     src/ui/widgets/picker.cpp
     src/ui/widgets/misc.cpp
+    src/ui/widgets/row_drag.cpp
     src/ui/file_dialog.cpp
     src/ui/texture_image.cpp
     src/viewport/ps1view/mat4.cpp

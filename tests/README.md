@@ -1342,6 +1342,19 @@ screenshot (`control <name> at x0,y0 x1,y1`). All read back from the saved scene
 
     python3 -m pytest tests/gui/test_timelinekeyrow.py --editor <splashedit>
 
+`gui/test_timelineedittarget.py` opens a field of that row on one key or event, types without Enter,
+then clicks another key, an event or empty lane space: what was typed lands on the first one, and the
+one clicked keeps its values (#521):
+
+    python3 -m pytest tests/gui/test_timelineedittarget.py --editor <splashedit>
+
+`gui/test_timelinesort.py` orders the Timeline's tracks by hand (#522): a lane's name dragged down and
+up, one Ctrl+Z, a drop where it was, the lane menu's Move up and Move down, a drag held at the bottom
+of a list longer than the panel, and a selected key that is still the one Delete removes after a move
+and after its undo:
+
+    python3 -m pytest tests/gui/test_timelinesort.py --editor <splashedit>
+
 `emulator_tests` (in ctest) stops a child that ignores being asked to close, the way pcsx-redux
 without its UI ignores WM_CLOSE on Windows; `stop()` must still return.
 It does the same for the command shell a console terminal runs, checks that what a shell started ends

@@ -225,6 +225,17 @@ SeqRef shownAfterRemove(const Document& doc, SeqRef open, SeqRef removed);
 // already there, or the sequence has maxTracks(ref.kind).
 int addTrack(Document& doc, SeqRef ref, splash::TrackType type, const std::string& target);
 bool removeTrack(Document& doc, SeqRef ref, int track);
+// Moves the track at `from` to index `to`, the ones between shifting by one.
+// The order is also the one the console applies them in: where two drive the
+// same thing (a Follow Path and a position track) the lower one wins.
+bool moveTrack(Document& doc, SeqRef ref, int from, int to);
+// Which track is which when their order changes: what each drives.
+using TrackIds = std::vector<std::pair<splash::TrackType, std::string>>;
+TrackIds trackIds(const std::vector<splash::CutsceneTrack>& tracks);
+// `sel`, made when the tracks were `before`, on the same tracks now that they
+// are `after` (one moved, added or removed, or that undone). Keys of a track
+// that is gone go; a track pointed at another target keeps its own.
+Selection followTracks(Selection sel, const TrackIds& before, const TrackIds& after);
 // A Follow Path track: target is the object that rides (empty = the camera,
 // cutscenes only), path the path object's name. -1 when not added (the same
 // target already follows a path here, or the track limit).

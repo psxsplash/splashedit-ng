@@ -4,7 +4,8 @@
 // click to select (Ctrl or Shift adds), drag on empty lane space to box-select
 // across lanes, drag a selected item to move the whole selection (whole
 // frames; past the lanes' left or right edge the view scrolls along),
-// double-click a lane to key it at the scrub head, Delete to remove, Ctrl+C /
+// double-click a lane to key it at the scrub head, drag a lane's name to move
+// the track up or down, Delete to remove, Ctrl+C /
 // Ctrl+V to copy and paste at the scrub head (adding a track a key needs).
 // A skin event whose object or clip is gone draws red. The row at the bottom
 // edits the selected key or event. Every edit goes through
@@ -123,6 +124,9 @@ private:
     editor::SeqRef m_ref;
     unsigned m_loadId = ~0u;
     editor::Selection m_sel;
+    // The tracks m_sel's keys were picked in, to follow them when the order changes.
+    editor::SeqRef m_selRef;
+    editor::TrackIds m_selTracks;
     // Ctrl+C's keys and events, for Ctrl+V in this sequence or another.
     editor::TimelineClipboard m_clip;
     // A box select: where it started (frame, and y in the lanes' scrolled

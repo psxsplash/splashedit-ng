@@ -157,6 +157,8 @@ void beginTextEdit(const char* id, const std::string& initial);
 // Without it such an edit is dropped.
 void beginTextEdit(const char* id, const std::string& initial, std::function<void(const std::string&)> orphanCommit);
 bool textEditing(const char* id);
+// Whether any field is being typed in.
+bool textEditOpen();
 // Once a frame, right after ImGui::NewFrame(): an edit whose textEdit() was not
 // called during the frame before is committed (see beginTextEdit) or dropped.
 void textEditNewFrame();
