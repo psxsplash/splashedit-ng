@@ -29,7 +29,7 @@ static void updateModels(State& st, editor::Document& doc) {
         std::string err;
         if (editor::setPivot(doc, pr->path, editor::PivotMode(pr->mode), pr->at, &err)) {
             notify(st, "Pivot set on " + mesh, false);
-            st.importPanel.pivotCustom = false;
+            for (float& v : st.importPanel.pivotAt) v = 0;
             scriptLine(nullptr, "pivot: set " + mesh);
         } else {
             notify(st, "Pivot not set: " + err, true);

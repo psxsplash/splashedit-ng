@@ -544,8 +544,14 @@ struct State {
         std::optional<std::vector<int>> pivotFor;
         double pivotChecked = -2;
         std::string pivotBlocked;
+        // It stays open after an Apply, for the next correction (#526).
         bool pivotCustom = false;
+        // How far to move the origin from where it is, in the mesh's space.
         float pivotAt[3] = {0, 0, 0};
+        // The In scene button: the Scene view's move handles set pivotAt
+        // while the row is on screen (pivotShown: the frame it last was).
+        bool pivotHandles = false;
+        int pivotShown = -1;
         // Picked this frame, set next (it imports the model again, which can
         // rebuild the object the inspector is drawing): the object, the
         // editor::PivotMode and the Custom point.

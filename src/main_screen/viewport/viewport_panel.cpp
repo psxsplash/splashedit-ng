@@ -421,7 +421,21 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
                 }
                 // Content of a prefab instance does not move here: no handles.
                 const bool sculpting = fo.object->terrain && st.terrainTool >= 0;
-                if (multi) {
+                State::ImportPanel& ip = st.importPanel;
+                if (!multi && !posed && !sculpting && ip.pivotHandles && ip.pivotFor == doc.selection() &&
+                    ip.pivotShown >= ImGui::GetFrameCount() - 1) {
+                    // Custom pivot's In scene button (#526): the handles stand at the
+                    // point the mesh's origin would go to, in place of the tool's.
+                    splash::FlatObject at = fo;
+                    const splash::Vec3 was{ip.pivotAt[0], ip.pivotAt[1], ip.pivotAt[2]}, w = fo.localToWorld.point(was);
+                    at.worldPosition = w;
+                    at.localToWorld.m[0][3] = w.x, at.localToWorld.m[1][3] = w.y, at.localToWorld.m[2][3] = w.z;
+                    const std::function<void(splash::Vec3)> place = [&](splash::Vec3 to) {
+                        const splash::Vec3 p = was + worldToParentDelta(&fo.localToWorld, to - w);
+                        ip.pivotAt[0] = p.x, ip.pivotAt[1] = p.y, ip.pivotAt[2] = p.z;
+                    };
+                    moveGizmo(st, dl, view, r, doc, at, nullptr, nullptr, &place);
+                } else if (multi) {
                     // Several objects (#263): one gizmo at the centre of their
                     // origins moves them all. An object under another selected
                     // one moves with it, and prefab content does not move; an

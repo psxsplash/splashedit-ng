@@ -88,9 +88,11 @@ void editItems(editor::Document& doc, const GizmoItems& items, const std::string
 // projected onto the arrow; dragging the plane follows the mouse across the
 // horizontal plane through the object. One drag is one undo step.
 // With `group` (several objects selected), `fo` sits at their centre and
-// every item moves by the same world delta.
+// every item moves by the same world delta. With `place`, a drag edits no
+// object: it is given each new world position (the pivot's handles, #526),
+// snapped only while Ctrl is held.
 void moveGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, editor::Document& doc, const splash::FlatObject& fo,
-                      const splash::Mat34* parentToWorld, const GizmoItems* group) {
+                      const splash::Mat34* parentToWorld, const GizmoItems* group, const std::function<void(splash::Vec3)>* place) {
     ImGuiContext& g = *GImGui;
     ImGuiIO& io = ImGui::GetIO();
     const ImGuiID gid = ImGui::GetID("##gizmo");
@@ -189,12 +191,14 @@ void moveGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, edi
                 nw.z += hit.z - drag.startHit.z;
             }
             // Snap the moved world coordinates to the grid.
-            if (moved && (st.snap || io.KeyCtrl)) {
+            if (moved && ((st.snap && !place) || io.KeyCtrl)) {
                 const float step = st.play.tools.snapSteps.move;
                 for (int i = 0; i < 3; ++i)
                     if (drag.handle == i || (drag.handle == 3 && i != 1)) component(nw, i) = editor::snapTo(component(nw, i), step);
             }
-            if (!drag.group.empty()) {
+            if (place) {
+                if (moved) (*place)(nw);
+            } else if (!drag.group.empty()) {
                 const splash::Vec3 d = nw - drag.startWorld;
                 if (moved)
                     editItems(doc, drag.group, "gizmo.move",
