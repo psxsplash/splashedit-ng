@@ -606,7 +606,8 @@ void editItems(editor::Document& doc, const GizmoItems& items, const std::string
                       const std::function<void(const State::GizmoDrag::Item&, splash::Transform&)>& fn);
 
 void moveGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, editor::Document& doc, const splash::FlatObject& fo,
-                      const splash::Mat34* parentToWorld, const GizmoItems* group = nullptr);
+                      const splash::Mat34* parentToWorld, const GizmoItems* group = nullptr,
+                      const std::function<void(splash::Vec3)>* place = nullptr);
 
 extern const splash::Vec3 kAxis[3];
 
