@@ -44,8 +44,8 @@ struct LicenceSector {
 // 00). Any other size returns no sectors and sets `error`, naming the size.
 std::vector<LicenceSector> parseLicence(const std::vector<uint8_t>& bytes, std::string& error);
 
-// The "psxsplash" licence: Unity splashedit's SPLASHLICENSE.DAT (MIT,
-// psxsplash; 12 x 2336 bytes), its "Created with psxsplash" text at LBA 4.
+// The "psxsplash" licence: psxsplash's own logo in the Japan layout (12 x 2336
+// bytes), the "Created with psxsplash" text at LBA 4.
 const std::vector<uint8_t>& psxsplashLicence();
 
 // A licence logo model: a TMD file (id 0x41, flags 0, one object) whose
