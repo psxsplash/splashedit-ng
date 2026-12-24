@@ -188,16 +188,6 @@ static bool isUnder(const editor::ObjectPath& p, const editor::ObjectPath& ances
     return p.size() >= ancestor.size() && std::equal(ancestor.begin(), ancestor.end(), p.begin());
 }
 
-RowDragState& rowDragState() {
-    static RowDragState s;
-    return s;
-}
-
-int g_rowDragEscaped = -1;  // the frame Escape ended a drag
-
-// A row is dragged, or Escape ended a drag this frame (so it closes nothing).
-bool rowDragging() { return rowDragState().dragging || g_rowDragEscaped == ImGui::GetFrameCount(); }
-
 // While a row is dragged: the drop the mouse points at over row `rr`, which
 // shows the object at `path` (its top quarter drops before it, the bottom
 // quarter after it or, when it is open, as its first child, and the middle into it).

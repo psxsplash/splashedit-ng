@@ -264,6 +264,9 @@ Camera and object position and rotation tracks can have `"axes": "y"`, the axes 
 offsets from where the target is when playback starts. For `objectRotation` both work from the
 rotation the object has in the scene.
 
+The console applies `tracks` in their order in the file: where a follow path and a position track
+drive the same target, the later one wins.
+
 Track types and the units of `value`: `cameraPosition`, `objectPosition` (scene units; at most 8 PSX
 units, 8 x gteScaling, from the origin), `cameraRotation`, `objectRotation` (Euler degrees, as the
 object transform), `objectActive`, `uiCanvasVisible`, `uiElementVisible`, `rumbleSmall` (x above 0.5

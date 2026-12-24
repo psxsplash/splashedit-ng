@@ -1,5 +1,5 @@
 // A list's drag-to-reorder arithmetic (Build scenes, disc tracks, patrol and
-// path points, the Strings window): where a row dropped in a gap lands, and
+// path points, the Strings window, the Timeline's tracks): where a row dropped in a gap lands, and
 // the move itself. Kept apart from the widgets (no ImGui) so editor_tests can
 // check it. A gap `slot` of a list of `n` rows is 0..n: just before row
 // `slot`, n after the last.

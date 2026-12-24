@@ -46,6 +46,13 @@ void TimelinePanel::validate(const editor::Document& doc) {
         m_sel = {};
         m_fitPending = true;
     }
+    // Tracks moved, added or removed since (or that undone): the selected keys
+    // are still the same ones.
+    const std::vector<splash::CutsceneTrack>* tracks = editor::seqTracks(doc, m_ref);
+    editor::TrackIds ids = tracks ? editor::trackIds(*tracks) : editor::TrackIds{};
+    if (m_selRef == m_ref) m_sel = editor::followTracks(std::move(m_sel), m_selTracks, ids);
+    m_selRef = m_ref;
+    m_selTracks = std::move(ids);
     std::erase_if(m_sel.keys, [&](const KeyRef& k) { return !editor::key(doc, m_ref, k); });
     const auto* audio = editor::seqAudio(doc, m_ref);
     const auto* skin = editor::seqSkin(doc, m_ref);
