@@ -175,10 +175,10 @@ jobs:
         run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" sh tests/restartcheck.sh build/splashedit build/emulator_tests
       - name: GUI tests (pytest)
         if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" .venv-tests/bin/python -m pytest tests/gui --ignore=tests/gui/test_discmovielist.py --editor build/splashedit --cli build/cli/splashpack-cli --emulator-tests build/emulator_tests -v
-      - name: Disc movies list
+        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" .venv-tests/bin/python -m pytest tests/gui --ignore=tests/gui/test_discmovielist.py --ignore=tests/gui/test_discsonglist.py --editor build/splashedit --cli build/cli/splashpack-cli --emulator-tests build/emulator_tests -v
+      - name: Disc movies and songs lists
         if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x1300x24" .venv-tests/bin/python -m pytest tests/gui/test_discmovielist.py --editor build/splashedit -v
+        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x1300x24" .venv-tests/bin/python -m pytest tests/gui/test_discmovielist.py tests/gui/test_discsonglist.py --editor build/splashedit -v
       # One download: the editor with its assets, the example project, the
       # engine and the latest pcsx-redux dev build for this OS.
       - uses: actions/download-artifact@v4

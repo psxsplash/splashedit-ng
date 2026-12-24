@@ -12,9 +12,9 @@
 #  - The open scene's String prefixes (a scene setting) in the window.
 # The editor prints "strings: table ...", "strings: key <key> [<text>]...",
 # "strings: preview <id>" and "strings: scene prefixes ...".
-import json, os, re, shutil, subprocess, tempfile
-from support import TESTS as here
+import json, os, re, shutil, subprocess
 from support.editor import ENV
+from support.projects import ui_project_dir
 
 
 def table(d):
@@ -35,19 +35,10 @@ def test_stringseditor(editor, check):
     def project(keyed=None):
         """tests/ui/ui.scene as a project of its own (fonts and texture copied in)
     with STRINGS as its strings.json; `keyed` maps element names to keys."""
-        d = os.path.join(tempfile.mkdtemp(), 'ui')
-        os.makedirs(os.path.join(d, 'fonts'))
-        os.makedirs(os.path.join(d, 'textures'))
-        s = json.load(open(os.path.join(here, 'ui', 'ui.scene'), encoding='utf-8'))
-        for f in s['fonts']:
-            shutil.copy(os.path.join(here, 'ui', f['source']), os.path.join(d, 'fonts'))
-            f['source'] = 'fonts/' + os.path.basename(f['source'])
-        for e in s['canvases'][0]['elements']:
-            if 'texture' in e:
-                shutil.copy(os.path.join(here, 'ui', e['texture']), os.path.join(d, 'textures'))
-                e['texture'] = 'textures/' + os.path.basename(e['texture'])
-            if keyed and e['name'] in keyed: e['textKey'] = keyed[e['name']]
-        json.dump(s, open(os.path.join(d, 'ui.scene'), 'w'), indent=1)
+        def mutate(s):
+            for e in s['canvases'][0]['elements']:
+                if e['name'] in keyed: e['textKey'] = keyed[e['name']]
+        d = ui_project_dir(mutate if keyed else None)
         json.dump(STRINGS, open(os.path.join(d, 'strings.json'), 'w'), indent=1)
         return d
 
@@ -118,6 +109,11 @@ def test_stringseditor(editor, check):
 
     out, d, shot = run(row('sys') + ['--click', '@ui.textkey'] + W + ['--click', '@##textkeys/hud.big'] + W, ui=True, save=True)
     check('the Text key picker keys the element', elements(d)['sys'].get('textKey') == 'hud.big', elements(d)['sys'])
+
+    # Back to None: the element shows its own text again (#517).
+    out, d, shot = run(row('sys') + ['--click', '@ui.textkey'] + W + ['--click', '@##textkeys/None'] + W, d=project({'sys': 'hud.big'}),
+                       ui=True, save=True)
+    check('picking None clears the key', os.path.exists(shot) and 'textKey' not in elements(d)['sys'], (out[-300:], elements(d)['sys']))
 
     # ---- The preview language: the canvas draws the keyed text in it.
     d = project({'sys': 'hud.big'})

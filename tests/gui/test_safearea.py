@@ -11,11 +11,12 @@
 # bar edge wider than S-video, RGB not at all, and adds scanlines. The UI
 # tab's header toggle (@ui.safearea) draws the same guides over the screen
 # (@ui.screen). Every toggle is saved in the play settings (--play-settings).
-import json, os, shutil, stat, subprocess, tempfile
+import os, shutil, stat, subprocess, tempfile
 from support import TESTS as here
 from support.editor import launch
 from support.pixels import px
 from support.png import read_png_rgb as png_rgb
+from support.projects import ui_project_dir
 
 
 # The PNG reader test_uiscale.py uses (no third-party modules).
@@ -104,21 +105,11 @@ def test_safearea(editor, keep, check):
         return out
 
     def run(args, settings, size=None, ui=False, shot=None):
-        project = os.path.join(tempfile.mkdtemp(), 'p')
         if ui:
-            os.makedirs(os.path.join(project, 'fonts'))
-            os.makedirs(os.path.join(project, 'textures'))
-            s = json.load(open(os.path.join(here, 'ui', 'ui.scene'), encoding='utf-8'))
-            for f in s['fonts']:
-                shutil.copy(os.path.join(here, 'ui', f['source']), os.path.join(project, 'fonts'))
-                f['source'] = 'fonts/' + os.path.basename(f['source'])
-            for e in s['canvases'][0]['elements']:
-                if 'texture' in e:
-                    shutil.copy(os.path.join(here, 'ui', e['texture']), os.path.join(project, 'textures'))
-                    e['texture'] = 'textures/' + os.path.basename(e['texture'])
-            json.dump(s, open(os.path.join(project, 'ui.scene'), 'w'), indent=1)
+            project = ui_project_dir()
             cmd = [editor, '--size', '1600x960', '--project', project, '--ui']
         else:
+            project = os.path.join(tempfile.mkdtemp(), 'p')
             shutil.copytree(example, project)
             cmd = [editor, '--size', '1600x960', '--project', project, '--scene', os.path.join(project, 'courtyard.scene'),
                    '--wait', '10', '--key', 'f5', '--wait', '240']

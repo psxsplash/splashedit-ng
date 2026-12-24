@@ -26,14 +26,22 @@ float angleStep(float prev, float now);
 // Rounds `v` to the nearest multiple of `step` (step <= 0 leaves v alone).
 float snapTo(float v, float step);
 
-constexpr float kRotateSnapDeg = 15.0f;
-constexpr float kScaleSnap = 0.1f;
+// What the gizmos' drags snap to: moves to multiples of `move` metres in the
+// world, turns to `turn` degrees, scales to `scale`. Any of them 0 or less
+// snaps nothing.
+struct SnapSteps {
+    float move = 0.25f, turn = 15, scale = 0.1f;
+    bool operator==(const SnapSteps&) const = default;
+};
+// Each step held to what its field takes; one that is not a number becomes the usual one.
+SnapSteps clampSnapSteps(SnapSteps s);
+constexpr float kMinMoveSnap = 0.01f, kMaxMoveSnap = 100, kMinTurnSnap = 0.1f, kMaxTurnSnap = 180, kMinScaleSnap = 0.01f, kMaxScaleSnap = 10;
 // Smallest scale magnitude the gizmo produces: a scale never reaches zero.
 constexpr float kMinScale = 0.01f;
 
 // The rotate gizmo's angle in degrees for an accumulated drag of `radians`,
-// snapped to kRotateSnapDeg when `snap`.
-float rotateDragDegrees(float radians, bool snap);
+// snapped to multiples of `step` degrees (0: not snapped).
+float rotateDragDegrees(float radians, float step);
 
 // Keeps a scale component away from zero: its magnitude is at least
 // kMinScale and its sign is that of `reference` (the value before the drag),
@@ -42,18 +50,18 @@ float rotateDragDegrees(float radians, bool snap);
 float clampScale(float v, float reference);
 
 // One scale component after an axis drag: `start` times `factor`, snapped to
-// kScaleSnap when `snap`, then clamped (see clampScale).
-float scaleAxis(float start, float factor, bool snap);
+// multiples of `step` (0: not snapped), then clamped (see clampScale).
+float scaleAxis(float start, float factor, float step);
 
-// Every component times `factor` (the uniform centre handle). With `snap`
-// the factor, not the components, is snapped to kScaleSnap, so the
-// proportions survive. Clamped per component.
-splash::Vec3 scaleUniform(splash::Vec3 start, float factor, bool snap);
+// Every component times `factor` (the uniform centre handle). The factor, not
+// the components, is snapped to `step`, so the proportions survive. Clamped
+// per component.
+splash::Vec3 scaleUniform(splash::Vec3 start, float factor, float step);
 
 // A plane handle: components `a` and `b` scaled together as scaleUniform
 // scales all three (the factor snapped, each clamped); the third is left
 // as it was.
-splash::Vec3 scalePlane(splash::Vec3 start, int a, int b, float factor, bool snap);
+splash::Vec3 scalePlane(splash::Vec3 start, int a, int b, float factor, float step);
 
 // The inspector's Scale field with its lock on: component `axis` was given
 // `value`, and every component is multiplied by the same factor,

@@ -167,10 +167,11 @@ that scene's own export, and no `SCENE2`.
 `cli/test_discmovie.py` puts the three STR layouts and a .sbs on a disc and reads them back as a
 drive does: every sector's subheader as it went in, Form 2 sectors kept Form 2 with their EDC, 2048
 bytes a sector in the directory. What is no movie, and a name the disc cannot hold, write no image.
-`gui/test_discmovielist.py` drives the Disc section's Movies list through the GUI, in a display 1300 tall.
+`gui/test_discmovielist.py` drives the Disc section's Movies list through the GUI, in a display 1300 tall, and
+`gui/test_discsonglist.py` its Songs list, with `audio/tune.xm` (written by `audio/makesong.py`).
 
     python3 -m pytest cli/test_discmovie.py --cli <splashpack-cli>
-    xvfb-run -a -s "-screen 0 1600x1300x24" python3 -m pytest tests/gui/test_discmovielist.py --editor <splashedit>
+    xvfb-run -a -s "-screen 0 1600x1300x24" python3 -m pytest tests/gui/test_discmovielist.py tests/gui/test_discsonglist.py --editor <splashedit>
 
 `cli/test_archive.py` builds `disc --archive` of the courtyard and a streamed copy with a CD-DA track
 and a stand-in archive engine, then reads it as psxsplash's archive loader does: the root at LBA 22
@@ -707,6 +708,11 @@ whose collider is dynamic must skip it (`| skipped Crate dynamic`, `obj.dexclude
 display (CI runs it under `xvfb-run`).
 
     python3 -m pytest tests/gui/test_decal.py --editor <splashedit> [--keep screenshot.png]
+
+`gui/test_platformswitch.py` checks the Platform switch of a static collider: saved, undone, switched on
+several objects at once, and absent on a dynamic collider. Needs a display.
+
+    python3 -m pytest tests/gui/test_platformswitch.py --editor <splashedit>
 
 `gui/test_statusbudget.py` checks the status bar's Triangles meter and what the meters show when the
 live export fails. It builds a temp project with one flat grid mesh: 1700 triangles must print

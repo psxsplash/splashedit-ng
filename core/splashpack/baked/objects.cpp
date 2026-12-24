@@ -124,7 +124,8 @@ std::optional<ExportResult> collectExporters(BakedExport& bk) {
             // A script needs a game object to run on, and an agent is one (its
             // actor id is its game object index + 1). Without a mesh it ships as
             // one with no triangles, which the engine draws as nothing.
-            if (fo.object->script || fo.object->agent || fo.object->decal) {
+            // So does one others hit: what hits it is told which object it is.
+            if (fo.object->script || fo.object->agent || fo.object->decal || fo.object->hitBox) {
                 static const MeshComponent noMeshComponent = [] {
                     MeshComponent mc;
                     mc.dynamicLighting = DynamicLighting::Off;

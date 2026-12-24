@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <map>
 
+#include "editor/flat_object.hh"
 #include "editor/pick.hh"
 #include "editor/vertex_ao.hh"
 #include "splashpack.hh"
@@ -13,12 +14,6 @@
 namespace editor {
 
 namespace {
-
-const splash::FlatObject* flatOf(const std::vector<splash::FlatObject>& flats, const splash::Object* o) {
-    for (const splash::FlatObject& fo : flats)
-        if (fo.object == o) return &fo;
-    return nullptr;
-}
 
 Rgb toBytes(splash::Vec3 c) { return {splash::colorToPsx(c.x), splash::colorToPsx(c.y), splash::colorToPsx(c.z)}; }
 

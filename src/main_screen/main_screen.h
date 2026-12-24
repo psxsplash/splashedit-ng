@@ -128,8 +128,7 @@ struct State {
     bool openAddObject = false;
     bool openAddComponent = false;
     std::string pickQuery;
-    // Gizmo snapping: move to 0.25 m, rotate to 15 degrees, scale to 0.1.
-    // Ctrl snaps while it is off.
+    // Gizmo snapping, to the steps in play.tools.snapSteps. Ctrl snaps while it is off.
     bool snap = true;
     // The inspector's Scale lock (#264; on or off in play.tools.scaleLock):
     // scaleLockFrom is the scale an edit under the lock began from,

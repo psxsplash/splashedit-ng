@@ -513,6 +513,9 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
         int pick = pickRow("shape", "lshape", "Shape", "Static never moves. Dynamic can be moved by scripts. None turns collision off.", cur,
                            mixed, colliderLabel(pk), {"Static", "Dynamic", "None"});
         if (pick >= 0) editAll([&](splash::Object& ob) { ob.collider->kind = kinds[pick]; });
+        if (all([](const splash::Object& o) { return o.collider->kind == splash::ColliderKind::Static; }))
+            toggleAll("platform", "Platform", kPlatformTip, [](const splash::Object& o) { return o.collider->platform; },
+                      [](splash::Object& ob, bool v) { ob.collider->platform = v; });
         sectionEnd(top);
     }
 

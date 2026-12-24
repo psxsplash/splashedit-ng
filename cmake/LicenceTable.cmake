@@ -24,6 +24,18 @@ function(splashedit_licence)
     set(SPLASHEDIT_LIC_${_LIC_ID}_EXTRACT "${_LIC_EXTRACT}" PARENT_SCOPE)
 endfunction()
 
+# splashedit_no_licence(<name or path> <why>): a target, a system package or a
+# directory of media that needs no entry: ours, or not shipped by us. An entry
+# may also be named here for a target called otherwise (recast is built from
+# recastnavigation): give its id as the reason with a leading '='.
+function(splashedit_no_licence WHAT WHY)
+    if(WHY STREQUAL "")
+        message(FATAL_ERROR "splashedit_no_licence(${WHAT}): say why")
+    endif()
+    set(SPLASHEDIT_NO_LICENCE ${SPLASHEDIT_NO_LICENCE} "${WHAT}" PARENT_SCOPE)
+    set(SPLASHEDIT_NO_LICENCE_${WHAT} "${WHY}" PARENT_SCOPE)
+endfunction()
+
 # Fails (FATAL_ERROR, naming every offender) when a dependency under ROOT has no
 # entry, or an entry's licence file is missing, empty or does not match its
 # EXTRACT. The dependencies are derived from ROOT's own files:
@@ -33,7 +45,13 @@ endfunction()
 #   - every `path =` in .gitmodules,
 #   - every ${SUPPORT_DIR}/third_party/<dir>/ that third_party/CMakeLists.txt
 #     compiles from the support submodule,
-#   - every *LICENSE* file in assets/fonts.
+#   - every *LICENSE* file in assets/fonts, and every font there, whose licence
+#     is the *LICENSE* file starting with the font's name up to its first '-',
+#   - every library those files add by hand (add_library, aliases aside) and
+#     every package they take from the system (find_package),
+#   - every picture, sound, font, model and icon under assets/, templates/ and
+#     examples/.
+# The last two pass with an entry or a splashedit_no_licence() line.
 # An in-tree copy of a fetched dependency's licence must carry its GIT_TAG in the
 # file name, so bumping the pin without refreshing the copy is caught.
 function(splashedit_check_licences ROOT)
@@ -99,6 +117,72 @@ function(splashedit_check_licences ROOT)
     foreach(id ${SPLASHEDIT_LIC_IDS})
         list(APPEND files "${SPLASHEDIT_LIC_${id}_FILE}")
     endforeach()
+    set(noted "")
+    foreach(w ${SPLASHEDIT_NO_LICENCE})
+        if(SPLASHEDIT_NO_LICENCE_${w} MATCHES "^=(.*)$")
+            string(TOLOWER "${CMAKE_MATCH_1}" as)
+            if(NOT as IN_LIST have)
+                string(APPEND errors "\n  '${w}' is covered by '${CMAKE_MATCH_1}', which has no entry")
+            endif()
+        endif()
+        string(TOLOWER "${w}" lw)
+        list(APPEND noted "${lw}")
+    endforeach()
+    foreach(f ${cmls})
+        if(NOT EXISTS "${f}")
+            continue()
+        endif()
+        file(STRINGS "${f}" lines REGEX "^[ \t]*([Aa][Dd][Dd]_[Ll][Ii][Bb][Rr][Aa][Rr][Yy]|[Ff][Ii][Nn][Dd]_[Pp][Aa][Cc][Kk][Aa][Gg][Ee])[ \t]*\\(")
+        foreach(l ${lines})
+            if(l MATCHES "[ \t]ALIAS[ \t]")
+                continue()
+            endif()
+            string(REGEX MATCH "^[ \t]*([A-Za-z_]+)[ \t]*\\([ \t]*([^ \t)]*)" m "${l}")
+            if("${CMAKE_MATCH_2}" STREQUAL "")
+                string(APPEND errors "\n  ${f}: put the name on the same line as ${CMAKE_MATCH_1}(, or this check cannot read it")
+                continue()
+            endif()
+            string(TOLOWER "${CMAKE_MATCH_2}" ln)
+            if(NOT ln IN_LIST have AND NOT ln IN_LIST noted)
+                string(APPEND errors "\n  ${CMAKE_MATCH_1}(${CMAKE_MATCH_2}) has no entry and no splashedit_no_licence() line")
+            endif()
+        endforeach()
+    endforeach()
+
+    foreach(dir assets templates examples)
+        file(GLOB_RECURSE media RELATIVE ${ROOT} ${ROOT}/${dir}/*)
+        foreach(m ${media})
+            string(TOLOWER "${m}" lm)
+            if(NOT lm MATCHES "\\.(png|jpg|jpeg|bmp|tga|gif|svg|ico|icns|wav|ogg|mp3|flac|xm|mod|it|ttf|otf|glb|gltf|fbx|obj|blend|mesh)$")
+                continue()
+            endif()
+            set(ok FALSE)
+            foreach(w ${SPLASHEDIT_NO_LICENCE})
+                string(FIND "${m}" "${w}/" at)
+                if(at EQUAL 0)
+                    set(ok TRUE)
+                    break()
+                endif()
+            endforeach()
+            if(NOT ok AND lm MATCHES "^assets/fonts/([^/-]+)[^/]*\\.(ttf|otf)$")
+                get_filename_component(family "${CMAKE_MATCH_1}" NAME_WE)
+                string(TOLOWER "${family}" family)
+                foreach(f ${files})
+                    get_filename_component(base "${f}" NAME)
+                    string(TOLOWER "${base}" base)
+                    string(FIND "${base}" "${family}-license" at)
+                    if(at EQUAL 0)
+                        set(ok TRUE)
+                        break()
+                    endif()
+                endforeach()
+            endif()
+            if(NOT ok)
+                string(APPEND errors "\n  '${m}' has no entry and is in no splashedit_no_licence() directory")
+            endif()
+        endforeach()
+    endforeach()
+
     file(GLOB fonts ${ROOT}/assets/fonts/*LICENSE*)
     foreach(f ${fonts})
         if(NOT f IN_LIST files)
@@ -146,7 +230,8 @@ function(splashedit_check_licences ROOT)
 
     if(errors)
         message(FATAL_ERROR "Third-party licence table (cmake/licences_list.cmake) is incomplete:${errors}\n"
-                            "Add a splashedit_licence() entry pointing at the dependency's own licence file.")
+                            "Add a splashedit_licence() entry pointing at the dependency's own licence file, "
+                            "or a splashedit_no_licence() line when it is ours or not shipped.")
     endif()
 endfunction()
 

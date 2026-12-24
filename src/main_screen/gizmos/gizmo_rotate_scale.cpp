@@ -5,7 +5,7 @@ namespace mainscreen {
 // The rotate gizmo: three world-axis rings (the axes move uses) at the move
 // gizmo's screen size. Dragging a ring turns the object about that axis by
 // the mouse's angle around the gizmo's centre on screen; snapping rounds the
-// turn to 15 degrees. One drag is one undo step.
+// turn to the set step. One drag is one undo step.
 // With `group`, every item turns about the world axis through the centre
 // `fo` sits at: its rotation turns and its origin swings round the centre.
 void rotateGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, editor::Document& doc, const splash::FlatObject& fo,
@@ -119,7 +119,7 @@ void rotateGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, e
                 drag.accum += editor::angleStep(drag.lastAngle, a);
                 drag.lastAngle = a;
             }
-            float deg = editor::rotateDragDegrees(drag.accum * drag.sign, st.snap || io.KeyCtrl);
+            float deg = editor::rotateDragDegrees(drag.accum * drag.sign, st.snap || io.KeyCtrl ? st.play.tools.snapSteps.turn : 0);
             drag.shown = deg;
             if (!drag.group.empty()) {
                 const float rad = deg * (editor::kPi / 180.0f);
@@ -255,7 +255,7 @@ static void gizmoCube(ImDrawList* dl, const viewport::Ps1View& view, ImRect r, s
 // local) ending in cubes, a centre cube for uniform scale, and a square
 // between each pair of handles that scales that pair together. Dragging a
 // handle by its own screen length doubles that axis; the centre scales by
-// the drag up and to the right, a square by the drag out through it. Snapping rounds to 0.1, and no component
+// the drag up and to the right, a square by the drag out through it. Snapping rounds to the set step, and no component
 // ever reaches zero or changes sign. One drag is one undo step.
 // With `group`, the handles lie along the primary object's axes at the
 // centre `fo` sits at. Each item's own scale changes as the primary's would
@@ -399,7 +399,7 @@ void scaleGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ed
         if (ImGui::IsMouseDown(0)) {
             ImVec2 m = io.MousePos - drag.startMouse;
             float factor = 1 + (m.x * drag.axisDir.x + m.y * drag.axisDir.y) / drag.handlePx;
-            const bool snap = st.snap || io.KeyCtrl;
+            const float snap = st.snap || io.KeyCtrl ? st.play.tools.snapSteps.scale : 0;
             splash::Vec3 ns = drag.startScale;
             if (drag.handle < 3) {
                 component(ns, drag.handle) = editor::scaleAxis(drag.startScale[drag.handle], factor, snap);

@@ -126,16 +126,31 @@ Object readObject(const json& j) {
             TriggerComponent t;
             if (c.contains("size")) t.size = vec3(c["size"]);
             if (c.contains("lua") && !c["lua"].is_null()) t.lua = c["lua"].get<std::string>();
-            if (c.contains("shape")) {
-                const std::string shape = c["shape"].get<std::string>();
-                size_t k = 0;
-                while (k < 3 && shape != kTriggerShapes[k]) k++;
-                if (k == 3) fail("object '" + o.name + "': trigger shape must be box, sphere or cylinder, not '" + shape + "'");
-                t.shape = TriggerShape(k);
-            }
+            t.shape = readShape(c, "object '" + o.name + "': trigger");
             t.reverb = readReverb(c, "object '" + o.name + "': trigger");
             t.extra = extrasOf(c, writeTrigger(t));
             o.trigger = t;
+        } else if (type == "hitbox") {
+            HitBoxComponent h;
+            const std::string where = "object '" + o.name + "': hitbox";
+            if (c.contains("center")) h.center = vec3(c["center"]);
+            if (c.contains("size")) h.size = vec3(c["size"]);
+            h.shape = readShape(c, where);
+            auto groups = [&](const char* key, int count) {
+                uint8_t bits = 0;
+                for (const json& g : c.value(key, json::array())) {
+                    const std::string name = g.get<std::string>();
+                    int k = 0;
+                    while (k < count && name != kHitGroupNames[k]) k++;
+                    if (k == count) fail(where + " " + key + ": no group '" + name + "'");
+                    bits |= uint8_t(1 << k);
+                }
+                return bits;
+            };
+            h.groups = groups("groups", kHitGroups);
+            h.hits = groups("hits", 8);
+            h.extra = extrasOf(c, writeHitBox(h));
+            o.hitBox = h;
         } else if (type == "room") {
             RoomComponent r;
             if (c.contains("size")) r.size = vec3(c["size"]);
@@ -362,6 +377,7 @@ json writeObject(const Object& o) {
     if (o.player) comps.push_back(writePlayer(*o.player));
     if (o.navigation) comps.push_back(writeNavigation(*o.navigation));
     if (o.trigger) comps.push_back(writeTrigger(*o.trigger));
+    if (o.hitBox) comps.push_back(writeHitBox(*o.hitBox));
     if (o.room) comps.push_back(writeRoom(*o.room));
     if (o.walkoff) comps.push_back(writeWalkoff(*o.walkoff));
     if (o.portal) comps.push_back(writePortal(*o.portal));

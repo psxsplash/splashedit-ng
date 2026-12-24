@@ -90,6 +90,7 @@ constexpr ImU32 player = rgb(0xff8fb1);
 constexpr ImU32 collider = rgb(0x46c98a);
 constexpr ImU32 nav = rgb(0x9fd36b);
 constexpr ImU32 trigger = rgb(0xe08cff);
+constexpr ImU32 hitBox = rgb(0xff7a6b);
 constexpr ImU32 interact = rgb(0xffb86b);
 constexpr ImU32 room = rgb(0x40e0d0);
 constexpr ImU32 portal = rgb(0xffe14d);
@@ -536,6 +537,14 @@ void SDLCALL onTrackPicked(void*, const char* const* files, int);
 
 extern const SDL_DialogFileFilter kAudioFilter[];
 
+extern std::mutex g_songMutex;
+
+extern std::optional<std::string> g_songPicked;
+
+void SDLCALL onSongPicked(void*, const char* const* files, int);
+
+extern const SDL_DialogFileFilter kSongFilter[];
+
 extern std::mutex g_movieMutex;
 
 extern std::optional<std::string> g_moviePicked;
@@ -729,6 +738,8 @@ void scaleGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ed
                        const GizmoItems* group = nullptr);
 
 const std::optional<splash::Bounds>& localBounds(const editor::Document& doc, const std::string& path);
+// Sets the object's Hit box to its mesh's bounds; nothing without a usable mesh.
+void fitHitBox(const editor::Document& doc, splash::Object& o);
 
 void selectedBoxGl(const editor::Document& doc, const splash::FlatObject& fo, viewport::Vec3* lo,
                           viewport::Vec3* hi);
@@ -887,6 +898,9 @@ const char* bppLabel(splash::BitDepth d);
 const char* lightingLabel(splash::VertexColorMode m);
 
 const char* colliderLabel(splash::ColliderKind k);
+// The Platform switch of a static collider, one object or several.
+inline constexpr const char* kPlatformTip =
+    "The player can jump onto it and walk off its edges. For raised blocks whose top is wider than twice the player's Radius.";
 
 const char* lightKindLabel(splash::LightKind k);
 
@@ -902,14 +916,14 @@ static constexpr const char* kFacingHint =
     "n: back to the camera, s: facing it; pass the object's yaw minus Camera.GetRotation().y";
 
 // The files the Project settings tab offers: the project's scenes, audio
-// files and movies, from one walk of its folder. The first walk for a
+// files, movies and songs, from one walk of its folder. The first walk for a
 // project is made at once; after that the folder is walked again every
 // second off the frame, and the lists are swapped in when it is done: three
 // walks of a big project folder on the frame stalled the editor every second,
 // and with it the pad input Play gets (#369).
 struct ProjectFileLists {
     std::vector<std::filesystem::path> scenes;
-    std::vector<std::string> audio, movies;  // project-relative, '/' separators
+    std::vector<std::string> audio, movies, songs;  // project-relative, '/' separators
 };
 
 const ProjectFileLists& projectFileLists(const std::filesystem::path& root, double now);

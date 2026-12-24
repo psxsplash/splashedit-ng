@@ -226,6 +226,19 @@ struct TriggerComponent {
     ExtraKeys extra;
 };
 
+// A hit box: a shape on an object that other objects' hit boxes touch, for
+// onCollision(self, other). Eight bits, psxsplash's HitBox::groups and ::hits.
+constexpr int kHitGroups = 7;             // A to G, bits 0 to 6
+constexpr uint8_t kHitsPlayer = 0x80;     // in `hits` only
+struct HitBoxComponent {
+    TriggerShape shape = TriggerShape::Box;
+    Vec3 center{0, 0, 0};  // before the object's transform, as size (TriggerComponent)
+    Vec3 size{1, 1, 1};
+    uint8_t groups = 0;  // the groups it is in
+    uint8_t hits = 0;    // the groups it hits: it gets onCollision for objects in them
+    ExtraKeys extra;
+};
+
 // PSXRoom: a box (offset +- size/2 in the object's local space) whose
 // static triangles render as one room. Rooms and portals together replace
 // the BVH for static rendering when at least one Room exists.
@@ -442,6 +455,7 @@ struct Object {
     std::optional<PlayerComponent> player;
     std::optional<NavigationComponent> navigation;
     std::optional<TriggerComponent> trigger;
+    std::optional<HitBoxComponent> hitBox;
     std::optional<RoomComponent> room;
     std::optional<WalkoffComponent> walkoff;
     std::optional<PortalComponent> portal;
@@ -879,30 +893,37 @@ struct FlatObject {
     bool activeInHierarchy;  // Unity's meaning: the object's own active flag and every ancestor's are on
 };
 
-// An object's Trigger box in world space: the axis-aligned bounds of the
-// box after the object's transform, which is what the splashpack stores.
+// A Trigger's or Hit box's shape in world space: the axis-aligned bounds of it
+// after the object's transform, which is what the splashpack stores.
 inline Vec3 axisScale(const Mat34& m);
-inline void triggerWorldBox(const FlatObject& fo, Vec3* mn, Vec3* mx) {
-    if (fo.object->trigger && fo.object->trigger->shape != TriggerShape::Box) {
+inline void shapeWorldBox(const FlatObject& fo, TriggerShape shape, const Vec3& center, const Vec3& size, Vec3* mn, Vec3* mx) {
+    if (shape != TriggerShape::Box) {
         // Round shapes ignore the rotation; a sphere takes the largest scale,
         // a cylinder the larger of its two sideways ones.
-        const TriggerComponent& t = *fo.object->trigger;
-        const Vec3 c = fo.localToWorld.position(), s = axisScale(fo.localToWorld);
-        const bool sphere = t.shape == TriggerShape::Sphere;
+        const Vec3 c = fo.localToWorld.point(center), s = axisScale(fo.localToWorld);
+        const bool sphere = shape == TriggerShape::Sphere;
         const float side = s.x > s.z ? s.x : s.z;
-        const float r = t.size.x * 0.5f * (sphere && s.y > side ? s.y : side);
-        const Vec3 half{r, sphere ? r : t.size.y * 0.5f * s.y, r};
+        const float r = size.x * 0.5f * (sphere && s.y > side ? s.y : side);
+        const Vec3 half{r, sphere ? r : size.y * 0.5f * s.y, r};
         *mn = c - half;
         *mx = c + half;
         return;
     }
-    const Vec3 half = fo.object->trigger ? fo.object->trigger->size * 0.5f : Vec3{};
+    const Vec3 half = size * 0.5f;
     for (int i = 0; i < 8; i++) {
         const Vec3 c{(i & 1) ? half.x : -half.x, (i & 2) ? half.y : -half.y, (i & 4) ? half.z : -half.z};
-        const Vec3 p = fo.localToWorld.point(c);
+        const Vec3 p = fo.localToWorld.point(center + c);
         *mn = i ? vmin(*mn, p) : p;
         *mx = i ? vmax(*mx, p) : p;
     }
+}
+inline void hitBoxWorldBox(const FlatObject& fo, Vec3* mn, Vec3* mx) {
+    const HitBoxComponent& h = *fo.object->hitBox;
+    shapeWorldBox(fo, h.shape, h.center, h.size, mn, mx);
+}
+inline void triggerWorldBox(const FlatObject& fo, Vec3* mn, Vec3* mx) {
+    const std::optional<TriggerComponent>& t = fo.object->trigger;
+    shapeWorldBox(fo, t ? t->shape : TriggerShape::Box, {}, t ? t->size : Vec3{}, mn, mx);
 }
 
 // The scale of a transform along each local axis.

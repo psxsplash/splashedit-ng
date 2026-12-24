@@ -200,7 +200,7 @@ static void networkView(State& st, float tableH = 340) {
     }
     const std::vector<rl::Connection> conns = p.relay->connections();
     std::vector<rl::Packet> live;
-    if (!p.netPaused) live = p.relay->packets();
+    if (!p.netPaused) live = p.relay->packets(), p.netFrozen.clear();
     const std::vector<rl::Packet>& all = p.netPaused ? p.netFrozen : live;
 
     // What the relay is doing, in one line, and Pause at the right.
@@ -229,8 +229,8 @@ static void networkView(State& st, float tableH = 340) {
         if (button("net.pause", at, ic, label, p.netPaused ? ButtonKind::Secondary : ButtonKind::Ghost,
                    nullptr, p.netPaused ? "Show packets as they come again" : "Hold the list still to read it; the relay keeps routing")) {
             p.netPaused = !p.netPaused;
-            if (p.netPaused) p.netFrozen = p.relay->packets();
-            else p.netFrozen.clear();
+            // What this frame shows, not the relay's list as it is by now.
+            if (p.netPaused) p.netFrozen = live;
             scriptLine(nullptr, std::string("net: ") + (p.netPaused ? "paused" : "resumed"));
         }
         nameRect("net.pause", ImRect(at, at + ImVec2(bw, rowH)));

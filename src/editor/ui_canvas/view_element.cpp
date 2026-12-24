@@ -154,7 +154,8 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
             strs.sync(doc.projectRoot());
             const splash::StringTable& stab = strs.table();
             const int plang = strs.previewLanguage();
-            const bool keyed = !e.textKey.empty() && stab.find(e.textKey) && !stab.languages.empty();
+            auto isKeyed = [&] { return !e.textKey.empty() && stab.find(e.textKey) && !stab.languages.empty(); };
+            bool keyed = isKeyed();
             {
                 ImRect kf = rows.row("ltextkey", "Text key",
                                      "None, or a key of the project's string table (View > Strings): the element then shows the "
@@ -186,6 +187,7 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
                 if (pick >= 0 && size_t(pick) < shown.size()) {
                     const std::string k = shown[size_t(pick)] == 0 ? std::string() : labels[size_t(shown[size_t(pick)])];
                     uic::editElement(doc, c, ei, [&](UIElement& el) { el.textKey = k; });
+                    keyed = isKeyed();  // the rows below already see the new key
                 }
             }
             const char* tip = keyed ? "The key's text in the preview language (the canvas header picks it); typing here edits "

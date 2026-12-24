@@ -324,14 +324,22 @@ void prepareTableCounts(BakedExport& bk) {
     };
 
     clutCount = int(vram.cluts.size());
-    for (ExpObject& e : exporters)
+    int hitBoxes = 0;
+    for (ExpObject& e : exporters) {
         if (e.obj->collider && e.obj->collider->kind == ColliderKind::Dynamic) colliderCount++;
+        if (e.obj->hitBox) hitBoxes++;
+    }
     // What psxsplash sizes the scene's UI and collision blocks by (budget.hh).
     ExportStats& st = bk.res.stats;
     st.colliders = colliderCount;
     if (colliderCount > kEngineColliders)
         bk.res.warnings.push_back("the scene has " + std::to_string(colliderCount) + " dynamic colliders (spawn pool copies included) and "
                                   "psxsplash holds " + std::to_string(kEngineColliders) + ": the player walks through the ones after that");
+    st.hitBoxes = hitBoxes;
+    if (hitBoxes > kEngineHitBoxes)
+        bk.res.warnings.push_back("the scene has " + std::to_string(hitBoxes) + " hit boxes (spawn pool copies included) and psxsplash holds " +
+                                  std::to_string(kEngineHitBoxes) + ": the ones after that, in tree order, touch nothing");
+    colliderCount += hitBoxes;  // records of the same table
     st.triggerBoxes = int(bk.triggers.size());
     st.uiCanvases = int(bk.canvases.size());
     st.uiElements = 0;

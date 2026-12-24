@@ -98,6 +98,7 @@ void scriptSection(ObjectInspector& cx);
 void playerSection(ObjectInspector& cx);
 void navigationSection(ObjectInspector& cx);
 void triggerSection(ObjectInspector& cx);
+void hitBoxSection(ObjectInspector& cx);
 void roomSection(ObjectInspector& cx);
 // sections/terrain_walkoff_portal.cpp
 void terrainSection(ObjectInspector& cx);
