@@ -1,7 +1,7 @@
 # The Disc section's "Songs (XM)" list, driven through the GUI on copies of the courtyard. Each step adds or
 # removes a song and checks the scripted lines the editor prints ("disc songs: <n> songs", "disc songs: <path>
 # <voices and sound RAM, or !why not>") and disc.json on disk after the step.
-import json, os, shutil, tempfile
+import json, os, re, shutil, tempfile
 from support import TESTS as here
 from support.editor import launch
 from support.script import click
@@ -13,7 +13,7 @@ def test_discsonglist(editor, keep, check):
     env = dict(os.environ, SPLASHEDIT_REDUX='/nonexistent/pcsx-redux', SPLASHEDIT_PSXSPLASH='/nonexistent/psxsplash')
     folds = ['--click', '@inspector.tab/Project settings', '--wait', '3', '--click', '@s_vram', '--wait', '5']
 
-    def run(args, songs=None, keep_shot=False):
+    def run(args, songs=None, keep_shot=False, bar=False):
         project = os.path.join(tempfile.mkdtemp(), 'courtyard')
         shutil.copytree(example, project)
         for name in ('tune.xm', 'other.xm', 'averylongname.xm'):
@@ -31,7 +31,7 @@ def test_discsonglist(editor, keep, check):
         if keep_shot and keep and os.path.exists(shot):
             shutil.copyfile(shot, keep)
         data = json.load(open(path)) if os.path.exists(path) else {}
-        return [l for l in lines if l.startswith('disc songs:')], data
+        return [l for l in lines if l.startswith('statusbar: ' if bar else 'disc songs:')], data
 
     lines, data = run(click('disc.addsong') + click('disc.addsong/tune.xm'))
     check('adding a song writes it to disc.json', data.get('songs') == ['tune.xm'], data)
@@ -44,3 +44,12 @@ def test_discsonglist(editor, keep, check):
     check('a file that is gone says so', 'disc songs: gone.xm !missing' in lines, lines)
     check('a file that is no song says why', 'disc songs: junk.xm !junk.xm is not an XM file.' in lines, lines)
     check('a name the disc cannot hold says so', 'disc songs: averylongname.xm !name too long' in lines, lines)
+
+    # The meters count the song under the largest reverb area, a second or so after the list says it is there.
+    out, _ = run(['--wait', '150'], ['tune.xm'], bar=True)
+    spu = [l for l in out if l.startswith('statusbar: spu ') and '/' in l]
+    parts = [l for l in out if l.startswith('statusbar: ram parts ')]
+    used = lambda l: int(l.split()[2].split('/')[0])
+    size = lambda l: int(dict(p.rsplit('=', 1) for p in re.findall(r'[A-Z][^=]*=\d+', l))['Song'])
+    check('the SPU RAM meter takes the song in', spu and 0x18040 < used(spu[-1]) - used(spu[0]) <= 0x18040 + 1024, (spu[:1], spu[-1:]))
+    check('the RAM meter takes its patterns in', parts and size(parts[0]) == 0 and size(parts[-1]) > 64, (parts[:1], parts[-1:]))

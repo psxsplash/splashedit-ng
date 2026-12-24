@@ -58,6 +58,14 @@ constexpr uint8_t kRenderFlagReverbShift = 1, kRenderFlagReverbMask = 0x1E, kRen
 // whose work area psxsplash keeps free above the clips.
 constexpr uint8_t kClipReverbSend = 1, kClipReserveShift = 4;
 
+// What psxsplash loads for a song of the project (songSizes in disc.hh): `patterns` stays in main RAM while it
+// plays, `samples` goes to sound RAM through main RAM.
+struct SongSize {
+    std::string name;
+    size_t patterns = 0, samples = 0;
+    bool operator==(const SongSize&) const = default;
+};
+
 struct ExportStats {
     // The engine the pack is for: its RAM is what the RAM meter offers. The
     // bundled engine's unless the export read the one it boots (exportDisc, Play).
@@ -165,6 +173,10 @@ struct ExportStats {
     // MemCard.Save"; "" when none does).
     int uiCanvases = 0, uiElements = 0, colliders = 0, triggerBoxes = 0, hitBoxes = 0;
     std::string memCardUse;
+    // Where a script of the scene starts a song (Music.Play): "file line N". Empty when none does.
+    std::string musicPlay;
+    // The project's songs. The export leaves this empty; who shows the meters fills it in.
+    std::vector<SongSize> songs;
 
     // Nav bake (Player or Navigation object). psxsplash only hands the camera
     // to the player when the scene has nav regions; with none it is a free

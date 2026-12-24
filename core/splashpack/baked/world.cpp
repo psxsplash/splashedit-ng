@@ -117,6 +117,12 @@ std::optional<ExportResult> loadScriptsAndAudio(BakedExport& bk) {
                     res.stats.memCardUse = p + " line " + std::to_string(u.line) + ": " + u.call;
                     break;
                 }
+            if (res.stats.musicPlay.empty())
+                for (const TableRef& m : tableRefs(src, "Music")) {
+                    if (m.name != "Play" && !m.name.empty()) continue;  // the table handed on may play
+                    res.stats.musicPlay = p + " line " + std::to_string(m.line);
+                    break;
+                }
             // A literal sheet name the scene does not have: magenta or -1 on the console.
             for (std::string& w : spriteSheetRefWarnings(p, spriteSheetRefs(src), sheetNames)) res.warnings.push_back(std::move(w));
             if (p != kTriggerBoxesPath)

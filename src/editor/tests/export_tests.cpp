@@ -519,6 +519,8 @@ void testLiveExport() {
     CHECK(splash::ramBudget(live.result()->stats).capacity == splash::kEngineRamCapacity + 0x8000);
     CHECK(live.lastGood() && live.lastGood()->stats.engine.heapStart == bigger.heapStart);
     live.setEngine({});
+    live.setSongs({{"NIGHT", 100, 2000}});
+    CHECK(live.result()->stats.songs.size() == 1 && live.lastGood()->stats.songs.size() == 1);
     CHECK(live.resultRevision() == d.revision());
     const size_t before = live.result()->stats.splashpackBytes;
     CHECK(d.duplicateObject({0}));
@@ -529,6 +531,7 @@ void testLiveExport() {
     live.wait();
     CHECK(live.resultRevision() == d.revision());
     CHECK(live.result()->stats.splashpackBytes > before);
+    CHECK(live.result()->stats.songs.size() == 1);  // on the next result too
     live.update(d, 20.0);
     CHECK(!live.busy());  // nothing changed since the last export
 }

@@ -143,6 +143,24 @@ void testDiscSongs() {
         CHECK(errors[3] == "song junk.xm: junk.xm is not an XM file.");
     }
 
+    // The meters' sizes, read again only when the list or a file changes.
+    const std::vector<splash::SongSize> sizes = splash::songSizes(dir, {"music/junk.xm", "music/tune.xm"});
+    CHECK(sizes.size() == 1 && sizes[0].name == "TUNE");
+    CHECK(sizes.size() == 1 && sizes[0].patterns == song.patterns.data.size() && sizes[0].samples == song.samples.data.size());
+    editor::SongSizes read;
+    auto settle = [&](const fs::path& root) {
+        bool changed = read.update(root);
+        read.wait();
+        return read.update(root) || changed;
+    };
+    CHECK(settle(dir) && read.sizes() == sizes);
+    CHECK(!settle(dir));
+    fs::remove(dir / "music" / "tune.xm");
+    CHECK(settle(dir) && read.sizes().empty());
+    fs::copy_file(tune, dir / "music" / "tune.xm");
+    CHECK(settle(dir) && read.sizes() == sizes);
+    CHECK(settle({}) && read.sizes().empty());
+
     // The PCdrv image has both, by the engine's names, after the scene.
     std::ofstream(dir / "scene_0.splashpack", std::ios::binary) << "a scene";
     CHECK(splash::writePcdrvImage(dir, 1).empty());
