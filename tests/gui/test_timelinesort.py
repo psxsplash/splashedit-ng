@@ -5,7 +5,7 @@
 # bottom scrolls on to the last ones. Read back from the saved scene. keep-dir,
 # when given, receives drag.png (a track held over the third one).
 import json, os
-from support.editor import launch
+from support.editor import dock_height, launch
 from support.script import W, click
 from support.timeline import courtyard_with, key
 
@@ -21,7 +21,7 @@ def test_timelinesort(editor, keep, check):
     def run(args, names=NAMES, shot=None):
         project, scene = courtyard_with(tracks=tracks(names))
         end = [] if shot else ['--key', 'ctrl+s', '--wait', '10']
-        r = launch([editor, '--size', '1600x960', '--project', project, '--timeline', 'intro', '--wait', '5'] + args + end +
+        r = launch([editor, '--size', '1600x960', *dock_height(320), '--project', project, '--timeline', 'intro', '--wait', '5'] + args + end +
                    ['--screenshot', shot or os.path.join(project, 'shot.png')])
         lines = (r.stdout + r.stderr).strip().splitlines()
         missing = [l for l in lines if 'no such control drawn' in l]

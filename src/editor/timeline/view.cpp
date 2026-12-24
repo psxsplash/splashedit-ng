@@ -122,19 +122,7 @@ void TimelinePanel::paste(editor::Document& doc) {
     }
 }
 
-ImRect TimelinePanel::dock(ImRect area) {
-    if (!open) return area;
-    const float g = size::gutter;
-    const float hi = std::max(180.0f, area.GetHeight() - 200);
-    m_height = std::clamp(m_height, 180.0f, hi);
-    ImRect bar(ImVec2(area.Min.x, area.Max.y - m_height - g), ImVec2(area.Max.x, area.Max.y - m_height));
-    ImGui::SetCursorScreenPos(bar.Min);
-    ImGui::InvisibleButton("##timelinesplit", ImMax(bar.GetSize(), ImVec2(1, 1)));
-    if (ImGui::IsItemHovered() || ImGui::IsItemActive()) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
-    if (ImGui::IsItemActive()) m_height = std::clamp(m_height - ImGui::GetIO().MouseDelta.y, 180.0f, hi);
-    m_rect = ImRect(ImVec2(area.Min.x, area.Max.y - m_height), area.Max);
-    return ImRect(area.Min, ImVec2(area.Max.x, bar.Min.y));
-}
+ImRect TimelinePanel::dock(ImRect area, float& height) { return open ? ui::bottomDock(area, height, &m_rect) : area; }
 
 float TimelinePanel::xOf(float frame) const { return m_bodyX0 + (frame - m_view0) * m_ppf; }
 float TimelinePanel::frameAt(float x) const { return m_view0 + (x - m_bodyX0) / m_ppf; }

@@ -4,7 +4,7 @@
 # clicked keeps its own values. Each run saves with Ctrl+S and the check reads
 # the saved scene.
 import json, os
-from support.editor import launch
+from support.editor import dock_height, launch
 from support.script import W, click, typed
 from support.timeline import courtyard_with, key
 
@@ -17,7 +17,7 @@ def test_timelineedittarget(editor, check):
 
     def run(args):
         project, scene = courtyard_with(tracks=TRACKS, audioEvents=AUDIO)
-        r = launch([editor, '--size', '1600x960', '--project', project, '--timeline', 'intro', '--wait', '5'] + args + [
+        r = launch([editor, '--size', '1600x960', *dock_height(320), '--project', project, '--timeline', 'intro', '--wait', '5'] + args + [
             '--key', 'ctrl+s', '--wait', '10', '--screenshot', os.path.join(project, 'shot.png')])
         lines = (r.stdout + r.stderr).strip().splitlines()
         missing = [l for l in lines if 'no such control drawn' in l]

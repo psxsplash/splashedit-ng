@@ -105,6 +105,10 @@ PlayTools loadPlayTools(const fs::path& file) {
             t.snapSteps = clampSnapSteps(s);
         } else if (key == "game_every_tab") t.gameEveryTab = value != "0";
         else if (key == "console_docked") t.consoleDocked = value == "1";
+        else if (key == "dock_height") {
+            std::istringstream number(value);
+            if (float v; number >> v && v > 0) t.dockHeight = v;
+        }
         else if (key == "play_devices") {
             const std::vector<std::string> names = commaList(value);
             for (size_t i = 0; i < names.size() && i < t.input.device.size(); ++i)
@@ -150,7 +154,8 @@ bool savePlayTools(const fs::path& file, const PlayTools& t) {
         << "scale_lock=" << (t.scaleLock ? 1 : 0) << "\n"
         << "snap_steps=" << t.snapSteps.move << "," << t.snapSteps.turn << "," << t.snapSteps.scale << "\n"
         << "game_every_tab=" << (t.gameEveryTab ? 1 : 0) << "\n"
-        << "console_docked=" << (t.consoleDocked ? 1 : 0) << "\n";
+        << "console_docked=" << (t.consoleDocked ? 1 : 0) << "\n"
+        << "dock_height=" << t.dockHeight << "\n";
     for (int k = 0; k < kDetachPanels; ++k)
         out << detachPanelName(DetachPanel(k)) << "_detached=" << (t.window(DetachPanel(k)).detached ? 1 : 0) << "\n";
     for (int k = 0; k < kDetachPanels; ++k)
