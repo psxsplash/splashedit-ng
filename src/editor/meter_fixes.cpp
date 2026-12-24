@@ -467,7 +467,10 @@ MeterFixResult findMeterFixes(const splash::Scene& scene, const std::filesystem:
                               const std::function<bool()>& stop, const std::function<void(int, int)>& progress,
                               int maxTextureTries) {
     MeterFixResult out;
-    const splash::ExportResult base = dryRun(scene, root, vram);
+    // The meters count the project's songs, and what a smaller .vram file saves depends on them.
+    const std::vector<splash::SongSize> songs = splash::songSizes(root, loadDiscSettings(root).songs);
+    splash::ExportResult base = dryRun(scene, root, vram);
+    base.stats.songs = songs;
     out.ok = base.ok();
     out.errors = base.errors;
     if (!out.ok) return out;
@@ -634,7 +637,8 @@ MeterFixResult findMeterFixes(const splash::Scene& scene, const std::filesystem:
         if (stop && stop()) return out;
         splash::Scene with = scene;
         applyFix(with, f);
-        const splash::ExportResult r = dryRun(std::move(with), root, vram);
+        splash::ExportResult r = dryRun(std::move(with), root, vram);
+        r.stats.songs = songs;
         if (progress) progress(++done, total);
         if (!r.ok()) continue;
         f.before = before;

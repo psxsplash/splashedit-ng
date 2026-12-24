@@ -43,7 +43,22 @@ inline const char* budgetBand(float fraction) {
 }
 
 inline Budget vramBudget(const ExportStats& s) { return {s.vramBytes(), kVramCapacity}; }
-inline Budget spuBudget(const ExportStats& s) { return {s.spuEnd + s.reverbBytes, kSpuRamCapacity}; }
+// A song's samples sit right under the largest reverb work area, whatever reverb the scene has, so a scene
+// load never moves them (SONG_CEILING in psxsplash's audiomanager.hh). The meters take the project's largest
+// song: it may be playing when any scene loads.
+constexpr size_t kSongReverbBytes = 0x18040;
+inline const SongSize* largestSong(const ExportStats& s, size_t SongSize::*what) {
+    const auto it = std::max_element(s.songs.begin(), s.songs.end(),
+                                     [&](const SongSize& a, const SongSize& b) { return a.*what < b.*what; });
+    return it == s.songs.end() ? nullptr : &*it;
+}
+inline size_t songSpuBytes(const ExportStats& s) {
+    const SongSize* song = largestSong(s, &SongSize::samples);
+    return song ? (song->samples + 63) & ~size_t(63) : 0;
+}
+// What the top of sound RAM is kept free for.
+inline size_t spuTopBytes(const ExportStats& s) { return s.songs.empty() ? s.reverbBytes : kSongReverbBytes; }
+inline Budget spuBudget(const ExportStats& s) { return {s.spuEnd + songSpuBytes(s) + spuTopBytes(s), kSpuRamCapacity}; }
 // The clips and the reverb work area above them do not both fit: psxsplash
 // would refuse the clips that reach into the work area.
 inline bool reverbOverflowsSpu(const ExportStats& s) { return s.reverbBytes && s.spuEnd + s.reverbBytes > kSpuRamCapacity; }
@@ -161,8 +176,20 @@ struct RamPart {
     const char* name;
     size_t bytes;
 };
+// A song keeps its patterns on the heap while it plays, through scene loads. Starting one takes room for its
+// samples too, on the way to sound RAM, once the scene has loaded: by then the .vram and .spu files are gone.
+inline size_t songRamBytes(const ExportStats& s) {
+    size_t most = 0;
+    const size_t freed = std::max({s.splashpackBytes, s.vramFileBytes, s.spuFileBytes}) - s.splashpackBytes;
+    for (const SongSize& song : s.songs) {
+        const size_t start = s.musicPlay.empty() || song.samples < freed ? 0 : song.samples - freed;
+        most = std::max(most, song.patterns + start);
+    }
+    return most;
+}
 inline std::vector<RamPart> ramParts(const ExportStats& s) {
     return {{"Scene files", std::max({s.splashpackBytes, s.vramFileBytes, s.spuFileBytes})},
+            {"Song", songRamBytes(s)},
             {"Renderer buffers", s.rendererBytes()},
             {"Visible triangles", s.visibleListBytes()},
             {"Streaming slots", s.streamPoolBytes()},

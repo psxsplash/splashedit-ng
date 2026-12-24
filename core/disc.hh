@@ -196,6 +196,8 @@ struct Song {
     unsigned channels = 0;
 };
 Song loadSong(const std::filesystem::path& file);
+// What each of the project's songs that converts takes on the console, for the meters (budget.hh).
+std::vector<SongSize> songSizes(const std::filesystem::path& projectRoot, const std::vector<std::string>& songs);
 bool isSongFile(const std::filesystem::path& file);
 
 // The project's songs (DiscSettings::songs, relative to `projectRoot`) as the files of a disc or a
