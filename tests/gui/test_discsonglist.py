@@ -45,11 +45,15 @@ def test_discsonglist(editor, keep, check):
     check('a file that is no song says why', 'disc songs: junk.xm !junk.xm is not an XM file.' in lines, lines)
     check('a name the disc cannot hold says so', 'disc songs: averylongname.xm !name too long' in lines, lines)
 
-    # The meters count the song under the largest reverb area, a second or so after the list says it is there.
-    out, _ = run(['--wait', '150'], ['tune.xm'], bar=True)
-    spu = [l for l in out if l.startswith('statusbar: spu ') and '/' in l]
-    parts = [l for l in out if l.startswith('statusbar: ram parts ')]
+    # The meters count the song under the largest reverb area, a second or so after the project opens,
+    # against the same project without one.
+    def meters(songs):
+        out, _ = run(['--wait-export', '--wait', '150'], songs, bar=True)
+        return [[l for l in out if l.startswith(p)] for p in ('statusbar: spu ', 'statusbar: ram parts ')]
+
+    (spu0, parts0), (spu, parts) = meters(None), meters(['tune.xm'])
+    spu0, spu = ([l for l in s if '/' in l] for s in (spu0, spu))
     used = lambda l: int(l.split()[2].split('/')[0])
     size = lambda l: int(dict(p.rsplit('=', 1) for p in re.findall(r'[A-Z][^=]*=\d+', l))['Song'])
-    check('the SPU RAM meter takes the song in', spu and 0x18040 < used(spu[-1]) - used(spu[0]) <= 0x18040 + 1024, (spu[:1], spu[-1:]))
-    check('the RAM meter takes its patterns in', parts and size(parts[0]) == 0 and size(parts[-1]) > 64, (parts[:1], parts[-1:]))
+    check('the SPU RAM meter takes the song in', spu0 and spu and 0x18040 < used(spu[-1]) - used(spu0[-1]) <= 0x18040 + 1024, (spu0[-1:], spu[-1:]))
+    check('the RAM meter takes its patterns in', parts0 and parts and size(parts0[-1]) == 0 and size(parts[-1]) > 64, (parts0[-1:], parts[-1:]))

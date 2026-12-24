@@ -119,7 +119,7 @@ std::optional<ExportResult> loadScriptsAndAudio(BakedExport& bk) {
                 }
             if (res.stats.musicPlay.empty())
                 for (const TableRef& m : tableRefs(src, "Music")) {
-                    if (m.name != "Play" && !m.name.empty()) continue;  // the table handed on may play
+                    if (m.name != "Play") continue;
                     res.stats.musicPlay = p + " line " + std::to_string(m.line);
                     break;
                 }

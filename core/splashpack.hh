@@ -174,6 +174,7 @@ struct ExportStats {
     int uiCanvases = 0, uiElements = 0, colliders = 0, triggerBoxes = 0, hitBoxes = 0;
     std::string memCardUse;
     // Where a script of the scene starts a song (Music.Play): "file line N". Empty when none does.
+    // One asked for in the frame that also loads another scene starts there, and is counted here.
     std::string musicPlay;
     // The project's songs. The export leaves this empty; who shows the meters fills it in.
     std::vector<SongSize> songs;
