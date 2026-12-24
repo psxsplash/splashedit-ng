@@ -214,13 +214,20 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
         st.snap = !st.snap;
     if (iconButton("snapsteps", stepsR, icon::chevronDown, false, "How far moving, rotating and scaling snap")) ImGui::OpenPopup("##snapsteps");
     snapStepsPopup(st, snap);
-    ImRect giz(ImVec2(snap.Max.x + space::sm, p.y), ImVec2(snap.Max.x + space::sm + 34, p.y + 32));
+    ImRect giz(ImVec2(snap.Max.x + space::sm, p.y), ImVec2(snap.Max.x + space::sm + 2 * 30 + 4, p.y + 32));
     dl->AddRectFilled(giz.Min, giz.Max, rgb(0x0e1014, 210), radius::button + 2);
     dl->AddRect(giz.Min, giz.Max, rgb(0xffffff, 14), radius::button + 2);
-    nameRect("vp.gizmos", giz);
-    if (iconButton("gizmos", ImRect(giz.Min + ImVec2(2, 2), giz.Max - ImVec2(2, 2)), icon::box, st.gizmos,
+    const ImRect boxesR(giz.Min + ImVec2(2, 2), ImVec2(giz.Min.x + 32, giz.Max.y - 2));
+    const ImRect particlesR(ImVec2(boxesR.Max.x, boxesR.Min.y), giz.Max - ImVec2(2, 2));
+    nameRect("vp.gizmos", boxesR);
+    nameRect("vp.particles", particlesR);
+    if (iconButton("gizmos", boxesR, icon::box, st.gizmos,
                    st.gizmos ? "Trigger boxes, interaction radii and nav regions: shown" : "Trigger boxes, interaction radii and nav regions: hidden"))
         st.gizmos = !st.gizmos;
+    if (iconButton("particles", particlesR, icon::zap, st.particles,
+                   st.particles ? "Particle emitters: playing"
+                                : "Particle emitters: hidden, but for one played from its Preview in the inspector"))
+        st.particles = !st.particles;
     // How meshes are drawn (#386): only the side the console draws, and as edges.
     ImRect faces(ImVec2(giz.Max.x + space::sm, p.y), ImVec2(giz.Max.x + space::sm + 2 * 30 + 4, p.y + 32));
     dl->AddRectFilled(faces.Min, faces.Max, rgb(0x0e1014, 210), radius::button + 2);
@@ -371,7 +378,7 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
     }
     // Particle emitters, playing.
     dl->ChannelsSetCurrent(kScene);
-    particleOverlay(dl, view, mn, sz, doc, shown);
+    particleOverlay(st, dl, view, mn, sz, doc, shown);
 
     // The blob shadows the view drew, for scripted tests.
     if (st.gizmos) shadowReport(view, mn, sz, blobs);

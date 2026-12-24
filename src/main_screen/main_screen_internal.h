@@ -711,7 +711,9 @@ void agentMarkers(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz,
 // emitter last changed, drawn as camera-facing quads of the sheet's cells,
 // tinted, farthest first, over the 3D view (nothing hides them). Every
 // emitter plays from the start whether or not it autoplays on the console; a
-// one-shot one starts again half a second after its last particle dies. One
+// one-shot one starts again half a second after its last particle dies. With
+// State::particles off only the emitters the inspector's Preview buttons
+// started show, each until it is done (#525). One
 // with a particle track in the previewed sequence shows that instead, at the
 // scrub head: "particle preview: <name> frame F live N".
 // Scripted runs print, once per emitter after 120 ticks,
@@ -723,6 +725,7 @@ struct ParticlePreview {
     double start = 0;
     int ticks = 0;
     double idleSince = -1;
+    bool asked = false;  // a Preview button started it, and it is not done
     splash::particles::State state;
     bool reported = false;
     // With a particle track: the emitter `posedFrame` frames in, for `posedBy`.
@@ -731,7 +734,7 @@ struct ParticlePreview {
     std::vector<splash::particles::Command> posedBy;
 };
 
-void particleOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const editor::Document& doc,
+void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const editor::Document& doc,
                             const std::vector<splash::FlatObject>& shown);
 
 struct SceneBlob {

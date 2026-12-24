@@ -140,6 +140,14 @@ struct State {
     // when the edit began, so each keeps its own proportions.
     std::vector<std::pair<std::vector<int>, splash::Vec3>> scaleLockFromMany;
     bool gizmos = true;  // viewport draws trigger boxes, interaction radii and nav regions
+    // The Scene view's particle emitters, playing in a loop. Off, only the ones
+    // the inspector's Preview buttons started (#525) are drawn, until they are
+    // done. particleAsk: a button pressed this frame, for particleOverlay();
+    // particlesAsked: the emitters a button has playing.
+    bool particles = true;
+    enum class ParticleAsk { Play, Stop, Burst };
+    std::optional<std::pair<std::string, ParticleAsk>> particleAsk;
+    std::set<std::string> particlesAsked;
     // The Scene view's meshes: only the side the console draws (#386), and
     // as edges only.
     bool cullBack = true;

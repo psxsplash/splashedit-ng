@@ -258,10 +258,12 @@ const SheetTex* sheetTexture(const editor::Document& doc, const splash::SpriteSh
 }
 }  // namespace
 
-void particleOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const editor::Document& doc,
+void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const editor::Document& doc,
                             const std::vector<splash::FlatObject>& shown) {
     namespace P = splash::particles;
     static std::map<std::string, ParticlePreview> previews;
+    const auto ask = std::exchange(st.particleAsk, std::nullopt);
+    st.particlesAsked.clear();
     const double now = ImGui::GetTime();
     const float gte = doc.scene().settings.gteScaling > 0 ? doc.scene().settings.gteScaling : 100.f;
     viewport::Vec3 right, up, fwd;
@@ -286,31 +288,51 @@ void particleOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 
         if (view.project(toGl(fo.localToWorld.position()), mn, sz, &origin))
             nameRect("vp.particles." + name, ImRect(origin - ImVec2(6, 6), origin + ImVec2(6, 6)));
         if (sit == sheets.end() || sit->cellW < 1 || sit->cellH < 1) continue;
+        const bool pressed = ask && ask->first == name;
+        if (const auto it = previews.find(name); !st.particles && !pressed && (it == previews.end() || !it->second.asked)) continue;
         const splash::SpriteAnim* anim = nullptr;
         for (const splash::SpriteAnim& a : sit->anims)
             if (a.name == pe.anim) anim = &a;
         // The record as exported (world position, no followed object), played.
         P::Record r = P::particleRecord(name, pe, fo.localToWorld, gte, 0, P::kNoAnim, P::kNoObject);
-        r.flags |= P::kFlagAutoplay;
         // An emitter with a track in the sequence the timeline previews shows
         // what its keys have done to it by the scrub head.
         const auto commands = view.preview().particles.find(name);
-        const bool driven = commands != view.preview().particles.end();
         std::string key = splash::writeObjectsText({*fo.object});
         for (int32_t v : r.pos) key += "/" + std::to_string(v);
         key += "/" + std::to_string(gte);
         seen.insert(name);
         ParticlePreview& pv = previews[name];
         if (pv.key != key) {
+            // Edited while a button has it playing, it plays on from the start.
+            const bool asked = pv.asked && pv.state.playing;
             pv = ParticlePreview{};
             pv.key = key;
             pv.start = now;
+            pv.asked = asked;
+            r.flags = uint8_t(st.particles || asked ? r.flags | P::kFlagAutoplay : r.flags & ~P::kFlagAutoplay);
             pv.state = P::simulate(r, 0);
         }
+        if (pressed) {
+            using Ask = State::ParticleAsk;
+            if (ask->second == Ask::Play) {
+                pv.state.head = pv.state.count = 0;
+                P::play(r, pv.state);
+            } else if (ask->second == Ask::Stop) {
+                pv.state.playing = false;
+            } else {
+                for (int i = 0; i < pe.burst && pv.state.count < r.maxParticles; i++) P::spawn(r, pv.state);
+            }
+            if (ask->second != Ask::Stop) pv.asked = true;
+            pv.idleSince = -1;
+        }
+        if (pv.asked && !pv.state.playing && pv.state.count == 0) pv.asked = false;
+        if (pv.asked && pv.state.playing) st.particlesAsked.insert(name);
+        const bool driven = commands != view.preview().particles.end() && !pv.asked;
         if (driven) {
             // On from the last frame while it plays, from the start when it goes back.
             P::Record own = r;
-            if (!pe.autoplay) own.flags &= uint8_t(~P::kFlagAutoplay);
+            own.flags = uint8_t(pe.autoplay ? own.flags | P::kFlagAutoplay : own.flags & ~P::kFlagAutoplay);
             const int frame = view.preview().frame;
             if (pv.posedFrame < 0 || frame < pv.posedFrame || pv.posedBy != commands->second) {
                 pv.posed = P::simulate(own, 0);
@@ -326,7 +348,7 @@ void particleOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 
         // At most two seconds of catching up a frame (a long stall jumps).
         for (int steps = 0; pv.ticks < want && steps < 120; steps++, pv.ticks++) P::tick(r, pv.state);
         if (pv.ticks < want) pv.start = now - double(pv.ticks) / P::kTicksPerSecond;
-        if (!pv.state.playing && pv.state.count == 0) {
+        if (st.particles && !pv.state.playing && pv.state.count == 0) {
             if (pv.idleSince < 0) pv.idleSince = now;
             else if (now - pv.idleSince > 0.5) {
                 P::play(r, pv.state);
