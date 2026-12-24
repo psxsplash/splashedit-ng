@@ -8,7 +8,8 @@ static ImU32 overlayCol(ImU32 c, unsigned a) { return (c & 0x00ffffffu) | (a << 
 // Portal opening (with its A to B arrow), every Trigger box (the
 // world box the splashpack stores), every Interactable's reach as a ring on
 // the ground plane through its origin, and the last export's nav regions.
-// The selected object's shapes are drawn brighter.
+// The selected object's shapes are drawn brighter; an agent's senses and an
+// Audio clip's Near and Far are drawn only for it.
 
 // Where a nav region sits: its Room's name, or with no Room objects in the
 // scene its connectivity island. Scripted: "<name>", "island-k" or "none";
@@ -613,6 +614,13 @@ void sceneOverlays(const editor::Document& doc, ImDrawList* dl, viewport::Ps1Vie
             } else {
                 ringOutline(dl, view, mn, sz, c, {rad, 0, 0}, {0, 0, rad}, col, hot ? 2.0f : 1.5f);
             }
+        }
+        // Where a sound is at full volume and where it ends, only while it is selected.
+        if (fo.object->audio && hot) {
+            const splash::Vec3 c = fo.localToWorld.position();
+            const float nearR = fo.object->audio->nearDistance, farR = fo.object->audio->farDistance;
+            ringOutline(dl, view, mn, sz, c, {nearR, 0, 0}, {0, 0, nearR}, overlayCol(kind::audio, 255), 2.0f);
+            ringOutline(dl, view, mn, sz, c, {farR, 0, 0}, {0, 0, farR}, overlayCol(kind::audio, 170), 1.5f);
         }
         // An agent's senses and patrol only while it is selected (they cover a lot).
         if (fo.object->agent && hot) agentOverlay(dl, view, mn, sz, fo);
