@@ -187,8 +187,11 @@ void TimelinePanel::draw(ImDrawList* dl, editor::Document& doc) {
         std::snprintf(tc, sizeof tc, "TRACKS  %d / %d", int(editor::seqTracks(doc, m_ref)->size()), editor::maxTracks(m_ref.kind));
         text(dl, ImVec2(corner.Min.x + space::md, corner.Min.y + 6), fonts().medium, type::caption, color::textFaint, tc);
         ruler(dl, rulerR, len);
-        lanes(dl, labels, body, doc);
+        // The key row before the lanes: a press on a lane selects at once, and
+        // a field being typed in commits on that same press, so it has to run
+        // while the selection is still the one it edits (#521).
         keyRow(dl, keyRowR, doc);
+        lanes(dl, labels, body, doc);
     }
     // The note (a refused rename, a delete), over the lanes' bottom right.
     if (ImGui::GetTime() < m_noteUntil) {
