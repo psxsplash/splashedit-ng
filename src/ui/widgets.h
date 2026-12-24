@@ -255,6 +255,10 @@ ColorFieldHit colorField(const char* id, ImRect r, const std::array<float, 3>& v
 // ui/popup_place.hh is the arithmetic).
 void placePopupBelow(const char* popupId, ImRect field, ImVec2 pivot = ImVec2(0, 0));
 void slider(const char* id, ImRect r, float t, const char* value);
+// The bottom dock's room: `height` at the bottom of `area` goes to `panel`, and
+// what is left above the bar between the two is returned. The bar ("dock.split"
+// in scripted runs) drags `height`, which every tab of the dock shares (#524).
+ImRect bottomDock(ImRect area, float& height, ImRect* panel);
 
 // Problem card with an inline fix action (none when fixLabel is null).
 // Returns its height.

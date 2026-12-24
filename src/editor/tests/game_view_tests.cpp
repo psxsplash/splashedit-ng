@@ -43,6 +43,9 @@ static void testTvPreview() {
         // The snap steps: as set, held to what their fields take, the usual ones for what is not a number.
         t.snapSteps = {0.05f, 22.5f, 0.25f};
         CHECK(editor::savePlayTools(cfg, t) && editor::loadPlayTools(cfg).snapSteps == t.snapSteps);
+        // The bottom dock's height, one for every tab.
+        t.dockHeight = 341;
+        CHECK(editor::savePlayTools(cfg, t) && editor::loadPlayTools(cfg).dockHeight == 341);
         const auto stepsOf = [&](const char* value) {
             const fs::path f = g_outDir / "tv" / "steps.cfg";
             std::ofstream(f) << "snap_steps=" << value << "\n";

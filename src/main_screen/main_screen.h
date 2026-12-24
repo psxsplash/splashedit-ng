@@ -709,13 +709,13 @@ struct State {
 
     // The bottom dock under the middle panel holds the Project panel and,
     // while they are open, the Timeline and the Frame debugger as tabs; one
-    // shows at a time. With the console docked (PlayTools::consoleDocked)
+    // shows at a time, all at PlayTools::dockHeight. With the console docked (PlayTools::consoleDocked)
     // Play's output is a Console tab there too.
     enum class BottomTab { Project, Timeline, Frame, Console, Debugger } bottomTab = BottomTab::Project;
-    // The Console tab: its height (the bar above it drags), where it was
-    // placed this frame, and whether Play ran last frame (a new Play raises it).
-    float consoleHeight = 280;
+    // The Console tab: where it was placed this frame, and whether Play ran
+    // last frame (a new Play raises it).
     ImRect consoleRect;
+    bool dockDragged = false;  // the dock's height changed since it was last saved
     bool consoleWasRunning = false;
     bool timelineWasOpen = false;  // to raise the Timeline tab when something opens it
     unsigned timelineShows = 0;

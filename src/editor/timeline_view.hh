@@ -48,7 +48,7 @@ public:
     void takeKeys(editor::Document& doc);
     // Takes the bottom of `area` (with a drag bar to resize) when open;
     // returns what is left above it.
-    ImRect dock(ImRect area);
+    ImRect dock(ImRect area, float& height);
     // Takes all of `area` (its own window, #345), in place of dock().
     void fill(ImRect area) { m_rect = area; }
     // Fits the sequence to the width again at the next draw (moved to or
@@ -155,7 +155,6 @@ private:
     float m_view0 = 0;
     bool m_fitPending = true;
     float m_scrollY = 0;
-    float m_height = 320;
     ImRect m_rect;
     float m_bodyX0 = 0, m_bodyX1 = 0;
     // A drag of the selection: the frame under the mouse when it started and

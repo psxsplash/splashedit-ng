@@ -77,6 +77,8 @@ struct PlayTools {
     // Scene tab only); consoleDocked shows the output in a Console tab of
     // the bottom dock instead of a popup off the status bar.
     bool gameEveryTab = true, consoleDocked = false;
+    // How high the bottom dock is, whichever tab is in front (#524).
+    float dockHeight = 220;
     // The Game view, the output, the Scene, the Inspector, the Project panel,
     // the Timeline and the Scene view in OS windows of their own (#345,
     // editor/panel_window.hh): out or not, and where each window was.
@@ -104,6 +106,7 @@ inline bool usesRelay(const PlayTools& t) { return t.players >= 3 || (t.players 
 // game_look= (rgb, svideo or composite), game_overlay= (over, strip or hover),
 // game_crop= (none, action or title), game_fps= (1 or 0), ui_safe_area= (1 or 0),
 // scale_lock= (1 or 0), snap_steps= (move,turn,scale), game_every_tab= (1 or 0), console_docked= (1 or 0),
+// dock_height= (pixels at 1x),
 // <panel>_detached= (1 or 0) and <panel>_window= (x,y,w,h in screen
 // coordinates; written only once placed) for each of game, console, scene,
 // inspector, project, timeline and view (the 3D Scene view),
