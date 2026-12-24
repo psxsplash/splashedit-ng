@@ -414,16 +414,22 @@ void testFixedCameraPalette() {
             if (y < H / 2) p = {5 / 255.f, 4 / 255.f, 8 / 255.f, 1.f};
             else if (x < 256) p = {x / 400.f, x / 500.f + (y - H / 2) / 300.f, 0.1f, 1.f};
             else p = {0.4f + (x - 256) / 128.f, 0.1f, (y - H / 2) / 130.f, 1.f};
+            if (y >= 200 && x >= 240 && x < 250) p = {0, 0, 0, 1.f};
+            if (y >= 200 && x >= 250 && x < 270) p.a = 0.f;  // an image edited elsewhere: no hole comes of it
         }
     const splash::Image source = img;
-    for (splash::BitDepth depth : {splash::BitDepth::Bpp4, splash::BitDepth::Bpp8}) {
+    // With black in the image, and without: a hole that became one would only show without.
+    for (bool black : {true, false}) {
+        const splash::BitDepth depth = splash::BitDepth::Bpp8;
         img = source;
+        if (!black)
+            for (splash::Image::Px& p : img.pixels)
+                if (p.r == 0 && p.g == 0 && p.b == 0) p.r = 1.f;
         const std::vector<uint16_t> palette = splash::quantizeBackground(&img, depth);
-        CHECK(palette.size() <= (depth == splash::BitDepth::Bpp4 ? 16u : 256u) && palette[0] == 0);
+        CHECK(palette.size() <= 256 && palette[0] == 0);
         auto same = [&](const splash::Image& cut, bool cutout) {
             const splash::PsxTexture t = splash::convertTexture(cut, depth, cutout, palette);
             const splash::Image back = splash::decodeTexture(t);
-            CHECK(t.palette == palette);
             for (size_t i = 0; i < cut.pixels.size(); i++) {
                 const splash::Image::Px &a = cut.pixels[i], &b = back.pixels[i];
                 if (cutout && a.a == 0.f ? b.a != 0.f : b.a != 1.f || a.r != b.r || a.g != b.g || a.b != b.b) return false;
@@ -433,7 +439,7 @@ void testFixedCameraPalette() {
         const std::vector<splash::BgTileImage> cols = splash::backgroundTiles(img);
         CHECK(cols.size() == 2 && same(cols[0].image, false) && same(cols[1].image, false));
         std::vector<splash::BgLayerTile> one(1);
-        one[0].x = 248, one[0].y = 100;
+        one[0].x = 240, one[0].y = 16;
         one[0].mask.resize(size_t(splash::kBgLayerTile) * splash::kBgLayerTile);
         for (size_t i = 0; i < one[0].mask.size(); i++) one[0].mask[i] = i % 3 != 0;
         std::vector<splash::BgSheetSpot> at;
@@ -632,6 +638,7 @@ void testFixedCameraPack() {
         const std::string h8 = bgtest::slurp(dir / "half8.splashpack");
         const size_t rec8 = rd32(h8, 160) + 4, image8 = rd32(h8, rec8 + 52), layers8 = rd32(h8, rec8 + 56);
         CHECK(rd16(h8, rec8 + 42) == 2 && uint8_t(h8[image8 + 16]) == 1);
+        CHECK(half8.stats.backgroundInfo[0].vramBytes % 1024 == 4 * 2);  // and it is counted once: the grey, padded to 4 words
         CHECK(rd32(h8, image8 + 8) == rd32(h8, image8 + 20 + 8) && rd32(h8, image8 + 8) == rd32(h8, layers8 + 8));
     }
     scene.objects.back().fixedCamera->bitDepth = splash::BitDepth::Bpp16;

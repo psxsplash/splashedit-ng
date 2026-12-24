@@ -257,10 +257,11 @@ void checkBackgroundVram(BakedExport& bk) {
     for (size_t bi = 0; bi < backgrounds.size(); bi++) {
         const BgOut& b = backgrounds[bi];
         std::set<const PsxTexture*> mine;
+        std::set<std::pair<uint16_t, uint16_t>> cluts;  // the pieces share one
         size_t clutWords = 0, unplaced = 0;
         auto count = [&](const PsxTexture* t) {
             mine.insert(t);
-            clutWords += t->palette.size();
+            if (cluts.insert({t->clutPackingX, t->clutPackingY}).second) clutWords += t->palette.size();
             if (t->texpageX == 0 && t->texpageY == 0) unplaced++;
         };
         for (const BgSprite& t : b.image) count(t.tex);
