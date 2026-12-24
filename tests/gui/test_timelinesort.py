@@ -4,15 +4,13 @@
 # Move down do the same by one. With more tracks than fit, a drag held at the
 # bottom scrolls on to the last ones. Read back from the saved scene. keep-dir,
 # when given, receives drag.png (a track held over the third one).
-import json, os, shutil, tempfile
-from support import TESTS as here
+import json, os
 from support.editor import launch
 from support.script import W, click
-from support.timeline import key
+from support.timeline import courtyard_with, key
 
 
 def test_timelinesort(editor, keep, check):
-    example = os.path.join(here, '..', 'examples', 'courtyard')
     NAMES = ['Crate', 'Crate (2)', 'Crate (3)', 'Platform']
 
     def tracks(names):
@@ -21,12 +19,7 @@ def test_timelinesort(editor, keep, check):
                 for i, n in enumerate(names)]
 
     def run(args, names=NAMES, shot=None):
-        project = os.path.join(tempfile.mkdtemp(), 'courtyard')
-        shutil.copytree(example, project)
-        scene = os.path.join(project, 'courtyard.scene')
-        s = json.load(open(scene, encoding='utf-8'))
-        s['cutscenes'] = [{'name': 'intro', 'durationFrames': 150, 'tracks': tracks(names), 'audioEvents': [], 'skinEvents': []}]
-        json.dump(s, open(scene, 'w', encoding='utf-8'), indent=2)
+        project, scene = courtyard_with(tracks=tracks(names))
         end = [] if shot else ['--key', 'ctrl+s', '--wait', '10']
         r = launch([editor, '--size', '1600x960', '--project', project, '--timeline', 'intro', '--wait', '5'] + args + end +
                    ['--screenshot', shot or os.path.join(project, 'shot.png')])

@@ -3,27 +3,20 @@
 # event or empty lane space keeps what was typed on the first one, and what is
 # clicked keeps its own values. Each run saves with Ctrl+S and the check reads
 # the saved scene.
-import json, os, shutil, tempfile
-from support import TESTS as here
+import json, os
 from support.editor import launch
 from support.script import W, click, typed
-from support.timeline import key
+from support.timeline import courtyard_with, key
 
 
 def test_timelineedittarget(editor, check):
-    example = os.path.join(here, '..', 'examples', 'courtyard')
     A, B = [1, 3, 2], [5, 7, 6]
     TRACKS = [{'type': 'objectPosition', 'target': 'Crate', 'keyframes': [key(0, [0, 0, 0]), key(75, A)]},
               {'type': 'objectRotation', 'target': 'Crate', 'keyframes': [key(0, [0, 0, 0]), key(100, B)]}]
     AUDIO = [{'frame': 20, 'clip': 'bell', 'volume': 100, 'pan': 64}, {'frame': 120, 'clip': 'bell', 'volume': 40, 'pan': 30}]
 
     def run(args):
-        project = os.path.join(tempfile.mkdtemp(), 'courtyard')
-        shutil.copytree(example, project)
-        scene = os.path.join(project, 'courtyard.scene')
-        s = json.load(open(scene, encoding='utf-8'))
-        s['cutscenes'] = [{'name': 'intro', 'durationFrames': 150, 'tracks': TRACKS, 'audioEvents': AUDIO, 'skinEvents': []}]
-        json.dump(s, open(scene, 'w', encoding='utf-8'), indent=2)
+        project, scene = courtyard_with(tracks=TRACKS, audioEvents=AUDIO)
         r = launch([editor, '--size', '1600x960', '--project', project, '--timeline', 'intro', '--wait', '5'] + args + [
             '--key', 'ctrl+s', '--wait', '10', '--screenshot', os.path.join(project, 'shot.png')])
         lines = (r.stdout + r.stderr).strip().splitlines()
