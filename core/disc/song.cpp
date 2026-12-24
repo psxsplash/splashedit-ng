@@ -1,5 +1,6 @@
 #include "disc_internal.h"
 
+#include "budget.hh"
 #include "support/file.h"
 #include "supportpsx/xm-convert.h"
 
@@ -11,9 +12,9 @@ namespace splash {
 
 using namespace disc_detail;
 
-// What psxsplash can give a song's samples: sound RAM from 0x1010 up to its largest reverb's work area
-// (SONG_CEILING in its audiomanager.hh), less whatever the scene's clips take.
-static constexpr size_t kSongRam = 0x80000 - 0x18040 - 0x1010;
+// What psxsplash can give a song's samples: sound RAM from 0x1010 up to its largest reverb's work area,
+// less whatever the scene's clips take.
+static constexpr size_t kSongRam = kSpuRamCapacity - kSongReverbBytes - 0x1010;
 
 bool isSongFile(const fs::path& file) {
     const std::string ext = lowerExtension(file);
@@ -78,6 +79,15 @@ std::vector<DiscFile> songFiles(const fs::path& projectRoot, const std::vector<s
             errors.push_back(tag + e.what());
         }
     }
+    return out;
+}
+
+std::vector<SongSize> songSizes(const fs::path& projectRoot, const std::vector<std::string>& songs) {
+    std::vector<std::string> left;
+    const std::vector<DiscFile> files = songFiles(projectRoot, songs, left);
+    std::vector<SongSize> out;
+    for (size_t i = 0; i + 1 < files.size(); i += 2)
+        out.push_back({utf8(fs::path(files[i].path).stem()), files[i].data.size(), files[i + 1].data.size()});
     return out;
 }
 

@@ -274,8 +274,8 @@ void testBumpAllocatorAuto() {
 // at 1347438 bytes crashed; the meter read 86% and 93% when it
 // still had the heap of an older engine and no stack.
 void testEngineRamCapacity() {
-    CHECK(splash::kEngineHeapStart == 0x800c0d84u);
-    CHECK(splash::kEngineHeapBytes == size_t(0x801ffff8u - 0x800c0d84u));
+    CHECK(splash::kEngineHeapStart == 0x800c0da4u);
+    CHECK(splash::kEngineHeapBytes == size_t(0x801ffff8u - 0x800c0da4u));
     CHECK(splash::kEngineStackReserve == 32 * 1024);
     splash::ExportStats s;
     const size_t capacity = splash::ramBudget(s).capacity;
@@ -519,6 +519,8 @@ void testLiveExport() {
     CHECK(splash::ramBudget(live.result()->stats).capacity == splash::kEngineRamCapacity + 0x8000);
     CHECK(live.lastGood() && live.lastGood()->stats.engine.heapStart == bigger.heapStart);
     live.setEngine({});
+    live.setSongs({{"NIGHT", 100, 2000}});
+    CHECK(live.result()->stats.songs.size() == 1 && live.lastGood()->stats.songs.size() == 1);
     CHECK(live.resultRevision() == d.revision());
     const size_t before = live.result()->stats.splashpackBytes;
     CHECK(d.duplicateObject({0}));
@@ -529,6 +531,7 @@ void testLiveExport() {
     live.wait();
     CHECK(live.resultRevision() == d.revision());
     CHECK(live.result()->stats.splashpackBytes > before);
+    CHECK(live.result()->stats.songs.size() == 1);  // on the next result too
     live.update(d, 20.0);
     CHECK(!live.busy());  // nothing changed since the last export
 }

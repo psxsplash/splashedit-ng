@@ -358,6 +358,7 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
     if (ImGui::GetTime() - st.engineCheckedAt >= 1.0) {
         st.engineCheckedAt = ImGui::GetTime();
         st.live.setEngine(st.engineInfo.get(editor::engineFor(editor::withDefaults(st.play.tools, st.play.bundleDir))));
+        if (st.songSizes.update(doc.projectRoot())) st.live.setSongs(st.songSizes.sizes());
     }
     if (!doc.inPrefabMode()) st.live.update(doc, ImGui::GetTime());
     if (namedRectsOn()) {

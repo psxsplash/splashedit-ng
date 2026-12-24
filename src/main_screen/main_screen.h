@@ -22,6 +22,7 @@
 #include "editor/asset_browser_view.hh"
 #include "editor/hardware.hh"
 #include "editor/live_export.hh"
+#include "editor/song_sizes.hh"
 #include "editor/livestate.hh"
 #include "editor/meter_fixes.hh"
 #include "editor/log_view.hh"
@@ -189,6 +190,7 @@ struct State {
     editor::LiveExport live;
     // The build Play boots, for the meters (LiveExport::setEngine); looked at once a second.
     editor::EngineInfoCache engineInfo;
+    editor::SongSizes songSizes;
     double engineCheckedAt = -1e9;
 
     // Play (F5): export, then pcsx-redux.
