@@ -5,27 +5,16 @@
 #  - Hidden, Play in the inspector plays the selected emitter alone until Stop,
 #    and Burst spawns its burst once; both are over when the last particle dies.
 #  - Nothing of it is saved in the scene.
-import os, re, shutil, tempfile
-from support import TESTS as here
+import os, re
 from support.editor import launch
+from support.projects import particles_project
 from support.script import W, click, click_scrolled
 
 
 def test_particleview(editor, check):
-    src = os.path.join(here, 'particles')
-    courtyard = os.path.join(here, '..', 'examples', 'courtyard')
-
     def run(name, select, args):
         """The emitters drawn once `args` have run, the controls and the scene unchanged or not."""
-        project = os.path.join(tempfile.mkdtemp(), 'pt')
-        for d in ('meshes', 'textures'):
-            os.makedirs(os.path.join(project, d))
-        for f in ('spark.png', 'particles.lua', 'crate.lua'):
-            shutil.copy(os.path.join(src, f), project)
-        shutil.copy(os.path.join(courtyard, 'meshes', 'crate.mesh'), os.path.join(project, 'meshes'))
-        shutil.copy(os.path.join(courtyard, 'textures', 'crate.png'), os.path.join(project, 'textures'))
-        scene = os.path.join(project, 'particles.scene')
-        shutil.copy(os.path.join(src, 'particles.scene'), scene)
+        project, scene = particles_project()
         before = open(scene, encoding='utf-8').read()
         shot = os.path.join(project, name + '.png')
         r = launch([editor, '--size', '1600x960', '--project', project, '--scene', scene, '--select', select] + W(60) + args +
