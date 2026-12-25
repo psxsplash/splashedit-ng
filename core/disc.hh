@@ -96,7 +96,8 @@ bool buildLicence(const std::vector<uint8_t>& tmd, const std::string& top, const
 std::vector<uint8_t> licenceTmd(const std::vector<LicenceSector>& sectors);
 std::pair<std::string, std::string> licenceText(const std::vector<LicenceSector>& sectors);
 
-// A project's disc settings file (disc.json): {"volume": "...", "licence":
+// A project's disc settings file (disc.json, or `disc` in its project file,
+// core/project_file.hh): {"volume": "...", "licence":
 // "...", "tracks": ["...", ...]}. `volume` empty = the volume name comes from
 // the title. `licence` "" (the default) or "psxsplash" = psxsplashLicence(),
 // "none" = no licence data, else a licence file (relative paths against the
@@ -425,7 +426,7 @@ std::string replaceError(const std::filesystem::path& target, const std::error_c
 // gives one, its name ("scene 1 (cave): ..."). No image is written when any
 // scene fails. The stats are scene 0's. Every scene packs VRAM with `vram`
 // (the app passes the project's vram.json, see readVramSettings); the cli
-// passes the project's disc.json as `disc`.
+// passes the project's own as `disc`.
 struct DiscResult {
     ExportResult exported;
     DiscInfo disc;

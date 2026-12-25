@@ -443,6 +443,9 @@ private:
     std::map<std::string, TextureInfo> m_textures;
     std::map<std::string, AudioInfo> m_audio;
     std::map<std::string, bool> m_files;
+    // The scene's fonts as loaded or last saved: a save writes the shared
+    // ones edited since to the project (splash::shareSceneFonts).
+    std::vector<splash::UIFont> m_savedFonts;
     std::map<std::string, std::vector<std::string>> m_importWarnings;  // by project-relative model path
 
     std::vector<std::unique_ptr<Command>> m_history;

@@ -228,6 +228,8 @@ jobs:
               # A menu entry and icons, added to the user's menu by install-desktop-entry.sh.
               mkdir -p pkg/share/applications
               cp packaging/linux/splashedit.desktop pkg/share/applications/
+              mkdir -p pkg/share/mime/packages
+              cp packaging/linux/splashedit.xml pkg/share/mime/packages/
               cp packaging/linux/install-desktop-entry.sh pkg/
               for n in 16 24 32 48 64 128 256 512; do
                 mkdir -p pkg/share/icons/hicolor/${n}x${n}/apps

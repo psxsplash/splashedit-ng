@@ -205,6 +205,12 @@ private:
     std::vector<std::string> fontFiles(const editor::Document& doc);
     editor::AssetIndex m_fontFiles;
     double m_fontFilesAt = -1e9;
+    // What the project shares (core/project_file.hh), read again every second.
+    void readShared(const editor::Document& doc);
+    std::vector<splash::UIFont> m_shared;
+    bool m_canShare = false;  // the project has a project file to keep them in
+    std::filesystem::path m_sharedOf;
+    double m_sharedAt = -1e9;
     struct FontSample {
         unsigned tex = 0;
         std::string key;

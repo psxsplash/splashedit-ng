@@ -1,4 +1,4 @@
-// What the project's songs (disc.json) take on the console, for the meters. Converting one takes a
+// What the project's songs (its disc settings) take on the console, for the meters. Converting one takes a
 // moment, so it runs beside the frame, and again only when the list or a song's file changes.
 #pragma once
 

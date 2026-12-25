@@ -25,6 +25,7 @@
 #include "licencesim.hh"
 #include "licencetmd.hh"
 #include "player.hh"
+#include "project_file.hh"
 #include "webexport.hh"
 #include "splashpack.hh"
 #include "texture.hh"
@@ -79,9 +80,9 @@ int cmdExport(int argc, char** argv) {
     if (scenePath.empty() || outPath.empty()) return usage();
     try {
         splash::Scene scene = splash::loadScene(scenePath);
-        fs::path root = project.empty() ? fs::path(scenePath).parent_path() : fs::path(project);
+        fs::path root = project.empty() ? splash::projectRootOf(scenePath) : fs::path(project);
         splash::ExportOptions opt;
-        opt.vram = splash::readVramSettings(root / "vram.json");
+        opt.vram = splash::readProjectVram(root);
         if (!orderFrom.empty()) opt.objectOrder = readNameTable(orderFrom);
         opt.luaBytecode = luaBytecode;
         opt.luaDebugInfo = luaDebug;
@@ -100,7 +101,7 @@ int cmdExport(int argc, char** argv) {
         for (auto& m : r.errors) std::fprintf(stderr, "error: %s\n", m.c_str());
         if (stats && r.ok()) {
             // As the editor's meters: the project's songs count.
-            r.stats.songs = splash::songSizes(root, splash::readDiscSettings(root / "disc.json").songs);
+            r.stats.songs = splash::songSizes(root, splash::readProjectDisc(root).songs);
             const splash::ExportStats& st = r.stats;
             std::printf("splashpack=%zu vram_file=%zu spu_file=%zu framebuffers=%zu atlases=%zu cluts=%zu fonts=%zu "
                         "vram=%zu spu_end=%zu triangles=%d\n",

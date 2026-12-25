@@ -4,6 +4,7 @@
 
 #include "disc.hh"
 #include "editor/project.hh"
+#include "project_file.hh"
 
 namespace fs = std::filesystem;
 
@@ -19,7 +20,8 @@ bool SongSizes::update(const fs::path& projectRoot) {
     }
     Stamps stamps;
     if (!projectRoot.empty()) {
-        stamps.push_back({projectRoot / "disc.json", fileStamp(projectRoot / "disc.json")});
+        const fs::path settings = splash::projectSettingsFile(projectRoot, "disc.json");
+        stamps.push_back({settings, fileStamp(settings)});
         for (const std::string& s : loadDiscSettings(projectRoot).songs) {
             const fs::path p = projectRoot / fs::path(std::u8string(s.begin(), s.end()));
             stamps.push_back({p, fileStamp(p)});

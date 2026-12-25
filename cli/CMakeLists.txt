@@ -16,6 +16,7 @@ add_executable(splashpack-cli
     commands/licence.cpp
     commands/luac.cpp
     commands/player.cpp
+    commands/project_file.cpp
     commands/resave.cpp
     commands/texstats.cpp)
 target_link_libraries(splashpack-cli PRIVATE splashcore)

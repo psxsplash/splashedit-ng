@@ -110,6 +110,7 @@ void SDLCALL onFilePicked(void* kind, const char* const* files, int) {
 }
 
 const SDL_DialogFileFilter kSceneFilter[] = {{"psxsplash scene", "scene"}};
+const SDL_DialogFileFilter kOpenFilter[] = {{"psxsplash scene or project", "scene;psxsplashproj"}};
 
 // The folder New Project's Choose folder... picked, for its Location field.
 std::mutex g_newProjMutex;

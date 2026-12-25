@@ -38,6 +38,15 @@ def copy_courtyard():
     return project
 
 
+def project_file(project):
+    """The parsed .psxsplashproj at the top of `project`; {} when there is none."""
+    found = sorted(n for n in os.listdir(project) if n.endswith('.psxsplashproj')) if os.path.isdir(project) else []
+    if not found:
+        return {}
+    with open(os.path.join(project, found[0]), encoding='utf-8') as fh:
+        return json.load(fh)
+
+
 def particles_project(mutate=None):
     """tests/particles as a project of its own, with the courtyard's crate. Returns
     the project and its scene. `mutate`, when given, edits the scene (its dict)

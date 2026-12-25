@@ -26,7 +26,7 @@ void buildListSection(ProjectSettings& cx) {
         const std::vector<fs::path>& scenes = projectFileLists(root, now).scenes;
         auto save = [&](std::vector<fs::path> next) {
             if (editor::saveBuildList(root, next)) list = std::move(next);
-            else notify(st, "Cannot write " + utf8(root / "scenes.list"), true);
+            else notify(st, "Cannot write " + utf8(splash::projectSettingsFile(root, "scenes.list")), true);
             readAt = now;
         };
         const fs::path open = openSceneFile(doc);
@@ -192,7 +192,7 @@ void vramLayoutSection(ProjectSettings& cx) {
                 vs = std::move(next);
                 st.live.settingsChanged();
             } else {
-                notify(st, "Cannot write " + utf8(root / "vram.json"), true);
+                notify(st, "Cannot write " + utf8(splash::projectSettingsFile(root, "vram.json")), true);
             }
             readAt = now;
         };
@@ -436,8 +436,8 @@ void vramLayoutSection(ProjectSettings& cx) {
         }
         nameRect("vram.add", ImRect(addAt, addAt + ImVec2(addW, size::field + 6)));
         y += size::field + 6 + space::xs + space::sm;
-        note("Areas are in 16-bit words and lines (VRAM is 1024 x 512). Textures and CLUTs stay out of them; saved in vram.json "
-             "for every scene.",
+        note("Areas are in 16-bit words and lines (VRAM is 1024 x 512). Textures and CLUTs stay out of them, in every scene of "
+             "the project.",
              color::textFaint);
         if (namedRectsOn()) {
             // Scripted tests: the areas after every change.

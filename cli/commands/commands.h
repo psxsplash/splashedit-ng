@@ -18,6 +18,7 @@ int cmdLicence(int argc, char** argv);
 int cmdLuac(int argc, char** argv);
 // player, or web with `web`: the same arguments but --redux-web for --redux.
 int cmdPlayer(int argc, char** argv, bool web);
+int cmdProjectFile(int argc, char** argv);
 int cmdResave(int argc, char** argv);
 int cmdTexstats(int argc, char** argv);
 
