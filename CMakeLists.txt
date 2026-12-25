@@ -37,7 +37,7 @@ FetchContent_Declare(recastnavigation
 # Pin to the commit psxsplash's nugget uses.
 FetchContent_Declare(psxlua
     GIT_REPOSITORY https://github.com/rixnobis/psxlua.git
-    GIT_TAG 44015dc41944d651dd0dd927f74ea3bc6eb18609
+    GIT_TAG d5b6cedab129db2e3b3fe40fec479531f3726b08
     SOURCE_SUBDIR src)
 # dr_wav and friends read WAV, MP3 and FLAC.
 FetchContent_Declare(dr_libs
