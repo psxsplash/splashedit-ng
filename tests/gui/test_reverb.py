@@ -4,9 +4,9 @@
 # by name only when not the default, reports its scripted line, and the SPU RAM meter adds the largest preset's
 # work area above the clips ("statusbar: spu reverb <preset> <bytes> clips <end>"). One Ctrl+Z undoes a pick.
 # Controls are reached by name (--scroll-to @name, --click @name), never by pixel positions.
-import json, os, re, shutil, subprocess, tempfile
-from support import TESTS as here
+import json, os, re, shutil, subprocess
 from support.editor import ENV, launch
+from support.projects import courtyard_with_sound
 from support.scenejson import obj
 
 
@@ -47,16 +47,10 @@ def spu(lines):
 
 
 def test_reverb(editor, keep, check):
-    example = os.path.join(here, '..', 'examples', 'courtyard')
     WORK = {'off': 0, 'hall': 0xADE0, 'spaceEcho': 0xF6C0, 'delay': 0x18040, 'studioSmall': 0x1F40}
 
     def project_copy():
-        project = os.path.join(tempfile.mkdtemp(), 'courtyard')
-        shutil.copytree(example, project)
-        os.makedirs(os.path.join(project, 'audio'))
-        shutil.copy(os.path.join(here, 'audio', 'noise22.wav'), os.path.join(project, 'audio', 'noise.wav'))
-        scene = os.path.join(project, 'courtyard.scene')
-        s = json.load(open(scene, encoding='utf-8'))
+        project, scene, s = courtyard_with_sound()
         room = lambda: {'type': 'room', 'size': [7, 4.4, 12], 'offset': [0, 0, 0]}
         s['objects'] += [obj('West', (-3.6, 2, 0.5), [room()]), obj('East', (3.6, 2, 0.5), [room()]),
                          obj('Door', (0, 1.5, -1.5), [{'type': 'portal', 'roomA': 'West', 'roomB': 'East', 'width': 2, 'height': 3}],

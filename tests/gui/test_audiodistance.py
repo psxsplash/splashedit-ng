@@ -2,11 +2,11 @@
 # when it is not the default, the one typed takes the other along so that Far stays more than Near, one Ctrl+Z takes
 # both back, and the Scene view draws a circle for each around the object while it is selected and the overlay toggle
 # (vp.gizmos) is on.
-import json, os, re, shutil, tempfile
-from support import TESTS as here
+import json, os, re, shutil
 from support.editor import launch
 from support.logs import near_colour
 from support.png import read_png_rgb
+from support.projects import courtyard_with_sound
 from support.scenejson import find, obj
 from support.script import W, typed_scrolled
 
@@ -14,17 +14,10 @@ AUDIO = (0x46, 0xc9, 0x8a)
 
 
 def test_audiodistance(editor, keep, check):
-    example = os.path.join(here, '..', 'examples', 'courtyard')
-
     def run(args, select='Sound', **fields):
         """Runs the editor on a fresh copy, then `args` and Ctrl+S; returns the saved clip's distances, None for a
         key that is not there, the screenshot and the controls' rects."""
-        project = os.path.join(tempfile.mkdtemp(), 'courtyard')
-        shutil.copytree(example, project)
-        os.makedirs(os.path.join(project, 'audio'))
-        shutil.copy(os.path.join(here, 'audio', 'noise22.wav'), os.path.join(project, 'audio', 'noise.wav'))
-        scene = os.path.join(project, 'courtyard.scene')
-        s = json.load(open(scene, encoding='utf-8'))
+        project, scene, s = courtyard_with_sound()
         s['objects'].append(obj('Sound', (0, 0.5, 1), [{'type': 'audio', 'clip': 'audio/noise.wav', 'clipName': 'noise',
                                                         'sampleRate': 22050, 'loop': True, 'defaultVolume': 100,
                                                         'trimLeadingSilence': False, **fields}]))

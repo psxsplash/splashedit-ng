@@ -59,3 +59,13 @@ def particles_project(mutate=None):
     scene = os.path.join(d, 'particles.scene')
     json.dump(s, open(scene, 'w', encoding='utf-8'), indent=1)
     return d, scene
+
+
+def courtyard_with_sound():
+    """copy_courtyard with audio/noise.wav in it; returns the project, its scene's path and the scene."""
+    project = copy_courtyard()
+    os.makedirs(os.path.join(project, 'audio'))
+    shutil.copy(os.path.join(TESTS, 'audio', 'noise22.wav'), os.path.join(project, 'audio', 'noise.wav'))
+    scene = os.path.join(project, 'courtyard.scene')
+    with open(scene, encoding='utf-8') as f:
+        return project, scene, json.load(f)
