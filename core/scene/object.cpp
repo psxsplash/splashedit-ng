@@ -67,11 +67,12 @@ Object readObject(const json& j) {
                 m.paint = std::move(*p);
             }
             m.keep3dInFixedCameras = c.value("keep3dInFixedCameras", false);
+            m.hidden = c.value("hidden", false);
             {
                 // The shadow keys are the mesh's own even when they hold the default;
-                // keep3dInFixedCameras is written only when on, so an explicit false is known too.
+                // keep3dInFixedCameras and hidden are written only when on, so an explicit false is known too.
                 json written = writeMesh(m);
-                for (const char* k : {"shadow", "shadowSize", "shadowDarkness", "keep3dInFixedCameras"}) written[k] = nullptr;
+                for (const char* k : {"shadow", "shadowSize", "shadowDarkness", "keep3dInFixedCameras", "hidden"}) written[k] = nullptr;
                 m.extra = extrasOf(c, written);
             }
             o.mesh = m;
@@ -156,7 +157,16 @@ Object readObject(const json& j) {
             if (c.contains("size")) r.size = vec3(c["size"]);
             if (c.contains("offset")) r.offset = vec3(c["offset"]);
             r.reverb = readReverb(c, "object '" + o.name + "': room");
-            r.extra = extrasOf(c, writeRoom(r));
+            json written = writeRoom(r);
+            if (c.contains("start")) {
+                const std::string start = c["start"].get<std::string>();
+                size_t k = 0;
+                while (k < 3 && start != kRoomStarts[k]) k++;
+                if (k == 3) fail("object '" + o.name + "': room start must be portals, hidden or always, not '" + start + "'");
+                r.start = RoomStart(k);
+                written["start"] = nullptr;
+            }
+            r.extra = extrasOf(c, written);
             o.room = r;
         } else if (type == "fixedCamera") {
             FixedCameraComponent fc;

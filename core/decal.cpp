@@ -154,6 +154,7 @@ std::string decalExclusion(const Object& o) {
     if (o.followPath) return "on a path";
     if (o.agent) return "an agent";
     if (o.spawnPool > 0) return "a spawn pool";
+    if (o.mesh && o.mesh->hidden) return "hidden";
     return {};
 }
 

@@ -310,10 +310,13 @@ void testReverb() {
         splash::RoomSet rs;
         rs.rooms.resize(3);
         rs.rooms[1].reverb = 5;
+        rs.rooms[0].start = splash::RoomStart::Hidden;
+        rs.rooms[1].start = splash::RoomStart::Always;
         splash::BinWriter w;
         splash::writeRooms(w, rs, 100.f);
         const std::vector<uint8_t>& b = w.data();
-        CHECK(b.size() >= 3 * 36 && b[34] == 0 && b[36 + 34] == 5 && b[36 + 35] == 0 && b[72 + 34] == 0);
+        CHECK(b.size() >= 3 * 36 && b[34] == 0 && b[36 + 34] == 5 && b[72 + 34] == 0);
+        CHECK(b[35] == 1 && b[36 + 35] == 2 && b[72 + 35] == 0);
     }
     // .spu: per clip pad, bit 0 the send, bits 4-7 the reserved preset.
     {

@@ -191,6 +191,7 @@ RoomSet buildRooms(const RoomObjects& ro, const std::vector<RoomInputObject>& ob
         if (ri < n) {
             room.name = ro.rooms[ri]->object->name;
             room.reverb = ro.rooms[ri]->object->room->reverb;
+            room.start = ro.rooms[ri]->object->room->start;
             room.min = box[ri].min();
             room.max = box[ri].max();
         } else {
@@ -301,7 +302,7 @@ void writeRooms(BinWriter& w, const RoomSet& rs, float gte) {
         w.u8(uint8_t(r.portalRefCount));
         w.u16(uint16_t(r.firstPortalRef));
         w.u8(uint8_t(r.reverb));  // reverbPreset (was padding): 0 = the scene's
-        w.u8(0);
+        w.u8(uint8_t(r.start));   // startState (was padding): 0 = portals
     }
     // PortalData, 40 bytes
     auto unit = [&](Vec3 v) {

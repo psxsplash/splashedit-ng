@@ -27,7 +27,9 @@ uint8_t mix(uint8_t a, uint8_t b, float t) {
 std::vector<AoTriangle> occluderTriangles(const Document& doc, const std::vector<splash::FlatObject>& flats) {
     std::vector<AoTriangle> out;
     for (const splash::FlatObject& fo : flats) {
-        if (!fo.activeInHierarchy || !fo.object->mesh || fo.object->skin || fo.object->spawnPool > 0) continue;
+        if (!fo.activeInHierarchy || !fo.object->mesh || fo.object->mesh->hidden || fo.object->skin ||
+            fo.object->spawnPool > 0)
+            continue;
         std::optional<splash::Mesh> built;
         const splash::Mesh* m = nullptr;
         if (fo.object->terrain) {

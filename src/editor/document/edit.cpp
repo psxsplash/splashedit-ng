@@ -306,7 +306,7 @@ bool Document::editSpriteSheets(const std::function<void(std::vector<splash::Spr
             if (std::any_of(after.begin(), after.end(), [&](const splash::SpriteSheet& s) { return s.name == from; })) continue;
             for (splash::UICanvas& c : cv)
                 for (splash::UIElement& e : c.elements)
-                    if (e.type == splash::UIElementType::Image && e.sheet == from) e.sheet = to, changed = true;
+                    if (splash::takesTexture(e) && e.sheet == from) e.sheet = to, changed = true;
             if (m_scene.tilemap && m_scene.tilemap->tileset == from) tileset.emplace(from, to);
         }
         if (changed) canvases.emplace(m_scene.canvases, std::move(cv));

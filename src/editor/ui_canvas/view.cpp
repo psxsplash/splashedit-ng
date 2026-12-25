@@ -144,6 +144,7 @@ void CanvasView::list(ImDrawList* dl, ImRect r, editor::Document& doc) {
     const float bs = size::field;
     float bx = x0;
     auto tool = [&](const char* id, const char* ic, const char* tip, bool enabled, ImU32 col = color::textDim) {
+        nameRect(std::string("ui.") + id, ImRect(ImVec2(bx, y), ImVec2(bx + bs, y + bs)));  // scripted tests: ui.addel, ...
         bool hit = iconButton(id, ImRect(ImVec2(bx, y), ImVec2(bx + bs, y + bs)), ic, false, tip, col, enabled);
         bx += bs + space::xs;
         return hit;
@@ -160,8 +161,11 @@ void CanvasView::list(ImDrawList* dl, ImRect r, editor::Document& doc) {
     ImGui::SetNextWindowPos(addPos);
     pushMenuStyle();
     if (ImGui::BeginPopup("##addmenu")) {
-        for (UIElementType t : kTypes)
-            if (menuItem(typeIcon(t), typeColor(t), uic::typeName(t))) uic::addElement(doc, c, t, m_screen);
+        for (UIElementType t : kTypes) {
+            const bool picked = menuItem(typeIcon(t), typeColor(t), uic::typeName(t));
+            nameRect(std::string("ui.addel/") + uic::typeName(t), ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+            if (picked) uic::addElement(doc, c, t, m_screen);
+        }
         ImGui::EndPopup();
     }
     popMenuStyle();

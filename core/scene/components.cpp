@@ -37,6 +37,7 @@ json writeMesh(const MeshComponent& m) {
     // The painted layer, rrggbb hex per vertex (encodeVertexPaint); only once painted.
     if (!m.paint.empty()) j["paintColors"] = encodeVertexPaint(m.paint);
     if (m.keep3dInFixedCameras) j["keep3dInFixedCameras"] = true;
+    if (m.hidden) j["hidden"] = true;
     putExtras(j, m.extra);
     return j;
 }
@@ -131,9 +132,12 @@ json writeTrigger(const TriggerComponent& t) {
     return j;
 }
 
+const char* const kRoomStarts[3] = {"portals", "hidden", "always"};
+
 json writeRoom(const RoomComponent& r) {
     json j = {{"type", "room"}, {"size", vec3(r.size)}, {"offset", vec3(r.offset)}};
     putReverb(j, r.reverb);
+    if (r.start != RoomStart::Portals) j["start"] = kRoomStarts[size_t(r.start)];
     putExtras(j, r.extra);
     return j;
 }

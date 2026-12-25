@@ -332,12 +332,13 @@ struct ExportStats {
         size_t bytes = 0;
     };
     TilemapInfo tilemap;
-    // UI Image elements in canvas order (the loading canvas is not listed):
-    // the sprite sheet a sheet-backed one shows a cell of (empty = a plain
-    // image) and that cell.
+    // UI Image and textured Triangle elements in canvas order (the loading
+    // canvas is not listed): the sprite sheet a sheet-backed one shows a cell
+    // of (empty = a plain image) and that cell.
     struct UiImageInfo {
         std::string canvas, element, sheet;
         int cell = 0;
+        bool triangle = false;
     };
     std::vector<UiImageInfo> uiImages;
 

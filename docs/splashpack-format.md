@@ -128,13 +128,13 @@ Reader: `static_assert(sizeof(GameObject) == 92`.
 | 16 | 36 | rotation i32[9], row-major `[r][c]` | `ConvertRotationToPSXMatrix(transform.rotation)`; each value is an int16-range fp12 stored as `int32` (`writer.Write((int)rot[r, c])`) |
 | 52 | 2 | polyCount u16 | `streamed ? 0 : exporter.Mesh.Triangles.Count` |
 | 54 | 2 | luaFileIndex i16 | index into lua list or -1 |
-| 56 | 4 | flags u32 | bit0 isActive; bit4 (0x10) skinned proxy; bit16 (0x10000) dynamicLit (only if hasLights); bit17 (0x20000) dynamicLitSmooth (only if hasLights) |
+| 56 | 4 | flags u32 | bit0 isActive; bit4 (0x10) skinned proxy; bit6 (0x40) hidden: not drawn, still colliding (psxsplash#203; older engines draw it); bit16 (0x10000) dynamicLit (only if hasLights); bit17 (0x20000) dynamicLitSmooth (only if hasLights) |
 | 60 | 2 | interactableIndex u16 | index into interactable array, 0xFFFF none |
 | 62 | 2 | uvOffset | 0 ("legacy healthIndex") |
 | 64 | 4 | eventMask | 0 ("runtime-only, must be zero") |
 | 68 | 24 | AABB i32 x6 | minX,minY,minZ,maxX,maxY,maxZ in PS1 space (Y negated, min/max swapped), world space from 8 transformed corners of `mesh.bounds`; all-zero if no MeshFilter mesh |
 
-Reader flag semantics: R:gameobject.hh `kActive=0x01, kSkinned=0x10, DYNAMIC_LIT_BIT=0x10000, DYNAMIC_LIT_SMOOTH_BIT=0x20000`.
+Reader flag semantics: R:gameobject.hh `kActive=0x01, kSkinned=0x10, kHidden=0x40, DYNAMIC_LIT_BIT=0x10000, DYNAMIC_LIT_SMOOTH_BIT=0x20000`.
 
 ### 2.3 Colliders (cursor) - 32 bytes each, `colliderCount`
 Only objects with `CollisionType == Dynamic` and a mesh. `{ i32 AABB x6 (of renderMesh.bounds, same transform as 2.2), u8 collisionType=1, u8 layerMask=0xFF, u16 gameObjectIndex, u32 0 }`. Reader: `SPLASHPACKCollider`, `static_assert == 32`.
@@ -200,7 +200,7 @@ clamped): a portal naming a missing, duplicate-named or identical room; more tha
 cells or portal refs; more than 255 portal refs in one room; rooms together with world streaming.
 Sorts by objectIndex are stable.
 Order: `(rooms+1)` x RoomData(36) | `portalCount` x PortalData(40) | `roomTriRefCount` x TriRef(4) | `roomCellCount` x RoomCell(28) | `roomPortalRefCount` x RoomPortalRef(4). Reader reads exactly in this order (cells and portal refs only if their counts >0).
-- RoomData: `i32 aabb x6 (PS1 space, Y negated+swapped; room AABB from PSXRoom.GetWorldBounds); u16 firstTriRef; u16 triRefCount; u16 firstCell; u8 cellCount; u8 portalRefCount; u16 firstPortalRef; u8 reverbPreset (0 = the scene's; was pad); u8 pad=0`. Last entry is the catch-all room: AABB = fp12(-1000/gte) x3 .. fp12(1000/gte) x3 (note: min Y written as `-1000/gte`, max Y `+1000/gte`).
+- RoomData: `i32 aabb x6 (PS1 space, Y negated+swapped; room AABB from PSXRoom.GetWorldBounds); u16 firstTriRef; u16 triRefCount; u16 firstCell; u8 cellCount; u8 portalRefCount; u16 firstPortalRef; u8 reverbPreset (0 = the scene's; was pad); u8 startState (0 through portals, 1 hidden, 2 always drawn; was pad, older engines ignore it)`. Last entry is the catch-all room: AABB = fp12(-1000/gte) x3 .. fp12(1000/gte) x3 (note: min Y written as `-1000/gte`, max Y `+1000/gte`).
 - PortalData: `u16 roomA; u16 roomB; i32 center x, -y, z (fp12(/gte)); i16 halfW = Clamp(RoundToInt(size.x*0.5/gte*4096),1,32767); i16 halfH likewise; i16 normal x, -y, z (RoundToInt(v*4096) clamp int16); i16 pad; i16 right x,-y,z; i16 up x,-y,z`.
 - TriRef: `{u16 objectIndex, u16 triangleIndex}` rooms in order then catch-all. Triangle-to-room: by count of its 3 world vertices inside the room AABB expanded by `ROOM_MARGIN*2 = 1.0` total (0.5 per side), ties -> closest AABB centre to centroid; then portal-boundary triangles are duplicated into the neighbour room; each room list sorted by objectIndex (unstable `List.Sort`); then regrouped into 2x2x2 spatial cells (`CELLS_PER_AXIS=2`) by centroid, each cell's refs sorted by objectIndex again.
 - RoomCell: `i32 aabb x6 (tight, PS1 space); u16 firstTriRef (global index into the flat array); u16 triRefCount`.
@@ -353,7 +353,7 @@ Order: font descriptors, canvas descriptors, then for each canvas with elements 
 
 | off | size | field |
 |---|---|---|
-| 0 | 1 | type (Image 0, Box 1, Text 2, Progress 3, Line 4) |
+| 0 | 1 | type (Image 0, Box 1, Text 2, Progress 3, Line 4, Triangle 5) |
 | 1 | 1 | flags (bit0 startVisible) |
 | 2 | 1 | nameLen |
 | 3 | 1 | pad |
@@ -386,6 +386,17 @@ This exporter (`core/splashpack.cpp`, `writeUi`) writes the same records with th
   rounding error of each anchor at the project resolution is added to x/w (y/h), and the element
   lands on the pixel the scene asks for: a bar anchored 0..1 at 320 wide resolves to 320 px, where
   2.4.0's bake gives 318 (tests/cli/test_ui.py, which fails with the correction removed).
+- A Triangle (type 5) has a u32 at the start of its type data, the offset of its record; the other 12
+  bytes are 0. The records of a canvas follow its element array, before its strings, each 4-byte aligned
+  and 36 bytes (psxsplash `src/uitriangle.hh`, `UITriangleData`), read in place and never written:
+  `{i16 points[3][2] (4.12 fractions of the element's rect, 0..4096); u8 colors[3][3] (128 = neutral);
+  u8 flags (bit 0 textured; bits 1 to 6 far edge, below); u8 texpageX, texpageY; u16 clutX, clutY; u8 bitDepthIndex; u8 uv[3][2]
+  (texels from the page's corner, never past the texture's last); u8 0}`. A point lands at `rectX + ((fx * w + 2048) >> 12)`; its colour
+  is `min(255, element * point >> 7)`. Flag bit `1 + 2 * point + axis` (u 0, v 1) marks a texel at the
+  texture's far edge, where uv holds the last texel: whenever the element's size changes the engine takes
+  one more there, so that every texel shows, unless a pixel of the triangle would then round to it or the
+  byte would pass 255; it decides so per axis, for all points together (`fitTexels`). In a `.loading` pack the record is the same. There is no version
+  bump: an engine without the type loads the element, answers 5 for it, and draws nothing.
 - Line endpoints are written as i16 in both the layout and the type data.
 - More than 24 canvases, 256 elements, 255 elements in one canvas or 3 fonts fails the export; the
   loader would drop the rest.

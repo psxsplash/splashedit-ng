@@ -499,6 +499,9 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
                 [](const splash::Object& o) { return o.mesh->shadowDarkness; }, "%", 0, 100,
                 [](splash::Object& ob, float v) { ob.mesh->shadowDarkness = v; });
         }
+        toggleAll("hidden", "Hidden",
+                  "On, the objects are not drawn and have no shadow, but they still collide, trigger and run their scripts.",
+                  [](const splash::Object& o) { return o.mesh->hidden; }, [](splash::Object& ob, bool v) { ob.mesh->hidden = v; });
         sectionEnd(top);
     }
 

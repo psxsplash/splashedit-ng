@@ -111,6 +111,7 @@ void Ps1View::rebuild() {
         if (!fo.activeInHierarchy || !fo.object->active || !fo.object->mesh) continue;
         if (m_include && (fi >= m_include->size() || !(*m_include)[fi])) continue;
         const splash::MeshComponent& mc = *fo.object->mesh;
+        if (mc.hidden) continue;  // sceneOverlays outlines it
         if ((mc.mesh.empty() && !fo.object->terrain) || mc.materials.empty()) continue;
         const splash::Mesh* mesh = nullptr;
         splash::Mesh terrainMesh;

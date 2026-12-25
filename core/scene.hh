@@ -2,6 +2,7 @@
 // docs/scene-format.md for the file format.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -120,6 +121,9 @@ struct MeshComponent {
     // drawn while one shows; on, it stays 3D (it moves, or must sort with
     // the characters).
     bool keep3dInFixedCameras = false;
+    // Loads not drawn and without its shadow, while the object still collides,
+    // triggers and runs its script (Entity.SetVisible shows it).
+    bool hidden = false;
     ExtraKeys extra;
 };
 
@@ -226,6 +230,13 @@ struct TriggerComponent {
     ExtraKeys extra;
 };
 
+// What a room does when the scene loads, by psxsplash's roommath::RoomState.
+enum class RoomStart : uint8_t {
+    Portals,  // drawn when the camera is in it or a portal leads there
+    Hidden,   // not drawn until Room.SetVisible(room, true)
+    Always,   // drawn every frame, portals or not
+};
+
 // A hit box: a shape on an object that other objects' hit boxes touch, for
 // onCollision(self, other). Eight bits, psxsplash's HitBox::groups and ::hits.
 constexpr int kHitGroups = 7;             // A to G, bits 0 to 6
@@ -248,6 +259,7 @@ struct RoomComponent {
     // Reverb preset (core/reverb.hh) while the camera is in the room, 0 =
     // the scene's.
     int reverb = 0;
+    RoomStart start = RoomStart::Portals;
     ExtraKeys extra;
 };
 
@@ -627,7 +639,7 @@ struct UIFont {
     ExtraKeys extra;
 };
 
-enum class UIElementType : uint8_t { Image = 0, Box = 1, Text = 2, Progress = 3, Line = 4 };
+enum class UIElementType : uint8_t { Image = 0, Box = 1, Text = 2, Progress = 3, Line = 4, Triangle = 5 };
 
 // A UI element's Blend. The splashpack stores its value in bits 1-3 of the
 // element flags byte (psxsplash src/uiblend.hh). The export sets STP on the
@@ -668,7 +680,15 @@ struct UIElement {
     // Progress
     std::array<float, 3> background{0.2f, 0.2f, 0.2f};
     int value = 0;  // 0..100
-    // Image
+    // Triangle: its points as fractions 0..1 of the rect, so it moves and scales
+    // with it, and a colour per point that multiplies the element's: 0.5 (128)
+    // leaves it as it is, 1 doubles it. Without a texture or sheet it is untextured.
+    std::array<std::array<float, 2>, 3> points{{{0.5f, 0}, {1, 1}, {0, 1}}};
+    std::array<std::array<float, 3>, 3> vertexColors{{{0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f}}};
+    // The texture point under each, as fractions of the texture (of the cell,
+    // with a sheet); unset = the points themselves, the texture laid over the rect.
+    std::optional<std::array<std::array<float, 2>, 3>> uv;
+    // Image and Triangle
     std::string texture;  // project-relative image
     BitDepth bitDepth = BitDepth::Bpp8;
     bool cutout = true;
@@ -757,6 +777,32 @@ struct Tilemap {
 // The font a text element draws with: its own when it names one, else its
 // canvas's default font; empty means the system font.
 const std::string& effectiveFont(const UICanvas& canvas, const UIElement& e);
+
+// Whether `e` is of a type that takes a texture or a sheet's cell (Image, Triangle).
+bool takesTexture(const UIElement& e);
+
+// ---- Triangle elements, with the arithmetic of psxsplash's src/uitriangle.hh.
+// A fraction 0..1 as the 4.12 the export writes.
+int uiFraction12(float f);
+// Where the points of `e` land when its rect is x, y, w, h.
+std::array<std::array<int, 2>, 3> uiTrianglePoints(const UIElement& e, int x, int y, int w, int h);
+// A point's colour channel as drawn: the element's times the point's / 128.
+inline uint8_t uiVertexColor(uint8_t element, uint8_t vertex) { return uint8_t(std::min(255, (int(element) * vertex) >> 7)); }
+// A colour channel 0..1 as the byte the export writes.
+uint8_t uiColorByte(float c);
+// The texel under each point, from the corner of a texture (or cell) texW x
+// texH texels, never past the last one. `end` marks a coordinate at the
+// texture's far edge, which is drawn one further where that is safe.
+struct UiTexels {
+    std::array<std::array<int, 2>, 3> at{};
+    std::array<std::array<bool, 2>, 3> end{};
+};
+UiTexels uiTriangleTexels(const UIElement& e, int texW, int texH);
+// Those the engine draws with when the rect is w x h pixels: one past the last
+// texel at the far edge, so every texel shows, unless a pixel of the triangle
+// would then sample past the texture; the last texel in that case, per axis.
+// Not modelled: an atlas UV of 255 keeps the last texel.
+std::array<std::array<int, 2>, 3> uiTriangleDrawnTexels(const UIElement& e, int w, int h, int texW, int texH);
 
 // Cutscene track types, numbered as psxsplash's TrackType.
 enum class TrackType : uint8_t {

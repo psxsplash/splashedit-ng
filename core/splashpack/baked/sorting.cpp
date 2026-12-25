@@ -40,7 +40,8 @@ std::vector<sortcheck::Tri> worldTriangles(const std::vector<ExpObject>& exporte
             o.object = uint32_t(i);
             o.decal = t.decal;
             // A spawn pool's copies are not where the scene has the object.
-            if (cutout || e.obj->spawnPool > 0) o.v[1] = o.v[2] = o.v[0];  // kept, empty, for the indices
+            if (cutout || e.obj->spawnPool > 0 || (e.obj->mesh && e.obj->mesh->hidden))
+                o.v[1] = o.v[2] = o.v[0];  // kept, empty, for the indices
         }
     }
     firstTri.push_back(uint32_t(out.size()));
@@ -136,7 +137,7 @@ std::vector<Pose> cameraViews(const BakedExport& bk, size_t triangles) {
 }
 
 // The rooms psxsplash draws from `view`: the one the camera is in and those
-// seen through portals (Renderer::RenderWithRooms).
+// seen through portals (Renderer::RenderWithRooms), as the scene starts.
 struct RoomSight {
     const RoomSet& rs;
     float gte;
@@ -172,6 +173,7 @@ struct RoomSight {
             if (behind == 4) continue;
             if (behind) a0 = b0 = -1e9f, a1 = b1 = 1e9f;
             a0 = std::max(a0, x0), a1 = std::min(a1, x1), b0 = std::max(b0, y0), b1 = std::min(b1, y1);
+            if (rs.rooms[ref.otherRoom].start == RoomStart::Hidden) continue;
             if (a0 < a1 && b0 < b1) look(ref.otherRoom, a0, b0, a1, b1, depth - 1);
         }
     }
@@ -201,6 +203,8 @@ std::vector<uint32_t> visibleThroughRooms(const RoomSet& rs, const ExportStats& 
     }
     if (room < rs.rooms.size()) s.look(room, -160.f / v.h, -120.f / v.h, 160.f / v.h, 120.f / v.h, 8);
     s.seen.back() = true;  // the triangles in no room are always drawn
+    for (size_t r = 0; r < rs.realRooms(); r++)
+        if (rs.rooms[r].start != RoomStart::Portals) s.seen[r] = rs.rooms[r].start == RoomStart::Always;
     std::vector<uint32_t> out;
     for (size_t r = 0; r < rs.rooms.size(); r++)
         if (s.seen[r])

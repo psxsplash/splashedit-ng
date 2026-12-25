@@ -67,7 +67,7 @@ Components so far (more are added feature by feature, matching the splashpack se
 
 | type | fields |
 |---|---|
-| `mesh` | `mesh` (path to a `.mesh`), `materials` (one per submesh: `texture` path or null, `color` RGBA 0..1, and `bitDepth` 4/8/16 only on a material whose texture exports at its own depth instead of the component's, and `blend` `half`/`add`/`subtract`/`addQuarter` only on a semi-transparent one), `bitDepth` 4/8/16, `vertexColors` `baked`/`flat`/`mesh`/`painted`, `paintColors` (only once painted: the Scene view's painted layer, six hex digits `rrggbb` per vertex of the `.mesh` in its vertex order; `painted` exports it, or baked lighting when its length does not match the mesh), `flatColor` RGB 0..255, `smoothNormals`, `uvOffsetMaterial` (which texture a cutscene's UV offset track scrolls, counting the distinct textures (image and depth) in material order from 0; the inspector's UV offset row), `dynamicLighting` `auto`/`on`/`off`/`smooth` (whether runtime point lights light it on the console: `auto` when one reaches its bounds, `smooth` lights per vertex at about nine times the cost), `keep3dInFixedCameras` (written only when true: a static mesh stays drawn while a Fixed camera's background shows instead of being baked into it) |
+| `mesh` | `mesh` (path to a `.mesh`), `materials` (one per submesh: `texture` path or null, `color` RGBA 0..1, and `bitDepth` 4/8/16 only on a material whose texture exports at its own depth instead of the component's, and `blend` `half`/`add`/`subtract`/`addQuarter` only on a semi-transparent one), `bitDepth` 4/8/16, `vertexColors` `baked`/`flat`/`mesh`/`painted`, `paintColors` (only once painted: the Scene view's painted layer, six hex digits `rrggbb` per vertex of the `.mesh` in its vertex order; `painted` exports it, or baked lighting when its length does not match the mesh), `flatColor` RGB 0..255, `smoothNormals`, `uvOffsetMaterial` (which texture a cutscene's UV offset track scrolls, counting the distinct textures (image and depth) in material order from 0; the inspector's UV offset row), `dynamicLighting` `auto`/`on`/`off`/`smooth` (whether runtime point lights light it on the console: `auto` when one reaches its bounds, `smooth` lights per vertex at about nine times the cost), `keep3dInFixedCameras` (written only when true: a static mesh stays drawn while a Fixed camera's background shows instead of being baked into it), `hidden` (written only when true: the object loads not drawn and without its shadow, but it still collides, triggers and runs its script; object flag bit 6, switched at run time by `Entity.SetVisible`) |
 | `collider` | `kind`: `none`, `static`, `dynamic`; `platform` bool: on a static collider, the nav regions inside its box are flagged as a platform, the player jumps onto them and can walk off every edge |
 | `script` | `lua`: path to a `.lua` file |
 | `light` | `kind` `directional`/`point`/`spot`, `color` RGB 0..1, `intensity`, `range`, `spotAngle`, `innerSpotAngle`, `enabled` true, `runtime` false (point lights only: lit on the console and switchable from Lua instead of baked; up to 16 per scene and 4 per mesh, in scene order; a mesh lit at runtime leaves runtime lights out of its baked colours, any other mesh bakes them) |
@@ -97,6 +97,12 @@ any active mesh within 100 units, raised by `playerHeight` (no hit: the position
 (or 1.8/0.5). The nav mesh is baked from the meshes of objects with a `static` collider, with the
 agent size of the player (or 1.8/0.5); if a `navigation` component exists, all its values win over
 the player's.
+
+### Rooms at start
+
+A `room` component's `start` is what the game draws of the room when the scene loads: `portals`
+(the default, not written: when the camera is in it or a portal leads there), `hidden` or `always`
+(every frame, portals or not; it does not open the view into the rooms behind its own portals). `Room.SetVisible` and `roomVisible` tracks change it.
 
 ### Reverb
 
@@ -198,8 +204,8 @@ element is written with the default font's index, and a default font the scene d
 export error. The canvas inspector's Default font row picks it; renaming or deleting the font
 follows into it as into the elements.
 
-Elements are drawn in array order. `type` is `box`, `text`, `progress`, `line` or `image`. Colours
-are 0..1. Layout is in screen pixels: on each axis with `anchorMin` equal to `anchorMax`, `rect`
+Elements are drawn in array order. `type` is `box`, `text`, `progress`, `line`, `image` or
+`triangle`. Colours are 0..1. Layout is in screen pixels: on each axis with `anchorMin` equal to `anchorMax`, `rect`
 x (or y) is the offset of the top-left corner from that fraction of the screen and w (or h) the
 size; with them apart the element stretches, x/y are the left/top insets and the right/bottom edge
 is the `anchorMax` point plus x + w (or y + h). Per type: `text` has `text` (ASCII; at most 63 bytes
@@ -208,7 +214,33 @@ are kept) and `font` (a font name, `null` for the system font); `progress` has `
 `image` has `texture`, `bitDepth` (4, 8, 16) and `cutout` [true], and, only when it shows a cell of
 a sprite sheet (a HUD sprite), `sheet` (a `spriteSheets` name) and `cell` (0..255, numbered as the
 sheet's): the sheet's texture, bit depth and cutout then stand in for the image's own, and export
-refuses a sheet the scene does not have or a cell past the sheet's last.
+refuses a sheet the scene does not have or a cell past the sheet's last; `triangle` is described next.
+
+A `triangle` fills three points of its rect:
+
+```json
+{ "type": "triangle", "name": "arrow", "visible": true, "rect": [100, 80, 64, 48],
+  "anchorMin": [0, 0], "anchorMax": [0, 0], "color": [0.95, 0.6, 0.15],
+  "points": [[0.5, 0], [1, 1], [0, 1]], "vertexColors": [[1, 1, 1], [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]],
+  "texture": "textures/arrow.png", "bitDepth": 4, "cutout": true, "uv": [[0, 0], [1, 0], [0, 1]] }
+```
+
+- `points` [`[[0.5, 0], [1, 1], [0, 1]]`] are x, y fractions 0..1 of the rect, so moving, anchoring and
+  resizing the element (also from Lua or a UI Position track) move and scale the triangle. Each lands on
+  the nearest pixel; as with every PS1 polygon the pixels on its right and bottom edges are not drawn.
+- `vertexColors`, one colour per point, multiply `color`: 0.5 (byte 128) leaves it as it is, 1 doubles
+  it. Omitted when all are neutral. Colours that differ are shaded across the triangle.
+- `texture`, `bitDepth`, `cutout`, `sheet` and `cell` are those of an `image`; without a texture or sheet
+  the triangle is untextured. `UI.SetFrame` does not step a triangle's cell. With a texture, `color`
+  tints it as an image's does: 0.5 shows it as it is.
+- `uv` is the texture point under each point, as fractions 0..1 of the texture (of the cell, with a
+  sheet). Omitted when equal to `points`: the texture then lies over the rect, at 1:1 one texel per
+  pixel, and the points cut their triangle out of it. Mapping is affine. A 1 is the texture's far edge:
+  whatever the element's size, no pixel shows a texel past it.
+
+A triangle partly off the screen is cut by the screen's edges, where the other types are squeezed into
+what is left. One wider than 1023 or taller than 511 pixels, or with a point outside -1024..1023, is not
+drawn at all.
 
 ### Sprite sheets: `spriteSheets`
 

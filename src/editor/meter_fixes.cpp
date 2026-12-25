@@ -72,9 +72,9 @@ bool fixChanges(const splash::MeshComponent& m, const MeterFix& fix) {
         if (splash::materialDepth(m, mat) == fix.from) return true;
     return false;
 }
-// A plain image only: a sheet-backed one draws at its sheet's depth.
+// A plain image or triangle only: a sheet-backed one draws at its sheet's depth.
 void fixImage(splash::UIElement& e, const MeterFix& fix) {
-    if (fix.kind == MeterFix::Kind::TextureDepth && e.type == splash::UIElementType::Image && e.sheet.empty()) e.bitDepth = fix.to;
+    if (fix.kind == MeterFix::Kind::TextureDepth && splash::takesTexture(e) && e.sheet.empty()) e.bitDepth = fix.to;
 }
 void fixSheets(std::vector<splash::SpriteSheet>& sheets, const MeterFix& fix) {
     if (fix.kind != MeterFix::Kind::TextureDepth) return;
@@ -551,7 +551,7 @@ MeterFixResult findMeterFixes(const splash::Scene& scene, const std::filesystem:
         if (int(c) == loading) continue;
         const std::vector<splash::UIElement>& els = scene.canvases[c].elements;
         for (size_t e = 0; e < els.size(); e++)
-            if (els[e].type == splash::UIElementType::Image && els[e].unknown.empty() && els[e].sheet.empty() &&
+            if (splash::takesTexture(els[e]) && els[e].unknown.empty() && els[e].sheet.empty() &&
                 !els[e].texture.empty())
                 join({els[e].bitDepth, {}, {{int(c), int(e)}}, {}, {els[e].texture}});
     }

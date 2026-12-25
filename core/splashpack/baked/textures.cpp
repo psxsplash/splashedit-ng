@@ -40,7 +40,9 @@ void prepareCanvases(BakedExport& bk) {
               fontIndex, res);
     for (size_t ci = 0; ci < canvases.size(); ci++)
         for (const UIElement& e : canvases[ci].elements)
-            if (e.type == UIElementType::Image) res.stats.uiImages.push_back({canvases[ci].name, e.name, e.sheet, e.cell});
+            if (const bool tri = e.type == UIElementType::Triangle;
+                e.type == UIElementType::Image || (tri && !(e.texture.empty() && e.sheet.empty())))
+                res.stats.uiImages.push_back({canvases[ci].name, e.name, e.sheet, e.cell, tri});
     // A sheet that a blended image shows a cell of gets STP on its texels, as
     // its own Semi-transparent option would: the image shares the sheet's
     // texture, and opaque sprites, tiles and images of it ignore STP.

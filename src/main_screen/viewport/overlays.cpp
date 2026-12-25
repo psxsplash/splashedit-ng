@@ -436,7 +436,7 @@ std::vector<SceneBlob> sceneBlobs(const editor::Document& doc, const std::vector
     const std::vector<std::vector<splash::Vec3>>& outlines = nav ? res->stats.navOutlines : noOutlines;
     const std::vector<splash::ExportStats::NavRegionInfo>& info = nav ? res->stats.navInfo : noInfo;
     auto exported = [](const splash::FlatObject& fo) {
-        return fo.activeInHierarchy && fo.object->loadsActive() && fo.object->mesh;
+        return fo.activeInHierarchy && fo.object->loadsActive() && fo.object->mesh && !fo.object->mesh->hidden;
     };
     std::vector<SceneBlob> out;
     std::vector<std::pair<const splash::Object*, splash::shadow::SupportBox>> boxes;
@@ -520,6 +520,13 @@ void sceneOverlays(const editor::Document& doc, ImDrawList* dl, viewport::Ps1Vie
     for (size_t i = 0; i < flats.size() && i < shown.size(); ++i) {
         const splash::FlatObject& fo = shown[i];
         const bool hot = flats[i].object == sel;
+        // A hidden mesh, which the view does not draw: the box it collides with.
+        if (fo.object->mesh && fo.object->mesh->hidden && fo.activeInHierarchy) {
+            splash::Vec3 lo, hi;
+            if (meshWorldBounds(doc, fo, &lo, &hi))
+                selectionOutline(dl, view, mn, sz, toGl(lo), toGl(hi), overlayCol(fo.object->collider ? kind::collider : kind::mesh, hot ? 255 : 170),
+                                 hot ? 2.0f : 1.5f);
+        }
         if (fo.object->room) {
             splash::Vec3 lo, hi;
             splash::roomWorldBox(fo, &lo, &hi);

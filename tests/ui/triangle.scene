@@ -1,0 +1,401 @@
+{
+ "format": "splashedit-ng/scene",
+ "version": 1,
+ "settings": {},
+ "objects": [],
+ "canvases": [
+  {
+   "name": "tri",
+   "visible": true,
+   "sortOrder": 0,
+   "defaultFont": null,
+   "elements": [
+    {
+     "type": "box",
+     "name": "back",
+     "visible": true,
+     "rect": [
+      0,
+      0,
+      320,
+      240
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.094118,
+      0.12549,
+      0.219608
+     ]
+    },
+    {
+     "type": "box",
+     "name": "stripe",
+     "visible": true,
+     "rect": [
+      90,
+      150,
+      130,
+      24
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.784314,
+      0.784314,
+      0.784314
+     ]
+    },
+    {
+     "type": "triangle",
+     "name": "flat",
+     "visible": true,
+     "rect": [
+      20,
+      20,
+      80,
+      60
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.941176,
+      0.627451,
+      0.156863
+     ],
+     "points": [
+      [
+       0.5,
+       0
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       0,
+       1
+      ]
+     ],
+     "texture": null,
+     "bitDepth": 8,
+     "cutout": true
+    },
+    {
+     "type": "triangle",
+     "name": "gouraud",
+     "visible": true,
+     "rect": [
+      120,
+      20,
+      80,
+      60
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      1,
+      1,
+      1
+     ],
+     "points": [
+      [
+       0.5,
+       0
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       0,
+       1
+      ]
+     ],
+     "vertexColors": [
+      [
+       0.5,
+       0,
+       0
+      ],
+      [
+       0,
+       0.5,
+       0
+      ],
+      [
+       0,
+       0,
+       0.5
+      ]
+     ],
+     "texture": null,
+     "bitDepth": 8,
+     "cutout": true
+    },
+    {
+     "type": "triangle",
+     "name": "textured",
+     "visible": true,
+     "rect": [
+      20,
+      110,
+      64,
+      64
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "points": [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       1
+      ]
+     ],
+     "texture": "../../examples/courtyard/textures/crate.png",
+     "bitDepth": 4,
+     "cutout": true
+    },
+    {
+     "type": "triangle",
+     "name": "half",
+     "visible": true,
+     "rect": [
+      100,
+      100,
+      100,
+      100
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "points": [
+      [
+       0.5,
+       0
+      ],
+      [
+       1,
+       1
+      ],
+      [
+       0,
+       1
+      ]
+     ],
+     "uv": [
+      [
+       0,
+       0
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       0,
+       1
+      ]
+     ],
+     "blend": "half",
+     "texture": "../../examples/courtyard/textures/crate.png",
+     "bitDepth": 4,
+     "cutout": true
+    },
+    {
+     "type": "triangle",
+     "name": "shaded",
+     "visible": true,
+     "rect": [
+      220,
+      20,
+      80,
+      90
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.5,
+      0.5,
+      0.5
+     ],
+     "points": [
+      [
+       0.1,
+       0
+      ],
+      [
+       1,
+       0.3
+      ],
+      [
+       0.4,
+       1
+      ]
+     ],
+     "vertexColors": [
+      [
+       1,
+       1,
+       1
+      ],
+      [
+       0.5,
+       0.25,
+       0.25
+      ],
+      [
+       0.1,
+       0.2,
+       0.5
+      ]
+     ],
+     "texture": "../../examples/courtyard/textures/crate.png",
+     "bitDepth": 4,
+     "cutout": true
+    },
+    {
+     "type": "triangle",
+     "name": "edge",
+     "visible": true,
+     "rect": [
+      -30,
+      190,
+      80,
+      40
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.470588,
+      0.784314,
+      0.941176
+     ],
+     "points": [
+      [
+       0,
+       0.5
+      ],
+      [
+       1,
+       0
+      ],
+      [
+       1,
+       1
+      ]
+     ],
+     "texture": null,
+     "bitDepth": 8,
+     "cutout": true
+    },
+    {
+     "type": "triangle",
+     "name": "late",
+     "visible": false,
+     "rect": [
+      60,
+      205,
+      120,
+      30
+     ],
+     "anchorMin": [
+      0,
+      0
+     ],
+     "anchorMax": [
+      0,
+      0
+     ],
+     "color": [
+      0.313725,
+      0.156863,
+      0.470588
+     ],
+     "points": [
+      [
+       0,
+       1
+      ],
+      [
+       0.5,
+       0
+      ],
+      [
+       1,
+       1
+      ]
+     ],
+     "blend": "add",
+     "texture": null,
+     "bitDepth": 8,
+     "cutout": true
+    }
+   ]
+  }
+ ]
+}

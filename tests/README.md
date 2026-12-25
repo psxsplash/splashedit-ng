@@ -452,9 +452,9 @@ sheet). With `--stats`:
 
 `B` is the table from its first sheet record through the last name's NUL (20 N + 12 M + names);
 `grid` is the texture's columns x rows of cells. A scene without sheets prints neither. Each UI
-image (not the loading canvas's) prints, in canvas order:
+image and textured triangle (not the loading canvas's) prints, in canvas order:
 
-    ui image sheet=<sheet>|- cell=N <canvas>/<element>
+    ui image|triangle sheet=<sheet>|- cell=N <canvas>/<element>
 
 `cli/test_uisprite.py` exports the same scene with a canvas of HUD sprites (UI images backed by a cell
 of a sheet: hero cell 6, fx cell 5) and a plain image, and reads each image's 16 type-data bytes
@@ -588,6 +588,18 @@ With a directory, the screenshots are saved there as `se-uiblend-canvas.png`,
 `se-uiblend-image-opaque.png` and `se-uiblend-image-half.png`.
 
     python3 -m pytest tests/gui/test_uiblend.py --editor <splashedit>
+
+`gui/test_uitriangle.py` makes a Triangle element from the UI tab's add menu (`ui.addel`, `ui.addel/Triangle`):
+it must fill its rect untextured, show its three round handles (`ui.point/A` to `C`; none on a small one, which a drag moves) and its point,
+colour and texture rows, and the preview must fill the triangle and leave its rect's corner empty.
+Dragging `ui.point/B` moves that point by the drag and nothing else, stops at the rect's edge, and one
+Ctrl+Z takes it back. With a texture the texel rows (`ui.uv0a` to `ui.uv2b`) show, and a typed texel is
+saved as a fraction in `uv`. `editor_tests` covers the scene JSON, the export bytes, the loading screen's
+pack, the problems and the preview (`testUiTriangle...`), and draws `ui/triangle.scene` against
+`ui/triangle-runtime.png`, psxsplash's own frame of it. With a directory, the screenshots are saved there
+as `se-uitriangle-new.png` and `se-uitriangle-textured.png`.
+
+    python3 -m pytest tests/gui/test_uitriangle.py --editor <splashedit>
 
 `gui/test_uifonts.py` drives the canvas inspector's Scene fonts section on the same copy of
 `ui/ui.scene`. With `--ui` the editor prints each font as `uicanvas: fonts: <i> <name> ttf <source>
