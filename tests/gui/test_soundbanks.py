@@ -5,15 +5,15 @@
 # inspector's Sound banks section switches a bank's preload on, which Ctrl+S
 # saves as the scene's preloadBanks. A screenshot of the bank list is saved
 # (optional --keep path).
-import json, os, shutil, tempfile
+import json, os, shutil
 from support import TESTS as here
-from support.editor import launch
+from support.editor import run_editor
+from support.projects import copy_courtyard
 from support.script import click
 
 
 def test_soundbanks(editor, keep, check):
-    example = os.path.join(here, '..', 'examples', 'courtyard')
-    tone = open(os.path.join(here, 'audio', 'formats', 'tone.wav'), 'rb').read()
+    tone = os.path.join(here, 'audio', 'formats', 'tone.wav')
     # Folding VRAM layout and Disc above it brings the Sound banks section into view.
     PROJECT = ['--click', '@inspector.tab/Project settings', '--wait', '3', '--click', '@s_vram', '--wait', '3']
     TAB = PROJECT + ['--click', '@s_disc', '--wait', '5']
@@ -21,24 +21,20 @@ def test_soundbanks(editor, keep, check):
     SCENE = sum((['--click', '@' + sid, '--wait', '3'] for sid in ('s_scenescript', 's_sequences', 's_rendering')), [])
 
     def run(args, banks=None, tab=TAB, save=False, keep_shot=False):
-        project = os.path.join(tempfile.mkdtemp(), 'courtyard')
-        shutil.copytree(example, project)
-        open(os.path.join(project, 'tone.wav'), 'wb').write(tone)
+        project = copy_courtyard()
+        shutil.copy(tone, project)
         if banks is not None:
             json.dump({'volume': '', 'licence': '', 'banks': banks}, open(os.path.join(project, 'disc.json'), 'w'))
-        shot = os.path.join(project, 'shot.png')
-        cmd = ([editor, '--size', '1600x960', '--project', project, '--wait', '5'] + tab + args +
-               (['--key', 'ctrl+s', '--wait', '10'] if save else ['--wait', '5']) + ['--screenshot', shot])
-        r = launch(cmd, timeout=180)
-        lines = (r.stdout + r.stderr).strip().splitlines()
+        end = ['--key', 'ctrl+s', '--wait', '10'] if save else ['--wait', '5']
+        r = run_editor(editor, project, '--wait', '5', *tab, *args, *end, timeout=180,
+                       screenshot=keep if keep_shot and keep else os.path.join(project, 'shot.png'))
+        lines = r.out.splitlines()
         missing = [l for l in lines if 'no such control drawn' in l]
         check('every control the script names was drawn', not missing, missing)
         path = os.path.join(project, 'disc.json')
         data = json.load(open(path)) if os.path.exists(path) else {}
         scene = json.load(open(os.path.join(project, 'courtyard.scene'), encoding='utf-8'))
         report = [l for l in lines if l.startswith('sound banks:') or l.startswith('scene banks:')]
-        if keep_shot and keep and os.path.exists(shot):
-            shutil.copyfile(shot, keep)
         return data, scene, report
 
     one = [{'name': 'forest', 'clips': [{'clip': 'tone.wav', 'name': 'tone', 'sampleRate': 22050}]}]
