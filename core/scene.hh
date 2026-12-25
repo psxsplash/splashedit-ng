@@ -22,9 +22,11 @@ enum class VertexColorMode : uint8_t { Baked, Flat, Mesh, Painted };
 enum class ColliderKind : uint8_t { None, Static, Dynamic };
 enum class LightKind : uint8_t { Directional, Point, Spot };
 enum class DynamicLighting : uint8_t { Auto, On, Off, Smooth };
-// A shadow under the object on the console (core/shadow.hh). Silhouette is
-// reserved in the splashpack (mode 2).
-enum class ShadowMode : uint8_t { Off, Blob };
+// A shadow under the object on the console (core/shadow.hh).
+enum class ShadowMode : uint8_t { Off, Blob, Silhouette };
+// A mesh drawn turned to the camera on the console (core/facing.hh): about
+// world Y only, or on every axis.
+enum class Facing : uint8_t { None, Upright, Full };
 enum class SceneType : uint8_t { Exterior = 0, Interior = 1 };
 enum class NavPartition : uint8_t { Watershed = 0, Monotone = 1, Layer = 2 };
 
@@ -124,6 +126,7 @@ struct MeshComponent {
     // Loads not drawn and without its shadow, while the object still collides,
     // triggers and runs its script (Entity.SetVisible shows it).
     bool hidden = false;
+    Facing facing = Facing::None;
     ExtraKeys extra;
 };
 

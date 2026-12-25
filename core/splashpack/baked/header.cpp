@@ -245,7 +245,7 @@ void writeGameObjects(BakedExport& bk) {
         w.i16(e.obj->script ? luaIndex(e.obj->script->lua) : int16_t(-1));
         w.u32((e.obj->loadsActive() ? 1u : 0u) | (e.obj->skin ? 0x10u : 0u) | (e.obj->mesh && e.obj->mesh->hidden ? 0x40u : 0u) |
               (hasLights && e.dynamicLit ? 0x10000u : 0u) |
-              (hasLights && e.dynamicLitSmooth ? 0x20000u : 0u));
+              (hasLights && e.dynamicLitSmooth ? 0x20000u : 0u) | (uint32_t(facingOf(*e.obj)) << 18));
         {
             auto it = std::find_if(interactables.begin(), interactables.end(),
                                    [&](const FlatObject* fo) { return fo->object == e.obj; });
@@ -253,7 +253,8 @@ void writeGameObjects(BakedExport& bk) {
         }
         w.u16(0);       // uv offset (legacy)
         w.u32(0);       // event mask
-        writeWorldAabb(w, e.flat->localToWorld, e.pieceBounds ? *e.pieceBounds : e.mesh->bounds(), gte);
+        const auto [toWorld, bounds] = drawnBounds(e);
+        writeWorldAabb(w, toWorld, bounds, gte);
     }
 }
 

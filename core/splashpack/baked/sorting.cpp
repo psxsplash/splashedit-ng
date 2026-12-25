@@ -30,6 +30,7 @@ std::vector<sortcheck::Tri> worldTriangles(const std::vector<ExpObject>& exporte
         firstTri.push_back(uint32_t(out.size()));
         if (!e.obj->active) continue;
         const Vec3 at = toGte(e.flat->worldPosition, gte);
+        const bool faces = facingOf(*e.obj) != Facing::None;
         for (const PsxTri& t : e.tris) {
             // What is behind a hole in a cutout texture shows through it, and
             // where the holes are is not looked at: left out.
@@ -39,8 +40,9 @@ std::vector<sortcheck::Tri> worldTriangles(const std::vector<ExpObject>& exporte
                 o.v[k] = at + rotate(e.flat->worldRotation, {float(t.v[k].vx), -float(t.v[k].vy), float(t.v[k].vz)});
             o.object = uint32_t(i);
             o.decal = t.decal;
-            // A spawn pool's copies are not where the scene has the object.
-            if (cutout || e.obj->spawnPool > 0 || (e.obj->mesh && e.obj->mesh->hidden))
+            // A spawn pool's copies are not where the scene has the object, and one
+            // that turns with the camera does not stand still.
+            if (cutout || faces || e.obj->spawnPool > 0 || (e.obj->mesh && e.obj->mesh->hidden))
                 o.v[1] = o.v[2] = o.v[0];  // kept, empty, for the indices
         }
     }

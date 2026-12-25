@@ -230,7 +230,7 @@ struct ExportStats {
         std::vector<NavPortalInfo> portals;
     };
     std::vector<NavRegionInfo> navInfo;
-    int shadows = 0;  // blob shadow records written (v28 when not 0)
+    int shadows = 0;  // shadow records written (v28 when not 0)
     int spawnPools = 0;                // spawn pool records written (v35 when not 0)
     uint32_t spawnPoolTableBytes = 0;  // the table and its names
     // Particle emitters written (v32 when not 0) and their pools: the most

@@ -68,6 +68,7 @@
 #include "ui/texture_image.h"
 #include "ui/widgets.h"
 #include "viewport/ps1view.h"
+#include "facing.hh"
 // The implementation comes from splashcore (core/stb_impl.cpp).
 #include <stb_image_write.h>
 #include "decal.hh"
@@ -742,11 +743,20 @@ struct SceneBlob {
     const splash::Object* object;
     splash::shadow::Blob blob;
 };
+struct SceneSilhouette {
+    const splash::Object* object;
+    size_t index;  // into `shown`
+    splash::shadow::Silhouette shadow;
+};
+struct SceneShadows {
+    std::vector<SceneBlob> blobs;
+    std::vector<SceneSilhouette> silhouettes;
+};
 
-std::vector<SceneBlob> sceneBlobs(const editor::Document& doc, const std::vector<splash::FlatObject>& shown,
+SceneShadows sceneShadows(const editor::Document& doc, const std::vector<splash::FlatObject>& shown,
                                          const std::optional<splash::ExportResult>& res);
 
-void shadowReport(viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const std::vector<SceneBlob>& blobs);
+void shadowReport(viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const SceneShadows& shadows);
 
 void sceneOverlays(const editor::Document& doc, ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const std::vector<splash::FlatObject>& flats,
                           const std::vector<splash::FlatObject>& shown, const splash::Object* sel,
@@ -850,6 +860,8 @@ std::optional<bool> clipLoops(const std::filesystem::path& file);
 
 std::string fitWidth(const std::string& t, float w);
 
+// The Shadow menu, in splash::ShadowMode order.
+inline constexpr const char* kShadowNames[] = {"Off", "Blob", "Silhouette"};
 float blobShadowSize(const editor::Document& doc, const splash::Object& o);
 
 void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Document& doc);

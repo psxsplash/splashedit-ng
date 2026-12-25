@@ -38,8 +38,10 @@ struct BgOut {
 
 struct ShadowOut {
     uint16_t object;
+    uint8_t mode;
     uint8_t darkness;
     uint16_t size;
+    uint32_t bumpBytes;
 };
 
 // A spawn pool: a run of copies of one object in the game object table.

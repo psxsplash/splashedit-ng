@@ -50,6 +50,7 @@ extern const std::initializer_list<std::pair<const char*, ColliderKind>> kCollid
 extern const std::initializer_list<std::pair<const char*, LightKind>> kLightKinds;
 extern const std::initializer_list<std::pair<const char*, DynamicLighting>> kDynamicLighting;
 extern const std::initializer_list<std::pair<const char*, ShadowMode>> kShadowModes;
+extern const std::initializer_list<std::pair<const char*, Facing>> kFacings;
 extern const std::initializer_list<std::pair<const char*, VideoMode>> kVideoModes;
 extern const std::initializer_list<std::pair<const char*, SceneType>> kSceneTypes;
 extern const std::initializer_list<std::pair<const char*, PathMode>> kPathModes;

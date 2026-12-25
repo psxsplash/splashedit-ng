@@ -124,6 +124,7 @@ void Ps1View::sync() {
 
 unsigned Ps1View::render(int panelW, int panelH, int lines) {
     sync();
+    turnFacing();
     tickCycles();
 
     int h = clean ? panelH : lines;
@@ -135,10 +136,10 @@ unsigned Ps1View::render(int panelW, int panelH, int lines) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glBindRenderbuffer(GL_RENDERBUFFER, m_depth);
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, w, h);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, w, h);
         glBindFramebuffer(GL_FRAMEBUFFER, m_fbo);
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, m_color, 0);
-        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, m_depth);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT, GL_RENDERBUFFER, m_depth);
     }
 
     Vec3 bRight, bUp, bFwd;
@@ -248,8 +249,9 @@ unsigned Ps1View::render(int panelW, int panelH, int lines) {
     // depth tested (not written) so whatever stands in front of the floor,
     // the caster included, stays as it is, and subtracted from the colour
     // as the console's blend does. A small negative offset keeps the fan in
-    // front of the floor it lies on.
-    if (!m_blobs.empty()) {
+    // front of the floor it lies on. Silhouettes go the same way, each pixel
+    // darkened once (the console's mask bit, a stencil bit here).
+    if (!m_blobs.empty() || !m_silhouettes.empty()) {
         std::vector<Vertex> bv;
         bv.reserve(m_blobs.size() * 24);
         for (const Blob& b : m_blobs) {
@@ -261,6 +263,11 @@ unsigned Ps1View::render(int panelW, int panelH, int lines) {
                 bv.push_back({r0.x, r0.y, r0.z, 0, 0, 0, 0, 0});
                 bv.push_back({r1.x, r1.y, r1.z, 0, 0, 0, 0, 0});
             }
+        }
+        const GLsizei blobVerts = (GLsizei)bv.size();
+        for (const Silhouette& s : m_silhouettes) {
+            const float d = std::clamp(s.darkness, 0.0f, 1.0f);
+            for (const Vec3& p : s.corners) bv.push_back({p.x, p.y, p.z, 0, 0, d, d, d});
         }
         GLint program = 0, depthFunc = GL_LESS, eqRgb = GL_FUNC_ADD, eqAlpha = GL_FUNC_ADD;
         GLint srcRgb = GL_ONE, dstRgb = GL_ZERO, srcAlpha = GL_ONE, dstAlpha = GL_ZERO;
@@ -296,7 +303,24 @@ unsigned Ps1View::render(int panelW, int panelH, int lines) {
         glEnable(GL_BLEND);
         glBlendEquationSeparate_(GL_FUNC_REVERSE_SUBTRACT, GL_FUNC_REVERSE_SUBTRACT);
         glBlendFuncSeparate_(GL_ONE, GL_ONE, GL_ONE, GL_ONE);
-        glDrawArrays(GL_TRIANGLES, 0, (GLsizei)bv.size());
+        glDrawArrays(GL_TRIANGLES, 0, blobVerts);
+        if (!m_silhouettes.empty()) {
+            const GLboolean cull = glIsEnabled(GL_CULL_FACE), stencil = glIsEnabled(GL_STENCIL_TEST);
+            glDisable(GL_CULL_FACE);
+            glEnable(GL_STENCIL_TEST);
+            glStencilMask(0xff);
+            glStencilOp(GL_KEEP, GL_KEEP, GL_INVERT);
+            glClearStencil(0);
+            glClear(GL_STENCIL_BUFFER_BIT);
+            glStencilFunc(GL_EQUAL, 0, 0xff);
+            GLint at = blobVerts;
+            for (const Silhouette& s : m_silhouettes) {
+                glDrawArrays(GL_TRIANGLES, at, (GLsizei)s.corners.size());
+                at += (GLint)s.corners.size();
+            }
+            if (!stencil) glDisable(GL_STENCIL_TEST);
+            if (cull) glEnable(GL_CULL_FACE);
+        }
 
         glBlendEquationSeparate_((GLenum)eqRgb, (GLenum)eqAlpha);
         glBlendFuncSeparate_((GLenum)srcRgb, (GLenum)dstRgb, (GLenum)srcAlpha, (GLenum)dstAlpha);

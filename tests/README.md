@@ -688,6 +688,14 @@ must write a v28 pack with one blob record at 153 darkness and size 0.75 m. Need
 
     python3 -m pytest tests/gui/test_shadow.py --editor <splashedit> [--keep screenshot.png]
 
+`gui/test_facing.py` checks a mesh that faces the camera (`facing`) in the Scene view: a red quad placed
+with its back to the view shows nothing until Upright is picked from the inspector's Face camera menu,
+then keeps its width with the view turned about 150 degrees and is picked by a click there; from above,
+Upright leans away and Full stays square to it; the scene saves it and `splashpack-cli` exports flag bits 18 and 19.
+Needs a display (CI runs it under `xvfb-run`).
+
+    python3 -m pytest tests/gui/test_facing.py --editor <splashedit>
+
 `gui/test_particles.py` checks particle emitters in the editor on a project made from `tests/particles/`
 (a sheet `spark`; `Fountain`, looping and autoplayed, 24 a second for 1.5 s in a pool of 40;
 `Sparks`, one-shot and animated, pool 48; a crate; an empty `Spare`). With Fountain selected the

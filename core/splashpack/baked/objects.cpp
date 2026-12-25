@@ -137,6 +137,9 @@ std::optional<ExportResult> collectExporters(BakedExport& bk) {
             continue;
         }
         ExpObject e{&fo, fo.object, &*fo.object->mesh, nullptr, {}, {}, {}, {}, {}, {}};
+        if (e.mc->facing != Facing::None && facingOf(*e.obj) == Facing::None)
+            res.warnings.push_back(e.obj->name + ": " + facingProblem(*e.obj) +
+                                   " does not turn to the camera on the console; its Face camera is left out");
         try {
             if (fo.object->terrain) {
                 // A terrain's mesh comes from its grid (the editor's copy, or
@@ -426,8 +429,9 @@ std::optional<ExportResult> buildTriangles(BakedExport& bk) {
         if (runtimeLights.empty() || e.obj->skin) continue;  // the engine does not light skinned meshes
         size_t reaching = 0;
         std::string names;
+        const auto [toWorld, bounds] = drawnBounds(e);
         for (const RuntimeLight& rl : runtimeLights)
-            if (lightReaches(rl, e.flat->localToWorld, e.mesh->bounds())) {
+            if (lightReaches(rl, toWorld, bounds)) {
                 reaching++;
                 names += (names.empty() ? "" : ", ") + rl.flat->object->name;
             }

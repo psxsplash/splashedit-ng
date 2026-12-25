@@ -38,6 +38,7 @@ json writeMesh(const MeshComponent& m) {
     if (!m.paint.empty()) j["paintColors"] = encodeVertexPaint(m.paint);
     if (m.keep3dInFixedCameras) j["keep3dInFixedCameras"] = true;
     if (m.hidden) j["hidden"] = true;
+    if (m.facing != Facing::None) j["facing"] = enumTo(m.facing, kFacings);
     putExtras(j, m.extra);
     return j;
 }

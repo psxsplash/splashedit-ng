@@ -1,4 +1,5 @@
 #include "background.hh"
+#include "facing.hh"
 
 #include <algorithm>
 #include <cctype>
@@ -379,6 +380,8 @@ uint32_t bakeHash(const Scene& scene, const std::vector<FlatObject>& flats, cons
             f.u32(uint32_t(m.vertexColors));
             for (uint8_t c : m.flatColor) f.u32(c);
             f.u32(m.smoothNormals ? 1 : 0);
+            // Only then, so a bake from before meshes could face the camera stays current.
+            if (facingOf(*fo.object) != Facing::None) f.str(facingOf(*fo.object) == Facing::Full ? "facing full" : "facing upright");
         } else if (fo.activeInHierarchy && fo.object->light) {
             const LightComponent& l = *fo.object->light;
             f.str(fo.object->name);

@@ -68,11 +68,12 @@ Object readObject(const json& j) {
             }
             m.keep3dInFixedCameras = c.value("keep3dInFixedCameras", false);
             m.hidden = c.value("hidden", false);
+            if (c.contains("facing")) m.facing = enumFrom(c["facing"], kFacings);
             {
                 // The shadow keys are the mesh's own even when they hold the default;
-                // keep3dInFixedCameras and hidden are written only when on, so an explicit false is known too.
+                // keep3dInFixedCameras, hidden and facing are written only when on, so an explicit off is known too.
                 json written = writeMesh(m);
-                for (const char* k : {"shadow", "shadowSize", "shadowDarkness", "keep3dInFixedCameras", "hidden"}) written[k] = nullptr;
+                for (const char* k : {"shadow", "shadowSize", "shadowDarkness", "keep3dInFixedCameras", "hidden", "facing"}) written[k] = nullptr;
                 m.extra = extrasOf(c, written);
             }
             o.mesh = m;

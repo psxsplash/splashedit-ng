@@ -73,6 +73,17 @@ class Ps1View {
     };
     // The blobs the next render() draws, until set again.
     void setBlobs(std::vector<Blob> blobs) { m_blobs = std::move(blobs); }
+    // A silhouette shadow to draw (GL space): flat triangles that darken what
+    // they cover by `darkness` (0..1), once however many overlap a pixel,
+    // those of other silhouettes included.
+    struct Silhouette {
+        std::vector<Vec3> corners;  // three per triangle
+        float darkness = 0;
+    };
+    void setSilhouettes(std::vector<Silhouette> s) { m_silhouettes = std::move(s); }
+    // The drawn triangles in Unity world space, by object (drawnScene()'s
+    // flatten order), as of the last sync().
+    const editor::PickMesh& drawnTriangles() const { return m_pick; }
     // Renders at an internal height of `lines` and returns the colour texture.
     unsigned render(int panelW, int panelH, int lines);
     // Projects a world point into a screen rect matching the panel. Returns false behind the camera.
@@ -135,6 +146,9 @@ class Ps1View {
     bool sceneBounds(Vec3* lo, Vec3* hi) const;
     // Unit right, up and forward vectors of the camera.
     void basis(Vec3* right, Vec3* up, Vec3* forward) const;
+    // The camera's rotation in Unity space, what splash::facedObject turns
+    // meshes that face the camera by.
+    splash::Quat cameraRotation() const;
     float distance() const;
     // 1 up to a 50-unit orbit, then the orbit distance over 50: scales the far
     // plane and the preview fog so a large world (a streamed one) stays visible.
@@ -251,6 +265,17 @@ class Ps1View {
 
     std::vector<Vertex> m_verts;
     std::vector<Batch> m_batches;
+    // The meshes that face the camera (splash::facingOf): rebuild() puts them
+    // in the buffers as they were placed and turnFacing() turns them there, and
+    // in the picking mesh, whenever the camera's rotation is another.
+    struct FacingRun {
+        splash::FlatObject placed;  // its object is only used within turnFacing, on the same scene
+        size_t vert, shine, pick;   // the first of each
+        std::vector<splash::Vec3> verts, shineVerts, shineNormals, picks;  // as placed, Unity space
+    };
+    std::vector<FacingRun> m_facing;
+    std::optional<splash::Quat> m_facingFor;  // the camera rotation the buffers show
+    void turnFacing();
     std::map<std::string, unsigned> m_texCache;
     std::map<unsigned, std::pair<int, int>> m_texSize;  // by GL id, for the preview's UV offsets (texels)
     editor::PickMesh m_pick;  // drawn triangles in Unity world space, by object
@@ -275,6 +300,7 @@ class Ps1View {
     unsigned m_prog = 0, m_skyProg = 0, m_vao = 0, m_vbo = 0, m_fbo = 0, m_color = 0, m_depth = 0;
     unsigned m_blobProg = 0, m_blobVao = 0, m_blobVbo = 0;
     std::vector<Blob> m_blobs;
+    std::vector<Silhouette> m_silhouettes;
     unsigned m_white = 0, m_fallback = 0;
     size_t m_vboCap = 0;
 
