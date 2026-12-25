@@ -117,6 +117,8 @@ Entity.Find(name: string|number): EntityObject?
 Entity.GetCount(): integer
 Entity.SetActive(object: EntityObject, active: boolean)
 Entity.IsActive(object: EntityObject): boolean
+Entity.SetVisible(object: EntityObject, visible: boolean)
+Entity.IsVisible(object: EntityObject): boolean
 Entity.GetPosition(object: EntityObject): Vector3
 Entity.SetPosition(object: EntityObject, tbl: VectorArg)
 Entity.GetRotationY(object: EntityObject): FixedPointObject
