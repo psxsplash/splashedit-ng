@@ -40,6 +40,10 @@ DiscSettings readDiscSettings(const fs::path& file) {
     if (mv != j.end() && mv->is_array())
         for (const auto& m : *mv)
             if (m.is_string()) s.movies.push_back(m.get<std::string>());
+    auto sg = j.find("songs");
+    if (sg != j.end() && sg->is_array())
+        for (const auto& s2 : *sg)
+            if (s2.is_string()) s.songs.push_back(s2.get<std::string>());
     auto logo = j.find("bootLogo");
     if (logo != j.end() && logo->is_boolean()) s.bootLogo = logo->get<bool>();
     auto speed = j.find("singleSpeed");
@@ -54,6 +58,7 @@ bool writeDiscSettings(const fs::path& file, const DiscSettings& s) {
     j["licence"] = s.licence;
     if (!s.tracks.empty()) j["tracks"] = s.tracks;  // written only when there is music
     if (!s.movies.empty()) j["movies"] = s.movies;  // and when there are movies
+    if (!s.songs.empty()) j["songs"] = s.songs;  // and when there are songs
     if (!s.bootLogo) j["bootLogo"] = false;  // written only when it is off
     if (s.singleSpeed) j["singleSpeed"] = true;  // and this only when it is on
     std::ofstream out(file, std::ios::binary | std::ios::trunc);

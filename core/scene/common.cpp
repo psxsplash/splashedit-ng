@@ -44,7 +44,8 @@ const std::initializer_list<std::pair<const char*, DynamicLighting>> kDynamicLig
     {"smooth", DynamicLighting::Smooth}};
 
 const std::initializer_list<std::pair<const char*, ShadowMode>> kShadowModes = {{"off", ShadowMode::Off},
-                                                                                  {"blob", ShadowMode::Blob}};
+                                                                                  {"blob", ShadowMode::Blob},
+                                                                                  {"silhouette", ShadowMode::Silhouette}};
 
 const std::initializer_list<std::pair<const char*, Facing>> kFacings = {
     {"none", Facing::None}, {"upright", Facing::Upright}, {"full", Facing::Full}};

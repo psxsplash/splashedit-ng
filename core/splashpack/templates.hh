@@ -198,7 +198,7 @@ void prepareUi(const Scene& scene, const std::vector<UICanvas>& canvases, const 
                         break;
                     }
             }
-            if (e.type == UIElementType::Image && !e.sheet.empty()) {
+            if (takesTexture(e) && !e.sheet.empty()) {
                 // Sheet-backed: one cell of a scene sprite sheet. In a
                 // splashpack it shares the sheet's texture (packed once, for the
                 // sprite table); a loader pack has no sprite table, so there it
@@ -241,9 +241,10 @@ void prepareUi(const Scene& scene, const std::vector<UICanvas>& canvases, const 
                 }
                 continue;
             }
-            if (e.type == UIElementType::Image) {
+            if (takesTexture(e)) {
                 if (e.texture.empty()) {
-                    res.warnings.push_back(where + ": image has no texture");
+                    // A Triangle without one is untextured.
+                    if (e.type == UIElementType::Image) res.warnings.push_back(where + ": image has no texture");
                     continue;
                 }
                 try {

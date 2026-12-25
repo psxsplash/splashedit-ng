@@ -35,6 +35,8 @@ public:
     // nothing; only the capacity it carries changes.
     void setEngine(const splash::EngineInfo& engine);
     const splash::EngineInfo& engine() const { return m_engine; }
+    // The project's songs, stamped on every result's stats.songs the same way.
+    void setSongs(const std::vector<splash::SongSize>& songs);
 
 private:
     void collect();
@@ -48,6 +50,7 @@ private:
     std::optional<splash::ExportResult> m_result;
     std::optional<splash::ExportResult> m_lastGood;
     splash::EngineInfo m_engine;
+    std::vector<splash::SongSize> m_songs;
 };
 
 }  // namespace editor

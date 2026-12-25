@@ -1,5 +1,6 @@
 #include "editor/gizmo.hh"
 
+#include <algorithm>
 #include <cmath>
 
 namespace editor {
@@ -35,10 +36,14 @@ float angleStep(float prev, float now) {
 
 float snapTo(float v, float step) { return step > 0 ? std::round(v / step) * step : v; }
 
-float rotateDragDegrees(float radians, bool snap) {
-    float deg = radians * (180.0f / kPi);
-    return snap ? snapTo(deg, kRotateSnapDeg) : deg;
+SnapSteps clampSnapSteps(SnapSteps s) {
+    const auto held = [](float v, float lo, float hi, float usual) { return std::isfinite(v) ? std::clamp(v, lo, hi) : usual; };
+    const SnapSteps usual;
+    return {held(s.move, kMinMoveSnap, kMaxMoveSnap, usual.move), held(s.turn, kMinTurnSnap, kMaxTurnSnap, usual.turn),
+            held(s.scale, kMinScaleSnap, kMaxScaleSnap, usual.scale)};
 }
+
+float rotateDragDegrees(float radians, float step) { return snapTo(radians * (180.0f / kPi), step); }
 
 float clampScale(float v, float reference) {
     float mag = std::fabs(v);
@@ -48,21 +53,17 @@ float clampScale(float v, float reference) {
     return reference < 0 ? -mag : mag;
 }
 
-float scaleAxis(float start, float factor, bool snap) {
-    float v = start * factor;
-    if (snap) v = snapTo(v, kScaleSnap);
-    return clampScale(v, start);
-}
+float scaleAxis(float start, float factor, float step) { return clampScale(snapTo(start * factor, step), start); }
 
-splash::Vec3 scaleUniform(splash::Vec3 start, float factor, bool snap) {
-    if (snap) factor = snapTo(factor, kScaleSnap);
+splash::Vec3 scaleUniform(splash::Vec3 start, float factor, float step) {
+    factor = snapTo(factor, step);
     return {clampScale(start.x * factor, start.x), clampScale(start.y * factor, start.y), clampScale(start.z * factor, start.z)};
 }
 
 static float& comp(splash::Vec3& v, int i) { return i == 0 ? v.x : i == 1 ? v.y : v.z; }
 
-splash::Vec3 scalePlane(splash::Vec3 start, int a, int b, float factor, bool snap) {
-    const splash::Vec3 u = scaleUniform(start, factor, snap);
+splash::Vec3 scalePlane(splash::Vec3 start, int a, int b, float factor, float step) {
+    const splash::Vec3 u = scaleUniform(start, factor, step);
     splash::Vec3 out = start;
     comp(out, a) = u[a];
     comp(out, b) = u[b];

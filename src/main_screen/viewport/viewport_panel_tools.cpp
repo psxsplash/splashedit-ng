@@ -40,7 +40,8 @@ void agentWaypointDrag(State& st, editor::Document& doc, viewport::Ps1View& view
                 splash::Vec3 hit;
                 if (mouseOnPlaneY(view, r, d.start.y, &hit)) {
                     splash::Vec3 nw{d.start.x + hit.x - d.startHit.x, d.start.y, d.start.z + hit.z - d.startHit.z};
-                    if (st.snap || io.KeyCtrl) nw.x = std::round(nw.x / 0.25f) * 0.25f, nw.z = std::round(nw.z / 0.25f) * 0.25f;
+                    if (const float step = st.play.tools.snapSteps.move; st.snap || io.KeyCtrl)
+                        nw.x = editor::snapTo(nw.x, step), nw.z = editor::snapTo(nw.z, step);
                     const int i = d.index;
                     if (!(nw == wps[size_t(i)]))
                         doc.edit(*doc.selection(), [i, nw](splash::Object& ob) {
@@ -99,7 +100,8 @@ void pathPointDrag(State& st, editor::Document& doc, viewport::Ps1View& view, Im
                 splash::Vec3 hit;
                 if (mouseOnPlaneY(view, r, d.start.y, &hit)) {
                     splash::Vec3 nw{d.start.x + hit.x - d.startHit.x, d.start.y, d.start.z + hit.z - d.startHit.z};
-                    if (st.snap || io.KeyCtrl) nw.x = std::round(nw.x / 0.25f) * 0.25f, nw.z = std::round(nw.z / 0.25f) * 0.25f;
+                    if (const float step = st.play.tools.snapSteps.move; st.snap || io.KeyCtrl)
+                        nw.x = editor::snapTo(nw.x, step), nw.z = editor::snapTo(nw.z, step);
                     // World to the object's own space (as the waypoints of a prefab move).
                     const splash::Quat q = pfo->worldRotation;
                     const splash::Vec3 rl = splash::rotate({-q.x, -q.y, -q.z, q.w}, nw - pfo->worldPosition);

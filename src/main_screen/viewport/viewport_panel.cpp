@@ -2,6 +2,54 @@
 
 namespace mainscreen {
 
+namespace {
+
+// The steps the gizmos snap to, under the arrow beside the magnet: saved with
+// Play's tools, like the Game view's toggles. Fields named snap.move, snap.turn
+// and snap.scale for scripted checks.
+void snapStepsPopup(State& st, ImRect anchor) {
+    const char* id = "##snapsteps";
+    placePopupBelow(id, anchor);
+    pushPopupStyle();
+    if (ImGui::BeginPopup(id)) {
+        struct Row {
+            const char *id, *label, *tip, *unit;
+            float editor::SnapSteps::* step;
+            int decimals;
+        };
+        static const Row rows[3] = {
+            {"snap.move", "Move", "Grid moved objects, waypoints and path points snap to, in metres.", "m", &editor::SnapSteps::move, 3},
+            {"snap.turn", "Rotate", "Steps the Rotate tool turns by.", "deg", &editor::SnapSteps::turn, 2},
+            {"snap.scale", "Scale", "Steps the Scale tool scales by.", "", &editor::SnapSteps::scale, 3},
+        };
+        editor::SnapSteps& steps = st.play.tools.snapSteps;
+        const float labelW = 56, fieldW = 96, rowH = size::field + space::xs;
+        const ImVec2 at = ImGui::GetCursorScreenPos();
+        bool done = false;
+        for (int i = 0; i < 3; ++i) {
+            const Row& row = rows[i];
+            const ImVec2 min = at + ImVec2(0, float(i) * rowH);
+            const ImRect field = property(row.id, ImRect(min, min + ImVec2(labelW + fieldW, size::field)), labelW, row.label, row.tip);
+            nameRect(row.id, field);
+            float v = steps.*row.step;
+            const FieldEdit fe = numberField((std::string(row.id) + ".field").c_str(), field, fmtShort(v, row.decimals).c_str(), row.unit, 0, nullptr, &v);
+            if (fe.changed) {
+                steps.*row.step = v;
+                steps = editor::clampSnapSteps(steps);
+            }
+            done |= fe.done;
+        }
+        ImGui::SetCursorScreenPos(at);
+        ImGui::Dummy(ImVec2(labelW + fieldW, 3 * rowH - space::xs));
+        if (done && !st.play.settingsFile.empty()) editor::savePlayTools(st.play.settingsFile, st.play.tools);
+        ImGui::EndPopup();
+    }
+    ImGui::PopStyleVar(4);
+    ImGui::PopStyleColor(2);
+}
+
+}  // namespace
+
 void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, viewport::Ps1View& view) {
     // Into prefab mode: the scene's camera kept and the prefab framed; back
     // out, the camera put back where it was.
@@ -40,14 +88,14 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
     const splash::Scene* drawn = view.drawnScene();
     const bool previewing = drawn && drawn != &doc.scene();
     const std::vector<splash::FlatObject> shown = previewing ? splash::flatten(*drawn) : flats;
-    // Blob shadows on the floor, drawn by the view in this frame's render,
+    // Shadows on the floor, drawn by the view in this frame's render,
     // depth tested so the objects in front of them stay as they are.
-    std::vector<SceneBlob> blobs;
-    if (st.gizmos) blobs = sceneBlobs(doc, shown, st.live.result());
+    SceneShadows shadows;
+    if (st.gizmos) shadows = sceneShadows(doc, shown, st.live.result());
     {
         static_assert(splash::shadow::kRimVerts == 8, "Ps1View::Blob has eight rim points");
         std::vector<viewport::Ps1View::Blob> drawnBlobs;
-        for (const SceneBlob& sb : blobs) {
+        for (const SceneBlob& sb : shadows.blobs) {
             if (!sb.blob.visible) continue;
             viewport::Ps1View::Blob vb;
             vb.centre = toGl(sb.blob.centre);
@@ -56,6 +104,18 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
             drawnBlobs.push_back(vb);
         }
         view.setBlobs(std::move(drawnBlobs));
+        std::vector<viewport::Ps1View::Silhouette> drawnSilhouettes;
+        const editor::PickMesh& tris = view.drawnTriangles();
+        for (const SceneSilhouette& ss : shadows.silhouettes) {
+            if (!ss.shadow.visible) continue;
+            viewport::Ps1View::Silhouette vs;
+            vs.darkness = ss.shadow.darkness;
+            for (const editor::TriangleRange& r : tris.ranges)
+                if (r.object == int(ss.index))
+                    for (size_t k = r.first * 3; k < (r.first + r.count) * 3; k++) vs.corners.push_back(toGl(ss.shadow.flatten(tris.positions[k])));
+            drawnSilhouettes.push_back(std::move(vs));
+        }
+        view.setSilhouettes(std::move(drawnSilhouettes));
     }
     // The Player view (#356): each frame the camera is put at the player's
     // start eye with the engine's field of view, so what drags and the wheel
@@ -151,19 +211,35 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
         if (iconButton("tool", tr, tIcons[i], st.tool == i, tTips[i])) st.tool = i;
         ImGui::PopID();
     }
-    ImRect snap(ImVec2(tools.Max.x + space::sm, p.y), ImVec2(tools.Max.x + space::sm + 34, p.y + 32));
+    // The magnet switches snapping; the arrow beside it opens the steps.
+    ImRect snap(ImVec2(tools.Max.x + space::sm, p.y), ImVec2(tools.Max.x + space::sm + 34 + 16, p.y + 32));
     dl->AddRectFilled(snap.Min, snap.Max, rgb(0x0e1014, 210), radius::button + 2);
     dl->AddRect(snap.Min, snap.Max, rgb(0xffffff, 14), radius::button + 2);
-    if (iconButton("snap", ImRect(snap.Min + ImVec2(2, 2), snap.Max - ImVec2(2, 2)), icon::magnet, st.snap,
-                   st.snap ? "Snap to grid: 0.25 m" : "Snap to grid: off (hold Ctrl to snap to 0.25 m)"))
+    const ImRect magnetR(snap.Min + ImVec2(2, 2), ImVec2(snap.Min.x + 32, snap.Max.y - 2));
+    const ImRect stepsR(ImVec2(magnetR.Max.x, magnetR.Min.y), snap.Max - ImVec2(2, 2));
+    const editor::SnapSteps& steps = st.play.tools.snapSteps;
+    const std::string stepsNow = fmtShort(steps.move) + " m, " + fmtShort(steps.turn, 1) + " degrees, scale " + fmtShort(steps.scale);
+    nameRect("vp.snap", magnetR);
+    nameRect("vp.snapsteps", stepsR);
+    if (iconButton("snap", magnetR, icon::magnet, st.snap,
+                   ((st.snap ? "Snap: on. " : "Snap: off, hold Ctrl to snap. ") + stepsNow).c_str()))
         st.snap = !st.snap;
-    ImRect giz(ImVec2(snap.Max.x + space::sm, p.y), ImVec2(snap.Max.x + space::sm + 34, p.y + 32));
+    if (iconButton("snapsteps", stepsR, icon::chevronDown, false, "How far moving, rotating and scaling snap")) ImGui::OpenPopup("##snapsteps");
+    snapStepsPopup(st, snap);
+    ImRect giz(ImVec2(snap.Max.x + space::sm, p.y), ImVec2(snap.Max.x + space::sm + 2 * 30 + 4, p.y + 32));
     dl->AddRectFilled(giz.Min, giz.Max, rgb(0x0e1014, 210), radius::button + 2);
     dl->AddRect(giz.Min, giz.Max, rgb(0xffffff, 14), radius::button + 2);
-    nameRect("vp.gizmos", giz);
-    if (iconButton("gizmos", ImRect(giz.Min + ImVec2(2, 2), giz.Max - ImVec2(2, 2)), icon::box, st.gizmos,
+    const ImRect boxesR(giz.Min + ImVec2(2, 2), ImVec2(giz.Min.x + 32, giz.Max.y - 2));
+    const ImRect particlesR(ImVec2(boxesR.Max.x, boxesR.Min.y), giz.Max - ImVec2(2, 2));
+    nameRect("vp.gizmos", boxesR);
+    nameRect("vp.particles", particlesR);
+    if (iconButton("gizmos", boxesR, icon::box, st.gizmos,
                    st.gizmos ? "Trigger boxes, interaction radii and nav regions: shown" : "Trigger boxes, interaction radii and nav regions: hidden"))
         st.gizmos = !st.gizmos;
+    if (iconButton("particles", particlesR, icon::zap, st.particles,
+                   st.particles ? "Particle emitters: playing"
+                                : "Particle emitters: hidden, but for one played from its Preview in the inspector"))
+        st.particles = !st.particles;
     // How meshes are drawn (#386): only the side the console draws, and as edges.
     ImRect faces(ImVec2(giz.Max.x + space::sm, p.y), ImVec2(giz.Max.x + space::sm + 2 * 30 + 4, p.y + 32));
     dl->AddRectFilled(faces.Min, faces.Max, rgb(0x0e1014, 210), radius::button + 2);
@@ -314,10 +390,10 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
     }
     // Particle emitters, playing.
     dl->ChannelsSetCurrent(kScene);
-    particleOverlay(dl, view, mn, sz, doc, shown);
+    particleOverlay(st, dl, view, mn, sz, doc, shown);
 
     // The blob shadows the view drew, for scripted tests.
-    if (st.gizmos) shadowReport(view, mn, sz, blobs);
+    if (st.gizmos) shadowReport(view, mn, sz, shadows);
 
     // Selection outline and the tool's gizmo follow the selected object.
     // The rest of a multi-selection is outlined too, a little fainter (#263).
@@ -364,7 +440,21 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
                 }
                 // Content of a prefab instance does not move here: no handles.
                 const bool sculpting = fo.object->terrain && st.terrainTool >= 0;
-                if (multi) {
+                State::ImportPanel& ip = st.importPanel;
+                if (!multi && !posed && !sculpting && ip.pivotHandles && ip.pivotFor == doc.selection() &&
+                    ip.pivotShown >= ImGui::GetFrameCount() - 1) {
+                    // Custom pivot's In scene button (#526): the handles stand at the
+                    // point the mesh's origin would go to, in place of the tool's.
+                    splash::FlatObject at = fo;
+                    const splash::Vec3 was{ip.pivotAt[0], ip.pivotAt[1], ip.pivotAt[2]}, w = fo.localToWorld.point(was);
+                    at.worldPosition = w;
+                    at.localToWorld.m[0][3] = w.x, at.localToWorld.m[1][3] = w.y, at.localToWorld.m[2][3] = w.z;
+                    const std::function<void(splash::Vec3)> place = [&](splash::Vec3 to) {
+                        const splash::Vec3 p = was + worldToParentDelta(&fo.localToWorld, to - w);
+                        ip.pivotAt[0] = p.x, ip.pivotAt[1] = p.y, ip.pivotAt[2] = p.z;
+                    };
+                    moveGizmo(st, dl, view, r, doc, at, nullptr, nullptr, &place);
+                } else if (multi) {
                     // Several objects (#263): one gizmo at the centre of their
                     // origins moves them all. An object under another selected
                     // one moves with it, and prefab content does not move; an

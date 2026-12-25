@@ -62,6 +62,16 @@ static void testRamPartSizes() {
     s.triggerBoxes = 40;
     CHECK(splash::collisionBytes(s) == 19072 + 64 * 52 + 32 * 36);
 
+    // Hit boxes: a record, an entry in the sorted list and two bits per other one (HitBoxes::bytesFor).
+    s = {};
+    s.hitBoxes = 3;
+    CHECK(splash::collisionBytes(s) == 216);
+    s.hitBoxes = 40;
+    s.triggerBoxes = 1;
+    CHECK(splash::collisionBytes(s) == 3200 + 36);
+    s.hitBoxes = 200;
+    CHECK(splash::collisionBytes(s) == 12288 + 36);
+
     // The memory card buffer: all of it or none.
     s = {};
     s.memCardUse = "scripts/save.lua line 2: MemCard.Save";
@@ -74,6 +84,33 @@ static void testRamPartSizes() {
     s.triggerBoxes = 1;
     CHECK(splash::ramBudget(s).used == partsSum(s));
     CHECK(splash::ramBudget(s).used - splash::ramBudget(none).used == (16 + 4 * 120) + (19072 + 2 * 52 + 36) + 16384);
+}
+
+// A project's songs in both meters: the largest, whatever its place in the list.
+static void testSongBudgets() {
+    for (const splash::ReverbPreset& p : splash::kReverbPresets) CHECK(p.workAreaBytes <= splash::kSongReverbBytes);
+
+    splash::ExportStats s;
+    s.spuEnd = 0x1010 + 300 * 1024;
+    s.reverbBytes = 0x26C0;
+    s.splashpackBytes = 100000;
+    s.vramFileBytes = 160000;
+    s.spuFileBytes = 40000;
+    const splash::Budget spu = splash::spuBudget(s), ram = splash::ramBudget(s);
+    CHECK(spu.used == s.spuEnd + 0x26C0 && part(s, "Song") == 0);
+
+    // 300 KB of clips and a 150 KB song do not fit: the song stays under the largest reverb.
+    s.songs = {{"SMALL", 9000, 10000}, {"BIG", 8000, 150 * 1024 + 16}};
+    CHECK(splash::songSpuBytes(s) == 150 * 1024 + 64);
+    CHECK(splash::spuBudget(s).used == s.spuEnd + 150 * 1024 + 64 + 0x18040);
+    CHECK(splash::spuBudget(s).used > splash::kSpuRamCapacity);
+    // Main RAM: the patterns only, until a script starts one; then its samples past what the loaded files left.
+    CHECK(part(s, "Song") == 9000);
+    s.musicPlay = "scripts/a.lua line 3";
+    CHECK(part(s, "Song") == 8000 + 150 * 1024 + 16 - 60000);
+    CHECK(splash::ramBudget(s).used == ram.used + part(s, "Song"));
+    s.vramFileBytes = 400000;
+    CHECK(part(s, "Song") == 9000);
 }
 
 // What counts as a scene saving to or loading from the card.
@@ -166,5 +203,6 @@ static void testRamPartsExport() {
 }
 
 TEST(RamParts, testRamPartSizes) { testRamPartSizes(); }
+TEST(RamParts, testSongBudgets) { testSongBudgets(); }
 TEST(RamParts, testMemCardUses) { testMemCardUses(); }
 TEST(RamParts, testRamPartsExport) { testRamPartsExport(); }

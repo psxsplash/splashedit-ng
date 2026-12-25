@@ -37,9 +37,9 @@ namespace {
 bool staticMesh(const FlatObject& fo, const std::set<std::string>& moved) {
     if (!fo.activeInHierarchy) return false;
     const Object& o = *fo.object;
-    if (!o.mesh || o.mesh->mesh.empty() || o.mesh->keep3dInFixedCameras) return false;
-    if (o.script || o.skin || o.agent || o.player || o.interactable) return false;
-    if (!o.startActive) return false;
+    if (!o.mesh || o.mesh->mesh.empty() || o.mesh->keep3dInFixedCameras || o.mesh->hidden) return false;
+    if (o.script || o.skin || o.agent || o.player || o.interactable || o.hitBox) return false;
+    if (!o.loadsActive()) return false;
     if (o.collider && o.collider->kind == ColliderKind::Dynamic) return false;
     return !moved.count(o.name);
 }
@@ -546,6 +546,14 @@ Image crop(const Image& image, int x0, int y0, int w, int h, Keep keep, bool* an
     return t;
 }
 }  // namespace
+
+std::vector<uint16_t> quantizeBackground(Image* image, BitDepth depth) {
+    if (depth == BitDepth::Bpp16) return {};
+    for (Image::Px& p : image->pixels) p.a = 1.f;  // a background has no holes
+    const std::vector<uint16_t> palette = buildPalette({image}, depth, true);
+    *image = decodeTexture(convertTexture(*image, depth, true, palette));
+    return palette;
+}
 
 std::vector<BgTileImage> backgroundTiles(const Image& image) {
     std::vector<BgTileImage> out;

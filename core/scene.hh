@@ -2,6 +2,7 @@
 // docs/scene-format.md for the file format.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -21,9 +22,8 @@ enum class VertexColorMode : uint8_t { Baked, Flat, Mesh, Painted };
 enum class ColliderKind : uint8_t { None, Static, Dynamic };
 enum class LightKind : uint8_t { Directional, Point, Spot };
 enum class DynamicLighting : uint8_t { Auto, On, Off, Smooth };
-// A shadow under the object on the console (core/shadow.hh). Silhouette is
-// reserved in the splashpack (mode 2).
-enum class ShadowMode : uint8_t { Off, Blob };
+// A shadow under the object on the console (core/shadow.hh).
+enum class ShadowMode : uint8_t { Off, Blob, Silhouette };
 // A mesh drawn turned to the camera on the console (core/facing.hh): about
 // world Y only, or on every axis.
 enum class Facing : uint8_t { None, Upright, Full };
@@ -123,6 +123,9 @@ struct MeshComponent {
     // drawn while one shows; on, it stays 3D (it moves, or must sort with
     // the characters).
     bool keep3dInFixedCameras = false;
+    // Loads not drawn and without its shadow, while the object still collides,
+    // triggers and runs its script (Entity.SetVisible shows it).
+    bool hidden = false;
     Facing facing = Facing::None;
     ExtraKeys extra;
 };
@@ -230,6 +233,26 @@ struct TriggerComponent {
     ExtraKeys extra;
 };
 
+// What a room does when the scene loads, by psxsplash's roommath::RoomState.
+enum class RoomStart : uint8_t {
+    Portals,  // drawn when the camera is in it or a portal leads there
+    Hidden,   // not drawn until Room.SetVisible(room, true)
+    Always,   // drawn every frame, portals or not
+};
+
+// A hit box: a shape on an object that other objects' hit boxes touch, for
+// onCollision(self, other). Eight bits, psxsplash's HitBox::groups and ::hits.
+constexpr int kHitGroups = 7;             // A to G, bits 0 to 6
+constexpr uint8_t kHitsPlayer = 0x80;     // in `hits` only
+struct HitBoxComponent {
+    TriggerShape shape = TriggerShape::Box;
+    Vec3 center{0, 0, 0};  // before the object's transform, as size (TriggerComponent)
+    Vec3 size{1, 1, 1};
+    uint8_t groups = 0;  // the groups it is in
+    uint8_t hits = 0;    // the groups it hits: it gets onCollision for objects in them
+    ExtraKeys extra;
+};
+
 // PSXRoom: a box (offset +- size/2 in the object's local space) whose
 // static triangles render as one room. Rooms and portals together replace
 // the BVH for static rendering when at least one Room exists.
@@ -239,6 +262,7 @@ struct RoomComponent {
     // Reverb preset (core/reverb.hh) while the camera is in the room, 0 =
     // the scene's.
     int reverb = 0;
+    RoomStart start = RoomStart::Portals;
     ExtraKeys extra;
 };
 
@@ -269,8 +293,26 @@ struct AudioComponent {
     // The clip's voices feed the reverb (psxsplash EON). Off for clips that
     // should stay dry wherever they play: UI sounds, music stingers.
     bool reverbSend = true;
+    // How far a sound of Audio.PlayAt is heard, in metres: full volume up to the
+    // first, silence from the second on. Always 0 <= near < far.
+    float nearDistance = 2.0f;
+    float farDistance = 12.0f;
     ExtraKeys extra;
 };
+
+// The furthest a clip's farDistance can be: the splashpack holds it as an unsigned 4.12.
+inline float maxSoundDistance(float gteScaling) { return 15.99f * gteScaling; }
+// In the editor Far stays more than Near: either one takes the other along.
+inline constexpr float kSoundGap = 0.1f;
+inline float maxNear(float most) { return std::max(most - kSoundGap, 0.0f); }
+inline void setNear(AudioComponent& a, float v, float most) {
+    a.nearDistance = v;
+    a.farDistance = std::max(std::min(a.farDistance, most), v + kSoundGap);
+}
+inline void setFar(AudioComponent& a, float v) {
+    a.farDistance = v;
+    a.nearDistance = std::clamp(a.nearDistance, 0.0f, v - kSoundGap);
+}
 
 // PSXInteractable
 struct InteractableComponent {
@@ -432,6 +474,12 @@ struct Object {
     std::string name;
     bool active = true;       // exported at all; off leaves the object out of the pack
     bool startActive = true;  // exported objects only: shown and colliding when the scene loads
+    // A spawn pool: the export writes this many copies of the object, all
+    // inactive, for Scene.Spawn(spawnPoolName, ...) to hand out. 0 = not a pool.
+    int spawnPool = 0;
+    std::string spawnPoolName;  // empty = the object's name
+    // Shown and colliding when the scene loads: a pool's copies never are.
+    bool loadsActive() const { return startActive && spawnPool <= 0; }
     Transform transform;
     std::optional<MeshComponent> mesh;
     std::optional<ColliderComponent> collider;
@@ -440,6 +488,7 @@ struct Object {
     std::optional<PlayerComponent> player;
     std::optional<NavigationComponent> navigation;
     std::optional<TriggerComponent> trigger;
+    std::optional<HitBoxComponent> hitBox;
     std::optional<RoomComponent> room;
     std::optional<WalkoffComponent> walkoff;
     std::optional<PortalComponent> portal;
@@ -593,7 +642,7 @@ struct UIFont {
     ExtraKeys extra;
 };
 
-enum class UIElementType : uint8_t { Image = 0, Box = 1, Text = 2, Progress = 3, Line = 4 };
+enum class UIElementType : uint8_t { Image = 0, Box = 1, Text = 2, Progress = 3, Line = 4, Triangle = 5 };
 
 // A UI element's Blend. The splashpack stores its value in bits 1-3 of the
 // element flags byte (psxsplash src/uiblend.hh). The export sets STP on the
@@ -634,7 +683,15 @@ struct UIElement {
     // Progress
     std::array<float, 3> background{0.2f, 0.2f, 0.2f};
     int value = 0;  // 0..100
-    // Image
+    // Triangle: its points as fractions 0..1 of the rect, so it moves and scales
+    // with it, and a colour per point that multiplies the element's: 0.5 (128)
+    // leaves it as it is, 1 doubles it. Without a texture or sheet it is untextured.
+    std::array<std::array<float, 2>, 3> points{{{0.5f, 0}, {1, 1}, {0, 1}}};
+    std::array<std::array<float, 3>, 3> vertexColors{{{0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f}}};
+    // The texture point under each, as fractions of the texture (of the cell,
+    // with a sheet); unset = the points themselves, the texture laid over the rect.
+    std::optional<std::array<std::array<float, 2>, 3>> uv;
+    // Image and Triangle
     std::string texture;  // project-relative image
     BitDepth bitDepth = BitDepth::Bpp8;
     bool cutout = true;
@@ -723,6 +780,32 @@ struct Tilemap {
 // The font a text element draws with: its own when it names one, else its
 // canvas's default font; empty means the system font.
 const std::string& effectiveFont(const UICanvas& canvas, const UIElement& e);
+
+// Whether `e` is of a type that takes a texture or a sheet's cell (Image, Triangle).
+bool takesTexture(const UIElement& e);
+
+// ---- Triangle elements, with the arithmetic of psxsplash's src/uitriangle.hh.
+// A fraction 0..1 as the 4.12 the export writes.
+int uiFraction12(float f);
+// Where the points of `e` land when its rect is x, y, w, h.
+std::array<std::array<int, 2>, 3> uiTrianglePoints(const UIElement& e, int x, int y, int w, int h);
+// A point's colour channel as drawn: the element's times the point's / 128.
+inline uint8_t uiVertexColor(uint8_t element, uint8_t vertex) { return uint8_t(std::min(255, (int(element) * vertex) >> 7)); }
+// A colour channel 0..1 as the byte the export writes.
+uint8_t uiColorByte(float c);
+// The texel under each point, from the corner of a texture (or cell) texW x
+// texH texels, never past the last one. `end` marks a coordinate at the
+// texture's far edge, which is drawn one further where that is safe.
+struct UiTexels {
+    std::array<std::array<int, 2>, 3> at{};
+    std::array<std::array<bool, 2>, 3> end{};
+};
+UiTexels uiTriangleTexels(const UIElement& e, int texW, int texH);
+// Those the engine draws with when the rect is w x h pixels: one past the last
+// texel at the far edge, so every texel shows, unless a pixel of the triangle
+// would then sample past the texture; the last texel in that case, per axis.
+// Not modelled: an atlas UV of 255 keeps the last texel.
+std::array<std::array<int, 2>, 3> uiTriangleDrawnTexels(const UIElement& e, int w, int h, int texW, int texH);
 
 // Cutscene track types, numbered as psxsplash's TrackType.
 enum class TrackType : uint8_t {
@@ -877,30 +960,37 @@ struct FlatObject {
     bool activeInHierarchy;  // Unity's meaning: the object's own active flag and every ancestor's are on
 };
 
-// An object's Trigger box in world space: the axis-aligned bounds of the
-// box after the object's transform, which is what the splashpack stores.
+// A Trigger's or Hit box's shape in world space: the axis-aligned bounds of it
+// after the object's transform, which is what the splashpack stores.
 inline Vec3 axisScale(const Mat34& m);
-inline void triggerWorldBox(const FlatObject& fo, Vec3* mn, Vec3* mx) {
-    if (fo.object->trigger && fo.object->trigger->shape != TriggerShape::Box) {
+inline void shapeWorldBox(const FlatObject& fo, TriggerShape shape, const Vec3& center, const Vec3& size, Vec3* mn, Vec3* mx) {
+    if (shape != TriggerShape::Box) {
         // Round shapes ignore the rotation; a sphere takes the largest scale,
         // a cylinder the larger of its two sideways ones.
-        const TriggerComponent& t = *fo.object->trigger;
-        const Vec3 c = fo.localToWorld.position(), s = axisScale(fo.localToWorld);
-        const bool sphere = t.shape == TriggerShape::Sphere;
+        const Vec3 c = fo.localToWorld.point(center), s = axisScale(fo.localToWorld);
+        const bool sphere = shape == TriggerShape::Sphere;
         const float side = s.x > s.z ? s.x : s.z;
-        const float r = t.size.x * 0.5f * (sphere && s.y > side ? s.y : side);
-        const Vec3 half{r, sphere ? r : t.size.y * 0.5f * s.y, r};
+        const float r = size.x * 0.5f * (sphere && s.y > side ? s.y : side);
+        const Vec3 half{r, sphere ? r : size.y * 0.5f * s.y, r};
         *mn = c - half;
         *mx = c + half;
         return;
     }
-    const Vec3 half = fo.object->trigger ? fo.object->trigger->size * 0.5f : Vec3{};
+    const Vec3 half = size * 0.5f;
     for (int i = 0; i < 8; i++) {
         const Vec3 c{(i & 1) ? half.x : -half.x, (i & 2) ? half.y : -half.y, (i & 4) ? half.z : -half.z};
-        const Vec3 p = fo.localToWorld.point(c);
+        const Vec3 p = fo.localToWorld.point(center + c);
         *mn = i ? vmin(*mn, p) : p;
         *mx = i ? vmax(*mx, p) : p;
     }
+}
+inline void hitBoxWorldBox(const FlatObject& fo, Vec3* mn, Vec3* mx) {
+    const HitBoxComponent& h = *fo.object->hitBox;
+    shapeWorldBox(fo, h.shape, h.center, h.size, mn, mx);
+}
+inline void triggerWorldBox(const FlatObject& fo, Vec3* mn, Vec3* mx) {
+    const std::optional<TriggerComponent>& t = fo.object->trigger;
+    shapeWorldBox(fo, t ? t->shape : TriggerShape::Box, {}, t ? t->size : Vec3{}, mn, mx);
 }
 
 // The scale of a transform along each local axis.

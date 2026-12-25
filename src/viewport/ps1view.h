@@ -73,6 +73,17 @@ class Ps1View {
     };
     // The blobs the next render() draws, until set again.
     void setBlobs(std::vector<Blob> blobs) { m_blobs = std::move(blobs); }
+    // A silhouette shadow to draw (GL space): flat triangles that darken what
+    // they cover by `darkness` (0..1), once however many overlap a pixel,
+    // those of other silhouettes included.
+    struct Silhouette {
+        std::vector<Vec3> corners;  // three per triangle
+        float darkness = 0;
+    };
+    void setSilhouettes(std::vector<Silhouette> s) { m_silhouettes = std::move(s); }
+    // The drawn triangles in Unity world space, by object (drawnScene()'s
+    // flatten order), as of the last sync().
+    const editor::PickMesh& drawnTriangles() const { return m_pick; }
     // Renders at an internal height of `lines` and returns the colour texture.
     unsigned render(int panelW, int panelH, int lines);
     // Projects a world point into a screen rect matching the panel. Returns false behind the camera.
@@ -289,6 +300,7 @@ class Ps1View {
     unsigned m_prog = 0, m_skyProg = 0, m_vao = 0, m_vbo = 0, m_fbo = 0, m_color = 0, m_depth = 0;
     unsigned m_blobProg = 0, m_blobVao = 0, m_blobVbo = 0;
     std::vector<Blob> m_blobs;
+    std::vector<Silhouette> m_silhouettes;
     unsigned m_white = 0, m_fallback = 0;
     size_t m_vboCap = 0;
 

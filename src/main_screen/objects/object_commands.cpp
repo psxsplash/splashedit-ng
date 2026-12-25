@@ -155,7 +155,10 @@ void pasteClipboard(State& st, editor::Document& doc, const std::optional<editor
     char* raw = SDL_GetClipboardText();
     const std::string text = raw ? raw : "";
     SDL_free(raw);
-    if (!doc.pasteObjects(text, after)) notify(st, "The clipboard does not hold SplashEdit objects", true);
+    // Copies step aside on the snap grid, by a quarter metre or the next line past it.
+    const float grid = st.play.tools.snapSteps.move, least = editor::Document::kPasteStep;
+    const float step = grid * std::max(1.f, std::ceil(least / grid - 0.001f));
+    if (!doc.pasteObjects(text, after, step)) notify(st, "The clipboard does not hold SplashEdit objects", true);
 }
 
 static AssetSlot g_assetSlot = AssetSlot::Texture;
