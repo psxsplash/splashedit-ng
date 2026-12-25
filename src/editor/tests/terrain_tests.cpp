@@ -335,6 +335,13 @@ void testTerrainGrid() {
         const splash::ExportStats::TerrainInfo& info = r.stats.terrains[0];
         CHECK(info.name == "Ground" && info.cells == 32 && info.quads == 992 && info.object == 0 && r.stats.trianglesInView == 1984);
         CHECK(rd16(b, 2) == 36);
+        {
+            // The frame debugger's tag map reads the v36 header too.
+            gpudump::TagScene tags;
+            std::string err;
+            CHECK(gpudump::parseTagScene(std::vector<uint8_t>(b.begin(), b.end()), tags, &err) && err.empty());
+            CHECK(tags.objects.size() == rd16(b, 6) && !tags.objects.empty() && tags.objects[0].name == "Ground");
+        }
         const size_t table = rd32(b, 180), rec = table + 4;
         CHECK(table && table % 4 == 0 && rd16(b, table) == 1);
         CHECK(uint8_t(b[rec + 2]) == 2 && uint8_t(b[rec + 3]) == 2);  // chunks
