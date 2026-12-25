@@ -37,6 +37,7 @@
 #include "particles.hh"
 #include "shadow.hh"
 #include "skin.hh"
+#include "facing.hh"
 #include "texture.hh"
 #include "terrain.hh"
 #include "vrampacker.hh"
@@ -225,7 +226,24 @@ size_t heightmapBytes(const HeightmapOut& h);
 
 bool lightReaches(const RuntimeLight& rl, const Mat34& m, const Bounds& local);
 
+// A world box as 6 fp12 words, min then max, Y down.
+void writeWorldBox(BinWriter& w, const Vec3& mn, const Vec3& mx, float gte);
 void writeWorldAabb(BinWriter& w, const Mat34& m, const Bounds& local, float gte);
+
+// Where an object's triangles can be, for everything that culls or lights by
+// a box: its (cut) mesh bounds through its transform, or, for one that faces
+// the camera, the world box of every way it can turn, with no transform left.
+std::pair<Mat34, Bounds> drawnBounds(const ExpObject& e);
+
+// The triangles' corners as the BVH, the rooms and the streaming take them:
+// the mesh-space ones with the object's transform, or, for one that faces the
+// camera, three points per triangle spanning the box it turns in, already in
+// world space (kept in `store`).
+struct CullPoints {
+    Mat34 toWorld;
+    const std::vector<Vec3>* points;
+};
+CullPoints cullPoints(const ExpObject& e, std::deque<std::vector<Vec3>>& store);
 
 void writeRotation(BinWriter& w, Quat q);
 
@@ -261,7 +279,11 @@ uint32_t orderingTableNeed(const Scene& scene, const std::vector<ExpObject>& obj
 
 uint32_t clutCycleBumpBytes(const VramLayout& vram);
 
-uint32_t bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& objs, const std::vector<bool>& streamed,
+// Bytes a frame's primitives take: the world's triangles, all of them, and the UI.
+struct BumpNeed {
+    uint64_t world, ui;
+};
+BumpNeed bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& objs, const std::vector<bool>& streamed,
                                   uint64_t streamTris, const std::vector<UICanvas>& canvases, const VramLayout& vram);
 
 uint32_t screenLayersBumpBytes(const Scene& scene, bool lua, bool screenTracks);

@@ -231,6 +231,29 @@ std::optional<ExportResult> buildNavigation(BakedExport& bk) {
     return std::nullopt;
 }
 
+static_assert(shadow::kMaxLamps == kMaxSceneLights);
+// Whether every edge is run along both ways equally often, so that a ray
+// leaves the mesh as often as it enters it. On the console's corners, and per
+// bone: a joint that opens as the character moves is not closed.
+static bool closedMesh(const ExpObject& e) {
+    using Corner = std::array<int, 4>;
+    std::map<std::pair<Corner, Corner>, int> edges;
+    for (size_t t = 0; t < e.tris.size(); t++) {
+        if (e.tris[t].decal) return false;  // it may lie on another mesh
+        Corner c[3];
+        for (size_t k = 0; k < 3; k++) {
+            const PsxVert& v = e.tris[t].v[k];
+            c[k] = {v.vx, v.vy, v.vz, 3 * t + k < e.triBones.size() ? e.triBones[3 * t + k] : 0};
+        }
+        for (int k = 0; k < 3; k++) {
+            const Corner &a = c[k], &b = c[(k + 1) % 3];
+            if (a < b) edges[{a, b}]++;
+            else if (b < a) edges[{b, a}]--;
+        }
+    }
+    return std::all_of(edges.begin(), edges.end(), [](const auto& edge) { return edge.second == 0; });
+}
+
 void collectShadows(BakedExport& bk) {
     auto& res = bk.res;
     const auto& gte = bk.gte;
@@ -238,47 +261,63 @@ void collectShadows(BakedExport& bk) {
     auto& shadows = bk.shadows;
     auto& hasShadows = bk.hasShadows;
     ExportStats& st = res.stats;
-    // Blob shadows (v28), in game object order. A streamed object cut into
-    // parts keeps one blob, on its first part.
+    // Shadows (v28), in game object order. A streamed object cut into parts
+    // keeps one shadow, on its first part.
     {
         std::set<const FlatObject*> seen;
+        std::map<const FlatObject*, int> parts;
+        for (const ExpObject& e : exporters) parts[e.flat]++;
         std::string dropped;
         const Object* lastDropped = nullptr;
         for (size_t oi = 0; oi < exporters.size(); oi++) {
             const ExpObject& e = exporters[oi];
-            const bool pooled = e.obj->spawnPool > 0;  // a blob for every copy
-            if (e.mc->shadow != ShadowMode::Blob || (!seen.insert(e.flat).second && !pooled)) continue;
+            const bool pooled = e.obj->spawnPool > 0;  // a shadow for every copy
+            if (e.mc->shadow == ShadowMode::Off || (!seen.insert(e.flat).second && !pooled)) continue;
             if (shadows.size() == size_t(shadow::kMaxSceneShadows)) {
                 if (lastDropped != e.obj) dropped += (dropped.empty() ? "" : ", ") + e.obj->name;
                 lastDropped = e.obj;
                 continue;
             }
-            const float size = std::clamp(e.mc->shadowSize, shadow::kMinSize, shadow::kMaxSize);
-            shadows.push_back({uint16_t(oi), shadow::darknessByte(e.mc->shadowDarkness),
-                               uint16_t(clampv(roundToInt(size / gte * 4096.f), 1, 65535))});
-            // On a scene with nav, a blob off it lies flat under the object.
+            // The parts' silhouettes would overlap and darken twice.
+            bool silhouette = e.mc->shadow == ShadowMode::Silhouette;
+            if (silhouette && !pooled && parts[e.flat] > 1) {
+                silhouette = false;
+                res.warnings.push_back(e.obj->name +
+                                       ": world streaming cuts it into parts, so it gets a Blob shadow instead of a Silhouette");
+            }
+            const auto [toWorld, lb] = drawnBounds(e);
+            Vec3 lo, hi;
+            for (int c = 0; c < 8; c++) {
+                const Vec3 p = toWorld.point(lb.center + Vec3{c & 1 ? lb.extents.x : -lb.extents.x, c & 2 ? lb.extents.y : -lb.extents.y,
+                                                              c & 4 ? lb.extents.z : -lb.extents.z});
+                lo = c == 0 ? p : vmin(lo, p);
+                hi = c == 0 ? p : vmax(hi, p);
+            }
+            const float bottom = lo.y, top = hi.y;
+            const float size = silhouette ? shadow::silhouetteEdgeFade(hi.x - lo.x, hi.z - lo.z)
+                                          : std::clamp(e.mc->shadowSize, shadow::kMinSize, shadow::kMaxSize);
+            const uint8_t mode = !silhouette ? shadow::kModeBlob : closedMesh(e) ? shadow::kModeSilhouetteClosed : shadow::kModeSilhouette;
+            shadows.push_back({uint16_t(oi), mode,
+                               shadow::darknessByte(e.mc->shadowDarkness),
+                               uint16_t(clampv(roundToInt(size / gte * 4096.f), 1, 65535)),
+                               silhouette ? shadow::silhouetteBumpBytes(e.tris.size()) : shadow::kBumpBytes});
+            // On a scene with nav, a shadow off it lies flat under the object.
             // A static collider stands in a hole of the nav it cuts, on the
             // ground, where that is right.
+            // Without nav it lies at the bottom of the bounds, which for a Full mesh is a ball's.
+            if (st.navOutlines.empty() && facingOf(*e.obj) == Facing::Full)
+                res.warnings.push_back(e.obj->name + ": it faces the camera (Full) and the scene has no navigation floor, so its "
+                                                     "shadow lies under the ball it turns in, which can be below the ground");
             const bool staticProp = e.obj->collider && e.obj->collider->kind == ColliderKind::Static;
             if (!st.navOutlines.empty() && !staticProp && !pooled) {
-                const Bounds lb = e.pieceBounds ? *e.pieceBounds : e.mesh->bounds();
-                float bottom = 0, top = 0;
-                for (int c = 0; c < 8; c++) {
-                    const float y = e.flat->localToWorld.point(lb.center + Vec3{c & 1 ? lb.extents.x : -lb.extents.x,
-                                                                                c & 2 ? lb.extents.y : -lb.extents.y,
-                                                                                c & 4 ? lb.extents.z : -lb.extents.z}).y;
-                    bottom = c == 0 ? y : std::min(bottom, y);
-                    top = c == 0 ? y : std::max(top, y);
-                }
-                if (shadow::blobFor(e.flat->localToWorld.position(), bottom, top, size, e.mc->shadowDarkness,
-                                    st.navOutlines, st.navInfo).region < 0)
-                    res.warnings.push_back(e.obj->name +
-                                           ": its Blob shadow has no navigation floor under it where the scene starts, so "
+                if (shadow::floorUnder(e.flat->localToWorld.position(), bottom, top, st.navOutlines, st.navInfo).region < 0)
+                    res.warnings.push_back(e.obj->name + ": its " + (silhouette ? "Silhouette" : "Blob") +
+                                           " shadow has no navigation floor under it where the scene starts, so "
                                            "it lies flat under the object's bounds until the object moves over the floor");
             }
         }
         if (!dropped.empty())
-            res.warnings.push_back("the scene has more blob shadows than the PS1 draws (" +
+            res.warnings.push_back("the scene has more shadows than the PS1 draws (" +
                                    std::to_string(shadow::kMaxSceneShadows) + "); left out: " + dropped);
     }
     hasShadows = !shadows.empty();
@@ -409,8 +448,13 @@ void sizeBumpAllocator(BakedExport& bk) {
     auto& streamed = bk.streamed;
     auto& shadows = bk.shadows;
     ExportStats& st = res.stats;
-    st.bumpAllocatorNeed = bumpAllocatorNeed(scene, exporters, streamed, st.streamDrawTris, canvases, vram) +
-                           uint32_t(shadows.size()) * shadow::kBumpBytes + st.particleBumpBytes + clutCycleBumpBytes(vram);
+    const BumpNeed drawn = bumpAllocatorNeed(scene, exporters, streamed, st.streamDrawTris, canvases, vram);
+    // What is drawn after the world, see bumpAllocatorAuto. Particles and the
+    // palette uploads check for room, but only for their own: what they take
+    // is gone for the sprites, text and effects after them.
+    // Silhouettes leave the eighth the engine keeps free alone, so they are not part of it.
+    uint64_t after = drawn.ui + st.particleBumpBytes + clutCycleBumpBytes(vram), silhouettes = 0;
+    for (const ShadowOut& so : shadows) (so.mode == shadow::kModeBlob ? after : silhouettes) += so.bumpBytes;
     {
         auto screenTrack = [](const std::vector<CutsceneTrack>& tracks) {
             return std::any_of(tracks.begin(), tracks.end(), [](const CutsceneTrack& t) {
@@ -422,17 +466,17 @@ void sizeBumpAllocator(BakedExport& bk) {
         for (const Cutscene& c : scene.cutscenes) screenTracks = screenTracks || screenTrack(c.tracks);
         for (const Animation& a : scene.animations) screenTracks = screenTracks || screenTrack(a.tracks);
         const bool lua = !luaFiles.empty();
-        st.bumpAllocatorNeed += screenLayersBumpBytes(scene, lua, screenTracks);
+        after += screenLayersBumpBytes(scene, lua, screenTracks);
         // Palette cycling's uploads sit between two MaskControls, the second only
         // while a trail forces the mask bit (psxsplash Renderer::emitPaletteUploads).
-        if (clutCycleBumpBytes(vram) > 0) st.bumpAllocatorNeed += kFragMaskControl + (lua || screenTracks ? kFragMaskControl : 0);
+        if (clutCycleBumpBytes(vram) > 0) after += kFragMaskControl + (lua || screenTracks ? kFragMaskControl : 0);
     }
     // A background showing adds a sprite (20 bytes as a fragment) and a TPage
     // (8) per image column and layer tile, every frame.
     {
         size_t most = 0;
         for (const BgOut& b : backgrounds) most = std::max(most, b.image.size() + b.layers.size());
-        st.bumpAllocatorNeed += uint32_t(most * 28);
+        after += most * 28;
     }
     // A terrain's quads: in the fog or the edge fade a textured one has a
     // second quad over it, any other is two triangles with a fog pass, and near
@@ -451,7 +495,11 @@ void sizeBumpAllocator(BakedExport& bk) {
                             (!fades ? 52 : masked ? 4 * kFragTexturedTri : plain ? 2 * (kFragTexturedTri + kFragGouraudTri) : 88);
         }
     // It stops at the last eighth of the buffer (Renderer::renderTerrainPatch).
-    if (terrainQuads) st.bumpAllocatorNeed += (terrainBytes + 8192) / 7 * 8;
+    // maxQuads is what a view can show, so Auto keeps room for all of it.
+    const uint64_t terrain = terrainQuads ? (uint64_t(terrainBytes) + 8192) / 7 * 8 : 0;
+    const uint64_t need = drawn.world + silhouettes + terrain + after;
+    st.bumpAllocatorNeed = uint32_t(std::min<uint64_t>((need + 3) & ~uint64_t(3), UINT32_MAX));
+    st.bumpAllocatorAuto = bumpAllocatorAuto(need, drawn.world, after);
     st.trianglesInView = st.streamDrawTris + uint64_t(terrainQuads) * 2;
     {
         uint64_t streamTotal = 0, streamShiny = 0;
@@ -470,7 +518,7 @@ void sizeBumpAllocator(BakedExport& bk) {
         if (streamTotal > 0) st.trianglesInView += (st.streamDrawTris * streamShiny + streamTotal - 1) / streamTotal;
     }
     st.bumpAllocatorSize = scene.settings.bumpAllocatorSize > 0 ? (uint32_t(scene.settings.bumpAllocatorSize) + 3) & ~3u
-                                                                 : st.bumpAllocatorNeed;
+                                                                 : st.bumpAllocatorAuto;
 }
 
 }  // namespace baked_export

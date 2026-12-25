@@ -249,8 +249,9 @@ void writeGameObjects(BakedExport& bk) {
         // A streamed object draws nothing until the stream table attaches its region.
         w.u16(streamed[oi] ? 0 : uint16_t(e.tris.size()));
         w.i16(e.obj->script ? luaIndex(e.obj->script->lua) : int16_t(-1));
-        w.u32((e.obj->loadsActive() ? 1u : 0u) | (e.obj->skin ? 0x10u : 0u) | (hasLights && e.dynamicLit ? 0x10000u : 0u) |
-              (hasLights && e.dynamicLitSmooth ? 0x20000u : 0u));
+        w.u32((e.obj->loadsActive() ? 1u : 0u) | (e.obj->skin ? 0x10u : 0u) | (e.obj->mesh && e.obj->mesh->hidden ? 0x40u : 0u) |
+              (hasLights && e.dynamicLit ? 0x10000u : 0u) |
+              (hasLights && e.dynamicLitSmooth ? 0x20000u : 0u) | (uint32_t(facingOf(*e.obj)) << 18));
         {
             auto it = std::find_if(interactables.begin(), interactables.end(),
                                    [&](const FlatObject* fo) { return fo->object == e.obj; });
@@ -258,7 +259,8 @@ void writeGameObjects(BakedExport& bk) {
         }
         w.u16(0);       // uv offset (legacy)
         w.u32(0);       // event mask
-        writeWorldAabb(w, e.flat->localToWorld, e.pieceBounds ? *e.pieceBounds : e.mesh->bounds(), gte);
+        const auto [toWorld, bounds] = drawnBounds(e);
+        writeWorldAabb(w, toWorld, bounds, gte);
     }
 }
 
@@ -276,6 +278,21 @@ void writeColliders(BakedExport& bk) {
         w.u16(uint16_t(i));
         w.u32(0);
     }
+    // ---- and hit boxes, records of the same table with collisionType 0,
+    // which an engine without them reads as colliders that do nothing
+    for (size_t i = 0; i < exporters.size(); i++) {
+        ExpObject& e = exporters[i];
+        if (!e.obj->hitBox) continue;
+        Vec3 mn, mx;
+        hitBoxWorldBox(*e.flat, &mn, &mx);
+        writeWorldBox(w, mn, mx, gte);
+        w.u8(0);
+        w.u8(e.obj->hitBox->groups);
+        w.u16(uint16_t(i));
+        w.u8(e.obj->hitBox->hits);
+        w.u8(uint8_t(e.obj->hitBox->shape));
+        w.u16(0);
+    }
 }
 
 void writeTriggerBoxes(BakedExport& bk) {
@@ -290,12 +307,7 @@ void writeTriggerBoxes(BakedExport& bk) {
         const TriggerComponent& t = *fo->object->trigger;
         Vec3 mn, mx;
         triggerWorldBox(*fo, &mn, &mx);
-        w.i32(toWorldFixed12(mn.x / gte));
-        w.i32(toWorldFixed12(-mx.y / gte));
-        w.i32(toWorldFixed12(mn.z / gte));
-        w.i32(toWorldFixed12(mx.x / gte));
-        w.i32(toWorldFixed12(-mn.y / gte));
-        w.i32(toWorldFixed12(mx.z / gte));
+        writeWorldBox(w, mn, mx, gte);
         w.i16(t.lua.empty() ? int16_t(-1) : luaIndex(t.lua));
         w.u8(uint8_t(t.reverb));  // reverbPreset (was padding): 0 = not a reverb zone
         w.u8(uint8_t(t.shape));   // was padding: an engine without shapes tests the bounds

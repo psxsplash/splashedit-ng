@@ -340,6 +340,13 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
 
     // Import settings of the model the object's mesh came from; for the top
     // of a placed model, the first mesh below it.
+    auto nameVec3 = [&](const std::string& name, ImRect r) {
+        const float gap = space::xs, w = (r.GetWidth() - gap * 2) / 3;
+        for (int i = 0; i < 3; ++i)
+            nameRect(name + "." + "xyz"[i],
+                     ImRect(ImVec2(r.Min.x + i * (w + gap), r.Min.y), ImVec2(r.Min.x + i * (w + gap) + w, r.Max.y)));
+    };
+    cx.nameVec3 = nameVec3;
     modelImportSection(cx);
 
     // A line printed once per change under scripted runs (the scene: line's
@@ -626,14 +633,8 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     playerSection(cx);
     navigationSection(cx);
     triggerSection(cx);
+    hitBoxSection(cx);
     // Scripted checks name each axis of a vec3Field: <name>.x/.y/.z.
-    auto nameVec3 = [&](const std::string& name, ImRect r) {
-        const float gap = space::xs, w = (r.GetWidth() - gap * 2) / 3;
-        for (int i = 0; i < 3; ++i)
-            nameRect(name + "." + "xyz"[i],
-                     ImRect(ImVec2(r.Min.x + i * (w + gap), r.Min.y), ImVec2(r.Min.x + i * (w + gap) + w, r.Max.y)));
-    };
-    cx.nameVec3 = nameVec3;
     roomSection(cx);
     terrainSection(cx);
     walkoffSection(cx);
@@ -723,7 +724,9 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
         if (pick >= 0) {
             editor::ComponentKind k = kinds[order[pick]];
             doc.edit(path, [k, &doc](splash::Object& ob) {
-                if (editor::addComponent(ob, k) && k == editor::ComponentKind::Terrain) placeNewTerrain(doc, ob);
+                if (!editor::addComponent(ob, k)) return;
+                if (k == editor::ComponentKind::Terrain) placeNewTerrain(doc, ob);
+                if (k == editor::ComponentKind::HitBox) fitHitBox(doc, ob);
             });
         }
     }

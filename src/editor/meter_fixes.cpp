@@ -72,9 +72,9 @@ bool fixChanges(const splash::MeshComponent& m, const MeterFix& fix) {
         if (splash::materialDepth(m, mat) == fix.from) return true;
     return false;
 }
-// A plain image only: a sheet-backed one draws at its sheet's depth.
+// A plain image or triangle only: a sheet-backed one draws at its sheet's depth.
 void fixImage(splash::UIElement& e, const MeterFix& fix) {
-    if (fix.kind == MeterFix::Kind::TextureDepth && e.type == splash::UIElementType::Image && e.sheet.empty()) e.bitDepth = fix.to;
+    if (fix.kind == MeterFix::Kind::TextureDepth && splash::takesTexture(e) && e.sheet.empty()) e.bitDepth = fix.to;
 }
 void fixSheets(std::vector<splash::SpriteSheet>& sheets, const MeterFix& fix) {
     if (fix.kind != MeterFix::Kind::TextureDepth) return;
@@ -467,7 +467,10 @@ MeterFixResult findMeterFixes(const splash::Scene& scene, const std::filesystem:
                               const std::function<bool()>& stop, const std::function<void(int, int)>& progress,
                               int maxTextureTries) {
     MeterFixResult out;
-    const splash::ExportResult base = dryRun(scene, root, vram);
+    // The meters count the project's songs, and what a smaller .vram file saves depends on them.
+    const std::vector<splash::SongSize> songs = splash::songSizes(root, loadDiscSettings(root).songs);
+    splash::ExportResult base = dryRun(scene, root, vram);
+    base.stats.songs = songs;
     out.ok = base.ok();
     out.errors = base.errors;
     if (!out.ok) return out;
@@ -548,7 +551,7 @@ MeterFixResult findMeterFixes(const splash::Scene& scene, const std::filesystem:
         if (int(c) == loading) continue;
         const std::vector<splash::UIElement>& els = scene.canvases[c].elements;
         for (size_t e = 0; e < els.size(); e++)
-            if (els[e].type == splash::UIElementType::Image && els[e].unknown.empty() && els[e].sheet.empty() &&
+            if (splash::takesTexture(els[e]) && els[e].unknown.empty() && els[e].sheet.empty() &&
                 !els[e].texture.empty())
                 join({els[e].bitDepth, {}, {{int(c), int(e)}}, {}, {els[e].texture}});
     }
@@ -616,12 +619,13 @@ MeterFixResult findMeterFixes(const splash::Scene& scene, const std::filesystem:
         f.detail = "Back to Auto: what the scene can draw at its depth";
         cands.push_back(std::move(f));
     }
+    // Between Auto and the worst case it may be there because Play left triangles out.
     if (scene.settings.bumpAllocatorSize > 0 && s.bumpAllocatorSize > s.bumpAllocatorNeed) {
         MeterFix f;
         f.kind = MeterFix::Kind::ResetBumpAllocator;
         f.title = "Bump allocator: " + std::to_string(s.bumpAllocatorSize / 1024) + " \xe2\x86\x92 " +
-                  std::to_string((s.bumpAllocatorNeed + 1023) / 1024) + " KB";
-        f.detail = "Back to Auto: the most the scene draws in one frame";
+                  std::to_string((s.bumpAllocatorAuto + 1023) / 1024) + " KB";
+        f.detail = "Back to Auto: sized to the scene's triangles";
         cands.push_back(std::move(f));
     }
 
@@ -633,7 +637,8 @@ MeterFixResult findMeterFixes(const splash::Scene& scene, const std::filesystem:
         if (stop && stop()) return out;
         splash::Scene with = scene;
         applyFix(with, f);
-        const splash::ExportResult r = dryRun(std::move(with), root, vram);
+        splash::ExportResult r = dryRun(std::move(with), root, vram);
+        r.stats.songs = songs;
         if (progress) progress(++done, total);
         if (!r.ok()) continue;
         f.before = before;

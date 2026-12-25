@@ -50,6 +50,7 @@ extern const std::initializer_list<std::pair<const char*, ColliderKind>> kCollid
 extern const std::initializer_list<std::pair<const char*, LightKind>> kLightKinds;
 extern const std::initializer_list<std::pair<const char*, DynamicLighting>> kDynamicLighting;
 extern const std::initializer_list<std::pair<const char*, ShadowMode>> kShadowModes;
+extern const std::initializer_list<std::pair<const char*, Facing>> kFacings;
 extern const std::initializer_list<std::pair<const char*, VideoMode>> kVideoModes;
 extern const std::initializer_list<std::pair<const char*, SceneType>> kSceneTypes;
 extern const std::initializer_list<std::pair<const char*, PathMode>> kPathModes;
@@ -74,7 +75,11 @@ json writeNavigation(const NavigationComponent& nc);
 void putReverb(json& j, int id);
 int readReverb(const json& c, const std::string& where);
 extern const char* const kTriggerShapes[3];  // by TriggerShape
+extern const char* const kRoomStarts[3];     // by RoomStart
 json writeTrigger(const TriggerComponent& t);
+TriggerShape readShape(const json& c, const std::string& where);  // "shape", box without one
+extern const char* const kHitGroupNames[8];                       // by bit of HitBoxComponent::hits
+json writeHitBox(const HitBoxComponent& h);
 json writeRoom(const RoomComponent& r);
 json writeWalkoff(const WalkoffComponent& w);
 json writeFixedCamera(const FixedCameraComponent& fc);

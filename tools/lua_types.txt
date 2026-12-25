@@ -45,6 +45,7 @@ class PlayOptions { loop?: boolean, onComplete?: fun() }
 class SkinnedAnimOptions { loop?: boolean, fade?: number, onComplete?: fun() }
 class MovieOptions { skip?: boolean, loop?: boolean, overlay?: boolean, speed?: number, x?: number, y?: number, thenScene?: number, rgb24?: boolean, behind?: ElementId, onComplete?: fun(result: "ended"|"skipped"|"stopped"|"failed", shown: integer, dropped: integer), onUpdate?: fun(frame: integer) }
 class MovieTextureOptions { fps?: number, loop?: boolean, onComplete?: fun(result: "ended") }
+class PlayAtOptions { near?: num, far?: num, volume?: number, falloff?: "linear"|"squared", pan?: boolean }
 class TimelineEvents { [string]: integer }
 class TriggerBoxes { [string]: integer }
 class NetStats { socket: integer, bytesRx: integer, bytesTx: integer, rxIrqs: integer, rxOverflows: integer, rxHighWater: integer, rxCapacity: integer, txPending: integer, txHighWater: integer, txCapacity: integer, txRejected: integer, snapshotsDropped: integer, goodput: integer, inbound: integer, rttMillis: integer, rtoMillis: integer, rttSamples: integer, peerGoodput: integer, peerRttMillis: integer, latestDeferred: integer, pingDeferred: integer, heapKB: integer, padInits: integer, rxRevivals: integer, snapsPerSec: integer, lerpMs: integer, baud: integer, irqStorms: integer, txSpinTimeouts: integer, serialErrors: integer, rxOverrunErrors: integer, rxFramingErrors: integer, rxParityErrors: integer, rxDrainOverruns: integer, acksDeferred: integer, frames: integer, crcErrors: integer, resyncs: integer, queueDepth: integer, rxMode: integer }
@@ -116,6 +117,8 @@ Entity.Find(name: string|number): EntityObject?
 Entity.GetCount(): integer
 Entity.SetActive(object: EntityObject, active: boolean)
 Entity.IsActive(object: EntityObject): boolean
+Entity.SetVisible(object: EntityObject, visible: boolean)
+Entity.IsVisible(object: EntityObject): boolean
 Entity.GetPosition(object: EntityObject): Vector3
 Entity.SetPosition(object: EntityObject, tbl: VectorArg)
 Entity.GetRotationY(object: EntityObject): FixedPointObject
@@ -197,6 +200,9 @@ Screen.Trail(strength?: number)
 Screen.IsFading(): boolean
 
 Audio.Play(soundId: SoundId|string, volume?: number, pan?: number): ChannelId
+Audio.PlayAt(soundId: SoundId|string, where: ActorObject|VectorArg, options?: PlayAtOptions): ChannelId
+Audio.Attach(channelId: ChannelId, where: ActorObject|VectorArg)
+Audio.Detach(channelId: ChannelId)
 Audio.Find(name: string): SoundId?
 Audio.Stop(channelId: ChannelId)
 Audio.SetVolume(channelId: ChannelId, volume: number, pan?: number)
@@ -207,6 +213,12 @@ Audio.PauseCDDA()
 Audio.StopCDDA()
 Audio.TellCDDA(callback: fun(position: FixedPointObject))
 Audio.SetCDDAVolume(left: number, right: number)
+
+Music.Play(name: string): boolean
+Music.Stop()
+Music.SetVolume(volume: number)
+Music.IsPlaying(name?: string): boolean
+Music.Position(): order: integer?, row: integer?
 
 Debug.Log(message: any)
 Debug.DrawLine(start: VectorArg, end_: VectorArg, color?: any)
@@ -261,6 +273,9 @@ MemCard.FreeBlocks(port: number): blocks: integer?, err: string?
 Cutscene.Play(name: string, options?: PlayOptions)
 Cutscene.Stop()
 Cutscene.IsPlaying(): boolean
+Cutscene.Pause()
+Cutscene.Resume()
+Cutscene.IsPaused(): boolean
 
 Movie.Play(name: string, options?: MovieOptions): boolean
 Movie.Stop(): boolean
@@ -273,10 +288,16 @@ Movie.StopOn()
 Animation.Play(name: string, options?: PlayOptions)
 Animation.Stop(name?: string)
 Animation.IsPlaying(name: string): boolean
+Animation.Pause(name?: string)
+Animation.Resume(name?: string)
+Animation.IsPaused(name: string): boolean
 
 SkinnedAnim.Play(object: string|EntityObject, clipName: string, options?: SkinnedAnimOptions)
 SkinnedAnim.Stop(object: string|EntityObject)
 SkinnedAnim.IsPlaying(object: string|EntityObject): boolean
+SkinnedAnim.Pause(object?: string|EntityObject)
+SkinnedAnim.Resume(object?: string|EntityObject)
+SkinnedAnim.IsPaused(object: string|EntityObject): boolean
 SkinnedAnim.GetClip(object: string|EntityObject): string?
 SkinnedAnim.GetBone(object: string|EntityObject, bone: string|number, offset?: VectorArg, rotation?: VectorArg): position: Vector3?, rotation: Vector3?
 
@@ -298,6 +319,12 @@ Trigger.IsInside(index: number): boolean
 Trigger.GetInside(): ...: integer
 Trigger.SetEnabled(index: number, enabled: boolean, fireEvents?: boolean)
 Trigger.IsEnabled(index: number): boolean
+Collision.GetGroups(object: EntityObject): integer
+Collision.SetGroups(object: EntityObject, groups: integer)
+Collision.GetHits(object: EntityObject): integer
+Collision.SetHits(object: EntityObject, groups: integer)
+Collision.InGroup(object: EntityObject, groups: integer): boolean
+Collision.IsTouching(object: EntityObject, other: EntityObject): boolean
 
 UI.FindCanvas(name: string): CanvasId
 UI.SetCanvasVisible(nameOrIndex: string|CanvasId, bool: boolean)
@@ -380,6 +407,11 @@ Player.SetPosition(position: VectorArg)
 Player.GetPosition(): Vector3
 Player.SetRotation(rotation: VectorArg)
 Player.GetRotation(): Vector3
+Player.SetMoveYaw(yaw: FixedPoint|number|nil)
+Player.GetMoveDirection(): FixedPoint?
+Player.IsGrounded(): boolean
+Player.GetVerticalSpeed(): FixedPoint
+Player.SetVerticalSpeed(speed: FixedPoint|number)
 Player.SetAction(action: number, inputs?: Button|Button[])
 Player.GetAction(action: number): Button[]?
 Player.ResetActions()
@@ -399,6 +431,9 @@ onDisable(self: EntityObject)
 onEnable(self: EntityObject)
 onInteract(self: EntityObject)
 onInteractEnter(self: EntityObject)
+onCollision(self: EntityObject, other: EntityObject)
+onCollisionEnd(self: EntityObject, other: EntityObject)
+onLeaveWalkable(self: EntityObject)
 onInteractExit(self: EntityObject)
 onNetData(str: string)
 onNetEvent(id: integer, arg: integer)

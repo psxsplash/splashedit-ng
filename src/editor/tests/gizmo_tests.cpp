@@ -43,13 +43,16 @@ void testGizmoMath() {
     CHECK(editor::snapTo(0.37f, 0.25f) == 0.25f);
     CHECK(editor::snapTo(0.38f, 0.25f) == 0.5f);
     CHECK(editor::snapTo(0.37f, 0) == 0.37f);
-    CHECK(nearF(editor::rotateDragDegrees(pi / 4, false), 45));
-    CHECK(editor::rotateDragDegrees(23.0f * pi / 180, true) == 30);
-    CHECK(editor::rotateDragDegrees(-22.0f * pi / 180, true) == -15);
-    CHECK(editor::rotateDragDegrees(7.0f * pi / 180, true) == 0);
-    CHECK(nearF(editor::scaleAxis(1, 1.234f, true), 1.2f));
-    CHECK(nearF(editor::scaleAxis(1, 1.234f, false), 1.234f));
-    CHECK(nearF(editor::scaleAxis(2, 0.5f, false), 1));
+    CHECK(nearF(editor::rotateDragDegrees(pi / 4, 0), 45));
+    CHECK(editor::rotateDragDegrees(23.0f * pi / 180, 15) == 30);
+    CHECK(editor::rotateDragDegrees(-22.0f * pi / 180, 15) == -15);
+    CHECK(editor::rotateDragDegrees(7.0f * pi / 180, 15) == 0);
+    CHECK(nearF(editor::scaleAxis(1, 1.234f, 0.1f), 1.2f));
+    CHECK(nearF(editor::scaleAxis(1, 1.234f, 0), 1.234f));
+    CHECK(nearF(editor::scaleAxis(2, 0.5f, 0), 1));
+    CHECK(editor::rotateDragDegrees(23.0f * pi / 180, 22.5f) == 22.5f);
+    CHECK(nearF(editor::scaleAxis(1, 1.234f, 0.25f), 1.25f));
+    CHECK(editor::clampSnapSteps({NAN, 0, 0.5f}) == (editor::SnapSteps{0.25f, 0.1f, 0.5f}));
 }
 
 // #356: the Player view's field of view from the engine's projection H.
@@ -211,25 +214,25 @@ void testPlayerViewHStore() {
 void testScaleClamp() {
     using editor::kMinScale;
     // Dragged through zero and beyond: held at the minimum, still positive.
-    CHECK(editor::scaleAxis(1, 0, false) == kMinScale);
-    CHECK(editor::scaleAxis(1, -3, false) == kMinScale);
-    CHECK(editor::scaleAxis(1, 0.001f, false) == kMinScale);
+    CHECK(editor::scaleAxis(1, 0, 0) == kMinScale);
+    CHECK(editor::scaleAxis(1, -3, 0) == kMinScale);
+    CHECK(editor::scaleAxis(1, 0.001f, 0) == kMinScale);
     // Snapping a tiny value to 0 does not reach zero either.
-    CHECK(editor::scaleAxis(1, 0.04f, true) == kMinScale);
-    CHECK(editor::scaleAxis(0.5f, 0.05f, true) == kMinScale);
+    CHECK(editor::scaleAxis(1, 0.04f, 0.1f) == kMinScale);
+    CHECK(editor::scaleAxis(0.5f, 0.05f, 0.1f) == kMinScale);
     // Above the minimum it is left alone.
-    CHECK(editor::scaleAxis(1, 0.02f, false) == 0.02f);
+    CHECK(editor::scaleAxis(1, 0.02f, 0) == 0.02f);
     // An object already mirrored stays mirrored and away from zero.
-    CHECK(editor::scaleAxis(-2, 0.5f, false) == -1);
-    CHECK(editor::scaleAxis(-2, -1, false) == -kMinScale);
-    CHECK(editor::scaleAxis(-2, 0, false) == -kMinScale);
+    CHECK(editor::scaleAxis(-2, 0.5f, 0) == -1);
+    CHECK(editor::scaleAxis(-2, -1, 0) == -kMinScale);
+    CHECK(editor::scaleAxis(-2, 0, 0) == -kMinScale);
     // A zero start recovers to the minimum rather than staying collapsed.
-    CHECK(editor::scaleAxis(0, 3, false) == kMinScale);
+    CHECK(editor::scaleAxis(0, 3, 0) == kMinScale);
     CHECK(editor::clampScale(std::nanf(""), 1) == kMinScale);
     // Uniform: per component, each keeping its sign; snap scales the factor.
-    splash::Vec3 u = editor::scaleUniform({1, 2, -0.5f}, -1, false);
+    splash::Vec3 u = editor::scaleUniform({1, 2, -0.5f}, -1, 0);
     CHECK(u.x == kMinScale && u.y == kMinScale && u.z == -kMinScale);
-    u = editor::scaleUniform({1, 2, 0.5f}, 1.13f, true);
+    u = editor::scaleUniform({1, 2, 0.5f}, 1.13f, 0.1f);
     CHECK(nearV(u, {1.1f, 2.2f, 0.55f}));
 }
 
@@ -237,17 +240,17 @@ void testScaleClamp() {
 // and leaves the third exactly alone (#264).
 void testScalePlane() {
     using editor::kMinScale;
-    splash::Vec3 p = editor::scalePlane({1, 2, 3}, 0, 1, 1.5f, false);
+    splash::Vec3 p = editor::scalePlane({1, 2, 3}, 0, 1, 1.5f, 0);
     CHECK(nearV(p, {1.5f, 3, 3}) && p.z == 3);
-    p = editor::scalePlane({1, 2, 3}, 1, 2, 2, false);
+    p = editor::scalePlane({1, 2, 3}, 1, 2, 2, 0);
     CHECK(p.x == 1 && nearV(p, {1, 4, 6}));
-    p = editor::scalePlane({1, 2, 3}, 0, 2, 0.5f, false);
+    p = editor::scalePlane({1, 2, 3}, 0, 2, 0.5f, 0);
     CHECK(p.y == 2 && nearV(p, {0.5f, 2, 1.5f}));
     // Snapping rounds the factor, so the plane's proportions survive.
-    p = editor::scalePlane({1, 2, 0.5f}, 0, 1, 1.13f, true);
+    p = editor::scalePlane({1, 2, 0.5f}, 0, 1, 1.13f, 0.1f);
     CHECK(nearV(p, {1.1f, 2.2f, 0.5f}));
     // Clamped per component like the other handles; mirrored stays mirrored.
-    p = editor::scalePlane({-1, 2, 5}, 0, 1, -1, false);
+    p = editor::scalePlane({-1, 2, 5}, 0, 1, -1, 0);
     CHECK(p.x == -kMinScale && p.y == kMinScale && p.z == 5);
 }
 
@@ -300,7 +303,7 @@ void testGizmoUndo() {
     // A rotate drag: a run of frames about world Y, as the gizmo edits.
     splash::Quat last;
     for (int f = 1; f <= 8; ++f) {
-        float deg = editor::rotateDragDegrees(f * 0.05f, true);
+        float deg = editor::rotateDragDegrees(f * 0.05f, 15);
         last = editor::quatNormalize(editor::quatMul(editor::quatAxisAngle({0, 1, 0}, deg * editor::kPi / 180), before.rotation));
         d.edit({0}, [&](splash::Object& o) { o.transform.rotation = last; }, "gizmo.rotate");
     }
@@ -318,13 +321,13 @@ void testGizmoUndo() {
     const splash::Transform mid = d.object({0})->transform;
     splash::Vec3 sx = mid.scale;
     for (int f = 1; f <= 6; ++f) {
-        sx.x = editor::scaleAxis(mid.scale.x, 1 + f * 0.1f, false);
+        sx.x = editor::scaleAxis(mid.scale.x, 1 + f * 0.1f, 0);
         d.edit({0}, [&](splash::Object& o) { o.transform.scale = sx; }, "gizmo.scale");
     }
     d.endMerge();
     splash::Vec3 su;
     for (int f = 1; f <= 6; ++f) {
-        su = editor::scaleUniform(sx, 1 - f * 0.3f, false);  // past zero: clamped
+        su = editor::scaleUniform(sx, 1 - f * 0.3f, 0);  // past zero: clamped
         d.edit({0}, [&](splash::Object& o) { o.transform.scale = su; }, "gizmo.scale");
     }
     d.endMerge();

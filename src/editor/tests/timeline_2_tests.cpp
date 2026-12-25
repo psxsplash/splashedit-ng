@@ -26,17 +26,19 @@ void testSeqRenameLua() {
           "Cutscene.Play \"opening\"\n"
           "Cutscene . Play (\r\n  \"opening\" )\n" +
               cs.substr(cs.find("Cutscene.Play(\"intro2\")")));
-    // Animations: Play, Stop and IsPlaying take the name; a cutscene or a
+    // Animations: every function takes the name; a cutscene or a
     // skinned clip of the same name is someone else's.
     const std::string an =
         "Animation.Play('walk') Animation.Stop(\"walk\") Animation.IsPlaying ( 'walk' )\n"
+        "Animation.Pause('walk') Animation.Resume(\"walk\") Animation.IsPaused('walk')\n"
         "Animation.Play(\"walk\", {loop = true, onComplete = function() Animation.Stop() end})\n"
         "Cutscene.Play(\"walk\") SkinnedAnim.Play(\"walk\", \"walk\") Animation.Find(\"walk\")\n";
     CHECK(editor::renameSeqInLua(an, SeqKind::Animation, "walk", "run", &n) ==
               "Animation.Play('run') Animation.Stop(\"run\") Animation.IsPlaying ( 'run' )\n"
+              "Animation.Pause('run') Animation.Resume(\"run\") Animation.IsPaused('run')\n"
               "Animation.Play(\"run\", {loop = true, onComplete = function() Animation.Stop() end})\n"
               "Cutscene.Play(\"walk\") SkinnedAnim.Play(\"walk\", \"walk\") Animation.Find(\"walk\")\n" &&
-          n == 4);
+          n == 7);
     CHECK(editor::renameSeqInLua(an, SeqKind::Cutscene, "walk", "run", &n).find("Cutscene.Play(\"run\")") != std::string::npos &&
           n == 1);
     // The new name is quoted for the literal it lands in.

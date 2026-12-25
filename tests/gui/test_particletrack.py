@@ -5,9 +5,9 @@
 # row's action picker sets what it does and, for Burst, the COUNT field the
 # particle count. Each run saves with Ctrl+S and the check reads the saved
 # scene. Controls are clicked by name, so no pixel positions live here.
-import json, os, re, shutil, tempfile
-from support import TESTS as here
+import json, os, re
 from support.editor import launch
+from support.projects import particles_project
 from support.script import click, typed, W
 from support.timeline import key
 
@@ -18,26 +18,11 @@ def menu(item):
 
 
 def test_particletrack(editor, check, keep):
-    src = os.path.join(here, 'particles')
-    courtyard = os.path.join(here, '..', 'examples', 'courtyard')
-
     def fixture(tracks):
-        project = os.path.join(tempfile.mkdtemp(), 'pt')
-        os.makedirs(os.path.join(project, 'meshes'))
-        os.makedirs(os.path.join(project, 'textures'))
-        for f in ('spark.png', 'particles.lua', 'crate.lua'):
-            shutil.copy(os.path.join(src, f), project)
-        shutil.copy(os.path.join(courtyard, 'meshes', 'crate.mesh'), os.path.join(project, 'meshes'))
-        shutil.copy(os.path.join(courtyard, 'textures', 'crate.png'), os.path.join(project, 'textures'))
-        s = json.load(open(os.path.join(src, 'particles.scene'), encoding='utf-8'))
-        for o in s['objects']:
-            for c in o['components']:
-                if c['type'] == 'mesh':
-                    c['mesh'] = 'meshes/crate.mesh'
-                    c['materials'][0]['texture'] = 'textures/crate.png'
-        s['cutscenes'] = [{'name': 'pop', 'durationFrames': 60, 'audioEvents': [], 'tracks': tracks}]
-        s['animations'] = [{'name': 'puff', 'durationFrames': 30, 'tracks': []}]
-        json.dump(s, open(os.path.join(project, 'particles.scene'), 'w', encoding='utf-8'), indent=1)
+        def add(s):
+            s['cutscenes'] = [{'name': 'pop', 'durationFrames': 60, 'audioEvents': [], 'tracks': tracks}]
+            s['animations'] = [{'name': 'puff', 'durationFrames': 30, 'tracks': []}]
+        project, _ = particles_project(add)
         return project
 
     def run(seq, args, tracks=()):

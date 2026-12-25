@@ -13,6 +13,7 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 #include "gpudump.hh"
@@ -60,6 +61,19 @@ inline void toRgb(uint16_t p, uint8_t& r, uint8_t& g, uint8_t& b) {
 
 // RGBA8 of a VRAM rectangle (wrapping at the VRAM edges), top-down.
 std::vector<uint8_t> rgba(const Gpu& gpu, int x, int y, int w, int h);
+
+// A triangle's corner: position, 8-bit colour, texture coordinate.
+struct Point {
+    int x, y;
+    int r, g, b;
+    int u, v;
+};
+
+// The pixels of triangle a, b, c inside 0,0 .. width-1,height-1, each with its
+// colour and texture coordinate, as execute() plots a polygon's (without
+// `gouraud`, a's colour): for previews drawn outside a VRAM.
+void triangle(const Point& a, const Point& b, const Point& c, bool gouraud, bool textured, int width, int height,
+              const std::function<void(int x, int y, int r, int g, int b, int u, int v)>& plot);
 
 // Where a drawing command's vertices land in VRAM (drawing offset applied),
 // for outlining it: polygon corners in drawing order (a quad as 1,2,4,3),

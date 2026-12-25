@@ -58,6 +58,14 @@ constexpr uint8_t kRenderFlagReverbShift = 1, kRenderFlagReverbMask = 0x1E, kRen
 // whose work area psxsplash keeps free above the clips.
 constexpr uint8_t kClipReverbSend = 1, kClipReserveShift = 4;
 
+// What psxsplash loads for a song of the project (songSizes in disc.hh): `patterns` stays in main RAM while it
+// plays, `samples` goes to sound RAM through main RAM.
+struct SongSize {
+    std::string name;
+    size_t patterns = 0, samples = 0;
+    bool operator==(const SongSize&) const = default;
+};
+
 struct ExportStats {
     // The engine the pack is for: its RAM is what the RAM meter offers. The
     // bundled engine's unless the export read the one it boots (exportDisc, Play).
@@ -99,8 +107,9 @@ struct ExportStats {
     int shinyObjects = 0;
     // psxsplash render buffers. The *Need values are the exporter's worst case
     // for this scene; the plain ones are what the splashpack carries, which is
-    // the scene's override when it has one.
-    uint32_t orderingTableNeed = 0, bumpAllocatorNeed = 0;
+    // the scene's override when it has one. bumpAllocatorAuto is what it
+    // carries without one: less than the worst case in a large scene.
+    uint32_t orderingTableNeed = 0, bumpAllocatorNeed = 0, bumpAllocatorAuto = 0;
     uint32_t orderingTableSize = 0, bumpAllocatorSize = 0;
     // Set by exportBuild on scene 0 when a later scene of the build needs
     // more: the sizes the scene alone would have had (orderingTableSize and
@@ -159,11 +168,16 @@ struct ExportStats {
     size_t stringsLuaBytes = 0;
     // What psxsplash sizes its per-scene UI, collision and memory card
     // allocations by (budget.hh): the UI canvases and their elements the
-    // splashpack writes, its Dynamic colliders and Trigger boxes, and where a
+    // splashpack writes, its Dynamic colliders, Trigger boxes and Hit boxes, and where a
     // script first saves to or loads from the card ("scripts/x.lua line 3:
     // MemCard.Save"; "" when none does).
-    int uiCanvases = 0, uiElements = 0, colliders = 0, triggerBoxes = 0;
+    int uiCanvases = 0, uiElements = 0, colliders = 0, triggerBoxes = 0, hitBoxes = 0;
     std::string memCardUse;
+    // Where a script of the scene starts a song (Music.Play): "file line N". Empty when none does.
+    // One asked for in the frame that also loads another scene starts there, and is counted here.
+    std::string musicPlay;
+    // The project's songs. The export leaves this empty; who shows the meters fills it in.
+    std::vector<SongSize> songs;
 
     // Nav bake (Player or Navigation object). psxsplash only hands the camera
     // to the player when the scene has nav regions; with none it is a free
@@ -217,7 +231,7 @@ struct ExportStats {
         std::vector<NavPortalInfo> portals;
     };
     std::vector<NavRegionInfo> navInfo;
-    int shadows = 0;  // blob shadow records written (v28 when not 0)
+    int shadows = 0;  // shadow records written (v28 when not 0)
     int spawnPools = 0;                // spawn pool records written (v35 when not 0)
     uint32_t spawnPoolTableBytes = 0;  // the table and its names
     // Terrains the console draws from their grid: cells per side, their bytes
@@ -335,12 +349,13 @@ struct ExportStats {
         size_t bytes = 0;
     };
     TilemapInfo tilemap;
-    // UI Image elements in canvas order (the loading canvas is not listed):
-    // the sprite sheet a sheet-backed one shows a cell of (empty = a plain
-    // image) and that cell.
+    // UI Image and textured Triangle elements in canvas order (the loading
+    // canvas is not listed): the sprite sheet a sheet-backed one shows a cell
+    // of (empty = a plain image) and that cell.
     struct UiImageInfo {
         std::string canvas, element, sheet;
         int cell = 0;
+        bool triangle = false;
     };
     std::vector<UiImageInfo> uiImages;
 
@@ -504,6 +519,8 @@ int exportedTriggerIndex(const Scene& scene, const Object* object);
 // psxsplash's CollisionSystem::MAX_TRIGGER_BOXES: boxes past it are not
 // registered and never fire.
 constexpr int kEngineTriggerBoxes = 32;
+// psxsplash's HitBoxes::MAX, the same for Hit boxes.
+constexpr int kEngineHitBoxes = 128;
 // The Problems entry of a 640x480 scene whose textures did not fit beside its
 // frame buffer: what is left of VRAM and what to cut.
 struct PsxTexture;

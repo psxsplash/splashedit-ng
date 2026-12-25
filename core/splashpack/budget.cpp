@@ -22,8 +22,13 @@ uint32_t orderingTableNeed(const Scene& scene, const std::vector<ExpObject>& obj
         mx = any ? vmax(mx, p) : p;
         any = true;
     };
-    for (const ExpObject& e : objs)
+    for (const ExpObject& e : objs) {
         for (const Vec3& v : e.mesh->positions) add(e.flat->localToWorld.point(v));
+        if (facingOf(*e.obj) == Facing::None) continue;
+        const Bounds b = drawnBounds(e).second;
+        add(b.min());
+        add(b.max());
+    }
     if (any && eyeAbove > 0) add(Vec3{mx.x, mx.y + eyeAbove, mx.z});
     for (const Vec3& p : eyes) add(p);
     for (const Cutscene& c : scene.cutscenes)
@@ -65,8 +70,8 @@ uint32_t clutCycleBumpBytes(const VramLayout& vram) {
 // Streamed objects count as the most of their triangles within the draw
 // distance of one camera position (`streamTris`, whole regions, all around the
 // camera), each at the costliest fragment size.
-uint32_t bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& objs, const std::vector<bool>& streamed,
-                                  uint64_t streamTris, const std::vector<UICanvas>& canvases, const VramLayout& vram) {
+BumpNeed bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& objs, const std::vector<bool>& streamed,
+                           uint64_t streamTris, const std::vector<UICanvas>& canvases, const VramLayout& vram) {
     // The edge fade draws the same second fragment as fog, fog on or off.
     const bool fog = scene.settings.fog.enabled || scene.settings.edgeFade;
     // The fog pass over a paletted cutout triangle with a fog mask CLUT (tri
@@ -77,7 +82,7 @@ uint32_t bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& obj
         const PsxTexture* tex = e.finalTextures[size_t(t.textureIndex)];
         return foggedByMask(*tex, vram) ? kFragTexturedTri : kFragGouraudTri;
     };
-    uint64_t n = kFragTPage + kNearPlaneAllowance;
+    uint64_t n = kNearPlaneAllowance;
     // A shiny triangle draws its overlay (a textured triangle), and with a
     // half blend under fog a texture page before the fog pass; a scene with
     // any shine one more texture page a frame (psxsplash insertShinePass).
@@ -110,6 +115,8 @@ uint32_t bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& obj
     if (anyShine || streamShine) n += kFragTPage;
     if (fog) streamFog = std::max<uint64_t>(streamFog, kFragGouraudTri);
     n += streamTris * (kFragTexturedTri + streamFog + streamBlend + (streamShine ? kFragTexturedTri + kFragTPage : 0));
+    const uint64_t world = n;
+    n = kFragTPage;
     // A blended Box, Progress bar or Line sets its blend mode with a TPage per
     // primitive (psxsplash UISystem::insertBlendMode). An Image's sprite and
     // TPage (28) are less than its two triangles (80), so it counts as those.
@@ -119,11 +126,15 @@ uint32_t bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& obj
                 case UIElementType::Progress: n += 2 * (kFragRect + (el.blend != UIBlend::Opaque ? kFragTPage : 0)); break;
                 case UIElementType::Line: n += kFragLine + (el.blend != UIBlend::Opaque ? kFragTPage : 0); break;
                 case UIElementType::Image: n += 2 * kFragTexturedTri; break;
+                // Its draw mode goes in a TPage before it; gouraud or not can change from Lua.
+                case UIElementType::Triangle:
+                    n += (el.texture.empty() && el.sheet.empty() ? kFragGouraudTri : kFragTexturedTri) + kFragTPage;
+                    break;
                 case UIElementType::Text:
                     if (!effectiveFont(cv, el).empty()) n += kFragTPage + uint64_t(kUiTextMax) * kFragSprite;
                     break;
             }
-    return uint32_t(std::min<uint64_t>((n + 3) & ~uint64_t(3), UINT32_MAX));
+    return {world, n};
 }
 
 // The 2D layers and screen effects a frame can draw. Sprites: Lua's

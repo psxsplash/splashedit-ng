@@ -43,7 +43,22 @@ inline const char* budgetBand(float fraction) {
 }
 
 inline Budget vramBudget(const ExportStats& s) { return {s.vramBytes(), kVramCapacity}; }
-inline Budget spuBudget(const ExportStats& s) { return {s.spuEnd + s.reverbBytes, kSpuRamCapacity}; }
+// A song's samples sit right under the largest reverb work area, whatever reverb the scene has, so a scene
+// load never moves them (SONG_CEILING in psxsplash's audiomanager.hh). The meters take the project's largest
+// song: it may be playing when any scene loads.
+constexpr size_t kSongReverbBytes = 0x18040;
+inline const SongSize* largestSong(const ExportStats& s, size_t SongSize::*what) {
+    const auto it = std::max_element(s.songs.begin(), s.songs.end(),
+                                     [&](const SongSize& a, const SongSize& b) { return a.*what < b.*what; });
+    return it == s.songs.end() ? nullptr : &*it;
+}
+inline size_t songSpuBytes(const ExportStats& s) {
+    const SongSize* song = largestSong(s, &SongSize::samples);
+    return song ? (song->samples + 63) & ~size_t(63) : 0;
+}
+// What the top of sound RAM is kept free for.
+inline size_t spuTopBytes(const ExportStats& s) { return s.songs.empty() ? s.reverbBytes : kSongReverbBytes; }
+inline Budget spuBudget(const ExportStats& s) { return {s.spuEnd + songSpuBytes(s) + spuTopBytes(s), kSpuRamCapacity}; }
 // The clips and the reverb work area above them do not both fit: psxsplash
 // would refuse the clips that reach into the work area.
 inline bool reverbOverflowsSpu(const ExportStats& s) { return s.reverbBytes && s.spuEnd + s.reverbBytes > kSpuRamCapacity; }
@@ -104,7 +119,8 @@ inline size_t objectLoadBytes(const ExportStats& s) {
 // - CollisionSystem::init: with any Dynamic collider, the SpatialGrid (512
 //   cells of 36 bytes) and 32 CollisionResults (20 each), then a CollisionData
 //   (52) per collider; a TriggerBoxData (28) and a TriggerPair (8) per Trigger
-//   box. At most 64 colliders and 32 boxes; nothing with neither.
+//   box; per Hit box a HitBox (56), an Entry (8) and two bits per Hit box of the
+//   scene. At most 64 colliders, 32 boxes and 128 hit boxes; nothing with none.
 // - MemoryCardManager: the 16 KB save buffer, from the scene's first
 //   MemCard.Save or MemCard.Load (ExportStats::memCardUse) until it unloads.
 constexpr size_t kUiCanvasBytes = 16;
@@ -124,9 +140,25 @@ inline size_t uiPoolBytes(const ExportStats& s) {
 inline size_t collisionBytes(const ExportStats& s) {
     const int colliders = std::clamp(s.colliders, 0, kEngineColliders);
     const int boxes = std::clamp(s.triggerBoxes, 0, kEngineTriggerBoxes);
-    return (colliders ? kCollisionGridBytes + size_t(colliders) * kColliderBytes : 0) + size_t(boxes) * kTriggerBoxBytes;
+    const size_t hits = size_t(std::clamp(s.hitBoxes, 0, kEngineHitBoxes));
+    return (colliders ? kCollisionGridBytes + size_t(colliders) * kColliderBytes : 0) + size_t(boxes) * kTriggerBoxBytes +
+           hits * (56 + 8 + 2 * 4 * ((hits + 31) / 32));  // HitBoxes::bytesFor
 }
 inline size_t memCardBytes(const ExportStats& s) { return s.memCardUse.empty() ? 0 : kMemCardBufferBytes; }
+
+// What Auto gives the primitive buffer. psxsplash leaves out the triangles that
+// do not fit a frame and goes on, so room for all of the world at once is only
+// kept for a small scene, which a camera can take in whole; of the rest, half:
+// what faces away or is off screen is never drawn. The busiest view of 3,000
+// and 5,500 triangle levels took 28% and 25% of room for all.
+// The engine keeps an eighth of the buffer free of world triangles for what is
+// drawn after them (`after`), which has to fit there.
+inline uint32_t bumpAllocatorAuto(uint64_t need, uint64_t world, uint64_t after) {
+    constexpr uint64_t kWhole = 64 * 1024;
+    const uint64_t spare = world > kWhole ? (world - kWhole) / 2 : 0;
+    const uint64_t n = std::min(need, std::max(need - spare, 8 * after));
+    return uint32_t(std::min<uint64_t>((n + 3) & ~uint64_t(3), UINT32_MAX));
+}
 
 // Renderer::Configure allocates two ordering tables and two bump allocators
 // on the heap, sized from the splashpack (ExportStats::rendererBytes), and the
@@ -144,8 +176,20 @@ struct RamPart {
     const char* name;
     size_t bytes;
 };
+// A song keeps its patterns on the heap while it plays, through scene loads. Starting one takes room for its
+// samples too, on the way to sound RAM, once the scene has loaded: by then the .vram and .spu files are gone.
+inline size_t songRamBytes(const ExportStats& s) {
+    size_t most = 0;
+    const size_t freed = std::max({s.splashpackBytes, s.vramFileBytes, s.spuFileBytes}) - s.splashpackBytes;
+    for (const SongSize& song : s.songs) {
+        const size_t start = s.musicPlay.empty() || song.samples < freed ? 0 : song.samples - freed;
+        most = std::max(most, song.patterns + start);
+    }
+    return most;
+}
 inline std::vector<RamPart> ramParts(const ExportStats& s) {
     return {{"Scene files", std::max({s.splashpackBytes, s.vramFileBytes, s.spuFileBytes})},
+            {"Song", songRamBytes(s)},
             {"Renderer buffers", s.rendererBytes()},
             {"Visible triangles", s.visibleListBytes()},
             {"Streaming slots", s.streamPoolBytes()},

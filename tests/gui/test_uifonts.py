@@ -8,10 +8,11 @@
 # (#310) are saved and change the sample line's spacing.
 # Opens a copy of tests/ui/ui.scene with --ui and reads the editor's scripted
 # lines ("uicanvas: fonts: ...") and the saved scene. Needs a display (xvfb-run -a).
-import json, os, re, shutil, struct, subprocess, tempfile, zlib
+import json, os, re, shutil, struct, subprocess, zlib
 from support import TESTS as here
 from support.editor import ENV, launch
 from support.png import read_png_planes as readpng
+from support.projects import ui_project_dir
 from support.scenejson import font_of
 
 
@@ -68,18 +69,9 @@ def test_uifonts(editor, check):
     in. With `many`: 30 more .ttf and 20 more .png, more than a Source menu
     shows at 960 px, and a file of each kind to drag (dragme.ttf,
     dragsheet.png, dragsound.wav, dragphoto.jpg)."""
-        d = os.path.join(tempfile.mkdtemp(), 'ui')
-        os.makedirs(os.path.join(d, 'fonts'))
-        os.makedirs(os.path.join(d, 'textures'))
-        s = json.load(open(os.path.join(here, 'ui', 'ui.scene'), encoding='utf-8'))
-        for f in s['fonts']:
-            shutil.copy(os.path.join(here, 'ui', f['source']), os.path.join(d, 'fonts'))
-            f['source'] = 'fonts/' + os.path.basename(f['source'])
-        for e in s['canvases'][0]['elements']:
-            if 'texture' in e:
-                shutil.copy(os.path.join(here, 'ui', e['texture']), os.path.join(d, 'textures'))
-                e['texture'] = 'textures/' + os.path.basename(e['texture'])
+        d = ui_project_dir()
         if many:
+            s = json.load(open(os.path.join(d, 'ui.scene'), encoding='utf-8'))
             ttf, png = os.path.join(d, s['fonts'][0]['source']), os.path.join(d, 'textures', 'crate.png')
             for k in range(30): shutil.copy(ttf, os.path.join(d, 'fonts', 'extra_%02d.ttf' % k))
             for k in range(20): shutil.copy(png, os.path.join(d, 'textures', 'sheet_%02d.png' % k))
@@ -88,7 +80,6 @@ def test_uifonts(editor, check):
             sheetpng(os.path.join(d, 'textures', 'dragsheet.png'))
             shutil.copy(png, os.path.join(d, 'textures', 'dragphoto.jpg'))
             shutil.copy(os.path.join(here, 'audio', 'short11.wav'), os.path.join(d, 'audio', 'dragsound.wav'))
-        json.dump(s, open(os.path.join(d, 'ui.scene'), 'w'), indent=1)
         return d
 
     def sheetpng(path):

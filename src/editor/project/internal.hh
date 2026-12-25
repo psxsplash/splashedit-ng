@@ -31,6 +31,9 @@ std::optional<splash::Transform> inverted(const splash::Transform& t);
 const splash::ImportedNode* soleNode(const splash::ImportedModel& model);
 std::vector<std::string> writtenFiles(const splash::ImportedModel& m);
 std::string commitStaged(const StagedModel& s);
+// Why a staged import can no longer be applied: it failed, or another project
+// was opened while it ran. Empty when it can.
+std::string stagedError(const Document& doc, const StagedModel& s);
 
 // Removes the staging folder however applying ends.
 struct Discard {

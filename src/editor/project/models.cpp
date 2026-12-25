@@ -331,6 +331,12 @@ std::string commitStaged(const StagedModel& s) {
     return {};
 }
 
+std::string stagedError(const Document& doc, const StagedModel& s) {
+    if (!s.error.empty()) return s.error;
+    if (doc.projectRoot() != s.project) return "another project was opened";
+    return {};
+}
+
 }  // namespace project_detail
 
 // The outputs staged under `s.copy`'s name moved to `copy`'s (another name
@@ -394,12 +400,8 @@ PlacedModel applyPlace(Document& doc, StagedModel& s, const std::optional<Object
                        splash::Vec3 position) {
     PlacedModel r;
     Discard discard{s};
-    if (!s.error.empty()) {
-        r.error = s.error;
-        return r;
-    }
-    if (doc.projectRoot() != s.project) {
-        r.error = "another project was opened";
+    if (std::string e = stagedError(doc, s); !e.empty()) {
+        r.error = e;
         return r;
     }
     if (s.adopt) {

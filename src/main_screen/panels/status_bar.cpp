@@ -340,11 +340,20 @@ void statusBar(ImDrawList* dl, ImVec2 size, const editor::Document& doc, State& 
              space::xl;
         // The reverb work area sits above the clips: the largest preset the
         // scene uses sets its size.
-        const std::string spuTip =
+        std::string spuTip =
             s.reverbBytes ? "Sound samples, placed the way psxsplash uploads them, and " + std::to_string(s.reverbBytes / 1024) +
                                 " KB of reverb work area above them for " + splash::kReverbPresets[s.reverbPreset].label +
                                 ", the largest reverb preset the scene uses."
                           : std::string("Sound samples, placed the way psxsplash uploads them. No reverb, so no work area.");
+        if (const splash::SongSize* song = splash::largestSong(s, &splash::SongSize::samples)) {
+            const size_t top = (s.spuEnd + splash::spuTopBytes(s)), room = top < a.capacity ? a.capacity - top : 0;
+            spuTip = "Sound samples, placed the way psxsplash uploads them, and above them the " +
+                     std::to_string(splash::songSpuBytes(s) / 1024) + " KB of " + song->name + ", the project's largest song, under the " +
+                     std::to_string(splash::kSongReverbBytes / 1024) + " KB kept for reverb while the project has songs.";
+            if (a.used > a.capacity)
+                spuTip += " They do not all fit: the clips leave a song " + std::to_string(room / 1024) +
+                          " KB. Started here it does not play, and one already playing keeps out the clips that reach into it.";
+        }
         x += meter("m_spu", ImVec2(x, bar.Min.y), icon::music, "SPU RAM", a.fraction(), as.c_str(), spuTip.c_str()) +
              space::xl;
         scriptLine("statusbar.reverb", std::string("statusbar: spu reverb ") + reverbKey(s.reverbPreset) + " " +
@@ -359,6 +368,10 @@ void statusBar(ImDrawList* dl, ImVec2 size, const editor::Document& doc, State& 
             std::snprintf(line, sizeof line, "\n  %-18s %7.1f KB", p.name, double(p.bytes) / 1024.0);
             ramTip += line;
         }
+        if (!s.songs.empty())
+            ramTip += s.musicPlay.empty() ? "\nSong: the patterns of the project's largest, which may be playing when this scene loads."
+                                          : "\nSong: the project's largest as it starts, for " + s.musicPlay +
+                                                ": its patterns, and its samples on their way to sound RAM.";
         if (!s.memCardUse.empty()) ramTip += "\nMemory card: the save buffer, for " + s.memCardUse + ".";
         x += fixable(editor::FixMeter::Ram, r.fraction(), ramTip, "m_ram", icon::hardDrive, "RAM", rs) + space::xl;
         scriptLine("statusbar.ramparts", "statusbar: ram parts " + ramParts);
