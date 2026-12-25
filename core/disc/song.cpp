@@ -31,6 +31,7 @@ Song loadSong(const fs::path& file) {
     std::string log;
     PCSX::XMConvert::Options options;
     options.fit = true;
+    options.spuMemory = kSongRam;
     options.log = [&log](std::string_view text) { log += text; };
     if (!PCSX::XMConvert::convert(in, utf8(file.filename()), patterns, samples, options)) {
         // The reason is the log's last line.
