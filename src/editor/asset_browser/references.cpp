@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <chrono>
 #include <cstdio>
 #include <memory>
 #include <optional>
@@ -13,6 +14,7 @@
 #include "editor/document.hh"
 #include "editor/asset_browser/internal.hh"
 #include "import.hh"
+#include "project_file.hh"
 
 namespace editor {
 
@@ -141,6 +143,29 @@ void AssetReferences::update(const AssetIndex& index, const splash::Scene& open,
         m_openFile = of;
         changed = true;
     }
+    // The fonts the project shares, whether or not a scene has them: looked at
+    // every second, read again when the project file changed.
+    if (const auto now = std::chrono::steady_clock::now(); index.project() != m_projectOf || now - m_projectAt > std::chrono::seconds(1)) {
+        m_projectOf = index.project();
+        m_projectAt = now;
+        std::error_code ec;
+        const fs::path file = splash::findProjectFile(m_projectOf);
+        const std::string name = utf8(file.filename());
+        Cached c;
+        if (!file.empty()) c.mtime = fs::last_write_time(file, ec);
+        auto it = m_other.find(m_projectName);
+        if (name != m_projectName || (!name.empty() && (it == m_other.end() || it->second.mtime != c.mtime))) {
+            if (it != m_other.end()) m_other.erase(it);
+            m_projectName = name;
+            if (!name.empty()) {
+                splash::Scene fonts;
+                fonts.fonts = splash::readProjectFonts(m_projectOf);
+                c.refs = sceneReferences(fonts, name);
+                m_other[name] = std::move(c);
+            }
+            changed = true;
+        }
+    }
     if (index.generation() != m_indexGeneration || changed) {
         m_indexGeneration = index.generation();
         std::set<std::string> seen;
@@ -160,6 +185,7 @@ void AssetReferences::update(const AssetIndex& index, const splash::Scene& open,
             m_other[e.path] = std::move(c);
             changed = true;
         }
+        seen.insert(m_projectName);
         for (auto it = m_other.begin(); it != m_other.end();) {
             if (seen.count(it->first)) {
                 ++it;

@@ -16,19 +16,19 @@ namespace splashpack_detail {
 // colours are the decal colour times the surface's baked colour there.
 template <class ImageFor>
 void addDecals(std::vector<ExpObject>& exporters, std::deque<PsxTexture>& textureStore, ImageFor& imageFor, float gte,
-               const std::vector<SceneLight>& lights, const std::vector<SceneLight>& bakedOnlyLights, Color ambient, ExportResult& res) {
+               ExportResult& res) {
     std::vector<size_t> decals;
     for (size_t i = 0; i < exporters.size(); i++)
         if (exporters[i].obj->decal) decals.push_back(i);
-    if (decals.empty()) return;
+    // The surfaces are the triangles as exported, a repeating texture's cuts
+    // included: psxsplash sorts a triangle by its farthest corner, so a piece
+    // reaching over such a cut would go behind the nearer triangle under it.
     std::vector<DecalSurface> surfaces;
     for (size_t i = 0; i < exporters.size(); i++) {
-        const ExpObject& e = exporters[i];
-        if (!e.mesh || e.mesh->positions.empty()) continue;
-        std::vector<Vec3> cols;
-        for (const Color& c : meshColors(*e.flat, *e.mc, *e.mesh, e.dynamicLit ? bakedOnlyLights : lights, ambient))
-            cols.push_back({c.r, c.g, c.b});
-        surfaces.push_back(decalSurface(int(i), *e.mesh, e.flat->localToWorld, cols, decalExclusion(*e.obj)));
+        ExpObject& e = exporters[i];
+        if (!decals.empty() && !e.drawn.empty())
+            surfaces.push_back(decalSurface(int(i), e.drawn, e.flat->localToWorld, decalExclusion(*e.obj)));
+        std::vector<DecalTriangle>().swap(e.drawn);
     }
     std::map<std::string, PsxTexture*> cache;
     for (size_t di : decals) {
@@ -198,7 +198,7 @@ void prepareUi(const Scene& scene, const std::vector<UICanvas>& canvases, const 
                         break;
                     }
             }
-            if (e.type == UIElementType::Image && !e.sheet.empty()) {
+            if (takesTexture(e) && !e.sheet.empty()) {
                 // Sheet-backed: one cell of a scene sprite sheet. In a
                 // splashpack it shares the sheet's texture (packed once, for the
                 // sprite table); a loader pack has no sprite table, so there it
@@ -241,9 +241,10 @@ void prepareUi(const Scene& scene, const std::vector<UICanvas>& canvases, const 
                 }
                 continue;
             }
-            if (e.type == UIElementType::Image) {
+            if (takesTexture(e)) {
                 if (e.texture.empty()) {
-                    res.warnings.push_back(where + ": image has no texture");
+                    // A Triangle without one is untextured.
+                    if (e.type == UIElementType::Image) res.warnings.push_back(where + ": image has no texture");
                     continue;
                 }
                 try {

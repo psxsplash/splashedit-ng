@@ -5,11 +5,13 @@
 #include <cmath>
 #include <cstdio>
 #include <limits>
+#include <optional>
 #include <set>
 
 #include "editor/document.hh"
 #include "editor/timeline/view_internal.hh"
 #include "ui/icons.h"
+#include "ui/row_drag.hh"
 #include "ui/theme.h"
 #include "ui/widgets.h"
 
@@ -135,29 +137,35 @@ void TimelinePanel::lanes(ImDrawList* dl, ImRect labels, ImRect body, editor::Do
     dl->AddLine(ImVec2(labels.Max.x - 0.5f, labels.Min.y - kRulerH), ImVec2(labels.Max.x - 0.5f, labels.Max.y), color::border);
     ImGui::PushClipRect(labels.Min, labels.Max, true);
     int removeTrack = -1;
+    std::optional<ImVec2> menuAt;
+    // A lane's name drags the track up or down (#522).
+    RowDrag trackDrag("trackdrag", n, true, labels);
     for (int i = 0; i < n; ++i) {
         const splash::CutsceneTrack& t = tracks[size_t(i)];
         const float y = labels.Min.y + i * kLaneH - m_scrollY;
         if (y + kLaneH < labels.Min.y || y > labels.Max.y) continue;
         const ImRect row(ImVec2(labels.Min.x, y), ImVec2(labels.Max.x - 1, y + kLaneH));
         if (selTracks.count(i)) dl->AddRectFilled(row.Min, row.Max, rgb(0x8b7bff, 22));
+        const ImRect name(row.Min, ImVec2(row.Max.x - 54, row.Max.y));
+        nameRect("timeline.track." + std::to_string(i), name);
+        trackDrag.row(i, row, name, editor::trackLabel(t));
         dl->AddLine(ImVec2(row.Min.x, row.Max.y - 0.5f), ImVec2(row.Max.x, row.Max.y - 0.5f), color::border);
         const ImU32 tc = trackColor(t.type);
         dl->AddRectFilled(ImVec2(row.Min.x + 6, y + 8), ImVec2(row.Min.x + 9, y + kLaneH - 8), tc, 2);
-        const std::string who = t.target.empty() ? (t.type == TrackType::RumbleSmall || t.type == TrackType::RumbleLarge ? "Rumble"
-                                                    : splash::isScreenTrack(t.type)                                       ? "Screen"
-                                                                                                                         : "Camera")
-                                                 : t.target;
+        const std::string full = editor::trackLabel(t);
+        const std::string who = t.target.empty() ? full.substr(0, full.find(": ")) : t.target;
         const float tx = row.Min.x + 18;
         ImGui::PushClipRect(row.Min, ImVec2(row.Max.x - 54, row.Max.y), true);
         text(dl, ImVec2(tx, y + 4), f.medium, type::label, color::text, who.c_str());
         ImGui::PopClipRect();
-        const std::string full = editor::trackLabel(t);
         const char* prop = full.c_str() + full.find(": ") + 2;
         text(dl, ImVec2(tx, y + 21), f.regular, type::caption, tc, prop);
         // What the track samples at the scrub head, as the console rounds it.
         // UI and rumble tracks have nothing in the Scene view: this is their preview.
-        const std::string val = t.keyframes.empty() ? std::string("no keys") : fmtValue(t.type, editor::sampleAt(doc, m_ref, i, m_frame));
+        // A command track has done nothing before its first key.
+        const bool before = !t.keyframes.empty() && editor::isEventTrack(t.type) &&
+                            std::all_of(t.keyframes.begin(), t.keyframes.end(), [&](const splash::Keyframe& k) { return float(k.frame) > m_frame; });
+        const std::string val = t.keyframes.empty() ? std::string("no keys") : before ? std::string() : fmtValue(doc, t.type, editor::sampleAt(doc, m_ref, i, m_frame));
         const float vw = measure(f.regular, type::caption, val.c_str()).x;
         const float px = tx + measure(f.regular, type::caption, prop).x + space::sm;
         const float vx = std::max(px, row.Max.x - space::sm - vw);
@@ -181,15 +189,24 @@ void TimelinePanel::lanes(ImDrawList* dl, ImRect labels, ImRect body, editor::Do
         if (iconButton("rm", ImRect(ImVec2(row.Max.x - 28, y + 4), ImVec2(row.Max.x - 6, y + 20)), icon::x, false, "Remove this track", btn))
             removeTrack = i;
         bool menu = iconButton("menu", ImRect(ImVec2(row.Max.x - 52, y + 4), ImVec2(row.Max.x - 30, y + 20)), icon::ellipsis, m_menuTrack == i,
-                               "Retarget or remove this track (or right-click the lane name)", btn);
+                               "Retarget this track, pick its axes, move or remove it (or right-click the lane name).\nDragging the name up or down moves it too.", btn);
         ImGui::PopID();
         if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Right) && ImGui::IsWindowHovered()) menu = true;
         if (menu) {
             m_menuTrack = i;
-            ImGui::OpenPopup("##trackmenu");
-            ImGui::SetNextWindowPos(ImVec2(row.Min.x + 18, y + kLaneH), ImGuiCond_Always);
+            menuAt = ImVec2(row.Min.x + 18, y + kLaneH);
         }
     }
+    // Over the event lanes, or under them: after the last track.
+    trackDrag.tail(ImRect(ImVec2(labels.Min.x, labels.Min.y + n * kLaneH - m_scrollY), ImVec2(labels.Max.x - 1, labels.Max.y)));
+    if (trackDrag.dragging() && maxScroll > 0) {
+        // Held at or past the top or bottom of the lanes, they scroll.
+        const float past = io.MousePos.y < labels.Min.y + kLaneH / 2   ? io.MousePos.y - (labels.Min.y + kLaneH / 2)
+                           : io.MousePos.y > labels.Max.y - kLaneH / 2 ? io.MousePos.y - (labels.Max.y - kLaneH / 2)
+                                                                       : 0;
+        m_scrollY = std::clamp(m_scrollY + std::clamp(past, -kLaneH, kLaneH) * 10 * io.DeltaTime, 0.0f, maxScroll);
+    }
+    const std::optional<std::pair<int, int>> movedTrack = trackDrag.end(dl);
     // The event lanes' labels: what they hold, how many of the runtime's limit, and + to add one at the scrub head.
     const char* openAdd = nullptr;
     ImVec2 addAt;
@@ -226,7 +243,6 @@ void TimelinePanel::lanes(ImDrawList* dl, ImRect labels, ImRect body, editor::Do
         eventLabel(skinRow, "Skin clips", "addskin", kSkinColor, int(skin.size()), editor::kMaxSkinEvents,
                    "Play a skinned mesh's clip from the scrub head (or double-click the lane where it starts)", fullSkin, "##addskin", true);
     ImGui::PopClipRect();
-    trackMenu(doc);
 
     // Lanes.
     dl->AddRectFilled(body.Min, body.Max, rgb(0x16181d));
@@ -306,7 +322,8 @@ void TimelinePanel::lanes(ImDrawList* dl, ImRect labels, ImRect body, editor::Do
                 const float x1 = k + 1 < order.size() ? xOf(float(t.keyframes[size_t(order[k + 1])].frame)) : std::max(endX, x0);
                 dl->AddRectFilled(ImVec2(x0, y + 10), ImVec2(x1, y + kLaneH - 10), withAlpha(tc, 50), 3);
             }
-        } else {
+        } else if (!editor::isEventTrack(t.type)) {
+            // (Event keys fire once each: points, nothing between them.)
             for (size_t k = 0; k + 1 < order.size(); ++k) {
                 const splash::Keyframe& a = t.keyframes[size_t(order[k])];
                 const splash::Keyframe& b = t.keyframes[size_t(order[k + 1])];
@@ -482,8 +499,9 @@ void TimelinePanel::lanes(ImDrawList* dl, ImRect labels, ImRect body, editor::Do
         if (hit->kind == Item::Key) {
             if (const splash::Keyframe* kf = editor::key(doc, m_ref, hit->key)) {
                 const TrackType ty = tracks[size_t(hit->key.track)].type;
-                std::snprintf(tip, sizeof tip, "Frame %d: %s%s%s", kf->frame, fmtValue(ty, kf->value).c_str(), editor::isDiscrete(ty) ? "" : ", ",
-                              editor::isDiscrete(ty) ? "" : kInterpNames[int(kf->interp)]);
+                const bool noCurve = editor::isDiscrete(ty) || editor::isEventTrack(ty);
+                std::snprintf(tip, sizeof tip, "Frame %d: %s%s%s", kf->frame, fmtValue(doc, ty, kf->value).c_str(), noCurve ? "" : ", ",
+                              noCurve ? "" : kInterpNames[int(kf->interp)]);
                 tooltip(tip);
             }
         } else if (hit->kind == Item::Audio) {
@@ -501,6 +519,13 @@ void TimelinePanel::lanes(ImDrawList* dl, ImRect labels, ImRect body, editor::Do
         }
     }
     ImGui::PopClipRect();
+    // Edits to the tracks last: the lanes above were drawn from them.
+    if (menuAt) {
+        ImGui::OpenPopup("##trackmenu");
+        ImGui::SetNextWindowPos(*menuAt, ImGuiCond_Always);
+    }
+    trackMenu(doc);
+    if (movedTrack) editor::moveTrack(doc, m_ref, movedTrack->first, movedTrack->second);
     if (removeTrack >= 0 && editor::removeTrack(doc, m_ref, removeTrack)) m_sel = {};
     if (openAdd) {
         ImGui::OpenPopup(openAdd);

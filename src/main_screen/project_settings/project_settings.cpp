@@ -4,7 +4,8 @@
 namespace mainscreen {
 
 // The Project settings tab of the inspector (#343): what the whole project
-// shares, kept in files at its root, not in any scene: the build list
+// shares, kept in its project file (core/project_file.hh), or in an older
+// project in files at its root, not in any scene: the build list
 // (scenes.list), the VRAM layout (vram.json) and the disc (disc.json). The
 // string table (strings.json) has its own window, opened from here or View >
 // Strings. Shown whatever is selected; every change is saved at once and is
@@ -24,8 +25,16 @@ void projectSettings(State& st, ImDrawList* dl, ImRect r, float y, editor::Docum
     textCentered(dl, ic, f.medium, type::icon + 3, color::accentHover, icon::folderOpen);
     const std::string projName = doc.projectRoot().empty() ? std::string("No project") : utf8(doc.projectRoot().filename());
     text(dl, ImVec2(ic.Max.x + space::md, y + 2), f.semibold, type::title, color::text, projName.c_str());
+    static std::filesystem::path fileOf;
+    static std::string projectFile;
+    static double fileAt = -1;
+    if (fileOf != doc.projectRoot() || ImGui::GetTime() - fileAt > 1.0) {
+        fileOf = doc.projectRoot();
+        fileAt = ImGui::GetTime();
+        projectFile = utf8(splash::findProjectFile(fileOf).filename());
+    }
     text(dl, ImVec2(ic.Max.x + space::md, y + 22), f.regular, type::caption, color::textFaint,
-         "Project settings, shared by every scene");
+         projectFile.empty() ? "Project settings, shared by every scene" : (projectFile + ", shared by every scene").c_str());
     y += 40 + space::lg;
 
     const std::optional<splash::ExportResult>& res = st.live.result();
@@ -47,6 +56,7 @@ void projectSettings(State& st, ImDrawList* dl, ImRect r, float y, editor::Docum
     ProjectSettings cx{.st = st, .dl = dl, .y = y, .doc = doc, .f = f, .x0 = x0, .x1 = x1, .res = res, .stats = stats, .row = row,
                        .caption = caption};
 
+    projectFileProblem(cx);
     // The build list (scenes.list): the scenes Play and Export write, in order.
     // A project setting, saved as soon as it changes and not part of undo.
     buildListSection(cx);
@@ -67,7 +77,8 @@ void projectSettings(State& st, ImDrawList* dl, ImRect r, float y, editor::Docum
     // details, and how pcsx-redux starts it. Saved as soon as it changes, not
     // part of undo, as disc.json.
     standalonePlayerSection(cx);
-    // The string table: a project file too, edited in its own window.
+    projectFontsSection(cx);
+    // The string table: a file of its own, edited in its own window.
     {
         const float bw = buttonWidth(icon::globe, "Edit strings...");
         if (button("project.strings", ImVec2(x0 + space::sm, y), icon::globe, "Edit strings...", ButtonKind::Secondary))
@@ -76,6 +87,7 @@ void projectSettings(State& st, ImDrawList* dl, ImRect r, float y, editor::Docum
              type::caption, color::textFaint, "strings.json: the project's text in every language");
         y += size::field + 6 + space::md;
     }
+    makeProjectFile(cx);
     ImGui::PopClipRect();
 
     scrollPanelBody(dl, r, top0, y + space::xl - (top0 - scroll), scroll);

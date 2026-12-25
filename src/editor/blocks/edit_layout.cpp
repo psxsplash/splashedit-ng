@@ -74,6 +74,8 @@ const char* placeholder(BlockField f) {
         case BlockField::Cutscene: return "cutscene";
         case BlockField::Light: return "light";
         case BlockField::Emitter: return "emitter";
+        case BlockField::Trigger: return "trigger";
+        case BlockField::Event: return "event";
         case BlockField::Key: return "name";
         case BlockField::StringKey: return "key";
         case BlockField::UiText: return "UI text";

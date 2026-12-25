@@ -35,7 +35,7 @@ FetchContent_Declare(recastnavigation
 # Pin to the commit psxsplash's nugget uses.
 FetchContent_Declare(psxlua
     GIT_REPOSITORY https://github.com/rixnobis/psxlua.git
-    GIT_TAG f3e9b015feb481cc1257e80609e7138cc3bd82d6
+    GIT_TAG 44015dc41944d651dd0dd927f74ea3bc6eb18609
     SOURCE_SUBDIR src)
 # dr_wav and friends read WAV, MP3 and FLAC.
 FetchContent_Declare(dr_libs
@@ -157,6 +157,7 @@ add_library(splasheditdoc STATIC
     src/editor/pick.cpp
     src/editor/gizmo.cpp
     src/editor/live_export.cpp
+    src/editor/song_sizes.cpp
     src/editor/meter_fixes.cpp
     src/editor/pivot.cpp
     src/editor/mesh_bounds.cpp
@@ -174,6 +175,7 @@ add_library(splasheditdoc STATIC
     src/editor/panel_window.cpp
     src/editor/host_input.cpp
     src/editor/luadebug.cpp
+    src/editor/livestate.cpp
     src/editor/perfmap.cpp
     src/editor/linkplay.cpp
     src/editor/relay/hub.cpp
@@ -262,6 +264,7 @@ add_executable(editor_tests
     src/editor/tests/document_tests.cpp
     src/editor/tests/export_2_tests.cpp
     src/editor/tests/export_tests.cpp
+    src/editor/tests/facing_tests.cpp
     src/editor/tests/fixed_camera_tests.cpp
     src/editor/tests/font_tests.cpp
     src/editor/tests/game_view_tests.cpp
@@ -270,6 +273,7 @@ add_executable(editor_tests
     src/editor/tests/gpu_tests.cpp
     src/editor/tests/hardware_tests.cpp
     src/editor/tests/licences_tests.cpp
+    src/editor/tests/livestate_tests.cpp
     src/editor/tests/log_view_tests.cpp
     src/editor/tests/lua_debug_tests.cpp
     src/editor/tests/lua_editor_tests.cpp
@@ -288,6 +292,8 @@ add_executable(editor_tests
     src/editor/tests/player_2_tests.cpp
     src/editor/tests/player_tests.cpp
     src/editor/tests/prefab_tests.cpp
+    src/editor/tests/player_controls_tests.cpp
+    src/editor/tests/project_file_tests.cpp
     src/editor/tests/project_tests.cpp
     src/editor/tests/ram_parts_tests.cpp
     src/editor/tests/relay_2_tests.cpp
@@ -296,6 +302,8 @@ add_executable(editor_tests
     src/editor/tests/scripts_tests.cpp
     src/editor/tests/selection_tests.cpp
     src/editor/tests/skin_clips_tests.cpp
+    src/editor/tests/sortcheck_tests.cpp
+    src/editor/tests/spawnpool_tests.cpp
     src/editor/tests/sprites_2_tests.cpp
     src/editor/tests/sprites_tests.cpp
     src/editor/tests/strings_tests.cpp
@@ -308,6 +316,7 @@ add_executable(editor_tests
     src/editor/tests/timeline_tests.cpp
     src/editor/tests/ui_canvas_2_tests.cpp
     src/editor/tests/ui_canvas_tests.cpp
+    src/editor/tests/ui_triangle_tests.cpp
     src/editor/tests/unity_import_tests.cpp
     src/editor/tests/uv_tile_tests.cpp
     src/editor/tests/vertex_paint_tests.cpp
@@ -398,6 +407,7 @@ add_executable(splashedit
     src/ui/widgets/menus.cpp
     src/ui/widgets/picker.cpp
     src/ui/widgets/misc.cpp
+    src/ui/widgets/row_drag.cpp
     src/ui/file_dialog.cpp
     src/ui/texture_image.cpp
     src/viewport/ps1view/mat4.cpp
@@ -422,6 +432,7 @@ add_executable(splashedit
     src/main_screen/inspector/sections/agent_path.cpp
     src/main_screen/inspector/sections/camera_particles_decal.cpp
     src/main_screen/inspector/sections/collider_light_script.cpp
+    src/main_screen/inspector/sections/in_game.cpp
     src/main_screen/inspector/sections/interact_audio_skin.cpp
     src/main_screen/inspector/sections/mesh.cpp
     src/main_screen/inspector/sections/player_nav_room.cpp
@@ -433,6 +444,7 @@ add_executable(splashedit
     src/main_screen/modals/new_project.cpp
     src/main_screen/modals/unity_import.cpp
     src/main_screen/objects/object_commands.cpp
+    src/main_screen/panels/consoles.cpp
     src/main_screen/panels/output_panels.cpp
     src/main_screen/panels/status_bar.cpp
     src/main_screen/panels/strings_window.cpp
@@ -444,6 +456,7 @@ add_executable(splashedit
     src/main_screen/project_settings/project_files/banks.cpp
     src/main_screen/inspector/scene_sections/sound_banks.cpp
     src/main_screen/project_settings/project_files/disc.cpp
+    src/main_screen/project_settings/project_files/project_file.cpp
     src/main_screen/project_settings/project_files/standalone_player.cpp
     src/main_screen/project_settings/project_settings.cpp
     src/main_screen/scene/scene_look.cpp

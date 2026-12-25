@@ -25,6 +25,7 @@
 #include "licencesim.hh"
 #include "licencetmd.hh"
 #include "player.hh"
+#include "project_file.hh"
 #include "webexport.hh"
 #include "splashpack.hh"
 #include "texture.hh"
@@ -79,9 +80,9 @@ int cmdExport(int argc, char** argv) {
     if (scenePath.empty() || outPath.empty()) return usage();
     try {
         splash::Scene scene = splash::loadScene(scenePath);
-        fs::path root = project.empty() ? fs::path(scenePath).parent_path() : fs::path(project);
+        fs::path root = project.empty() ? splash::projectRootOf(scenePath) : fs::path(project);
         splash::ExportOptions opt;
-        opt.vram = splash::readVramSettings(root / "vram.json");
+        opt.vram = splash::readProjectVram(root);
         if (!orderFrom.empty()) opt.objectOrder = readNameTable(orderFrom);
         opt.luaBytecode = luaBytecode;
         opt.luaDebugInfo = luaDebug;
@@ -99,6 +100,8 @@ int cmdExport(int argc, char** argv) {
         for (auto& m : r.warnings) std::fprintf(stderr, "warning: %s\n", m.c_str());
         for (auto& m : r.errors) std::fprintf(stderr, "error: %s\n", m.c_str());
         if (stats && r.ok()) {
+            // As the editor's meters: the project's songs count.
+            r.stats.songs = splash::songSizes(root, splash::readProjectDisc(root).songs);
             const splash::ExportStats& st = r.stats;
             std::printf("splashpack=%zu vram_file=%zu spu_file=%zu framebuffers=%zu atlases=%zu cluts=%zu fonts=%zu "
                         "vram=%zu spu_end=%zu triangles=%d\n",
@@ -108,6 +111,9 @@ int cmdExport(int argc, char** argv) {
                         st.bumpAllocatorSize);
             std::printf("ram_parts ui=%zu collision=%zu memcard=%zu\n", splash::uiPoolBytes(st), splash::collisionBytes(st),
                         splash::memCardBytes(st));
+            if (!st.songs.empty())
+                std::printf("songs=%zu spu=%zu ram=%zu spu_used=%zu\n", st.songs.size(), splash::songSpuBytes(st),
+                            splash::songRamBytes(st), splash::spuBudget(st).used);
             if (st.particleEmitters)
                 std::printf("particles emitters=%d max=%d pool=%u bump=%u\n", st.particleEmitters, st.particleMax,
                             st.particlePoolBytes, st.particleBumpBytes);
@@ -125,6 +131,12 @@ int cmdExport(int argc, char** argv) {
                 std::printf("walkoff zones=%zu mask_edges=%d\n", st.walkoffZones.size(), maskEdges);
                 for (const auto& z : st.walkoffZones) std::printf("walkoff edges=%d %s\n", z.edges, z.object.c_str());
             }
+            std::printf("sort views=%d pairs=%zu\n", st.sortViews, st.sortErrors.size());
+            for (const auto& e : st.sortErrors)
+                std::printf("sort share=%.4f views=%d crossing=%d edges=%.2f/%.2f eye=%.2f,%.2f,%.2f yaw=%.0f pitch=%.0f '%s' over '%s'\n",
+                            double(e.share), e.views, e.crossing ? 1 : 0, double(e.behindEdge),
+                            double(e.frontEdge), double(e.eye.x), double(e.eye.y), double(e.eye.z),
+                            double(e.yaw) * 57.29578, double(e.pitch) * 57.29578, e.behind.c_str(), e.front.c_str());
             for (const auto& a : st.agents) {
                 // clips=State:index,... for each state with a clip written, or - for none.
                 std::string clips;
@@ -170,7 +182,7 @@ int cmdExport(int argc, char** argv) {
                 std::printf("tilemap %dx%d tile=%dx%d sheet=%d objects=%d bytes=%zu\n", st.tilemap.width, st.tilemap.height,
                             st.tilemap.tileW, st.tilemap.tileH, st.tilemap.sheet, st.tilemap.objects, st.tilemap.bytes);
             for (const auto& im : st.uiImages)
-                std::printf("ui image sheet=%s cell=%d %s/%s\n", im.sheet.empty() ? "-" : im.sheet.c_str(), im.cell,
+                std::printf("ui %s sheet=%s cell=%d %s/%s\n", im.triangle ? "triangle" : "image", im.sheet.empty() ? "-" : im.sheet.c_str(), im.cell,
                             im.canvas.c_str(), im.element.c_str());
             if (st.streamRegions)
                 std::printf("stream regions=%d objects=%d split=%d slots=%d (wanted %d) slot_bytes=%u pool=%zu "

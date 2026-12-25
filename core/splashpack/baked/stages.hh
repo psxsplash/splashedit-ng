@@ -38,8 +38,16 @@ struct BgOut {
 
 struct ShadowOut {
     uint16_t object;
+    uint8_t mode;
     uint8_t darkness;
     uint16_t size;
+    uint32_t bumpBytes;
+};
+
+// A spawn pool: a run of copies of one object in the game object table.
+struct PoolOut {
+    uint16_t first, count;
+    std::string name;
 };
 
 struct BakedExport {
@@ -93,7 +101,8 @@ struct BakedExport {
     Vec3 playerPos{};
     Quat playerRot{};
     float playerHeight = 1.8f, playerRadius = 0.5f, moveSpeed = 3.f, sprintSpeed = 8.f, jumpHeight = 2.f,
-          gravity = 20.f;
+          gravity = 20.f, turnSpeed = 105.46875f, stickThreshold = 0.5f;
+    bool sprintToggle = false;
     size_t sceneObjects = 0;
     std::vector<bool> streamed;
     std::vector<StreamRegionOut> streamRegions;
@@ -108,6 +117,7 @@ struct BakedExport {
     bool hasShadows = false;
     std::vector<size_t> shiny;
     bool hasShine = false;
+    std::vector<PoolOut> pools;
     std::vector<particles::Record> emitters;
     bool hasParticles = false;
 
@@ -129,6 +139,7 @@ struct BakedExport {
     size_t backgroundTableOffsetPos = 0;
     size_t shineTableOffsetPos = 0;
     size_t particleTableOffsetPos = 0;
+    size_t spawnPoolTableOffsetPos = 0;
     std::vector<size_t> luaOffsetPos;
     std::vector<size_t> meshOffsetPos;
     std::function<void(BinWriter&, const ExpObject&, const PsxTri&)> writeTri;
@@ -141,7 +152,9 @@ void setupLoaders(BakedExport& bk);
 void buildMemCard(BakedExport& bk);
 void collectLights(BakedExport& bk);
 std::optional<ExportResult> collectExporters(BakedExport& bk);
+std::optional<ExportResult> copySpawnPools(BakedExport& bk);
 void orderExporters(BakedExport& bk);
+std::optional<ExportResult> listSpawnPools(BakedExport& bk);
 std::optional<ExportResult> bakeSkins(BakedExport& bk);
 std::optional<ExportResult> buildTriangles(BakedExport& bk);
 
@@ -171,6 +184,9 @@ void collectShine(BakedExport& bk);
 std::optional<ExportResult> collectParticles(BakedExport& bk);
 void sizeBumpAllocator(BakedExport& bk);
 
+// What the console draws in the wrong order (baked/sorting.cpp).
+void checkSorting(BakedExport& bk);
+
 // The header and the tables before the mesh data (baked/header.cpp).
 void writeHeader(BakedExport& bk);
 void writeLuaMetadata(BakedExport& bk);
@@ -199,6 +215,7 @@ void writeShine(BakedExport& bk);
 void writeParticleTable(BakedExport& bk);
 void writeMemCardRecord(BakedExport& bk);
 void writeStreamTable(BakedExport& bk);
+void writeSpawnPools(BakedExport& bk);
 
 // The .geo, .vram and .spu files and the memory stats (baked/files.cpp).
 void saveSplashpackAndGeo(BakedExport& bk);

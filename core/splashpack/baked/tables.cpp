@@ -32,6 +32,9 @@ void writeMeshData(BakedExport& bk) {
         }
         uint16_t flags = e.mc->uvOffsetMaterial == t.textureIndex && !t.decal ? 1 : 0;
         if (t.shine && e.shineTexture) flags |= 4;
+        if (t.blend != Blend::Opaque) flags |= uint16_t(0x10 | (int(t.blend) - 1) << 5);
+        // 0x80: some of its texels do not blend (a palette sidecar's choice), so it fogs as an opaque one.
+        if (t.blend != Blend::Opaque && t.textureIndex >= 0 && !e.finalTextures[size_t(t.textureIndex)]->semiTransparent) flags |= 0x80;
         if (t.textureIndex < 0) {
             for (int i = 0; i < 6; i++) w.u8(0);
             w.u16(0);
@@ -84,13 +87,22 @@ void writeObjectNames(BakedExport& bk) {
     }
 }
 
+// A clip's near and far distance, unsigned 4.12 in PS1 units. 0, 0 stands for the
+// engine's own 82, 492, which are 2 m and 12 m at a GTE scaling of 100.
+static std::array<uint16_t, 2> clipDistances(const AudioComponent& a, float gte) {
+    const int farRaw = std::clamp(roundToInt(a.farDistance / gte * 4096.0f), 1, 0xffff);
+    const int nearRaw = std::min(roundToInt(a.nearDistance / gte * 4096.0f), farRaw - 1);
+    if (nearRaw == 82 && farRaw == 492) return {0, 0};
+    return {uint16_t(nearRaw), uint16_t(farRaw)};
+}
+
 void writeAudioTable(BakedExport& bk) {
     auto& audioSources = bk.audioSources;
     auto& audioData = bk.audioData;
     auto& w = bk.w;
     auto& audioTableOffsetPos = bk.audioTableOffsetPos;
     // ---- audio clip table (16 bytes each, then the names). The ADPCM goes in
-    // the .spu file, so dataOffset stays 0. Names are UTF-8 (2.4.0: ASCII).
+    // the .spu file. Names are UTF-8 (2.4.0: ASCII).
     if (!audioSources.empty()) {
         w.align4();
         w.patchU32(audioTableOffsetPos, uint32_t(w.pos()));
@@ -104,7 +116,7 @@ void writeAudioTable(BakedExport& bk) {
                 while (cut > 0 && (uint8_t(n[cut]) & 0xC0) == 0x80) cut--;
                 n.resize(cut);
             }
-            w.u32(0);
+            for (const uint16_t d : clipDistances(a, bk.gte)) w.u16(d);
             w.u32(uint32_t(audioData[i].size()));
             w.u16(uint16_t(a.sampleRate));
             w.u8(a.loop ? 1 : 0);
@@ -143,6 +155,11 @@ std::optional<ExportResult> writeSequenceTables(BakedExport& bk) {
             if (!fo.activeInHierarchy) offObjectNames.insert(truncateUtf16(fo.object->name, 24));
         std::vector<std::string> lightNames;
         for (const RuntimeLight& rl : runtimeLights) lightNames.push_back(rl.flat->object->name);
+        // collectParticles ran first: bk.emitters is the particle table in write order.
+        std::vector<std::string> particleNames;
+        for (const particles::Record& r : bk.emitters) particleNames.push_back(r.name);
+        // buildRoomsAndReverb ran first: the real rooms, as Room.SetVisible numbers them.
+        const int roomCount = int(bk.rooms.realRooms());
         for (const FlatObject* fo : audioSources) clipNames.push_back(fo->object->audio->clipName);
         std::vector<SkinTarget> skinTargets;
         for (const SkinOut& so : skins) {
@@ -150,17 +167,32 @@ std::optional<ExportResult> writeSequenceTables(BakedExport& bk) {
             for (const BakedClip& b : so.clips) t.clips.push_back(b.name);
             skinTargets.push_back(std::move(t));
         }
+        // Object rotation tracks with axes left alone or offset keys, worked out from the scene.
+        std::deque<std::vector<CutsceneTrack>> baked;
+        auto tracksOf = [&](const std::vector<CutsceneTrack>& tracks) -> const std::vector<CutsceneTrack>& {
+            std::vector<CutsceneTrack>& out = baked.emplace_back(tracks);
+            for (CutsceneTrack& t : out) {
+                if (t.type != TrackType::ObjectRotation || (!t.keepAxes && !t.relative)) continue;
+                for (const ExpObject& e : exporters)
+                    if (e.obj->name == t.target) {
+                        const Vec3 r = eulerAngles(e.flat->worldRotation);
+                        t = bakeRotationAxes(t, {r.x, r.y, r.z});
+                        break;
+                    }
+            }
+            return out;
+        };
         std::vector<Sequence> cs, as;
         for (const Cutscene& c : scene.cutscenes)
-            cs.push_back({c.name, c.durationFrames, c.tracks, &c.audioEvents, c.skinEvents});
+            cs.push_back({c.name, c.durationFrames, tracksOf(c.tracks), &c.audioEvents, c.skinEvents});
         for (const Animation& a : scene.animations)
-            as.push_back({a.name, a.durationFrames, a.tracks, nullptr, a.skinEvents});
+            as.push_back({a.name, a.durationFrames, tracksOf(a.tracks), nullptr, a.skinEvents});
         if (!cs.empty())
             writeSequences(w, cutsceneTableOffsetPos, cs, false, objectNames, offObjectNames, clipNames, skinTargets, canvases,
-                           lightNames, options.vram, gte, res);
+                           lightNames, particleNames, roomCount, scene.timelineEvents, options.vram, gte, res);
         if (res.ok() && !as.empty())
             writeSequences(w, animationTableOffsetPos, as, true, objectNames, offObjectNames, clipNames, skinTargets, canvases,
-                           lightNames, options.vram, gte, res);
+                           lightNames, particleNames, roomCount, scene.timelineEvents, options.vram, gte, res);
         if (!res.ok()) return res;
     }
     return std::nullopt;
@@ -354,17 +386,19 @@ void writeShadows(BakedExport& bk) {
     const auto& hasShadows = bk.hasShadows;
     auto& w = bk.w;
     auto& shadowTableOffsetPos = bk.shadowTableOffsetPos;
-    // ---- shadows (v28): {u16 count, u16 0}, then 8-byte records
+    // ---- shadows (v28): {u16 count, i8 sun slope X, i8 sun slope Z}, then 8-byte records
     // {u16 object, u8 mode, u8 darkness, u16 size, u16 fade height}
     if (hasShadows) {
         w.align4();
         w.patchU32(shadowTableOffsetPos, uint32_t(w.pos()));
         w.u16(uint16_t(shadows.size()));
-        w.u16(0);
+        const bool silhouettes = std::any_of(shadows.begin(), shadows.end(),
+                                             [](const ShadowOut& so) { return so.mode != shadow::kModeBlob; });
+        w.u16(silhouettes ? shadow::sunWord(shadow::sunSlopes(bk.flat)) : uint16_t(0));
         const uint16_t fade = uint16_t(clampv(roundToInt(shadow::kFadeHeight / gte * 4096.f), 1, 65535));
         for (const ShadowOut& so : shadows) {
             w.u16(so.object);
-            w.u8(shadow::kModeBlob);
+            w.u8(so.mode);
             w.u8(so.darkness);
             w.u16(so.size);
             w.u16(fade);
@@ -549,6 +583,32 @@ void writeMemCardRecord(BakedExport& bk) {
         w.patchU32(memcardTableOffsetPos, uint32_t(w.pos()));
         w.bytes(memCard.data(), memCard.size());
     }
+}
+
+// The spawn pools (v35, psxsplash spawnpool.hh): {u16 count, u16 0}, 8-byte
+// records {u16 first object, u16 count, u32 name offset}, then the
+// NUL-terminated names the offsets point at.
+void writeSpawnPools(BakedExport& bk) {
+    auto& w = bk.w;
+    if (bk.pools.empty()) return;
+    w.align4();
+    const size_t start = w.pos();
+    w.patchU32(bk.spawnPoolTableOffsetPos, uint32_t(start));
+    w.u16(uint16_t(bk.pools.size()));
+    w.u16(0);
+    std::vector<size_t> namePos;
+    for (const PoolOut& p : bk.pools) {
+        w.u16(p.first);
+        w.u16(p.count);
+        namePos.push_back(w.pos());
+        w.u32(0);
+    }
+    for (size_t i = 0; i < bk.pools.size(); i++) {
+        w.patchU32(namePos[i], uint32_t(w.pos()));
+        w.bytes(bk.pools[i].name);
+        w.u8(0);
+    }
+    bk.res.stats.spawnPoolTableBytes = uint32_t(w.pos() - start);
 }
 
 void writeStreamTable(BakedExport& bk) {

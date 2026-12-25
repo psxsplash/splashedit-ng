@@ -16,8 +16,8 @@ jobs:
   # psxsplash.ps-exe is MIPS code, identical on every OS, so it is built once
   # and shipped in each package: the PCdrv build Play boots, the CD-ROM build
   # (psxsplash-cdrom.ps-exe) Export puts on a disc, and the PCdrv builds with
-  # Build > Performance / Room Debug Overlay on: psxsplash-perf (FPS counter
-  # and heap bar), psxsplash-rooms (room wireframe) and psxsplash-perf-rooms.
+  # Build > Performance / Room Debug Overlay on: psxsplash-perf (FPS counter,
+  # heap bar and profiler), psxsplash-rooms (room wireframe) and psxsplash-perf-rooms.
   # Each also comes as <name>-nologo.ps-exe, built without the boot logo (every
   # feature in the engine Makefile's ALL_FEATURES but bootlogo): Play and Run on
   # hardware boot those with Build > Boot Logo in Test Runs off, and Export puts
@@ -41,7 +41,7 @@ jobs:
           sparse-checkout: |
             CMakeLists.txt
             tools/psxluapin.sh
-            core/budget.hh
+            core/engine_info.hh
             tools/engineheapcheck.sh
           sparse-checkout-cone-mode: false
       - name: psxlua pin matches the engine's
@@ -72,15 +72,17 @@ jobs:
             if [ -n "$logo" ]; then set -- "FEATURES=$NOLOGO"; else set --; fi
             mk LOADER=cdrom "$@"
             mv psxsplash.ps-exe "$out/psxsplash-cdrom$logo"
-            mk FPSOVERLAY=1 MEMOVERLAY=1 "$@"
+            mk FPSOVERLAY=1 MEMOVERLAY=1 PROFILER=1 "$@"
+            grep -q "profiler.animation" psxsplash.ps-exe || { echo "no profiler in psxsplash-perf$logo"; exit 1; }
             mv psxsplash.ps-exe "$out/psxsplash-perf$logo"
             mk ROOMDEBUG=1 "$@"
             mv psxsplash.ps-exe "$out/psxsplash-rooms$logo"
-            mk FPSOVERLAY=1 MEMOVERLAY=1 ROOMDEBUG=1 "$@"
+            mk FPSOVERLAY=1 MEMOVERLAY=1 PROFILER=1 ROOMDEBUG=1 "$@"
+            grep -q "profiler.animation" psxsplash.ps-exe || { echo "no profiler in psxsplash-perf-rooms$logo"; exit 1; }
             mv psxsplash.ps-exe "$out/psxsplash-perf-rooms$logo"
             mk "$@"
-            # The editor's RAM meter is sized to this build's heap (core/budget.hh).
-            if [ -z "$logo" ]; then bash editor/tools/engineheapcheck.sh psxsplash.elf editor/core/budget.hh; fi
+            # The editor's RAM meter is sized to this build's heap (core/engine_info.hh).
+            if [ -z "$logo" ]; then bash editor/tools/engineheapcheck.sh psxsplash.elf editor/core/engine_info.hh; fi
             mv psxsplash.ps-exe "$out/psxsplash$logo"
           done
           # Build > Performance Map's engine: the profiler build, whose walk prints "psxsplash: perf ..." lines.
@@ -173,10 +175,10 @@ jobs:
         run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" sh tests/restartcheck.sh build/splashedit build/emulator_tests
       - name: GUI tests (pytest)
         if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" .venv-tests/bin/python -m pytest tests/gui --ignore=tests/gui/test_discmovielist.py --editor build/splashedit --cli build/cli/splashpack-cli --emulator-tests build/emulator_tests -v
-      - name: Disc movies list
+        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x960x24" .venv-tests/bin/python -m pytest tests/gui --ignore=tests/gui/test_discmovielist.py --ignore=tests/gui/test_discsonglist.py --editor build/splashedit --cli build/cli/splashpack-cli --emulator-tests build/emulator_tests -v
+      - name: Disc movies and songs lists
         if: runner.os == 'Linux'
-        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x1300x24" .venv-tests/bin/python -m pytest tests/gui/test_discmovielist.py --editor build/splashedit -v
+        run: LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1600x1300x24" .venv-tests/bin/python -m pytest tests/gui/test_discmovielist.py tests/gui/test_discsonglist.py --editor build/splashedit -v
       # One download: the editor with its assets, the example project, the
       # engine and the latest pcsx-redux dev build for this OS.
       - uses: actions/download-artifact@v4
@@ -226,6 +228,8 @@ jobs:
               # A menu entry and icons, added to the user's menu by install-desktop-entry.sh.
               mkdir -p pkg/share/applications
               cp packaging/linux/splashedit.desktop pkg/share/applications/
+              mkdir -p pkg/share/mime/packages
+              cp packaging/linux/splashedit.xml pkg/share/mime/packages/
               cp packaging/linux/install-desktop-entry.sh pkg/
               for n in 16 24 32 48 64 128 256 512; do
                 mkdir -p pkg/share/icons/hicolor/${n}x${n}/apps
@@ -313,6 +317,11 @@ jobs:
           if [ "${{ github.ref_type }}" = tag ]; then
             gh release create "${{ github.ref_name }}" dist/* --verify-tag --title "${{ github.ref_name }}" --notes-file docs/release-notes.md
           else
+            # Builds of main can finish out of order: an older one leaves the newer nightly up.
+            if [ "$(gh api "repos/$GITHUB_REPOSITORY/compare/nightly...$GITHUB_SHA" --jq .status || true)" = behind ]; then
+              echo "The nightly is newer than $GITHUB_SHA, not replacing it."
+              exit 0
+            fi
             gh release delete nightly --cleanup-tag --yes || true
             gh release create nightly dist/* --prerelease --target "${{ github.sha }}" \
               --title "Nightly ($(git log -1 --format=%h))" --notes-file docs/release-notes.md

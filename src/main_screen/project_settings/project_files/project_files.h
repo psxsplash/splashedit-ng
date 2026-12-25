@@ -1,6 +1,7 @@
 #pragma once
 
 #include "main_screen/main_screen_internal.h"
+#include "project_file.hh"
 
 namespace mainscreen {
 
@@ -21,6 +22,11 @@ struct ProjectSettings {
     std::function<void(const std::string&, ImU32)> caption;
 };
 
+// project_files/project_file.cpp: why the project file cannot be read, over
+// everything else; the fonts it holds; how to make one when there is none.
+void projectFileProblem(ProjectSettings& cx);
+void projectFontsSection(ProjectSettings& cx);
+void makeProjectFile(ProjectSettings& cx);
 // project_files/build_list_vram.cpp
 void buildListSection(ProjectSettings& cx);
 void vramLayoutSection(ProjectSettings& cx);

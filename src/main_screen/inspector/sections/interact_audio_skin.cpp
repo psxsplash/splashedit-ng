@@ -24,7 +24,14 @@ void interactableSection(ObjectInspector& cx) {
         const splash::InteractableComponent& in = *o->interactable;
         top = y;
         compSection("s_interact", editor::ComponentKind::Interactable);
-        number("iradius", "Radius", "How close the player has to be.", in.radius, "m", "iradius", 0, 1000,
+        {
+            const ImRect sr = row("lishape", "Shape", "Sphere measures the radius from the middle of the object. Box measures it from the sides of the "
+                                                     "mesh, for a long counter or a wide door.");
+            nameRect("obj.ishape", sr);
+            const int pick = dropdownMenu("ishape", sr, nullptr, in.box ? "Box" : "Sphere", {"Sphere", "Box"}, in.box ? 1 : 0);
+            if (pick >= 0) doc.edit(path, [pick](splash::Object& ob) { ob.interactable->box = pick == 1; });
+        }
+        number("iradius", "Radius", in.box ? "How close to the object's sides the player has to be." : "How close the player has to be.", in.radius, "m", "iradius", 0, 1000,
                [](splash::Object& ob, float v) { ob.interactable->radius = v; });
         {
             // Menu order: face buttons, shoulders, Start/Select, d-pad, sticks.
@@ -35,7 +42,9 @@ void interactableSection(ObjectInspector& cx) {
             int cur = -1;
             for (int i = 0; i < 16; i++)
                 if (bits[i] == in.button) cur = i;
-            const ImRect br = row("libutton", "Button", "The pad button that uses the object.");
+            const ImRect br = row("libutton", "Button",
+                                  "The pad button that uses the object. A script can change it for every object with "
+                                  "Player.SetAction(PlayerAction.Interact, ...).");
             nameRect("obj.ibutton", br);
             int pick = dropdownMenu("ibutton", br, nullptr, cur >= 0 ? names[cur] : "None", std::vector<const char*>(names, names + 16), cur);
             if (pick >= 0) doc.edit(path, [&](splash::Object& ob) { ob.interactable->button = bits[pick]; });
@@ -196,6 +205,13 @@ void audioSection(ObjectInspector& cx) {
         number("arate", "Sample rate", "The clip is resampled to this at export. Lower takes less sound RAM and sounds duller; 22050 is a good middle.",
                float(a.sampleRate), "Hz", "arate", 4000, 44100,
                [](splash::Object& ob, float v) { ob.audio->sampleRate = static_cast<int>(std::lround(v)); });
+        const float most = splash::maxSoundDistance(doc.scene().settings.gteScaling);
+        number("anear", "Near", "Audio.PlayAt plays the clip at full volume up to this distance from the camera. A script can give its own.",
+               a.nearDistance, "m", "anear", 0, splash::maxNear(most),
+               [most](splash::Object& ob, float v) { splash::setNear(*ob.audio, v, most); });
+        number("afar", "Far", "Audio.PlayAt is silent from this distance on, and gets quieter from Near to here. A script can give its own.",
+               a.farDistance, "m", "afar", splash::kSoundGap, std::max(most, splash::kSoundGap),
+               [](splash::Object& ob, float v) { splash::setFar(*ob.audio, v); });
         toggleRow("aloop", "Loop", "Plays again from the start when it ends, until stopped.", a.loop,
                   [](splash::Object& ob) { ob.audio->loop = !ob.audio->loop; });
         toggleRow("atrim", "Trim silence", "Cuts the quiet part at the start of the file, so it plays the moment it is triggered.",

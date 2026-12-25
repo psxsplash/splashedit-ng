@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "particles.hh"
 #include "scene.hh"
 #include "skin.hh"
 
@@ -75,6 +76,8 @@ struct TimelineClipboard {
         splash::TrackType type;
         std::string target;
         splash::Keyframe key;
+        uint8_t keepAxes = 0;  // the track's, for one the paste adds
+        bool relative = false;
     };
     std::vector<Key> keys;
     std::vector<splash::CutsceneAudioEvent> audio;
@@ -95,8 +98,33 @@ const char* trackTypeName(splash::TrackType t);
 int valueCount(splash::TrackType t);
 // The runtime holds the last key's value (on/off tracks) instead of interpolating.
 bool isDiscrete(splash::TrackType t);
-// Held from key to key (isDiscrete, and the fade colour: three values, stepped).
+// Held from key to key (isDiscrete, the fade colour: three values, stepped,
+// and event tracks).
 bool isStepped(splash::TrackType t);
+// Each key is a one-shot command, not a value (particle, room and Lua event
+// tracks): no curve, drawn as points. Particle keys: value[0] the action,
+// value[1] a burst's count. Room keys: the room index, visible, force. Lua
+// event keys: the event id, the arg.
+bool isEventTrack(splash::TrackType t);
+// "Stop", "Play", "Burst", "Clear" for a particle key's value[0]; "?" else.
+const char* particleActionName(int action);
+// The export's particle table: the names of the active objects with a
+// Particle Emitter, in flatten order (a particle track writes the index).
+std::vector<std::string> particleEmitters(const Document& doc);
+// The export's rooms, numbered as Room.SetVisible numbers them: the names of
+// the exported Room objects in flatten order (a room key holds the index).
+std::vector<std::string> roomNames(const Document& doc);
+// A new key's value on a command track: particle Play; room 0 hidden; the
+// scene's first Lua event (id 0 when it names none) with arg 0.
+std::array<float, 3> defaultCommandKey(const Document& doc, splash::TrackType t);
+// Adds a named Lua event to the scene (Scene::timelineEvents) with the next
+// free id, as one undo step; returns the id, or nullopt when the name is not
+// a Lua identifier or another event has it.
+std::optional<int> addTimelineEvent(Document& doc, const std::string& name);
+// The Lua event keys of the scene's cutscenes and animations that fire it.
+int timelineEventUses(const Document& doc, int id);
+// Refused (no step) while a key fires it, or when no event has the id.
+bool removeTimelineEvent(Document& doc, int id);
 // Camera and rumble tracks drive no named target.
 bool needsTarget(splash::TrackType t);
 // Animations have no camera tracks.
@@ -140,7 +168,7 @@ std::optional<SeqRef> addSequence(Document& doc, SeqKind kind, const std::string
 // than kMaxSeqName, or taken by another sequence of the same kind.
 std::string seqNameProblem(const Document& doc, SeqRef ref, const std::string& name);
 // Lua plays a sequence by name: Cutscene.Play(name) for a cutscene, and
-// Animation.Play(name), Animation.Stop(name) and Animation.IsPlaying(name)
+// Animation.Play(name), Stop, IsPlaying, Pause, Resume and IsPaused
 // for an animation (psxsplash luaapi.cpp; Cutscene.Stop and IsPlaying take
 // no name). `lua` with each such call whose first argument is a quoted
 // string literal spelling exactly `from` (no escapes) changed to spell `to`;
@@ -176,6 +204,15 @@ struct ScriptRenames {
 // it still holds what the step left there, so a file edited since is left
 // alone. `scripts` gets what was rewritten.
 bool renameSequence(Document& doc, SeqRef ref, const std::string& name, ScriptRenames* scripts = nullptr);
+// Renames the event and, in the same undo step, its name in the scene's
+// scripts on disk, as renameSequence does. Refused when `name` is not a Lua
+// identifier or an event has it.
+bool renameTimelineEvent(Document& doc, int id, const std::string& name, ScriptRenames* scripts = nullptr);
+// `lua` with TimelineEvents.<from> and TimelineEvents["<from>"] naming `to`,
+// and a block script with its "when timeline event fires" blocks of `from`
+// changed to `to`. `count` gets how many.
+std::string renameEventInLua(const std::string& lua, const std::string& from, const std::string& to, int* count = nullptr);
+std::string renameEventInBlocks(const std::string& text, const std::string& from, const std::string& to, int* count = nullptr);
 // Removes the sequence; the ones after it move down an index.
 bool removeSequence(Document& doc, SeqRef ref);
 // What a view that had `open` shows once `removed` is gone (call after
@@ -188,11 +225,27 @@ SeqRef shownAfterRemove(const Document& doc, SeqRef open, SeqRef removed);
 // already there, or the sequence has maxTracks(ref.kind).
 int addTrack(Document& doc, SeqRef ref, splash::TrackType type, const std::string& target);
 bool removeTrack(Document& doc, SeqRef ref, int track);
+// Moves the track at `from` to index `to`, the ones between shifting by one.
+// The order is also the one the console applies them in: where two drive the
+// same thing (a Follow Path and a position track) the lower one wins.
+bool moveTrack(Document& doc, SeqRef ref, int from, int to);
+// Which track is which when their order changes: what each drives.
+using TrackIds = std::vector<std::pair<splash::TrackType, std::string>>;
+TrackIds trackIds(const std::vector<splash::CutsceneTrack>& tracks);
+// `sel`, made when the tracks were `before`, on the same tracks now that they
+// are `after` (one moved, added or removed, or that undone). Keys of a track
+// that is gone go; a track pointed at another target keeps its own.
+Selection followTracks(Selection sel, const TrackIds& before, const TrackIds& after);
 // A Follow Path track: target is the object that rides (empty = the camera,
 // cutscenes only), path the path object's name. -1 when not added (the same
 // target already follows a path here, or the track limit).
 int addFollowPathTrack(Document& doc, SeqRef ref, const std::string& target, const std::string& path);
 bool setTrackPath(Document& doc, SeqRef ref, int track, const std::string& path);
+// Which axes a camera or object position or rotation track leaves alone (bit 0
+// x, 1 y, 2 z) and whether its keys are offsets from where the target starts.
+// The keys are converted when `relative` changes, so the preview stays as it
+// was. Refused for another track type, no axis left, or no change.
+bool setTrackAxes(Document& doc, SeqRef ref, int track, uint8_t keepAxes, bool relative);
 // The scene's path objects that export (the names Follow Path tracks take).
 std::vector<std::string> pathNames(const Document& doc);
 // Points the track at another target, keys unchanged. Refused for tracks
@@ -342,6 +395,9 @@ float applyCurve(float t, splash::Interp mode);
 // the first key added to an empty track takes the target's current value, and
 // a camera track whose first key is after frame 0 blends in from the player's view.
 KeyValue initialValue(const Document& doc, const splash::CutsceneTrack& track);
+// The track's authored curve at a frame, in its keys' own units (offsets for a
+// relative track): what a new key there takes.
+KeyValue authoredAt(const Document& doc, const splash::CutsceneTrack& track, float frame);
 // sampleFixed() with initialValue() and the scene's GTE scaling: what the
 // console shows at that frame.
 KeyValue sampleAt(const Document& doc, SeqRef ref, int track, float frame);
@@ -395,6 +451,10 @@ struct Preview {
     std::optional<splash::Vec3> cameraRotation;  // degrees
     std::optional<float> cameraH;                // projection H, 1..1024
     ScreenPose screen;
+    // By particle track target: the commands the emitter gets, and the frame.
+    // The particles are drawn over the scene, so these pose nothing in it.
+    std::map<std::string, std::vector<splash::particles::Command>> particles;
+    int frame = 0;  // 0 without particle tracks
     bool empty() const {
         return objects.empty() && lights.empty() && !cameraPosition && !cameraRotation && !cameraH && screen.empty();
     }

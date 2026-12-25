@@ -82,8 +82,11 @@ add_library(splashcore STATIC
     disc/licence.cpp
     disc/loadtime.cpp
     disc/movie.cpp
+    disc/song.cpp
     disc/sector.cpp
     disc/settings.cpp
+    project_file.cpp
+    engine_info.cpp
     player/player.cpp
     player/exe.cpp
     webexport.cpp
@@ -104,6 +107,8 @@ add_library(splashcore STATIC
     path/bake.cpp
     particles.cpp
     strings.cpp
+    timelineevents.cpp
+    triggernames.cpp
     terrain.cpp
     skin.cpp
     texture/quantize.cpp
@@ -112,6 +117,7 @@ add_library(splashcore STATIC
     vrampacker.cpp
     background.cpp
     bvh.cpp
+    navpoints.cpp
     navregion.cpp
     rooms.cpp
     splashpack/agent.cpp
@@ -120,6 +126,7 @@ add_library(splashcore STATIC
     splashpack/baked/files.cpp
     splashpack/baked/header.cpp
     splashpack/baked/objects.cpp
+    splashpack/baked/sorting.cpp
     splashpack/baked/tables.cpp
     splashpack/baked/textures.cpp
     splashpack/baked/world.cpp
@@ -145,7 +152,9 @@ add_library(splashcore STATIC
     import/settings.cpp
     import/detail.cpp
     simplify.cpp
+    sortcheck.cpp
     decal.cpp
+    facing.cpp
     unity_import/yaml.cpp
     unity_import/project.cpp
     unity_import/builtin_meshes.cpp

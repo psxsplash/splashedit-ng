@@ -112,7 +112,7 @@ KeyValue sample(const CutsceneTrack& track, float frame, const KeyValue& initial
         return v;
     }
 
-    const auto blend = track.type == TrackType::CameraRotation ? mixAngles : mix;
+    const auto blend = track.type == TrackType::CameraRotation && !track.relative ? mixAngles : mix;
     const Keyframe& first = *ks.front();
     if (frame < float(first.frame)) {
         // Before the first key: from where the target was into it.
@@ -194,6 +194,14 @@ FixedValue encodeValue(TrackType t, const KeyValue& v, float gte) {
         case TrackType::Letterbox: o[0] = byteOf(v[0], 0, 120); break;  // half the 240-line screen
         case TrackType::Shake: o[0] = byteOf(v[0], 0, 64); break;
         case TrackType::Trail: o[0] = v[0] > 0.5f ? 1 : 0; break;
+        // The action and a burst's count, as the export writes them.
+        case TrackType::ParticleEvent:
+            o[0] = sat16(roundInt(v[0]));
+            o[1] = roundInt(v[0]) == int(splash::ParticleAction::Burst) ? byteOf(v[1], 0, 32767) : 0;
+            break;
+        // The room, visible, force; the event id and arg.
+        case TrackType::RoomVisible: o = {sat16(roundInt(v[0])), int16_t(v[1] > 0.5f ? 1 : 0), int16_t(v[2] > 0.5f ? 1 : 0)}; break;
+        case TrackType::LuaEvent: o = {sat16(roundInt(v[0])), sat16(roundInt(v[1])), 0}; break;
     }
     return o;
 }
@@ -239,7 +247,8 @@ FixedValue sampleFixedRaw(const CutsceneTrack& track, float frame, const KeyValu
     // lerpCameraRotationSub (lerpAnglesSub) takes a camera rotation the short
     // way round: the step folded into -1024..1023 of a 2048 circle, so yaw
     // 325 -> 30 turns through 0. Every other track is the plain lerp.
-    const bool wrap = ty == TrackType::CameraRotation;
+    // Offsets are added after the blend, which turns as far as they say.
+    const bool wrap = ty == TrackType::CameraRotation && !track.relative;
     auto step = [wrap](int32_t delta) { return wrap ? ((delta + 1024) % 2048 + 2048) % 2048 - 1024 : delta; };
     // lerpKeyframesSub: findKfPairSub, then the blend from the initial value
     // before the first key.
@@ -295,8 +304,7 @@ KeyValue sampleFixed(const CutsceneTrack& track, float frame, const KeyValue& in
 }
 
 KeyValue initialValue(const Document& doc, const CutsceneTrack& track) {
-    const int ti = int(track.type);
-    if (ti >= 14 && track.type != TrackType::LightEnabled) {
+    if (splash::isLightTrack(track.type) && track.type != TrackType::LightEnabled) {
         // captureLightTrack: the light as the scene ships it.
         for (const splash::FlatObject& fo : splash::flatten(doc.scene()))
             if (fo.object->name == track.target && fo.object->light) {
@@ -338,7 +346,7 @@ KeyValue initialValue(const Document& doc, const CutsceneTrack& track) {
             break;
         case TrackType::ObjectActive:
             for (const splash::FlatObject& fo : splash::flatten(doc.scene()))
-                if (fo.object->name == track.target) return {fo.object->startActive ? 1.0f : 0.0f, 0, 0};
+                if (fo.object->name == track.target) return {fo.object->loadsActive() ? 1.0f : 0.0f, 0, 0};
             break;
         case TrackType::UICanvasVisible:
             for (const splash::UICanvas& c : doc.scene().canvases)
@@ -377,12 +385,54 @@ KeyValue initialValue(const Document& doc, const CutsceneTrack& track) {
     return {0, 0, 0};
 }
 
+// Where the axes a track leaves alone, and its offsets, start from: like
+// initialValue(), but an object's rotation is the one it has in the scene.
+static KeyValue axesStart(const Document& doc, const CutsceneTrack& t) {
+    if (t.type != TrackType::ObjectRotation) return initialValue(doc, t);
+    for (const splash::FlatObject& fo : splash::flatten(doc.scene()))
+        if (fo.object->name == t.target) {
+            const splash::Vec3 e = splash::eulerAngles(fo.worldRotation);
+            return {e.x, e.y, e.z};
+        }
+    return {0, 0, 0};
+}
+
+KeyValue authoredAt(const Document& doc, const CutsceneTrack& t, float frame) {
+    return sample(t, frame, t.relative ? KeyValue{0, 0, 0} : initialValue(doc, t));
+}
+
 KeyValue sampleAt(const Document& doc, SeqRef ref, int track, float frame) {
     const std::vector<CutsceneTrack>* tracks = seqTracks(doc, ref);
     if (!tracks || track < 0 || track >= int(tracks->size())) return {0, 0, 0};
     const CutsceneTrack& t = (*tracks)[size_t(track)];
     if (t.type == TrackType::FollowPath) return sample(t, frame);  // progress along the path, 0..1
-    return sampleFixed(t, frame, initialValue(doc, t), doc.scene().settings.gteScaling);
+    const float gte = doc.scene().settings.gteScaling;
+    if (!splash::hasAxes(t.type) || (!t.keepAxes && !t.relative)) return sampleFixed(t, frame, initialValue(doc, t), gte);
+    const KeyValue start = axesStart(doc, t);
+    if (t.keyframes.empty()) return start;
+    if (t.type == TrackType::ObjectRotation) return sampleFixed(splash::bakeRotationAxes(t, start), frame, {0, 0, 0}, gte);
+    // psxsplash's transformTrackSub.
+    KeyValue v = sampleFixed(t, frame, t.relative ? KeyValue{0, 0, 0} : start, gte);
+    for (size_t i = 0; i < 3; ++i) {
+        if (t.keepAxes & (1 << i)) v[i] = start[i];
+        else if (t.relative) v[i] += start[i];
+    }
+    return v;
+}
+
+bool setTrackAxes(Document& doc, SeqRef ref, int track, uint8_t keepAxes, bool relative) {
+    const std::vector<CutsceneTrack>* now = seqTracks(doc, ref);
+    if (!now || track < 0 || track >= int(now->size())) return false;
+    const CutsceneTrack& cur = (*now)[size_t(track)];
+    keepAxes &= 7;
+    if (!splash::hasAxes(cur.type) || keepAxes == 7 || (cur.keepAxes == keepAxes && cur.relative == relative)) return false;
+    // The motion stays as it is: the keys take on or lose the start.
+    KeyValue shift{0, 0, 0};
+    if (relative != cur.relative) {
+        const KeyValue start = axesStart(doc, cur);
+        for (size_t i = 0; i < 3; ++i) shift[i] = relative ? -start[i] : start[i];
+    }
+    return replaceTrackAxes(doc, ref, track, keepAxes, relative, shift);
 }
 
 Preview samplePreview(const Document& doc, SeqRef ref, float frame) {
@@ -402,7 +452,19 @@ Preview samplePreview(const Document& doc, SeqRef ref, float frame) {
             else p.objects[t.target].position = v3;
             continue;
         }
-        const KeyValue v = sampleAt(doc, ref, i, frame);
+        KeyValue v = sampleAt(doc, ref, i, frame);
+        if (splash::hasAxes(t.type) && t.keepAxes) {
+            // An axis left alone keeps what an earlier track gave it.
+            const std::optional<splash::Vec3> had = t.type == TrackType::CameraPosition   ? p.cameraPosition
+                                                    : t.type == TrackType::CameraRotation ? p.cameraRotation
+                                                    : t.type == TrackType::ObjectPosition ? p.objects[t.target].position
+                                                                                          : std::nullopt;
+            if (had) {
+                const float h[3] = {had->x, had->y, had->z};
+                for (size_t k = 0; k < 3; ++k)
+                    if (t.keepAxes & (1 << k)) v[k] = h[k];
+            }
+        }
         const splash::Vec3 v3{v[0], v[1], v[2]};
         switch (t.type) {
             case TrackType::ObjectPosition: p.objects[t.target].position = v3; break;
@@ -422,6 +484,13 @@ Preview samplePreview(const Document& doc, SeqRef ref, float frame) {
             case TrackType::Letterbox: p.screen.letterbox = v[0]; break;
             case TrackType::Shake: p.screen.shake = v[0]; break;
             case TrackType::Trail: p.screen.trail = v[0] > 0.5f; break;
+            case TrackType::ParticleEvent: {
+                std::vector<splash::particles::Command>& commands = p.particles[t.target];
+                for (const Keyframe& k : t.keyframes) commands.push_back({k.frame, int(std::lround(k.value[0])), int(std::lround(k.value[1]))});
+                std::stable_sort(commands.begin(), commands.end(), [](const auto& a, const auto& b) { return a.frame < b.frame; });
+                p.frame = int(frame);
+                break;
+            }
             // UI and rumble: nothing in the Scene view to pose.
             default: break;
         }

@@ -22,6 +22,16 @@ const std::vector<BlockSpec> kCatalogue = {
      "Runs the blocks under it when the player collides with this object."},
     {"on_interact", K::Hat, "when the player interacts", 0, 0, F::None, "Events",
      "Runs the blocks under it when the player interacts with this object."},
+    {"on_interact_enter", K::Hat, "when the player comes in range", 0, 0, F::None, "Events",
+     "Runs the blocks under it when the player comes within this object's Interactable radius, whichever way they face."},
+    {"on_interact_exit", K::Hat, "when the player goes out of range", 0, 0, F::None, "Events",
+     "Runs the blocks under it when the player leaves this object's Interactable radius, or the object is switched off with them in it."},
+    {"on_collision", K::Hat, "when this hits something", 0, 0, F::None, "Events",
+     "Runs the blocks under it when this object's Hit box starts to touch an object in a group it hits."},
+    {"on_collision_end", K::Hat, "when this stops touching it", 0, 0, F::None, "Events",
+     "Runs the blocks under it when this object's Hit box no longer touches an object it hit, or that object is switched off."},
+    {"on_leave_walkable", K::Hat, "when this leaves the walkable floor", 0, 0, F::None, "Events",
+     "Runs the blocks under it when this object moves to where no walkable floor is under it, as at a wall or a ledge."},
     {"on_button_press", K::Hat, "when %f is pressed by %p", 0, 0, F::Button, "Events",
      "Runs the blocks under it when the chosen button is pressed, by any player or only the chosen one (1 to 8)."},
     {"on_button_release", K::Hat, "when %f is released by %p", 0, 0, F::Button, "Events",
@@ -36,6 +46,8 @@ const std::vector<BlockSpec> kCatalogue = {
      "Runs the blocks under it when the player enters this trigger's box."},
     {"on_trigger_exit", K::Hat, "when the player leaves the trigger", 0, 0, F::None, "Events",
      "Runs the blocks under it when the player leaves this trigger's box."},
+    {"on_timeline_event", K::Hat, "when timeline event %f fires", 0, 0, F::Event, "Events",
+     "In the scene's script: runs the blocks under it when a cutscene or an animation reaches a key of the chosen Lua event."},
     // Statements and C blocks.
     {"set_var", K::Statement, "set %f to %1", 1, 0, F::Variable, "Variables",
      "Sets the variable to the value."},
@@ -176,6 +188,16 @@ const std::vector<BlockSpec> kCatalogue = {
      "How many frames the game has counted so far."},
     {"my_name", K::Reporter, "my name", 0, 0, F::None, "Objects",
      "The name of the object this script is on."},
+    {"event_number", K::Reporter, "event's number", 0, 0, F::None, "Sound and scenes",
+     "Under a timeline event: the number on the key that fired it (its ARG in the Timeline)."},
+    {"in_trigger", K::Boolean, "player in trigger %f?", 0, 0, F::Trigger, "Objects",
+     "True while the player is in the chosen trigger box and it is on."},
+    {"trigger_on", K::Statement, "turn trigger %f on", 0, 0, F::Trigger, "Objects",
+     "Switches the chosen trigger box on; with the player already in it, its enter event runs."},
+    {"trigger_off", K::Statement, "turn trigger %f off", 0, 0, F::Trigger, "Objects",
+     "Switches the chosen trigger box off, its reverb too: no more enter or leave events, but one leave event now if the player is in it."},
+    {"in_range", K::Boolean, "player in range of %f?", 0, 0, F::Object, "Objects",
+     "True while the player is within the object's Interactable radius, whichever way they face."},
     {"path_progress", K::Reporter, "progress of path %f", 0, 0, F::Object, "Paths",
      "How far along its path the chosen path's riders (or the chosen follower) are, in percent: 0 at the start, 100 at the end."},
     {"path_running", K::Boolean, "path %f running?", 0, 0, F::Object, "Paths",
@@ -208,6 +230,11 @@ const Hat kHats[] = {
     {"on_update", "onUpdate", "self, dt", true},
     {"on_touch_player", "onCollideWithPlayer", "self", true},
     {"on_interact", "onInteract", "self", true},
+    {"on_interact_enter", "onInteractEnter", "self", true},
+    {"on_interact_exit", "onInteractExit", "self", true},
+    {"on_collision", "onCollision", "self", true},
+    {"on_collision_end", "onCollisionEnd", "self", true},
+    {"on_leave_walkable", "onLeaveWalkable", "self", true},
     {"on_button_press", "onButtonPress", "self, button", true},
     {"on_button_release", "onButtonRelease", "self, button", true},
     {"on_enable", "onEnable", "self", true},
@@ -215,6 +242,7 @@ const Hat kHats[] = {
     {"on_scene_start", "onSceneCreationEnd", "", false},
     {"on_trigger_enter", "onTriggerEnter", "index", false},
     {"on_trigger_exit", "onTriggerExit", "index", false},
+    {"on_timeline_event", "onTimelineEvent", "eventId, eventNumber", false},
 };
 
 const std::set<std::string, std::less<>> kReserved = {
@@ -222,16 +250,19 @@ const std::set<std::string, std::less<>> kReserved = {
     "and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if", "in", "local", "nil",
     "not", "or", "repeat", "return", "then", "true", "until", "while",
     // event parameters
-    "self", "dt", "index", "button", "byPlayer",
+    "self", "dt", "index", "button", "byPlayer", "eventId", "eventNumber",
     // psxsplash API tables
-    "Actor", "Agent", "Animation", "Audio", "Camera", "Controls", "Convert", "Cutscene", "Debug", "Entity",
+    "Actor", "Agent", "Animation", "Audio", "Camera", "Collision", "CollisionGroup", "Controls", "Convert", "Cutscene", "Debug", "Entity",
     "FixedPoint", "Input", "Interact", "Light", "MemCard", "Net", "Persist", "Player", "PSXMath", "Random", "Scene",
-    "Screen", "SkinnedAnim", "Sprite", "Tile", "Timer", "UI", "Vec3",
+    "Screen", "SkinnedAnim", "Sprite", "Tile", "Timer", "Trigger", "UI", "Vec3",
     // tables the export generates
-    "Strings",
+    "Strings", "TimelineEvents", "TriggerBoxes",
     // event functions: a local of that name would capture the function
-    "onCreate", "onUpdate", "onCollideWithPlayer", "onInteract", "onButtonPress", "onButtonRelease", "onEnable",
+    "onCreate", "onUpdate", "onCollideWithPlayer", "onInteract", "onInteractEnter", "onInteractExit",
+    "onCollision", "onCollisionEnd", "onLeaveWalkable",
+    "onButtonPress", "onButtonRelease", "onEnable",
     "onDisable", "onSceneCreationStart", "onSceneCreationEnd", "onTriggerEnter", "onTriggerExit",
+    "onTimelineEvent",
     // helpers the generated Lua defines for wait blocks
     "tasks", "wait", "startTask", "resumeTask"};
 

@@ -147,12 +147,11 @@ void testBankExport() {
     for (const std::string& w : res[0].warnings) warned |= w.find("bad/name") != std::string::npos;
     CHECK(warned);
 
-    // Play's image: banks beside the scenes are filed under BANKS/.
+    // Play's image has the project's banks under BANKS/.
     writeWav(dir / "t.wav", 22050, 500);
     std::string error;
     std::vector<uint8_t> f = splash::buildBankFile({"music", {{"t.wav", "t"}}}, dir, error);
-    { std::ofstream(dir / "MUSIC.SPB", std::ios::binary).write(reinterpret_cast<const char*>(f.data()), long(f.size())); }
-    CHECK(splash::writePcdrvImage(dir).empty());
+    CHECK(splash::writePcdrvImage(dir, 1, {{"BANKS/MUSIC.SPB", f}}).empty());
     // The archive index holds each entry's djb2 hash (psyqo-paths), little-endian.
     auto indexed = [&](const std::string& key) {
         uint64_t h = 5381;

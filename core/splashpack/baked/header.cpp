@@ -68,10 +68,23 @@ void writeHeader(BakedExport& bk) {
     const bool manySkinClips = std::any_of(skins.begin(), skins.end(),
                                            [](const SkinOut& so) { return so.clips.size() > size_t(kSkinMaxClipsV28); });
     // v30's header (the shadow, background and shine words) is under v31 and v32 too.
-    const bool v30Header = hasShine || manySkinClips || hasParticles;
+    // v33 adds turn speed, sprint mode and the stick threshold (4 bytes at 172);
+    // written only when one is not the engine default, so a default scene packs as before.
+    const int turnRaw = int(std::clamp(std::lround(bk.turnSpeed / 180.f * 4096.f / 30.f), 0L, 65535L));
+    const int threshRaw = int(std::clamp(std::lround(bk.stickThreshold * 127.f), 1L, 127L));
+    const int sprintByte = bk.sprintToggle ? 1 : 0;
+    // v34 changes no layout: v33's header, and Tri flag 0x10 with a blend mode
+    // in the two bits above it, which an older psxsplash would draw opaque.
+    const bool v34 = std::any_of(exporters.begin(), exporters.end(), [](const ExpObject& e) {
+        return std::any_of(e.tris.begin(), e.tris.end(), [](const PsxTri& t) { return t.blend != Blend::Opaque; });
+    });
+    // v35 adds the spawn pool table offset (4 bytes at 176).
+    const bool v35 = !bk.pools.empty();
+    const bool v33 = v35 || v34 || turnRaw != 80 || sprintByte != 0 || threshRaw != 64;
+    const bool v30Header = hasShine || manySkinClips || hasParticles || v33;
     w.u8('S');
     w.u8('P');
-    w.u16(hasParticles ? particles::kSplashpackVersion : manySkinClips ? 31 : hasShine ? 30 : !backgrounds.empty() ? 29 : hasShadows ? 28 : 27);
+    w.u16(v35 ? 35 : v34 ? 34 : v33 ? 33 : hasParticles ? particles::kSplashpackVersion : manySkinClips ? 31 : hasShine ? 30 : !backgrounds.empty() ? 29 : hasShadows ? 28 : 27);
     w.u16(uint16_t(luaFiles.size()));
     w.u16(uint16_t(exporters.size()));
     res.stats.gameObjects = int(exporters.size());
@@ -180,8 +193,18 @@ void writeHeader(BakedExport& bk) {
         w.u32(0);  // patched when the scene has shine
     }
     // v32: the particle emitter table at byte 168.
-    if (hasParticles) {
+    if (hasParticles || v33) {
         particleTableOffsetPos = w.pos();
+        w.u32(0);
+    }
+    // v33: turn speed (fp12 pi-units per frame), sprint mode, stick threshold.
+    if (v33) {
+        w.u16(uint16_t(turnRaw));
+        w.u8(uint8_t(sprintByte));
+        w.u8(uint8_t(threshRaw));
+    }
+    if (v35) {
+        bk.spawnPoolTableOffsetPos = w.pos();
         w.u32(0);
     }
 }
@@ -220,8 +243,9 @@ void writeGameObjects(BakedExport& bk) {
         // A streamed object draws nothing until the stream table attaches its region.
         w.u16(streamed[oi] ? 0 : uint16_t(e.tris.size()));
         w.i16(e.obj->script ? luaIndex(e.obj->script->lua) : int16_t(-1));
-        w.u32((e.obj->startActive ? 1u : 0u) | (e.obj->skin ? 0x10u : 0u) | (hasLights && e.dynamicLit ? 0x10000u : 0u) |
-              (hasLights && e.dynamicLitSmooth ? 0x20000u : 0u));
+        w.u32((e.obj->loadsActive() ? 1u : 0u) | (e.obj->skin ? 0x10u : 0u) | (e.obj->mesh && e.obj->mesh->hidden ? 0x40u : 0u) |
+              (hasLights && e.dynamicLit ? 0x10000u : 0u) |
+              (hasLights && e.dynamicLitSmooth ? 0x20000u : 0u) | (uint32_t(facingOf(*e.obj)) << 18));
         {
             auto it = std::find_if(interactables.begin(), interactables.end(),
                                    [&](const FlatObject* fo) { return fo->object == e.obj; });
@@ -229,7 +253,8 @@ void writeGameObjects(BakedExport& bk) {
         }
         w.u16(0);       // uv offset (legacy)
         w.u32(0);       // event mask
-        writeWorldAabb(w, e.flat->localToWorld, e.pieceBounds ? *e.pieceBounds : e.mesh->bounds(), gte);
+        const auto [toWorld, bounds] = drawnBounds(e);
+        writeWorldAabb(w, toWorld, bounds, gte);
     }
 }
 
@@ -247,6 +272,21 @@ void writeColliders(BakedExport& bk) {
         w.u16(uint16_t(i));
         w.u32(0);
     }
+    // ---- and hit boxes, records of the same table with collisionType 0,
+    // which an engine without them reads as colliders that do nothing
+    for (size_t i = 0; i < exporters.size(); i++) {
+        ExpObject& e = exporters[i];
+        if (!e.obj->hitBox) continue;
+        Vec3 mn, mx;
+        hitBoxWorldBox(*e.flat, &mn, &mx);
+        writeWorldBox(w, mn, mx, gte);
+        w.u8(0);
+        w.u8(e.obj->hitBox->groups);
+        w.u16(uint16_t(i));
+        w.u8(e.obj->hitBox->hits);
+        w.u8(uint8_t(e.obj->hitBox->shape));
+        w.u16(0);
+    }
 }
 
 void writeTriggerBoxes(BakedExport& bk) {
@@ -261,15 +301,10 @@ void writeTriggerBoxes(BakedExport& bk) {
         const TriggerComponent& t = *fo->object->trigger;
         Vec3 mn, mx;
         triggerWorldBox(*fo, &mn, &mx);
-        w.i32(toWorldFixed12(mn.x / gte));
-        w.i32(toWorldFixed12(-mx.y / gte));
-        w.i32(toWorldFixed12(mn.z / gte));
-        w.i32(toWorldFixed12(mx.x / gte));
-        w.i32(toWorldFixed12(-mn.y / gte));
-        w.i32(toWorldFixed12(mx.z / gte));
+        writeWorldBox(w, mn, mx, gte);
         w.i16(t.lua.empty() ? int16_t(-1) : luaIndex(t.lua));
         w.u8(uint8_t(t.reverb));  // reverbPreset (was padding): 0 = not a reverb zone
-        w.u8(0);
+        w.u8(uint8_t(t.shape));   // was padding: an engine without shapes tests the bounds
         // The game object the box moves with, index + 1; 0 = fixed in the world
         // (no game object, as with a bare trigger, or a streamed one, which
         // never moves). The bounds stay in world space.
@@ -321,7 +356,7 @@ void writeInteractables(BakedExport& bk) {
                                [&](const ExpObject& e) { return e.obj == fo->object; });
         w.i32(toWorldFixed12(it.radius * it.radius / (gte * gte)));
         w.u8(uint8_t(it.button));
-        w.u8(uint8_t((it.repeatable ? 1 : 0) | (it.showPrompt ? 2 : 0) | (it.lineOfSight ? 4 : 0)));
+        w.u8(uint8_t((it.repeatable ? 1 : 0) | (it.showPrompt ? 2 : 0) | (it.lineOfSight ? 4 : 0) | (it.box ? 0x40 : 0)));
         w.u16(it.cooldownFrames);
         w.u16(0);  // current cooldown (runtime)
         w.u16(ex == exporters.end() ? 0xFFFF : uint16_t(ex - exporters.begin()));

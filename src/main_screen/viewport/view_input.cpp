@@ -10,6 +10,17 @@ const std::optional<splash::Bounds>& localBounds(const editor::Document& doc, co
     return cache.local(doc, path);
 }
 
+void fitHitBox(const editor::Document& doc, splash::Object& o) {
+    if (!o.hitBox || !o.mesh || o.mesh->mesh.empty()) return;
+    const std::optional<splash::Bounds>& b = localBounds(doc, o.mesh->mesh);
+    if (!b) return;
+    splash::Vec3 size = b->extents * 2.0f;
+    if (o.hitBox->shape == splash::TriggerShape::Sphere) size.x = size.y = size.z = std::max({size.x, size.y, size.z});
+    if (o.hitBox->shape == splash::TriggerShape::Cylinder) size.x = size.z = std::max(size.x, size.z);
+    o.hitBox->center = b->center;
+    o.hitBox->size = size;
+}
+
 // World AABB of the selected object's mesh in GL space, or a small box at its
 // origin when it has no usable mesh.
 void selectedBoxGl(const editor::Document& doc, const splash::FlatObject& fo, viewport::Vec3* lo,
@@ -39,7 +50,7 @@ static bool frameBounds(const editor::Document& doc, const viewport::Ps1View& vi
             for (const splash::FlatObject& fo : flats)
                 if (ob && fo.object == ob) {
                     viewport::Vec3 a, b;
-                    selectedBoxGl(doc, fo, &a, &b);
+                    selectedBoxGl(doc, splash::facedObject(fo, view.cameraRotation()), &a, &b);
                     if (!any) *lo = a, *hi = b;
                     *lo = {std::min(lo->x, a.x), std::min(lo->y, a.y), std::min(lo->z, a.z)};
                     *hi = {std::max(hi->x, b.x), std::max(hi->y, b.y), std::max(hi->z, b.z)};
@@ -52,7 +63,7 @@ static bool frameBounds(const editor::Document& doc, const viewport::Ps1View& vi
     if (const splash::Object* sel = doc.selected())
         for (const splash::FlatObject& fo : flats)
             if (fo.object == sel) {
-                selectedBoxGl(doc, fo, lo, hi);
+                selectedBoxGl(doc, splash::facedObject(fo, view.cameraRotation()), lo, hi);
                 return true;
             }
     return view.sceneBounds(lo, hi);

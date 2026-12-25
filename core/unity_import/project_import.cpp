@@ -8,6 +8,7 @@
 #include "audio.hh"
 #include "disc.hh"
 #include "import.hh"
+#include "project_file.hh"
 
 namespace splash::unity {
 
@@ -112,7 +113,7 @@ ImportReport importProject(const fs::path& unityProject, const fs::path& dest, c
     Importer imp(unityProject, index, dest, report, options.bakeDetail);
     imp.readPsxData();
     std::set<std::string> names;
-    std::string list;
+    std::vector<fs::path> list;
     for (const SceneEntry& e : chosen) {
         Scene s;
         try {
@@ -127,22 +128,20 @@ ImportReport importProject(const fs::path& unityProject, const fs::path& dest, c
         file += ".scene";
         saveScene(s, dest / fromUtf8(file));
         report.scenes.push_back(file);
-        list += file + "\n";
+        list.push_back(fromUtf8(file));
     }
+    createProjectFile(dest);  // refused, what follows writes the older files, which work too
     if (!tracks.empty()) {
         DiscSettings disc;
         for (const auto& t : tracks) disc.tracks.push_back(imp.copyMusic(fromUtf8(t.second)));
-        writeDiscSettings(dest / "disc.json", disc);
+        writeProjectDisc(dest, disc);
     }
     imp.finish(!tracks.empty());
-    {
-        std::ofstream out(dest / "scenes.list", std::ios::binary);
-        out << list;
-    }
+    writeProjectScenes(dest, list);
     if (!imp.vramAreas().empty()) {
         VramSettings vs;
         vs.prohibited = imp.vramAreas();
-        writeVramSettings(dest / "vram.json", vs);
+        writeProjectVram(dest, vs);
     }
     std::ofstream(dest / "import-report.txt", std::ios::binary) << report.text();
     return report;

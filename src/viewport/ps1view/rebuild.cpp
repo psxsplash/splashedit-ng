@@ -20,6 +20,7 @@
 #include "gl.h"
 #include "scene.hh"
 #include "decal.hh"
+#include "facing.hh"
 #include "splashpack.hh"
 #include "terrain.hh"
 #include "uvtile.hh"
@@ -37,12 +38,16 @@ struct TileCorner {
     splash::Vec3 pos;
     splash::Vec2 uv;
     Vec3 col;
+    splash::Vec3 baked;  // the mesh's colour, without the material's
+    Vec3 n{0, 0, 0};     // in render space, on a shiny material
 };
 
 TileCorner lerpTileCorner(const TileCorner& a, const TileCorner& b, float t) {
     return {a.pos + (b.pos - a.pos) * t,
             {a.uv.x + (b.uv.x - a.uv.x) * t, a.uv.y + (b.uv.y - a.uv.y) * t},
-            {a.col.x + (b.col.x - a.col.x) * t, a.col.y + (b.col.y - a.col.y) * t, a.col.z + (b.col.z - a.col.z) * t}};
+            {a.col.x + (b.col.x - a.col.x) * t, a.col.y + (b.col.y - a.col.y) * t, a.col.z + (b.col.z - a.col.z) * t},
+            a.baked + (b.baked - a.baked) * t,
+            {a.n.x + (b.n.x - a.n.x) * t, a.n.y + (b.n.y - a.n.y) * t, a.n.z + (b.n.z - a.n.z) * t}};
 }
 
 }  // namespace
@@ -55,6 +60,8 @@ void Ps1View::rebuild() {
     m_shineBatches.clear();
     m_pick.clear();
     m_decalInfo.clear();
+    m_facing.clear();
+    m_facingFor.reset();
     m_posed.reset();
     if (!m_doc) {
         // No scene: the screen-space sky fills the background on its own.
@@ -72,10 +79,11 @@ void Ps1View::rebuild() {
     for (auto& [key, c] : m_cycling) c.used = false;
     m_cycleSeen.clear();
 
-    // Collect geometry into per-texture buckets.
-    std::map<unsigned, std::vector<Vertex>> buckets;
-    std::map<unsigned, std::vector<BakeAttr>> attrBuckets;  // m_bakeWantAttrs: in step with buckets
-    std::map<std::pair<unsigned, bool>, std::vector<ShineVert>> shineBuckets;
+    // Collect geometry into buckets by blend and texture.
+    using BucketKey = std::pair<splash::Blend, unsigned>;
+    std::map<BucketKey, std::vector<Vertex>> buckets;
+    std::map<BucketKey, std::vector<BakeAttr>> attrBuckets;  // m_bakeWantAttrs: in step with buckets
+    std::map<std::tuple<unsigned, bool, bool>, std::vector<ShineVert>> shineBuckets;  // texture, half, blended material
     std::map<std::string, splash::Mesh>& meshCache = m_meshCache;
     if (m_doc->loadId() != m_meshCacheLoad || m_doc->assetsId() != m_meshCacheAssets) {
         meshCache.clear();
@@ -95,17 +103,31 @@ void Ps1View::rebuild() {
     auto meshCacheKey = [](const std::string& p) { return p; };
     m_pick.clear();
     std::set<std::string> uvPosed;
+    // Where each facing mesh's triangles went: turned to the camera later.
+    struct FacedPart {
+        splash::FlatObject placed;
+        BucketKey bucket;
+        size_t first, count;  // in the bucket
+        std::optional<std::tuple<unsigned, bool, bool>> shine;
+        size_t shineFirst;
+        size_t pickFirst, pickCount;
+    };
+    std::vector<FacedPart> facedParts;
     std::vector<splash::DecalSurface> decalSurfaces;  // every drawn mesh, for the decals below
     const bool prefabUnlit = m_doc->inPrefabMode() && std::none_of(flats.begin(), flats.end(), [](const splash::FlatObject& fo) {
         return fo.activeInHierarchy && fo.object->light && fo.object->light->enabled;
     });
     for (size_t fi = 0; fi < flats.size(); ++fi) {
-        const splash::FlatObject& fo = flats[fi];
+        // A bake has its one camera: a mesh that faces it is drawn turned from the start.
+        const splash::FlatObject fo =
+            m_bakeCam ? splash::facedObject(flats[fi], splash::axesRotation(m_bakeCam->right, m_bakeCam->up, m_bakeCam->forward)) : flats[fi];
+        const bool faces = !m_bakeCam && splash::facingOf(*fo.object) != splash::Facing::None;
         // Inactive objects ship switched off and the runtime skips them until a
         // script turns them on; their lights still bake, so only meshes drop out.
         if (!fo.activeInHierarchy || !fo.object->active || !fo.object->mesh) continue;
         if (m_include && (fi >= m_include->size() || !(*m_include)[fi])) continue;
         const splash::MeshComponent& mc = *fo.object->mesh;
+        if (mc.hidden) continue;  // sceneOverlays outlines it
         if ((mc.mesh.empty() && !fo.object->terrain) || mc.materials.empty()) continue;
         const splash::Mesh* mesh = nullptr;
         splash::Mesh terrainMesh;
@@ -167,18 +189,23 @@ void Ps1View::rebuild() {
         if (auto pit = m_preview.objects.find(fo.object->name); pit != m_preview.objects.end() && pit->second.uvOffset &&
                                                               uvPosed.insert(fo.object->name).second)
             uvOff = pit->second.uvOffset;
-        std::vector<splash::Vec3> colors = splash::exportVertexColors(flats, fo, *mesh, scene.settings.ambient);
+        std::vector<splash::Vec3> colors = splash::exportVertexColors(flats, flats[fi], *mesh, scene.settings.ambient);
         // A prefab edited on its own seldom carries a light, and baked
         // lighting without one is black: drawn at the neutral colour instead.
         if (prefabUnlit) colors.clear();
-        decalSurfaces.push_back(splash::decalSurface(int(fi), *mesh, fo.localToWorld, colors, splash::decalExclusion(*fo.object)));
+        // Decals take the triangles drawn below, cut where a texture repeats, as in the export.
+        splash::DecalSurface& decalOn = decalSurfaces.emplace_back();
+        decalOn.object = int(fi);
+        decalOn.excluded = splash::decalExclusion(*fo.object);
+        const bool mirrored = splash::mirrors(fo.localToWorld);
         // A Full bake lights per pixel what the exporter lights per vertex
         // (meshColors' Baked mode, and a painted layer that no longer fits),
         // with its lighting normals.
         std::vector<splash::Vec3> lightNormals;
         bool lit = false;
         if (m_bakeWantAttrs) {
-            lit = !colors.empty() && (mc.vertexColors == splash::VertexColorMode::Baked ||
+            // One that faces the camera keeps its vertex colours, an average over its headings.
+            lit = !colors.empty() && splash::facingOf(*fo.object) == splash::Facing::None && (mc.vertexColors == splash::VertexColorMode::Baked ||
                                       (mc.vertexColors == splash::VertexColorMode::Painted && mc.paint.size() != mesh->positions.size()));
             lightNormals = mc.smoothNormals ? splash::smoothNormals(*mesh) : mesh->normals;
             for (splash::Vec3& n : lightNormals) n = splash::normalized(splash::rotate(fo.worldRotation, n));
@@ -200,7 +227,7 @@ void Ps1View::rebuild() {
                 if (ts != m_texSize.end() && ts->second.first > 1 && ts->second.second > 1)
                     duv = {(*uvOff)[0] / float(ts->second.first - 1), -(*uvOff)[1] / float(ts->second.second - 1)};
             }
-            std::vector<Vertex>& bucket = buckets[tex];
+            std::vector<Vertex>& bucket = buckets[{mat.blend, tex}];
             const std::vector<int> tri = editor::exportOrder(*mesh, mesh->submeshes[sub]);
             // The same triangles in Unity world space for picking, tagged with the object.
             const size_t firstTri = m_pick.positions.size() / 3;
@@ -208,6 +235,27 @@ void Ps1View::rebuild() {
                 for (size_t j = 0; j < 3; ++j) m_pick.positions.push_back(wp[(size_t)tri[k + j]]);
             m_pick.ranges.push_back({(int)fi, firstTri, m_pick.positions.size() / 3 - firstTri});
             const size_t firstVertex = bucket.size();
+            // Shine: the same triangles again with their normals, cut where the
+            // mesh is, so that both snap to the same places and depths.
+            // A normal goes through the object's rotation and the inverse of
+            // its scale (localToWorld is R * S: R * S^-1 n = M * S^-2 n).
+            std::vector<ShineVert>* shine = nullptr;
+            const float grey = std::clamp(mat.shine.strength, 0.0f, 1.0f) * 0.5f;
+            std::optional<std::tuple<unsigned, bool, bool>> shineKey;
+            if (!m_bakeCam && !mat.shine.texture.empty()) {
+                shineKey = {textureFor(mat.shine.texture), mat.shine.blend == splash::ShineBlend::Half, mat.blend != splash::Blend::Opaque};
+                shine = &shineBuckets[*shineKey];
+            }
+            const size_t firstShine = shine ? shine->size() : 0;
+            auto shineNormal = [&](size_t i) {
+                const splash::Vec3 n = mesh->normals[i], s = fo.lossyScale;
+                const splash::Vec3 q{s.x != 0 ? n.x / (s.x * s.x) : 0.f, s.y != 0 ? n.y / (s.y * s.y) : 0.f,
+                                     s.z != 0 ? n.z / (s.z * s.z) : 0.f};
+                const splash::Mat34& m = fo.localToWorld;
+                return normalize(Vec3{m.m[0][0] * q.x + m.m[0][1] * q.y + m.m[0][2] * q.z,
+                                      m.m[1][0] * q.x + m.m[1][1] * q.y + m.m[1][2] * q.z,
+                                      -(m.m[2][0] * q.x + m.m[2][1] * q.y + m.m[2][2] * q.z)});
+            };
             // The exporter's colour, so this view lights the scene the way the game does.
             auto corner = [&](int idx) {
                 const size_t i = (size_t)idx;
@@ -215,11 +263,20 @@ void Ps1View::rebuild() {
                 k.pos = wp[i];
                 k.uv = haveUv ? mesh->uv[i] : splash::Vec2{};
                 k.col = i < colors.size() ? Vec3{colors[i].x, colors[i].y, colors[i].z} : Vec3{0.5f, 0.5f, 0.5f};
+                k.baked = i < colors.size() ? colors[i] : splash::Vec3{1, 1, 1};
                 if (!textured) k.col = {k.col.x * mat.color[0], k.col.y * mat.color[1], k.col.z * mat.color[2]};
+                if (shine) k.n = shineNormal(i);
                 return k;
             };
             auto emit = [&](const TileCorner& k) {
                 bucket.push_back({k.pos.x, k.pos.y, -k.pos.z, k.uv.x + duv.x, k.uv.y + duv.y, k.col.x, k.col.y, k.col.z});
+                if (!shine) return;
+                const Vec3 n = normalize(k.n);
+                shine->push_back({k.pos.x, k.pos.y, -k.pos.z, n.x, n.y, n.z, grey});
+            };
+            auto emitTriangle = [&](const std::array<TileCorner, 3>& t) {
+                for (const TileCorner& c : t) emit(c);
+                splash::addDecalTriangle(decalOn, {{t[0].pos, t[1].pos, t[2].pos}, {t[0].baked, t[1].baked, t[2].baked}}, mirrored);
             };
             // A texture repeating across a face is cut into the pieces the
             // exporter makes, each drawn affine on its own as the console
@@ -231,15 +288,17 @@ void Ps1View::rebuild() {
                 std::array<TileCorner, 3> t{corner(tri[k]), corner(tri[k + 1]), corner(tri[k + 2])};
                 pieces.clear();
                 if (!cut || !splash::tileTriangle(t, pieces, lerpTileCorner)) {
-                    for (const TileCorner& c : t) emit(c);
+                    emitTriangle(t);
                     continue;
                 }
-                for (const auto& pc : pieces)
-                    for (const TileCorner& c : pc) emit(c);
+                for (const auto& pc : pieces) emitTriangle(pc);
             }
             if (m_bakeCam) bakeClip(fo, *mesh, tri, &bucket[firstVertex]);
+            if (faces)
+                facedParts.push_back({fo, {mat.blend, tex}, firstVertex, bucket.size() - firstVertex, shineKey, firstShine, firstTri * 3,
+                                      m_pick.positions.size() - firstTri * 3});
             if (m_bakeWantAttrs) {
-                std::vector<BakeAttr>& ab = attrBuckets[tex];
+                std::vector<BakeAttr>& ab = attrBuckets[{mat.blend, tex}];
                 for (int idx : tri) {
                     const size_t i = size_t(idx);
                     BakeAttr a;
@@ -248,26 +307,6 @@ void Ps1View::rebuild() {
                     if (!textured) a.ar = mat.color[0], a.ag = mat.color[1], a.ab = mat.color[2];
                     a.lit = lit ? 1.f : 0.f;
                     ab.push_back(a);
-                }
-            }
-            // Shine: the same corners with their normals, in render space.
-            // A normal goes through the object's rotation and the inverse of
-            // its scale (localToWorld is R * S: R * S^-1 n = M * S^-2 n).
-            if (!m_bakeCam && !mat.shine.texture.empty()) {
-                std::vector<ShineVert>& sb =
-                    shineBuckets[{textureFor(mat.shine.texture), mat.shine.blend == splash::ShineBlend::Half}];
-                const splash::Vec3 s = fo.lossyScale;
-                const float grey = std::clamp(mat.shine.strength, 0.0f, 1.0f) * 0.5f;
-                for (int idx : tri) {
-                    const splash::Vec3 n = mesh->normals[(size_t)idx];
-                    const splash::Vec3 q{s.x != 0 ? n.x / (s.x * s.x) : 0.f, s.y != 0 ? n.y / (s.y * s.y) : 0.f,
-                                         s.z != 0 ? n.z / (s.z * s.z) : 0.f};
-                    const splash::Mat34& m = fo.localToWorld;
-                    Vec3 wn = normalize(Vec3{m.m[0][0] * q.x + m.m[0][1] * q.y + m.m[0][2] * q.z,
-                                             m.m[1][0] * q.x + m.m[1][1] * q.y + m.m[1][2] * q.z,
-                                             -(m.m[2][0] * q.x + m.m[2][1] * q.y + m.m[2][2] * q.z)});
-                    const splash::Vec3& p = wp[(size_t)idx];
-                    sb.push_back({p.x, p.y, -p.z, wn.x, wn.y, wn.z, grey});
                 }
             }
         }
@@ -305,18 +344,26 @@ void Ps1View::rebuild() {
     }
 
     // One batch per texture; the sky is drawn separately in screen space.
-    for (auto& [tex, verts] : buckets) {
-        if (verts.empty()) continue;
-        int start = (int)m_verts.size();
-        m_verts.insert(m_verts.end(), verts.begin(), verts.end());
-        if (m_bakeWantAttrs) m_bakeAttrs.insert(m_bakeAttrs.end(), attrBuckets[tex].begin(), attrBuckets[tex].end());
-        m_batches.push_back({tex, start, (int)verts.size()});
-    }
+    // The semi-transparent ones go last, after the decals.
+    std::map<BucketKey, size_t> bucketAt;
+    std::map<std::tuple<unsigned, bool, bool>, size_t> shineAt;
+    auto addBatches = [&](bool blended) {
+        for (auto& [key, verts] : buckets) {
+            if (verts.empty() || (key.first != splash::Blend::Opaque) != blended) continue;
+            int start = (int)m_verts.size();
+            bucketAt[key] = m_verts.size();
+            m_verts.insert(m_verts.end(), verts.begin(), verts.end());
+            if (m_bakeWantAttrs) m_bakeAttrs.insert(m_bakeAttrs.end(), attrBuckets[key].begin(), attrBuckets[key].end());
+            m_batches.push_back({key.second, start, (int)verts.size(), false, key.first});
+        }
+    };
+    addBatches(false);
     for (auto& [key, verts] : shineBuckets) {
         if (verts.empty()) continue;
         int start = (int)m_shineSrc.size();
+        shineAt[key] = m_shineSrc.size();
         m_shineSrc.insert(m_shineSrc.end(), verts.begin(), verts.end());
-        m_shineBatches.push_back({key.first, key.second, start, (int)verts.size()});
+        m_shineBatches.push_back({std::get<0>(key), std::get<1>(key), std::get<2>(key), start, (int)verts.size()});
     }
     for (auto& [tex, verts] : decalBuckets) {
         if (verts.empty()) continue;
@@ -324,6 +371,26 @@ void Ps1View::rebuild() {
         m_verts.insert(m_verts.end(), verts.begin(), verts.end());
         if (m_bakeWantAttrs) m_bakeAttrs.insert(m_bakeAttrs.end(), decalAttrs[tex].begin(), decalAttrs[tex].end());
         m_batches.push_back({tex, start, (int)verts.size(), true});
+    }
+    addBatches(true);
+
+    for (const FacedPart& p : facedParts) {
+        FacingRun run{p.placed, bucketAt[p.bucket] + p.first, 0, p.pickFirst, {}, {}, {}, {}};
+        for (size_t i = 0; i < p.count; i++) {
+            const Vertex& v = m_verts[run.vert + i];
+            run.verts.push_back({v.px, v.py, -v.pz});
+        }
+        if (p.shine) {
+            run.shine = shineAt[*p.shine] + p.shineFirst;
+            for (size_t i = 0; i < p.count; i++) {  // one per vertex
+                const ShineVert& v = m_shineSrc[run.shine + i];
+                run.shineVerts.push_back({v.px, v.py, -v.pz});
+                run.shineNormals.push_back({v.nx, v.ny, -v.nz});
+            }
+        }
+        const auto from = m_pick.positions.begin() + std::ptrdiff_t(p.pickFirst);
+        run.picks.assign(from, from + std::ptrdiff_t(p.pickCount));
+        m_facing.push_back(std::move(run));
     }
 
     // Frame the scene bounds from the current eye direction so any scene fits.
@@ -370,6 +437,32 @@ void Ps1View::rebuild() {
         it = m_cycling.erase(it);
     }
     m_built = true;
+}
+
+void Ps1View::turnFacing() {
+    if (m_facing.empty()) return;
+    const splash::Quat cam = cameraRotation();
+    if (m_facingFor && m_facingFor->x == cam.x && m_facingFor->y == cam.y && m_facingFor->z == cam.z && m_facingFor->w == cam.w) return;
+    m_facingFor = cam;
+    for (const FacingRun& run : m_facing) {
+        const splash::Quat to = splash::facedObject(run.placed, cam).worldRotation, was = run.placed.worldRotation;
+        const splash::Quat back{-was.x, -was.y, -was.z, was.w};
+        const splash::Vec3 at = run.placed.localToWorld.position();
+        auto turned = [&](splash::Vec3 v) { return splash::rotate(to, splash::rotate(back, v)); };
+        for (size_t i = 0; i < run.verts.size(); i++) {
+            const splash::Vec3 p = at + turned(run.verts[i] - at);
+            Vertex& v = m_verts[run.vert + i];
+            v.px = p.x, v.py = p.y, v.pz = -p.z;
+        }
+        for (size_t i = 0; i < run.shineVerts.size(); i++) {
+            const splash::Vec3 p = at + turned(run.shineVerts[i] - at), n = turned(run.shineNormals[i]);
+            ShineVert& v = m_shineSrc[run.shine + i];
+            v.px = p.x, v.py = p.y, v.pz = -p.z, v.nx = n.x, v.ny = n.y, v.nz = -n.z;
+        }
+        for (size_t i = 0; i < run.picks.size(); i++) m_pick.positions[run.pick + i] = at + turned(run.picks[i] - at);
+    }
+    glBindBuffer(GL_ARRAY_BUFFER, m_vbo);
+    glBufferData(GL_ARRAY_BUFFER, m_verts.size() * sizeof(Vertex), m_verts.data(), GL_DYNAMIC_DRAW);
 }
 
 }  // namespace viewport

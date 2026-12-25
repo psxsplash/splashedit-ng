@@ -1,16 +1,14 @@
 #include "scene/internal.hh"
 
+#include "gpu_raster.hh"
+
 namespace splash::sceneimpl {
 
 namespace {
 
 const std::initializer_list<std::pair<const char*, UIElementType>> kUITypes = {
     {"image", UIElementType::Image}, {"box", UIElementType::Box},  {"text", UIElementType::Text},
-    {"progress", UIElementType::Progress}, {"line", UIElementType::Line}};
-
-const std::initializer_list<std::pair<const char*, UIBlend>> kUIBlends = {
-    {"opaque", UIBlend::Opaque}, {"half", UIBlend::Half}, {"add", UIBlend::Add},
-    {"subtract", UIBlend::Subtract}, {"addQuarter", UIBlend::AddQuarter}};
+    {"progress", UIElementType::Progress}, {"line", UIElementType::Line}, {"triangle", UIElementType::Triangle}};
 
 json rgb(const std::array<float, 3>& c) { return json::array({c[0], c[1], c[2]}); }
 
@@ -41,6 +39,7 @@ json writeFont(const UIFont& fo) {
         j["size"] = fo.size;
     }
     if (fo.greyLevels) j["greyLevels"] = true;
+    if (fo.shared) j["shared"] = true;
     putExtras(j, fo.extra);
     return j;
 }
@@ -57,6 +56,7 @@ UIFont readFont(const json& j) {
     fo.gap = j.value("gap", fo.gap);
     if (j.contains("advances")) fo.advances = j["advances"].get<std::vector<int>>();
     fo.greyLevels = j.value("greyLevels", false);
+    fo.shared = j.value("shared", false);
     if (fo.source.empty() == fo.bitmap.empty()) fail("font '" + fo.name + "': set exactly one of source and bitmap");
     if (!fo.source.empty() && (fo.size < 4 || fo.size > 64)) fail("font '" + fo.name + "': size must be 4..64");
     if (!fo.bitmap.empty() && (fo.glyphWidth < 1 || fo.glyphWidth > 64 || fo.glyphHeight < 1 || fo.glyphHeight > 64))
@@ -203,6 +203,34 @@ Tilemap readTilemap(const json& j) {
 
 namespace {
 
+json pairs(const std::array<std::array<float, 2>, 3>& v) {
+    json j = json::array();
+    for (const auto& p : v) j.push_back(json::array({p[0], p[1]}));
+    return j;
+}
+
+// Three pairs of fractions 0..1; `where` names the element.
+std::array<std::array<float, 2>, 3> readPairs(const json& j, const char* key, const std::string& where) {
+    std::array<std::array<float, 2>, 3> v{};
+    for (size_t i = 0; i < 3; i++)
+        for (size_t k = 0; k < 2; k++) {
+            v[i][k] = f(j[key].at(i).at(k));
+            if (!(v[i][k] >= 0 && v[i][k] <= 1)) fail(where + ": " + key + " must be 0..1");
+        }
+    return v;
+}
+
+// The fields of a texture: a sheet's cell stands in for the element's own.
+void writeTexture(json& j, const UIElement& e) {
+    j["texture"] = e.texture.empty() ? json(nullptr) : json(e.texture);
+    j["bitDepth"] = int(e.bitDepth);
+    j["cutout"] = e.cutout;
+    if (!e.sheet.empty()) {
+        j["sheet"] = e.sheet;
+        j["cell"] = e.cell;
+    }
+}
+
 json writeElement(const UIElement& e) {
     if (!e.unknown.empty()) return json::parse(e.unknown);
     json j = {{"type", enumTo(e.type, kUITypes)}, {"name", e.name}, {"visible", e.visible}};
@@ -216,7 +244,7 @@ json writeElement(const UIElement& e) {
     }
     j["color"] = rgb(e.color);
     // Written only when not opaque, so scenes without blending keep their bytes.
-    if (e.blend != UIBlend::Opaque) j["blend"] = enumTo(e.blend, kUIBlends);
+    if (e.blend != UIBlend::Opaque) j["blend"] = enumTo(e.blend, kBlends);
     switch (e.type) {
     case UIElementType::Text:
         j["text"] = e.text;
@@ -228,14 +256,18 @@ json writeElement(const UIElement& e) {
         j["value"] = e.value;
         break;
     case UIElementType::Image:
-        j["texture"] = e.texture.empty() ? json(nullptr) : json(e.texture);
-        j["bitDepth"] = int(e.bitDepth);
-        j["cutout"] = e.cutout;
-        if (!e.sheet.empty()) {
-            j["sheet"] = e.sheet;
-            j["cell"] = e.cell;
-        }
+        writeTexture(j, e);
         break;
+    case UIElementType::Triangle: {
+        j["points"] = pairs(e.points);
+        const auto neutral = [](float c) { return uiColorByte(c) == 128; };
+        bool plain = true;
+        for (const auto& c : e.vertexColors) plain &= std::all_of(c.begin(), c.end(), neutral);
+        if (!plain) j["vertexColors"] = json::array({rgb(e.vertexColors[0]), rgb(e.vertexColors[1]), rgb(e.vertexColors[2])});
+        if (e.uv && *e.uv != e.points) j["uv"] = pairs(*e.uv);
+        writeTexture(j, e);
+        break;
+    }
     default:
         break;
     }
@@ -263,7 +295,7 @@ UIElement readElement(const json& j, const std::string& canvas) {
         if (e.anchorMin[i] < 0 || e.anchorMax[i] > 1 || e.anchorMin[i] > e.anchorMax[i])
             fail("canvas '" + canvas + "', element '" + e.name + "': anchors must satisfy 0 <= min <= max <= 1");
     readRgb(j, "color", e.color);
-    if (j.contains("blend")) e.blend = enumFrom(j["blend"], kUIBlends);
+    if (j.contains("blend")) e.blend = enumFrom(j["blend"], kBlends);
     e.text = j.value("text", "");
     if (j.contains("font") && !j["font"].is_null()) e.font = j["font"].get<std::string>();
     if (j.contains("textKey") && j["textKey"].is_string()) e.textKey = j["textKey"].get<std::string>();
@@ -277,14 +309,24 @@ UIElement readElement(const json& j, const std::string& canvas) {
     if (bd != 4 && bd != 8 && bd != 16) fail("canvas '" + canvas + "', element '" + e.name + "': bitDepth must be 4, 8 or 16");
     e.bitDepth = BitDepth(bd);
     e.cutout = j.value("cutout", e.cutout);
-    if (e.type == UIElementType::Image && j.contains("sheet") && !j["sheet"].is_null()) {
+    if (takesTexture(e) && j.contains("sheet") && !j["sheet"].is_null()) {
         e.sheet = j["sheet"].get<std::string>();
         e.cell = j.value("cell", 0);
         if (e.cell < 0 || e.cell > 255) fail("canvas '" + canvas + "', element '" + e.name + "': cell must be 0..255");
     }
+    if (e.type == UIElementType::Triangle) {
+        const std::string where = "canvas '" + canvas + "', element '" + e.name + "'";
+        if (j.contains("points")) e.points = readPairs(j, "points", where);
+        if (j.contains("vertexColors"))
+            for (size_t i = 0; i < 3; i++)
+                for (size_t k = 0; k < 3; k++) e.vertexColors[i][k] = f(j["vertexColors"].at(i).at(k));
+        if (j.contains("uv") && !j["uv"].is_null()) e.uv = readPairs(j, "uv", where);
+    }
     json written = writeElement(e);
-    // "blend" is the element's own even when it says "opaque" (not written back).
+    // These are the element's own even when they say what is not written back
+    // ("opaque", neutral colours, uv equal to the points).
     written["blend"] = nullptr;
+    if (e.type == UIElementType::Triangle) written["vertexColors"] = nullptr, written["uv"] = nullptr;
     e.extra = extrasOf(j, written);
     return e;
 }
@@ -325,6 +367,48 @@ constexpr int kUIElementsVersion = 1;
 
 const std::string& effectiveFont(const UICanvas& canvas, const UIElement& e) {
     return e.font.empty() ? canvas.defaultFont : e.font;
+}
+
+bool takesTexture(const UIElement& e) { return e.type == UIElementType::Image || e.type == UIElementType::Triangle; }
+
+int uiFraction12(float f) { return clampv(roundToInt(f * 4096.f), 0, 4096); }
+
+uint8_t uiColorByte(float c) { return uint8_t(clampv(roundToInt(c * 255.f), 0, 255)); }
+
+std::array<std::array<int, 2>, 3> uiTrianglePoints(const UIElement& e, int x, int y, int w, int h) {
+    std::array<std::array<int, 2>, 3> out{};
+    for (size_t i = 0; i < 3; i++)
+        out[i] = {x + ((uiFraction12(e.points[i][0]) * w + 2048) >> 12), y + ((uiFraction12(e.points[i][1]) * h + 2048) >> 12)};
+    return out;
+}
+
+UiTexels uiTriangleTexels(const UIElement& e, int texW, int texH) {
+    const auto& from = e.uv ? *e.uv : e.points;
+    const int size[2] = {texW, texH};
+    UiTexels out;
+    for (size_t i = 0; i < 3; i++)
+        for (size_t a = 0; a < 2; a++) {
+            const int texel = clampv(roundToInt(from[i][a] * float(size[a])), 0, size[a]);
+            out.end[i][a] = texel == size[a];
+            out.at[i][a] = std::min(texel, size[a] - 1);
+        }
+    return out;
+}
+
+std::array<std::array<int, 2>, 3> uiTriangleDrawnTexels(const UIElement& e, int w, int h, int texW, int texH) {
+    const UiTexels t = uiTriangleTexels(e, texW, texH);
+    const auto p = uiTrianglePoints(e, 0, 0, w, h);
+    gpuraster::Point q[3];
+    for (size_t i = 0; i < 3; i++) q[i] = {p[i][0], p[i][1], 0, 0, 0, t.at[i][0] + t.end[i][0], t.at[i][1] + t.end[i][1]};
+    bool past[2] = {texW < 256, texH < 256};
+    gpuraster::triangle(q[0], q[1], q[2], false, true, w + 1, h + 1, [&](int, int, int, int, int, int u, int v) {
+        past[0] &= u < texW;
+        past[1] &= v < texH;
+    });
+    auto out = t.at;
+    for (size_t i = 0; i < 3; i++)
+        for (size_t a = 0; a < 2; a++) out[i][a] += t.end[i][a] && past[a];
+    return out;
 }
 
 bool blendable(const UICanvas& canvas, const UIElement& e) {

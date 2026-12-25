@@ -25,6 +25,7 @@
 #include "licencesim.hh"
 #include "licencetmd.hh"
 #include "player.hh"
+#include "project_file.hh"
 #include "webexport.hh"
 #include "splashpack.hh"
 #include "texture.hh"
@@ -41,7 +42,7 @@ namespace cli {
 int cmdDisc(int argc, char** argv) {
     Parser p("disc", "Builds a bootable disc image (.bin + .cue) of the scenes, numbered in the order given (the game "
                      "starts in the first). With --project, the volume, licence and music tracks come from "
-                     "<dir>/disc.json; the options override it.");
+                     "its project file, or its disc.json; the options override it.");
     args::PositionalList<std::string> scenesArg(p.args, "scene", "the scenes, the first one first");
     args::ValueFlag<std::string> engineArg(p.args, "psxsplash.ps-exe", "the engine, a LOADER=cdrom build", {"engine"});
     args::ValueFlag<std::string> outArg(p.args, "out.bin", "the image to write", {'o'});
@@ -55,12 +56,16 @@ int cmdDisc(int argc, char** argv) {
                                            {"volume"});
     args::ValueFlagList<std::string> trackArg(p.args, "audio file",
                                               "adds a CD-DA music track, 2 and up in the order given; any --track "
-                                              "replaces disc.json's list",
+                                              "replaces the project's list",
                                               {"track"});
     args::ValueFlagList<std::string> movieArg(p.args, "str file",
                                               "adds a movie (or its .srt subtitles) as MOVIES/<NAME>.STR; any "
-                                              "--movie replaces disc.json's list",
+                                              "--movie replaces the project's list",
                                               {"movie"});
+    args::ValueFlagList<std::string> songArg(p.args, "xm file",
+                                             "adds a song (.xm or .mod) as MUSIC/<NAME>.XMP and .SMP; any --song "
+                                             "replaces the project's list",
+                                             {"song"});
     args::Flag singleSpeedArg(p.args, "single-speed", "has the engine read the whole disc at single speed, for burned discs",
                               {"single-speed"});
     args::Flag archiveArg(p.args, "archive",
@@ -70,7 +75,7 @@ int cmdDisc(int argc, char** argv) {
     const std::vector<std::string> scenePaths = args::get(scenesArg);
     const std::string outPath = args::get(outArg), project = args::get(projectArg), engine = args::get(engineArg),
                       licence = args::get(licenceArg), volume = args::get(volumeArg);
-    std::vector<std::string> tracks, movies;
+    std::vector<std::string> tracks, movies, songs;
     for (const std::string& t : args::get(trackArg)) {
         std::u8string u = fs::absolute(fs::path(t)).u8string();
         tracks.push_back(std::string(u.begin(), u.end()));
@@ -78,6 +83,10 @@ int cmdDisc(int argc, char** argv) {
     for (const std::string& m : args::get(movieArg)) {
         std::u8string u = fs::absolute(fs::path(m)).u8string();
         movies.push_back(std::string(u.begin(), u.end()));
+    }
+    for (const std::string& s : args::get(songArg)) {
+        std::u8string u = fs::absolute(fs::path(s)).u8string();
+        songs.push_back(std::string(u.begin(), u.end()));
     }
     const bool hasLicence = licenceArg, hasVolume = volumeArg, singleSpeed = singleSpeedArg, archive = archiveArg;
     if (scenePaths.empty() || outPath.empty() || engine.empty()) return usage();
@@ -87,9 +96,9 @@ int cmdDisc(int argc, char** argv) {
     try {
         std::vector<const splash::Scene*> ptrs;
         for (const splash::Scene& s : scenes) ptrs.push_back(&s);
-        fs::path root = project.empty() ? fs::path(scenePaths.front()).parent_path() : fs::path(project);
+        fs::path root = project.empty() ? splash::projectRootOf(scenePaths.front()) : fs::path(project);
         splash::DiscSettings disc;
-        if (!project.empty()) disc = splash::readDiscSettings(root / "disc.json");
+        if (!project.empty()) disc = splash::readProjectDisc(root);
         // On the command line a licence file is relative to the working directory.
         if (hasLicence && (licence == "none" || licence == "psxsplash")) {
             disc.licence = licence;
@@ -100,8 +109,9 @@ int cmdDisc(int argc, char** argv) {
         if (hasVolume) disc.volume = volume;
         if (!tracks.empty()) disc.tracks = tracks;
         if (!movies.empty()) disc.movies = movies;
+        if (!songs.empty()) disc.songs = songs;
         if (singleSpeed) disc.singleSpeed = true;
-        const splash::VramSettings vram = splash::readVramSettings(root / "vram.json");
+        const splash::VramSettings vram = splash::readProjectVram(root);
         splash::DiscResult r = archive ? splash::exportArchiveDisc(ptrs, root, engine, outPath, names.front(), names,
                                                                    vram, disc)
                                        : splash::exportDisc(ptrs, root, engine, outPath, names.front(), names, vram, disc);

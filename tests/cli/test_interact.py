@@ -83,4 +83,9 @@ def test_interact(cli, tmp_path, check):
     rr = subprocess.run([cli, 'resave', src, dst], capture_output=True, text=True)
     saved = json.load(open(dst)) if rr.returncode == 0 else {}
     comps = [c for o in saved.get('objects', []) if o['name'] == 'Lit' for c in o['components'] if c['type'] == 'interactable']
+    _, d4 = export(scene(lit={'shape': 'box'}, far={'shape': 'sphere'}))
+    r4 = records(d4)[1]
+    check('shape box: bit 6, a sphere has none', r4[0]['flags'] & 0x40 and not r4[1]['flags'] & 0x40, r4)
+    rb, _ = export(scene(lit={'shape': 'cylinder'}))
+    check('an interactable cylinder is refused', rb.returncode != 0 and 'shape must be sphere or box' in rb.stderr, (rb.returncode, rb.stderr))
     check('resave keeps facingAngle', comps and comps[0].get('facingAngle') == 37.5, (rr.stderr, comps))

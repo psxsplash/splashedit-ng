@@ -155,9 +155,10 @@ void squiggle(ImDrawList* dl, float x0, float x1, float y, ImU32 col) {
 
 // --- The editor ---------------------------------------------------------------
 
-void openCompletion(ScriptTabs::Tab& t, bool forced) {
+void openCompletion(ScriptTabs::Tab& t, bool forced, const BlocksView::Context& scene) {
     t.compForced = forced;
-    t.comp = lua::complete(t.script.buffer.lines(), t.script.buffer.cursor(), forced);
+    t.comp = lua::complete(t.script.buffer.lines(), t.script.buffer.cursor(), forced,
+                           {{"TimelineEvents", scene.events}, {"TriggerBoxes", scene.triggers}});
     t.compOpen = !t.comp.items.empty();
     t.compSel = 0;
     t.compTop = 0;

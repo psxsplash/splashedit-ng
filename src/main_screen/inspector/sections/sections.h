@@ -82,6 +82,8 @@ struct ObjectInspector {
     std::function<void(const std::string&, ImRect)> nameVec3{};
 };
 
+// sections/in_game.cpp
+void inGameSection(ObjectInspector& cx);
 // sections/prefab_import.cpp
 void prefabInstanceSection(ObjectInspector& cx);
 void modelImportSection(ObjectInspector& cx);
@@ -96,6 +98,7 @@ void scriptSection(ObjectInspector& cx);
 void playerSection(ObjectInspector& cx);
 void navigationSection(ObjectInspector& cx);
 void triggerSection(ObjectInspector& cx);
+void hitBoxSection(ObjectInspector& cx);
 void roomSection(ObjectInspector& cx);
 // sections/terrain_walkoff_portal.cpp
 void terrainSection(ObjectInspector& cx);

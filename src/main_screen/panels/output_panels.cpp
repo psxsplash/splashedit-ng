@@ -36,6 +36,9 @@ BlocksView::Context blockContext(const editor::Document& doc) {
         if (fo.activeInHierarchy && fo.object->light && fo.object->light->runtime) add(c.lights, fo.object->name);
     for (const splash::FlatObject& fo : splash::flatten(doc.scene()))
         if (fo.activeInHierarchy && fo.object->particles) add(c.emitters, fo.object->name);
+    const std::vector<splash::FlatObject> flat = splash::flatten(doc.scene());
+    for (const splash::FlatObject* fo : splash::exportedTriggers(flat)) add(c.triggers, fo->object->name);
+    for (const splash::TimelineEvent& e : doc.scene().timelineEvents) add(c.events, e.name);
     // The project's string keys and the scene's UI text elements ("Canvas/Element").
     editor::projectStrings().sync(doc.projectRoot());
     for (const splash::StringEntry& e : editor::projectStrings().table().entries) add(c.stringKeys, e.key);
@@ -197,7 +200,7 @@ static void networkView(State& st, float tableH = 340) {
     }
     const std::vector<rl::Connection> conns = p.relay->connections();
     std::vector<rl::Packet> live;
-    if (!p.netPaused) live = p.relay->packets();
+    if (!p.netPaused) live = p.relay->packets(), p.netFrozen.clear();
     const std::vector<rl::Packet>& all = p.netPaused ? p.netFrozen : live;
 
     // What the relay is doing, in one line, and Pause at the right.
@@ -226,8 +229,8 @@ static void networkView(State& st, float tableH = 340) {
         if (button("net.pause", at, ic, label, p.netPaused ? ButtonKind::Secondary : ButtonKind::Ghost,
                    nullptr, p.netPaused ? "Show packets as they come again" : "Hold the list still to read it; the relay keeps routing")) {
             p.netPaused = !p.netPaused;
-            if (p.netPaused) p.netFrozen = p.relay->packets();
-            else p.netFrozen.clear();
+            // What this frame shows, not the relay's list as it is by now.
+            if (p.netPaused) p.netFrozen = live;
             scriptLine(nullptr, std::string("net: ") + (p.netPaused ? "paused" : "resumed"));
         }
         nameRect("net.pause", ImRect(at, at + ImVec2(bw, rowH)));
@@ -403,25 +406,7 @@ void playOutput(State& st, const editor::Document& doc, bool docked, bool inWind
             restartPlay(st, doc);
     }
     // Out in its own window the header's Attach brings it back (drawPanelWindow).
-    if (!inWindow) {
-        const char* moveLabel = docked ? "Pop up" : "Dock";
-        const float mw = buttonWidth(icon::panelTop, moveLabel);
-        const ImVec2 mp(c.x + ImGui::GetContentRegionAvail().x - mw, c.y);
-        if (button(docked ? "play.popup" : "play.dock", mp, icon::panelTop, moveLabel, ButtonKind::Ghost, nullptr,
-                   docked ? "Show the output in a popup off the status bar again, as it was"
-                          : "Keep the output on screen in a Console tab beside the Project panel")) {
-            setConsoleDocked(st, !docked);
-            if (docked) p.openOutput = true;
-        }
-        nameRect(docked ? "play.popup" : "play.dock", ImRect(mp, mp + ImVec2(mw, size::field + 6)));
-        // Beside it: out to a window of its own (#345).
-        const float dw = buttonWidth(icon::appWindow, "Own window");
-        const ImVec2 dp(mp.x - space::sm - dw, c.y);
-        if (button("play.detach", dp, icon::appWindow, "Own window", ButtonKind::Ghost, nullptr,
-                   "Show the output in a window of its own, outside the editor's; closing that window brings it back"))
-            setPanelDetached(st, editor::DetachPanel::Console, true);
-        nameRect("play.detach", ImRect(dp, dp + ImVec2(dw, size::field + 6)));
-    }
+    if (!inWindow) consoleMoveButtons(st, c, docked);
     ImGui::Dummy(ImVec2(1, size::field + 6));
 }
 
@@ -494,19 +479,7 @@ float playStatus(ImDrawList* dl, ImRect bar, float x, float maxX, State& st, con
 // panel like the Frame tab, so it stays on screen beside the Scene, UI or
 // script tab and the Game view. consoleDock takes the bottom of `area` (the
 // bar above it drags its height) and returns what is left above.
-ImRect consoleDock(State& st, ImRect area) {
-    const float g = size::gutter, lo = 160;
-    const float hi = std::max(lo, area.GetHeight() - 160);
-    st.consoleHeight = std::clamp(st.consoleHeight, lo, hi);
-    const ImRect bar(ImVec2(area.Min.x, area.Max.y - st.consoleHeight - g), ImVec2(area.Max.x, area.Max.y - st.consoleHeight));
-    ImGui::SetCursorScreenPos(bar.Min);
-    ImGui::InvisibleButton("##consolesplit", ImMax(bar.GetSize(), ImVec2(1, 1)));
-    nameRect("console.split", bar);
-    if (ImGui::IsItemHovered() || ImGui::IsItemActive()) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
-    if (ImGui::IsItemActive()) st.consoleHeight = std::clamp(st.consoleHeight - ImGui::GetIO().MouseDelta.y, lo, hi);
-    st.consoleRect = ImRect(ImVec2(area.Min.x, area.Max.y - st.consoleHeight), area.Max);
-    return ImRect(area.Min, ImVec2(area.Max.x, bar.Min.y));
-}
+ImRect consoleDock(State& st, ImRect area) { return bottomDock(area, st.play.tools.dockHeight, &st.consoleRect); }
 
 void consoleTab(State& st, ImDrawList* dl, const editor::Document& doc, float tabsW) {
     State::Play& p = st.play;
@@ -520,33 +493,12 @@ void consoleTab(State& st, ImDrawList* dl, const editor::Document& doc, float ta
     nameRect("console.panel", r);
     const ImRect body(ImVec2(r.Min.x + pad, head.Max.y + pad), ImVec2(r.Max.x - pad, r.Max.y - pad));
     const bool hasOutput = !p.cons[0].emu.output().empty() || p.relay;
-    if (!hasOutput) {
-        Fonts& f = fonts();
-        const float cy = head.GetCenter().y;
-        text(dl, ImVec2(head.Min.x + tabsW + space::md, cy - 8), f.medium, type::label, color::textDim,
-             p.build.valid() ? "Building for Play..." : "Nothing printed yet: Play (F5) prints here.");
-        const char* label = "Pop up";
-        const float mw = buttonWidth(icon::panelTop, label);
-        const ImVec2 mp(head.Max.x - space::md - mw, cy - (size::field + 6) / 2);
-        if (button("play.popup", mp, icon::panelTop, label, ButtonKind::Ghost, nullptr,
-                   "Show the output in a popup off the status bar again, as it was"))
-            setConsoleDocked(st, false);
-        nameRect("play.popup", ImRect(mp, mp + ImVec2(mw, size::field + 6)));
-        const float dw = buttonWidth(icon::appWindow, "Own window");
-        const ImVec2 dp(mp.x - space::sm - dw, mp.y);
-        if (button("play.detach", dp, icon::appWindow, "Own window", ButtonKind::Ghost, nullptr,
-                   "Show the output in a window of its own, outside the editor's; closing that window brings it back"))
-            setPanelDetached(st, editor::DetachPanel::Console, true);
-        nameRect("play.detach", ImRect(dp, dp + ImVec2(dw, size::field + 6)));
-        scriptLine("console.dock", "console: docked, empty");
-        return;
-    }
     ImGui::SetCursorScreenPos(body.Min);
     ImGui::BeginChild("##consoletab", body.GetSize(), ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
                                                                                ImGuiWindowFlags_NoBackground);
-    playOutput(st, doc, true);
+    consoleStack(st, doc, false);
     ImGui::EndChild();
-    scriptLine("console.dock", "console: docked");
+    scriptLine("console.dock", hasOutput ? "console: docked" : "console: docked, empty");
 }
 
 }  // namespace mainscreen

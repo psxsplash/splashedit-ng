@@ -25,7 +25,10 @@ struct Hat {
     std::string_view op, name, params;
     bool self;
 };
-extern const Hat kHats[11];
+extern const Hat kHats[17];
 extern const std::set<std::string, std::less<>> kReserved;
+
+// s as a quoted Lua string literal.
+std::string luaString(const std::string& s);
 
 }  // namespace splash::blocks_detail

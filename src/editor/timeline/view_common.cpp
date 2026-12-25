@@ -8,6 +8,7 @@
 #include <set>
 
 #include "editor/document.hh"
+#include "timelineevents.hh"
 #include "editor/timeline/view_internal.hh"
 #include "ui/icons.h"
 #include "ui/theme.h"
@@ -22,6 +23,9 @@ ImU32 trackColor(TrackType t) {
     if (t == TrackType::CameraPosition || t == TrackType::CameraRotation || t == TrackType::CameraH) return rgb(0x5ccfe0);
     if (v >= 5 && v <= 9) return rgb(0xd98ad2);
     if (splash::isScreenTrack(t)) return rgb(0xe8a33c);
+    if (t == TrackType::ParticleEvent) return rgb(0xf0d060);
+    if (t == TrackType::RoomVisible) return rgb(0x8fd18a);
+    if (t == TrackType::LuaEvent) return rgb(0xb59cf0);
     if (v >= 14) return color::warn;
     if (t == TrackType::RumbleSmall || t == TrackType::RumbleLarge) return color::textDim;
     return color::good;
@@ -29,8 +33,24 @@ ImU32 trackColor(TrackType t) {
 
 ImU32 withAlpha(ImU32 c, int a) { return (c & 0x00ffffffu) | (ImU32(a) << IM_COL32_A_SHIFT); }
 
-std::string fmtValue(TrackType t, const KeyValue& v) {
+std::string fmtValue(const editor::Document& doc, TrackType t, const KeyValue& v) {
     if (editor::isDiscrete(t)) return v[0] > 0.5f ? "on" : "off";
+    if (t == TrackType::RoomVisible) {
+        const int r = int(std::lround(v[0]));
+        const std::vector<std::string> rooms = editor::roomNames(doc);
+        std::string s = (r >= 0 && r < int(rooms.size()) ? rooms[size_t(r)] : "Room " + std::to_string(r)) + (v[1] > 0.5f ? " shown" : " hidden");
+        return v[2] > 0.5f ? s + ", forced" : s;
+    }
+    if (t == TrackType::LuaEvent) {
+        const int id = int(std::lround(v[0]));
+        const splash::TimelineEvent* e = splash::findTimelineEvent(doc.scene().timelineEvents, id);
+        return (e ? e->name : "Event " + std::to_string(id)) + ", arg " + std::to_string(int(std::lround(v[1])));
+    }
+    if (t == TrackType::ParticleEvent) {
+        const int a = int(std::lround(v[0]));
+        if (a != int(splash::ParticleAction::Burst)) return editor::particleActionName(a);
+        return std::string("Burst ") + std::to_string(std::max(0, int(std::lround(v[1]))));
+    }
     if (t == TrackType::ScreenFadeColor) {
         char c[48];
         std::snprintf(c, sizeof c, "#%02X%02X%02X", int(std::clamp(v[0], 0.f, 1.f) * 255 + 0.5f),

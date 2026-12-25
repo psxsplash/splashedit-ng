@@ -1,5 +1,7 @@
 #include "blocks.hh"
 #include "blocks/internal.hh"
+#include "timelineevents.hh"
+#include "triggernames.hh"
 
 #include <algorithm>
 #include <cmath>
@@ -12,20 +14,7 @@ namespace splash {
 
 using namespace blocks_detail;
 
-namespace {
-
-using K = BlockKind;
-using F = BlockField;
-
-// ---- Lua ----------------------------------------------------------------
-
-// Lua 5.2 binary precedence, low to high; atoms are names, calls, literals.
-enum Prec { Or = 1, And, Cmp, Concat, Add, Mul, Unary, Atom };
-
-struct Expr {
-    std::string s;
-    int prec = Atom;
-};
+namespace blocks_detail {
 
 std::string luaString(const std::string& s) {
     std::string o = "\"";
@@ -43,6 +32,23 @@ std::string luaString(const std::string& s) {
     }
     return o + "\"";
 }
+
+}  // namespace blocks_detail
+
+namespace {
+
+using K = BlockKind;
+using F = BlockField;
+
+// ---- Lua ----------------------------------------------------------------
+
+// Lua 5.2 binary precedence, low to high; atoms are names, calls, literals.
+enum Prec { Or = 1, And, Cmp, Concat, Add, Mul, Unary, Atom };
+
+struct Expr {
+    std::string s;
+    int prec = Atom;
+};
 
 bool allDigits(std::string_view s) {
     return !s.empty() && std::all_of(s.begin(), s.end(), [](char c) { return c >= '0' && c <= '9'; });
@@ -207,6 +213,12 @@ struct Gen {
         return luaString(b.field);
     }
 
+    // A trigger box by its object's name: the export gives scripts the indexes.
+    std::string trigger(const Block& b, const std::string& at) {
+        if (b.field.empty()) error(at, "no trigger chosen");
+        return triggerBoxExpr(b.field);
+    }
+
     std::string colour(const Block& b, const std::string& at) {
         int r = 0, g = 0, bl = 0;
         if (!parseBlockColor(b.field, r, g, bl)) error(at, b.field.empty() ? "no colour chosen" : "not a colour: " + b.field);
@@ -304,8 +316,14 @@ struct Gen {
             if (!hat->self) error(at, "my name is not available in " + std::string(hat->op));
             return {"Actor.GetName(self)", Atom};
         }
+        if (op == "event_number") {
+            if (hat->op != "on_timeline_event") error(at, "the event's number is only there under a timeline event");
+            return {"eventNumber", Atom};
+        }
         if (op == "position_x" || op == "position_y" || op == "position_z")
             return {"Entity.GetPosition(" + object(b, at).s + ")." + op.substr(9), Atom};
+        if (op == "in_trigger") return {"Trigger.IsInside(" + trigger(b, at) + ")", Atom};
+        if (op == "in_range") return {"Interact.IsInside(" + object(b, at).s + ")", Atom};
         // nil (no such path) reads 0, so = < > keep working.
         if (op == "path_progress") return {"(Path.GetProgress(" + object(b, at).s + ") or 0)", Atom};
         if (op == "path_running") return {"Path.IsRunning(" + object(b, at).s + ")", Atom};
@@ -400,6 +418,8 @@ struct Gen {
                 line(out, depth, "Light.SetEnabled(" + light(b, at) + (op == "light_on" ? ", true)" : ", false)"));
             } else if (op == "particles_play" || op == "particles_stop") {
                 line(out, depth, std::string(op == "particles_play" ? "Particles.Play(" : "Particles.Stop(") + emitter(b, at) + ")");
+            } else if (op == "trigger_on" || op == "trigger_off") {
+                line(out, depth, "Trigger.SetEnabled(" + trigger(b, at) + (op == "trigger_on" ? ", true)" : ", false)"));
             } else if (op == "particles_burst") {
                 const std::string e = emitter(b, at);
                 line(out, depth, "Particles.Burst(" + e + ", " + input(b, 0, at).s + ")");
@@ -542,7 +562,9 @@ LuaGen blocksToLua(const BlockScript& script) {
     for (const Hat& hat : kHats) {
         g.hat = &hat;
         bool buttons = hat.op == "on_button_press" || hat.op == "on_button_release";
-        std::vector<std::vector<Part>> arms(buttons ? kButtons.size() : 1);
+        const bool events = hat.op == "on_timeline_event";
+        std::vector<std::string> eventNames;  // an arm each, in the order of their first stack
+        std::vector<std::vector<Part>> arms(buttons ? kButtons.size() : events ? 0 : 1);
         bool any = false;
         for (size_t si = 0; si < script.stacks.size(); si++) {
             const std::vector<Block>& blocks = script.stacks[si].blocks;
@@ -559,12 +581,23 @@ LuaGen blocksToLua(const BlockScript& script) {
                 }
                 arm = size_t(it - kButtons.begin());
                 if (!blocks[0].player.empty()) p.player = std::stoi(g.player(blocks[0], at));
+            } else if (events) {
+                const std::string at = Gen::where(prefix, "block ", 1, blocks[0]);
+                if (!isLuaName(blocks[0].field)) {
+                    g.error(at, blocks[0].field.empty() ? "no event chosen" : "\"" + blocks[0].field + "\" is not an event's name");
+                    continue;
+                }
+                arm = size_t(std::find(eventNames.begin(), eventNames.end(), blocks[0].field) - eventNames.begin());
+                if (arm == eventNames.size()) {
+                    eventNames.push_back(blocks[0].field);
+                    arms.emplace_back();
+                }
             } else if (!blocks[0].player.empty()) {
                 g.error(Gen::where(prefix, "block ", 1, blocks[0]), "has a player, but the block takes none");
             }
             g.stopAt.clear();
             p.task = waits(blocks, 1, waits);
-            int depth = (buttons ? 2 : 1) + (p.player ? 1 : 0) + (p.task ? 1 : 0);
+            int depth = (buttons || events ? 2 : 1) + (p.player ? 1 : 0) + (p.task ? 1 : 0);
             g.statements(std::vector<Block>(blocks.begin() + 1, blocks.end()), depth, prefix, 2, p.code);
             p.stopAt = g.stopAt;
             arms[arm].push_back(std::move(p));
@@ -585,6 +618,7 @@ LuaGen blocksToLua(const BlockScript& script) {
                 if (p.task) {
                     std::string name(hat.name);
                     if (buttons) name += "_" + std::string(kButtons[a]);
+                    if (events) name += "_" + eventNames[a];
                     if (count > 1) name += "_" + std::to_string(++n);
                     tasks.push_back(name);
                     p.code = pad(d) + "startTask(\"" + name + "\", function()\n" + p.code + pad(d) + "end)\n";
@@ -616,6 +650,10 @@ LuaGen blocksToLua(const BlockScript& script) {
                 }
                 if (!first) f += pad(1) + "end\n";
             }
+        } else if (events) {
+            for (size_t e = 0; e < arms.size(); e++)
+                f += pad(1) + (e ? "elseif" : "if") + " eventId == TimelineEvents." + eventNames[e] + " then\n" + armBody(e, 2);
+            f += pad(1) + "end\n";
         } else {
             f += armBody(0, 1);
         }

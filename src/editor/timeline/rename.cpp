@@ -5,6 +5,7 @@
 #include <cmath>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <limits>
 #include <map>
@@ -19,6 +20,7 @@
 #include "editor/lua_editor.hh"
 #include "editor/player_view.hh"
 #include "splashpack.hh"
+#include "timelineevents.hh"
 #include "editor/timeline/internal.hh"
 
 namespace editor {
@@ -97,13 +99,13 @@ public:
         std::string path;  // project relative
         std::string before, after;
     };
-    RenameCommand(TimelineCommand seq, std::vector<File> files) : m_seq(std::move(seq)), m_files(std::move(files)) {}
+    RenameCommand(std::unique_ptr<Command> scene, std::vector<File> files) : m_scene(std::move(scene)), m_files(std::move(files)) {}
     void apply(Document& doc) override {
-        m_seq.apply(doc);
+        m_scene->apply(doc);
         write(doc, false);
     }
     void revert(Document& doc) override {
-        m_seq.revert(doc);
+        m_scene->revert(doc);
         write(doc, true);
     }
     std::vector<std::string> written, failed;  // by the last apply or revert
@@ -123,7 +125,7 @@ private:
         }
         if (!written.empty()) doc.refreshAssets(written);  // open script tabs reload from this
     }
-    TimelineCommand m_seq;
+    std::unique_ptr<Command> m_scene;
     std::vector<File> m_files;
 };
 
@@ -295,7 +297,7 @@ std::vector<int> literalLines(const std::string& lua, const std::string& name, c
 // held in a variable such a call is passed.
 std::set<size_t> seqLiterals(const std::string& s, SeqKind kind, const std::string& from) {
     static const char* const cutsceneFns[] = {"Play"};
-    static const char* const animationFns[] = {"Play", "Stop", "IsPlaying"};
+    static const char* const animationFns[] = {"Play", "Stop", "IsPlaying", "Pause", "Resume", "IsPaused"};
     const bool cs = kind == SeqKind::Cutscene;
     const std::string table = cs ? "Cutscene" : "Animation";
     const std::span<const char* const> fns = cs ? std::span<const char* const>(cutsceneFns) : std::span<const char* const>(animationFns);
@@ -390,37 +392,66 @@ std::string renameSeqInLua(const std::string& s, SeqKind kind, const std::string
 
 namespace {
 
-void renameCutscenes(std::vector<splash::Block>& list, const std::string& from, const std::string& to, int* n);
-
-void renameCutscenes(splash::Block& b, const std::string& from, const std::string& to, int* n) {
-    if (b.op == "play_cutscene" && b.field == from) {
-        b.field = to;
-        ++*n;
+// Every `op` block whose field is `from` gets `to`.
+void renameFields(std::vector<splash::Block>& list, std::string_view op, const std::string& from, const std::string& to, int* n) {
+    for (splash::Block& b : list) {
+        if (b.op == op && b.field == from) {
+            b.field = to;
+            ++*n;
+        }
+        renameFields(b.args, op, from, to, n);
+        for (std::vector<splash::Block>& body : b.bodies) renameFields(body, op, from, to, n);
     }
-    for (splash::Block& a : b.args) renameCutscenes(a, from, to, n);
-    for (std::vector<splash::Block>& body : b.bodies) renameCutscenes(body, from, to, n);
 }
 
-void renameCutscenes(std::vector<splash::Block>& list, const std::string& from, const std::string& to, int* n) {
-    for (splash::Block& b : list) renameCutscenes(b, from, to, n);
-}
-
-}  // namespace
-
-std::string renameSeqInBlocks(const std::string& text, SeqKind kind, const std::string& from, const std::string& to, int* count) {
+std::string renameInBlocks(const std::string& text, std::string_view op, const std::string& from, const std::string& to, int* count) {
     int n = 0;
     if (count) *count = 0;
-    // Animations have no block; only play_cutscene names a sequence.
-    if (kind != SeqKind::Cutscene) return text;
     splash::BlockScript script;
     try {
         script = splash::parseBlocks(text, "");
     } catch (const std::exception&) {
         return text;
     }
-    for (splash::BlockStack& st : script.stacks) renameCutscenes(st.blocks, from, to, &n);
+    for (splash::BlockStack& st : script.stacks) renameFields(st.blocks, op, from, to, &n);
     if (count) *count = n;
     return n ? splash::saveBlocks(script) : text;
+}
+
+}  // namespace
+
+std::string renameSeqInBlocks(const std::string& text, SeqKind kind, const std::string& from, const std::string& to, int* count) {
+    if (kind == SeqKind::Cutscene) return renameInBlocks(text, "play_cutscene", from, to, count);
+    if (count) *count = 0;  // animations have no block
+    return text;
+}
+
+std::string renameEventInLua(const std::string& lua, const std::string& from, const std::string& to, int* count) {
+    const std::vector<LuaTok> t = lexLua(lua).toks;
+    std::string out;
+    size_t copied = 0;
+    int n = 0;
+    for (size_t i = 0; i + 2 < t.size(); ++i) {
+        if (!nameTok(t[i]) || t[i].text != "TimelineEvents") continue;
+        // Not a field of another table, but _G's is it.
+        if (i > 0 && (t[i - 1].text == ":" || (t[i - 1].text == "." && !(i > 1 && t[i - 2].text == "_G")))) continue;
+        const LuaTok& name = t[i + 2];
+        const bool field = t[i + 1].text == "." && name.text == from;
+        const bool quoted = t[i + 1].text == "[" && i + 3 < t.size() && t[i + 3].text == "]" && stringText(name) == from;
+        if (!field && !quoted) continue;
+        const size_t at = name.off + (quoted ? 1 : 0);
+        out.append(lua, copied, at - copied);
+        out += to;
+        copied = at + from.size();
+        ++n;
+    }
+    out.append(lua, copied, std::string::npos);
+    if (count) *count = n;
+    return out;
+}
+
+std::string renameEventInBlocks(const std::string& text, const std::string& from, const std::string& to, int* count) {
+    return renameInBlocks(text, "on_timeline_event", from, to, count);
 }
 
 // A block script goes through renameSeqInBlocks, anything else is Lua.
@@ -434,17 +465,16 @@ std::vector<std::string> sceneScripts(const Document& doc) {
     return out;
 }
 
-bool renameSequence(Document& doc, SeqRef ref, const std::string& name, ScriptRenames* scripts) {
-    if (!valid(doc, ref) || *seqName(doc, ref) == name || !seqNameProblem(doc, ref, name).empty()) return false;
-    const std::string old = *seqName(doc, ref);
-    std::vector<splash::Cutscene> cs = doc.scene().cutscenes;
-    std::vector<splash::Animation> as = doc.scene().animations;
-    (ref.kind == SeqKind::Cutscene ? cs[size_t(ref.index)].name : as[size_t(ref.index)].name) = name;
+namespace {
+
+// Runs `step` with `rewrite` over the text of the scene's scripts on disk, as
+// one undo step. `scanned` gets each script read, its text as it stands after.
+ScriptRenames renameWithScripts(Document& doc, std::unique_ptr<Command> step,
+                                const std::function<std::string(const std::string& text, bool blocks, int* n)>& rewrite,
+                                std::vector<std::pair<std::string, std::string>>* scanned) {
     ScriptRenames result;
     std::vector<RenameCommand::File> files;
     std::map<std::string, int> refs;
-    std::map<std::string, std::string> written;                // path: text after, for the files rewritten
-    std::vector<std::pair<std::string, std::string>> scanned;  // path, text before
     // An unsaved scene has no project to find its scripts in.
     if (!doc.projectRoot().empty())
         for (const std::string& p : sceneScripts(doc)) {
@@ -456,30 +486,91 @@ bool renameSequence(Document& doc, SeqRef ref, const std::string& name, ScriptRe
                 result.failed.push_back(p);
                 continue;
             }
-            scanned.emplace_back(p, *text);
+            if (scanned) scanned->emplace_back(p, *text);
             int n = 0;
-            std::string after = isBlocks(p) ? renameSeqInBlocks(*text, ref.kind, old, name, &n)
-                                            : renameSeqInLua(*text, ref.kind, old, name, &n);
+            std::string after = rewrite(*text, isBlocks(p), &n);
             if (!n) continue;
             refs[p] = n;
-            written[p] = after;
             files.push_back({p, *text, std::move(after)});
         }
-    auto cmd = std::make_unique<RenameCommand>(
-        TimelineCommand(doc.scene().cutscenes, doc.scene().animations, std::move(cs), std::move(as), std::string()),
-        std::move(files));
+    const std::vector<RenameCommand::File> rewritten = files;
+    auto cmd = std::make_unique<RenameCommand>(std::move(step), std::move(files));
     RenameCommand* raw = cmd.get();
     doc.execute(std::move(cmd));
     result.files = raw->written;
     for (const std::string& f : raw->written) result.refs += refs[f];
     for (const std::string& f : raw->failed) result.failed.push_back(f);
-    // What still spells the old name, as the files now stand, but for the
-    // literals that name the other kind of sequence.
+    if (scanned)
+        for (auto& [p, text] : *scanned)
+            for (const RenameCommand::File& f : rewritten)
+                if (f.path == p && std::find(raw->written.begin(), raw->written.end(), p) != raw->written.end()) text = f.after;
+    return result;
+}
+
+}  // namespace
+
+int timelineEventUses(const Document& doc, int id) {
+    int n = 0;
+    auto count = [&](const std::vector<CutsceneTrack>& tracks) {
+        for (const CutsceneTrack& t : tracks)
+            if (t.type == TrackType::LuaEvent)
+                for (const Keyframe& k : t.keyframes) n += std::lround(k.value[0]) == id;
+    };
+    for (const splash::Cutscene& c : doc.scene().cutscenes) count(c.tracks);
+    for (const splash::Animation& a : doc.scene().animations) count(a.tracks);
+    return n;
+}
+
+bool renameTimelineEvent(Document& doc, int id, const std::string& name, ScriptRenames* scripts) {
+    const std::vector<splash::TimelineEvent>& now = doc.scene().timelineEvents;
+    if (!splash::isLuaName(name)) return false;
+    std::vector<splash::TimelineEvent> after = now;
+    std::string old;
+    for (splash::TimelineEvent& e : after) {
+        if (e.name == name) return false;
+        if (e.id != id) continue;
+        old = e.name;
+        e.name = name;
+    }
+    if (old.empty()) return false;
+    ScriptRenames r = renameWithScripts(
+        doc, std::make_unique<TimelineEventsCommand>(now, std::move(after)),
+        [&](const std::string& text, bool blocks, int* n) {
+            return blocks ? renameEventInBlocks(text, old, name, n) : renameEventInLua(text, old, name, n);
+        },
+        nullptr);
+    if (scripts) *scripts = std::move(r);
+    return true;
+}
+
+bool removeTimelineEvent(Document& doc, int id) {
+    const std::vector<splash::TimelineEvent>& now = doc.scene().timelineEvents;
+    if (timelineEventUses(doc, id)) return false;
+    std::vector<splash::TimelineEvent> after = now;
+    if (!std::erase_if(after, [&](const splash::TimelineEvent& e) { return e.id == id; })) return false;
+    doc.execute(std::make_unique<TimelineEventsCommand>(now, std::move(after)), false);
+    return true;
+}
+
+bool renameSequence(Document& doc, SeqRef ref, const std::string& name, ScriptRenames* scripts) {
+    if (!valid(doc, ref) || *seqName(doc, ref) == name || !seqNameProblem(doc, ref, name).empty()) return false;
+    const std::string old = *seqName(doc, ref);
+    std::vector<splash::Cutscene> cs = doc.scene().cutscenes;
+    std::vector<splash::Animation> as = doc.scene().animations;
+    (ref.kind == SeqKind::Cutscene ? cs[size_t(ref.index)].name : as[size_t(ref.index)].name) = name;
+    std::vector<std::pair<std::string, std::string>> scanned;  // path, text as it stands now
+    ScriptRenames result = renameWithScripts(
+        doc,
+        std::make_unique<TimelineCommand>(doc.scene().cutscenes, doc.scene().animations, std::move(cs), std::move(as), std::string()),
+        [&](const std::string& text, bool blocks, int* n) {
+            return blocks ? renameSeqInBlocks(text, ref.kind, old, name, n) : renameSeqInLua(text, ref.kind, old, name, n);
+        },
+        &scanned);
+    // What still spells the old name, but for the literals that name the
+    // other kind of sequence.
     const SeqKind other = ref.kind == SeqKind::Cutscene ? SeqKind::Animation : SeqKind::Cutscene;
-    for (const auto& [p, before] : scanned) {
+    for (const auto& [p, text] : scanned) {
         if (isBlocks(p)) continue;  // a block names a cutscene in its field, never in a loose literal
-        const bool now = std::find(raw->written.begin(), raw->written.end(), p) != raw->written.end();
-        const std::string& text = now ? written[p] : before;
         for (int line : literalLines(text, old, seqLiterals(text, other, old)))
             result.leftovers.push_back(p + ":" + std::to_string(line));
     }

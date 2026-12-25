@@ -133,3 +133,20 @@ def test_shine(editor, keep, check):
                   struct.unpack_from('<i', d, go + 12)[0] == round(1 / 100 * 4096), (pc, flags))
     else:
         check('the export is v30 with one shine record: strength 32, half, 12 Tris', False, e.stdout + e.stderr)
+
+    # A floor whose texture repeats: the overlay is cut into the pieces the
+    # floor is drawn in and the export makes of it, or it would snap to other
+    # places than the floor and go missing up close.
+    floor = next(c for c in find(saved['objects'], 'Floor')['components'] if c['type'] == 'mesh')
+    del mesh['materials'][0]['shine']
+    floor['materials'][0]['shine'] = {'texture': 'textures/env.png', 'strength': 1.0, 'blend': 'add'}
+    json.dump(saved, open(scene, 'w'))
+    e = subprocess.run([cli, 'export', scene, '-o', pack], capture_output=True, text=True)
+    d = open(pack, 'rb').read() if e.returncode == 0 else b''
+    table = struct.unpack_from('<I', d, 164)[0] if len(d) >= 168 else 0
+    pieces = struct.unpack_from('<H', d, table + 6)[0] if table else 0
+    rc, rects, out = run([], os.path.join(root, 'floor.png'))
+    previews = [l for l in out if l.startswith('shine preview: ')]
+    source = sum(len(s) for s in json.load(open(os.path.join(proj, floor['mesh'])))['submeshes']) // 3
+    check('the overlay on a repeating floor is cut as the floor is', pieces > source and
+          previews[-1:] == ['shine preview: %d triangles' % pieces], (source, pieces, previews))

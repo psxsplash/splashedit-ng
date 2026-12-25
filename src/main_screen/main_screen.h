@@ -22,6 +22,8 @@
 #include "editor/asset_browser_view.hh"
 #include "editor/hardware.hh"
 #include "editor/live_export.hh"
+#include "editor/song_sizes.hh"
+#include "editor/livestate.hh"
 #include "editor/meter_fixes.hh"
 #include "editor/log_view.hh"
 #include "editor/model_import.hh"
@@ -58,6 +60,12 @@ namespace mainscreen {
 // Where an imported model goes (see editor::ModelTarget).
 using ModelTarget = editor::ModelTarget;
 
+// A camera in world units, yaw 0 along +Z, pitch above 0 down, radians.
+struct LookFrom {
+    splash::Vec3 eye;
+    float yaw = 0, pitch = 0;
+};
+
 struct State {
     int tool = 1;        // 0 hand, 1 move, 2 rotate, 3 scale, 4 paint (vertex colours)
     int viewMode = 0;    // 0 PS1, 1 clean
@@ -73,6 +81,7 @@ struct State {
     // the preferences (editor::loadProjectionH), loaded for `projHProject`.
     bool playerView = false;
     std::optional<viewport::Ps1View::Pose> playerViewBack;
+    std::optional<LookFrom> lookFrom;  // the Scene view goes there on its next frame
     int projH = 120;
     std::filesystem::path projHProject;
     bool projHLoaded = false;
@@ -120,8 +129,7 @@ struct State {
     bool openAddObject = false;
     bool openAddComponent = false;
     std::string pickQuery;
-    // Gizmo snapping: move to 0.25 m, rotate to 15 degrees, scale to 0.1.
-    // Ctrl snaps while it is off.
+    // Gizmo snapping, to the steps in play.tools.snapSteps. Ctrl snaps while it is off.
     bool snap = true;
     // The inspector's Scale lock (#264; on or off in play.tools.scaleLock):
     // scaleLockFrom is the scale an edit under the lock began from,
@@ -133,6 +141,14 @@ struct State {
     // when the edit began, so each keeps its own proportions.
     std::vector<std::pair<std::vector<int>, splash::Vec3>> scaleLockFromMany;
     bool gizmos = true;  // viewport draws trigger boxes, interaction radii and nav regions
+    // The Scene view's particle emitters, playing in a loop. Off, only the ones
+    // the inspector's Preview buttons started (#525) are drawn, until they are
+    // done. particleAsk: a button pressed this frame, for particleOverlay();
+    // particlesAsked: the emitters a button has playing.
+    bool particles = true;
+    enum class ParticleAsk { Play, Stop, Burst };
+    std::optional<std::pair<std::string, ParticleAsk>> particleAsk;
+    std::set<std::string> particlesAsked;
     // The Scene view's meshes: only the side the console draws (#386), and
     // as edges only.
     bool cullBack = true;
@@ -172,6 +188,10 @@ struct State {
 
     // Background dry-run export feeding the status bar's budget meters and problem count.
     editor::LiveExport live;
+    // The build Play boots, for the meters (LiveExport::setEngine); looked at once a second.
+    editor::EngineInfoCache engineInfo;
+    editor::SongSizes songSizes;
+    double engineCheckedAt = -1e9;
 
     // Play (F5): export, then pcsx-redux.
     struct Play {
@@ -284,6 +304,47 @@ struct State {
             size_t scenes = 0;
         } playLaunch, hwLaunch, discLaunch, playerLaunch;
         bool openSetup = false, openOutput = false;
+        // The live inspector (editor/livestate.hh, inspector/sections/in_game.cpp):
+        // what was asked of which console, its last answer, and a change of the
+        // position the game has not shown yet, held until `heldUntil`.
+        struct Live {
+            std::optional<editor::LiveWant> want;
+            uint64_t wantedAt = 0;  // when a section last asked; it stops asking once none does
+            int console = 0;
+            uint64_t readAt = 0;
+            editor::LiveState state;
+            editor::LiveMove held;
+            editor::LiveChange change;  // not taken by the game yet
+            // The object `forObject` was worked out from, and the edit it was at.
+            std::optional<editor::ObjectPath> path;
+            unsigned revision = 0;
+            std::optional<editor::LiveWant> forObject;
+            uint64_t heldUntil = 0;
+        } live;
+        // The Console panel's stack (#416, panels/consoles.cpp): Play's output,
+        // Run on hardware's, what each build reported, and command shells.
+        // `selected` is a kind below or a terminal's id. The logs drop out of
+        // the stack at `hwGone`, `buildGone` lines and come back with the next.
+        struct Consoles {
+            static constexpr int kPlay = 0, kHardware = 1, kBuild = 2, kTerminals = 3;
+            struct Terminal {
+                int id = 0;
+                Emulator shell;
+                editor::LogView log;
+                std::string typed;
+                std::vector<std::string> history;
+                int recalled = 0;    // place in history, its size when not recalling
+                bool focus = false;  // the command field takes the keyboard next frame
+            };
+            std::vector<std::unique_ptr<Terminal>> terminals;
+            int selected = kPlay;
+            bool typing = false;  // a terminal's command field had the keyboard when last drawn
+            std::deque<std::string> build;
+            uint64_t buildTotal = 0, buildGone = 0, hwGone = 0;
+            editor::LogView buildLog;
+            std::map<int, uint64_t> seen;  // lines printed when each was last in front
+            bool playWas = false, hwWas = false;
+        } consoles;
         // Export (Ctrl+B): a disc image built in the background, where it goes,
         // and whether the setup popup was opened for it rather than for Play.
         std::future<splash::DiscResult> disc;
@@ -493,8 +554,14 @@ struct State {
         std::optional<std::vector<int>> pivotFor;
         double pivotChecked = -2;
         std::string pivotBlocked;
+        // It stays open after an Apply, for the next correction (#526).
         bool pivotCustom = false;
+        // How far to move the origin from where it is, in the mesh's space.
         float pivotAt[3] = {0, 0, 0};
+        // The In scene button: the Scene view's move handles set pivotAt
+        // while the row is on screen (pivotShown: the frame it last was).
+        bool pivotHandles = false;
+        int pivotShown = -1;
         // Picked this frame, set next (it imports the model again, which can
         // rebuild the object the inspector is drawing): the object, the
         // editor::PivotMode and the Custom point.
@@ -644,13 +711,13 @@ struct State {
 
     // The bottom dock under the middle panel holds the Project panel and,
     // while they are open, the Timeline and the Frame debugger as tabs; one
-    // shows at a time. With the console docked (PlayTools::consoleDocked)
+    // shows at a time, all at PlayTools::dockHeight. With the console docked (PlayTools::consoleDocked)
     // Play's output is a Console tab there too.
     enum class BottomTab { Project, Timeline, Frame, Console, Debugger } bottomTab = BottomTab::Project;
-    // The Console tab: its height (the bar above it drags), where it was
-    // placed this frame, and whether Play ran last frame (a new Play raises it).
-    float consoleHeight = 280;
+    // The Console tab: where it was placed this frame, and whether Play ran
+    // last frame (a new Play raises it).
     ImRect consoleRect;
+    bool dockDragged = false;  // the dock's height changed since it was last saved
     bool consoleWasRunning = false;
     bool timelineWasOpen = false;  // to raise the Timeline tab when something opens it
     unsigned timelineShows = 0;

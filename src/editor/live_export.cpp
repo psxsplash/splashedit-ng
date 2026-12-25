@@ -16,8 +16,22 @@ LiveExport::~LiveExport() {
 void LiveExport::collect() {
     if (!m_job.valid() || m_job.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
     m_result = m_job.get();
+    m_result->stats.engine = m_engine;
+    m_result->stats.songs = m_songs;
     if (m_result->ok()) m_lastGood = m_result;
     m_resultRev = m_jobRev;
+}
+
+void LiveExport::setEngine(const splash::EngineInfo& engine) {
+    m_engine = engine;
+    if (m_result) m_result->stats.engine = engine;
+    if (m_lastGood) m_lastGood->stats.engine = engine;
+}
+
+void LiveExport::setSongs(const std::vector<splash::SongSize>& songs) {
+    m_songs = songs;
+    if (m_result) m_result->stats.songs = songs;
+    if (m_lastGood) m_lastGood->stats.songs = songs;
 }
 
 void LiveExport::wait() {

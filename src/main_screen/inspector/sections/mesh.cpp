@@ -178,6 +178,24 @@ void meshSection(ObjectInspector& cx) {
                                                                    std::to_string(others) + " colours " + std::to_string(g.colours) +
                                                                    " crc " + crc);
         };
+        // How material i is drawn over what is behind it (obj.blend.<i>).
+        auto blendRow = [&](size_t i) {
+            const std::string is = std::to_string(i);
+            const int cur = int(m.materials[i].blend);
+            const ImRect bRow = row(("lmatblend." + is).c_str(), "Blend",
+                                    "How this part of the model mixes with what is behind it, for water, glass or light. 50% (half) "
+                                    "averages the two. Add brightens what is behind it, Subtract darkens it, Add 25% adds a quarter "
+                                    "of the colour. A textured part blends everywhere it is drawn, or only in the colours with STP "
+                                    "on if its palette sets any. In a Full background bake it is drawn opaque.");
+            nameRect("obj.blend." + is, bRow);
+            const char* const labels[5] = {"Opaque", "50% (half)", "Add", "Subtract", "Add 25%"};
+            const int pick = dropdownMenu(("obj.blend." + is).c_str(), bRow, nullptr, labels[cur],
+                                          {labels[0], labels[1], labels[2], labels[3], labels[4]}, cur);
+            if (pick >= 0 && pick != cur)
+                doc.edit(path, [&](splash::Object& ob) {
+                    if (ob.mesh && i < ob.mesh->materials.size()) ob.mesh->materials[i].blend = splash::Blend(pick);
+                });
+        };
         if (nMat <= 1) {
             const ImRect texRow = row("ltex", "Texture", "Image painted on the model. Click to pick an image. Converted to PS1 colours on export.");
             nameRect("obj.texture", texRow);
@@ -187,6 +205,7 @@ void meshSection(ObjectInspector& cx) {
                 pickAsset(AssetSlot::Texture, path, 0);
             if (nMat == 1 && texPath.empty()) matColour(0);
             if (nMat == 1 && !texPath.empty()) palGroup(0);
+            if (nMat == 1) blendRow(0);
         } else {
             std::string cap = std::to_string(nMat) + " materials, " + std::to_string(textured) + " textured";
             if (meshSt == editor::AssetStatus::Ok && nMat > size_t(mi->submeshes)) {
@@ -235,6 +254,7 @@ void meshSection(ObjectInspector& cx) {
                         });
                     palGroup(i);
                 }
+                blendRow(i);
             }
         }
         if (to4) {
@@ -437,21 +457,40 @@ void meshSection(ObjectInspector& cx) {
                         : "Not used: only Baked vertex lighting uses it. Bakes the lighting as if the surface were smoothly curved.",
                   m.smoothNormals, [](splash::Object& ob) { ob.mesh->smoothNormals = !ob.mesh->smoothNormals; });
         if (!baked) dimFrom(smoothTop);
-        // A blob shadow on the floor under the object (core/shadow.hh), drawn
+        // Drawn turned to the camera (core/facing.hh); the scene view turns it too.
+        {
+            const std::string why = splash::facingProblem(*o);
+            const std::string tip =
+                why.empty() ? "Draws the mesh turned to the camera, so a flat picture of a tree or a coin does for a round one. Upright "
+                              "turns it left and right only, for things that stand. Full also follows the camera's tilt. The mesh's "
+                              "front is its +Z side. Its tilt and roll stay; its Y rotation does not show, but scripts still see it."
+                            : "Not used: " + why + " does not turn to the camera on the console.";
+            const char* const names[3] = {"Off", "Upright", "Full"};
+            const float faceTop = y;
+            const ImRect faceRow = row("lfacing", "Face camera", tip.c_str());
+            nameRect("obj.facing", faceRow);
+            const int pick = dropdownMenu("obj.facing", faceRow, nullptr, names[int(m.facing)], {"Off", "Upright", "Full"}, int(m.facing));
+            if (pick >= 0 && pick != int(m.facing))
+                doc.edit(path, [pick](splash::Object& ob) { ob.mesh->facing = splash::Facing(pick); });
+            if (!why.empty()) dimFrom(faceTop);
+        }
+        // A shadow on the floor under the object (core/shadow.hh), drawn
         // by the console and previewed in the scene view.
         {
-            const bool blob = m.shadow == splash::ShadowMode::Blob;
+            const bool blob = m.shadow == splash::ShadowMode::Blob, casts = m.shadow != splash::ShadowMode::Off;
             const ImRect shRow =
                 row("lshadow", "Shadow",
-                    "Blob draws a soft dark disc on the floor under this object on the console: on the nav floor, or under the "
-                    "object's bounds when it has none. It shrinks and fades as the object rises and is gone 2.5 m up. At most "
-                    "32 per scene.");
+                    "Drawn on the console, on the nav floor under this object, or under its bounds when there is none. It fades "
+                    "as the object rises and is gone 2.5 m up. Blob is a soft dark disc. Silhouette is the object's own shape, "
+                    "thrown away from the runtime point lights near it, else from the strongest directional light; it draws "
+                    "the object's triangles a second time, flat, and does not show on a shiny or semi-transparent floor. "
+                    "At most 32 per scene.");
             nameRect("obj.shadow", shRow);
-            const int shPick = dropdownMenu("obj.shadow", shRow, nullptr, blob ? "Blob" : "Off", {"Off", "Blob"}, blob ? 1 : 0);
-            if (shPick >= 0 && (shPick == 1) != blob) {
+            const int shPick = dropdownMenu("obj.shadow", shRow, nullptr, kShadowNames[int(m.shadow)], {"Off", "Blob", "Silhouette"}, int(m.shadow));
+            if (shPick >= 0 && shPick != int(m.shadow)) {
                 const float size = shPick == 1 ? blobShadowSize(doc, *o) : m.shadowSize;
                 doc.edit(path, [shPick, size](splash::Object& ob) {
-                    ob.mesh->shadow = shPick == 1 ? splash::ShadowMode::Blob : splash::ShadowMode::Off;
+                    ob.mesh->shadow = splash::ShadowMode(shPick);
                     if (shPick == 1) ob.mesh->shadowSize = size;
                 });
             }
@@ -465,17 +504,22 @@ void meshSection(ObjectInspector& cx) {
                        [&](splash::Object& ob) {
                            ob.mesh->shadowSize = splash::clampv(sv, splash::shadow::kMinSize, splash::shadow::kMaxSize);
                        });
+            }
+            if (casts) {
                 float dv = m.shadowDarkness;
                 const ImRect darkRow = row("lshdark", "Darkness",
-                                           "How much the blob darkens the floor at its centre: 0 leaves it as it is, 100 "
-                                           "turns it black. The console subtracts this from the floor's colour, fading "
-                                           "to nothing at the rim.");
+                                           blob ? "How much the blob darkens the floor at its centre: 0 leaves it as it is, 100 "
+                                                  "turns it black. The console subtracts this from the floor's colour, fading "
+                                                  "to nothing at the rim."
+                                                : "How much the shadow darkens the floor: 0 leaves it as it is, 100 turns it "
+                                                  "black. The console subtracts this from the floor's colour.");
                 nameRect("obj.shadowdark", darkRow);
                 commit(numberField("shdark", darkRow, fmtShort(m.shadowDarkness).c_str(), "%", 0, nullptr, &dv), "shdark",
                        [&](splash::Object& ob) { ob.mesh->shadowDarkness = splash::clampv(dv, 0.f, 100.f); });
             }
             report("shadow", blob ? "shadow: blob size " + fmtShort(m.shadowSize) + " darkness " +
                                         fmtShort(m.shadowDarkness) + " " + o->name
+                                  : casts ? "shadow: silhouette darkness " + fmtShort(m.shadowDarkness) + " " + o->name
                                   : std::string());
         }
         // Only asked once the scene has a Fixed camera to bake it into.
@@ -484,6 +528,10 @@ void meshSection(ObjectInspector& cx) {
                       "Off, a static mesh is baked into each Fixed camera's background and not drawn while one shows. On, it stays "
                       "3D there (it moves, or must sort with the characters around it).",
                       m.keep3dInFixedCameras, [](splash::Object& ob) { ob.mesh->keep3dInFixedCameras = !ob.mesh->keep3dInFixedCameras; });
+        toggleRow("hidden", "Hidden",
+                  "On, the object is not drawn and has no shadow, but it still collides, triggers and runs its script: an invisible "
+                  "wall. Scripts can switch it with Entity.SetVisible. The Scene view shows its box.",
+                  m.hidden, [](splash::Object& ob) { ob.mesh->hidden = !ob.mesh->hidden; });
         // The texture's palette sidecar (export reads it for mesh textures outside a palette group), and
         // who shares it. Last in the Mesh section, so every mesh row above it keeps its place.
         if (nMat <= 1 && !folded && texSt == editor::AssetStatus::Ok && !texPath.empty() && sharedPal0.empty()) {

@@ -1,4 +1,5 @@
 #include "disc_internal.h"
+#include "settings_json.hh"
 
 #include <nlohmann/json.hpp>
 
@@ -19,13 +20,29 @@ namespace splash {
 
 using namespace disc_detail;
 
-DiscSettings readDiscSettings(const fs::path& file) {
-    DiscSettings s;
-    if (file.empty()) return s;
+nlohmann::json readSettingsJson(const fs::path& file) {
+    if (file.empty()) return nullptr;
     std::ifstream in(file, std::ios::binary);
-    if (!in) return s;
+    if (!in) return nullptr;
     nlohmann::json j = nlohmann::json::parse(in, nullptr, false);
-    if (j.is_discarded() || !j.is_object()) return s;
+    return j.is_discarded() ? nlohmann::json() : j;
+}
+
+bool writeSettingsJson(const fs::path& file, const nlohmann::json& j) {
+    if (file.empty()) return false;
+    std::ofstream out(file, std::ios::binary | std::ios::trunc);
+    if (!out) return false;
+    out << j.dump(2) << '\n';
+    out.close();
+    return !out.fail();
+}
+
+DiscSettings readDiscSettings(const fs::path& file) { return discSettingsFromJson(readSettingsJson(file)); }
+bool writeDiscSettings(const fs::path& file, const DiscSettings& s) { return writeSettingsJson(file, discSettingsToJson(s)); }
+
+DiscSettings discSettingsFromJson(const nlohmann::json& j) {
+    DiscSettings s;
+    if (!j.is_object()) return s;
     auto str = [&](const char* key, std::string& v) {
         auto it = j.find(key);
         if (it != j.end() && it->is_string()) v = it->get<std::string>();
@@ -44,23 +61,37 @@ DiscSettings readDiscSettings(const fs::path& file) {
     if (bk != j.end() && bk->is_array())
         for (const auto& b : *bk) {
             if (!b.is_object()) continue;
+            // A key of the wrong type reads as the default, as everywhere in this file.
+            auto get = [](const nlohmann::json& o, const char* key, auto def) {
+                auto it = o.find(key);
+                if (it == o.end()) return def;
+                try {
+                    return it->template get<decltype(def)>();
+                } catch (const nlohmann::json::exception&) {
+                    return def;
+                }
+            };
             SoundBank bank;
-            bank.name = b.value("name", "");
+            bank.name = get(b, "name", std::string());
             auto cl = b.find("clips");
             if (cl != b.end() && cl->is_array())
                 for (const auto& c : *cl) {
                     if (!c.is_object()) continue;
                     BankClip clip;
-                    clip.clip = c.value("clip", "");
-                    clip.name = c.value("name", "");
-                    clip.sampleRate = c.value("sampleRate", 22050);
-                    clip.loop = c.value("loop", false);
-                    clip.reverbSend = c.value("reverbSend", true);
-                    clip.trimLeadingSilence = c.value("trimLeadingSilence", false);
+                    clip.clip = get(c, "clip", std::string());
+                    clip.name = get(c, "name", std::string());
+                    clip.sampleRate = get(c, "sampleRate", 22050);
+                    clip.loop = get(c, "loop", false);
+                    clip.reverbSend = get(c, "reverbSend", true);
+                    clip.trimLeadingSilence = get(c, "trimLeadingSilence", false);
                     bank.clips.push_back(std::move(clip));
                 }
             s.banks.push_back(std::move(bank));
         }
+    auto sg = j.find("songs");
+    if (sg != j.end() && sg->is_array())
+        for (const auto& s2 : *sg)
+            if (s2.is_string()) s.songs.push_back(s2.get<std::string>());
     auto logo = j.find("bootLogo");
     if (logo != j.end() && logo->is_boolean()) s.bootLogo = logo->get<bool>();
     auto speed = j.find("singleSpeed");
@@ -68,8 +99,7 @@ DiscSettings readDiscSettings(const fs::path& file) {
     return s;
 }
 
-bool writeDiscSettings(const fs::path& file, const DiscSettings& s) {
-    if (file.empty()) return false;
+nlohmann::json discSettingsToJson(const DiscSettings& s) {
     nlohmann::json j = nlohmann::json::object();
     j["volume"] = s.volume;
     j["licence"] = s.licence;
@@ -90,13 +120,10 @@ bool writeDiscSettings(const fs::path& file, const DiscSettings& s) {
         }
         j["banks"] = std::move(banks);
     }
+    if (!s.songs.empty()) j["songs"] = s.songs;  // and when there are songs
     if (!s.bootLogo) j["bootLogo"] = false;  // written only when it is off
     if (s.singleSpeed) j["singleSpeed"] = true;  // and this only when it is on
-    std::ofstream out(file, std::ios::binary | std::ios::trunc);
-    if (!out) return false;
-    out << j.dump(2) << '\n';
-    out.close();
-    return !out.fail();
+    return j;
 }
 
 std::string volumeName(const std::string& from) {

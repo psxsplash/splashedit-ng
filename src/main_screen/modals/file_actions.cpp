@@ -1,4 +1,5 @@
 #include "main_screen/main_screen_internal.h"
+#include "project_file.hh"
 
 namespace mainscreen {
 
@@ -23,7 +24,7 @@ static void buildDisc(State& st, const editor::Document& doc, std::filesystem::p
         const std::filesystem::path exe = editor::discEngineFor(engine, ds.bootLogo, &logoNote);
         splash::DiscResult r = splash::exportDisc(b.pointers(), root, exe, bin, title, b.names, editor::loadVramSettings(root), ds);
         if (r.exported.ok() && !logoNote.empty()) r.exported.warnings.push_back(logoNote);
-        if (const std::string n = editor::engineLoaderNote(exe, true); r.exported.ok() && !n.empty())
+        if (const std::string n = editor::engineLoaderNote(r.exported.stats.engine, exe, true); r.exported.ok() && !n.empty())
             r.exported.warnings.push_back(n);
         return r;
     });
@@ -135,7 +136,7 @@ static void buildPlayer(State& st, const editor::Document& doc, const std::files
         const std::filesystem::path bin = scratch / fromUtf8(splash::playerFileName(title, true) + ".bin");
         x.disc = splash::exportDisc(b.pointers(), root, exe, bin, title, b.names, editor::loadVramSettings(root), ds);
         if (x.disc.exported.ok() && !logoNote.empty()) x.disc.exported.warnings.push_back(logoNote);
-        if (const std::string n = editor::engineLoaderNote(exe, true); x.disc.exported.ok() && !n.empty())
+        if (const std::string n = editor::engineLoaderNote(x.disc.exported.stats.engine, exe, true); x.disc.exported.ok() && !n.empty())
             x.disc.exported.warnings.push_back(n);
         if (x.disc.exported.ok() && web) {
             if (std::string e = link ? splash::writeWebLink(bin, out, title) : splash::writeWeb(bin, redux, out, title); !e.empty())
@@ -223,14 +224,15 @@ bool openScene(State& st, editor::Document& doc, const std::filesystem::path& fi
     }
     stopPlay(st.play);
     st.play.gameFocus = false;
-    if (auto err = doc.load(abs.parent_path(), abs.filename())) {
+    const std::filesystem::path root = splash::projectRootOf(abs);
+    if (auto err = doc.load(root, abs.lexically_relative(root))) {
         notify(st, "Could not open " + name + ": " + *err, true);
         return false;
     }
     st.recent.add(abs);
-    st.recentProjects.add(abs.parent_path());
+    st.recentProjects.add(root);
     st.saveError.clear();
-    notify(st, "Opened " + utf8(abs.parent_path().filename()) + " / " + name, false);
+    notify(st, "Opened " + utf8(root.filename()) + " / " + name, false);
     return true;
 }
 
@@ -297,7 +299,7 @@ static void perform(State& st, editor::Document& doc, State::Pending what, const
         }
         case State::Pending::Open: {
             const std::string loc = utf8(doc.projectRoot());
-            ui::showOpenFileDialog("open", onFilePicked, reinterpret_cast<void*>(static_cast<intptr_t>(FileAsk::Open)), kSceneFilter, 1,
+            ui::showOpenFileDialog("open", onFilePicked, reinterpret_cast<void*>(static_cast<intptr_t>(FileAsk::Open)), kOpenFilter, 1,
                                    loc.empty() ? nullptr : loc.c_str(), false);
             break;
         }
@@ -346,6 +348,13 @@ void request(State& st, editor::Document& doc, State::Pending what, const std::f
     st.openUnsaved = true;
 }
 
+bool openDropped(State& st, editor::Document& doc, const std::filesystem::path& file) {
+    if (file.extension() == splash::kProjectExtension) request(st, doc, State::Pending::RecentProject, file.parent_path());
+    else if (file.extension() == ".scene") request(st, doc, State::Pending::Recent, file);
+    else return false;
+    return true;
+}
+
 // Answers from the file dialogs, applied on the UI thread.
 void filesPending(State& st, editor::Document& doc) {
     FileAsk ask;
@@ -358,7 +367,9 @@ void filesPending(State& st, editor::Document& doc) {
     }
     if (ask == FileAsk::None) return;
     const std::filesystem::path path = fromUtf8(picked);
-    if (ask == FileAsk::Open) {
+    if (ask == FileAsk::Open && path.extension() == splash::kProjectExtension) {
+        openProject(st, doc, path.parent_path());
+    } else if (ask == FileAsk::Open) {
         openScene(st, doc, path);
     } else if (ask == FileAsk::OpenProject) {
         openProject(st, doc, path);

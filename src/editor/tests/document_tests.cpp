@@ -250,7 +250,7 @@ void testReverb() {
     pc.height = 3;
     door.portal = pc;
     splash::Object zone = object("Zone", {2, 1, 3});
-    zone.trigger = splash::TriggerComponent{{2, 2, 2}, "", 3, {}};  // Studio medium
+    zone.trigger = splash::TriggerComponent{splash::TriggerShape::Box, {2, 2, 2}, "", 3, {}};  // Studio medium
     splash::Object wet = object("Wet", {}), dry = object("Dry", {});
     wet.audio = splash::AudioComponent{};
     wet.audio->clip = "audio/noise.wav";
@@ -310,10 +310,13 @@ void testReverb() {
         splash::RoomSet rs;
         rs.rooms.resize(3);
         rs.rooms[1].reverb = 5;
+        rs.rooms[0].start = splash::RoomStart::Hidden;
+        rs.rooms[1].start = splash::RoomStart::Always;
         splash::BinWriter w;
         splash::writeRooms(w, rs, 100.f);
         const std::vector<uint8_t>& b = w.data();
-        CHECK(b.size() >= 3 * 36 && b[34] == 0 && b[36 + 34] == 5 && b[36 + 35] == 0 && b[72 + 34] == 0);
+        CHECK(b.size() >= 3 * 36 && b[34] == 0 && b[36 + 34] == 5 && b[72 + 34] == 0);
+        CHECK(b[35] == 1 && b[36 + 35] == 2 && b[72 + 35] == 0);
     }
     // .spu: per clip pad, bit 0 the send, bits 4-7 the reserved preset.
     {
@@ -606,6 +609,10 @@ void testComponentFieldsSaveUndo() {
          [](const splash::Object& o) { return o.interactable->promptCanvas.empty(); }, 0},
         {[](splash::Object& o) { o.player->sprintSpeed = 6.5f; }, [](const splash::Object& o) { return o.player->sprintSpeed == 6.5f; },
          [](const splash::Object& o) { return o.player->sprintSpeed == 8.0f; }, 1},
+        {[](splash::Object& o) { o.player->turnSpeed = 210.9375f; }, [](const splash::Object& o) { return o.player->turnSpeed == 210.9375f; },
+         [](const splash::Object& o) { return o.player->turnSpeed == 105.46875f; }, 1},
+        {[](splash::Object& o) { o.player->sprintToggle = true; }, [](const splash::Object& o) { return o.player->sprintToggle; },
+         [](const splash::Object& o) { return !o.player->sprintToggle; }, 1},
         {[](splash::Object& o) { o.player->gravity = 12.0f; }, [](const splash::Object& o) { return o.player->gravity == 12.0f; },
          [](const splash::Object& o) { return o.player->gravity == 20.0f; }, 1},
         {[](splash::Object& o) { o.player->nav.maxStepHeight = 0.5f; },
@@ -622,6 +629,10 @@ void testComponentFieldsSaveUndo() {
          [](const splash::Object& o) { return !o.audio->loop; }, 2},
         {[](splash::Object& o) { o.audio->trimLeadingSilence = true; }, [](const splash::Object& o) { return o.audio->trimLeadingSilence; },
          [](const splash::Object& o) { return !o.audio->trimLeadingSilence; }, 2},
+        {[](splash::Object& o) { o.audio->nearDistance = 4; }, [](const splash::Object& o) { return o.audio->nearDistance == 4; },
+         [](const splash::Object& o) { return o.audio->nearDistance == 2; }, 2},
+        {[](splash::Object& o) { o.audio->farDistance = 20; }, [](const splash::Object& o) { return o.audio->farDistance == 20; },
+         [](const splash::Object& o) { return o.audio->farDistance == 12; }, 2},
         {[](splash::Object& o) { o.mesh->smoothNormals = false; }, [](const splash::Object& o) { return !o.mesh->smoothNormals; },
          [](const splash::Object& o) { return o.mesh->smoothNormals; }, 3},
         {[](splash::Object& o) { o.light->innerSpotAngle = 20.0f; }, [](const splash::Object& o) { return o.light->innerSpotAngle == 20.0f; },
@@ -655,6 +666,45 @@ void testComponentFieldsSaveUndo() {
     for (const Step& st : steps) CHECK(st.isOld(*d.object(editor::ObjectPath{st.at})));
 }
 
+// A clip's distances: a key each, only when not the default, and a pair that
+// makes no sense is refused.
+void testAudioDistances() {
+    namespace fs = std::filesystem;
+    const fs::path file = g_outDir / "distances.scene";
+    auto saved = [&](float nearDistance, float farDistance) {
+        splash::Scene sc;
+        splash::Object o = named("Bell");
+        o.audio = splash::AudioComponent{};
+        o.audio->nearDistance = nearDistance;
+        o.audio->farDistance = farDistance;
+        sc.objects.push_back(o);
+        splash::saveScene(sc, file);
+        return fileBytes(file);
+    };
+    auto refusal = [&]() -> std::string {
+        try {
+            splash::loadScene(file);
+        } catch (const std::exception& e) {
+            return e.what();
+        }
+        return "";
+    };
+    std::string text = saved(2, 12);
+    CHECK(text.find("nearDistance") == std::string::npos && text.find("farDistance") == std::string::npos);
+    CHECK(splash::loadScene(file).objects[0].audio->farDistance == 12);
+    text = saved(2, 30);
+    CHECK(text.find("nearDistance") == std::string::npos && text.find("\"farDistance\"") != std::string::npos);
+    saved(0, 0.5f);
+    const splash::Scene back = splash::loadScene(file);
+    CHECK(back.objects[0].audio->nearDistance == 0 && back.objects[0].audio->farDistance == 0.5f && back.objects[0].audio->extra.empty());
+    saved(-1, 12);
+    CHECK(refusal().find("object 'Bell': audio nearDistance") != std::string::npos);
+    for (const float farDistance : {5.0f, 4.0f}) {
+        saved(5, farDistance);
+        CHECK(refusal().find("object 'Bell': audio farDistance") != std::string::npos);
+    }
+}
+
 }  // namespace
 
 TEST(Document, testApplyUndoRedo) { testApplyUndoRedo(); }
@@ -663,6 +713,7 @@ TEST(Document, testSettings) { testSettings(); }
 TEST(Document, testSceneRendering) { testSceneRendering(); }
 TEST(Document, testSceneEdgeFade) { testSceneEdgeFade(); }
 TEST(Document, testReverb) { testReverb(); }
+TEST(Document, testAudioDistances) { testAudioDistances(); }
 TEST(Document, testRenderPeak) { testRenderPeak(); }
 TEST(Document, testRenderLost) { testRenderLost(); }
 TEST(Document, testMemCard) { testMemCard(); }

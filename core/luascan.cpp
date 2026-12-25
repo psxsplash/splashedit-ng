@@ -214,6 +214,22 @@ std::vector<MemCardUse> memCardUses(const std::string& source) {
     return uses;
 }
 
+std::vector<TableRef> tableRefs(const std::string& source, const char* table) {
+    const std::vector<Tok> t = tokens(source);
+    std::vector<TableRef> refs;
+    for (long k = 0; k < long(t.size()); k++) {
+        if (!isWord(t, k, table) || isPunct(t, k - 1, ":")) continue;
+        // A field of another table is not it, except _G's.
+        if (isPunct(t, k - 1, ".") && !isWord(t, k - 2, "_G")) continue;
+        std::string name;
+        if (isPunct(t, k + 1, ".") && k + 2 < long(t.size()) && t[size_t(k + 2)].kind == Tok::Name) name = t[size_t(k + 2)].text;
+        else if (isPunct(t, k + 1, "[") && k + 2 < long(t.size()) && t[size_t(k + 2)].text == "string" && isPunct(t, k + 3, "]"))
+            name = t[size_t(k + 2)].value;
+        refs.push_back({name, t[size_t(k)].line});
+    }
+    return refs;
+}
+
 std::vector<SheetNameRef> spriteSheetRefs(const std::string& source) {
     struct Call {
         const char* table;

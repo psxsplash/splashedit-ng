@@ -125,8 +125,10 @@ void writeSpuFile(BakedExport& bk) {
         s.align4();
     }
     // The sound banks psxsplash loads with the scene, after the clips, where an
-    // engine from before banks stops reading: 'B' 'K' count(u8) 0, then each name
-    // as length(u8) and bytes (psxsplash src/soundbank.hh).
+    // engine from before banks stops reading: 'B' 'K' count(u8) reverb preset(u8),
+    // then each name as length(u8) and bytes (psxsplash src/soundbank.hh). The
+    // preset keeps banks out of the reverb's work area, as the clips' flags do; a
+    // scene without clips has only this one, so it is there without banks too.
     std::vector<std::string> preload;
     for (const std::string& b : bk.scene.settings.preloadBanks) {
         if (!validBankName(b)) {
@@ -141,11 +143,11 @@ void writeSpuFile(BakedExport& bk) {
                                std::to_string(kMaxBanksLoaded));
         preload.resize(kMaxBanksLoaded);
     }
-    if (!preload.empty()) {
+    if (!preload.empty() || (audioSources.empty() && st.reverbPreset)) {
         s.u8('B');
         s.u8('K');
         s.u8(uint8_t(preload.size()));
-        s.u8(0);
+        s.u8(uint8_t(st.reverbPreset));
         for (const std::string& b : preload) {
             s.u8(uint8_t(b.size()));
             for (char c : b) s.u8(uint8_t(c));

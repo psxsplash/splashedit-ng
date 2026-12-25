@@ -7,6 +7,7 @@
 #include <limits>
 #include <set>
 
+#include "timelineevents.hh"
 #include "editor/document.hh"
 #include "editor/timeline/view_internal.hh"
 #include "ui/icons.h"
@@ -45,6 +46,13 @@ void TimelinePanel::validate(const editor::Document& doc) {
         m_sel = {};
         m_fitPending = true;
     }
+    // Tracks moved, added or removed since (or that undone): the selected keys
+    // are still the same ones.
+    const std::vector<splash::CutsceneTrack>* tracks = editor::seqTracks(doc, m_ref);
+    editor::TrackIds ids = tracks ? editor::trackIds(*tracks) : editor::TrackIds{};
+    if (m_selRef == m_ref) m_sel = editor::followTracks(std::move(m_sel), m_selTracks, ids);
+    m_selRef = m_ref;
+    m_selTracks = std::move(ids);
     std::erase_if(m_sel.keys, [&](const KeyRef& k) { return !editor::key(doc, m_ref, k); });
     const auto* audio = editor::seqAudio(doc, m_ref);
     const auto* skin = editor::seqSkin(doc, m_ref);
@@ -114,19 +122,7 @@ void TimelinePanel::paste(editor::Document& doc) {
     }
 }
 
-ImRect TimelinePanel::dock(ImRect area) {
-    if (!open) return area;
-    const float g = size::gutter;
-    const float hi = std::max(180.0f, area.GetHeight() - 200);
-    m_height = std::clamp(m_height, 180.0f, hi);
-    ImRect bar(ImVec2(area.Min.x, area.Max.y - m_height - g), ImVec2(area.Max.x, area.Max.y - m_height));
-    ImGui::SetCursorScreenPos(bar.Min);
-    ImGui::InvisibleButton("##timelinesplit", ImMax(bar.GetSize(), ImVec2(1, 1)));
-    if (ImGui::IsItemHovered() || ImGui::IsItemActive()) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
-    if (ImGui::IsItemActive()) m_height = std::clamp(m_height - ImGui::GetIO().MouseDelta.y, 180.0f, hi);
-    m_rect = ImRect(ImVec2(area.Min.x, area.Max.y - m_height), area.Max);
-    return ImRect(area.Min, ImVec2(area.Max.x, bar.Min.y));
-}
+ImRect TimelinePanel::dock(ImRect area, float& height) { return open ? ui::bottomDock(area, height, &m_rect) : area; }
 
 float TimelinePanel::xOf(float frame) const { return m_bodyX0 + (frame - m_view0) * m_ppf; }
 float TimelinePanel::frameAt(float x) const { return m_view0 + (x - m_bodyX0) / m_ppf; }
@@ -186,8 +182,11 @@ void TimelinePanel::draw(ImDrawList* dl, editor::Document& doc) {
         std::snprintf(tc, sizeof tc, "TRACKS  %d / %d", int(editor::seqTracks(doc, m_ref)->size()), editor::maxTracks(m_ref.kind));
         text(dl, ImVec2(corner.Min.x + space::md, corner.Min.y + 6), fonts().medium, type::caption, color::textFaint, tc);
         ruler(dl, rulerR, len);
-        lanes(dl, labels, body, doc);
+        // The key row before the lanes: a press on a lane selects at once, and
+        // a field being typed in commits on that same press, so it has to run
+        // while the selection is still the one it edits (#521).
         keyRow(dl, keyRowR, doc);
+        lanes(dl, labels, body, doc);
     }
     // The note (a refused rename, a delete), over the lanes' bottom right.
     if (ImGui::GetTime() < m_noteUntil) {
@@ -207,6 +206,20 @@ void TimelinePanel::note(std::string msg) {
     m_noteUntil = ImGui::GetTime() + 4;
 }
 
+namespace {
+// "Renamed 'a' to 'b'" and what became of the scripts that name it.
+std::string renameSummary(const std::string& old, const std::string& name, const editor::ScriptRenames& sr) {
+    std::string msg = "Renamed '" + old + "' to '" + name + "'";
+    if (sr.refs)
+        msg += ", " + std::to_string(sr.refs) + " script reference" + (sr.refs == 1 ? "" : "s") + " updated in " +
+               std::to_string(sr.files.size()) + " file" + (sr.files.size() == 1 ? "" : "s") + " (Ctrl+Z undoes both)";
+    else
+        msg += ", no script references to update";
+    for (const std::string& f : sr.failed) msg += "; could not update " + f;
+    return msg;
+}
+}  // namespace
+
 void TimelinePanel::rename(editor::Document& doc, SeqRef ref, const std::string& name) {
     if (!editor::valid(doc, ref) || name == *editor::seqName(doc, ref)) return;
     const std::string why = editor::seqNameProblem(doc, ref, name);
@@ -218,13 +231,7 @@ void TimelinePanel::rename(editor::Document& doc, SeqRef ref, const std::string&
     editor::ScriptRenames sr;
     if (!editor::renameSequence(doc, ref, name, &sr)) return;
     // Scripts play it by name: say what changed with it, and what could not.
-    std::string msg = "Renamed '" + old + "' to '" + name + "'";
-    if (sr.refs)
-        msg += ", " + std::to_string(sr.refs) + " script reference" + (sr.refs == 1 ? "" : "s") + " updated in " +
-               std::to_string(sr.files.size()) + " file" + (sr.files.size() == 1 ? "" : "s") + " (Ctrl+Z undoes both)";
-    else
-        msg += ", no script references to update";
-    for (const std::string& f : sr.failed) msg += "; could not update " + f;
+    std::string msg = renameSummary(old, name, sr);
     // Literals the rename could not prove name it: say where, so a stale one is found.
     if (const size_t left = sr.leftovers.size()) {
         msg += "; " + std::to_string(left) + " other \"" + old + "\" string" + (left == 1 ? "" : "s") + " left as " +
@@ -233,7 +240,20 @@ void TimelinePanel::rename(editor::Document& doc, SeqRef ref, const std::string&
         if (left > 3) msg += " and " + std::to_string(left - 3) + " more";
     }
     note(msg);
-    m_renamed = Renamed{ref.kind, old, name, msg};
+    m_renamed = Renamed{[=](const std::string& s) { return editor::renameSeqInLua(s, ref.kind, old, name); },
+                        [=](const std::string& s) { return editor::renameSeqInBlocks(s, ref.kind, old, name); }, msg};
+}
+
+void TimelinePanel::renameEvent(editor::Document& doc, int id, const std::string& name) {
+    const splash::TimelineEvent* e = splash::findTimelineEvent(doc.scene().timelineEvents, id);
+    if (!e || e->name == name) return;
+    const std::string old = e->name;
+    editor::ScriptRenames sr;
+    if (!editor::renameTimelineEvent(doc, id, name, &sr)) return;
+    const std::string msg = renameSummary(old, name, sr);
+    note(msg);
+    m_renamed = Renamed{[=](const std::string& s) { return editor::renameEventInLua(s, old, name); },
+                        [=](const std::string& s) { return editor::renameEventInBlocks(s, old, name); }, msg};
 }
 
 void TimelinePanel::remove(editor::Document& doc, SeqRef ref) {

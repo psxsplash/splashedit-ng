@@ -37,6 +37,7 @@
 #include "particles.hh"
 #include "shadow.hh"
 #include "skin.hh"
+#include "facing.hh"
 #include "texture.hh"
 #include "terrain.hh"
 #include "vrampacker.hh"
@@ -59,6 +60,7 @@ struct PsxTri {
     int textureIndex;     // -1 = untextured
     bool shine = false;   // drawn again through the object's reflection texture (Tri flag 0x4)
     bool decal = false;   // a decal piece (core/decal.hh): Tri flag 0x8
+    Blend blend = Blend::Opaque;  // Tri flag 0x10, and the GPU's blend mode in the two bits above it
 };
 
 struct Color {
@@ -82,6 +84,7 @@ struct ExpObject {
     std::vector<int> vertexBone;             // skinned only: bone per mesh vertex
     std::vector<uint8_t> triBones;           // skinned only: bone per Tri vertex, Tri order
     std::vector<Vec3> triPositions;          // mesh-space corners of each Tri, Tri order (BVH input)
+    std::vector<DecalTriangle> drawn;        // each Tri as decals see it, wound as drawn; emptied by addDecals
     bool dynamicLit = false;                 // runtime point lights are applied on the console
     bool dynamicLitSmooth = false;           // per vertex instead of per triangle
     std::optional<Bounds> pieceBounds{};     // streaming cut this object: mesh-space bounds of its part
@@ -159,10 +162,11 @@ constexpr uint32_t kNearPlaneAllowance = 16 * 31 * (kFragGouraudTri + kFragTextu
 
 // Paths (core/path.hh): Lua files the export makes, by their virtual paths.
 // Strings (core/strings.hh): the strings library, loaded first so every script
-// sees _G.Strings when it runs.
+// sees _G.Strings when it runs. Timeline events (core/timelineevents.hh): the
+// scene's event names, loaded next so every script sees _G.TimelineEvents.
 struct GeneratedLua {
     std::map<std::string, std::string> files;
-    std::string library, host, hostUser, strings;
+    std::string library, host, hostUser, strings, events;
 };
 
 uint8_t shineStrengthByte(float s);
@@ -186,7 +190,24 @@ void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, C
 
 bool lightReaches(const RuntimeLight& rl, const Mat34& m, const Bounds& local);
 
+// A world box as 6 fp12 words, min then max, Y down.
+void writeWorldBox(BinWriter& w, const Vec3& mn, const Vec3& mx, float gte);
 void writeWorldAabb(BinWriter& w, const Mat34& m, const Bounds& local, float gte);
+
+// Where an object's triangles can be, for everything that culls or lights by
+// a box: its (cut) mesh bounds through its transform, or, for one that faces
+// the camera, the world box of every way it can turn, with no transform left.
+std::pair<Mat34, Bounds> drawnBounds(const ExpObject& e);
+
+// The triangles' corners as the BVH, the rooms and the streaming take them:
+// the mesh-space ones with the object's transform, or, for one that faces the
+// camera, three points per triangle spanning the box it turns in, already in
+// world space (kept in `store`).
+struct CullPoints {
+    Mat34 toWorld;
+    const std::vector<Vec3>* points;
+};
+CullPoints cullPoints(const ExpObject& e, std::deque<std::vector<Vec3>>& store);
 
 void writeRotation(BinWriter& w, Quat q);
 
@@ -213,15 +234,20 @@ void writeUi(BinWriter& w, size_t tableOffsetPos, const std::vector<UICanvas>& c
 void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Sequence>& cutscenes, bool animation,
                     const std::vector<std::string>& objectNames, const std::set<std::string>& offObjectNames,
                     const std::vector<std::string>& clipNames, const std::vector<SkinTarget>& skinTargets, const std::vector<UICanvas>& canvases,
-                    const std::vector<std::string>& lightNames, const VramSettings& vs, float gte,
-                    ExportResult& res);
+                    const std::vector<std::string>& lightNames, const std::vector<std::string>& particleNames,
+                    int roomCount, const std::vector<TimelineEvent>& events,
+                    const VramSettings& vs, float gte, ExportResult& res);
 
 uint32_t orderingTableNeed(const Scene& scene, const std::vector<ExpObject>& objs, float gte, const std::vector<Vec3>& eyes,
                                   float eyeAbove);
 
 uint32_t clutCycleBumpBytes(const VramLayout& vram);
 
-uint32_t bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& objs, const std::vector<bool>& streamed,
+// Bytes a frame's primitives take: the world's triangles, all of them, and the UI.
+struct BumpNeed {
+    uint64_t world, ui;
+};
+BumpNeed bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& objs, const std::vector<bool>& streamed,
                                   uint64_t streamTris, const std::vector<UICanvas>& canvases, const VramLayout& vram);
 
 uint32_t screenLayersBumpBytes(const Scene& scene, bool lua, bool screenTracks);

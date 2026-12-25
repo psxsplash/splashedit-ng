@@ -51,7 +51,7 @@ void discSettingsSection(ProjectSettings& cx) {
                 ds = std::move(next);
                 resolve();
             } else {
-                notify(st, "Cannot write " + utf8(root / "disc.json"), true);
+                notify(st, "Cannot write " + utf8(splash::projectSettingsFile(root, "disc.json")), true);
             }
             readAt = now;
         };
@@ -136,7 +136,9 @@ void discSettingsSection(ProjectSettings& cx) {
         const std::string shown = cur == 0 ? "None" : cur == 1 ? "psxsplash" : licenceFile;
         const ImRect lr = row("ldisclicence", "Licence",
                               "The licence data in the disc's first 16 sectors. A retail console's BIOS checks it before booting; "
-                              "emulators and modded consoles do not need it.");
+                              "emulators and modded consoles do not need it. In pcsx-redux, the Japanese BIOSes and the "
+                              "European PSone's (4.4E, 4.5E) stop at the Sony screen for any logo but Sony's, the psxsplash "
+                              "one included; not measured on a console.");
         nameRect("disc.licence", lr);
         const int pick =
             dropdownMenu("disc.licence", lr, nullptr, shown.c_str(), {"None", "psxsplash", "Choose file...", "Build..."}, cur);
@@ -194,7 +196,7 @@ void discSettingsSection(ProjectSettings& cx) {
         // One dim line, then room for the error, there from the first frame
         // so nothing below moves when one shows.
         const std::string about = cur == 0   ? "No licence data: with a Sony BIOS some emulators then glitch"
-                                  : cur == 1 ? "psxsplash licence: the boot logo reads Created with psxsplash"
+                                  : cur == 1 ? "psxsplash licence, with its own boot logo. May not start on Japanese consoles"
                                              : licenceFile;
         {
             // Fixed heights (two lines, then three), whatever the text wraps to.
@@ -292,8 +294,9 @@ void discSettingsSection(ProjectSettings& cx) {
                                         {regionItems[0], regionItems[1], regionItems[2]}, curRegion);
             if (rp >= 0) buildRegion = splash::LicenceRegion(rp);
             {
-                const char* note = "The Japanese BIOS (SCPH-5500) shows its menu for a licence whose text is not Sony's, "
-                                   "and stops at the intro for a logo that is not Sony's (measured in pcsx-redux).";
+                const char* note = "Japanese BIOSes and the European PSone's (4.4E, 4.5E) stop at the Sony screen for a "
+                                   "logo that is not Sony's; the SCPH-5500 goes to its menu for text that is not "
+                                   "Sony's (seen in pcsx-redux, not measured on a console).";
                 const float nh = f.regular->CalcTextSizeA(type::caption, FLT_MAX, tw, note).y;
                 dl->AddText(f.regular, type::caption, ImVec2(tx, y - 2), color::textFaint, note, nullptr, tw);
                 y += nh + space::xs;
@@ -697,6 +700,109 @@ void discSettingsSection(ProjectSettings& cx) {
             for (size_t i = 0; i < movies.size(); ++i)
                 block += "\ndisc movies: " + movies[i] + " " + (i < mvInfo.size() ? mvInfo[i] : std::string("missing"));
             scriptLine("discmovies", block);
+        }
+
+        // Songs: the tracker modules Music.Play finds under MUSIC/, from a copy of the list as above.
+        const std::vector<std::string> songs = ds.songs;
+        {
+            std::optional<std::string> picked;
+            {
+                std::lock_guard<std::mutex> lock(g_songMutex);
+                picked.swap(g_songPicked);
+            }
+            if (picked && !root.empty()) {
+                splash::DiscSettings next = ds;
+                next.songs.push_back(discPath(root, *picked));
+                save(std::move(next));
+            }
+        }
+        // Each song's voices and sound RAM, or why it does not convert; converted again only when its file changes.
+        static std::vector<std::string> sgFor, sgInfo;
+        static double sgAt = -1;
+        static editor::FileCache<std::string> sgCache;
+        if (sgFor != songs || now - sgAt > 1.0) {
+            sgFor = songs;
+            sgAt = now;
+            sgInfo.clear();
+            for (const std::string& rel : songs) {
+                const fs::path p = root.empty() ? fs::path(std::u8string(rel.begin(), rel.end()))
+                                                : root / fs::path(std::u8string(rel.begin(), rel.end()));
+                sgInfo.push_back(sgCache.get(p, [](const fs::path& file) {
+                    std::error_code fe;
+                    if (!fs::is_regular_file(file, fe)) return std::string("!missing");
+                    if (!splash::movieNameFits(file)) return std::string("!name too long");
+                    try {
+                        const splash::Song song = splash::loadSong(file);
+                        char b[48];
+                        std::snprintf(b, sizeof b, "%u voices  %zu KB sound", song.channels, (song.samples.data.size() + 1023) / 1024);
+                        return std::string(b);
+                    } catch (const std::exception& e) {
+                        return std::string("!") + e.what();
+                    }
+                }));
+            }
+        }
+
+        caption("Songs (XM)", color::textDim);
+        int sRemove = -1;
+        for (size_t i = 0; i < songs.size(); ++i) {
+            const ImRect rr(ImVec2(x0 + space::sm, y), ImVec2(x1 - space::sm, y + 28));
+            nameRect("disc.song" + std::to_string(i), rr);
+            const float ty = centerY(f.regular, type::body, rr.Min.y, rr.Max.y);
+            const fs::path rp(std::u8string(songs[i].begin(), songs[i].end()));
+            const std::string file = utf8(rp.filename());
+            std::string d = i < sgInfo.size() ? sgInfo[i] : std::string();
+            const bool bad = !d.empty() && d[0] == '!';
+            if (bad) d.erase(0, 1);
+            const float bw = 22;
+            const float right = rr.Max.x - bw - 8;
+            const float nameW = f.regular->CalcTextSizeA(type::body, FLT_MAX, 0, file.c_str()).x;
+            const float left = rr.Min.x + space::xs + nameW + space::sm;
+            const float dw = f.regular->CalcTextSizeA(type::body, FLT_MAX, 0, d.c_str()).x;
+            dl->AddText(f.regular, type::body, ImVec2(rr.Min.x + space::xs, ty), color::text, file.c_str(), nullptr);
+            // The converter's reason can be longer than the row: cut there, whole in the tooltip.
+            const ImVec4 clip(left, rr.Min.y, right, rr.Max.y);
+            dl->AddText(f.regular, type::body, ImVec2(std::max(left, right - dw), ty), bad ? color::warn : color::textDim,
+                        d.c_str(), nullptr, 0.0f, &clip);
+            ImGui::PushID(int(3000 + i));
+            if (bad) {
+                interact("songwhy", ImRect(ImVec2(left, rr.Min.y), ImVec2(right, rr.Max.y)));
+                tooltip(d.c_str());
+            }
+            const ImRect del(ImVec2(rr.Max.x - bw, rr.Min.y + 3), ImVec2(rr.Max.x, rr.Max.y - 3));
+            nameRect("disc.song" + std::to_string(i) + ".remove", del);
+            if (iconButton("sremove", del, icon::x, false, "Remove song")) sRemove = int(i);
+            ImGui::PopID();
+            y += 28;
+        }
+        if (sRemove >= 0) {
+            splash::DiscSettings next = ds;
+            next.songs.erase(next.songs.begin() + sRemove);
+            save(std::move(next));
+        }
+        const std::vector<std::string>& songFileList = projectFileLists(root, now).songs;
+        std::vector<const char*> addSongs;
+        for (const std::string& a : songFileList) addSongs.push_back(a.c_str());
+        addSongs.push_back("Choose file...");
+        const ImRect addSongRow(ImVec2(x0 + space::sm, y + space::xs), ImVec2(x0 + space::sm + 220, y + space::xs + size::field));
+        nameRect("disc.addsong", addSongRow);
+        const int songPick = dropdownMenu("disc.addsong", addSongRow, icon::plus, "Add song", addSongs, -1);
+        if (songPick >= 0 && songPick < int(songFileList.size())) {
+            splash::DiscSettings next = ds;
+            next.songs.push_back(songFileList[size_t(songPick)]);
+            save(std::move(next));
+        } else if (songPick == int(songFileList.size())) {
+            const std::string loc = utf8(root);
+            ui::showOpenFileDialog("song", onSongPicked, nullptr, kSongFilter, 2, root.empty() ? nullptr : loc.c_str(), false);
+        }
+        y += size::field + space::xs + space::sm;
+        caption("Songs play on the sound chip, in Play and on the disc image: Music.Play(\"NIGHT\") plays night.xm, through scene loads too. A song takes a voice per channel from Audio.Play.",
+                color::textFaint);
+        if (namedRectsOn() && ImGui::GetFrameCount() > 1 && !root.empty()) {
+            std::string block = "disc songs: " + std::to_string(songs.size()) + " songs";
+            for (size_t i = 0; i < songs.size(); ++i)
+                block += "\ndisc songs: " + songs[i] + " " + (i < sgInfo.size() ? sgInfo[i] : std::string("missing"));
+            scriptLine("discsongs", block);
         }
 
         if (namedRectsOn() && ImGui::GetFrameCount() > 1 && !root.empty()) {

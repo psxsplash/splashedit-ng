@@ -33,7 +33,7 @@ std::string replaceError(const fs::path& target, const std::error_code& ec) {
     return m;
 }
 
-std::string writePcdrvImage(const fs::path& dir, size_t scenes) {
+std::string writePcdrvImage(const fs::path& dir, size_t scenes, const std::vector<DiscFile>& more) {
     // The kinds in the order loadScene reads them, as the disc has them.
     static const char* const kOrder[] = {".loading", ".vram", ".spu", ".splashpack", ".geo"};
     std::error_code ec;
@@ -50,11 +50,7 @@ std::string writePcdrvImage(const fs::path& dir, size_t scenes) {
                 files.push_back({utf8(part.filename()), std::move(bytes), std::strcmp(kind, ".geo") == 0});
             }
         if (files.empty()) return "No scene_0.splashpack in " + utf8(dir);
-        // Sound banks Play wrote beside the scenes (<NAME>.SPB), where psxsplash asks for them.
-        for (const fs::directory_entry& e : fs::directory_iterator(dir, ec)) {
-            if (!e.is_regular_file(ec) || e.path().extension() != ".SPB") continue;
-            files.push_back({"BANKS/" + utf8(e.path().filename()), readFile(e.path())});
-        }
+        for (const DiscFile& f : more) files.push_back({f.path, f.data});
         // Written beside the image and moved over it, so psxsplash never opens half of one.
         // Over PCdrv nothing reads past the archive, so no executable and no tail.
         const fs::path next = dir / "psxsplash-next.bin";
@@ -173,19 +169,6 @@ DiscInfo writeLicenceImage(const std::vector<LicenceSector>& licence, const fs::
     return writeDiscImage({}, "LICENCE", bin, licence);
 }
 
-EngineKind engineKind(const std::vector<uint8_t>& exe) {
-    if (exe.size() < 2048 || std::memcmp(exe.data(), "PS-X EXE", 8) != 0) return EngineKind::NotExe;
-    auto has = [&](const char* s) {
-        size_t n = std::strlen(s);
-        return std::search(exe.begin(), exe.end(), s, s + n) != exe.end();
-    };
-    // The archive loader keys its files by the PCdrv names, so it goes first.
-    if (has("FileLoader: archive of")) return EngineKind::Archive;
-    // Each loader names its files differently (psxsplash src/fileloader.cpp).
-    if (has("scene_%d.splashpack")) return EngineKind::Pcdrv;
-    return EngineKind::Cdrom;
-}
-
 std::string sceneTag(size_t index, size_t count, const std::string& name) {
     if (count <= 1) return std::string();
     std::string tag = "scene " + std::to_string(index);
@@ -212,7 +195,8 @@ DiscResult buildDisc(const std::vector<const Scene*>& scenes, const fs::path& pr
         r.exported.errors.push_back(e.what());
         return r;
     }
-    switch (engineKind(exe)) {
+    const EngineInfo info = engineInfo(exe);
+    switch (info.kind) {
         case EngineKind::NotExe:
             r.exported.errors.push_back(utf8(engine) + " is not a PS-X EXE.");
             return r;
@@ -297,14 +281,13 @@ DiscResult buildDisc(const std::vector<const Scene*>& scenes, const fs::path& pr
         }
         if (!shown) r.exported.warnings.push_back(tag + "no movie of its name in the list, so nothing shows it");
     }
+    const std::vector<DiscFile> songs = songFiles(projectRoot, disc.songs, r.exported.errors);
     // The engine reads this before it can read anything else, so it goes in the engine.
     if (disc.singleSpeed) {
-        static const char tag[] = "psxsplash disc read speed 2";
-        auto at = std::search(exe.begin(), exe.end(), tag, tag + sizeof(tag) - 1);
-        if (at == exe.end())
+        if (!info.readSpeedTag)
             r.exported.errors.push_back(utf8(engine.filename()) + " has no read speed to set: a psxsplash from before single speed.");
         else
-            *(at + sizeof(tag) - 2) = '1';
+            exe[*info.readSpeedTag + std::strlen("psxsplash disc read speed 2") - 1] = '1';
     }
     if (!r.exported.errors.empty()) return r;
 
@@ -340,7 +323,10 @@ DiscResult buildDisc(const std::vector<const Scene*>& scenes, const fs::path& pr
                           one.warnings);
             for (const std::string& m : one.errors) r.exported.errors.push_back(tag + m);
             for (const std::string& m : one.warnings) r.exported.warnings.push_back(tag + m);
-            if (i == 0) r.exported.stats = std::move(one.stats);
+            if (i == 0) {
+                r.exported.stats = std::move(one.stats);
+                r.exported.stats.engine = info;
+            }
             if (!one.errors.empty()) continue;
             if (archive) {
                 // Under the names the engine asks for, in the order it loads them.
@@ -362,6 +348,12 @@ DiscResult buildDisc(const std::vector<const Scene*>& scenes, const fs::path& pr
             if (fs::exists(part.replace_extension(".geo"))) files.push_back({dir + ".GEO", readFile(part)});
             // The loading screen psxsplash draws while this scene loads.
             if (fs::exists(part.replace_extension(".loading"))) files.push_back({dir + ".LDG", readFile(part)});
+        }
+        for (const DiscFile& s : songs) {
+            if (archive)
+                entries.push_back({s.path, s.data});
+            else
+                files.push_back(s);
         }
         // Sound banks: BANKS/<NAME>.SPB, read by psxsplash's archive loader only.
         if (!banks.empty() && !archive)

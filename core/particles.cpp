@@ -146,4 +146,28 @@ State simulate(const Record& r, int ticks) {
     return e;
 }
 
+void runCommands(const Record& r, const std::vector<Command>& commands, State& e, int from, int to) {
+    for (int f = from + 1; f <= to; f++) {
+        if (f > 0)
+            for (int t = 0; t < kTicksPerSecond / 30; t++) tick(r, e);
+        for (const Command& c : commands) {
+            if (c.frame != f) continue;
+            switch (ParticleAction(c.action)) {
+                case ParticleAction::Stop: e.playing = false; break;
+                case ParticleAction::Play: play(r, e); break;
+                case ParticleAction::Burst:
+                    for (int i = 0; i < c.count && e.count < r.maxParticles; i++) spawn(r, e);
+                    break;
+                case ParticleAction::Clear: e.head = e.count = 0; break;
+            }
+        }
+    }
+}
+
+State simulateCommands(const Record& r, const std::vector<Command>& commands, int frame) {
+    State e = simulate(r, 0);
+    runCommands(r, commands, e, -1, frame);
+    return e;
+}
+
 }  // namespace splash::particles

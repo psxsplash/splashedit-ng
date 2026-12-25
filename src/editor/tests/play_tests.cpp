@@ -584,6 +584,25 @@ void testEngineLoaderNote() {
     CHECK(editor::engineLoaderNote(neither, false).empty());
     CHECK(editor::engineLoaderNote(neither, true).empty());
     CHECK(editor::engineLoaderNote(dir / "missing.ps-exe", false).empty());
+    // Both loaders' strings: no telling which build it is, so no note either way.
+    const fs::path both = exe("both.ps-exe", "x scene_%d.splashpack x CDRomDevice::readSectors");
+    CHECK(editor::engineLoaderNote(both, false).empty());
+    CHECK(editor::engineLoaderNote(both, true).empty());
+    // From an EngineInfo already read, the same notes.
+    for (const fs::path& p : {pcdrv, cdrom, neither, both})
+        for (bool disc : {false, true})
+            CHECK(editor::engineLoaderNote(splash::engineInfo(p), p, disc) == editor::engineLoaderNote(p, disc));
+
+    // The cache reads the file again when it changes, and gives the defaults for none.
+    editor::EngineInfoCache cache;
+    const fs::path e = dir / "cached.ps-exe";
+    CHECK(cache.get(e).kind == splash::EngineKind::NotExe && !cache.get(e).pcdrvNames);
+    std::ofstream(e, std::ios::binary) << std::string("PS-X EXE") + std::string(2040, '\0') + "scene_%d.splashpack";
+    CHECK(cache.get(e).kind == splash::EngineKind::Pcdrv);
+    std::ofstream(e, std::ios::binary) << std::string("PS-X EXE") + std::string(2040, '\0') + "FileLoader: archive of, more";
+    CHECK(cache.get(e).kind == splash::EngineKind::Archive);  // size changed
+    fs::remove(e, ec);
+    CHECK(cache.get(e).kind == splash::EngineKind::NotExe);
 }
 
 // Build > Performance / Room Debug Overlay: Play and Run on hardware boot the
@@ -659,6 +678,12 @@ void testPlayOverlays() {
           miss[0].find("FPSOVERLAY") == std::string::npos);
     CHECK(hwMiss.size() == 1 && hwMiss[0].find("psxsplash-rooms.ps-exe") != std::string::npos);
     CHECK(editor::missingDiscTools(eff).empty());
+    // The performance overlay build carries the profiler too (#488).
+    fs::remove(bundle / "engine" / "psxsplash-perf.ps-exe", ec);
+    want.overlayPerf = true;
+    want.overlayRooms = false;
+    const std::vector<std::string> perfMiss = editor::missingTools(editor::withDefaults(want, bundle));
+    CHECK(perfMiss.size() == 1 && perfMiss[0].find("with FPSOVERLAY=1 MEMOVERLAY=1 PROFILER=1 and save it") != std::string::npos);
 }
 
 // Play and Run on hardware warn when the engine is older or newer than the

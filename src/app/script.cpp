@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "app/internal.hh"
+#include "project_file.hh"
 #include "ui/ui_scale.hh"
 
 namespace app::detail {
@@ -512,10 +513,37 @@ Args parse(int argc, char** argv) {
             // Holds Ctrl down for the whole run (Ctrl-snapping while dragging, Ctrl-click).
             a.ctrlHeld = true;
             continue;  // takes no action, so a --in before it still names the next one
+        } else if (argv[i][0] != '-') {
+            // A project file, a scene or a project folder, as the desktop opens one.
+            a.open = argv[i];
         }
     }
     applyIn();
     return a;
+}
+
+void applyOpen(Args& a) {
+    if (a.open.empty() || a.project) return;
+    std::error_code ec;
+    std::filesystem::path p =
+        std::filesystem::absolute(std::filesystem::path(std::u8string(a.open.begin(), a.open.end())), ec).lexically_normal();
+    if (!p.has_filename()) p = p.parent_path();  // a trailing separator
+    const auto text = [](const std::filesystem::path& v) {
+        const std::u8string u = v.u8string();
+        return std::string(u.begin(), u.end());
+    };
+    const bool scene = p.extension() == ".scene", project = p.extension() == splash::kProjectExtension;
+    if (!scene && !project && !std::filesystem::is_directory(p, ec)) {
+        std::fprintf(stderr, "%s is not a project, a scene or a project's folder\n", a.open.c_str());
+        return;
+    }
+    const std::filesystem::path root = scene ? splash::projectRootOf(p) : project ? p.parent_path() : p;
+    if (scene && !a.scene) {
+        a.openScene = text(p.lexically_relative(root));
+        a.scene = a.openScene.c_str();
+    }
+    a.open = text(root);
+    a.project = a.open.c_str();
 }
 
 }  // namespace app::detail

@@ -93,7 +93,16 @@ struct Resync {
     }
     bool setMaterials(splash::MeshComponent& m, const std::vector<splash::Material>& mats) {
         if (sameMaterials(m.materials, mats)) return false;
-        m.materials = mats;
+        // What the model has no word on stays as it was set here.
+        std::vector<splash::Material> next = mats;
+        for (size_t i = 0; i < std::min(next.size(), m.materials.size()); ++i) {
+            const splash::Material& was = m.materials[i];
+            next[i].shine = was.shine;
+            next[i].bitDepth = was.bitDepth;
+            next[i].paletteGroup = was.paletteGroup;
+            next[i].blend = was.blend;
+        }
+        m.materials = std::move(next);
         return true;
     }
     // The skin of an object drawing a skinned mesh of the model: the model's
@@ -232,12 +241,8 @@ fs::path modelSource(const Document& doc, const fs::path& model) {
 Reimported applyReimport(Document& doc, StagedModel& s, std::optional<bool> wasMerged) {
     Reimported r;
     Discard discard{s};
-    if (!s.error.empty()) {
-        r.error = s.error;
-        return r;
-    }
-    if (doc.projectRoot() != s.project) {
-        r.error = "another project was opened";
+    if (std::string e = stagedError(doc, s); !e.empty()) {
+        r.error = e;
         return r;
     }
     if (std::string e = commitStaged(s); !e.empty()) {

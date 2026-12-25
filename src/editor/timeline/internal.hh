@@ -40,5 +40,19 @@ private:
     std::string m_key;
 };
 
+// The scene's named Lua events (Scene::timelineEvents), as one step.
+class TimelineEventsCommand : public Command {
+public:
+    TimelineEventsCommand(std::vector<splash::TimelineEvent> before, std::vector<splash::TimelineEvent> after)
+        : m_before(std::move(before)), m_after(std::move(after)) {}
+    void apply(Document& doc) override { doc.sceneMut().timelineEvents = m_after; }
+    void revert(Document& doc) override { doc.sceneMut().timelineEvents = m_before; }
+
+private:
+    std::vector<splash::TimelineEvent> m_before, m_after;
+};
+
+// setTrackAxes()'s edit: the flags, and `shift` added to every key (edit.cpp).
+bool replaceTrackAxes(Document& doc, SeqRef ref, int track, uint8_t keepAxes, bool relative, const KeyValue& shift);
 
 }  // namespace editor::timeline_detail

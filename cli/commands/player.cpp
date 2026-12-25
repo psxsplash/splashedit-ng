@@ -26,6 +26,7 @@
 #include "licencesim.hh"
 #include "licencetmd.hh"
 #include "player.hh"
+#include "project_file.hh"
 #include "webexport.hh"
 #include "splashpack.hh"
 #include "texture.hh"
@@ -45,7 +46,7 @@ int cmdPlayer(int argc, char** argv, bool web) {
              web ? "Writes the game for a web host: <dir>/game holds the disc image (built as player does), beside the "
                    "files of the pcsx-redux web build and an index.html that plays it in the browser."
                  : "Writes a standalone player to hand out: <dir>/game holds the disc image (built as disc does, "
-                   "disc.json from --project), <dir>/redux a copy of the pcsx-redux install, and a launcher that starts "
+                   "its settings from --project), <dir>/redux a copy of the pcsx-redux install, and a launcher that starts "
                    "the game in pcsx-redux's kiosk mode.");
     args::PositionalList<std::string> scenesArg(p.args, "scene", "the scenes, the first one first");
     args::ValueFlag<std::string> engineArg(p.args, "psxsplash.ps-exe", "the engine", {"engine"});
@@ -98,13 +99,13 @@ int cmdPlayer(int argc, char** argv, bool web) {
         fs::create_directories(scratch);
         std::vector<const splash::Scene*> ptrs;
         for (const splash::Scene& s : scenes) ptrs.push_back(&s);
-        fs::path root = project.empty() ? fs::path(scenePaths.front()).parent_path() : fs::path(project);
+        fs::path root = project.empty() ? splash::projectRootOf(scenePaths.front()) : fs::path(project);
         splash::DiscSettings disc;
-        if (!project.empty()) disc = splash::readDiscSettings(root / "disc.json");
+        if (!project.empty()) disc = splash::readProjectDisc(root);
         const std::string file = splash::playerFileName(title, true) + ".bin";
         const fs::path bin = scratch / fs::path(std::u8string(file.begin(), file.end()));
         splash::DiscResult r = splash::exportDisc(ptrs, root, engine, bin, title, names,
-                                                  splash::readVramSettings(root / "vram.json"), disc);
+                                                  splash::readProjectVram(root), disc);
         for (auto& m : r.exported.warnings) std::fprintf(stderr, "warning: %s\n", m.c_str());
         for (auto& m : r.exported.errors) std::fprintf(stderr, "error: %s\n", m.c_str());
         if (!r.exported.ok()) {

@@ -68,9 +68,11 @@ enum class BlockKind { Hat, Statement, CBlock, Reporter, Boolean };
 // Device: "pad", "analog", "mouse" or "none" (Input.GetDevice's answers);
 // Stick: "left x", "left y", "right x" or "right y".
 // Emitter: an object with a Particle Emitter, by name (Particles.Play).
+// Trigger: a Trigger box, by its object's name (core/triggernames.hh).
+// Event: one of the scene's named Timeline events (core/timelineevents.hh).
 // Color: "#RRGGBB", the block shows a swatch with a colour picker; the
 // generated Lua passes it as three 0-255 numbers.
-enum class BlockField { None, Variable, Object, Button, Number, Text, Bool, Sound, Cutscene, Light, Key, StringKey, UiText, Device, Stick, Emitter, Color };
+enum class BlockField { None, Variable, Object, Button, Number, Text, Bool, Sound, Cutscene, Light, Key, StringKey, UiText, Device, Stick, Emitter, Trigger, Event, Color };
 // "#RRGGBB" (either case) -> r, g, b; false for anything else.
 bool parseBlockColor(std::string_view s, int& r, int& g, int& b);
 

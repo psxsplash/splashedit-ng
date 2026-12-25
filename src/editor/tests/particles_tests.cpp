@@ -80,6 +80,25 @@ static void testParticles() {
         }
         CHECK(e.count == 15 && e.head == 18 && e.rng == 3137681654u);
         CHECK(sum == 2719162360u);
+        // A track's commands: no commands is the plain run, two ticks a frame.
+        const P::State plain = P::simulateCommands(r, {}, 30);
+        CHECK(plain.count == e.count && plain.head == e.head && plain.rng == e.rng);
+        r.flags = P::kFlagLoop;
+        const int kStop = 0, kPlay = 1, kBurst = 2, kClear = 3;
+        CHECK(P::simulateCommands(r, {{5, kPlay, 0}}, 4).count == 0);
+        CHECK(P::simulateCommands(r, {{5, kPlay, 0}}, 5).count == 3);       // its burst, on the key's frame
+        CHECK(P::simulateCommands(r, {{5, kBurst, 9}}, 5).count == 9);
+        CHECK(P::simulateCommands(r, {{5, kBurst, 900}}, 5).count == 64);   // the pool
+        CHECK(P::simulateCommands(r, {{5, kBurst, 9}, {7, kClear, 0}}, 7).count == 0);
+        {
+            // In two goes as in one.
+            const std::vector<P::Command> c = {{0, kPlay, 0}, {6, kBurst, 5}};
+            const P::State once = P::simulateCommands(r, c, 9);
+            P::State parts = P::simulateCommands(r, c, 5);
+            P::runCommands(r, c, parts, 5, 9);
+            CHECK(once.count > 5 && parts.count == once.count && parts.head == once.head && parts.rng == once.rng);
+        }
+        CHECK(P::simulateCommands(r, {{0, kPlay, 0}, {2, kStop, 0}}, 40).count == 0);  // all dead, none new
     }
 
     // Export: v32, the v30 header (shadow, background and shine words at 156,
@@ -154,6 +173,10 @@ static void testParticles() {
         CHECK(rn.ok() && rd16(n, 2) == 27 && rn.stats.particleEmitters == 0 && rn.stats.particlePoolBytes == 0);
         CHECK(uint32_t(rd32(b, 152)) == uint32_t(rd32(n, 152)) + sumMax * P::kBumpBytes);
         CHECK(rn.stats.bumpAllocatorNeed + sumMax * P::kBumpBytes == st.bumpAllocatorNeed);
+        // Particles are drawn before the sprites and text and out of the same eighth, so Auto keeps
+        // room for them there. 200 KB of world, 41 KB of particles.
+        CHECK(splash::bumpAllocatorAuto(265536 + 40960, 265536, 40960) == 265536 + 40960);
+        CHECK(st.bumpAllocatorAuto == st.bumpAllocatorNeed || st.bumpAllocatorAuto / 8 >= st.particleBumpBytes);
         // An emitter on an inactive object is not exported: byte for byte the pack without it.
         splash::Scene off = base;
         for (splash::Object& o : off.objects)
