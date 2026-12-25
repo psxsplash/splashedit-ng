@@ -544,7 +544,7 @@ ExportResult exportLoaderPack(const Scene& scene, const std::filesystem::path& p
 std::vector<Vec3> exportVertexColors(const std::vector<FlatObject>& flat, const FlatObject& object,
                                      const Mesh& mesh, const std::array<float, 3>& ambient);
 
-// The normals a Baked mesh with smoothNormals on is lit with: each averaged
+// The normals a mesh with smoothNormals on is lit with, in the bake or per vertex on the console: each averaged
 // over the vertices at exactly the same position.
 std::vector<Vec3> smoothNormals(const Mesh& m);
 

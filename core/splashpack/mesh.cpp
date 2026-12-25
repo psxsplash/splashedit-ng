@@ -5,6 +5,12 @@ namespace splash {
 
 namespace splashpack_detail {
 
+PackedNormal packVertexNormal(Vec3 n) {
+    const int x = std::clamp(int(std::lround(n.x * 63)), -63, 63), y = std::clamp(int(std::lround(n.y * 63)), -63, 63),
+              z = std::clamp(int(std::lround(n.z * 31)), -31, 31);
+    return {uint32_t(x & 0x7F) | uint32_t(y & 0x7F) << 7 | uint32_t(z & 0x3F) << 14, int16_t(x * 65), int16_t(y * 65), int16_t(z * 132)};
+}
+
 PsxVert toPsxVertex(Vec3 vertex, float gte, Vec3 normal, Vec2 uv, int width, int height, Color c) {
     PsxVert p;
     p.vx = toPsxCoord(vertex.x, gte);
@@ -28,6 +34,7 @@ namespace {
 // against the authored triangle (the skinned bone goes with the heaviest one).
 struct Corner {
     Vec3 pos, normal;
+    Vec3 light;  // the normal a runtime light shades it with, when the mesh is lit per vertex
     Color color;
     Vec2 uv;
     float w[3];
@@ -37,6 +44,7 @@ Corner lerpCorner(const Corner& a, const Corner& b, float t) {
     Corner r;
     r.pos = a.pos + (b.pos - a.pos) * t;
     r.normal = normalized(a.normal + (b.normal - a.normal) * t);
+    r.light = normalized(a.light + (b.light - a.light) * t);
     r.color = {a.color.r + (b.color.r - a.color.r) * t, a.color.g + (b.color.g - a.color.g) * t,
                a.color.b + (b.color.b - a.color.b) * t};
     r.uv = {a.uv.x + (b.uv.x - a.uv.x) * t, a.uv.y + (b.uv.y - a.uv.y) * t};
@@ -66,6 +74,14 @@ void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, C
         e.shineTexture = nullptr;
     }
     const std::vector<Color> colors = meshColors(fo, mc, m, lights, ambient);
+    // Lit per vertex on the console: with the normals the bake would use.
+    std::vector<Vec3> lightNormals;
+    if (e.dynamicLitSmooth) {
+        lightNormals = mc.smoothNormals ? smoothNormals(m) : m.normals;
+        // The two sides of a sheet average to nothing: each keeps its own.
+        for (size_t i = 0; i < lightNormals.size(); i++)
+            if (dot(lightNormals[i], lightNormals[i]) == 0) lightNormals[i] = m.normals[i];
+    }
     std::vector<Vec2> uvs = m.uv;
     if (uvs.empty()) uvs.assign(m.positions.size(), {});
 
@@ -81,6 +97,14 @@ void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, C
                     break;
                 }
         const bool shiny = e.shine && !mat.shine.texture.empty();
+        // The engine turns a normal by the object's rotation only (the scale
+        // is in the vertices), so the normal of the scaled surface. A mesh scaled
+        // to nothing on an axis is flat across it.
+        auto scaledNormal = [&](Vec3 n) {
+            const Vec3 s = fo.lossyScale;
+            auto over = [](float a, float b) { return a / (b != 0 ? b : 1e-4f); };
+            return normalized(Vec3{over(n.x, s.x), over(n.y, s.y), over(n.z, s.z)});
+        };
         auto convert = [&](const Corner& k) {
             Vec3 v = scale(k.pos, fo.lossyScale);
             Color c = k.color;
@@ -93,11 +117,7 @@ void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, C
                 p = toPsxVertex(v, gte, k.normal, k.uv, t->width, t->height, c);
             }
             if (shiny) {
-                // The engine turns it by the object's rotation only (the scale
-                // is in the vertices), so the normal of the scaled surface.
-                const Vec3 s = fo.lossyScale;
-                const Vec3 n = normalized(Vec3{s.x != 0 ? k.normal.x / s.x : 0.f, s.y != 0 ? k.normal.y / s.y : 0.f,
-                                               s.z != 0 ? k.normal.z / s.z : 0.f});
+                const Vec3 n = scaledNormal(k.normal);
                 p.snx = toPsxCoord(n.x);
                 p.sny = toPsxCoord(-n.y);
                 p.snz = toPsxCoord(n.z);
@@ -106,7 +126,7 @@ void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, C
         };
         auto corner = [&](int idx, int slot) {
             size_t i = size_t(idx);
-            Corner k{m.positions[i], m.normals[i], colors[i], uvs[i], {}};
+            Corner k{m.positions[i], m.normals[i], lightNormals.empty() ? Vec3{} : lightNormals[i], colors[i], uvs[i], {}};
             k.w[slot] = 1;
             return k;
         };
@@ -128,11 +148,41 @@ void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, C
                 auto rgb = [](const Corner& q) { return Vec3{q.color.r, q.color.g, q.color.b}; };
                 e.drawn.push_back({{t[0].pos, t[1].pos, t[2].pos}, {rgb(t[0]), rgb(t[1]), rgb(t[2])}});
             };
+            // The normals runtime lights shade it with. A flat triangle takes its
+            // face's, so the triangles of one wall agree whatever the corner
+            // normals do; one lit per vertex takes each corner's.
+            auto setLightNormals = [&](PsxTri& out, const std::array<Corner, 3>& t) {
+                if (!e.dynamicLit) return;
+                PsxVert& v0 = out.v[0];
+                if (e.dynamicLitSmooth) {
+                    PackedNormal n[3];
+                    for (int j = 0; j < 3; j++) {
+                        const Vec3 s = scaledNormal(t[size_t(j)].light);
+                        n[j] = packVertexNormal({s.x, -s.y, s.z});
+                    }
+                    v0.nx = n[0].x;
+                    v0.ny = n[0].y;
+                    v0.nz = n[0].z;
+                    if (n[1].bits != n[0].bits || n[2].bits != n[0].bits)
+                        for (int j = 0; j < 2; j++) out.normals12[j] = n[j + 1].bits;
+                    return;
+                }
+                const Vec3 o = scale(t[0].pos, fo.lossyScale);
+                Vec3 n = cross(scale(t[1].pos, fo.lossyScale) - o, scale(t[2].pos, fo.lossyScale) - o);
+                const float most = std::max({std::abs(n.x), std::abs(n.y), std::abs(n.z)});
+                if (most == 0) return;  // no area: keeps its corner's
+                n = normalized(n * (1 / most));
+                if (dot(n, scaledNormal(t[0].normal)) < 0) n = n * -1.f;
+                v0.nx = toPsxCoord(n.x);
+                v0.ny = toPsxCoord(-n.y);
+                v0.nz = toPsxCoord(n.z);
+            };
             std::vector<std::array<Corner, 3>> pieces;
             if (texIndex == -1 || !tileTriangle(k, pieces, lerpCorner)) {
                 // One texture copy covers it: emit it as authored, corners in mesh order for the BVH.
                 e.tris.push_back({{convert(k[0]), convert(k[1]), convert(k[2])}, texIndex, shiny});
                 e.tris.back().blend = mat.blend;
+                setLightNormals(e.tris.back(), k);
                 drawn(k);
                 for (int v : {tri[i], tri[i + 1], tri[i + 2]}) e.triPositions.push_back(m.positions[size_t(v)]);
                 if (!e.vertexBone.empty())
@@ -142,6 +192,7 @@ void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, C
             for (const auto& pc : pieces) {
                 e.tris.push_back({{convert(pc[0]), convert(pc[1]), convert(pc[2])}, texIndex, shiny});
                 e.tris.back().blend = mat.blend;
+                setLightNormals(e.tris.back(), pc);
                 drawn(pc);
                 for (const Corner& q : pc) e.triPositions.push_back(q.pos);
                 if (!e.vertexBone.empty())
