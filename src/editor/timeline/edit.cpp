@@ -13,6 +13,7 @@
 #include <span>
 
 #include "blocks.hh"
+#include "ui/list_reorder.hh"
 #include "path.hh"
 #include "editor/document.hh"
 #include "editor/gizmo.hh"
@@ -256,6 +257,35 @@ bool removeTrack(Document& doc, SeqRef ref, int track) {
         m.tracks->erase(m.tracks->begin() + track);
         return true;
     });
+}
+
+bool moveTrack(Document& doc, SeqRef ref, int from, int to) {
+    return editSeq(doc, ref, [&](SeqMut& m) { return ui::moveItem(*m.tracks, from, to); });
+}
+
+TrackIds trackIds(const std::vector<CutsceneTrack>& tracks) {
+    TrackIds ids;
+    for (const CutsceneTrack& t : tracks) ids.emplace_back(t.type, t.target);
+    return ids;
+}
+
+Selection followTracks(Selection sel, const TrackIds& before, const TrackIds& after) {
+    if (before == after) return sel;
+    auto at = [&](int i) {
+        if (i >= int(before.size())) return i;  // picked in a track added since
+        const auto& id = before[size_t(i)];
+        const bool inRange = i < int(after.size());
+        if (inRange && after[size_t(i)] == id) return i;
+        const auto it = std::find(after.begin(), after.end(), id);
+        if (it != after.end()) return int(it - after.begin());
+        // Not there: retargeted in place when what is there now is new, else gone.
+        const bool retargeted = inRange && before.size() == after.size() &&
+                                std::find(before.begin(), before.end(), after[size_t(i)]) == before.end();
+        return retargeted ? i : -1;
+    };
+    for (KeyRef& k : sel.keys) k.track = at(k.track);
+    std::erase_if(sel.keys, [](const KeyRef& k) { return k.track < 0; });
+    return sel;
 }
 
 bool setTrackTarget(Document& doc, SeqRef ref, int track, const std::string& target) {

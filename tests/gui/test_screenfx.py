@@ -9,7 +9,7 @@
 # the top and bottom of the view) and the red, none of which is saved.
 import json, os, shutil, struct, subprocess, tempfile, zlib
 from support import TESTS as here
-from support.editor import ENV, launch
+from support.editor import ENV, dock_height, launch
 from support.timeline import fx as fx_x, key
 
 
@@ -164,7 +164,7 @@ def test_screenfx(editor, cli, keep, check):
         global out
         project = project_copy(tracks)
         png = png or os.path.join(project, 'shot.png')
-        cmd = [editor, '--size', '1600x960', '--project', project] + args
+        cmd = [editor, '--size', '1600x960', *dock_height(320), '--project', project] + args
         if save:
             cmd += ['--key', 'ctrl+s', '--wait', '10']
         cmd += ['--screenshot', png]

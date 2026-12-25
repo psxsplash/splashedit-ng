@@ -10,7 +10,7 @@
 # beside it the same capture shows the raw object indices.
 import os, re, shutil, subprocess, tempfile
 from support import TESTS as here
-from support.editor import ENV, launch
+from support.editor import ENV, dock_height, launch
 from support.png import read_png_rgb as png_rgb
 
 
@@ -38,7 +38,7 @@ def test_primname(editor, cli, keep, check):
         args = ['--frame', gpd, '--wait', '10', '--click', '@frame.zoom/1x', '--wait', '4']
         for x, y in PICKS: args += pick(x, y)
         args += pick(97, 487)  # the floor again, selected for the screenshot
-        cmd = [editor, '--size', '1600x960', '--project', project, '--scene', os.path.join(project, 'courtyard.scene')] + args + [
+        cmd = [editor, '--size', '1600x960', *dock_height(430), '--project', project, '--scene', os.path.join(project, 'courtyard.scene')] + args + [
             '--screenshot', shot]
         r = launch(cmd, timeout=300)
         lines = (r.stdout + r.stderr).strip().splitlines()

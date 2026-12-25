@@ -54,6 +54,14 @@ static splash::ExportResult exportScene(const splash::Scene& scene, const fs::pa
         .front();
 }
 
+// dir/psxsplash.bin with the project's songs; one that fails is a warning, and Play runs without it.
+static std::string writeImage(const fs::path& projectRoot, const fs::path& dir, splash::ExportResult& r) {
+    std::vector<std::string> left;
+    const std::vector<splash::DiscFile> songs = splash::songFiles(projectRoot, loadDiscSettings(projectRoot).songs, left);
+    for (const std::string& m : left) r.warnings.push_back(m + " (Play runs without it)");
+    return splash::writePcdrvImage(dir, size_t(-1), songs);
+}
+
 splash::ExportResult exportForPlay(const std::vector<const splash::Scene*>& scenes, const fs::path& projectRoot,
                                    const fs::path& dir, const std::vector<std::string>& names) {
     splash::ExportResult r;
@@ -90,7 +98,7 @@ splash::ExportResult exportForPlay(const std::vector<const splash::Scene*>& scen
         if (i == 0) r.stats = std::move(one.stats);
     }
     if (r.errors.empty()) {
-        const std::string error = splash::writePcdrvImage(dir);
+        const std::string error = writeImage(projectRoot, dir, r);
         if (!error.empty()) r.errors.push_back(error);
     }
     return r;
@@ -242,7 +250,7 @@ splash::ExportResult reloadForPlay(const splash::Scene& scene, const fs::path& p
             return r;
         }
     }
-    const std::string error = splash::writePcdrvImage(dir);
+    const std::string error = writeImage(projectRoot, dir, r);
     if (!error.empty()) {
         r.errors.push_back(error);
         return r;

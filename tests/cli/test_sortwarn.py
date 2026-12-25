@@ -87,6 +87,10 @@ def test_sortwarn(cli, tmp_path, check):
               len(warns) == 1 and 'Cylinder and Floor cut through each other' in warns[0], (warns, out))
         warns, _, out = export('on', [ground, part('Cylinder', cylinder(0.6, 0.0, 1.2), (1, 0, 1)), PLAYER])
         check('standing on it does not', warns == [], (warns, out))
+        ghost = part('Cylinder', cylinder(0.6, -1.0, 1.2), (1, 0, 1))
+        ghost['components'][0]['hidden'] = True
+        warns, _, out = export('hidden', [ground, ghost, PLAYER])
+        check('a hidden one sunk through it does not', warns == [], (warns, out))
         # A block under the floor, not touching it: the floor's near edge sorts
         # behind it only while the floor is one big quad.
         warns, _, out = export('under', [ground, part('Block', box(4, -3.0, -0.5, 4)), PLAYER])
@@ -110,3 +114,20 @@ def test_sortwarn(cli, tmp_path, check):
             {'type': 'cameraRotation', 'keyframes': [key(0, 22, 350, 0), key(100, 22, 10, 0)]}]}
         _, pairs, out = export('cutscene', [part('Floor', floor(16)), part('Cylinder', cylinder(0.6, -1.0, 1.2), (0, 0, z))], [cut])
         check('a cylinder %s the camera: %s' % ('before' if seen else 'behind', 'seen' if seen else 'not'), (pairs > 0) == seen, out)
+
+    # The cylinder and the ground it is sunk in stand in the room next to the
+    # camera's. Without a portal the game draws them only when that room is
+    # always drawn; with one, unless it is hidden.
+    def room(name, z, start):
+        return obj(name, [dict({'type': 'room', 'size': [12, 6, 6]}, **({'start': start} if start else {}))], (0, 1, z))
+
+    cut = {'name': 'c', 'durationFrames': 100, 'tracks': [
+        {'type': 'cameraPosition', 'keyframes': [key(0, 0, 1.8, 0), key(50, 0, 1.8, 0)]},
+        {'type': 'cameraRotation', 'keyframes': [key(0, 22, 0, 0), key(100, 22, 5, 0)]}]}
+    portal = obj('Door', [{'type': 'portal', 'roomA': 'Here', 'roomB': 'There', 'width': 10, 'height': 6}], (0, 1, 3))
+    for door, start, seen in ((False, None, False), (False, 'always', True), (True, None, True), (True, 'hidden', False)):
+        _, pairs, out = export('rooms', [part('Ground', [[[v[0] / 4, v[1], v[2] / 4] for v in t] for t in floor(4)], (0, 0, 6)),
+                                         part('Cylinder', cylinder(0.6, -1.0, 1.2), (0, 0, 6)), room('Here', 0, None), room('There', 6, start)] +
+                               ([portal] if door else []), [cut])
+        check('a room %s a portal, %s at start: %s' % ('behind' if door else 'without', start or 'as usual', 'seen' if seen else 'not'),
+              (pairs > 0) == seen, out)

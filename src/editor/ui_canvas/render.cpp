@@ -12,6 +12,7 @@
 #include "editor/document.hh"
 #include "editor/ui_canvas/internal.hh"
 #include "font.hh"
+#include "gpu_raster.hh"
 #include "splashpack.hh"
 #include "texture.hh"
 #include "unitymath.hh"
@@ -226,6 +227,50 @@ void drawFontText(Frame& f, int x, int y, const std::string& text, const splash:
     }
 }
 
+// A triangle over its rect `r`, filled as the GPU does (core/gpu_raster): flat or
+// gouraud, its texels affine and to the nearest. Drawn untextured when its
+// texture or sheet cannot be read. The engine turns dithering off for it.
+void drawTriangle(Frame& f, const splash::Scene& scene, Assets& assets, const UIElement& e, Rect r) {
+    const auto p = splash::uiTrianglePoints(e, r.x, r.y, r.w, r.h);
+    for (const auto& q : p)
+        if (q[0] < -1024 || q[0] > 1023 || q[1] < -1024 || q[1] > 1023) return;
+    const splash::SpriteSheet* sh = imageSheet(scene, e);
+    const Assets::Texture* t = nullptr;
+    if (sh && !sh->texture.empty() && sh->cellW > 0 && sh->cellH > 0) t = &assets.texture(sh->texture, sh->bitDepth, true);
+    else if (e.sheet.empty() && !e.texture.empty()) t = &assets.texture(e.texture, e.bitDepth, e.cutout);
+    if (t && (!t->error.empty() || t->width <= 0 || t->height <= 0)) t = nullptr;
+    int u0 = 0, v0 = 0, tw = t ? t->width : 1, th = t ? t->height : 1;
+    if (t && sh) {
+        const int cols = t->width / sh->cellW, rows = t->height / sh->cellH;
+        if (e.cell < 0 || e.cell >= cols * rows) return;
+        u0 = (e.cell % cols) * sh->cellW;
+        v0 = (e.cell / cols) * sh->cellH;
+        tw = sh->cellW;
+        th = sh->cellH;
+    }
+    const auto uv = splash::uiTriangleDrawnTexels(e, r.w, r.h, tw, th);
+    gpuraster::Point q[3];
+    for (size_t i = 0; i < 3; i++) {
+        uint8_t c[3];
+        for (size_t k = 0; k < 3; k++) c[k] = splash::uiVertexColor(byteOf(e.color[k]), byteOf(e.vertexColors[i][k]));
+        q[i] = {p[i][0], p[i][1], c[0], c[1], c[2], uv[i][0], uv[i][1]};
+    }
+    gpuraster::triangle(q[0], q[1], q[2], true, t != nullptr, f.s.w, f.s.h, [&](int x, int y, int cr, int cg, int cb, int u, int v) {
+        if (!t) {
+            f.put(x, y, pack5(cr >> 3, cg >> 3, cb >> 3));
+            return;
+        }
+        u += u0, v += v0;
+        if (u >= t->width || v >= t->height) {
+            f.put(x, y, pack5(31, 0, 31));  // the atlas neighbour, not known here
+            return;
+        }
+        const uint16_t w = t->words[size_t(v) * size_t(t->width) + size_t(u)];
+        if (w) f.put(x, y, pack5(std::min(31, ((w & 31) * cr) >> 7), std::min(31, (((w >> 5) & 31) * cg) >> 7),
+                                 std::min(31, (((w >> 10) & 31) * cb) >> 7)));
+    });
+}
+
 // The tilemap layer (see render()); the tiles drawn, -1 for none.
 int drawTilemap(Frame& f, const splash::Scene& scene, Assets& assets) {
     if (!scene.tilemap) return -1;
@@ -374,6 +419,7 @@ std::vector<uint32_t> render(const splash::Scene& scene, const std::vector<bool>
                         }
                     break;
                 }
+                case UIElementType::Triangle: drawTriangle(f, scene, assets, e, r); break;
                 case UIElementType::Text: {
                     const std::string& font = splash::effectiveFont(scene.canvases[size_t(c)], e);
                     if (font.empty()) {

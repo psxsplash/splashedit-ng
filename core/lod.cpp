@@ -26,6 +26,7 @@ MeshComponent lodVersion(const MeshComponent& base, size_t level,
     v.shadow = ShadowMode::Off;
     v.lods.clear();
     v.lodHideFrom = 0;
+    v.hidden = false;  // hidden with the object, by the engine
     v.lodLevel = int(level) + 1;
     if (!base.lods[level].untextured) return v;
     for (Material& m : v.materials) {

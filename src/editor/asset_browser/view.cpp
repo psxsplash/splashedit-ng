@@ -28,21 +28,10 @@ using namespace assetview::detail;
 
 // --- layout ---
 
-ImRect AssetBrowser::dock(ImRect area) {
-    const float g = size::gutter;
-    if (!open) {
-        m_rect = ImRect(ImVec2(area.Min.x, area.Max.y - kHeaderH), area.Max);
-        return ImRect(area.Min, ImVec2(area.Max.x, m_rect.Min.y - g));
-    }
-    const float hi = std::max(140.0f, area.GetHeight() - 200);
-    m_height = std::clamp(m_height, 140.0f, hi);
-    ImRect bar(ImVec2(area.Min.x, area.Max.y - m_height - g), ImVec2(area.Max.x, area.Max.y - m_height));
-    ImGui::SetCursorScreenPos(bar.Min);
-    ImGui::InvisibleButton("##assetsplit", ImMax(bar.GetSize(), ImVec2(1, 1)));
-    if (ImGui::IsItemHovered() || ImGui::IsItemActive()) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
-    if (ImGui::IsItemActive()) m_height = std::clamp(m_height - ImGui::GetIO().MouseDelta.y, 140.0f, hi);
-    m_rect = ImRect(ImVec2(area.Min.x, area.Max.y - m_height), area.Max);
-    return ImRect(area.Min, ImVec2(area.Max.x, bar.Min.y));
+ImRect AssetBrowser::dock(ImRect area, float& height) {
+    if (open) return ui::bottomDock(area, height, &m_rect);
+    m_rect = ImRect(ImVec2(area.Min.x, area.Max.y - kHeaderH), area.Max);
+    return ImRect(area.Min, ImVec2(area.Max.x, m_rect.Min.y - size::gutter));
 }
 
 std::vector<AssetBrowser::Request> AssetBrowser::takeRequests() {

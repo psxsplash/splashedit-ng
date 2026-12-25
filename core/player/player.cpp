@@ -13,6 +13,7 @@
 #include "stb_image_write.h"
 #include "texture.hh"
 #include "player/internal.hh"
+#include "settings_json.hh"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -315,11 +316,11 @@ std::string seededReduxConfig() {
     return reduxConfig(PlayerOptions(), error);
 }
 
-PlayerSettings readPlayerSettings(const fs::path& file) {
+PlayerSettings readPlayerSettings(const fs::path& file) { return playerSettingsFromJson(readSettingsJson(file)); }
+bool writePlayerSettings(const fs::path& file, const PlayerSettings& s) { return writeSettingsJson(file, playerSettingsToJson(s)); }
+
+PlayerSettings playerSettingsFromJson(const nlohmann::json& j) {
     PlayerSettings s;
-    std::ifstream in(file, std::ios::binary);
-    if (!in) return s;
-    const nlohmann::json j = nlohmann::json::parse(in, nullptr, false);
     if (!j.is_object()) return s;
     auto str = [&](const char* key, std::string& to) {
         if (auto it = j.find(key); it != j.end() && it->is_string()) to = it->get<std::string>();
@@ -339,7 +340,7 @@ PlayerSettings readPlayerSettings(const fs::path& file) {
     return s;
 }
 
-bool writePlayerSettings(const fs::path& file, const PlayerSettings& s) {
+nlohmann::json playerSettingsToJson(const PlayerSettings& s) {
     nlohmann::json j = nlohmann::json::object();
     auto str = [&](const char* key, const std::string& v) {
         if (!v.empty()) j[key] = v;
@@ -356,10 +357,7 @@ bool writePlayerSettings(const fs::path& file, const PlayerSettings& s) {
     if (s.linearFiltering) j["linearFiltering"] = true;
     if (!s.fastBoot) j["fastBoot"] = false;
     if (clampScale(s.windowScale) != 2) j["windowScale"] = clampScale(s.windowScale);
-    std::ofstream out(file, std::ios::binary | std::ios::trunc);
-    out << j.dump(2) << "\n";
-    out.close();
-    return !out.fail();
+    return j;
 }
 
 std::string playerOptions(const PlayerSettings& s, const fs::path& projectRoot, const std::string& title, PlayerOptions& out) {

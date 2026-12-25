@@ -54,7 +54,7 @@ def test_inspectorscroll(editor, check):
                 rect = tuple(int(v) for v in m.groups())
         return lines, rect
 
-    WHEEL = ['--wheel', '1420,500,-10', '--wait', '3']
+    WHEEL = ['--wheel', '1420,500,-20', '--wait', '3']
 
     lines, rect = run([])
     check('Add component starts below the panel (the object overflows it)', rect is not None and rect[3] > H - 40, rect)

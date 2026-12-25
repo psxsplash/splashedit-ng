@@ -46,9 +46,10 @@ bool expand(Object& o, const fs::path& root, bool exported, bool leaveOut, float
         drop();
         return true;
     }
-    if (o.skin || o.terrain || leaveOut) {
+    if (o.skin || o.terrain || o.spawnPool > 0 || leaveOut) {
         res.warnings.push_back(o.name + (o.skin      ? ": a skinned mesh has no levels of detail; they are left out"
                                          : o.terrain ? ": a terrain has no levels of detail; they are left out"
+                                         : o.spawnPool > 0 ? ": a spawn pool has no levels of detail; they are left out"
                                                      : ": a scene with Fixed cameras has no levels of detail; they are left out"));
         drop();
         return true;

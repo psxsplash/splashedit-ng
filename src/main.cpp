@@ -59,6 +59,7 @@ int main(int argc, char** argv) {
     }
     if (argc >= 2 && !std::strcmp(argv[1], "--dump-texture-preview")) return dumpTexturePreview(argc, argv);
     Args args = parse(argc, argv);
+    applyOpen(args);
     // SPLASHEDIT_UI_SCALE when --ui-scale is not given.
     if (args.uiScale <= 0) {
         const char* env = std::getenv("SPLASHEDIT_UI_SCALE");
@@ -222,7 +223,7 @@ int main(int argc, char** argv) {
     if (args.project && !args.screenshot && std::filesystem::is_regular_file(doc.scenePath()))
         state.recent.add(std::filesystem::absolute(doc.scenePath()));
     if (args.project && !args.screenshot && std::filesystem::is_regular_file(doc.scenePath()))
-        state.recentProjects.add(std::filesystem::absolute(doc.scenePath()).parent_path());
+        state.recentProjects.add(std::filesystem::absolute(doc.projectRoot()).lexically_normal());
     view.setDocument(doc);
 
     // Scripted input timeline (screenshot mode).

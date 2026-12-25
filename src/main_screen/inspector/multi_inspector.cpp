@@ -59,8 +59,10 @@ float blobShadowSize(const editor::Document& doc, const splash::Object& o) {
     float size = m.shadowSize;
     if (size == splash::MeshComponent{}.shadowSize && !m.mesh.empty())
         if (const std::optional<splash::Bounds>& lb = localBounds(doc, m.mesh))
-            for (const splash::FlatObject& fo : splash::flatten(doc.scene())) {
-                if (fo.object != &o) continue;
+            for (const splash::FlatObject& placed : splash::flatten(doc.scene())) {
+                if (placed.object != &o) continue;
+                // Square on for a mesh that faces the camera, whichever way it was placed.
+                const splash::FlatObject fo = splash::facedObject(placed, {});
                 const splash::Vec3 lo = lb->min(), hi = lb->max();
                 splash::Vec3 wmin, wmax;
                 for (int c = 0; c < 8; ++c) {
@@ -224,7 +226,8 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
     };
     // Start active, as with one object (shown while all of them are on):
     // off loads them hidden, with no collision, until a script or cutscene switches them on.
-    if (all([](const splash::Object& o) { return o.active; })) {
+    // Not with a spawn pool among them: its copies always load off.
+    if (all([](const splash::Object& o) { return o.active && o.spawnPool <= 0; })) {
         toggleAll("startactive", "Start active",
                   "Off loads these objects hidden and without collision. Scripts (Entity.SetActive) and cutscenes can switch them on. "
                   "When they differ, a click turns it on for all.",
@@ -471,12 +474,21 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
             if (pick >= 0) editAll([&](splash::Object& ob) { ob.mesh->dynamicLighting = lights[pick]; });
         }
         {
-            const bool blob = m.shadow == splash::ShadowMode::Blob;
+            const bool mixed = !all([&](const splash::Object& o) { return o.mesh->facing == m.facing; });
+            const char* const names[3] = {"Off", "Upright", "Full"};
+            const int pick = pickRow("facing", "lfacing", "Face camera",
+                                     "Draws each mesh turned to the camera. Upright turns it left and right only. Full also follows the "
+                                     "camera's tilt. A mesh's front is its +Z side.",
+                                     int(m.facing), mixed, names[int(m.facing)], {"Off", "Upright", "Full"});
+            if (pick >= 0) editAll([&](splash::Object& ob) { ob.mesh->facing = splash::Facing(pick); });
+        }
+        {
             const bool mixed = !all([&](const splash::Object& o) { return o.mesh->shadow == m.shadow; });
             const int pick = pickRow("shadow", "lshadow", "Shadow",
-                                     "Blob draws a soft dark disc on the floor under each object on the console. It shrinks and fades as "
-                                     "the object rises and is gone 2.5 m up. At most 32 per scene.",
-                                     blob ? 1 : 0, mixed, blob ? "Blob" : "Off", {"Off", "Blob"});
+                                     "Drawn on the floor under each object on the console; it fades as the object rises and is gone "
+                                     "2.5 m up. Blob is a soft dark disc, Silhouette the object's own shape, thrown away from the "
+                                     "light. At most 32 per scene.",
+                                     int(m.shadow), mixed, kShadowNames[int(m.shadow)], {"Off", "Blob", "Silhouette"});
             if (pick >= 0) {
                 // Switched to Blob with the size never set: each fitted to its own footprint, as with one object.
                 std::vector<float> sizes;
@@ -486,18 +498,21 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
                 doc.editEach(paths, [&](const editor::ObjectPath& p, splash::Object& ob) {
                     const size_t k = size_t(std::find(paths.begin(), paths.end(), p) - paths.begin());
                     if (pick == 1 && ob.mesh->shadow != splash::ShadowMode::Blob && k < sizes.size()) ob.mesh->shadowSize = sizes[k];
-                    ob.mesh->shadow = pick == 1 ? splash::ShadowMode::Blob : splash::ShadowMode::Off;
+                    ob.mesh->shadow = splash::ShadowMode(pick);
                 });
             }
         }
-        if (all([](const splash::Object& o) { return o.mesh->shadow != splash::ShadowMode::Off; })) {
+        if (all([](const splash::Object& o) { return o.mesh->shadow == splash::ShadowMode::Blob; }))
             num("shadowsize", "Size", "Radius of each blob on the floor while its object stands on it.",
                 [](const splash::Object& o) { return o.mesh->shadowSize; }, "m", splash::shadow::kMinSize, splash::shadow::kMaxSize,
                 [](splash::Object& ob, float v) { ob.mesh->shadowSize = v; });
-            num("shadowdark", "Darkness", "How much the blobs darken the floor at their centre: 0 leaves it as it is, 100 turns it black.",
+        if (all([](const splash::Object& o) { return o.mesh->shadow != splash::ShadowMode::Off; }))
+            num("shadowdark", "Darkness", "How much the shadows darken the floor (a blob, at its centre): 0 leaves it as it is, 100 turns it black.",
                 [](const splash::Object& o) { return o.mesh->shadowDarkness; }, "%", 0, 100,
                 [](splash::Object& ob, float v) { ob.mesh->shadowDarkness = v; });
-        }
+        toggleAll("hidden", "Hidden",
+                  "On, the objects are not drawn and have no shadow, but they still collide, trigger and run their scripts.",
+                  [](const splash::Object& o) { return o.mesh->hidden; }, [](splash::Object& ob, bool v) { ob.mesh->hidden = v; });
         sectionEnd(top);
     }
 
@@ -680,6 +695,13 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
         toggleAll("atrim", "Trim silence", "Cuts the quiet part at the start of each file, so it plays the moment it is triggered.",
                   [](const splash::Object& o) { return o.audio->trimLeadingSilence; },
                   [](splash::Object& ob, bool v) { ob.audio->trimLeadingSilence = v; });
+        const float most = splash::maxSoundDistance(doc.scene().settings.gteScaling);
+        num("anear", "Near", "Audio.PlayAt plays the clips at full volume up to this distance from the camera.",
+            [](const splash::Object& o) { return o.audio->nearDistance; }, "m", 0, splash::maxNear(most),
+            [most](splash::Object& ob, float v) { splash::setNear(*ob.audio, v, most); });
+        num("afar", "Far", "Audio.PlayAt is silent from this distance on, and gets quieter from Near to here.",
+            [](const splash::Object& o) { return o.audio->farDistance; }, "m", splash::kSoundGap, std::max(most, splash::kSoundGap),
+            [](splash::Object& ob, float v) { splash::setFar(*ob.audio, v); });
         sectionEnd(top);
     }
 

@@ -65,17 +65,6 @@ ImU32 withAlpha(ImU32 c, int a) { return (c & ~IM_COL32_A_MASK) | (static_cast<I
 
 float centerY(ImFont* font, float size, float y0, float y1) { return y0 + (y1 - y0 - measure(font, size, "Ag").y) * 0.5f; }
 
-// `s` cut to fit `width` with an ellipsis.
-std::string fit(ImFont* font, float size, const std::string& s, float width) {
-    if (measure(font, size, s.c_str()).x <= width) return s;
-    std::string t = s;
-    while (!t.empty() && measure(font, size, (t + "...").c_str()).x > width) {
-        t.pop_back();
-        while (!t.empty() && (static_cast<unsigned char>(t.back()) & 0xc0) == 0x80) t.pop_back();  // whole UTF-8 characters
-    }
-    return t + "...";
-}
-
 std::string stemOf(const AssetEntry& e) {
     if (e.type == AssetType::Folder) return e.name;
     const size_t dot = e.name.rfind('.');

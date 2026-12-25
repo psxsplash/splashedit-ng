@@ -1,5 +1,6 @@
 #include "splashpack/internal.hh"
 #include "splashpack/templates.hh"
+#include "project_file.hh"
 #include "timelineevents.hh"
 
 namespace splash {
@@ -13,6 +14,12 @@ static void putFirst(ExportResult& res, const std::vector<std::string>& warnings
 
 ExportResult exportSplashpack(const Scene& scene, const fs::path& root, const fs::path& out,
                               const ExportOptions& options) {
+    // A project file that cannot be read would export with every setting at its default.
+    if (std::string bad = projectFileError(root); !bad.empty()) {
+        ExportResult res;
+        res.errors.push_back(std::move(bad));
+        return res;
+    }
     ExportResult lods;
     if (const std::optional<Scene> expanded = expandLods(scene, root, lods)) {
         if (!lods.ok()) return lods;

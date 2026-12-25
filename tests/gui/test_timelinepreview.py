@@ -7,7 +7,7 @@
 # at frame 0, where the pose is the scene's own, does move it).
 import json, os, shutil, subprocess, tempfile
 from support import TESTS as here
-from support.editor import ENV, launch
+from support.editor import ENV, dock_height, launch
 from support.timeline import fx, key, differing
 
 
@@ -58,7 +58,7 @@ def test_timelinepreview(editor, check):
     returns the scene file's bytes, the screenshot path and the output."""
         project = project_copy()
         shot = os.path.join(project, 'shot.png')
-        cmd = [editor, '--size', '1600x960', '--project', project] + args
+        cmd = [editor, '--size', '1600x960', *dock_height(320), '--project', project] + args
         if save:
             cmd += ['--key', 'ctrl+s', '--wait', '10']
         cmd += ['--screenshot', shot]

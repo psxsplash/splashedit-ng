@@ -197,11 +197,13 @@ static ProjectFileLists walkProjectFiles(const std::filesystem::path& root) {
             const fs::path& p = it->path();
             if (p.extension() == ".scene") l.scenes.push_back(p.lexically_relative(root));
             if (splash::isAudioFile(p)) l.audio.push_back(utf8(p.lexically_relative(root).generic_u8string()));
+            if (splash::isSongFile(p)) l.songs.push_back(utf8(p.lexically_relative(root).generic_u8string()));
             if (splash::isMovieFile(p)) l.movies.push_back(utf8(p.lexically_relative(root).generic_u8string()));
         }
     std::sort(l.scenes.begin(), l.scenes.end());
     std::sort(l.audio.begin(), l.audio.end());
     std::sort(l.movies.begin(), l.movies.end());
+    std::sort(l.songs.begin(), l.songs.end());
     return l;
 }
 

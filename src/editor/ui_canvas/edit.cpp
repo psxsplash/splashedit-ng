@@ -37,14 +37,14 @@ bool editElement(Document& doc, int c, int e, const std::function<void(UIElement
 }
 
 const splash::SpriteSheet* imageSheet(const splash::Scene& scene, const UIElement& e) {
-    if (e.type != UIElementType::Image || e.sheet.empty()) return nullptr;
+    if (!splash::takesTexture(e) || e.sheet.empty()) return nullptr;
     for (const splash::SpriteSheet& s : scene.spriteSheets)
         if (s.name == e.sheet) return &s;
     return nullptr;
 }
 
 bool setImageSheet(Document& doc, int c, int e, const std::string& sheet) {
-    if (!validElement(doc, c, e) || doc.scene().canvases[size_t(c)].elements[size_t(e)].type != UIElementType::Image) return false;
+    if (!validElement(doc, c, e) || !splash::takesTexture(doc.scene().canvases[size_t(c)].elements[size_t(e)])) return false;
     return editElement(doc, c, e, [&](UIElement& el) {
         if (el.sheet != sheet) el.cell = 0;
         el.sheet = sheet;
@@ -54,7 +54,7 @@ bool setImageSheet(Document& doc, int c, int e, const std::string& sheet) {
 bool setImageCell(Document& doc, int c, int e, int cell) {
     if (!validElement(doc, c, e) || cell < 0 || cell > 255) return false;
     const UIElement& cur = doc.scene().canvases[size_t(c)].elements[size_t(e)];
-    if (cur.type != UIElementType::Image || cur.sheet.empty()) return false;
+    if (!splash::takesTexture(cur) || cur.sheet.empty()) return false;
     return editElement(doc, c, e, [&](UIElement& el) { el.cell = cell; });
 }
 
@@ -189,6 +189,10 @@ int addElement(Document& doc, int c, UIElementType type, Screen s) {
             e.value = 50;
             break;
         case UIElementType::Line: break;
+        case UIElementType::Triangle:
+            w = 64, h = 56;
+            e.color = {0.95f, 0.6f, 0.15f};
+            break;
     }
     if (type == UIElementType::Line) {
         e.from = {s.w / 2 - 32, s.h / 2};

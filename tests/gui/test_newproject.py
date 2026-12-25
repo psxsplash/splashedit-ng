@@ -20,6 +20,7 @@ import os, shutil, subprocess, sys, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
 from support.logs import controls
+from support.projects import project_file
 from support.script import click, typed_field as typed
 
 
@@ -103,6 +104,9 @@ def test_newproject(editor, keep, check):
         check(tid + ': the modal closed and the project opened',
               'popups open: no' in lines and any(l.startswith('status: Created project ' + name) for l in lines),
               [l for l in lines if l.startswith(('popups', 'status'))])
+        check(tid + ': it has a project file and none of the older settings files',
+              project_file(proj).get('format') == 'splashedit-ng/project' and
+              not {'scenes.list', 'disc.json', 'vram.json', 'player.json'} & set(os.listdir(proj)), sorted(os.listdir(proj)))
         scripts = sorted(os.listdir(os.path.join(proj, 'scripts'))) if os.path.isdir(os.path.join(proj, 'scripts')) else None
         if tid == 'empty':
             check(tid + ': an empty scripts folder', scripts == [], scripts)
@@ -142,9 +146,10 @@ def test_newproject(editor, keep, check):
         proj = os.path.join(where, 'my_lamp')
         on_disk = sorted(f for f in os.listdir(proj) if f.endswith('.scene')) if os.path.isdir(proj) else None
         check('lamplighter: its four scenes are on disk', on_disk == sorted(SAMPLE_SCENES), on_disk)
-        check('lamplighter: scenes.list and disc.json came along, template.json stayed behind',
-              os.path.isfile(os.path.join(proj, 'scenes.list')) and os.path.isfile(os.path.join(proj, 'disc.json')) and
-              not os.path.exists(os.path.join(proj, 'template.json')))
+        settings = project_file(proj)
+        check('lamplighter: the build list and disc settings came along, template.json stayed behind',
+              settings.get('scenes', [])[:1] == ['title.scene'] and 'disc' in settings and
+              not os.path.exists(os.path.join(proj, 'template.json')), settings)
         check('lamplighter: the modal closed and the project opened',
               'popups open: no' in lines and any(l.startswith('status: Created project my_lamp from the Lamplighter') for l in lines),
               [l for l in lines if l.startswith(('popups', 'status'))])

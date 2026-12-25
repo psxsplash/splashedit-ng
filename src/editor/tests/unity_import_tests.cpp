@@ -1,4 +1,5 @@
 #include "test_helpers.hh"
+#include "project_file.hh"
 
 using namespace edtest;
 
@@ -501,7 +502,7 @@ void testUnityReport() {
     CHECK(text.find("[left out] Mini / Main Camera: Camera, AudioListener (no PS1 equivalent)") != std::string::npos);
     CHECK(text.find(p.summary()) != std::string::npos);
     CHECK(editor::loadBuildList(dest).size() == 1);
-    CHECK(splash::readVramSettings(dest / "vram.json").prohibited.size() == 1);
+    CHECK(splash::readProjectVram(dest).prohibited.size() == 1);
     const splash::Scene loaded = splash::loadScene(dest / "Mini.scene");
     CHECK(loaded.objects.size() == 10 && loaded.canvases.size() == 2 && loaded.tilemap && loaded.fonts.size() == 1);
     // A second import into the same folder is refused, the folder left as it was.
@@ -576,7 +577,7 @@ void testUnityUi() {
     const splash::Object* beep = findObj(s.objects, "Beep");
     CHECK(beep && beep->audio && beep->audio->clip == "audio/beep.wav" && beep->audio->clipName == "beep" && beep->audio->loop &&
           beep->audio->sampleRate == 11025 && beep->audio->defaultVolume == 90 && beep->audio->trimLeadingSilence);
-    // CD tracks: numbered from 2 without a gap; the list lands in disc.json.
+    // CD tracks: numbered from 2 without a gap; the list lands in the project file.
     const fs::path wav = kMini / "Assets" / "Audio" / "beep.wav";
     splash::unity::ImportOptions gap;
     gap.cdTracks = {{3, wav.string()}};
@@ -587,7 +588,7 @@ void testUnityUi() {
     fs::remove_all(g_outDir / "unity-cd");
     const splash::unity::ImportReport ok = splash::unity::importProject(kMini, g_outDir / "unity-cd", two);
     CHECK(ok.ok());
-    CHECK((splash::readDiscSettings(g_outDir / "unity-cd" / "disc.json").tracks == std::vector<std::string>{"audio/beep.wav"}));
+    CHECK((splash::readProjectDisc(g_outDir / "unity-cd").tracks == std::vector<std::string>{"audio/beep.wav"}));
 }
 
 TEST(UnityImport, testUnityYaml) { testUnityYaml(); }

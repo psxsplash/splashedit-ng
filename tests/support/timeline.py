@@ -1,5 +1,18 @@
 """Helpers the timeline GUI checks share: pixel positions and keyframe dicts."""
+import json, os, shutil, tempfile
+from . import TESTS
 from .png import read_png_top
+
+
+def courtyard_with(**cutscene):
+    """A copy of the courtyard whose one cutscene is `cutscene`, 'intro' of 150 frames; its folder and scene file."""
+    project = os.path.join(tempfile.mkdtemp(), 'courtyard')
+    shutil.copytree(os.path.join(TESTS, '..', 'examples', 'courtyard'), project)
+    scene = os.path.join(project, 'courtyard.scene')
+    s = json.load(open(scene, encoding='utf-8'))
+    s['cutscenes'] = [{'name': 'intro', 'durationFrames': 150, 'audioEvents': [], 'skinEvents': [], **cutscene}]
+    json.dump(s, open(scene, 'w', encoding='utf-8'), indent=2)
+    return project, scene
 
 
 def fx(frame):

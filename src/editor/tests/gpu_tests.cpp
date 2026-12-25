@@ -332,6 +332,89 @@ void testGpuDecode() {
     CHECK(last.offsetX == 12 && last.offsetY == -10 && last.setMask && last.checkMask && last.texWindow == 0x12345);
 }
 
+// Silhouettes: the same record with mode 2, the sun in the table's second
+// word, the render buffer sized for the caster's triangles, and the model
+// (flattened onto the floor, along the mixed light). `blob`: the same scene
+// exported with a Blob on the Crate, its shadow table at `table`.
+static void testSilhouettes(const splash::Scene& base, const std::filesystem::path& project, const std::filesystem::path& dir,
+                            const std::string& blob, uint32_t table) {
+    using roomtest::rd16;
+    using roomtest::rd32;
+    namespace shadow = splash::shadow;
+    splash::Scene sc = base;
+    findNamed(sc, "Crate")->mesh->shadow = splash::ShadowMode::Silhouette;
+    splash::saveScene(sc, dir / "silhouette.scene");
+    splash::Scene back = splash::loadScene(dir / "silhouette.scene");
+    CHECK(findNamed(back, "Crate")->mesh->shadow == splash::ShadowMode::Silhouette);
+    // The strongest directional light, turned to shine along +X, 45 degrees down.
+    splash::Object* sun = nullptr;
+    for (splash::Object& o : sc.objects)
+        if (o.light && o.light->kind == splash::LightKind::Directional && (!sun || o.light->intensity > sun->light->intensity)) sun = &o;
+    CHECK(sun != nullptr);
+    if (!sun) return;
+    // Yaw 90 (forward +X), then pitch 45 down about its own X.
+    const float h = std::sqrt(0.5f), c = std::cos(0.39269908f), s = std::sin(0.39269908f);
+    sun->transform.rotation = {h * s, h * c, -h * s, h * c};
+    const splash::ExportResult r = splash::exportSplashpack(sc, project, dir / "silhouette.splashpack");
+    CHECK(r.ok() && r.stats.shadows == 1);
+    const std::string b = fileBytes(dir / "silhouette.splashpack");
+    CHECK(rd16(b, 2) == 28 && uint32_t(rd32(b, 156)) == table);
+    CHECK(rd16(b, table) == 1 && int8_t(b[table + 2]) == 64 && int8_t(b[table + 3]) == 0);
+    CHECK(rd16(b, table + 4) == rd16(blob, table + 4));
+    // The Crate is closed; without one of its triangles it is not.
+    CHECK(uint8_t(b[table + 6]) == shadow::kModeSilhouetteClosed);
+    CHECK(uint8_t(b[table + 7]) == 153);
+    // Half the footprint of the Crate, a 1 m box turned about Y.
+    const splash::Quat q = findNamed(sc, "Crate")->transform.rotation;
+    const float yaw = 2 * std::atan2(q.y, q.w), side = std::fabs(std::cos(yaw)) + std::fabs(std::sin(yaw));
+    CHECK(std::abs(int(rd16(b, table + 8)) - int(std::lround(side / 2 / sc.settings.gteScaling * 4096.f))) <= 1);
+    const size_t nlua = rd16(b, 4), at = 160 + 8 * nlua + 92 * size_t(rd16(b, table + 4));
+    const size_t tris = rd16(b, at + 52);
+    CHECK(tris >= 12);
+    CHECK(uint32_t(rd32(b, 152)) == uint32_t(rd32(blob, 152)) - shadow::kBumpBytes + shadow::silhouetteBumpBytes(tris));
+
+    {
+        std::filesystem::create_directories(dir / "open");
+        splash::Mesh open = splash::loadMesh(project / findNamed(sc, "Crate")->mesh->mesh);
+        CHECK(!open.submeshes.empty() && open.submeshes[0].size() > 3);
+        open.submeshes[0].resize(open.submeshes[0].size() - 3);
+        std::filesystem::copy(project, dir / "open", std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing);
+        splash::saveMesh(open, dir / "open" / findNamed(sc, "Crate")->mesh->mesh);
+        const splash::ExportResult ro = splash::exportSplashpack(sc, dir / "open", dir / "open.splashpack");
+        const std::string bo = fileBytes(dir / "open.splashpack");
+        CHECK(ro.ok() && uint8_t(bo[uint32_t(rd32(bo, 156)) + 6]) == shadow::kModeSilhouette);
+    }
+
+    // The words: straight down without a sun, clamped at the ends.
+    CHECK(shadow::sunWord({}) == 0 && shadow::sunWord({0.5f, -2.f}) == uint16_t(32 | (uint8_t(-127) << 8)));
+    CHECK(shadow::slopesAlong({1, 0, 0}).x == 0 && shadow::slopesAlong({4, -1, 2}).x == 2 && shadow::slopesAlong({4, -1, 2}).z == 1);
+    // The mix: the sun with no lamp in range, a strong near lamp's own
+    // direction, and nothing jumping as the caster leaves the lamp's range.
+    const shadow::Slopes sunS{0.5f, 0};
+    CHECK(shadow::mixSlopes({20, 0, 0}, {{{0, 2, 0}, 10, 1}}, sunS).x == 0.5f);
+    const shadow::Slopes nearLamp = shadow::mixSlopes({-1, 0, 0}, {{{0, 2, 0}, 100, 4}}, sunS);
+    CHECK(std::fabs(nearLamp.x + 0.5f) < 1e-4f && std::fabs(nearLamp.z) < 1e-4f);
+    float last = 0.5f;
+    for (float x = -12; x <= 12; x += 0.05f) {
+        const float v = shadow::mixSlopes({x, 0, 0}, {{{0, 2, 0}, 10, 1}}, sunS).x;
+        CHECK(std::fabs(v - last) < 0.06f);
+        last = v;
+    }
+    // On a floor rising 1 in 4 along X, with the light going +X: every point
+    // lands on the floor's plane, moved along the light.
+    std::vector<std::vector<splash::Vec3>> sq = {{{0, 0, 0}, {4, 1, 0}, {4, 1, 4}, {0, 0, 4}}};
+    std::vector<splash::ExportStats::NavRegionInfo> in(1);
+    in[0].planeA = 0.25f;
+    in[0].walkoffEdges = 1;
+    const shadow::Silhouette f = shadow::silhouetteFor({2, 0.5f, 2}, 0.5f, 1.5f, 0.5f, 100, sq, in, {}, sunS);
+    CHECK(f.visible && f.darkness == 1.f && f.floor.region == 0);
+    for (const splash::Vec3 p : {splash::Vec3{2, 1.5f, 2}, splash::Vec3{1.5f, 1.f, 2.5f}, splash::Vec3{2.5f, 0.625f, 1.f}}) {
+        const splash::Vec3 q = f.flatten(p);
+        CHECK(std::fabs(q.y - 0.25f * q.x) < 1e-5f && std::fabs((q.x - p.x) - 0.5f * (p.y - q.y)) < 1e-5f && q.z == p.z);
+    }
+    CHECK(std::fabs(shadow::silhouetteFor({2, 0.5f, 0.25f}, 0.5f, 1.5f, 0.5f, 100, sq, in, {}, sunS).darkness - 0.5f) < 1e-4f);
+}
+
 // ---- Blob shadows (core/shadow.hh): the mesh fields round-trip through the
 // scene file, written only when not the default; a scene without a Blob
 // exports v27 bytes whatever its shadow settings; with one it exports v28,
@@ -471,6 +554,7 @@ void testShadows() {
     CHECK(std::fabs(splash::shadow::sizeForFootprint(0.73f, 0.2f) - 0.75f) < 1e-5f);
     CHECK(std::fabs(splash::shadow::sizeForFootprint(0.01f, 0.02f) - 0.25f) < 1e-5f);
     CHECK(std::fabs(splash::shadow::sizeForFootprint(20.f, 3.f) - 4.f) < 1e-5f);
+    testSilhouettes(base, project, dir, b, table);
     // No nav: flat under the bounds, whole.
     splash::shadow::Blob flat = splash::shadow::blobFor({0, 0, 0}, 3.f, 4.f, 0.5f, 100, {}, {});
     CHECK(flat.region < 0 && flat.centre.y == 3.f && flat.radius == 0.5f && flat.darkness == 1.f && flat.visible);

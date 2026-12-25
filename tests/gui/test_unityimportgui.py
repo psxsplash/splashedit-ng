@@ -2,15 +2,16 @@
 # fixtures/unity-mini: the dialog's controls are drawn, the scene list reads
 # the project (Mini on, Empty off: it has no PSXSceneExporter), Import stays
 # off while the new project's folder is not empty, a scene switched on and
-# moved up comes first in scenes.list, and an import opens the new project
+# moved up comes first in the build list, and an import opens the new project
 # and shows the report (the camera listed). The default import is given a CD
-# track (Add a CD track, its file typed), which lands in disc.json. Then the
+# track (Add a CD track, its file typed), which lands in the disc settings. Then the
 # report is closed and the imported scene is screenshotted. Controls are
 # clicked by name.
 import json, os, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV, launch
 from support.logs import controls
+from support.projects import project_file
 from support.script import click, typed_field as typed
 
 
@@ -70,9 +71,7 @@ def test_unityimportgui(editor, keep, check):
     got = imported(lines)
     check('one import ran', len(got) == 1 and got[0].startswith('unityimport: imported scenes=2'), got)
     check('the courtyard project was left alone', sorted(os.listdir(example)) == sorted(os.listdir(project)))
-    lst = os.path.join(dest, 'scenes.list')
-    check('the scene moved up comes first', os.path.exists(lst) and open(lst).read().split() == ['Empty.scene', 'Mini.scene'],
-          open(lst).read() if os.path.exists(lst) else 'no scenes.list')
+    check('the scene moved up comes first', project_file(dest).get('scenes') == ['Empty.scene', 'Mini.scene'], project_file(dest))
     check('the report lists the camera', 'unityimport: report [left out] Mini / Main Camera: Camera, AudioListener (no PS1 equivalent)' in lines,
           [l for l in lines if l.startswith('unityimport: report')])
     check('the new project opened', any(l.startswith('status: Imported 2 scenes from Unity') for l in lines),
@@ -88,9 +87,7 @@ def test_unityimportgui(editor, keep, check):
                    click('tree.Cube') + ['--key', 'f', '--wait', '5'], os.path.join(shots, 'unityimport-result.png'))
     got = imported(lines)
     check('the default import brings Mini alone', got == ['unityimport: imported scenes=1 objects=14 meshes=4 scripts=2 textures=1 skipped=2'], got)
-    disc = os.path.join(dest, 'disc.json')
-    check('the CD track is in disc.json', os.path.exists(disc) and json.load(open(disc)).get('tracks') == ['audio/beep.wav'],
-          open(disc).read() if os.path.exists(disc) else 'no disc.json')
+    check('the CD track is in the disc settings', project_file(dest).get('disc', {}).get('tracks') == ['audio/beep.wav'], project_file(dest))
     check('the report is closed at the end', 'popups open: no' in lines, [l for l in lines if l.startswith('popups')])
     check('the imported scene is open', any(l.startswith('status: Imported 1 scene from Unity') for l in lines),
           [l for l in lines if l.startswith('status:')])

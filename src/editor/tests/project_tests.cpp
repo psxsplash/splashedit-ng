@@ -266,7 +266,9 @@ void testProjectTemplates() {
         CHECK(!multi.dir.empty() && !plain.dir.empty());
         editor::NewProject listed = editor::createProject(root / "Listed", &multi);
         CHECK(listed.error.empty() && listed.scene == fs::path("b.scene"));
-        CHECK(fs::is_regular_file(root / "Listed" / "a.scene") && fs::is_regular_file(root / "Listed" / "scenes.list"));
+        CHECK(fs::is_regular_file(root / "Listed" / "a.scene") && !fs::exists(root / "Listed" / "scenes.list") &&
+              fs::is_regular_file(root / "Listed" / "Listed.psxsplashproj") &&
+              (editor::loadBuildList(root / "Listed") == std::vector<fs::path>{"gone.scene", "b.scene", "a.scene"}));
         editor::NewProject unlisted = editor::createProject(root / "Unlisted", &plain);
         CHECK(unlisted.error.empty() && unlisted.scene == fs::path("a.scene"));
         fs::remove_all(lib / "multi", ec);

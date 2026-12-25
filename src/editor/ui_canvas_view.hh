@@ -139,6 +139,10 @@ private:
         std::vector<editor::uic::Problem> problems;
     } m_heldProblems;
     bool m_colourOpen = false;
+    void drawInspector(ImDrawList* dl, ImRect r, float y, editor::Document& doc);
+    // What inspector() was given to show last, and the document it was in.
+    editor::Document::UiSelection m_inspected;
+    unsigned m_inspectedLoad = ~0u;
     bool m_renaming = false, m_renameStart = false;
     // Where a right click on the canvas opened the element menu (canvas pixels), for Paste.
     bool m_menuAtCanvas = false;
@@ -189,6 +193,11 @@ private:
     // another canvas starts back at the top.
     float m_cvScroll = 0;
     int m_cvScrolled = -1;
+    // The same for the element inspector, and the canvas and element it is for.
+    float m_elScroll = 0;
+    std::array<int, 2> m_elScrolled{-1, -1};
+    // Scrolls an inspector drawn from `top` to `bottom` in `r` with the wheel, when it is taller than the panel.
+    void scrollInspector(ImDrawList* dl, ImRect r, float top, float bottom, float& scroll);
     // The Scene fonts section: the project's font files (.ttf, .otf, .png),
     // listed again every couple of seconds; each font's sample line, drawn
     // by uic::renderSample into a texture; what the section last reported.
@@ -196,6 +205,12 @@ private:
     std::vector<std::string> fontFiles(const editor::Document& doc);
     editor::AssetIndex m_fontFiles;
     double m_fontFilesAt = -1e9;
+    // What the project shares (core/project_file.hh), read again every second.
+    void readShared(const editor::Document& doc);
+    std::vector<splash::UIFont> m_shared;
+    bool m_canShare = false;  // the project has a project file to keep them in
+    std::filesystem::path m_sharedOf;
+    double m_sharedAt = -1e9;
     struct FontSample {
         unsigned tex = 0;
         std::string key;

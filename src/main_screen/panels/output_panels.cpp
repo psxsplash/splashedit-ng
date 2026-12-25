@@ -479,19 +479,7 @@ float playStatus(ImDrawList* dl, ImRect bar, float x, float maxX, State& st, con
 // panel like the Frame tab, so it stays on screen beside the Scene, UI or
 // script tab and the Game view. consoleDock takes the bottom of `area` (the
 // bar above it drags its height) and returns what is left above.
-ImRect consoleDock(State& st, ImRect area) {
-    const float g = size::gutter, lo = 160;
-    const float hi = std::max(lo, area.GetHeight() - 160);
-    st.consoleHeight = std::clamp(st.consoleHeight, lo, hi);
-    const ImRect bar(ImVec2(area.Min.x, area.Max.y - st.consoleHeight - g), ImVec2(area.Max.x, area.Max.y - st.consoleHeight));
-    ImGui::SetCursorScreenPos(bar.Min);
-    ImGui::InvisibleButton("##consolesplit", ImMax(bar.GetSize(), ImVec2(1, 1)));
-    nameRect("console.split", bar);
-    if (ImGui::IsItemHovered() || ImGui::IsItemActive()) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
-    if (ImGui::IsItemActive()) st.consoleHeight = std::clamp(st.consoleHeight - ImGui::GetIO().MouseDelta.y, lo, hi);
-    st.consoleRect = ImRect(ImVec2(area.Min.x, area.Max.y - st.consoleHeight), area.Max);
-    return ImRect(area.Min, ImVec2(area.Max.x, bar.Min.y));
-}
+ImRect consoleDock(State& st, ImRect area) { return bottomDock(area, st.play.tools.dockHeight, &st.consoleRect); }
 
 void consoleTab(State& st, ImDrawList* dl, const editor::Document& doc, float tabsW) {
     State::Play& p = st.play;

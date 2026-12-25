@@ -116,6 +116,10 @@ class AssetReferences {
     unsigned m_openRevision = ~0u;
     std::multimap<std::string, const AssetRef*> m_byAsset;
     unsigned m_indexGeneration = ~0u;
+    // The project file, held in m_other under its name.
+    std::filesystem::path m_projectOf;
+    std::string m_projectName;
+    std::chrono::steady_clock::time_point m_projectAt{};
 };
 
 // The files an imported model in models/ wrote, project-relative: its

@@ -28,7 +28,6 @@ const char* typeIcon(editor::AssetType t);
 ImU32 typeColor(editor::AssetType t);
 ImU32 withAlpha(ImU32 c, int a);
 float centerY(ImFont* font, float size, float y0, float y1);
-std::string fit(ImFont* font, float size, const std::string& s, float width);
 std::string stemOf(const editor::AssetEntry& e);
 std::string baseName(const std::string& path);
 std::string parentOfPath(const std::string& path);

@@ -17,6 +17,7 @@ int main(int argc, char** argv) {
     if (argc >= 2 && std::strcmp(argv[1], "import") == 0) return cmdImport(argc, argv);
     if (argc >= 2 && std::strcmp(argv[1], "import-unity") == 0) return cmdImportUnity(argc, argv);
     if (argc >= 2 && std::strcmp(argv[1], "import-clips") == 0) return cmdImportClips(argc, argv);
+    if (argc >= 2 && std::strcmp(argv[1], "project-file") == 0) return cmdProjectFile(argc, argv);
     if (argc >= 2 && std::strcmp(argv[1], "resave") == 0) return cmdResave(argc, argv);
     if (argc >= 2 && std::strcmp(argv[1], "audio") == 0) return cmdAudio(argc, argv);
     if (argc >= 2 && std::strcmp(argv[1], "luac") == 0) return cmdLuac(argc, argv);

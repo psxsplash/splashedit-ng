@@ -110,6 +110,11 @@ def test_stringseditor(editor, check):
     out, d, shot = run(row('sys') + ['--click', '@ui.textkey'] + W + ['--click', '@##textkeys/hud.big'] + W, ui=True, save=True)
     check('the Text key picker keys the element', elements(d)['sys'].get('textKey') == 'hud.big', elements(d)['sys'])
 
+    # Back to None: the element shows its own text again (#517).
+    out, d, shot = run(row('sys') + ['--click', '@ui.textkey'] + W + ['--click', '@##textkeys/None'] + W, d=project({'sys': 'hud.big'}),
+                       ui=True, save=True)
+    check('picking None clears the key', os.path.exists(shot) and 'textKey' not in elements(d)['sys'], (out[-300:], elements(d)['sys']))
+
     # ---- The preview language: the canvas draws the keyed text in it.
     d = project({'sys': 'hud.big'})
     out_en, _, shot_en = run([], d=d, ui=True)

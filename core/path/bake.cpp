@@ -326,13 +326,13 @@ PathBake bakePaths(const Scene& in, const std::function<std::string(const std::s
     // objects only), one without a script of its own when there is one.
     const PathInfo* host = nullptr;
     for (const PathInfo& p : paths)
-        if (p.fo->object->startActive && !p.fo->object->script) {
+        if (p.fo->object->loadsActive() && !p.fo->object->script) {
             host = &p;
             break;
         }
     if (!host)
         for (const PathInfo& p : paths)
-            if (p.fo->object->startActive) {
+            if (p.fo->object->loadsActive()) {
                 host = &p;
                 break;
             }
@@ -395,6 +395,7 @@ PathBake bakePaths(const Scene& in, const std::function<std::string(const std::s
         }
     }
     L += R"LUA(
+local raw = FixedPoint.newFromRaw
 local function pct(mode, tf, lap, off)
   if lap <= 0 then return 0 end
   local x = tf + off
@@ -411,10 +412,7 @@ local function pct(mode, tf, lap, off)
   if x < 0 then x = 0 end
   return x * 100 / lap
 end
-local function vec()
-  local nf = FixedPoint.newFromRaw
-  return { x = nf(0), y = nf(0), z = nf(0) }
-end
+local function vec() return { x = raw(0), y = raw(0), z = raw(0) } end
 local function init()
   if byObj then return end
   byObj = {}
@@ -450,7 +448,7 @@ end
 local function moveAgent(p, r)
   if not r.actor or p.n == 0 then return end
   local a = r.idx * 3 + 1
-  r.v.x._raw, r.v.y._raw, r.v.z._raw = p.pos[a], p.pos[a + 1], p.pos[a + 2]
+  r.v.x, r.v.y, r.v.z = raw(p.pos[a]), raw(p.pos[a + 1]), raw(p.pos[a + 2])
   Agent.MoveTo(r.actor, r.v)
 end
 local function stepAgent(p, r)
@@ -480,7 +478,7 @@ local function startPath(p)
   end
   for _, r in ipairs(p.ag) do
     r.on = true
-    if r.speed > 0 and r.actor then Agent.SetSpeed(r.actor, FixedPoint.newFromRaw(r.speed)) end
+    if r.speed > 0 and r.actor then Agent.SetSpeed(r.actor, raw(r.speed)) end
     moveAgent(p, r)
   end
 end
@@ -505,9 +503,9 @@ local function camPlace()
   local a = i * 3 + 1
   local ps = p.pos
   local v = cam.v
-  v.x._raw = ps[a] + (ps[a + 3] - ps[a]) * f / 4096
-  v.y._raw = ps[a + 1] + (ps[a + 4] - ps[a + 1]) * f / 4096
-  v.z._raw = ps[a + 2] + (ps[a + 5] - ps[a + 2]) * f / 4096
+  v.x = raw(ps[a] + (ps[a + 3] - ps[a]) * f / 4096)
+  v.y = raw(ps[a + 1] + (ps[a + 4] - ps[a + 1]) * f / 4096)
+  v.z = raw(ps[a + 2] + (ps[a + 5] - ps[a + 2]) * f / 4096)
   Camera.SetPosition(v)
   if cam.face then
     local b = i * 2 + 1
@@ -515,7 +513,7 @@ local function camPlace()
     local rx = rs[b] + (rs[b + 2] - rs[b]) * f / 4096
     local ry = rs[b + 1] + (rs[b + 3] - rs[b + 1]) * f / 4096
     if back then rx = -rx; ry = ry + 4096 end
-    cam.r.x._raw, cam.r.y._raw = rx, ry
+    cam.r.x, cam.r.y = raw(rx), raw(ry)
     Camera.SetRotation(cam.r)
   end
 end

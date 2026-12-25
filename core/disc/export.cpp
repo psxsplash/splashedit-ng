@@ -33,7 +33,7 @@ std::string replaceError(const fs::path& target, const std::error_code& ec) {
     return m;
 }
 
-std::string writePcdrvImage(const fs::path& dir, size_t scenes) {
+std::string writePcdrvImage(const fs::path& dir, size_t scenes, const std::vector<DiscFile>& more) {
     // The kinds in the order loadScene reads them, as the disc has them.
     static const char* const kOrder[] = {".loading", ".vram", ".spu", ".splashpack", ".geo"};
     std::error_code ec;
@@ -50,6 +50,7 @@ std::string writePcdrvImage(const fs::path& dir, size_t scenes) {
                 files.push_back({utf8(part.filename()), std::move(bytes), std::strcmp(kind, ".geo") == 0});
             }
         if (files.empty()) return "No scene_0.splashpack in " + utf8(dir);
+        for (const DiscFile& f : more) files.push_back({f.path, f.data});
         // Written beside the image and moved over it, so psxsplash never opens half of one.
         // Over PCdrv nothing reads past the archive, so no executable and no tail.
         const fs::path next = dir / "psxsplash-next.bin";
@@ -280,6 +281,7 @@ DiscResult buildDisc(const std::vector<const Scene*>& scenes, const fs::path& pr
         }
         if (!shown) r.exported.warnings.push_back(tag + "no movie of its name in the list, so nothing shows it");
     }
+    const std::vector<DiscFile> songs = songFiles(projectRoot, disc.songs, r.exported.errors);
     // The engine reads this before it can read anything else, so it goes in the engine.
     if (disc.singleSpeed) {
         if (!info.readSpeedTag)
@@ -343,6 +345,12 @@ DiscResult buildDisc(const std::vector<const Scene*>& scenes, const fs::path& pr
             if (fs::exists(part.replace_extension(".geo"))) files.push_back({dir + ".GEO", readFile(part)});
             // The loading screen psxsplash draws while this scene loads.
             if (fs::exists(part.replace_extension(".loading"))) files.push_back({dir + ".LDG", readFile(part)});
+        }
+        for (const DiscFile& s : songs) {
+            if (archive)
+                entries.push_back({s.path, s.data});
+            else
+                files.push_back(s);
         }
         for (DiscFile& m : movies) {
             // An .STR is a STREAM entry the player reads sector by sector; .SBS and .SRT are loaded whole.

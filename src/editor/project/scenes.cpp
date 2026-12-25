@@ -19,6 +19,7 @@
 #include "editor/catalog.hh"
 #include "editor/project/internal.hh"
 #include "editor/skin_clips.hh"
+#include "project_file.hh"
 #include "scene.hh"
 
 namespace fs = std::filesystem;
@@ -150,6 +151,7 @@ NewProject createProject(const fs::path& dir, const TemplateInfo* tmpl) {
             }
             copied.push_back(dest);
         }
+        splash::createProjectFile(dir);  // refused, the project keeps the older files, which work too
         return r;
     }
     try {
@@ -159,6 +161,7 @@ NewProject createProject(const fs::path& dir, const TemplateInfo* tmpl) {
         return r;
     }
     r.scene = scene;
+    splash::createProjectFile(dir);  // refused, the project keeps the older files, which work too
     return r;
 }
 
@@ -206,7 +209,7 @@ NewProject createScene(const fs::path& project, const std::string& rawName, cons
     if (list.empty() && !openScene.empty() && openScene.lexically_normal() != scene) list.push_back(openScene);
     list.push_back(scene);
     if (!saveBuildList(project, list)) {
-        r.error = "could not write " + utf8(project / "scenes.list");
+        r.error = "could not write " + utf8(splash::projectSettingsFile(project, "scenes.list"));
         fs::remove(project / scene, ec);
         return r;
     }

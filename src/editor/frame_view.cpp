@@ -160,19 +160,7 @@ void FramePanel::findTagScene(const std::filesystem::path& dir) {
     m_tagNote = "names from " + utf8(m_tagScene->pack.filename());
 }
 
-ImRect FramePanel::dock(ImRect area) {
-    if (!open) return area;
-    const float g = size::gutter;
-    const float hi = std::max(220.0f, area.GetHeight() - 160);
-    m_height = std::clamp(m_height, 220.0f, hi);
-    ImRect bar(ImVec2(area.Min.x, area.Max.y - m_height - g), ImVec2(area.Max.x, area.Max.y - m_height));
-    ImGui::SetCursorScreenPos(bar.Min);
-    ImGui::InvisibleButton("##framesplit", ImMax(bar.GetSize(), ImVec2(1, 1)));
-    if (ImGui::IsItemHovered() || ImGui::IsItemActive()) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
-    if (ImGui::IsItemActive()) m_height = std::clamp(m_height - ImGui::GetIO().MouseDelta.y, 220.0f, hi);
-    m_rect = ImRect(ImVec2(area.Min.x, area.Max.y - m_height), area.Max);
-    return ImRect(area.Min, ImVec2(area.Max.x, bar.Min.y));
-}
+ImRect FramePanel::dock(ImRect area, float& height) { return open ? ui::bottomDock(area, height, &m_rect) : area; }
 
 size_t FramePanel::replayTarget() const {
     if (m_step <= 0) {

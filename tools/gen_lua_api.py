@@ -6,8 +6,8 @@ as a lua-language-server definitions file for external editors (VS Code).
 Names come from LuaAPI::RegisterAll in psxsplash's src/luaapi.cpp (what the
 engine really registers). Signatures and docs come from the comments above
 each function in src/luaapi.hh and from psxsplash-docs' lua/api-reference.md
-and lua/events.md when those are found. FixedPoint's members come from
-psyqo-lua's src/lua.cpp (the nugget submodule of psxsplash by default).
+and lua/events.md when those are found. The names of FixedPoint's
+members come from psyqo-lua's src/lua.cpp (the nugget submodule of psxsplash by default).
 The hand-kept tables (path_api.inc, strings_api.inc, scene_names_api.inc: the exporter's, not
 psxsplash's) are read back and go into psxsplash.d.lua only, after the rest.
 The types in psxsplash.d.lua come from lua_types.txt, kept by hand from
@@ -461,50 +461,25 @@ def write_defs(path, rows, rev, types):
         f.write(text)
 
 
+# What scripts call on a FixedPoint, for the names psyqo-lua registers.
+FIXEDPOINT = {
+    "new": ("FixedPoint.new(integer [, fraction])", "Creates a fixed-point value. The fraction is in 1/4096ths."),
+    "newFromRaw": ("FixedPoint.newFromRaw(raw_value)", "The value whose raw number, in 1/4096ths, is raw_value."),
+    "raw": ("FixedPoint.raw(self)", "The value in 1/4096ths, a whole number. Also fp:raw()."),
+    "toNumber": ("FixedPoint.toNumber(self)", "The nearest whole number. Also fp:toNumber()."),
+}
+
+
 def fixedpoint_entries(cpp):
-    """{("FixedPoint", name): (signature, doc)} from the Lua script psyqo-lua's
-    src/lua.cpp embeds to build FixedPoint; metamethods are left out and a
-    method (FixedPoint:raw) is written with an explicit self."""
-    m = re.search(r'fixedPointScript\[\] = R"lua\((.*?)\)lua"', cpp, re.S)
-    if not m:
-        return {}
-    lines = m.group(1).splitlines()
-    locals_ = {}
-    out = {}
-
-    def comment_above(i):
-        j, text = i - 1, []
-        while j >= 0 and lines[j].strip().startswith("--"):
-            text.insert(0, lines[j].strip()[2:].strip())
-            j -= 1
-        return " ".join(text)
-
-    for i, line in enumerate(lines):
-        s = line.strip()
-        lm = re.match(r"local (\w+) = function\(([^)]*)\)", s)
-        if lm:
-            locals_[lm.group(1)] = (lm.group(2), comment_above(i))
-            continue
-        am = re.match(r"FixedPoint\.(\w+) = (\w+)$", s)
-        if am and am.group(2) in locals_:
-            args, doc = locals_[am.group(2)]
-            out[("FixedPoint", am.group(1))] = ("FixedPoint.%s(%s)" % (am.group(1), args), doc)
-            continue
-        fm = re.match(r"function FixedPoint([.:])(\w+)\(([^)]*)\)", s)
-        if fm and not fm.group(2).startswith("__"):
-            args, doc = fm.group(3), comment_above(i)
-            # An argument the body defaults ("if fraction == nil then") is optional.
-            names = [x.strip() for x in args.split(",") if x.strip()]
-            body = "\n".join(lines[i + 1:i + 4])
-            k = len(names)
-            while k > 0 and re.search(r"if %s == nil then" % re.escape(names[k - 1]), body):
-                k -= 1
-            args = ", ".join(names[:k]) + "".join(" [, %s]" % n for n in names[k:])
-            if fm.group(1) == ":":
-                args = "self" + (", " + args if args.strip() else "")
-                doc = (doc + ". Call it as FixedPoint.%s(fp)." % fm.group(2)).lstrip(". ")
-            out[("FixedPoint", fm.group(2))] = ("FixedPoint.%s(%s)" % (fm.group(2), args), doc)
-    return out
+    """{("FixedPoint", name): (signature, doc)} for the functions
+    Lua::setupFixedPointMetatable in psyqo-lua's src/lua.cpp registers,
+    metamethods left out. Their signatures and docs are FIXEDPOINT's; a name on
+    one side only stops this script."""
+    m = re.search(r"void psyqo::Lua::setupFixedPointMetatable\(\) \{\n(.*?)\n\}", cpp, re.S)
+    names = [n for n in re.findall(r'setField\(1, "(\w+)"\)', m.group(1)) if not n.startswith("__")] if m else []
+    if set(names) != set(FIXEDPOINT):
+        sys.exit("gen_lua_api: psyqo-lua registers FixedPoint's %s, FIXEDPOINT here has %s" % (sorted(names), sorted(FIXEDPOINT)))
+    return {("FixedPoint", n): FIXEDPOINT[n] for n in names}
 
 
 INC_STR = r'"((?:[^"\\]|\\.)*)"'

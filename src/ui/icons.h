@@ -56,6 +56,7 @@ inline constexpr const char* link = "\xee\x84\x82";            // e102
 inline constexpr const char* unlink = "\xee\x86\x9c";          // e19c
 inline constexpr const char* type = "\xee\x86\x98";            // e198
 inline constexpr const char* image = "\xee\x83\xb6";           // e0f6
+inline constexpr const char* triangle = "\xee\x86\x92";        // e192
 inline constexpr const char* slash = "\xee\x94\x9d";           // e51d
 inline constexpr const char* layoutTemplate = "\xee\x88\x87";  // e207
 inline constexpr const char* arrowUp = "\xee\x81\x8a";         // e04a

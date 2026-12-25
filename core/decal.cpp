@@ -1,4 +1,5 @@
 #include "decal.hh"
+#include "facing.hh"
 
 #include <algorithm>
 #include <cmath>
@@ -153,6 +154,9 @@ std::string decalExclusion(const Object& o) {
     // Both move the mesh at runtime; baked pieces would stay where it started.
     if (o.followPath) return "on a path";
     if (o.agent) return "an agent";
+    if (o.spawnPool > 0) return "a spawn pool";
+    if (o.mesh && o.mesh->hidden) return "hidden";
+    if (facingOf(o) != Facing::None) return "turned to the camera";
     return {};
 }
 

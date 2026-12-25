@@ -44,6 +44,21 @@ void placePopupBelow(const char* popupId, ImRect field, ImVec2 pivot) {
     ImGui::SetNextWindowPos(ImVec2(p.x, p.y), ImGuiCond_Always);
 }
 
+ImRect bottomDock(ImRect area, float& height, ImRect* panel) {
+    const float g = size::gutter, lo = 180;
+    const float hi = std::max(lo, area.GetHeight() - 200);
+    // `height` itself is only written by a drag: a window made short for a moment gives it back.
+    float h = std::clamp(height, lo, hi);
+    const ImRect bar(ImVec2(area.Min.x, area.Max.y - h - g), ImVec2(area.Max.x, area.Max.y - h));
+    ImGui::SetCursorScreenPos(bar.Min);
+    ImGui::InvisibleButton("##docksplit", ImMax(bar.GetSize(), ImVec2(1, 1)));
+    nameRect("dock.split", bar);
+    if (ImGui::IsItemHovered() || ImGui::IsItemActive()) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
+    if (ImGui::IsItemActive() && ImGui::GetIO().MouseDelta.y != 0) height = h = std::clamp(h - ImGui::GetIO().MouseDelta.y, lo, hi);
+    *panel = ImRect(ImVec2(area.Min.x, area.Max.y - h), area.Max);
+    return ImRect(area.Min, ImVec2(area.Max.x, bar.Min.y));
+}
+
 ColorFieldHit colorField(const char* id, ImRect r, const std::array<float, 3>& value, const char* name, bool mixed) {
     Fonts& f = fonts();
     const std::string hex = colourHex(value);

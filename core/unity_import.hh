@@ -207,7 +207,7 @@ struct ImportOptions {
     // CD-DA music: (disc track number, audio file) pairs. Unity keeps its CD
     // music list in the editor's preferences, not in the project, so it is
     // given here. Numbers start at 2 (track 1 is the data) and leave no gap;
-    // the files go into music/ and their list into disc.json.
+    // the files go into music/ and their list into the project file.
     std::vector<std::pair<int, std::string>> cdTracks;
     // A material's _BumpMap and _OcclusionMap baked into its base texture
     // (see splash::bakeSurfaceDetail), and every model's bakeDetail set.
@@ -216,8 +216,8 @@ struct ImportOptions {
 
 // Imports into `dest`, a folder that does not exist yet or is empty (and is
 // not inside the Unity project): <scene>.scene per scene, meshes/,
-// textures/, scripts/, models/, fonts/, audio/, scenes.list, vram.json when
-// PSXData has prohibited areas, music/ and disc.json when CD tracks are given,
+// textures/, scripts/, models/, fonts/, audio/, a project file holding
+// the build list, PSXData's prohibited areas and the CD tracks, music/ when CD tracks are given,
 // and import-report.txt. On an error before anything is written (no such
 // project, a scene name not found, `dest` not empty, a CD track that is
 // misnumbered or not an audio file) the report's `error` says why and `dest`

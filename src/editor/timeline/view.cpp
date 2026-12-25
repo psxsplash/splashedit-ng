@@ -46,6 +46,13 @@ void TimelinePanel::validate(const editor::Document& doc) {
         m_sel = {};
         m_fitPending = true;
     }
+    // Tracks moved, added or removed since (or that undone): the selected keys
+    // are still the same ones.
+    const std::vector<splash::CutsceneTrack>* tracks = editor::seqTracks(doc, m_ref);
+    editor::TrackIds ids = tracks ? editor::trackIds(*tracks) : editor::TrackIds{};
+    if (m_selRef == m_ref) m_sel = editor::followTracks(std::move(m_sel), m_selTracks, ids);
+    m_selRef = m_ref;
+    m_selTracks = std::move(ids);
     std::erase_if(m_sel.keys, [&](const KeyRef& k) { return !editor::key(doc, m_ref, k); });
     const auto* audio = editor::seqAudio(doc, m_ref);
     const auto* skin = editor::seqSkin(doc, m_ref);
@@ -115,19 +122,7 @@ void TimelinePanel::paste(editor::Document& doc) {
     }
 }
 
-ImRect TimelinePanel::dock(ImRect area) {
-    if (!open) return area;
-    const float g = size::gutter;
-    const float hi = std::max(180.0f, area.GetHeight() - 200);
-    m_height = std::clamp(m_height, 180.0f, hi);
-    ImRect bar(ImVec2(area.Min.x, area.Max.y - m_height - g), ImVec2(area.Max.x, area.Max.y - m_height));
-    ImGui::SetCursorScreenPos(bar.Min);
-    ImGui::InvisibleButton("##timelinesplit", ImMax(bar.GetSize(), ImVec2(1, 1)));
-    if (ImGui::IsItemHovered() || ImGui::IsItemActive()) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
-    if (ImGui::IsItemActive()) m_height = std::clamp(m_height - ImGui::GetIO().MouseDelta.y, 180.0f, hi);
-    m_rect = ImRect(ImVec2(area.Min.x, area.Max.y - m_height), area.Max);
-    return ImRect(area.Min, ImVec2(area.Max.x, bar.Min.y));
-}
+ImRect TimelinePanel::dock(ImRect area, float& height) { return open ? ui::bottomDock(area, height, &m_rect) : area; }
 
 float TimelinePanel::xOf(float frame) const { return m_bodyX0 + (frame - m_view0) * m_ppf; }
 float TimelinePanel::frameAt(float x) const { return m_view0 + (x - m_bodyX0) / m_ppf; }
@@ -187,8 +182,11 @@ void TimelinePanel::draw(ImDrawList* dl, editor::Document& doc) {
         std::snprintf(tc, sizeof tc, "TRACKS  %d / %d", int(editor::seqTracks(doc, m_ref)->size()), editor::maxTracks(m_ref.kind));
         text(dl, ImVec2(corner.Min.x + space::md, corner.Min.y + 6), fonts().medium, type::caption, color::textFaint, tc);
         ruler(dl, rulerR, len);
-        lanes(dl, labels, body, doc);
+        // The key row before the lanes: a press on a lane selects at once, and
+        // a field being typed in commits on that same press, so it has to run
+        // while the selection is still the one it edits (#521).
         keyRow(dl, keyRowR, doc);
+        lanes(dl, labels, body, doc);
     }
     // The note (a refused rename, a delete), over the lanes' bottom right.
     if (ImGui::GetTime() < m_noteUntil) {

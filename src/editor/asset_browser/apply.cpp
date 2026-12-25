@@ -14,6 +14,7 @@
 #include "editor/file_swaps.hh"
 #include "editor/asset_browser/internal.hh"
 #include "import.hh"
+#include "project_file.hh"
 
 namespace editor {
 
@@ -49,6 +50,12 @@ std::vector<std::pair<std::string, std::string>> reversed(const std::vector<std:
     std::vector<std::pair<std::string, std::string>> r;
     for (size_t i = moves.size(); i-- > 0;) r.push_back({moves[i].second, moves[i].first});
     return r;
+}
+
+// The project's shared fonts, their files where `moves` puts them. How many
+// changed; -1 when the project file could not be read or written.
+int moveProjectFonts(const fs::path& root, const std::vector<std::pair<std::string, std::string>>& moves) {
+    return splash::moveProjectFontFiles(root, [&](const std::string& p) { return movedPath(p, moves); });
 }
 
 // Removes `dir` and its parents up to (not including) `stop` while empty.
@@ -92,6 +99,7 @@ class AssetFilesCommand : public Command {
     void apply(Document& doc) override {
         if (!m_first) {
             if (std::string why = moveAll(root, moves); !why.empty()) g_historyError = "Redo: " + why;
+            if (moveProjectFonts(root, moves) < 0) g_historyError = "Redo: could not write the project file";
             if (swap && !writeBytes(root / fromUtf8(swap->path), swap->after)) g_historyError = "Redo: could not write " + swap->path;
             for (const SceneFile& s : scenes)
                 if (!writeBytes(root / fromUtf8(s.path), s.after)) g_historyError = "Redo: could not write " + s.path;
@@ -108,6 +116,7 @@ class AssetFilesCommand : public Command {
             if (!writeBytes(root / fromUtf8(s.path), s.before)) g_historyError = "Undo: could not write " + s.path;
         if (swap && !writeBytes(root / fromUtf8(swap->path), swap->before)) g_historyError = "Undo: could not write " + swap->path;
         if (std::string why = moveAll(root, reversed(moves)); !why.empty()) g_historyError = "Undo: " + why;
+        if (moveProjectFonts(root, reversed(moves)) < 0) g_historyError = "Undo: could not write the project file";
         // A trashed file back home leaves its trash folder empty.
         for (const auto& [from, to] : moves) pruneEmpty(root / ".trash", (root / fromUtf8(to)).parent_path());
         if (sceneChanged) doc.sceneMut() = before;
@@ -194,7 +203,16 @@ AssetOp applyPlan(Document& doc, const AssetIndex& index, const std::string& ope
         r.error = why;
         return r;
     }
+    const int inProject = moveProjectFonts(root, plan.moves);
+    if (inProject < 0) {
+        moveAll(root, reversed(plan.moves));
+        const std::string why = splash::projectFileError(root);
+        r.error = why.empty() ? "could not write the project file" : why;
+        return r;
+    }
+    r.references += inProject;
     if (cmd->swap && !writeBytes(root / fromUtf8(cmd->swap->path), cmd->swap->after)) {
+        moveProjectFonts(root, reversed(plan.moves));
         moveAll(root, reversed(plan.moves));
         r.error = "could not write " + cmd->swap->path;
         return r;
@@ -206,6 +224,7 @@ AssetOp applyPlan(Document& doc, const AssetIndex& index, const std::string& ope
                 writeBytes(root / fromUtf8(w.path), w.before);
             }
             if (cmd->swap) writeBytes(root / fromUtf8(cmd->swap->path), cmd->swap->before);
+            moveProjectFonts(root, reversed(plan.moves));
             moveAll(root, reversed(plan.moves));
             r.error = "could not write " + s.path;
             return r;

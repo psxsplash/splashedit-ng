@@ -346,7 +346,7 @@ KeyValue initialValue(const Document& doc, const CutsceneTrack& track) {
             break;
         case TrackType::ObjectActive:
             for (const splash::FlatObject& fo : splash::flatten(doc.scene()))
-                if (fo.object->name == track.target) return {fo.object->startActive ? 1.0f : 0.0f, 0, 0};
+                if (fo.object->name == track.target) return {fo.object->loadsActive() ? 1.0f : 0.0f, 0, 0};
             break;
         case TrackType::UICanvasVisible:
             for (const splash::UICanvas& c : doc.scene().canvases)

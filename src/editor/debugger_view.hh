@@ -30,7 +30,7 @@ public:
 
     enum class Action { None, Continue, Step, Show };
     // Takes the bottom of `area` (with a drag bar to resize) when open; returns what is left above.
-    ImRect dock(ImRect area);
+    ImRect dock(ImRect area, float& height);
     // Takes all of `area` (the Scene view out in its own window), in place of dock().
     void fill(ImRect area) { m_rect = area; }
     // Draws in the rect dock() took. `breakpoints` counts what is set.
@@ -39,7 +39,6 @@ public:
 private:
     void column(ImDrawList* dl, ImRect r, const char* title, const std::vector<editor::DebugVar>& vars, float* scroll,
                 const char* empty);
-    float m_height = 260;
     ImRect m_rect;
     float m_scrollLocals = 0, m_scrollGlobals = 0;
     int m_scrolledFor = -1;

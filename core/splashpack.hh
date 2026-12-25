@@ -43,6 +43,12 @@ struct StreamWarning {
 // Ordering table size limits. The low end is Renderer::WORLD_DEPTH_MIN: the
 // table must reach past the 2D bands. The exporter clamps overrides to these.
 constexpr uint32_t kOtMin = 256, kOtMax = 65536;
+// Spawn pools (psxsplash spawnpool.hh MAX_SPAWN_POOLS) and the copies the
+// editor lets one object ask for.
+constexpr int kMaxSpawnPools = 64;
+constexpr int kMaxSpawnPoolCopies = 255;
+// Objects one pack holds: the header counts them in a u16.
+constexpr int kMaxObjects = 65535;
 // Splashpack header byte after the fog density (psxsplash renderFlags).
 constexpr uint8_t kRenderFlagEdgeFade = 1;
 // Bits 1-4: the scene's reverb preset (core/reverb.hh), bit 7: CD music feeds
@@ -51,6 +57,14 @@ constexpr uint8_t kRenderFlagReverbShift = 1, kRenderFlagReverbMask = 0x1E, kRen
 // .spu clip pad byte: bit 0 the clip feeds the reverb, bits 4-7 the preset
 // whose work area psxsplash keeps free above the clips.
 constexpr uint8_t kClipReverbSend = 1, kClipReserveShift = 4;
+
+// What psxsplash loads for a song of the project (songSizes in disc.hh): `patterns` stays in main RAM while it
+// plays, `samples` goes to sound RAM through main RAM.
+struct SongSize {
+    std::string name;
+    size_t patterns = 0, samples = 0;
+    bool operator==(const SongSize&) const = default;
+};
 
 struct ExportStats {
     // The engine the pack is for: its RAM is what the RAM meter offers. The
@@ -163,6 +177,11 @@ struct ExportStats {
     // MemCard.Save"; "" when none does).
     int uiCanvases = 0, uiElements = 0, colliders = 0, triggerBoxes = 0, hitBoxes = 0;
     std::string memCardUse;
+    // Where a script of the scene starts a song (Music.Play): "file line N". Empty when none does.
+    // One asked for in the frame that also loads another scene starts there, and is counted here.
+    std::string musicPlay;
+    // The project's songs. The export leaves this empty; who shows the meters fills it in.
+    std::vector<SongSize> songs;
 
     // Nav bake (Player or Navigation object). psxsplash only hands the camera
     // to the player when the scene has nav regions; with none it is a free
@@ -206,6 +225,7 @@ struct ExportStats {
         int room = -1;
         int surface = 0;  // 0 flat, 1 ramp, 2 stairs
         bool platform = false;
+        bool terrain = false;  // the engine reads the floor from the heightmap terrain, not the plane
         // Bit j: the edge from outline vertex j to j+1 lets the player walk
         // off (a platform's boundary, or inside a walk-off zone).
         uint8_t walkoffEdges = 0;
@@ -215,7 +235,25 @@ struct ExportStats {
         std::vector<NavPortalInfo> portals;
     };
     std::vector<NavRegionInfo> navInfo;
-    int shadows = 0;  // blob shadow records written (v28 when not 0)
+    int shadows = 0;  // shadow records written (v28 when not 0)
+    int spawnPools = 0;                // spawn pool records written (v35 when not 0)
+    uint32_t spawnPoolTableBytes = 0;  // the table and its names
+    // Terrains the console draws from their grid: cells per side, their bytes
+    // in the pack and the most quads a frame draws of them.
+    struct TerrainInfo {
+        std::string name;
+        int cells;
+        uint32_t bytes;
+        int quads;
+        int object;  // depth-first index in the scene
+    };
+    std::vector<TerrainInfo> terrains;
+    // Terrains exported as a mesh for want of something their grid needs.
+    struct TerrainMesh {
+        int object;
+        std::string why;
+    };
+    std::vector<TerrainMesh> terrainMeshes;
     // Particle emitters written (v32 when not 0) and their pools: the most
     // particles alive at once (the sum of Max particles), the heap block
     // psxsplash allocates for them when the scene loads (counted in the RAM
@@ -315,12 +353,13 @@ struct ExportStats {
         size_t bytes = 0;
     };
     TilemapInfo tilemap;
-    // UI Image elements in canvas order (the loading canvas is not listed):
-    // the sprite sheet a sheet-backed one shows a cell of (empty = a plain
-    // image) and that cell.
+    // UI Image and textured Triangle elements in canvas order (the loading
+    // canvas is not listed): the sprite sheet a sheet-backed one shows a cell
+    // of (empty = a plain image) and that cell.
     struct UiImageInfo {
         std::string canvas, element, sheet;
         int cell = 0;
+        bool triangle = false;
     };
     std::vector<UiImageInfo> uiImages;
 

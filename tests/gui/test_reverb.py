@@ -4,9 +4,9 @@
 # by name only when not the default, reports its scripted line, and the SPU RAM meter adds the largest preset's
 # work area above the clips ("statusbar: spu reverb <preset> <bytes> clips <end>"). One Ctrl+Z undoes a pick.
 # Controls are reached by name (--scroll-to @name, --click @name), never by pixel positions.
-import json, os, re, shutil, subprocess, tempfile
-from support import TESTS as here
+import json, os, re, shutil, subprocess
 from support.editor import ENV, launch
+from support.projects import courtyard_with_sound
 from support.scenejson import obj
 
 
@@ -47,16 +47,10 @@ def spu(lines):
 
 
 def test_reverb(editor, keep, check):
-    example = os.path.join(here, '..', 'examples', 'courtyard')
     WORK = {'off': 0, 'hall': 0xADE0, 'spaceEcho': 0xF6C0, 'delay': 0x18040, 'studioSmall': 0x1F40}
 
     def project_copy():
-        project = os.path.join(tempfile.mkdtemp(), 'courtyard')
-        shutil.copytree(example, project)
-        os.makedirs(os.path.join(project, 'audio'))
-        shutil.copy(os.path.join(here, 'audio', 'noise22.wav'), os.path.join(project, 'audio', 'noise.wav'))
-        scene = os.path.join(project, 'courtyard.scene')
-        s = json.load(open(scene, encoding='utf-8'))
+        project, scene, s = courtyard_with_sound()
         room = lambda: {'type': 'room', 'size': [7, 4.4, 12], 'offset': [0, 0, 0]}
         s['objects'] += [obj('West', (-3.6, 2, 0.5), [room()]), obj('East', (3.6, 2, 0.5), [room()]),
                          obj('Door', (0, 1.5, -1.5), [{'type': 'portal', 'roomA': 'West', 'roomB': 'East', 'width': 2, 'height': 3}],
@@ -115,6 +109,12 @@ def test_reverb(editor, keep, check):
     m = spu(out)
     check('the meter takes the Space echo work area', m and m[0] == 'spaceEcho' and m[3] == clips + WORK['spaceEcho'], m)
     shot_room = last_shot
+
+    # The row under it: what the game draws of the room when the scene loads.
+    s, out = run(pick('obj.rstart', 'Hidden') + SAVE_MID + UNDO, select='East')
+    check('At start: Hidden saves "start": "hidden"', mid is not None and comp(mid, 'East', 'room').get('start') == 'hidden',
+          mid and comp(mid, 'East', 'room'))
+    check('one Ctrl+Z takes it off', 'start' not in comp(s, 'East', 'room'), comp(s, 'East', 'room'))
 
     # 4. A trigger zone's picker; the largest preset (Delay) sets the reservation.
     s, out = run(pick('obj.treverb', 'Delay') + W(15), select='Zone')

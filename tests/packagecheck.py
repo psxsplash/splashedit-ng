@@ -117,6 +117,10 @@ def macos(pkg):
     check(info.get("CFBundlePackageType") == "APPL" and os.access(exe, os.X_OK), "SplashEdit.app runs its executable")
     icon = os.path.join(app, "Resources", info.get("CFBundleIconFile", ""))
     check(os.path.isfile(icon) and open(icon, "rb").read(4) == b"icns", "SplashEdit.app carries its icon")
+    exts = [e for t in info.get("UTExportedTypeDeclarations", []) for e in t["UTTypeTagSpecification"]["public.filename-extension"]]
+    claimed = [c for t in info.get("CFBundleDocumentTypes", []) for c in t.get("LSItemContentTypes", []) + t.get("CFBundleTypeExtensions", [])]
+    check(exts == ["psxsplashproj"] and claimed == ["io.github.psxsplash.project", "scene"],
+          f"SplashEdit.app opens project and scene files ({exts}, {claimed})")
     if shutil.which("plutil"):
         check(subprocess.run(["plutil", "-lint", os.path.join(app, "Info.plist")]).returncode == 0, "Info.plist lints")
     version(exe, os.path.join(app, "Resources", "assets"))
@@ -145,10 +149,16 @@ def linux(pkg):
         installed = os.path.join(data, "applications", "splashedit.desktop")
         lines = open(installed).read().splitlines() if os.path.isfile(installed) else []
         execs = [l for l in lines if l.startswith("Exec=")]
-        want = 'Exec="' + os.path.join(moved, "splashedit").replace("$", "\\\\$") + '"'
+        want = 'Exec="' + os.path.join(moved, "splashedit").replace("$", "\\\\$") + '" %f'
         check(execs == [want], f"the menu entry starts the editor where it is ({execs})")
         check(os.path.isfile(os.path.join(data, "icons", "hicolor", "256x256", "apps", "splashedit.png")),
               "the menu entry's icon is installed")
+        types = os.path.join(data, "mime", "packages", "splashedit.xml")
+        globs = re.findall(r'glob pattern="([^"]+)"', open(types).read()) if os.path.isfile(types) else []
+        mimes = re.findall(r'mime-type type="([^"]+)"', open(types).read()) if os.path.isfile(types) else []
+        check(sorted(globs) == ["*.psxsplashproj", "*.scene"], f"the project and scene file types are installed ({globs})")
+        opens = [l for l in lines if l.startswith("MimeType=")]
+        check(opens == ["MimeType=" + "".join(m + ";" for m in mimes)], f"the menu entry opens those types ({opens})")
         if validate:
             check(subprocess.run([validate, installed]).returncode == 0, "the installed desktop entry is valid")
 

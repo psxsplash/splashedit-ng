@@ -54,7 +54,7 @@ class AssetBrowser {
     bool windowed = false;
 
     // Takes the bottom of `area` (a drag bar resizes it); returns what is left above.
-    ImRect dock(ImRect area);
+    ImRect dock(ImRect area, float& height);
     // Takes all of `area` (its own window), in place of dock().
     void fill(ImRect area) { m_rect = area; }
     // Draws in the rect dock() took; rescans the project about once a second.
@@ -107,7 +107,6 @@ class AssetBrowser {
     double m_scannedAt = -1;
     std::string m_openScene;
 
-    float m_height = 220;
     ImRect m_rect;
     bool m_focused = false;
     bool m_list = false;  // list view instead of the grid

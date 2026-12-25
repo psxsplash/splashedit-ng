@@ -274,8 +274,8 @@ void testBumpAllocatorAuto() {
 // at 1347438 bytes crashed; the meter read 86% and 93% when it
 // still had the heap of an older engine and no stack.
 void testEngineRamCapacity() {
-    CHECK(splash::kEngineHeapStart == 0x800bb054u);
-    CHECK(splash::kEngineHeapBytes == size_t(0x801ffff8u - 0x800bb054u));
+    CHECK(splash::kEngineHeapStart == 0x800c8734u);
+    CHECK(splash::kEngineHeapBytes == size_t(0x801ffff8u - 0x800c8734u));
     CHECK(splash::kEngineStackReserve == 32 * 1024);
     splash::ExportStats s;
     const size_t capacity = splash::ramBudget(s).capacity;
@@ -519,6 +519,8 @@ void testLiveExport() {
     CHECK(splash::ramBudget(live.result()->stats).capacity == splash::kEngineRamCapacity + 0x8000);
     CHECK(live.lastGood() && live.lastGood()->stats.engine.heapStart == bigger.heapStart);
     live.setEngine({});
+    live.setSongs({{"NIGHT", 100, 2000}});
+    CHECK(live.result()->stats.songs.size() == 1 && live.lastGood()->stats.songs.size() == 1);
     CHECK(live.resultRevision() == d.revision());
     const size_t before = live.result()->stats.triBytes;
     CHECK(d.duplicateObject({0}));
@@ -529,6 +531,7 @@ void testLiveExport() {
     live.wait();
     CHECK(live.resultRevision() == d.revision());
     CHECK(live.result()->stats.triBytes > before);
+    CHECK(live.result()->stats.songs.size() == 1);  // on the next result too
     live.update(d, 20.0);
     CHECK(!live.busy());  // nothing changed since the last export
 }
@@ -674,10 +677,58 @@ void testBuildScenes() {
     CHECK(bytes("reload.flag") == "7");
 }
 
+// A clip's near and far in its 16-byte record: metres / GTE scaling * 4096, or
+// 0, 0 where that is what the engine takes by itself.
+void testAudioDistances() {
+    namespace fs = std::filesystem;
+    const fs::path src = SPLASHEDIT_SOURCE_DIR;
+    const fs::path project = src / "examples" / "courtyard";
+    const fs::path dir = g_outDir / "distances";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    std::string error;
+    // The first two u16 of the clip's record, -1, -1 when the export fails.
+    auto exported = [&](float nearDistance, float farDistance, float gte) -> std::array<int, 2> {
+        splash::Scene scene;
+        scene.settings.gteScaling = gte;
+        splash::Object o = named("Bell");
+        o.audio = splash::AudioComponent{};
+        o.audio->clip = (fs::path("..") / ".." / "tests" / "audio" / "short11.wav").generic_string();
+        o.audio->clipName = "bell";
+        o.audio->nearDistance = nearDistance;
+        o.audio->farDistance = farDistance;
+        scene.objects.push_back(o);
+        const splash::ExportResult r = splash::exportSplashpack(scene, project, dir / "scene.splashpack");
+        error = r.ok() ? "" : r.errors.front();
+        if (!r.ok()) return {-1, -1};
+        const std::string b = fileBytes(dir / "scene.splashpack");
+        auto word = [&](size_t at) { return at + 1 < b.size() ? uint8_t(b[at]) | uint8_t(b[at + 1]) << 8 : -1; };
+        CHECK(word(64) == 1);  // audioClipCount
+        const size_t table = size_t(word(68)) | size_t(word(70)) << 16;
+        return {word(table), word(table + 2)};
+    };
+    using Pair = std::array<int, 2>;
+    CHECK(exported(2, 12, 100) == Pair({0, 0}));
+    CHECK(exported(4, 20, 100) == Pair({164, 819}));
+    CHECK(exported(0, 12, 100) == Pair({0, 492}));
+    // The defaults are metres at any scaling, Far cut where it does not fit.
+    CHECK(exported(2, 12, 50) == Pair({164, 983}));
+    CHECK(exported(2, 12, 0.5f) == Pair({16384, 65535}));
+    // Never 0, 0 or an empty range from rounding.
+    CHECK(exported(0, 0.01f, 100) == Pair({0, 1}));
+    CHECK(exported(5, 5.01f, 100) == Pair({204, 205}));
+    // The top of the range, and past it.
+    CHECK(exported(1500, 1599, 100) == Pair({61440, 65495}));
+    CHECK(exported(2, 1600, 100) == Pair({-1, -1}));
+    CHECK(error.find("object 'Bell'") != std::string::npos && error.find("at most 1599 m") != std::string::npos);
+    CHECK(exported(1, 12, 0.5f) == Pair({-1, -1}));
+}
+
 }  // namespace
 
 TEST(Export, testCatalog) { testCatalog(); }
 TEST(Export, testExportStats) { testExportStats(); }
+TEST(Export, testAudioDistances) { testAudioDistances(); }
 TEST(Export, testOrderingTableReach) { testOrderingTableReach(); }
 TEST(Export, testObjectRamBudget) { testObjectRamBudget(); }
 TEST(Export, testBumpAllocatorAuto) { testBumpAllocatorAuto(); }

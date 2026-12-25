@@ -110,6 +110,7 @@ struct Args {
     bool wireframe = false;  // --wireframe: the scene view draws meshes as edges
     const char* project = nullptr;  // project root; default: the bundled example
     const char* scene = nullptr;    // relative to the project; default: first *.scene in it
+    std::string open, openScene;    // a project file, scene or folder given on its own (applyOpen)
     const char* select = nullptr;   // object name to select at startup
     const char* timeline = nullptr; // cutscene or animation to open in the Timeline at startup
     const char* frame = nullptr;    // GPU dump (.gpd) to open in the Frame tab at startup
@@ -147,6 +148,9 @@ int actionFrames(const Action& a);
 void postMousePos(ImGuiIO& io, float x, float y);
 void playAction(ImGuiIO& io, const Action& a, int f);
 Args parse(int argc, char** argv);
+// Turns `a.open` into the project and scene it names. On the Args that stay:
+// project and scene point into it.
+void applyOpen(Args& a);
 bool writeShot(SDL_Window* window, const char* path);
 std::filesystem::path baseDir();
 std::string resourceDir(const char* rel, const char* compiled);

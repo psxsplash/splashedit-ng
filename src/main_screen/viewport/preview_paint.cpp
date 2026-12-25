@@ -361,7 +361,7 @@ void paintTool(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ImV
     if (r.Contains(io.MousePos) && !bar.Contains(io.MousePos) && !aoBar.Contains(io.MousePos)) {
         viewport::Vec3 ro, rd;
         view.ray(io.MousePos, r.Min, r.GetSize(), &ro, &rd);
-        hit = editor::paintHit(doc, targets, {ro.x, ro.y, -ro.z}, {rd.x, rd.y, -rd.z}, st.cullBack);
+        hit = editor::paintHit(doc, targets, {ro.x, ro.y, -ro.z}, {rd.x, rd.y, -rd.z}, st.cullBack, view.cameraRotation());
     }
     auto print = [](const std::string& s) {
         if (!namedRectsOn()) return;
@@ -378,9 +378,9 @@ void paintTool(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ImV
         if (lastHit) {
             const splash::Vec3 d = to - *lastHit;
             const int n = std::clamp(int(splash::magnitude(d) / std::max(brush.radius * 0.25f, 0.01f)), 1, 256);
-            for (int i = 1; i <= n; ++i) editor::stepPaintStroke(ps, doc, *lastHit + d * (float(i) / float(n)));
+            for (int i = 1; i <= n; ++i) editor::stepPaintStroke(ps, doc, *lastHit + d * (float(i) / float(n)), view.cameraRotation());
         } else {
-            editor::stepPaintStroke(ps, doc, to);
+            editor::stepPaintStroke(ps, doc, to, view.cameraRotation());
         }
         lastHit = to;
     };

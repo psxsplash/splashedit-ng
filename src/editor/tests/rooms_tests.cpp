@@ -145,6 +145,7 @@ void testRoomsSceneRoundTrip() {
     splash::Scene s;
     splash::Object room = roomObject("Hall", {1, 2, 3}, {4, 5, 6});
     room.room->offset = {0.5f, -1, 2};
+    room.room->start = splash::RoomStart::Hidden;
     room.room->extra.push_back({"label", "\"Great hall\""});
     s.objects.push_back(room);
     splash::Object door;
@@ -159,6 +160,7 @@ void testRoomsSceneRoundTrip() {
     const splash::Object& lr = l.objects[0];
     CHECK(lr.room && !lr.portal);
     CHECK(lr.room->size == (splash::Vec3{4, 5, 6}) && lr.room->offset == (splash::Vec3{0.5f, -1, 2}));
+    CHECK(lr.room->start == splash::RoomStart::Hidden);
     CHECK(lr.room->extra.size() == 1 && lr.room->extra[0].first == "label" && lr.room->extra[0].second == "\"Great hall\"");
     const splash::Object& lp = l.objects[1];
     CHECK(lp.portal && !lp.room);

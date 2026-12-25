@@ -25,6 +25,7 @@
 #include "licencesim.hh"
 #include "licencetmd.hh"
 #include "player.hh"
+#include "project_file.hh"
 #include "webexport.hh"
 #include "splashpack.hh"
 #include "texture.hh"
@@ -42,7 +43,8 @@ namespace cli {
 int cmdBuild(int argc, char** argv) {
     Parser p("build", "Exports the scenes as one build: <dir>/scene_<i>.{splashpack,vram,spu,loading}, the files "
                       "psxsplash's PCdrv loader opens (the game boots in scene 0), and <dir>/psxsplash.bin, the same "
-                      "files as the image psxsplash's archive loader reads over PCdrv, as Play does.");
+                      "files as the image psxsplash's archive loader reads over PCdrv, as Play does, with the "
+                      "songs the project lists.");
     args::PositionalList<std::string> scenesArg(p.args, "scene", "the scenes, scene 0 first");
     args::ValueFlag<std::string> outArg(p.args, "dir", "the folder to write", {'o'});
     args::ValueFlag<std::string> projectArg(p.args, "dir", "the project (default: the directory holding the first scene)",
@@ -66,12 +68,12 @@ int cmdBuild(int argc, char** argv) {
     try {
         std::vector<const splash::Scene*> ptrs;
         for (const splash::Scene& s : scenes) ptrs.push_back(&s);
-        const fs::path root = project.empty() ? fs::path(scenePaths.front()).parent_path() : fs::path(project);
+        const fs::path root = project.empty() ? splash::projectRootOf(scenePaths.front()) : fs::path(project);
         fs::create_directories(outDir);
         splash::ExportOptions opt;
         // The bundled engines are NOPARSER builds: Lua source does not load there.
         opt.luaBytecode = true;
-        opt.vram = splash::readVramSettings(root / "vram.json");
+        opt.vram = splash::readProjectVram(root);
         auto spk = [&](size_t i) { return fs::path(outDir) / ("scene_" + std::to_string(i) + ".splashpack"); };
         const std::vector<splash::ExportResult> all = splash::exportBuild(ptrs, root, spk, opt);
         bool ok = true;
@@ -87,7 +89,12 @@ int cmdBuild(int argc, char** argv) {
         if (!all.empty()) printRaised(all[0].stats);
         if (ok) {
             // psxsplash's archive loader reads the build from this image over PCdrv.
-            const std::string error = splash::writePcdrvImage(outDir, all.size());
+            std::vector<std::string> songErrors;
+            const std::vector<splash::DiscFile> songs =
+                splash::songFiles(root, splash::readProjectDisc(root).songs, songErrors);
+            for (auto& m : songErrors) std::fprintf(stderr, "error: %s\n", m.c_str());
+            const std::string error = splash::writePcdrvImage(outDir, all.size(), songs);
+            ok = songErrors.empty();
             if (!error.empty()) {
                 std::fprintf(stderr, "error: %s\n", error.c_str());
                 return 1;

@@ -29,7 +29,7 @@ static void updateModels(State& st, editor::Document& doc) {
         std::string err;
         if (editor::setPivot(doc, pr->path, editor::PivotMode(pr->mode), pr->at, &err)) {
             notify(st, "Pivot set on " + mesh, false);
-            st.importPanel.pivotCustom = false;
+            for (float& v : st.importPanel.pivotAt) v = 0;
             scriptLine(nullptr, "pivot: set " + mesh);
         } else {
             notify(st, "Pivot not set: " + err, true);
@@ -358,6 +358,7 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
     if (ImGui::GetTime() - st.engineCheckedAt >= 1.0) {
         st.engineCheckedAt = ImGui::GetTime();
         st.live.setEngine(st.engineInfo.get(editor::engineFor(editor::withDefaults(st.play.tools, st.play.bundleDir))));
+        if (st.songSizes.update(doc.projectRoot())) st.live.setSongs(st.songSizes.sizes());
     }
     if (!doc.inPrefabMode()) st.live.update(doc, ImGui::GetTime());
     if (namedRectsOn()) {
@@ -431,17 +432,19 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
     st.scripts.setTilesTab(doc.scene().tilemap.has_value());
     // With the Project panel out and no other tab, no dock: all of it.
     const bool pr = projectInFront(st);
+    float& dockH = st.play.tools.dockHeight;
+    const float dockWas = dockH;
     ImRect body;
     // With the Scene view out in its own window (#345) the Scene tab's room
     // goes to the Game view while a game runs, else to the bottom dock's tab
     // in front; with neither, a note where it was (viewAway).
     bool roomTaken = false;
     if (!viewOut(st)) {
-        body = st.scripts.tabStrip(dl, tl   ? st.timeline.dock(mid)
-                                       : fr ? st.frame.dock(mid)
+        body = st.scripts.tabStrip(dl, tl   ? st.timeline.dock(mid, dockH)
+                                       : fr ? st.frame.dock(mid, dockH)
                                        : co ? consoleDock(st, mid)
-                                       : db ? st.debugger.dock(mid)
-                                       : pr ? st.assets.dock(mid)
+                                       : db ? st.debugger.dock(mid, dockH)
+                                       : pr ? st.assets.dock(mid, dockH)
                                             : mid);
         st.viewWindowRect = ImRect();
     } else {
@@ -457,13 +460,19 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
             else st.assets.fill(body);
             roomTaken = true;
         } else {
-            body = tl   ? st.timeline.dock(body)
-                   : fr ? st.frame.dock(body)
+            body = tl   ? st.timeline.dock(body, dockH)
+                   : fr ? st.frame.dock(body, dockH)
                    : co ? consoleDock(st, body)
-                   : db ? st.debugger.dock(body)
-                   : pr ? st.assets.dock(body)
+                   : db ? st.debugger.dock(body, dockH)
+                   : pr ? st.assets.dock(body, dockH)
                         : body;
         }
+    }
+    // Saved once the drag ends.
+    if (dockH != dockWas) st.dockDragged = true;
+    if (st.dockDragged && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+        st.dockDragged = false;
+        if (!st.play.settingsFile.empty()) editor::savePlayTools(st.play.settingsFile, st.play.tools);
     }
     st.sceneTabWas = st.scripts.sceneShown();
     if (co) consoleTab(st, dl, doc, tabsW);

@@ -125,7 +125,7 @@ TEST(CompactMesh, exported) {
     CHECK(r.ok() && r.stats.triangles == 2450 + 3 * 72 && r.stats.compactMeshes == 3);
     CHECK(r.stats.triBytes == (2450 + 3 * 72) * 52 && r.stats.meshBytes < r.stats.triBytes / 3);
     const std::vector<uint8_t> c = readAll(dir / "out" / "compact.splashpack");
-    const size_t objects = 176;
+    const size_t objects = 184;
     CHECK(c.size() > objects + 4 * 92 && c[2] == splash::kCompactMeshVersion);
     if (p.size() <= 156 + 92 || c.size() <= objects + 4 * 92) return;
 

@@ -50,7 +50,7 @@ int cmdImportUnity(int argc, char** argv) {
                                                {"scenes"});
     args::ValueFlagList<std::string> cdTrackArg(p.args, "N=file",
                                                 "CD music track N (2 and up, no gaps; Audio.PlayCDDA(N) plays it), "
-                                                "copied into <destDir>/music and listed in disc.json",
+                                                "copied into <destDir>/music and listed in the project file",
                                                 {"cd-track"});
     args::Flag bakeDetailArg(p.args, "bake-detail", "bakes each material's _BumpMap and _OcclusionMap into its texture",
                              {"bake-detail"});

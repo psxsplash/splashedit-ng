@@ -14,6 +14,7 @@
 namespace splash {
 
 constexpr int kNavMaxVertsPerRegion = 8;
+constexpr uint8_t kNavFlagTerrain = 2;  // the floor is the heightmap terrain (NAV_FLAG_TERRAIN)
 
 // PSXNavRegionBuilder's fields, with its defaults.
 struct NavBuildParams {
@@ -53,7 +54,7 @@ struct NavRegion {
     int portalStart = 0, portalCount = 0;
     uint8_t surfaceType = 0;  // 0 flat, 1 ramp, 2 stairs
     uint8_t roomIndex = 0;
-    uint8_t flags = 0;  // bit 0 = platform
+    uint8_t flags = 0;  // bit 0 = platform, kNavFlagTerrain
     uint8_t walkoffEdgeMask = 0;
     uint8_t boundaryEdgeMask = 0;  // not written
     float maxPlaneDeviation = 0;

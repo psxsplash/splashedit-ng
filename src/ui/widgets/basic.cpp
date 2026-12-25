@@ -49,6 +49,16 @@ float anim(ImGuiID id, bool target, float speed) {
 
 ImVec2 measure(ImFont* font, float size, const char* t) { return font->CalcTextSizeA(size, FLT_MAX, 0, t); }
 
+std::string fit(ImFont* font, float size, const std::string& s, float width) {
+    if (measure(font, size, s.c_str()).x <= width) return s;
+    std::string t = s;
+    while (!t.empty() && measure(font, size, (t + "...").c_str()).x > width) {
+        t.pop_back();
+        while (!t.empty() && (static_cast<unsigned char>(t.back()) & 0xc0) == 0x80) t.pop_back();  // whole UTF-8 characters
+    }
+    return t + "...";
+}
+
 void text(ImDrawList* dl, ImVec2 pos, ImFont* font, float size, ImU32 col, const char* t) {
     dl->AddText(font, size, ImVec2(std::floor(pos.x), std::floor(pos.y)), col, t);
 }
@@ -129,6 +139,7 @@ void tooltip(const char* t) {
     ImVec2 shift(std::min(0.0f, d.x - space::xs - r.Max.x), std::min(0.0f, d.y - space::xs - r.Max.y));
     r.Min += shift;
     r.Max += shift;
+    nameRect("tooltip", r);  // scripted tests: the tooltip on screen
     ImDrawList* dl = ImGui::GetForegroundDrawList();
     dl->AddRectFilled(r.Min + ImVec2(0, 2), r.Max + ImVec2(0, 4), rgb(0x000000, 70), radius::card);
     dl->AddRectFilled(r.Min, r.Max, color::active, radius::card);

@@ -185,6 +185,8 @@ void textEditNewFrame() {
     s.drawn = false;
 }
 
+bool textEditOpen() { return textState().id != 0; }
+
 bool textEditing(const char* id) { return textState().id != 0 && textState().id == ImGui::GetID(id); }
 
 // What textEdit's InputText callback serves: the caller's character filter

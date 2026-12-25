@@ -53,9 +53,10 @@ struct PaintHit {
     Rgb color;            // the current colours interpolated across the triangle hit
 };
 // With `cullBack` (the Scene view's cull), a triangle facing away from the
-// ray is passed through, as the view does not draw it.
+// ray is passed through, as the view does not draw it. `camera` is the view's
+// rotation, which a mesh that faces the camera is drawn turned to.
 std::optional<PaintHit> paintHit(const Document& doc, const std::vector<ObjectPath>& paths, splash::Vec3 origin, splash::Vec3 dir,
-                                 bool cullBack = false);
+                                 bool cullBack = false, splash::Quat camera = {});
 
 // A stroke over `paths` (paintTargets): begin on the button press, step
 // once per frame at the brush's hit point, end on release. A vertex takes
@@ -74,7 +75,7 @@ struct PaintStroke {
 };
 void beginPaintStroke(PaintStroke& s, Document& doc, const std::vector<ObjectPath>& paths, const PaintBrush& brush);
 // Merges under kPaintStrokeKey. Returns whether any colour changed.
-bool stepPaintStroke(PaintStroke& s, Document& doc, splash::Vec3 worldHit);
+bool stepPaintStroke(PaintStroke& s, Document& doc, splash::Vec3 worldHit, splash::Quat camera = {});
 void endPaintStroke(PaintStroke& s, Document& doc);
 
 // Every vertex of `paths` set to `color` in Painted mode, one undo step. Returns how many objects changed.

@@ -181,6 +181,14 @@ def test_uisprite(cli, tmp_path, check):
     ui = [l for l in out.splitlines() if l.startswith('ui image ')]
     check('--stats lists each image with its sheet and cell',
           ui == ['ui image sheet=hero cell=6 hud/icon', 'ui image sheet=fx cell=5 hud/spark', 'ui image sheet=- cell=0 hud/plain'], ui)
+    def triangles(s):
+        for name, keys in (('arrow', {'sheet': 'hero', 'cell': 3}), ('tile', {'texture': crate}), ('flat', {})):
+            s['canvases'][0]['elements'].append(dict({'type': 'triangle', 'name': name, 'visible': True, 'rect': [0, 0, 16, 16],
+                                                      'anchorMin': [0, 0], 'anchorMax': [0, 0]}, **keys))
+    rc, out, _p, _v = export(triangles, 'triangles')
+    tri = [l for l in out.splitlines() if l.startswith('ui triangle ')]
+    check('--stats lists the textured triangles too, and not the plain one',
+          rc == 0 and tri == ['ui triangle sheet=hero cell=3 hud/arrow', 'ui triangle sheet=- cell=0 hud/tile'], (rc, tri))
     check('the sheets stay in the sprite table', sorted(sheets) == ['fx', 'hero'], sorted(sheets))
     rc, out, _p, _v = export(with_icon('nope', 0), 'nosheet')
     check('a sheet the scene does not have fails the export',

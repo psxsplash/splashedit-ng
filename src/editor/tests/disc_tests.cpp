@@ -126,7 +126,7 @@ void testDiscLicenceBuild() {
     std::vector<uint8_t> tmd = splash::licenceTmd(sectors);
     CHECK(tmd.size() == 14336);
     splash::TmdCheck c = splash::checkLicenceTmd(tmd);
-    CHECK(c.ok && c.error.empty() && c.triangles == 601);
+    CHECK(c.ok && c.error.empty() && c.triangles == 256);
     const std::string top(reinterpret_cast<const char*>(sectors[4].data), 32);
     const std::string bottom(reinterpret_cast<const char*>(sectors[4].data + 32), 32);
     std::vector<uint8_t> built;
@@ -297,14 +297,14 @@ void testLicenceSim() {
     splash::LicenceSimStats st;
     CHECK(splash::simulateLicence(ps, rgb, error, {}, &st));
     CHECK(rgb.size() == size_t(640) * 480 * 3);
-    CHECK(st.trianglesTotal == 601);
-    CHECK(st.trianglesDrawn == 321);  // NCLIP drops the back faces
-    CHECK(st.x0 == 213 && st.x1 == 451 && st.y0 == 11 && st.y1 == 266);
+    CHECK(st.trianglesTotal == 256);
+    CHECK(st.trianglesDrawn == 173);  // NCLIP drops the back faces
+    CHECK(st.x0 == 248 && st.x1 == 396 && st.y0 == 26 && st.y1 == 245);
     auto px = [&](int x, int y) { return std::array<int, 3>{rgb[(size_t(y) * 640 + x) * 3], rgb[(size_t(y) * 640 + x) * 3 + 1], rgb[(size_t(y) * 640 + x) * 3 + 2]}; };
     auto black = [&](int x, int y) { return px(x, y) == std::array<int, 3>{0, 0, 0}; };
     CHECK(black(5, 5) && black(630, 470) && black(214, 20));
-    CHECK(!black(320, 150));  // the P's face, lit red
-    CHECK(px(320, 150)[0] > 200 && px(320, 150)[1] < 40);
+    CHECK(px(320, 150)[0] > 100 && px(320, 150)[1] < 40 && px(320, 150)[2] < 40);  // the S's face, dark red
+    CHECK(px(320, 60)[0] > 200 && px(320, 60)[1] > 200 && px(320, 60)[2] > 200);    // the word PSX, white
     // No fonts: the logo alone; the text band stays black.
     bool textBand = false;
     for (int y = 330; y < 410 && !textBand; y++)

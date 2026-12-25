@@ -40,7 +40,9 @@ void prepareCanvases(BakedExport& bk) {
               fontIndex, res);
     for (size_t ci = 0; ci < canvases.size(); ci++)
         for (const UIElement& e : canvases[ci].elements)
-            if (e.type == UIElementType::Image) res.stats.uiImages.push_back({canvases[ci].name, e.name, e.sheet, e.cell});
+            if (const bool tri = e.type == UIElementType::Triangle;
+                e.type == UIElementType::Image || (tri && !(e.texture.empty() && e.sheet.empty())))
+                res.stats.uiImages.push_back({canvases[ci].name, e.name, e.sheet, e.cell, tri});
     // A sheet that a blended image shows a cell of gets STP on its texels, as
     // its own Semi-transparent option would: the image shares the sheet's
     // texture, and opaque sprites, tiles and images of it ignore STP.
@@ -168,9 +170,13 @@ void bakeBackgrounds(BakedExport& bk) {
         b.cam = bgEngineCamera(cam, fo.worldRotation);
         b.showAtStart = fc.showAtStart;
         const std::string id = fc.bake + "#";
+        const std::vector<uint16_t> palette = quantizeBackground(&px.image, fc.bitDepth);
+        auto convert = [&](const Image& img, bool cutout) {
+            return palette.empty() ? convertTexture(img, fc.bitDepth, cutout) : convertTexture(img, fc.bitDepth, cutout, palette);
+        };
         const std::vector<BgTileImage> tiles = backgroundTiles(px.image);
         for (size_t i = 0; i < tiles.size(); i++) {
-            textureStore.push_back(convertTexture(tiles[i].image, fc.bitDepth, false));
+            textureStore.push_back(convert(tiles[i].image, false));
             textureStore.back().source = id + "image" + std::to_string(i);
             b.image.push_back({tiles[i].x, tiles[i].y, tiles[i].image.width, tiles[i].image.height, 0, -1, 0, 0, &textureStore.back()});
         }
@@ -191,7 +197,7 @@ void bakeBackgrounds(BakedExport& bk) {
         std::vector<BgSheetSpot> spots;
         const std::vector<Image> sheets = layerSheets(px.image, lt, &spots);
         for (size_t i = 0; i < sheets.size(); i++) {
-            textureStore.push_back(convertTexture(sheets[i], fc.bitDepth, true));
+            textureStore.push_back(convert(sheets[i], true));
             textureStore.back().source = id + "layers" + std::to_string(i);
             b.sheets.push_back(&textureStore.back());
         }
@@ -253,10 +259,11 @@ void checkBackgroundVram(BakedExport& bk) {
     for (size_t bi = 0; bi < backgrounds.size(); bi++) {
         const BgOut& b = backgrounds[bi];
         std::set<const PsxTexture*> mine;
+        std::set<std::pair<uint16_t, uint16_t>> cluts;  // the pieces share one
         size_t clutWords = 0, unplaced = 0;
         auto count = [&](const PsxTexture* t) {
             mine.insert(t);
-            clutWords += t->palette.size();
+            if (cluts.insert({t->clutPackingX, t->clutPackingY}).second) clutWords += t->palette.size();
             if (t->texpageX == 0 && t->texpageY == 0) unplaced++;
         };
         for (const BgSprite& t : b.image) count(t.tex);
@@ -382,6 +389,9 @@ void remapTextures(BakedExport& bk) {
         }
         for (PsxTri& t : e.tris)
             if (t.textureIndex >= 0) t.textureIndex = remap[size_t(t.textureIndex)];
+        if (e.heightmap)
+            for (HeightmapOut::Layer& l : e.heightmap->layer)
+                if (l.texture >= 0) l.texture = remap[size_t(l.texture)];
     }
 }
 

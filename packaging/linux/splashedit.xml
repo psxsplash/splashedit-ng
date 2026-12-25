@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-psxsplash-project">
+    <comment>SplashEdit project</comment>
+    <sub-class-of type="application/json"/>
+    <icon name="splashedit"/>
+    <glob pattern="*.psxsplashproj"/>
+  </mime-type>
+  <mime-type type="application/x-psxsplash-scene">
+    <comment>SplashEdit scene</comment>
+    <sub-class-of type="application/json"/>
+    <icon name="splashedit"/>
+    <glob pattern="*.scene"/>
+  </mime-type>
+</mime-info>

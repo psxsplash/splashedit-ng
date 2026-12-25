@@ -265,11 +265,16 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
     const UIElement* selEl = single ? &cv.elements[size_t(sels[0])] : nullptr;
     auto handleAt = [&](const UIElement& e) {
         if (e.type == UIElementType::Line) return uic::hitLineHandle(e, mx, my, slop);
+        if (e.type == UIElementType::Triangle)
+            return uic::hitTriangleHandle(e, uic::drawn(e, s), mx, my, slop, kPointInset / scale, kPointKnob / scale, kPointRoom / scale);
         uic::Handle hd = uic::hitHandle(uic::layout(e, s), mx, my, slop);
         return hd;
     };
     uic::Handle hoverHandle = uic::Handle::None;
     if (selEl && selEl->unknown.empty()) hoverHandle = handleAt(*selEl);
+    auto pointOf = [](uic::Handle p) {
+        return p >= uic::Handle::PointA && p <= uic::Handle::PointC ? int(p) - int(uic::Handle::PointA) : -1;
+    };
     const int hoverEl = h.hovered ? uic::hitTest(cv, s, mx, my, slop) : -1;
     if (h.hovered && !m_panning && ImGui::IsMouseClicked(ImGuiMouseButton_Right) && m_drag.element < 0) {
         // Right click: selects what is under the pointer (keeping a selection it is part of), then the element menu.
@@ -320,6 +325,10 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
             m_drag.rect = uic::layout(e, s);
             m_drag.from = e.from;
             m_drag.to = e.to;
+            if (const int p = pointOf(hd); p >= 0) {
+                const uic::Rect dr = uic::drawn(e, s);
+                m_drag.from = splash::uiTrianglePoints(e, dr.x, dr.y, dr.w, dr.h)[size_t(p)];
+            }
             m_drag.idx = hd == uic::Handle::Move ? uic::selectedElements(doc) : std::vector<int>{el};
             for (int i : m_drag.idx) {
                 const UIElement& q = cv.elements[size_t(i)];
@@ -354,6 +363,12 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
                     if (snap) m_guides = uic::snapPoint(cv, ei, &p[0], &p[1], s, th);
                     uic::editElement(doc, sel.canvas, ei, [&](UIElement& e) { (hd == uic::Handle::LineFrom ? e.from : e.to) = p; }, kDragKey);
                     std::snprintf(label, sizeof label, "%d, %d", p[0], p[1]);
+                } else if (const int pi = pointOf(hd); pi >= 0) {
+                    // A triangle's point, kept inside its rect.
+                    std::array<int, 2> p{m_drag.from[0] + dx, m_drag.from[1] + dy};
+                    if (snap) m_guides = uic::snapPoint(cv, ei, &p[0], &p[1], s, th);
+                    uic::editElement(doc, sel.canvas, ei, [&](UIElement& e) { p = uic::setTrianglePoint(e, pi, p[0], p[1], s); }, kDragKey);
+                    std::snprintf(label, sizeof label, "%c: %d, %d", 'A' + pi, p[0], p[1]);
                 } else if (hd == uic::Handle::Move) {
                     // The whole selection moves as one box; it snaps to what is not part of it.
                     int bx0 = INT_MAX, by0 = INT_MAX, bx1 = INT_MIN, by1 = INT_MIN;
@@ -423,6 +438,9 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
         case uic::Handle::Bottom: ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS); break;
         case uic::Handle::LineFrom:
         case uic::Handle::LineTo:
+        case uic::Handle::PointA:
+        case uic::Handle::PointB:
+        case uic::Handle::PointC:
         case uic::Handle::Move:
             if (m_drag.element >= 0 && m_drag.moved) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
             break;
@@ -447,6 +465,12 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
             const uic::Rect lr = uic::layout(e, s);
             dl->AddRect(toScreen(float(lr.x), float(lr.y)) - ImVec2(0.5f, 0.5f), toScreen(float(lr.right()), float(lr.bottom())) + ImVec2(0.5f, 0.5f),
                         col, 0, 0, selected ? 1.5f : 1.0f);
+            if (e.type == UIElementType::Triangle) {
+                const uic::Rect dr = uic::drawn(e, s);
+                const auto p = splash::uiTrianglePoints(e, dr.x, dr.y, dr.w, dr.h);
+                const auto at = [&](size_t k) { return toScreen(float(p[k][0]), float(p[k][1])); };
+                dl->AddTriangle(at(0), at(1), at(2), col, selected || hovered ? 1.5f : 1.0f);
+            }
         }
     }
     for (const uic::Guide& g : m_guides) {
@@ -468,6 +492,20 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
             for (ImVec2 p : {ImVec2(l, t), ImVec2(rt, t), ImVec2(l, b), ImVec2(rt, b), ImVec2((l + rt) * 0.5f, t),
                              ImVec2((l + rt) * 0.5f, b), ImVec2(l, (t + b) * 0.5f), ImVec2(rt, (t + b) * 0.5f)})
                 knob(toScreen(p.x, p.y));
+            if (e.type == UIElementType::Triangle) {
+                // Round handles named A, B, C as in the inspector, just inside the points.
+                const uic::Rect dr = uic::drawn(e, s);
+                for (int i = uic::pointHandlesFit(dr, kPointRoom / scale) ? 2 : -1; i >= 0; i--) {
+                    const std::array<float, 2> k = uic::pointKnob(e, dr, i, kPointInset / scale);
+                    const ImVec2 at = toScreen(k[0], k[1]);
+                    const char name[2] = {char('A' + i), 0};
+                    dl->AddCircleFilled(at, kPointKnob, color::accent);
+                    dl->AddCircle(at, kPointKnob, color::text, 0, 1.5f);
+                    const ImRect kr(at - ImVec2(kPointKnob, kPointKnob), at + ImVec2(kPointKnob, kPointKnob));
+                    textCentered(dl, kr, f.medium, type::caption, color::text, name);
+                    nameRect(std::string("ui.point/") + name, kr);  // scripted tests
+                }
+            }
         }
     }
     if (m_band.active && m_band.moved) {

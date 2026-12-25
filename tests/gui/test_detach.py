@@ -224,11 +224,13 @@ def test_detach(editor, emulator_tests, keep, check):
     lines, tl_c, cfg, _ = run('plain-tl', NEWCS, play=False)
     check('plain: the panels are in the main window', all(k in plain_c for k in ('treelist.panel', 'inspector.tab/Inspector', 'tab_project')) and
           'timeline.body' not in plain_c, sorted(k for k in plain_c if '.' not in k)[:12])
-    PANELS = [  # name, title, a control of it in the main window, one in its own, how the Scene view grows, before (args)
+    # Each: name, title, a control of it in the main window, one in its own, how
+    # the Scene view grows (None: the Project tab takes its place), before (args).
+    PANELS = [
         ('scene', 'Scene', 'treelist.panel', 'tree.Crate', 'left', []),
         ('inspector', 'Inspector', 'inspector.tab/Inspector', 'inspector.tab/Inspector', 'right', []),
         ('project', 'Project', 'tab_project', 'assets.tree/.', 'down', []),
-        ('timeline', 'Timeline', 'tab_timeline', 'addtrack', 'down', NEWCS),
+        ('timeline', 'Timeline', 'tab_timeline', 'addtrack', None, NEWCS),
     ]
     for name, title, mark, inner, grows, before in PANELS:
         base_c = tl_c if before else plain_c
@@ -242,8 +244,8 @@ def test_detach(editor, emulator_tests, keep, check):
         check('%s-out: its window was written, not blank' % name, os.path.exists(wpng) and len(colours(wpng)) >= 8, wpng)
         check('%s-out: gone from the main window' % name, mark not in c, sorted(k for k in c if ':' not in k and k.startswith(mark.split('.')[0]))[:6])
         b, a = base_c.get('vp.view'), c.get('vp.view')
-        grew = bool(a and b) and (a[0] < b[0] if grows == 'left' else a[2] > b[2] if grows == 'right' else a[3] > b[3])
-        check('%s-out: the Scene view takes its room (%s)' % (name, grows), grew, (b, a))
+        grew = bool(a and b) and (a[0] < b[0] if grows == 'left' else a[2] > b[2] if grows == 'right' else a[3] > b[3] if grows else a == b)
+        check('%s-out: the Scene view takes its room (%s)' % (name, grows or 'as it was'), grew, (b, a))
         check('%s-out: saved out' % name, '%s_detached=1\n' % name in cfg and '%s_window=' % name in cfg, cfg)
         lines, c, cfg, shot = run(name + '-back', before + ['--wait', '10', '--in', name, '--click', '@%s.attach' % name, '--wait', '30'],
                                   '%s_detached=1\n%s_window=40,50,620,500\n' % (name, name), play=False)

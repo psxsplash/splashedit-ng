@@ -311,7 +311,7 @@ void modelImportSection(ObjectInspector& cx) {
                 // undo step). Off, saying why, where setPivot would refuse.
                 {
                     if (ip.pivotFor != target || ip.pivotChecked != ip.checked) {
-                        if (ip.pivotFor != target) ip.pivotCustom = false;
+                        if (ip.pivotFor != target) ip.pivotCustom = ip.pivotHandles = false;
                         ip.pivotFor = target;
                         ip.pivotChecked = ip.checked;
                         ip.pivotBlocked = target ? editor::pivotBlocker(doc, *target) : std::string("no object is selected");
@@ -324,8 +324,8 @@ void modelImportSection(ObjectInspector& cx) {
                     };
                     ImRect pr = irow("lipivot", "Pivot",
                                      "Moves the origin of the mesh this object draws, without moving anything: Centre puts it "
-                                     "in the middle of the mesh, Bottom centre in the middle of its base, Custom at a point "
-                                     "given in the mesh's own space (0, 0, 0 changes nothing). Every object drawing the mesh "
+                                     "in the middle of the mesh, Bottom centre in the middle of its base, Custom where you "
+                                     "put it, by numbers or in the Scene view. Every object drawing the mesh "
                                      "stays where it is and importing again keeps it. One undo step.");
                     nameRect("ipivot", pr);  // --click @ipivot
                     if (!why.empty()) {
@@ -340,6 +340,7 @@ void modelImportSection(ObjectInspector& cx) {
                                                 {"Centre", "Bottom centre", "Custom"}, ip.pivotCustom ? 2 : -1);
                         if (pick == 0) setIt(editor::PivotMode::Centre, {});
                         if (pick == 1) setIt(editor::PivotMode::BottomCentre, {});
+                        if (pick == 0 || pick == 1) ip.pivotCustom = ip.pivotHandles = false;
                         if (pick == 2 && !ip.pivotCustom) {
                             ip.pivotCustom = true;
                             ip.pivotAt[0] = ip.pivotAt[1] = ip.pivotAt[2] = 0;
@@ -347,18 +348,49 @@ void modelImportSection(ObjectInspector& cx) {
                         scriptLine("import.pivot", std::string("import pivot: ready") + (ip.pivotCustom ? " custom" : ""));
                     }
                     if (ip.pivotCustom && why.empty()) {
-                        ImRect cr = irow("lipivotat", "New origin",
-                                         "Where the new origin goes, in the mesh's own space as it is now, in metres. "
-                                         "Apply moves it there.");
-                        const float bw = buttonWidth(nullptr, "Apply");
-                        const ImRect fr(cr.Min, ImVec2(cr.Max.x - bw - space::sm, cr.Max.y));
-                        vec3Field("ipivotat", fr, fmtShort(ip.pivotAt[0]).c_str(), fmtShort(ip.pivotAt[1]).c_str(),
-                                  fmtShort(ip.pivotAt[2]).c_str(), nullptr, ip.pivotAt);
-                        const ImVec2 bp(cr.Max.x - bw, cr.GetCenter().y - (size::field + 6) * 0.5f);
-                        nameRect("ipivotapply", ImRect(bp, ImVec2(bp.x + bw, bp.y + size::field + 6)));  // --click @ipivotapply
-                        if (button("ipivotapply", bp, nullptr, "Apply", ButtonKind::Secondary, nullptr,
+                        // Two readings of one point, with a short label so the
+                        // fields have room: how far it moves from where it is,
+                        // and where that puts it in the model as imported.
+                        auto wide = [&](const char* id, const char* label, const char* tip) {
+                            const ImRect rr(ImVec2(x0 + space::sm, y), ImVec2(x1 - space::sm, y + rowH));
+                            y += rowH;
+                            return property(id, rr, 56, label, tip);
+                        };
+                        const auto kept = ip.settings.pivots.find(o->mesh->mesh);
+                        const splash::Vec3 now = kept == ip.settings.pivots.end() ? splash::Vec3{} : kept->second;
+                        const ImRect br = wide("lipivotby", "Move by",
+                                               "How far the origin moves from where it is now, in the mesh's own space, in metres. "
+                                               "0, 0, 0 leaves it.");
+                        cx.nameVec3("ipivotby", br);
+                        vec3Field("ipivotby", br, fmtShort(ip.pivotAt[0], 3).c_str(), fmtShort(ip.pivotAt[1], 3).c_str(),
+                                  fmtShort(ip.pivotAt[2], 3).c_str(), nullptr, ip.pivotAt);
+                        const ImRect ar = wide("lipivotat", "Origin",
+                                               "Where that puts the origin, measured from the origin in the model's file.");
+                        cx.nameVec3("ipivotat", ar);
+                        float at[3] = {now.x + ip.pivotAt[0], now.y + ip.pivotAt[1], now.z + ip.pivotAt[2]};
+                        const FieldEdit fe = vec3Field("ipivotat", ar, fmtShort(at[0], 3).c_str(), fmtShort(at[1], 3).c_str(),
+                                                       fmtShort(at[2], 3).c_str(), nullptr, at);
+                        if (fe.changed || fe.done) ip.pivotAt[fe.index] = at[fe.index] - (fe.index == 0 ? now.x : fe.index == 1 ? now.y : now.z);
+                        ip.pivotShown = ImGui::GetFrameCount();
+                        const ImVec2 bp(ar.Min.x, y + space::xxs);
+                        float bw = 0;
+                        if (button("ipivothandles", bp, icon::move, ip.pivotHandles ? "Moving in scene" : "Move in scene",
+                                   ip.pivotHandles ? ButtonKind::Primary : ButtonKind::Secondary, &bw,
+                                   "Handles in the Scene view that move this point instead of the object; Ctrl snaps."))
+                            ip.pivotHandles = !ip.pivotHandles;
+                        nameRect("ipivothandles", ImRect(bp, bp + ImVec2(bw, size::field + 6)));
+                        const float aw = buttonWidth(nullptr, "Apply");
+                        const ImVec2 ap(ar.Max.x - aw, bp.y);
+                        nameRect("ipivotapply", ImRect(ap, ap + ImVec2(aw, size::field + 6)));  // --click @ipivotapply
+                        if (button("ipivotapply", ap, nullptr, "Apply", ButtonKind::Secondary, nullptr,
                                    "Move the mesh's origin to this point; nothing in the scene moves."))
                             setIt(editor::PivotMode::Custom, {ip.pivotAt[0], ip.pivotAt[1], ip.pivotAt[2]});
+                        y = bp.y + size::field + 6 + space::sm;
+                        char line[160];
+                        std::snprintf(line, sizeof line, "import pivot: by %.3f,%.3f,%.3f at %.3f,%.3f,%.3f", double(ip.pivotAt[0]),
+                                      double(ip.pivotAt[1]), double(ip.pivotAt[2]), double(now.x + ip.pivotAt[0]),
+                                      double(now.y + ip.pivotAt[1]), double(now.z + ip.pivotAt[2]));
+                        scriptLine("import.pivotat", line);
                     }
                 }
                 // Every warning of the model's last import, each with its fix.

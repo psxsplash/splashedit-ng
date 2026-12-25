@@ -1,4 +1,5 @@
 #include "disc_internal.h"
+#include "settings_json.hh"
 
 #include <nlohmann/json.hpp>
 
@@ -19,13 +20,29 @@ namespace splash {
 
 using namespace disc_detail;
 
-DiscSettings readDiscSettings(const fs::path& file) {
-    DiscSettings s;
-    if (file.empty()) return s;
+nlohmann::json readSettingsJson(const fs::path& file) {
+    if (file.empty()) return nullptr;
     std::ifstream in(file, std::ios::binary);
-    if (!in) return s;
+    if (!in) return nullptr;
     nlohmann::json j = nlohmann::json::parse(in, nullptr, false);
-    if (j.is_discarded() || !j.is_object()) return s;
+    return j.is_discarded() ? nlohmann::json() : j;
+}
+
+bool writeSettingsJson(const fs::path& file, const nlohmann::json& j) {
+    if (file.empty()) return false;
+    std::ofstream out(file, std::ios::binary | std::ios::trunc);
+    if (!out) return false;
+    out << j.dump(2) << '\n';
+    out.close();
+    return !out.fail();
+}
+
+DiscSettings readDiscSettings(const fs::path& file) { return discSettingsFromJson(readSettingsJson(file)); }
+bool writeDiscSettings(const fs::path& file, const DiscSettings& s) { return writeSettingsJson(file, discSettingsToJson(s)); }
+
+DiscSettings discSettingsFromJson(const nlohmann::json& j) {
+    DiscSettings s;
+    if (!j.is_object()) return s;
     auto str = [&](const char* key, std::string& v) {
         auto it = j.find(key);
         if (it != j.end() && it->is_string()) v = it->get<std::string>();
@@ -40,6 +57,10 @@ DiscSettings readDiscSettings(const fs::path& file) {
     if (mv != j.end() && mv->is_array())
         for (const auto& m : *mv)
             if (m.is_string()) s.movies.push_back(m.get<std::string>());
+    auto sg = j.find("songs");
+    if (sg != j.end() && sg->is_array())
+        for (const auto& s2 : *sg)
+            if (s2.is_string()) s.songs.push_back(s2.get<std::string>());
     auto logo = j.find("bootLogo");
     if (logo != j.end() && logo->is_boolean()) s.bootLogo = logo->get<bool>();
     auto speed = j.find("singleSpeed");
@@ -47,20 +68,16 @@ DiscSettings readDiscSettings(const fs::path& file) {
     return s;
 }
 
-bool writeDiscSettings(const fs::path& file, const DiscSettings& s) {
-    if (file.empty()) return false;
+nlohmann::json discSettingsToJson(const DiscSettings& s) {
     nlohmann::json j = nlohmann::json::object();
     j["volume"] = s.volume;
     j["licence"] = s.licence;
     if (!s.tracks.empty()) j["tracks"] = s.tracks;  // written only when there is music
     if (!s.movies.empty()) j["movies"] = s.movies;  // and when there are movies
+    if (!s.songs.empty()) j["songs"] = s.songs;  // and when there are songs
     if (!s.bootLogo) j["bootLogo"] = false;  // written only when it is off
     if (s.singleSpeed) j["singleSpeed"] = true;  // and this only when it is on
-    std::ofstream out(file, std::ios::binary | std::ios::trunc);
-    if (!out) return false;
-    out << j.dump(2) << '\n';
-    out.close();
-    return !out.fail();
+    return j;
 }
 
 std::string volumeName(const std::string& from) {

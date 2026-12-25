@@ -272,6 +272,13 @@ void TimelinePanel::trackMenu(editor::Document& doc) {
                                       who);
                 ImGui::Separator();
             }
+            for (const int by : {-1, 1}) {
+                const char* item = by < 0 ? "Move up" : "Move down";
+                if (ImGui::MenuItem(item, nullptr, false, ti + by >= 0 && ti + by < int(tracks.size())))
+                    editor::moveTrack(doc, m_ref, ti, ti + by);
+                nameRect(std::string("timeline.trackmenu/") + item, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+            }
+            ImGui::Separator();
             if (ImGui::MenuItem("Remove track")) {
                 editor::removeTrack(doc, m_ref, ti);
                 m_sel = {};

@@ -44,8 +44,8 @@ struct LicenceSector {
 // 00). Any other size returns no sectors and sets `error`, naming the size.
 std::vector<LicenceSector> parseLicence(const std::vector<uint8_t>& bytes, std::string& error);
 
-// The "psxsplash" licence: Unity splashedit's SPLASHLICENSE.DAT (MIT,
-// psxsplash; 12 x 2336 bytes), its "Created with psxsplash" text at LBA 4.
+// The "psxsplash" licence: psxsplash's own logo in the Japan layout (12 x 2336
+// bytes), the "Created with psxsplash" text at LBA 4.
 const std::vector<uint8_t>& psxsplashLicence();
 
 // A licence logo model: a TMD file (id 0x41, flags 0, one object) whose
@@ -96,7 +96,8 @@ bool buildLicence(const std::vector<uint8_t>& tmd, const std::string& top, const
 std::vector<uint8_t> licenceTmd(const std::vector<LicenceSector>& sectors);
 std::pair<std::string, std::string> licenceText(const std::vector<LicenceSector>& sectors);
 
-// A project's disc settings file (disc.json): {"volume": "...", "licence":
+// A project's disc settings file (disc.json, or `disc` in its project file,
+// core/project_file.hh): {"volume": "...", "licence":
 // "...", "tracks": ["...", ...]}. `volume` empty = the volume name comes from
 // the title. `licence` "" (the default) or "psxsplash" = psxsplashLicence(),
 // "none" = no licence data, else a licence file (relative paths against the
@@ -110,7 +111,8 @@ std::pair<std::string, std::string> licenceText(const std::vector<LicenceSector>
 // psxsplash-cdrom-nologo); missing or not a bool reads as true, and it is
 // written only when false. `movies` are STR files (loadMovie) in the same form
 // as tracks, written only when there are any: Movie.Play("INTRO") plays
-// intro.str. "singleSpeed": true = psxsplash reads the whole disc at single
+// intro.str. `songs` are tracker modules (loadSong) in the same form, written
+// only when there are any: Music.Play("NIGHT") plays night.xm. "singleSpeed": true = psxsplash reads the whole disc at single
 // speed, for burned discs (a console's laser can read a CD-R perfectly at single
 // and badly at double); written only when true. writeDiscSettings returns false
 // when the file cannot be written.
@@ -119,6 +121,7 @@ struct DiscSettings {
     std::string licence;
     std::vector<std::string> tracks;
     std::vector<std::string> movies;
+    std::vector<std::string> songs;
     bool bootLogo = true;
     bool singleSpeed = false;
 };
@@ -184,6 +187,25 @@ bool isMovieFile(const std::filesystem::path& file);
 // Whether the file's stem can be a name on the disc and in Movie.Play: A-Z, 0-9
 // and _ once upper-cased, 8 characters at most.
 bool movieNameFits(const std::filesystem::path& file);
+
+// A FastTracker 2 module (.xm) or a ProTracker one (.mod) as the two files psxsplash's Music.Play
+// loads: `patterns` is MUSIC/<STEM>.XMP, which stays in the console's RAM while the song plays, and
+// `samples` MUSIC/<STEM>.SMP, which goes to sound RAM. One SPU voice per channel. Throws
+// std::runtime_error with the converter's reason when the file is not a module it can convert.
+struct Song {
+    DiscFile patterns, samples;
+    unsigned channels = 0;
+};
+Song loadSong(const std::filesystem::path& file);
+// What each of the project's songs that converts takes on the console, for the meters (budget.hh).
+std::vector<SongSize> songSizes(const std::filesystem::path& projectRoot, const std::vector<std::string>& songs);
+bool isSongFile(const std::filesystem::path& file);
+
+// The project's songs (DiscSettings::songs, relative to `projectRoot`) as the files of a disc or a
+// PCdrv image. One that is missing, does not convert, or has the name of one before it is left out,
+// with "song <file>: <why>" in `errors`.
+std::vector<DiscFile> songFiles(const std::filesystem::path& projectRoot, const std::vector<std::string>& songs,
+                                std::vector<std::string>& errors);
 
 // A CD-DA track as written: `start` is its INDEX 01 LBA (after its 150-sector
 // pregap), `sectors` its PCM sectors (the pregap not counted).
@@ -343,10 +365,11 @@ inline constexpr const char* kPcdrvImage = "psxsplash.bin";
 // Writes dir/psxsplash.bin from a build's files (dir/scene_<i>.*, from scene
 // 0 up to `scenes` or the first missing scene_<i>.splashpack): an archive
 // image (writeArchiveImage, no executable, no tail) with each kind in the order
-// psxsplash loads them, .geo stored. Written as dir/psxsplash-next.bin and
+// psxsplash loads them, .geo stored, then `more` (songFiles). Written as dir/psxsplash-next.bin and
 // moved over the old image, so the engine never opens half of one. Returns ""
 // or what went wrong.
-std::string writePcdrvImage(const std::filesystem::path& dir, size_t scenes = size_t(-1));
+std::string writePcdrvImage(const std::filesystem::path& dir, size_t scenes = size_t(-1),
+                            const std::vector<DiscFile>& more = {});
 // Play's disc: the project's CD-DA `tracks` (DiscSettings::tracks) and
 // `movies` (DiscSettings::movies, see loadMovie), paths relative to
 // `projectRoot`, as an image in `dir` that Play mounts in pcsx-redux (-iso)
@@ -403,7 +426,7 @@ std::string replaceError(const std::filesystem::path& target, const std::error_c
 // gives one, its name ("scene 1 (cave): ..."). No image is written when any
 // scene fails. The stats are scene 0's. Every scene packs VRAM with `vram`
 // (the app passes the project's vram.json, see readVramSettings); the cli
-// passes the project's disc.json as `disc`.
+// passes the project's own as `disc`.
 struct DiscResult {
     ExportResult exported;
     DiscInfo disc;

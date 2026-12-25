@@ -41,6 +41,7 @@ const char* typeName(UIElementType t) {
         case UIElementType::Text: return "Text";
         case UIElementType::Progress: return "Progress bar";
         case UIElementType::Line: return "Line";
+        case UIElementType::Triangle: return "Triangle";
     }
     return "Element";
 }
@@ -73,6 +74,8 @@ Rect drawn(const UIElement& e, Screen s) {
     if (e.type == UIElementType::Line) return r;
     // UISystem::resolveLayout, in its int16 arithmetic.
     int x = int16_t(r.x), y = int16_t(r.y), w = int16_t(r.w), h = int16_t(r.h);
+    // A triangle keeps its shape: only the drawing area cuts it.
+    if (e.type == UIElementType::Triangle) return Rect{x, y, std::max(1, w), std::max(1, h)};
     if (x < 0) {
         w += x;
         x = 0;
@@ -120,12 +123,30 @@ static float lineDistance(const UIElement& e, float x, float y) {
     return segmentDistance(x, y, e.from[0] + 0.5f, e.from[1] + 0.5f, e.to[0] + 0.5f, e.to[1] + 0.5f);
 }
 
+// 0 inside the triangle, else the distance to its nearest edge.
+static float triangleDistance(const UIElement& e, Rect r, float x, float y) {
+    const auto p = splash::uiTrianglePoints(e, r.x, r.y, r.w, r.h);
+    float best = 1e9f;
+    int positive = 0, negative = 0;
+    for (size_t i = 0; i < 3; i++) {
+        const float ax = float(p[i][0]), ay = float(p[i][1]), bx = float(p[(i + 1) % 3][0]), by = float(p[(i + 1) % 3][1]);
+        const float side = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
+        positive += side > 0, negative += side < 0;
+        best = std::min(best, segmentDistance(x, y, ax, ay, bx, by));
+    }
+    return (positive == 3 || negative == 3) ? 0 : best;
+}
+
 int hitTest(const UICanvas& cv, Screen s, float x, float y, float slop) {
     for (int i = int(cv.elements.size()) - 1; i >= 0; i--) {
         const UIElement& e = cv.elements[size_t(i)];
         if (!e.visible || !e.unknown.empty()) continue;
         if (e.type == UIElementType::Line) {
             if (lineDistance(e, x, y) <= slop) return i;
+            continue;
+        }
+        if (e.type == UIElementType::Triangle) {
+            if (triangleDistance(e, drawn(e, s), x, y) <= slop) return i;
             continue;
         }
         Rect r = layout(e, s);
@@ -158,6 +179,42 @@ Handle hitLineHandle(const UIElement& e, float x, float y, float slop) {
     if (near(e.from)) return Handle::LineFrom;
     if (lineDistance(e, x, y) <= slop) return Handle::Move;
     return Handle::None;
+}
+
+std::array<float, 2> pointKnob(const UIElement& e, Rect r, int i, float inset) {
+    const auto p = splash::uiTrianglePoints(e, r.x, r.y, r.w, r.h);
+    const float x = float(p[size_t(i)][0]), y = float(p[size_t(i)][1]);
+    const float dx = float(p[0][0] + p[1][0] + p[2][0]) / 3 - x, dy = float(p[0][1] + p[1][1] + p[2][1]) / 3 - y;
+    const float d = std::sqrt(dx * dx + dy * dy);
+    if (d <= 0) return {x, y};
+    const float k = std::min(inset, d * 0.5f) / d;
+    return {x + dx * k, y + dy * k};
+}
+
+Handle hitPointHandle(const UIElement& e, Rect r, float x, float y, float inset, float slop) {
+    for (int i = 2; i >= 0; i--) {
+        const std::array<float, 2> k = pointKnob(e, r, i, inset);
+        if (std::fabs(k[0] - x) <= slop && std::fabs(k[1] - y) <= slop) return Handle(int(Handle::PointA) + i);
+    }
+    return Handle::None;
+}
+
+bool pointHandlesFit(Rect r, float room) { return float(r.w) >= room && float(r.h) >= room; }
+
+Handle hitTriangleHandle(const UIElement& e, Rect r, float x, float y, float slop, float inset, float knob, float room) {
+    const Handle rect = hitHandle(r, x, y, slop);
+    if (rect == Handle::TopLeft || rect == Handle::TopRight || rect == Handle::BottomLeft || rect == Handle::BottomRight) return rect;
+    if (pointHandlesFit(r, room))
+        if (const Handle p = hitPointHandle(e, r, x, y, inset, knob); p != Handle::None) return p;
+    return rect;
+}
+
+std::array<int, 2> setTrianglePoint(UIElement& e, int i, int x, int y, Screen s) {
+    const Rect r = drawn(e, s);
+    x = clampi(x, r.x, r.right());
+    y = clampi(y, r.y, r.bottom());
+    e.points[size_t(i)] = {float(x - r.x) / float(r.w), float(y - r.y) / float(r.h)};
+    return {x, y};
 }
 
 Rect resize(Rect r, Handle h, int dx, int dy) {

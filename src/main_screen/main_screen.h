@@ -22,6 +22,7 @@
 #include "editor/asset_browser_view.hh"
 #include "editor/hardware.hh"
 #include "editor/live_export.hh"
+#include "editor/song_sizes.hh"
 #include "editor/livestate.hh"
 #include "editor/meter_fixes.hh"
 #include "editor/log_view.hh"
@@ -128,8 +129,7 @@ struct State {
     bool openAddObject = false;
     bool openAddComponent = false;
     std::string pickQuery;
-    // Gizmo snapping: move to 0.25 m, rotate to 15 degrees, scale to 0.1.
-    // Ctrl snaps while it is off.
+    // Gizmo snapping, to the steps in play.tools.snapSteps. Ctrl snaps while it is off.
     bool snap = true;
     // The inspector's Scale lock (#264; on or off in play.tools.scaleLock):
     // scaleLockFrom is the scale an edit under the lock began from,
@@ -141,6 +141,14 @@ struct State {
     // when the edit began, so each keeps its own proportions.
     std::vector<std::pair<std::vector<int>, splash::Vec3>> scaleLockFromMany;
     bool gizmos = true;  // viewport draws trigger boxes, interaction radii and nav regions
+    // The Scene view's particle emitters, playing in a loop. Off, only the ones
+    // the inspector's Preview buttons started (#525) are drawn, until they are
+    // done. particleAsk: a button pressed this frame, for particleOverlay();
+    // particlesAsked: the emitters a button has playing.
+    bool particles = true;
+    enum class ParticleAsk { Play, Stop, Burst };
+    std::optional<std::pair<std::string, ParticleAsk>> particleAsk;
+    std::set<std::string> particlesAsked;
     // The Scene view's meshes: only the side the console draws (#386), and
     // as edges only.
     bool cullBack = true;
@@ -182,6 +190,7 @@ struct State {
     editor::LiveExport live;
     // The build Play boots, for the meters (LiveExport::setEngine); looked at once a second.
     editor::EngineInfoCache engineInfo;
+    editor::SongSizes songSizes;
     double engineCheckedAt = -1e9;
 
     // Play (F5): export, then pcsx-redux.
@@ -545,8 +554,14 @@ struct State {
         std::optional<std::vector<int>> pivotFor;
         double pivotChecked = -2;
         std::string pivotBlocked;
+        // It stays open after an Apply, for the next correction (#526).
         bool pivotCustom = false;
+        // How far to move the origin from where it is, in the mesh's space.
         float pivotAt[3] = {0, 0, 0};
+        // The In scene button: the Scene view's move handles set pivotAt
+        // while the row is on screen (pivotShown: the frame it last was).
+        bool pivotHandles = false;
+        int pivotShown = -1;
         // Picked this frame, set next (it imports the model again, which can
         // rebuild the object the inspector is drawing): the object, the
         // editor::PivotMode and the Custom point.
@@ -696,13 +711,13 @@ struct State {
 
     // The bottom dock under the middle panel holds the Project panel and,
     // while they are open, the Timeline and the Frame debugger as tabs; one
-    // shows at a time. With the console docked (PlayTools::consoleDocked)
+    // shows at a time, all at PlayTools::dockHeight. With the console docked (PlayTools::consoleDocked)
     // Play's output is a Console tab there too.
     enum class BottomTab { Project, Timeline, Frame, Console, Debugger } bottomTab = BottomTab::Project;
-    // The Console tab: its height (the bar above it drags), where it was
-    // placed this frame, and whether Play ran last frame (a new Play raises it).
-    float consoleHeight = 280;
+    // The Console tab: where it was placed this frame, and whether Play ran
+    // last frame (a new Play raises it).
     ImRect consoleRect;
+    bool dockDragged = false;  // the dock's height changed since it was last saved
     bool consoleWasRunning = false;
     bool timelineWasOpen = false;  // to raise the Timeline tab when something opens it
     unsigned timelineShows = 0;

@@ -7,6 +7,7 @@
 # that does not divide the texture is reported; a sheet's trash deletes it;
 # the Semi-transparent toggle saves semiTransparent and undoes in one Ctrl+Z.
 # With more images than fit, the Add sheet list stays on screen and scrolls (#285).
+# The list is as wide as its longest name, up to a limit; a name cut even so has a tooltip (#520).
 # Controls are clicked by name (--click @scene.spriteadd): the editor aims at
 # where the frame before drew them, so no pixel positions live here.
 import json, os, re, shutil, subprocess, tempfile
@@ -50,17 +51,19 @@ def test_spritesheet(editor, keep, check):
     SAVE_MID = ['--key', 'ctrl+s', '--wait', '10', '--copy-file', '{scene}@{snap}', '--wait', '2']
     ADD = click('scene.spriteadd') + click('scene.spriteadd/textures/hero.png') + SCROLL
 
-    def run(args, onscreen=(), shot=None, many=False):
+    def run(args, onscreen=(), shot=None, many=False, images=()):
         """Runs `args` on a fresh courtyard copy after scrolling to the section,
     then Ctrl+S; returns the saved scene's spriteSheets (None when the key is
     absent) and the editor's output without its list of controls (those are in
-    run.controls). With `many`, 60 more images (textures/pick_NN.png)."""
+    run.controls). With `many`, 60 more images (textures/pick_NN.png); `images` names others."""
         global mid
         project = os.path.join(tempfile.mkdtemp(), 'courtyard')
         shutil.copytree(example, project)
         shutil.copy(os.path.join(here, 'sprite', 'hero.png'), os.path.join(project, 'textures', 'hero.png'))
         for k in range(60 if many else 0):
             shutil.copy(os.path.join(here, 'sprite', 'hero.png'), os.path.join(project, 'textures', 'pick_%02d.png' % k))
+        for name in images:
+            shutil.copy(os.path.join(here, 'sprite', 'hero.png'), os.path.join(project, 'textures', name))
         scene = os.path.join(project, 'courtyard.scene')
         snap = os.path.join(os.path.dirname(project), 'mid.scene')
         args = [a.replace('{scene}', scene).replace('{snap}', snap) for a in args]
@@ -168,3 +171,21 @@ def test_spritesheet(editor, keep, check):
     s, out = run(click('scene.spriteadd') + WHEEL + ['--click', '@' + (last or 'scene.spriteadd/none'), '--wait', '3'], many=True)
     check('the last image, scrolled to, adds a sheet', s is not None and [x['texture'] for x in s] == [(last or '/').split('/', 1)[1]],
           f'{summary(s)} | ' + out[-200:])
+
+    # ---- #520: long names in the list.
+    FIELD = 'scene.spriteadd'
+    NAME, HUGE = 'spritesheet_inputlabel_circle.png', 'x' * 90 + '.png'
+
+    def width(name):
+        r = run.controls.get(name)
+        return r[2] - r[0] if r else 0
+
+    HOVER = click(FIELD) + ['--move', '@' + FIELD + '/textures/%s', '--wait', '60']
+    run([a.replace('%s', NAME) for a in HOVER], images=[NAME])
+    box = run.controls.get(FIELD + '#menu')
+    check('the list is wider than its field for a long name, inside the display', width(FIELD + '#menu') > width(FIELD) > 0 and
+          box[0] >= 0 and box[2] <= 1600, (run.controls.get(FIELD), box))
+    check('a name shown whole has no tooltip', 'tooltip' not in run.controls, run.controls.get('tooltip'))
+    run([a.replace('%s', HUGE) for a in HOVER], images=[HUGE], shot=keep and keep + '.names.png')
+    check('the list stops at 480 px', width(FIELD + '#menu') == 480, run.controls.get(FIELD + '#menu'))
+    check('a name cut even so has a tooltip', 'tooltip' in run.controls, sorted(run.controls)[-5:])

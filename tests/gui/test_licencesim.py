@@ -94,8 +94,9 @@ sys.exit(3)
           r[1] > rects['disc.licence.preview'][3], sorted(n for n in rects if n.startswith('disc.licence')))
     if r:
         check('the frame keeps 640x480 proportions', abs((r[2] - r[0]) * 480 - (r[3] - r[1]) * 640) <= 640, r)
-        red = at(shot, r, 320, 150)
-        check('the logo\'s P is drawn, lit red', red[0] > 200 and red[1] < 60 and red[2] < 60, red)
+        red, white = at(shot, r, 320, 150), at(shot, r, 320, 60)
+        check('the logo\'s S is drawn, dark red', red[0] > 100 and red[1] < 60 and red[2] < 60, red)
+        check('the word PSX is drawn over it, white', min(white) > 200, white)
         corners = [at(shot, r, x, y) for x, y in ((20, 20), (620, 20), (20, 460), (620, 460))]
         check('the background is black', all(c == (0, 0, 0) for c in corners), corners)
         if keep: open(keep, 'wb').write(open(shot, 'rb').read())

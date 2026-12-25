@@ -1,4 +1,5 @@
 #include "scene/internal.hh"
+#include "settings_json.hh"
 
 namespace splash {
 
@@ -22,14 +23,13 @@ VramSettings vramForScene(const VramSettings& project, VideoMode mode) {
     return vs;
 }
 
-VramSettings readVramSettings(const fs::path& file) {
+VramSettings readVramSettings(const fs::path& file) { return vramSettingsFromJson(readSettingsJson(file)); }
+bool writeVramSettings(const fs::path& file, const VramSettings& vs) { return writeSettingsJson(file, vramSettingsToJson(vs)); }
+
+VramSettings vramSettingsFromJson(const nlohmann::json& j) {
     VramSettings vs;
-    if (file.empty()) return vs;
-    std::ifstream in(file, std::ios::binary);
-    if (!in) return vs;
-    json j = json::parse(in, nullptr, false);
-    if (j.is_discarded() || !j.is_object() || !j.contains("prohibited") || !j["prohibited"].is_array()) return vs;
-    for (const json& e : j["prohibited"]) {
+    if (!j.is_object() || !j.contains("prohibited") || !j["prohibited"].is_array()) return vs;
+    for (const nlohmann::json& e : j["prohibited"]) {
         if (!e.is_object()) continue;
         bool ok = true;
         int v[4] = {};
@@ -49,23 +49,18 @@ VramSettings readVramSettings(const fs::path& file) {
     return vs;
 }
 
-bool writeVramSettings(const fs::path& file, const VramSettings& vs) {
-    if (file.empty()) return false;
-    json areas = json::array();
+nlohmann::json vramSettingsToJson(const VramSettings& vs) {
+    nlohmann::json areas = nlohmann::json::array();
     for (const VramSettings::Area& a : vs.prohibited) {
-        json e = json::object();
+        nlohmann::json e = nlohmann::json::object();
         e["x"] = a.x;
         e["y"] = a.y;
         e["w"] = a.w;
         e["h"] = a.h;
         areas.push_back(e);
     }
-    json j = json::object();
+    nlohmann::json j = nlohmann::json::object();
     j["prohibited"] = areas;
-    std::ofstream out(file, std::ios::binary | std::ios::trunc);
-    if (!out) return false;
-    out << j.dump(2) << '\n';
-    out.close();
-    return !out.fail();
+    return j;
 }
 }  // namespace splash

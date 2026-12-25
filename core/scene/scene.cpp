@@ -1,4 +1,5 @@
 #include "scene/internal.hh"
+#include "project_file.hh"
 
 namespace splash {
 
@@ -191,6 +192,8 @@ Scene loadScene(const fs::path& file) {
     s.extra = extrasOf(j, json{{"format", 0}, {"version", 0}, {"settings", 0}, {"objects", 0}, {"fonts", 0},
                                {"spriteSheets", 0}, {"tilemap", 0}, {"canvases", 0}, {"cutscenes", 0}, {"animations", 0},
                                {"timelineEvents", 0}});
+    // Fonts shared with the project: its definitions, not the copies here.
+    if (std::any_of(s.fonts.begin(), s.fonts.end(), [](const UIFont& fo) { return fo.shared; })) useProjectFonts(s, projectRootOf(file));
     return s;
 }
 

@@ -107,6 +107,7 @@ void importPending(State& st, editor::Document& doc, const viewport::Ps1View& vi
     std::vector<std::pair<std::string, ImVec2>> files;
     files.swap(st.drop.files);
     for (const auto& [file, pos] : files) {
+        if (openDropped(st, doc, fromUtf8(file))) continue;
         // On a skin's Add clips from model: its animations, not a new object.
         const State::AssetSlotTarget* clipSlot = nullptr;
         for (const State::AssetSlotTarget& t : st.assetSlots)
@@ -128,6 +129,7 @@ void importPending(State& st, editor::Document& doc, const viewport::Ps1View& vi
     std::vector<std::pair<std::string, ImVec2>> viewFiles;
     viewFiles.swap(st.drop.viewFiles);
     for (const auto& [file, pos] : viewFiles) {
+        if (openDropped(st, doc, fromUtf8(file))) continue;
         ModelTarget to;
         if (st.viewWindowRect.GetWidth() > 0 && st.viewWindowRect.Contains(pos)) to.at = dropPoint(view, st.viewWindowRect, pos);
         importModelFile(st, doc, view, file, to);

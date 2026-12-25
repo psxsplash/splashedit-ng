@@ -162,6 +162,26 @@ void particlesSection(ObjectInspector& cx) {
         auto caption = [&](const std::string& id, const std::string& t, ImU32 col) { namedCaption(dl, f, x0, x1, y, id, t, col); };
         const std::vector<splash::SpriteSheet>& sheets = doc.scene().spriteSheets;
         const auto sit = std::find_if(sheets.begin(), sheets.end(), [&](const splash::SpriteSheet& s) { return s.name == pe.sheet; });
+        // Plays this emitter in the Scene view, hidden emitters or not (#525).
+        if (sit != sheets.end()) {
+            using Ask = State::ParticleAsk;
+            const ImRect rr = row("lptpreview", "Preview", "Plays this emitter in the Scene view as the console would, even with the view's particles hidden.");
+            const ImVec2 at(rr.Min.x, rr.GetCenter().y - (size::field + 6) * 0.5f);
+            const bool on = cx.st.particlesAsked.count(name) > 0;
+            float bw = 0;
+            if (button("ptplay", at, on ? icon::square : icon::play, on ? "Stop" : "Play", ButtonKind::Secondary, &bw,
+                       on ? "Stop emitting; the particles already out live on to their end." : "Play it from its start."))
+                cx.st.particleAsk = {name, on ? Ask::Stop : Ask::Play};
+            nameRect("obj.ptplay", ImRect(at, at + ImVec2(bw, size::field + 6)));
+            if (pe.burst > 0) {
+                const ImVec2 bat = at + ImVec2(bw + space::sm, 0);
+                const std::string tip = "Spawn its Burst of " + std::to_string(pe.burst) + " at once, over what is already out.";
+                if (button("ptburstnow", bat, icon::zap, "Burst", ButtonKind::Secondary, &bw, tip.c_str()))
+                    cx.st.particleAsk = {name, Ask::Burst};
+                nameRect("obj.ptburstnow", ImRect(bat, bat + ImVec2(bw, size::field + 6)));
+            }
+            y += 6;
+        }
         {
             std::vector<const char*> items;
             int at = -1;

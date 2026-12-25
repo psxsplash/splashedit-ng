@@ -3,7 +3,7 @@
 # file in lods/, and a second press a second one twice as far. With the level's
 # "No texture" on, the Scene view shows it as one colour from far away, the
 # wall's own half red, half black mesh from close by, and the scene saves and
-# exports with them (splashpack v36, one record of three versions).
+# exports with them (splashpack v38, one record of three versions).
 import json, os, re, struct, subprocess, tempfile
 from support.editor import launch
 from support.pixels import region
@@ -83,9 +83,9 @@ def test_lod(editor, keep, check):
     pack = os.path.join(root, 'out.splashpack')
     e = subprocess.run([cli, 'export', scene, '-o', pack], capture_output=True, text=True)
     d = open(pack, 'rb').read() if e.returncode == 0 else b''
-    if len(d) > 180:
-        table = struct.unpack_from('<I', d, 176)[0]
-        check('the export has one record of three versions', struct.unpack_from('<H', d, 2)[0] == 36 and
+    if len(d) > 188:
+        table = struct.unpack_from('<I', d, 184)[0]
+        check('the export has one record of three versions', struct.unpack_from('<H', d, 2)[0] == 38 and
               struct.unpack_from('<H', d, table)[0] == 1 and struct.unpack_from('<4H2B', d, table + 4) == (0, 1, 2, 0, 3, 0), table)
     else:
         check('the export has one record of three versions', False, e.stdout + e.stderr)

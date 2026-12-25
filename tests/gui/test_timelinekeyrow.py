@@ -9,7 +9,7 @@
 # where the frame before drew them, so no pixel positions live here.
 import json, os, shutil, subprocess, tempfile
 from support import TESTS as here
-from support.editor import ENV, launch
+from support.editor import ENV, dock_height, launch
 from support.script import click, typed
 from support.timeline import key
 
@@ -75,7 +75,7 @@ def test_timelinekeyrow(editor, check):
         scene = os.path.join(project, 'courtyard.scene')
         snap = os.path.join(os.path.dirname(project), 'mid.scene')
         args = [a.replace('{scene}', scene).replace('{snap}', snap) for a in args]
-        cmd = [editor, '--size', '1600x960', '--project', project, '--timeline', 'intro'] + args + [
+        cmd = [editor, '--size', '1600x960', *dock_height(320), '--project', project, '--timeline', 'intro'] + args + [
             '--key', 'ctrl+s', '--wait', '10', '--screenshot', os.path.join(project, 'shot.png')]
         r = launch(cmd)
         mid = json.load(open(snap, encoding='utf-8'))['cutscenes'][0] if os.path.exists(snap) else None

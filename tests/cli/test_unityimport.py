@@ -5,7 +5,7 @@
 # camera left out) and its summary line, the UI canvas (each element's rect
 # and anchors as PSXUILayout.Bake makes them, worked out by hand below), the
 # font's advances, the sprite sheet, the 3x2 tilemap's cells, the audio clip,
-# the loading screen's canvas, a CD track in disc.json, and that the imported
+# the loading screen's canvas, a CD track in the disc settings, and that the imported
 # scene exports (with its .loading). Then the refusals: a folder that is not
 # empty, a scene name that is not there, a folder inside the Unity project, a
 # CD track with a gap before it.
@@ -17,6 +17,7 @@ import json, os, re, subprocess
 
 import pytest
 from support import TESTS as here
+from support.projects import project_file
 
 
 def tree(objs):
@@ -52,9 +53,11 @@ def test_unityimport(cli, tmp_path, check):
     check('the approximated sphere is reported', any(l.startswith('[changed] Mini / RenamedLamp/Bulb:') for l in lines), out)
     report = open(os.path.join(dest, 'import-report.txt')).read() if os.path.exists(os.path.join(dest, 'import-report.txt')) else ''
     check('import-report.txt holds the report and the summary', 'Mini / Main Camera' in report and summary and summary[0] in report, report[:400])
-    check('scenes.list names the scene', open(os.path.join(dest, 'scenes.list')).read().split() == ['Mini.scene'] if os.path.exists(os.path.join(dest, 'scenes.list')) else False)
+    settings = project_file(dest)
+    check('the build list names the scene', settings.get('scenes') == ['Mini.scene'], settings)
+    check('the prohibited areas came along', settings.get('vram', {}).get('prohibited'), settings)
     for f in ['scripts/cube.lua', 'scripts/scene.lua', 'textures/checker.png', 'meshes/unity_cube.mesh', 'meshes/unity_quad.mesh',
-              'meshes/unity_sphere.mesh', 'models/tri.obj', 'vram.json', 'fonts/minifont.png', 'audio/beep.wav']:
+              'meshes/unity_sphere.mesh', 'models/tri.obj', os.path.basename(dest) + '.psxsplashproj', 'fonts/minifont.png', 'audio/beep.wav']:
         check('the project has ' + f.replace('/', ' '), os.path.isfile(os.path.join(dest, f)), f)
     scene = json.load(open(os.path.join(dest, 'Mini.scene'))) if os.path.exists(os.path.join(dest, 'Mini.scene')) else {'objects': [], 'settings': {}}
     want = [('Parent', [('ChildB', []), ('ChildA', [])]), ('Cube', []), ('Quad', []),
@@ -127,9 +130,7 @@ def test_unityimport(cli, tmp_path, check):
     au = comp(by.get('Beep', {}), 'audio') or {}
     check('the audio clip', au.get('clip') == 'audio/beep.wav' and au.get('clipName') == 'beep' and au.get('loop') is True and
           au.get('sampleRate') == 11025 and au.get('defaultVolume') == 90, au)
-    disc = os.path.join(dest, 'disc.json')
-    check('the CD track is in disc.json', os.path.exists(disc) and json.load(open(disc)).get('tracks') == ['audio/beep.wav'],
-          open(disc).read() if os.path.exists(disc) else 'no disc.json')
+    check('the CD track is in the disc settings', settings.get('disc', {}).get('tracks') == ['audio/beep.wav'], settings)
     rc, out, err = run('export', os.path.join(dest, 'Mini.scene'), '-o', os.path.join(tmp, 'mini.splashpack'))
     check('the imported fixture scene exports', rc == 0 and os.path.getsize(os.path.join(tmp, 'mini.splashpack')) > 0, err)
     check('with its loading screen', os.path.exists(os.path.join(tmp, 'mini.loading')), os.listdir(tmp))
@@ -143,7 +144,7 @@ def test_unityimport(cli, tmp_path, check):
     rc, out, err = run('import-unity', mini, inside)
     check('a folder inside the Unity project is refused', rc == 1 and not os.path.exists(inside), (rc, err))
     rc, out, err = run('import-unity', mini, os.path.join(tmp, 'both'), '--scenes', 'Empty,Mini')
-    check('scenes come in the order asked', rc == 0 and open(os.path.join(tmp, 'both', 'scenes.list')).read().split() == ['Empty.scene', 'Mini.scene'],
+    check('scenes come in the order asked', rc == 0 and project_file(os.path.join(tmp, 'both')).get('scenes') == ['Empty.scene', 'Mini.scene'],
           (rc, err))
     rc, out, err = run('import-unity', mini, os.path.join(tmp, 'gap'), '--cd-track', '3=' + wav)
     check('a CD track after a gap is refused and writes nothing', rc == 1 and 'not track 2' in err and not os.path.exists(os.path.join(tmp, 'gap')),
@@ -159,8 +160,7 @@ def test_unityimport(cli, tmp_path, check):
     print('psxsus: ' + (lines[-1] if lines else '(no output)'))
     m = SUMMARY.match(lines[-1]) if lines else None
     check('psxsus: a summary line with five scenes', m is not None and m.group(1) == '5', lines[-1:] if lines else out)
-    check('psxsus: scenes.list in the game order',
-          os.path.exists(os.path.join(pdest, 'scenes.list')) and open(os.path.join(pdest, 'scenes.list')).read().split() == [s + '.scene' for s in order])
+    check('psxsus: the build list in the game order', project_file(pdest).get('scenes') == [s + '.scene' for s in order])
     for s in order:
         sc = os.path.join(pdest, s + '.scene')
         d = json.load(open(sc)) if os.path.exists(sc) else {}

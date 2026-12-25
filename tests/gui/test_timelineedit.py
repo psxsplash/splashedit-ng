@@ -9,7 +9,7 @@
 # view pixels at two scrub frames and must leave the scene file alone.
 import json, os, shutil, subprocess, tempfile
 from support import TESTS as here
-from support.editor import ENV, launch
+from support.editor import ENV, dock_height, launch
 from support.png import read_png_top as read_png
 from support.timeline import fx, key_plain as key, differing
 
@@ -143,7 +143,7 @@ def test_timelineedit(editor, check):
             with open(os.path.join(project, LOGIC), 'a', encoding='utf-8', newline='') as f:
                 f.write(lua)
         shot = os.path.join(project, 'shot.png')
-        cmd = [editor, '--size', '1600x960', '--project', project] + args
+        cmd = [editor, '--size', '1600x960', *dock_height(320), '--project', project] + args
         if save:
             cmd += ['--key', 'ctrl+s', '--wait', '10']
         cmd += ['--screenshot', shot]

@@ -128,8 +128,8 @@ TEST(Lod, table) {
           r.stats.agents[0].gameObject == plain.stats.agents[0].gameObject + 2);
 
     const std::vector<uint8_t> b = p.pack();
-    CHECK(b.size() > 180 && word(b, 2, 2) == 36);
-    const size_t table = word(b, 176, 4), objects = 180;
+    CHECK(b.size() > 188 && word(b, 2, 2) == 38);
+    const size_t table = word(b, 184, 4), objects = 188;
     CHECK(table % 4 == 0 && table + 28 <= b.size() && word(b, table, 2) == 1);
     const size_t rec = table + 4;
     CHECK(word(b, rec, 2) == 0 && word(b, rec + 2, 2) == 1 && word(b, rec + 4, 2) == 2);
@@ -215,8 +215,8 @@ TEST(Lod, decal) {
     const auto records = [&] {
         const std::vector<uint8_t> b = p.pack();
         std::vector<std::array<uint32_t, 4>> out;  // object, count, hideLast, first distance
-        if (word(b, 2, 2) != 36) return out;
-        const size_t table = word(b, 176, 4);
+        if (word(b, 2, 2) != 38) return out;
+        const size_t table = word(b, 184, 4);
         for (size_t i = 0; i < word(b, table, 2); i++) {
             const size_t r = table + 4 + 24 * i;
             out.push_back({word(b, r, 2), word(b, r + 8, 1), word(b, r + 9, 1), word(b, r + 12, 2)});
@@ -227,6 +227,24 @@ TEST(Lod, decal) {
     CHECK(records() == (std::vector<std::array<uint32_t, 4>>{{0, 1, 1, far}, {2, 1, 1, far}}));
     p.mesh().lodHideFrom = 0;
     CHECK(p.exported().ok() && records().empty());
+}
+
+// A Hidden object hides its versions through the engine, which looks at the
+// object alone: its versions load as not hidden. A spawn pool has no levels.
+TEST(Lod, hiddenAndPooled) {
+    Project p("lod-hidden");
+    p.mesh().lods = {{"models/far.mesh", 25, false, {}}};
+    p.mesh().hidden = true;
+    CHECK(p.exported().ok());
+    const std::vector<uint8_t> b = p.pack();
+    CHECK(b.size() > 188 + 2 * 92 && word(b, 2, 2) == 38);
+    if (b.size() <= 188 + 2 * 92) return;
+    CHECK((word(b, 188 + 56, 4) & 0x40) != 0 && (word(b, 188 + 92 + 56, 4) & 0x40) == 0);
+    p.mesh().hidden = false;
+    p.scene.objects[0].spawnPool = 3;
+    const splash::ExportResult r = p.exported();
+    CHECK(r.ok() && has(r.warnings, "a spawn pool has no levels of detail"));
+    CHECK(word(p.pack(), 2, 2) == 35);
 }
 
 // The colours painted on an object are on its versions too.

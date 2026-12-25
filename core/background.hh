@@ -187,6 +187,11 @@ BgBakePixels readBakePixels(const std::filesystem::path& file, const BgBake& bak
 // The project path a Fixed camera's bake goes to: bakes/<scene>-<object>.bgbake.
 std::string bakePathFor(const std::string& sceneStem, const std::string& objectName);
 
+// Brings the whole image down to one palette (entry 0 is the transparent word, for the layer sheets) and
+// returns it. Tiles and sheets cut from the image afterwards convert exactly with that palette: the same
+// texel is the same colour in all of them, so no edge between them shows. 16 bpp: no palette, no change.
+std::vector<uint16_t> quantizeBackground(Image* image, BitDepth depth);
+
 // One sprite of a background: its screen rect and its texels (cutout where
 // alpha is 0).
 struct BgTileImage {

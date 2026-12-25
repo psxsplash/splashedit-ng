@@ -22,6 +22,10 @@ namespace editor {
 // The first .scene directly in `project`, by name; empty when there is none.
 std::filesystem::path firstScene(const std::filesystem::path& project);
 
+// What follows reads and writes a project's settings where it keeps them: its
+// project file, or in an older project the files named here
+// (core/project_file.hh has the format, and the way from one to the other).
+//
 // The build list: `project`/scenes.list, one project-relative .scene path per
 // line ('/'-separated, UTF-8), in the order Play and Export number the scenes
 // (scene 0 is the one the game starts in; Lua's Scene.Load(i) opens scene i).
@@ -94,7 +98,9 @@ std::vector<TemplateInfo> listTemplates(const std::filesystem::path& templatesDi
 // the template's scenes.list that is one of them, or, when it has no
 // scenes.list or none of its entries is, the alphabetically first. Nothing is copied when any file would land on an
 // existing one, and the error names that file, as it names a file that
-// cannot be copied. meshes/, textures/ and scripts/ are made either way.
+// cannot be copied. meshes/, textures/ and scripts/ are made either way, and
+// the project gets a project file (core/project_file.hh), which takes over
+// what the template's scenes.list, disc.json, vram.json and player.json say.
 struct NewProject {
     std::filesystem::path scene;
     std::string error;  // empty on success

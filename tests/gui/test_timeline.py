@@ -5,7 +5,7 @@
 # headless on copies of the courtyard example with a cutscene added.
 import json, os, shutil, subprocess, tempfile
 from support import TESTS as here
-from support.editor import ENV, launch
+from support.editor import ENV, dock_height, launch
 from support.timeline import fx, key, lane
 
 
@@ -49,7 +49,7 @@ def test_timeline(editor, check):
         """Runs the editor on a fresh copy with `args`, then Ctrl+S; returns the
     saved scene and the editor's output."""
         project = project_copy()
-        cmd = [editor, '--size', '1600x960', '--project', project] + args + ['--key', 'ctrl+s', '--wait', '10', '--screenshot',
+        cmd = [editor, '--size', '1600x960', *dock_height(320), '--project', project] + args + ['--key', 'ctrl+s', '--wait', '10', '--screenshot',
                                                                              os.path.join(project, 'shot.png')]
         r = launch(cmd)
         scene = json.load(open(os.path.join(project, 'courtyard.scene'), encoding='utf-8'))

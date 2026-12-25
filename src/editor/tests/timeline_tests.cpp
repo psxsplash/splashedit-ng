@@ -92,6 +92,31 @@ void testTimelineEdit() {
     CHECK(editor::addTrack(d, ref, TrackType::ObjectActive, "seventeenth") == -1);
     CHECK(editor::duplicateTrack(d, ref, 1, "seventeenth") == -1);
     CHECK(editor::seqTracks(d, ref)->size() == 16);
+    // The order by hand (#522): the first to third, the ones between up by one. One undo step.
+    auto names = [&] {
+        std::vector<std::string> v;
+        for (const auto& t : *editor::seqTracks(d, ref)) v.push_back(t.target);
+        return std::vector<std::string>(v.begin(), v.begin() + 4);
+    };
+    const std::vector<std::string> order = names();
+    const editor::TrackIds idsBefore = editor::trackIds(*editor::seqTracks(d, ref));
+    h = d.historySize();
+    CHECK(editor::moveTrack(d, ref, 0, 2) && (names() == std::vector<std::string>{order[1], order[2], order[0], order[3]}));
+    CHECK(d.historySize() == h + 1);
+    CHECK(!editor::moveTrack(d, ref, 1, 1) && !editor::moveTrack(d, ref, 0, 16) && !editor::moveTrack(d, ref, -1, 0) && d.historySize() == h + 1);
+    // Selected keys follow their track there and back.
+    const editor::TrackIds idsAfter = editor::trackIds(*editor::seqTracks(d, ref));
+    const editor::Selection picked{{{0, 1}, {1, 0}, {3, 2}}, {4}, {}};
+    const editor::Selection there = editor::followTracks(picked, idsBefore, idsAfter);
+    CHECK((there == editor::Selection{{{2, 1}, {0, 0}, {3, 2}}, {4}, {}}));
+    CHECK(editor::followTracks(there, idsAfter, idsBefore) == picked);
+    CHECK(d.undo() && names() == order);
+    // Those of a removed track go, one pointed at another target keeps its own, and one just added keeps the key picked in it.
+    using Ids = editor::TrackIds;
+    const TrackType pos = TrackType::ObjectPosition;
+    CHECK((editor::followTracks({{{0, 0}, {1, 0}}, {}, {}}, Ids{{pos, "a"}, {pos, "b"}}, Ids{{pos, "b"}}) == editor::Selection{{{0, 0}}, {}, {}}));
+    CHECK((editor::followTracks({{{0, 5}}, {}, {}}, Ids{{pos, "a"}, {pos, "b"}}, Ids{{pos, "c"}, {pos, "b"}}) == editor::Selection{{{0, 5}}, {}, {}}));
+    CHECK((editor::followTracks({{{1, 0}}, {}, {}}, Ids{{pos, "a"}}, Ids{{pos, "a"}, {pos, "b"}}) == editor::Selection{{{1, 0}}, {}, {}}));
     for (int i = 0; i < 15; ++i) CHECK(editor::removeTrack(d, ref, 1));
     CHECK(!editor::removeTrack(d, ref, 5));
     CHECK(editor::seqTracks(d, ref)->size() == 1);
