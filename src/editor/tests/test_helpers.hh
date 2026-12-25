@@ -46,6 +46,7 @@
 #include "editor/hardware.hh"
 #include "editor/gizmo.hh"
 #include "editor/live_export.hh"
+#include "editor/song_sizes.hh"
 #include "editor/luadebug.hh"
 #include "editor/meter_fixes.hh"
 #include "editor/log_view.hh"

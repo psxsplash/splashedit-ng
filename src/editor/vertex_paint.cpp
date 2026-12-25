@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <map>
 
+#include "editor/flat_object.hh"
 #include "editor/pick.hh"
 #include "editor/vertex_ao.hh"
 #include "splashpack.hh"
@@ -14,12 +15,6 @@ namespace editor {
 
 namespace {
 
-const splash::FlatObject* flatOf(const std::vector<splash::FlatObject>& flats, const splash::Object* o) {
-    for (const splash::FlatObject& fo : flats)
-        if (fo.object == o) return &fo;
-    return nullptr;
-}
-
 Rgb toBytes(splash::Vec3 c) { return {splash::colorToPsx(c.x), splash::colorToPsx(c.y), splash::colorToPsx(c.z)}; }
 
 uint8_t mix(uint8_t a, uint8_t b, float t) {
@@ -28,11 +23,13 @@ uint8_t mix(uint8_t a, uint8_t b, float t) {
 
 // World-space triangles of everything the occlusion bake lets occlude: each
 // active object's mesh, a terrain's as the exporter builds it from its grid.
-// Skinned meshes are left out, since they move at runtime.
+// Skinned meshes and spawn pools are left out, since they move at runtime.
 std::vector<AoTriangle> occluderTriangles(const Document& doc, const std::vector<splash::FlatObject>& flats) {
     std::vector<AoTriangle> out;
     for (const splash::FlatObject& fo : flats) {
-        if (!fo.activeInHierarchy || !fo.object->mesh || fo.object->mesh->hidden || fo.object->skin) continue;
+        if (!fo.activeInHierarchy || !fo.object->mesh || fo.object->mesh->hidden || fo.object->skin ||
+            fo.object->spawnPool > 0)
+            continue;
         std::optional<splash::Mesh> built;
         const splash::Mesh* m = nullptr;
         if (fo.object->terrain) {

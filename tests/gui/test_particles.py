@@ -12,10 +12,10 @@
 # and the status bar's RAM line. Every run saves with Ctrl+S; the check reads
 # the saved scene and exports it with splashpack-cli to compare the meters
 # with what the export writes.
-import json, os, re, shutil, subprocess, tempfile
-from support import TESTS as here
-from support.editor import ENV, launch
+import json, os, re, subprocess
+from support.editor import launch
 from support.png import read_png_rgb as png_rgb
+from support.projects import particles_project
 from support.script import click_scrolled as click, typed_scrolled as typed, W
 
 
@@ -47,27 +47,13 @@ names = ('s_particles', 'obj.ptsheet', 'obj.ptanim', 'obj.ptcell', 'obj.ptrate',
 
 def test_particles(editor, check):
     cli = os.path.join(os.path.dirname(editor), 'cli', 'splashpack-cli')
-    src = os.path.join(here, 'particles')
-    courtyard = os.path.join(here, '..', 'examples', 'courtyard')
 
     def fixture(edit=None):
-        project = os.path.join(tempfile.mkdtemp(), 'pt')
-        os.makedirs(os.path.join(project, 'meshes'))
-        os.makedirs(os.path.join(project, 'textures'))
-        for f in ('spark.png', 'particles.lua', 'crate.lua'):
-            shutil.copy(os.path.join(src, f), project)
-        shutil.copy(os.path.join(courtyard, 'meshes', 'crate.mesh'), os.path.join(project, 'meshes'))
-        shutil.copy(os.path.join(courtyard, 'textures', 'crate.png'), os.path.join(project, 'textures'))
-        s = json.load(open(os.path.join(src, 'particles.scene'), encoding='utf-8'))
-        for o in s['objects']:
-            for c in o['components']:
-                if c['type'] == 'mesh':
-                    c['mesh'] = 'meshes/crate.mesh'
-                    c['materials'][0]['texture'] = 'textures/crate.png'
-        s['objects'].append({'name': 'Spare', 'active': True, 'transform': {'position': [0, 0, 6], 'rotation': [0, 0, 0, 1],
-                             'scale': [1, 1, 1]}, 'components': [], 'children': []})
-        if edit: edit(s)
-        json.dump(s, open(os.path.join(project, 'particles.scene'), 'w', encoding='utf-8'), indent=1)
+        def add(s):
+            s['objects'].append({'name': 'Spare', 'active': True, 'transform': {'position': [0, 0, 6], 'rotation': [0, 0, 0, 1],
+                                 'scale': [1, 1, 1]}, 'components': [], 'children': []})
+            if edit: edit(s)
+        project, _ = particles_project(add)
         return project
 
     def run(name, select, args, edit=None):

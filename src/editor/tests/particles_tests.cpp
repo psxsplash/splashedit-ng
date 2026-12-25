@@ -173,6 +173,10 @@ static void testParticles() {
         CHECK(rn.ok() && rd16(n, 2) == 27 && rn.stats.particleEmitters == 0 && rn.stats.particlePoolBytes == 0);
         CHECK(uint32_t(rd32(b, 152)) == uint32_t(rd32(n, 152)) + sumMax * P::kBumpBytes);
         CHECK(rn.stats.bumpAllocatorNeed + sumMax * P::kBumpBytes == st.bumpAllocatorNeed);
+        // Particles are drawn before the sprites and text and out of the same eighth, so Auto keeps
+        // room for them there. 200 KB of world, 41 KB of particles.
+        CHECK(splash::bumpAllocatorAuto(265536 + 40960, 265536, 40960) == 265536 + 40960);
+        CHECK(st.bumpAllocatorAuto == st.bumpAllocatorNeed || st.bumpAllocatorAuto / 8 >= st.particleBumpBytes);
         // An emitter on an inactive object is not exported: byte for byte the pack without it.
         splash::Scene off = base;
         for (splash::Object& o : off.objects)

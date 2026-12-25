@@ -9,7 +9,7 @@
 # texel's centre is its exact colour) and the selected primitive outlined.
 import os, re, shutil, struct, subprocess, tempfile, zlib
 from support import TESTS as here
-from support.editor import ENV, launch
+from support.editor import ENV, dock_height, launch
 from support.png import read_png_rgb as png_rgb
 
 
@@ -39,7 +39,7 @@ def test_framedebug(editor, keep, check):
             ['--click', '@frame.first', '--wait', '4'] +    # step 1: only the fill
             pick(10, 14) +
             ['--click', '@frame.row/4', '--wait', '6'])     # select #4, step 5
-    cmd = [editor, '--size', '1600x960', '--project', project, '--scene', os.path.join(project, 'courtyard.scene')] + args + [
+    cmd = [editor, '--size', '1600x960', *dock_height(430), '--project', project, '--scene', os.path.join(project, 'courtyard.scene')] + args + [
         '--screenshot', shot]
     r = launch(cmd, timeout=300)
     lines = (r.stdout + r.stderr).strip().splitlines()

@@ -102,6 +102,28 @@ json writeNavigation(const NavigationComponent& nc) {
 
 const char* const kTriggerShapes[3] = {"box", "sphere", "cylinder"};
 
+TriggerShape readShape(const json& c, const std::string& where) {
+    if (!c.contains("shape")) return TriggerShape::Box;
+    const std::string shape = c["shape"].get<std::string>();
+    size_t k = 0;
+    while (k < 3 && shape != kTriggerShapes[k]) k++;
+    if (k == 3) fail(where + " shape must be box, sphere or cylinder, not '" + shape + "'");
+    return TriggerShape(k);
+}
+
+const char* const kHitGroupNames[8] = {"A", "B", "C", "D", "E", "F", "G", "player"};
+
+json writeHitBox(const HitBoxComponent& h) {
+    json j = {{"type", "hitbox"}, {"center", vec3(h.center)}, {"size", vec3(h.size)}, {"groups", json::array()}, {"hits", json::array()}};
+    for (int i = 0; i < 8; i++) {
+        if (i < kHitGroups && (h.groups >> i & 1)) j["groups"].push_back(kHitGroupNames[i]);
+        if (h.hits >> i & 1) j["hits"].push_back(kHitGroupNames[i]);
+    }
+    if (h.shape != TriggerShape::Box) j["shape"] = kTriggerShapes[size_t(h.shape)];
+    putExtras(j, h.extra);
+    return j;
+}
+
 json writeTrigger(const TriggerComponent& t) {
     json j = {{"type", "trigger"}, {"size", vec3(t.size)}, {"lua", t.lua.empty() ? json(nullptr) : json(t.lua)}};
     if (t.shape != TriggerShape::Box) j["shape"] = kTriggerShapes[size_t(t.shape)];
@@ -241,6 +263,8 @@ json writeAudio(const AudioComponent& a) {
               {"defaultVolume", a.defaultVolume},
               {"trimLeadingSilence", a.trimLeadingSilence}};
     if (!a.reverbSend) j["reverbSend"] = false;
+    if (a.nearDistance != AudioComponent{}.nearDistance) j["nearDistance"] = a.nearDistance;
+    if (a.farDistance != AudioComponent{}.farDistance) j["farDistance"] = a.farDistance;
     putExtras(j, a.extra);
     return j;
 }

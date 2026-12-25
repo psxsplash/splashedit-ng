@@ -16,6 +16,7 @@ const std::vector<ComponentInfo>& components() {
         {ComponentKind::Player, "Player", "character controller spawn", "Where the player starts, and how it moves."},
         {ComponentKind::Navigation, "Navigation", "navmesh walkable bake", "Bakes walkable ground without a player."},
         {ComponentKind::Trigger, "Trigger box", "zone volume area enter exit", "Calls Lua when the player walks in or out."},
+        {ComponentKind::HitBox, "Hit box", "collision hit hurt projectile bullet shot enemy damage touch group overlap", "Calls Lua when this object touches another one."},
         {ComponentKind::Interactable, "Interactable", "button press use prompt", "Calls Lua when the player presses a button nearby."},
         {ComponentKind::Audio, "Audio clip", "sound sfx wav mp3 ogg music", "A sound Lua can play by name."},
         {ComponentKind::Skin, "Skinned animation", "skeleton bones clips anim", "Plays animation clips on a skinned mesh."},
@@ -48,6 +49,7 @@ bool hasComponent(const splash::Object& o, ComponentKind k) {
         case ComponentKind::Player: return o.player.has_value();
         case ComponentKind::Navigation: return o.navigation.has_value();
         case ComponentKind::Trigger: return o.trigger.has_value();
+        case ComponentKind::HitBox: return o.hitBox.has_value();
         case ComponentKind::Interactable: return o.interactable.has_value();
         case ComponentKind::Audio: return o.audio.has_value();
         case ComponentKind::Skin: return o.skin.has_value();
@@ -89,6 +91,7 @@ bool addComponent(splash::Object& o, ComponentKind k) {
         case ComponentKind::Player: o.player.emplace(); break;
         case ComponentKind::Navigation: o.navigation.emplace(); break;
         case ComponentKind::Trigger: o.trigger.emplace(); break;
+        case ComponentKind::HitBox: o.hitBox.emplace().groups = 1; break;  // A: something can hit it
         case ComponentKind::Interactable: o.interactable.emplace(); break;
         case ComponentKind::Audio: o.audio.emplace().clipName = o.name; break;
         case ComponentKind::Skin: o.skin.emplace(); break;
@@ -134,6 +137,7 @@ bool removeComponent(splash::Object& o, ComponentKind k) {
         case ComponentKind::Player: o.player.reset(); break;
         case ComponentKind::Navigation: o.navigation.reset(); break;
         case ComponentKind::Trigger: o.trigger.reset(); break;
+        case ComponentKind::HitBox: o.hitBox.reset(); break;
         case ComponentKind::Interactable: o.interactable.reset(); break;
         case ComponentKind::Audio: o.audio.reset(); break;
         case ComponentKind::Skin: o.skin.reset(); break;

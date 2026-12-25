@@ -41,15 +41,15 @@ TEXTURE_FIELD = '1468,418'  # the inspector's Texture field with a crate selecte
 MESHES_ROW = '363,802'  # "meshes" in the panel's folder tree
 
 
-# The bottom dock's tabs: with the Timeline in front (its 320 px panel) and
-# with Project in front; the Timeline's ruler and second lane at frame f.
-PROJECT_TAB = '334,631'
+# The bottom dock's tabs: at the same place with the Timeline or
+# Project in front (#524); the Timeline's ruler and second lane at frame f.
+PROJECT_TAB = '334,731'
 
 
 TIMELINE_TAB = '420,752'  # low in the strip: inside it only at its full 46 px
 
 
-RULER_Y = 668
+RULER_Y = 768
 
 
 # The Project panel's collapse chevron; the View menu and its Panels > Project item for the courtyard.
@@ -355,7 +355,7 @@ def test_assetbrowser(editor, check):
     out, shown = run(project, ['--timeline', 'intro', '--wait', '3', '--click', PROJECT_TAB + ',0', '--wait', '5'])
     check("the Project tab beside it shows the project's files", shown == ['meshes', 'scripts', 'textures', 'courtyard.scene'], str(shown))
     out, shown = run(project, ['--timeline', 'intro', '--wait', '3', '--click', PROJECT_TAB + ',0', '--wait', '3', '--click', TIMELINE_TAB + ',0',
-                               '--wait', '3', '--click', f'{fx(38)},{RULER_Y},0', '--wait', '3', '--dblclick', f'{fx(100)},740', '--wait', '3',
+                               '--wait', '3', '--click', f'{fx(38)},{RULER_Y},0', '--wait', '3', '--dblclick', f'{fx(100)},840', '--wait', '3',
                                '--key', 'ctrl+s', '--wait', '5'])
     frames = [k['frame'] for k in scene(project)['cutscenes'][0]['tracks'][1]['keyframes']]
     check('the Timeline tab brings its lanes back: a key added there is saved', frames == [0, 100, 150], str(frames) + ' | ' + out[-200:])

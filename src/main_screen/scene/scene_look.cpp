@@ -12,6 +12,7 @@ ObjectLook lookOf(editor::ComponentKind k) {
         case K::Player: return {icon::user, kind::player};
         case K::Navigation: return {icon::grid, kind::nav};
         case K::Trigger: return {icon::maximize, kind::trigger};
+        case K::HitBox: return {icon::squareDashed, kind::hitBox};
         case K::Interactable: return {icon::pointer, kind::interact};
         case K::Audio: return {icon::volume, kind::audio};
         case K::Skin: return {icon::play, kind::camera};
@@ -41,6 +42,7 @@ ObjectLook lookOf(const splash::Object& o, bool expanded) {
     if (o.player) return lookOf(K::Player);
     if (o.trigger) return lookOf(K::Trigger);
     if (o.interactable) return lookOf(K::Interactable);
+    if (o.hitBox) return lookOf(K::HitBox);
     if (o.audio) return lookOf(K::Audio);
     if (o.portal) return lookOf(K::Portal);
     if (o.room) return lookOf(K::Room);
@@ -185,16 +187,6 @@ static bool treeMatches(const splash::Object& o, const std::string& filter) {
 static bool isUnder(const editor::ObjectPath& p, const editor::ObjectPath& ancestor) {
     return p.size() >= ancestor.size() && std::equal(ancestor.begin(), ancestor.end(), p.begin());
 }
-
-RowDragState& rowDragState() {
-    static RowDragState s;
-    return s;
-}
-
-int g_rowDragEscaped = -1;  // the frame Escape ended a drag
-
-// A row is dragged, or Escape ended a drag this frame (so it closes nothing).
-bool rowDragging() { return rowDragState().dragging || g_rowDragEscaped == ImGui::GetFrameCount(); }
 
 // While a row is dragged: the drop the mouse points at over row `rr`, which
 // shows the object at `path` (its top quarter drops before it, the bottom

@@ -42,6 +42,12 @@ struct ShadowOut {
     uint16_t size;
 };
 
+// A spawn pool: a run of copies of one object in the game object table.
+struct PoolOut {
+    uint16_t first, count;
+    std::string name;
+};
+
 struct BakedExport {
     BakedExport(const Scene& s, const fs::path& r, const fs::path& o, const ExportOptions& po, const GeneratedLua* g)
         : scene(s), root(r), out(o), projectOptions(po), gen(g) {}
@@ -109,6 +115,7 @@ struct BakedExport {
     bool hasShadows = false;
     std::vector<size_t> shiny;
     bool hasShine = false;
+    std::vector<PoolOut> pools;
     std::vector<particles::Record> emitters;
     bool hasParticles = false;
 
@@ -130,6 +137,7 @@ struct BakedExport {
     size_t backgroundTableOffsetPos = 0;
     size_t shineTableOffsetPos = 0;
     size_t particleTableOffsetPos = 0;
+    size_t spawnPoolTableOffsetPos = 0;
     std::vector<size_t> luaOffsetPos;
     std::vector<size_t> meshOffsetPos;
     std::function<void(BinWriter&, const ExpObject&, const PsxTri&)> writeTri;
@@ -142,7 +150,9 @@ void setupLoaders(BakedExport& bk);
 void buildMemCard(BakedExport& bk);
 void collectLights(BakedExport& bk);
 std::optional<ExportResult> collectExporters(BakedExport& bk);
+std::optional<ExportResult> copySpawnPools(BakedExport& bk);
 void orderExporters(BakedExport& bk);
+std::optional<ExportResult> listSpawnPools(BakedExport& bk);
 std::optional<ExportResult> bakeSkins(BakedExport& bk);
 std::optional<ExportResult> buildTriangles(BakedExport& bk);
 
@@ -203,6 +213,7 @@ void writeShine(BakedExport& bk);
 void writeParticleTable(BakedExport& bk);
 void writeMemCardRecord(BakedExport& bk);
 void writeStreamTable(BakedExport& bk);
+void writeSpawnPools(BakedExport& bk);
 
 // The .geo, .vram and .spu files and the memory stats (baked/files.cpp).
 void saveSplashpackAndGeo(BakedExport& bk);

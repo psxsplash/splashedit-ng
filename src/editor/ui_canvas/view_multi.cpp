@@ -138,6 +138,7 @@ void CanvasView::multiInspector(ImDrawList* dl, ImRect r, float y, editor::Docum
         const float half = (field.GetWidth() - space::xs) * 0.5f;
         auto moveBy = [&](const char* id, ImRect fr, int value, ImU32 axis, const char* axisLabel, bool isX) {
             float v = float(value);
+            nameRect(std::string("ui.") + id, fr);
             FieldEdit fe = numberField(id, fr, std::to_string(value).c_str(), nullptr, axis, axisLabel, &v, true);
             if (fe.changed) {
                 const int d = int(std::lround(v)) - value;
