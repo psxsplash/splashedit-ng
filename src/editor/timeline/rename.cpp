@@ -297,7 +297,7 @@ std::vector<int> literalLines(const std::string& lua, const std::string& name, c
 // held in a variable such a call is passed.
 std::set<size_t> seqLiterals(const std::string& s, SeqKind kind, const std::string& from) {
     static const char* const cutsceneFns[] = {"Play"};
-    static const char* const animationFns[] = {"Play", "Stop", "IsPlaying"};
+    static const char* const animationFns[] = {"Play", "Stop", "IsPlaying", "Pause", "Resume", "IsPaused"};
     const bool cs = kind == SeqKind::Cutscene;
     const std::string table = cs ? "Cutscene" : "Animation";
     const std::span<const char* const> fns = cs ? std::span<const char* const>(cutsceneFns) : std::span<const char* const>(animationFns);

@@ -7,7 +7,7 @@
 # reads the saved scene.
 import json, os, shutil, subprocess, tempfile
 from support import TESTS as here
-from support.editor import ENV, launch
+from support.editor import ENV, dock_height, launch
 from support.timeline import fx, key_plain as key, lane
 
 
@@ -71,7 +71,7 @@ def test_timelineselect(editor, check):
         """Runs the editor on a fresh copy with the timeline open on intro, then
     `args` and Ctrl+S; returns the saved cutscene and the editor's output."""
         project = project_copy(far)
-        cmd = [editor, '--size', '1600x960', '--project', project, '--timeline', 'intro'] + args + [
+        cmd = [editor, '--size', '1600x960', *dock_height(320), '--project', project, '--timeline', 'intro'] + args + [
             '--key', 'ctrl+s', '--wait', '10', '--screenshot', os.path.join(project, 'shot.png')]
         r = launch(cmd)
         scene = json.load(open(os.path.join(project, 'courtyard.scene'), encoding='utf-8'))

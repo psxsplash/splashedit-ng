@@ -35,7 +35,7 @@ FetchContent_Declare(recastnavigation
 # Pin to the commit psxsplash's nugget uses.
 FetchContent_Declare(psxlua
     GIT_REPOSITORY https://github.com/rixnobis/psxlua.git
-    GIT_TAG f3e9b015feb481cc1257e80609e7138cc3bd82d6
+    GIT_TAG 44015dc41944d651dd0dd927f74ea3bc6eb18609
     SOURCE_SUBDIR src)
 # dr_wav and friends read WAV, MP3 and FLAC.
 FetchContent_Declare(dr_libs
@@ -157,6 +157,7 @@ add_library(splasheditdoc STATIC
     src/editor/pick.cpp
     src/editor/gizmo.cpp
     src/editor/live_export.cpp
+    src/editor/song_sizes.cpp
     src/editor/meter_fixes.cpp
     src/editor/pivot.cpp
     src/editor/mesh_bounds.cpp
@@ -299,6 +300,7 @@ add_executable(editor_tests
     src/editor/tests/selection_tests.cpp
     src/editor/tests/skin_clips_tests.cpp
     src/editor/tests/sortcheck_tests.cpp
+    src/editor/tests/spawnpool_tests.cpp
     src/editor/tests/sprites_2_tests.cpp
     src/editor/tests/sprites_tests.cpp
     src/editor/tests/strings_tests.cpp
@@ -402,6 +404,7 @@ add_executable(splashedit
     src/ui/widgets/menus.cpp
     src/ui/widgets/picker.cpp
     src/ui/widgets/misc.cpp
+    src/ui/widgets/row_drag.cpp
     src/ui/file_dialog.cpp
     src/ui/texture_image.cpp
     src/viewport/ps1view/mat4.cpp

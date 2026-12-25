@@ -27,6 +27,8 @@ float anim(ImGuiID id, bool target, float speed = 14.0f);
 
 // Text drawing.
 ImVec2 measure(ImFont* font, float size, const char* text);
+// `s`, cut with "..." when it is wider than `width`.
+std::string fit(ImFont* font, float size, const std::string& s, float width);
 void text(ImDrawList* dl, ImVec2 pos, ImFont* font, float size, ImU32 col, const char* text);
 void textCentered(ImDrawList* dl, ImRect r, ImFont* font, float size, ImU32 col, const char* text);
 
@@ -155,6 +157,8 @@ void beginTextEdit(const char* id, const std::string& initial);
 // Without it such an edit is dropped.
 void beginTextEdit(const char* id, const std::string& initial, std::function<void(const std::string&)> orphanCommit);
 bool textEditing(const char* id);
+// Whether any field is being typed in.
+bool textEditOpen();
 // Once a frame, right after ImGui::NewFrame(): an edit whose textEdit() was not
 // called during the frame before is committed (see beginTextEdit) or dropped.
 void textEditNewFrame();
@@ -176,7 +180,8 @@ bool textField(const char* id, ImRect r, const std::string& value, std::string* 
                size_t maxLen = 0, ImGuiInputTextCallback charFilter = nullptr, size_t countMax = 0);
 
 void dropdown(const char* id, ImRect r, const char* icon, const char* value);
-// A dropdown that opens a themed list under it. Returns the picked index, or -1.
+// A dropdown that opens a themed list under it, as wide as the field or its widest item needs up to 480 px; an item cut
+// even so shows whole in a tooltip (#520), as does a cut value in the closed field. Returns the picked index, or -1.
 int dropdownMenu(const char* id, ImRect r, const char* icon, const char* value, std::initializer_list<const char*> items, int current);
 int dropdownMenu(const char* id, ImRect r, const char* icon, const char* value, const std::vector<const char*>& items, int current);
 
@@ -250,6 +255,10 @@ ColorFieldHit colorField(const char* id, ImRect r, const std::array<float, 3>& v
 // ui/popup_place.hh is the arithmetic).
 void placePopupBelow(const char* popupId, ImRect field, ImVec2 pivot = ImVec2(0, 0));
 void slider(const char* id, ImRect r, float t, const char* value);
+// The bottom dock's room: `height` at the bottom of `area` goes to `panel`, and
+// what is left above the bar between the two is returned. The bar ("dock.split"
+// in scripted runs) drags `height`, which every tab of the dock shares (#524).
+ImRect bottomDock(ImRect area, float& height, ImRect* panel);
 
 // Problem card with an inline fix action (none when fixLabel is null).
 // Returns its height.

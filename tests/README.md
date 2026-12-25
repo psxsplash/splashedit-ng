@@ -167,10 +167,11 @@ that scene's own export, and no `SCENE2`.
 `cli/test_discmovie.py` puts the three STR layouts and a .sbs on a disc and reads them back as a
 drive does: every sector's subheader as it went in, Form 2 sectors kept Form 2 with their EDC, 2048
 bytes a sector in the directory. What is no movie, and a name the disc cannot hold, write no image.
-`gui/test_discmovielist.py` drives the Disc section's Movies list through the GUI, in a display 1300 tall.
+`gui/test_discmovielist.py` drives the Disc section's Movies list through the GUI, in a display 1300 tall, and
+`gui/test_discsonglist.py` its Songs list, with `audio/tune.xm` (written by `audio/makesong.py`).
 
     python3 -m pytest cli/test_discmovie.py --cli <splashpack-cli>
-    xvfb-run -a -s "-screen 0 1600x1300x24" python3 -m pytest tests/gui/test_discmovielist.py --editor <splashedit>
+    xvfb-run -a -s "-screen 0 1600x1300x24" python3 -m pytest tests/gui/test_discmovielist.py tests/gui/test_discsonglist.py --editor <splashedit>
 
 `cli/test_archive.py` builds `disc --archive` of the courtyard and a streamed copy with a CD-DA track
 and a stand-in archive engine, then reads it as psxsplash's archive loader does: the root at LBA 22
@@ -719,6 +720,11 @@ whose collider is dynamic must skip it (`| skipped Crate dynamic`, `obj.dexclude
 display (CI runs it under `xvfb-run`).
 
     python3 -m pytest tests/gui/test_decal.py --editor <splashedit> [--keep screenshot.png]
+
+`gui/test_platformswitch.py` checks the Platform switch of a static collider: saved, undone, switched on
+several objects at once, and absent on a dynamic collider. Needs a display.
+
+    python3 -m pytest tests/gui/test_platformswitch.py --editor <splashedit>
 
 `gui/test_statusbudget.py` checks the status bar's Triangles meter and what the meters show when the
 live export fails. It builds a temp project with one flat grid mesh: 1700 triangles must print
@@ -1347,6 +1353,19 @@ aims at where the frame before drew the control, and lists every named control w
 screenshot (`control <name> at x0,y0 x1,y1`). All read back from the saved scene:
 
     python3 -m pytest tests/gui/test_timelinekeyrow.py --editor <splashedit>
+
+`gui/test_timelineedittarget.py` opens a field of that row on one key or event, types without Enter,
+then clicks another key, an event or empty lane space: what was typed lands on the first one, and the
+one clicked keeps its values (#521):
+
+    python3 -m pytest tests/gui/test_timelineedittarget.py --editor <splashedit>
+
+`gui/test_timelinesort.py` orders the Timeline's tracks by hand (#522): a lane's name dragged down and
+up, one Ctrl+Z, a drop where it was, the lane menu's Move up and Move down, a drag held at the bottom
+of a list longer than the panel, and a selected key that is still the one Delete removes after a move
+and after its undo:
+
+    python3 -m pytest tests/gui/test_timelinesort.py --editor <splashedit>
 
 `emulator_tests` (in ctest) stops a child that ignores being asked to close, the way pcsx-redux
 without its UI ignores WM_CLOSE on Windows; `stop()` must still return.

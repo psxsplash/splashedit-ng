@@ -139,6 +139,10 @@ private:
         std::vector<editor::uic::Problem> problems;
     } m_heldProblems;
     bool m_colourOpen = false;
+    void drawInspector(ImDrawList* dl, ImRect r, float y, editor::Document& doc);
+    // What inspector() was given to show last, and the document it was in.
+    editor::Document::UiSelection m_inspected;
+    unsigned m_inspectedLoad = ~0u;
     bool m_renaming = false, m_renameStart = false;
     // Where a right click on the canvas opened the element menu (canvas pixels), for Paste.
     bool m_menuAtCanvas = false;

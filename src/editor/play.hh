@@ -13,6 +13,7 @@
 
 #include "disc.hh"
 #include "editor/document.hh"
+#include "editor/gizmo.hh"
 #include "editor/panel_window.hh"
 #include "splashpack.hh"
 
@@ -76,6 +77,8 @@ struct PlayTools {
     // Scene tab only); consoleDocked shows the output in a Console tab of
     // the bottom dock instead of a popup off the status bar.
     bool gameEveryTab = true, consoleDocked = false;
+    // How high the bottom dock is, whichever tab is in front (#524).
+    float dockHeight = 220;
     // The Game view, the output, the Scene, the Inspector, the Project panel,
     // the Timeline and the Scene view in OS windows of their own (#345,
     // editor/panel_window.hh): out or not, and where each window was.
@@ -88,6 +91,7 @@ struct PlayTools {
     const PanelWindow& window(DetachPanel panel) const { return *const_cast<PlayTools*>(this)->windows()[size_t(panel)]; }
     // The inspector's Scale lock (#264): one axis edited scales all three.
     bool scaleLock = false;
+    SnapSteps snapSteps;  // the Scene view's gizmos
     PlayInput input;
 };
 inline constexpr int kMaxPlayers = 10;
@@ -101,7 +105,8 @@ inline bool usesRelay(const PlayTools& t) { return t.players >= 3 || (t.players 
 // game_wireframe= (1 or 0),
 // game_look= (rgb, svideo or composite), game_overlay= (over, strip or hover),
 // game_crop= (none, action or title), game_fps= (1 or 0), ui_safe_area= (1 or 0),
-// scale_lock= (1 or 0), game_every_tab= (1 or 0), console_docked= (1 or 0),
+// scale_lock= (1 or 0), snap_steps= (move,turn,scale), game_every_tab= (1 or 0), console_docked= (1 or 0),
+// dock_height= (pixels at 1x),
 // <panel>_detached= (1 or 0) and <panel>_window= (x,y,w,h in screen
 // coordinates; written only once placed) for each of game, console, scene,
 // inspector, project, timeline and view (the 3D Scene view),
@@ -110,7 +115,8 @@ inline bool usesRelay(const PlayTools& t) { return t.players >= 3 || (t.players 
 // boot_logo, game_dither and game_every_tab as on, players as 1 (also for a
 // value that is not a number) and game_aspect as 4:3; an unknown
 // game_overlay or game_crop as over and none; a play_devices entry that is
-// missing or unknown as pad.
+// missing or unknown as pad; a snap step that is missing or not a number as
+// SnapSteps has it.
 PlayTools loadPlayTools(const std::filesystem::path& file);
 bool savePlayTools(const std::filesystem::path& file, const PlayTools& tools);
 
@@ -232,7 +238,8 @@ std::vector<std::string> missingHardwareTools(const PlayTools& tools);
 // Every scene packs VRAM with the project's vram.json (loadVramSettings),
 // as does reloadForPlay. When every scene exports, the same files also go
 // into dir/psxsplash.bin (splash::writePcdrvImage), which psxsplash's archive loader
-// reads over PCdrv; a PCdrv-loader build from before it reads the files.
+// reads over PCdrv, with the songs of the project's disc.json (one that fails is a warning); a
+// PCdrv-loader build from before it reads the files.
 splash::ExportResult exportForPlay(const std::vector<const splash::Scene*>& scenes,
                                    const std::filesystem::path& projectRoot, const std::filesystem::path& dir,
                                    const std::vector<std::string>& names = {});
