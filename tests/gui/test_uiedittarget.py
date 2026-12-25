@@ -83,6 +83,21 @@ def test_uiedittarget(editor, check):
     a, b = texts(cv)
     check('arm 2b: Ctrl+Z takes the text kept on A back', a == BASE[A]['text'] and b == BASE[B]['text'], (a, b))
 
+    # (4) A number field: opened on A and typed into, then B or empty canvas clicked (#521).
+    def left(cv):
+        e = elements(cv)
+        return e[A]['rect'][0], e[B]['rect'][0]
+
+    NUMBER = ['--dblclick', '@ui.posa', '--wait', '3', '--key', 'ctrl+a', '--text', '20', '--wait', '3']
+    bx = BASE[B]['rect'][0]
+    for what, args in (('B on the canvas', onB()), ('B in the element list', row(B)), ('empty canvas', EMPTY)):
+        cv, out = run(onA() + NUMBER + args)
+        check('arm 4: clicking ' + what + ' keeps the typed X on A alone', left(cv) == (20, bx), left(cv))
+    # The same with both selected: X moves the pair (B sits at the same X), then a click on empty canvas.
+    BOTH = onA() + ['--keydown', 'ctrl', '--wait', '2'] + onB() + ['--keyup', 'ctrl', '--wait', '2']
+    cv, out = run(BOTH + [a.replace('ui.posa', 'ui.mposa') for a in NUMBER] + EMPTY)
+    check('arm 4: with both selected, clicking empty canvas keeps the typed X on both', left(cv) == (20, 20), left(cv))
+
     # (3) Control: Enter commits into A; clicking B afterwards changes nothing.
     cv, out = run(onA() + TYPE + ['--key', 'enter', '--wait', '3'] + onB())
     a, b = texts(cv)

@@ -237,6 +237,7 @@ static std::vector<MenuEntry> menuEntries(int which, State& st, editor::Document
             m.push_back(item("Snap", "", true, [&] { st.snap = !st.snap; }, st.snap));
             m.push_back(item("Orthographic", "", true, [&] { view.setOrtho(!view.ortho()); }, view.ortho()));
             m.push_back(item("Cull Back Faces", "", true, [&] { st.cullBack = !st.cullBack; }, st.cullBack));
+            m.push_back(item("Particles", "", true, [&] { st.particles = !st.particles; }, st.particles));
             m.push_back(item("Wireframe", "", true, [&] { st.wireframe = !st.wireframe; }, st.wireframe));
             {
                 // Every Lua file the scene uses, to open in the script editor.

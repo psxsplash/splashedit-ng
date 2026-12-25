@@ -167,10 +167,11 @@ that scene's own export, and no `SCENE2`.
 `cli/test_discmovie.py` puts the three STR layouts and a .sbs on a disc and reads them back as a
 drive does: every sector's subheader as it went in, Form 2 sectors kept Form 2 with their EDC, 2048
 bytes a sector in the directory. What is no movie, and a name the disc cannot hold, write no image.
-`gui/test_discmovielist.py` drives the Disc section's Movies list through the GUI, in a display 1300 tall.
+`gui/test_discmovielist.py` drives the Disc section's Movies list through the GUI, in a display 1300 tall, and
+`gui/test_discsonglist.py` its Songs list, with `audio/tune.xm` (written by `audio/makesong.py`).
 
     python3 -m pytest cli/test_discmovie.py --cli <splashpack-cli>
-    xvfb-run -a -s "-screen 0 1600x1300x24" python3 -m pytest tests/gui/test_discmovielist.py --editor <splashedit>
+    xvfb-run -a -s "-screen 0 1600x1300x24" python3 -m pytest tests/gui/test_discmovielist.py tests/gui/test_discsonglist.py --editor <splashedit>
 
 `cli/test_archive.py` builds `disc --archive` of the courtyard and a streamed copy with a CD-DA track
 and a stand-in archive engine, then reads it as psxsplash's archive loader does: the root at LBA 22
@@ -451,9 +452,9 @@ sheet). With `--stats`:
 
 `B` is the table from its first sheet record through the last name's NUL (20 N + 12 M + names);
 `grid` is the texture's columns x rows of cells. A scene without sheets prints neither. Each UI
-image (not the loading canvas's) prints, in canvas order:
+image and textured triangle (not the loading canvas's) prints, in canvas order:
 
-    ui image sheet=<sheet>|- cell=N <canvas>/<element>
+    ui image|triangle sheet=<sheet>|- cell=N <canvas>/<element>
 
 `cli/test_uisprite.py` exports the same scene with a canvas of HUD sprites (UI images backed by a cell
 of a sheet: hero cell 6, fx cell 5) and a plain image, and reads each image's 16 type-data bytes
@@ -588,6 +589,18 @@ With a directory, the screenshots are saved there as `se-uiblend-canvas.png`,
 
     python3 -m pytest tests/gui/test_uiblend.py --editor <splashedit>
 
+`gui/test_uitriangle.py` makes a Triangle element from the UI tab's add menu (`ui.addel`, `ui.addel/Triangle`):
+it must fill its rect untextured, show its three round handles (`ui.point/A` to `C`; none on a small one, which a drag moves) and its point,
+colour and texture rows, and the preview must fill the triangle and leave its rect's corner empty.
+Dragging `ui.point/B` moves that point by the drag and nothing else, stops at the rect's edge, and one
+Ctrl+Z takes it back. With a texture the texel rows (`ui.uv0a` to `ui.uv2b`) show, and a typed texel is
+saved as a fraction in `uv`. `editor_tests` covers the scene JSON, the export bytes, the loading screen's
+pack, the problems and the preview (`testUiTriangle...`), and draws `ui/triangle.scene` against
+`ui/triangle-runtime.png`, psxsplash's own frame of it. With a directory, the screenshots are saved there
+as `se-uitriangle-new.png` and `se-uitriangle-textured.png`.
+
+    python3 -m pytest tests/gui/test_uitriangle.py --editor <splashedit>
+
 `gui/test_uifonts.py` drives the canvas inspector's Scene fonts section on the same copy of
 `ui/ui.scene`. With `--ui` the editor prints each font as `uicanvas: fonts: <i> <name> ttf <source>
 <size>px vram <bytes>` (or `bitmap <png> <w>x<h>`, or `error <why>`), `uicanvas: fonts: count <n>
@@ -707,6 +720,11 @@ whose collider is dynamic must skip it (`| skipped Crate dynamic`, `obj.dexclude
 display (CI runs it under `xvfb-run`).
 
     python3 -m pytest tests/gui/test_decal.py --editor <splashedit> [--keep screenshot.png]
+
+`gui/test_platformswitch.py` checks the Platform switch of a static collider: saved, undone, switched on
+several objects at once, and absent on a dynamic collider. Needs a display.
+
+    python3 -m pytest tests/gui/test_platformswitch.py --editor <splashedit>
 
 `gui/test_statusbudget.py` checks the status bar's Triangles meter and what the meters show when the
 live export fails. It builds a temp project with one flat grid mesh: 1700 triangles must print
@@ -1335,6 +1353,19 @@ aims at where the frame before drew the control, and lists every named control w
 screenshot (`control <name> at x0,y0 x1,y1`). All read back from the saved scene:
 
     python3 -m pytest tests/gui/test_timelinekeyrow.py --editor <splashedit>
+
+`gui/test_timelineedittarget.py` opens a field of that row on one key or event, types without Enter,
+then clicks another key, an event or empty lane space: what was typed lands on the first one, and the
+one clicked keeps its values (#521):
+
+    python3 -m pytest tests/gui/test_timelineedittarget.py --editor <splashedit>
+
+`gui/test_timelinesort.py` orders the Timeline's tracks by hand (#522): a lane's name dragged down and
+up, one Ctrl+Z, a drop where it was, the lane menu's Move up and Move down, a drag held at the bottom
+of a list longer than the panel, and a selected key that is still the one Delete removes after a move
+and after its undo:
+
+    python3 -m pytest tests/gui/test_timelinesort.py --editor <splashedit>
 
 `emulator_tests` (in ctest) stops a child that ignores being asked to close, the way pcsx-redux
 without its UI ignores WM_CLOSE on Windows; `stop()` must still return.

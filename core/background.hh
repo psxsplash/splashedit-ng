@@ -45,7 +45,7 @@ std::set<std::string> trackTargets(const Scene& scene);
 
 // Objects the game stops drawing while a background shows, because the bake
 // drew them: active static meshes with no script, skin, agent, player or
-// interactable, not named by a script (`named`), not moved or switched by a
+// interactable or hit box, not named by a script (`named`), not moved or switched by a
 // cutscene or animation, shown from the start, not a Dynamic collider, and
 // not set to Keep 3D.
 std::vector<bool> bakedObjects(const Scene& scene, const std::vector<FlatObject>& flats, const ScriptNames& named);
@@ -186,6 +186,11 @@ struct BgBakePixels {
 BgBakePixels readBakePixels(const std::filesystem::path& file, const BgBake& bake);
 // The project path a Fixed camera's bake goes to: bakes/<scene>-<object>.bgbake.
 std::string bakePathFor(const std::string& sceneStem, const std::string& objectName);
+
+// Brings the whole image down to one palette (entry 0 is the transparent word, for the layer sheets) and
+// returns it. Tiles and sheets cut from the image afterwards convert exactly with that palette: the same
+// texel is the same colour in all of them, so no edge between them shows. 16 bpp: no palette, no change.
+std::vector<uint16_t> quantizeBackground(Image* image, BitDepth depth);
 
 // One sprite of a background: its screen rect and its texels (cutout where
 // alpha is 0).

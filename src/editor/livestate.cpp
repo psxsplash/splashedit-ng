@@ -1,5 +1,6 @@
 #include "editor/livestate.hh"
 
+#include <algorithm>
 #include <cmath>
 #include <fstream>
 #include <sstream>
@@ -34,7 +35,7 @@ std::string LiveWant::line() const { return name.empty() ? "player" : "object " 
 std::optional<LiveWant> liveWantFor(const splash::Scene& scene, const splash::Object* o) {
     if (!o) return std::nullopt;
     // The objects collectExporters() puts in the pack, in scene order.
-    auto exported = [](const splash::Object& ob) { return ob.mesh || ob.script || ob.agent || ob.decal; };
+    auto exported = [](const splash::Object& ob) { return ob.mesh || ob.script || ob.agent || ob.decal || ob.hitBox; };
     // The pack keeps this much of a name.
     auto packed = [](const splash::Object& ob) { return splash::splashpack_detail::truncateUtf16(ob.name, 24); };
     const std::string name = packed(*o);
@@ -46,7 +47,7 @@ std::optional<LiveWant> liveWantFor(const splash::Scene& scene, const splash::Ob
             if (!exported(*o) || name.empty()) return std::nullopt;
             return LiveWant{name, nth};
         }
-        if (fo.activeInHierarchy && exported(*fo.object) && packed(*fo.object) == name) nth++;
+        if (fo.activeInHierarchy && exported(*fo.object) && packed(*fo.object) == name) nth += std::max(1, fo.object->spawnPool);
     }
     return std::nullopt;
 }

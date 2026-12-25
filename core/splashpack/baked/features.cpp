@@ -52,6 +52,7 @@ std::optional<ExportResult> buildNavigation(BakedExport& bk) {
     // Over the scene's objects; parts cut out for streaming share their mesh.
     for (size_t oi = 0; oi < sceneObjects; oi++) {
         const ExpObject& e = exporters[oi];
+        if (e.obj->spawnPool > 0) continue;  // its copies are not there when the scene loads
         NavInputObject n{e.obj->collider && e.obj->collider->kind == ColliderKind::Static,
                          e.obj->collider && e.obj->collider->platform,
                          e.flat->localToWorld,
@@ -167,16 +168,19 @@ void collectShadows(BakedExport& bk) {
         std::map<const FlatObject*, int> parts;
         for (const ExpObject& e : exporters) parts[e.flat]++;
         std::string dropped;
+        const Object* lastDropped = nullptr;
         for (size_t oi = 0; oi < exporters.size(); oi++) {
             const ExpObject& e = exporters[oi];
-            if (e.mc->shadow == ShadowMode::Off || !seen.insert(e.flat).second) continue;
+            const bool pooled = e.obj->spawnPool > 0;  // a shadow for every copy
+            if (e.mc->shadow == ShadowMode::Off || (!seen.insert(e.flat).second && !pooled)) continue;
             if (shadows.size() == size_t(shadow::kMaxSceneShadows)) {
-                dropped += (dropped.empty() ? "" : ", ") + e.obj->name;
+                if (lastDropped != e.obj) dropped += (dropped.empty() ? "" : ", ") + e.obj->name;
+                lastDropped = e.obj;
                 continue;
             }
             // The parts' silhouettes would overlap and darken twice.
             bool silhouette = e.mc->shadow == ShadowMode::Silhouette;
-            if (silhouette && parts[e.flat] > 1) {
+            if (silhouette && !pooled && parts[e.flat] > 1) {
                 silhouette = false;
                 res.warnings.push_back(e.obj->name +
                                        ": world streaming cuts it into parts, so it gets a Blob shadow instead of a Silhouette");
@@ -202,7 +206,7 @@ void collectShadows(BakedExport& bk) {
             // A static collider stands in a hole of the nav it cuts, on the
             // ground, where that is right.
             const bool staticProp = e.obj->collider && e.obj->collider->kind == ColliderKind::Static;
-            if (!st.navOutlines.empty() && !staticProp) {
+            if (!st.navOutlines.empty() && !staticProp && !pooled) {
                 if (shadow::floorUnder(e.flat->localToWorld.position(), bottom, top, st.navOutlines, st.navInfo).region < 0)
                     res.warnings.push_back(e.obj->name + ": its " + (silhouette ? "Silhouette" : "Blob") +
                                            " shadow has no navigation floor under it where the scene starts, so "
@@ -228,13 +232,15 @@ void collectShine(BakedExport& bk) {
     constexpr size_t kMaxSceneShines = 64;
     {
         std::string dropped;
+        const Object* lastDropped = nullptr;
         for (size_t oi = 0; oi < exporters.size(); oi++) {
             ExpObject& e = exporters[oi];
             if (!e.shineTexture) continue;
             const bool any = std::any_of(e.tris.begin(), e.tris.end(), [](const PsxTri& t) { return t.shine; });
             if (!any) continue;
             if (shiny.size() == kMaxSceneShines) {
-                dropped += (dropped.empty() ? "" : ", ") + e.obj->name;
+                if (lastDropped != e.obj) dropped += (dropped.empty() ? "" : ", ") + e.obj->name;
+                lastDropped = e.obj;
                 e.shineTexture = nullptr;
                 continue;
             }
@@ -339,8 +345,13 @@ void sizeBumpAllocator(BakedExport& bk) {
     auto& streamed = bk.streamed;
     auto& shadows = bk.shadows;
     ExportStats& st = res.stats;
-    st.bumpAllocatorNeed = bumpAllocatorNeed(scene, exporters, streamed, st.streamDrawTris, canvases, vram) +
-                           st.particleBumpBytes + clutCycleBumpBytes(vram);
+    const BumpNeed drawn = bumpAllocatorNeed(scene, exporters, streamed, st.streamDrawTris, canvases, vram);
+    // What is drawn after the world, see bumpAllocatorAuto. Particles and the
+    // palette uploads check for room, but only for their own: what they take
+    // is gone for the sprites, text and effects after them.
+    // Silhouettes leave the eighth the engine keeps free alone, so they are not part of it.
+    uint64_t after = drawn.ui + st.particleBumpBytes + clutCycleBumpBytes(vram), silhouettes = 0;
+    for (const ShadowOut& so : shadows) (so.mode == shadow::kModeBlob ? after : silhouettes) += so.bumpBytes;
     {
         auto screenTrack = [](const std::vector<CutsceneTrack>& tracks) {
             return std::any_of(tracks.begin(), tracks.end(), [](const CutsceneTrack& t) {
@@ -352,19 +363,21 @@ void sizeBumpAllocator(BakedExport& bk) {
         for (const Cutscene& c : scene.cutscenes) screenTracks = screenTracks || screenTrack(c.tracks);
         for (const Animation& a : scene.animations) screenTracks = screenTracks || screenTrack(a.tracks);
         const bool lua = !luaFiles.empty();
-        st.bumpAllocatorNeed += screenLayersBumpBytes(scene, lua, screenTracks);
+        after += screenLayersBumpBytes(scene, lua, screenTracks);
         // Palette cycling's uploads sit between two MaskControls, the second only
         // while a trail forces the mask bit (psxsplash Renderer::emitPaletteUploads).
-        if (clutCycleBumpBytes(vram) > 0) st.bumpAllocatorNeed += kFragMaskControl + (lua || screenTracks ? kFragMaskControl : 0);
+        if (clutCycleBumpBytes(vram) > 0) after += kFragMaskControl + (lua || screenTracks ? kFragMaskControl : 0);
     }
-    for (const ShadowOut& so : shadows) st.bumpAllocatorNeed += so.bumpBytes;
     // A background showing adds a sprite (20 bytes as a fragment) and a TPage
     // (8) per image column and layer tile, every frame.
     {
         size_t most = 0;
         for (const BgOut& b : backgrounds) most = std::max(most, b.image.size() + b.layers.size());
-        st.bumpAllocatorNeed += uint32_t(most * 28);
+        after += most * 28;
     }
+    const uint64_t need = drawn.world + silhouettes + after;
+    st.bumpAllocatorNeed = uint32_t(std::min<uint64_t>((need + 3) & ~uint64_t(3), UINT32_MAX));
+    st.bumpAllocatorAuto = bumpAllocatorAuto(need, drawn.world, after);
     st.trianglesInView = st.streamDrawTris;
     {
         uint64_t streamTotal = 0, streamShiny = 0;
@@ -383,7 +396,7 @@ void sizeBumpAllocator(BakedExport& bk) {
         if (streamTotal > 0) st.trianglesInView += (st.streamDrawTris * streamShiny + streamTotal - 1) / streamTotal;
     }
     st.bumpAllocatorSize = scene.settings.bumpAllocatorSize > 0 ? (uint32_t(scene.settings.bumpAllocatorSize) + 3) & ~3u
-                                                                 : st.bumpAllocatorNeed;
+                                                                 : st.bumpAllocatorAuto;
 }
 
 }  // namespace baked_export

@@ -387,14 +387,15 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
 std::array<int, 2> uiPositionTrackStart(const UIElement& e, const VramSettings& vs) {
     // writeUi's stored layout (a line keeps its endpoint and no anchors), then
     // UISystem::resolveLayout: anchor byte * resolution >> 8 plus the offset,
-    // clamped at 0.
+    // clamped at 0 but for a triangle, which keeps its place off the screen.
     const bool line = e.type == UIElementType::Line;
     const int res[2] = {vs.resolutionX, vs.resolutionY};
     std::array<int, 2> out{};
     for (int i = 0; i < 2; i++) {
         BakedAxis b = line ? BakedAxis{0, 0, int16_t(e.from[size_t(i)]), 0}
                            : bakeAxis(e.anchorMin[size_t(i)], e.anchorMax[size_t(i)], e.rect[size_t(i)], e.rect[size_t(i) + 2], res[i]);
-        int resolved = std::max(int(int16_t(((b.amin * res[i]) >> 8) + b.pos)), 0);
+        int resolved = int16_t(((b.amin * res[i]) >> 8) + b.pos);
+        if (e.type != UIElementType::Triangle) resolved = std::max(resolved, 0);
         // writeSequences adds this to every key of the track.
         int keyOffset = bakeAxis(e.anchorMin[size_t(i)], e.anchorMax[size_t(i)], 0, 0, res[i]).pos;
         out[size_t(i)] = resolved - keyOffset;

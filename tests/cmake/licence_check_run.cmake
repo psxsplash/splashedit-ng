@@ -2,6 +2,8 @@
 #   cmake -DROOT=<repo> -DDEPS=<FETCHCONTENT_BASE_DIR> -DDOCTOR=<what> -P licence_check_run.cmake
 # DOCTOR: none | drop:<id> (remove the entry) | empty:<id> (point its file at an
 # empty one) | missing:<id> (point it at a file that is not there)
+# hide:<name> (remove its splashedit_no_licence line) | plant:<path> (run on a tree
+# holding only that file, an add_library(x ...), or a find_package line)
 # Exits non-zero, with the message on stderr, when the check fires.
 cmake_minimum_required(VERSION 3.24)  # policies for `cmake -P` (IN_LIST needs CMP0057)
 set(CMAKE_CURRENT_SOURCE_DIR ${ROOT})
@@ -11,7 +13,22 @@ foreach(n imgui stb nlohmann_json recastnavigation psxlua dr_libs cgltf ufbx mes
 endforeach()
 include(${ROOT}/cmake/licences_list.cmake)
 
-if(DOCTOR MATCHES "^([a-z]+):(.+)$")
+set(tree ${ROOT})
+if(DOCTOR MATCHES "^hide:(.+)$")
+    if(NOT CMAKE_MATCH_1 IN_LIST SPLASHEDIT_NO_LICENCE)
+        message(FATAL_ERROR "test bug: no splashedit_no_licence line '${CMAKE_MATCH_1}'")
+    endif()
+    list(REMOVE_ITEM SPLASHEDIT_NO_LICENCE ${CMAKE_MATCH_1})
+elseif(DOCTOR MATCHES "^plant:(.+)$")
+    set(planted "${CMAKE_MATCH_1}")
+    set(tree ${TMP}/plant)
+    file(REMOVE_RECURSE ${tree})
+    if(planted MATCHES "\\(")
+        file(WRITE ${tree}/CMakeLists.txt "${planted}\n")
+    else()
+        file(WRITE ${tree}/${planted} "x")
+    endif()
+elseif(DOCTOR MATCHES "^([a-z]+):(.+)$")
     set(how ${CMAKE_MATCH_1})
     set(id ${CMAKE_MATCH_2})
     if(NOT id IN_LIST SPLASHEDIT_LIC_IDS)
@@ -29,5 +46,5 @@ if(DOCTOR MATCHES "^([a-z]+):(.+)$")
     endif()
 endif()
 
-splashedit_check_licences(${ROOT})
+splashedit_check_licences(${tree})
 message(STATUS "licence check passed")

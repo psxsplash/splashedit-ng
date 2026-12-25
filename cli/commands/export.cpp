@@ -99,6 +99,8 @@ int cmdExport(int argc, char** argv) {
         for (auto& m : r.warnings) std::fprintf(stderr, "warning: %s\n", m.c_str());
         for (auto& m : r.errors) std::fprintf(stderr, "error: %s\n", m.c_str());
         if (stats && r.ok()) {
+            // As the editor's meters: the project's songs count.
+            r.stats.songs = splash::songSizes(root, splash::readDiscSettings(root / "disc.json").songs);
             const splash::ExportStats& st = r.stats;
             std::printf("splashpack=%zu vram_file=%zu spu_file=%zu framebuffers=%zu atlases=%zu cluts=%zu fonts=%zu "
                         "vram=%zu spu_end=%zu triangles=%d\n",
@@ -108,6 +110,9 @@ int cmdExport(int argc, char** argv) {
                         st.bumpAllocatorSize);
             std::printf("ram_parts ui=%zu collision=%zu memcard=%zu\n", splash::uiPoolBytes(st), splash::collisionBytes(st),
                         splash::memCardBytes(st));
+            if (!st.songs.empty())
+                std::printf("songs=%zu spu=%zu ram=%zu spu_used=%zu\n", st.songs.size(), splash::songSpuBytes(st),
+                            splash::songRamBytes(st), splash::spuBudget(st).used);
             if (st.particleEmitters)
                 std::printf("particles emitters=%d max=%d pool=%u bump=%u\n", st.particleEmitters, st.particleMax,
                             st.particlePoolBytes, st.particleBumpBytes);
@@ -176,7 +181,7 @@ int cmdExport(int argc, char** argv) {
                 std::printf("tilemap %dx%d tile=%dx%d sheet=%d objects=%d bytes=%zu\n", st.tilemap.width, st.tilemap.height,
                             st.tilemap.tileW, st.tilemap.tileH, st.tilemap.sheet, st.tilemap.objects, st.tilemap.bytes);
             for (const auto& im : st.uiImages)
-                std::printf("ui image sheet=%s cell=%d %s/%s\n", im.sheet.empty() ? "-" : im.sheet.c_str(), im.cell,
+                std::printf("ui %s sheet=%s cell=%d %s/%s\n", im.triangle ? "triangle" : "image", im.sheet.empty() ? "-" : im.sheet.c_str(), im.cell,
                             im.canvas.c_str(), im.element.c_str());
             if (st.streamRegions)
                 std::printf("stream regions=%d objects=%d split=%d slots=%d (wanted %d) slot_bytes=%u pool=%zu "

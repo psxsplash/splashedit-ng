@@ -511,6 +511,10 @@ void meshSection(ObjectInspector& cx) {
                       "Off, a static mesh is baked into each Fixed camera's background and not drawn while one shows. On, it stays "
                       "3D there (it moves, or must sort with the characters around it).",
                       m.keep3dInFixedCameras, [](splash::Object& ob) { ob.mesh->keep3dInFixedCameras = !ob.mesh->keep3dInFixedCameras; });
+        toggleRow("hidden", "Hidden",
+                  "On, the object is not drawn and has no shadow, but it still collides, triggers and runs its script: an invisible "
+                  "wall. Scripts can switch it with Entity.SetVisible. The Scene view shows its box.",
+                  m.hidden, [](splash::Object& ob) { ob.mesh->hidden = !ob.mesh->hidden; });
         // The texture's palette sidecar (export reads it for mesh textures outside a palette group), and
         // who shares it. Last in the Mesh section, so every mesh row above it keeps its place.
         if (nMat <= 1 && !folded && texSt == editor::AssetStatus::Ok && !texPath.empty() && sharedPal0.empty()) {

@@ -87,13 +87,22 @@ void writeObjectNames(BakedExport& bk) {
     }
 }
 
+// A clip's near and far distance, unsigned 4.12 in PS1 units. 0, 0 stands for the
+// engine's own 82, 492, which are 2 m and 12 m at a GTE scaling of 100.
+static std::array<uint16_t, 2> clipDistances(const AudioComponent& a, float gte) {
+    const int farRaw = std::clamp(roundToInt(a.farDistance / gte * 4096.0f), 1, 0xffff);
+    const int nearRaw = std::min(roundToInt(a.nearDistance / gte * 4096.0f), farRaw - 1);
+    if (nearRaw == 82 && farRaw == 492) return {0, 0};
+    return {uint16_t(nearRaw), uint16_t(farRaw)};
+}
+
 void writeAudioTable(BakedExport& bk) {
     auto& audioSources = bk.audioSources;
     auto& audioData = bk.audioData;
     auto& w = bk.w;
     auto& audioTableOffsetPos = bk.audioTableOffsetPos;
     // ---- audio clip table (16 bytes each, then the names). The ADPCM goes in
-    // the .spu file, so dataOffset stays 0. Names are UTF-8 (2.4.0: ASCII).
+    // the .spu file. Names are UTF-8 (2.4.0: ASCII).
     if (!audioSources.empty()) {
         w.align4();
         w.patchU32(audioTableOffsetPos, uint32_t(w.pos()));
@@ -107,7 +116,7 @@ void writeAudioTable(BakedExport& bk) {
                 while (cut > 0 && (uint8_t(n[cut]) & 0xC0) == 0x80) cut--;
                 n.resize(cut);
             }
-            w.u32(0);
+            for (const uint16_t d : clipDistances(a, bk.gte)) w.u16(d);
             w.u32(uint32_t(audioData[i].size()));
             w.u16(uint16_t(a.sampleRate));
             w.u8(a.loop ? 1 : 0);
@@ -574,6 +583,32 @@ void writeMemCardRecord(BakedExport& bk) {
         w.patchU32(memcardTableOffsetPos, uint32_t(w.pos()));
         w.bytes(memCard.data(), memCard.size());
     }
+}
+
+// The spawn pools (v35, psxsplash spawnpool.hh): {u16 count, u16 0}, 8-byte
+// records {u16 first object, u16 count, u32 name offset}, then the
+// NUL-terminated names the offsets point at.
+void writeSpawnPools(BakedExport& bk) {
+    auto& w = bk.w;
+    if (bk.pools.empty()) return;
+    w.align4();
+    const size_t start = w.pos();
+    w.patchU32(bk.spawnPoolTableOffsetPos, uint32_t(start));
+    w.u16(uint16_t(bk.pools.size()));
+    w.u16(0);
+    std::vector<size_t> namePos;
+    for (const PoolOut& p : bk.pools) {
+        w.u16(p.first);
+        w.u16(p.count);
+        namePos.push_back(w.pos());
+        w.u32(0);
+    }
+    for (size_t i = 0; i < bk.pools.size(); i++) {
+        w.patchU32(namePos[i], uint32_t(w.pos()));
+        w.bytes(bk.pools[i].name);
+        w.u8(0);
+    }
+    bk.res.stats.spawnPoolTableBytes = uint32_t(w.pos() - start);
 }
 
 void writeStreamTable(BakedExport& bk) {

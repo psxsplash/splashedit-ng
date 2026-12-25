@@ -118,13 +118,14 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
                                  : ", past the table: triangles wholly beyond it are not drawn.";
         caption(s, past && !fogInside ? color::warn : color::accentHover);
     }
-    const uint32_t buNeed = stats ? stats->bumpAllocatorNeed : 0, buUsed = stats ? stats->bumpAllocatorSize : 0;
+    const uint32_t buAuto = stats ? stats->bumpAllocatorAuto : 0, buUsed = stats ? stats->bumpAllocatorSize : 0;
     buffer({"bump", "Primitive buffer",
             "Bytes of GPU commands one frame can build: every triangle drawn, plus sprites and text. When it runs out, "
             "the triangles that do not fit are not drawn (Play counts them); sprites, text and effects that do not fit stop "
             "the game with \"Out of memory\". Larger costs twice its size in RAM, one per frame being drawn. "
-            "psxsplash calls it the bump allocator.",
-            "bytes", set.bumpAllocatorSize, buNeed, buUsed, &splash::SceneSettings::bumpAllocatorSize});
+            "psxsplash calls it the bump allocator. Auto has room for every triangle of a small scene, and for half of what a larger "
+            "one has over 64 KB, as a view seldom shows a whole level.",
+            "bytes", set.bumpAllocatorSize, buAuto, buUsed, &splash::SceneSettings::bumpAllocatorSize});
     if (buUsed) caption("Up to " + std::to_string(buUsed / 28) + " plain triangles per frame", color::textFaint);
     if (peak)
         caption("In Play: busiest frame used " + std::to_string(peak->bump) + " bytes" +
@@ -190,10 +191,11 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
              "The scene reaches " + metres(otNeed) + " from end to end, but only what is within " + metres(otUsed) +
                  " of the camera is drawn. Fine if the camera never sees that far.",
              &splash::SceneSettings::orderingTableSize);
-    if (set.bumpAllocatorSize > 0 && buNeed && buUsed < buNeed)
+    if (set.bumpAllocatorSize > 0 && buAuto && buUsed < buAuto)
         warn("bumpwarn", "Primitive buffer may run out",
-             "The estimate for this scene is " + std::to_string(buNeed) + " bytes: every triangle, plus a margin. With " +
-                 std::to_string(buUsed) + ", a frame that draws more stops the game. Play the scene to see what a frame really uses.",
+             "Auto would be " + std::to_string(buAuto) + " bytes. With " + std::to_string(buUsed) +
+                 ", a busy frame leaves triangles out, and sprites, text and effects that do not fit stop the game. Play the scene "
+                 "to see what a frame really uses.",
              &splash::SceneSettings::bumpAllocatorSize);
 
     // Every object costs heap when the scene loads, however small: past some

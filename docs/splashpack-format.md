@@ -1,4 +1,4 @@
-# splashpack scene format (writer v27..v34, reader accepts v20..v34)
+# splashpack scene format (writer v27..v35, reader accepts v20..v35)
 
 Sources read (all via `git show origin/main:<path>`, never the working checkout):
 
@@ -26,7 +26,7 @@ A fifth, separate format `.loading` ("LP" magic, `PSXLoaderPackWriter`; ng `expo
 
 Version written (W:PSXSceneWriter.cs:233): `writer.Write((ushort)(hasLights ? 24 : 23));`
 So the writer emits exactly two versions: **23** when `pointLights.Length == 0`, **24** otherwise.
-Header size: **144 bytes (v23)**, **148 bytes (v24)**, **156 bytes (v25..v27)**, **160 bytes (v28)**, **164 bytes (v29)**, **168 bytes (v30..v31)**, **172 bytes (v32)**, **176 bytes (v33..v34)**. The writer emits v34 (v33's layout) when a material is semi-transparent (Tri flags 0x10 to 0x80), else v33 (the v32 header plus 4 bytes at 172, all earlier header words written, 0 where unused) only when the player controls differ from the engine defaults (turn speed, sprint mode or stick threshold), else v32 (the v30 header plus the particle table offset at byte 168, sec. 2.22b) when the scene has particle emitters, whatever else it has, else v31 (the v30 header, its shadow, background and shine offsets 0 where the scene has none) when a skin has more than 16 clips, else v30 when a material has a shine (the shine table at byte 164), else v29 when the scene exports a baked Fixed camera (sec. 2.21b), else v28 when it has blob shadows (sec. 2.22a), and v27 (156 bytes, byte for byte what it wrote before shadows existed) otherwise.
+Header size: **144 bytes (v23)**, **148 bytes (v24)**, **156 bytes (v25..v27)**, **160 bytes (v28)**, **164 bytes (v29)**, **168 bytes (v30..v31)**, **172 bytes (v32)**, **176 bytes (v33..v34)**, **180 bytes (v35)**. The writer emits v35 when the scene has a spawn pool (sec. 2.23a). The writer emits v34 (v33's layout) when a material is semi-transparent (Tri flags 0x10 to 0x80), else v33 (the v32 header plus 4 bytes at 172, all earlier header words written, 0 where unused) only when the player controls differ from the engine defaults (turn speed, sprint mode or stick threshold), else v32 (the v30 header plus the particle table offset at byte 168, sec. 2.22b) when the scene has particle emitters, whatever else it has, else v31 (the v30 header, its shadow, background and shine offsets 0 where the scene has none) when a skin has more than 16 clips, else v30 when a material has a shine (the shine table at byte 164), else v29 when the scene exports a baked Fixed camera (sec. 2.21b), else v28 when it has blob shadows (sec. 2.22a), and v27 (156 bytes, byte for byte what it wrote before shadows existed) otherwise.
 Reader (R:splashpack.cpp): `static_assert(sizeof(SPLASHPACKFileHeader) == 156 ...)`, `assert(header->version >= 20, ...)`, and
 `splashpackHeaderSize` (R:splashpackversion.hh): `>=32 -> 172`, `>=30 -> 168`, `>=29 -> 164`, `>=28 -> 160`, `>=25 -> 156`, `>=24 -> 148`, `>=22 -> 144`, `>=21 -> 128`, else `120`. The reader assumes the header only ever grows by appending.
 The doc comment at the top of W says "splashpack v16"; the Write() doc says "v20". Both are stale. The emitted number is 23/24.
@@ -103,6 +103,7 @@ Field table (writer order = reader struct order; `writer.Write('S')` writes the 
 | 172 | 2 | u16 | turnSpeed | v33+ (header 176 bytes): fp12 pi-units per 30 fps frame at full stick, `Clamp(RoundToInt(degPerSec / 180 * 4096 / 30), 0, 65535)`; 0 = engine default (80) |
 | 174 | 1 | u8 | sprintMode | v33+: 0 = hold, 1 = toggle |
 | 175 | 1 | u8 | stickThreshold | v33+: stick deflection 1..127 at which a stick direction becomes a button press (`Clamp(RoundToInt(fraction * 127), 1, 127)`); 0 = engine default (64) |
+| 176 | 4 | u32 | spawnPoolTableOffset | v35 (header 180 bytes): written only when the scene has a spawn pool; backfilled after the spawn pool chunk (sec. 2.23a) |
 
 Reader gating (R:splashpack.cpp): agentCount only used if `version>=22`; skin table `version>=18`; memcard `>=21`; sprite/sceneHash `>=22`; tilemap `>=23`; lights `>=24`; render buffer sizes `>=25`; skin bind positions and joint names `>=26`; interactable facing cosine (32-byte records) `>=27`; stream table `>=21`; per-cutscene/animation skin events `>=19`; shadow table `>=28` and offset != 0; baked backgrounds `>=29` and offset != 0; shine `>=30` and offset != 0; more than 16 clips on a skin `>=31` (no layout change); particle table `>=32` and offset != 0; turn speed, sprint mode and stick threshold `>=33`; semi-transparent triangles `>=34` (no layout change). The writer emits v27 (v28 with shadows, v29 with a baked Fixed camera, v30 with a shine, v31 with a skin of more than 16 clips, v32 with particle emitters, v33 with non-default turn speed, sprint mode or stick threshold, v34 with a semi-transparent material), so all gates are satisfied.
 
@@ -127,16 +128,17 @@ Reader: `static_assert(sizeof(GameObject) == 92`.
 | 16 | 36 | rotation i32[9], row-major `[r][c]` | `ConvertRotationToPSXMatrix(transform.rotation)`; each value is an int16-range fp12 stored as `int32` (`writer.Write((int)rot[r, c])`) |
 | 52 | 2 | polyCount u16 | `streamed ? 0 : exporter.Mesh.Triangles.Count` |
 | 54 | 2 | luaFileIndex i16 | index into lua list or -1 |
-| 56 | 4 | flags u32 | bit0 isActive; bit4 (0x10) skinned proxy; bit16 (0x10000) dynamicLit (only if hasLights); bit17 (0x20000) dynamicLitSmooth (only if hasLights) |
+| 56 | 4 | flags u32 | bit0 isActive; bit4 (0x10) skinned proxy; bit6 (0x40) hidden: not drawn, still colliding (psxsplash#203; older engines draw it); bit16 (0x10000) dynamicLit (only if hasLights); bit17 (0x20000) dynamicLitSmooth (only if hasLights) |
 | 60 | 2 | interactableIndex u16 | index into interactable array, 0xFFFF none |
 | 62 | 2 | uvOffset | 0 ("legacy healthIndex") |
 | 64 | 4 | eventMask | 0 ("runtime-only, must be zero") |
 | 68 | 24 | AABB i32 x6 | minX,minY,minZ,maxX,maxY,maxZ in PS1 space (Y negated, min/max swapped), world space from 8 transformed corners of `mesh.bounds`; all-zero if no MeshFilter mesh |
 
-Reader flag semantics: R:gameobject.hh `kActive=0x01, kSkinned=0x10, DYNAMIC_LIT_BIT=0x10000, DYNAMIC_LIT_SMOOTH_BIT=0x20000`.
+Reader flag semantics: R:gameobject.hh `kActive=0x01, kSkinned=0x10, kHidden=0x40, DYNAMIC_LIT_BIT=0x10000, DYNAMIC_LIT_SMOOTH_BIT=0x20000`.
 
 ### 2.3 Colliders (cursor) - 32 bytes each, `colliderCount`
 Only objects with `CollisionType == Dynamic` and a mesh. `{ i32 AABB x6 (of renderMesh.bounds, same transform as 2.2), u8 collisionType=1, u8 layerMask=0xFF, u16 gameObjectIndex, u32 0 }`. Reader: `SPLASHPACKCollider`, `static_assert == 32`.
+After them, in the same table and count, the `hitbox` components, in game object order: `{ i32 AABB x6 (the shape's world bounds, as 2.4), u8 collisionType=0, u8 groups (bits 0..6 = A..G), u16 gameObjectIndex, u8 hits (bits 0..6, bit 7 = the player), u8 shape (as 2.4), u16 0 }`. An engine without hit boxes reads them as colliders that stop nobody.
 
 ### 2.4 Trigger boxes (cursor) - 32 bytes each, `triggerBoxCount`
 `{ i32 minX = fp12(wMin.x/gte), minY = fp12(-wMax.y/gte), minZ = fp12(wMin.z/gte), maxX = fp12(wMax.x/gte), maxY = fp12(-wMin.y/gte), maxZ = fp12(wMax.z/gte); i16 luaFileIndex (-1 none); u8 reverbPreset (0 = not a reverb zone; was pad); u8 shape (0 box, 1 sphere, 2 upright cylinder, inside these bounds; was pad); u32 0 }`, bounds = `PSXTriggerBox.GetWorldBounds()` (AABB of the 8 rotated corners of a box `size` centred on `transform.position`). Reader: `SPLASHPACKTriggerBox`, 32 bytes.
@@ -198,7 +200,7 @@ clamped): a portal naming a missing, duplicate-named or identical room; more tha
 cells or portal refs; more than 255 portal refs in one room; rooms together with world streaming.
 Sorts by objectIndex are stable.
 Order: `(rooms+1)` x RoomData(36) | `portalCount` x PortalData(40) | `roomTriRefCount` x TriRef(4) | `roomCellCount` x RoomCell(28) | `roomPortalRefCount` x RoomPortalRef(4). Reader reads exactly in this order (cells and portal refs only if their counts >0).
-- RoomData: `i32 aabb x6 (PS1 space, Y negated+swapped; room AABB from PSXRoom.GetWorldBounds); u16 firstTriRef; u16 triRefCount; u16 firstCell; u8 cellCount; u8 portalRefCount; u16 firstPortalRef; u8 reverbPreset (0 = the scene's; was pad); u8 pad=0`. Last entry is the catch-all room: AABB = fp12(-1000/gte) x3 .. fp12(1000/gte) x3 (note: min Y written as `-1000/gte`, max Y `+1000/gte`).
+- RoomData: `i32 aabb x6 (PS1 space, Y negated+swapped; room AABB from PSXRoom.GetWorldBounds); u16 firstTriRef; u16 triRefCount; u16 firstCell; u8 cellCount; u8 portalRefCount; u16 firstPortalRef; u8 reverbPreset (0 = the scene's; was pad); u8 startState (0 through portals, 1 hidden, 2 always drawn; was pad, older engines ignore it)`. Last entry is the catch-all room: AABB = fp12(-1000/gte) x3 .. fp12(1000/gte) x3 (note: min Y written as `-1000/gte`, max Y `+1000/gte`).
 - PortalData: `u16 roomA; u16 roomB; i32 center x, -y, z (fp12(/gte)); i16 halfW = Clamp(RoundToInt(size.x*0.5/gte*4096),1,32767); i16 halfH likewise; i16 normal x, -y, z (RoundToInt(v*4096) clamp int16); i16 pad; i16 right x,-y,z; i16 up x,-y,z`.
 - TriRef: `{u16 objectIndex, u16 triangleIndex}` rooms in order then catch-all. Triangle-to-room: by count of its 3 world vertices inside the room AABB expanded by `ROOM_MARGIN*2 = 1.0` total (0.5 per side), ties -> closest AABB centre to centroid; then portal-boundary triangles are duplicated into the neighbour room; each room list sorted by objectIndex (unstable `List.Sort`); then regrouped into 2x2x2 spatial cells (`CELLS_PER_AXIS=2`) by centroid, each cell's refs sorted by objectIndex again.
 - RoomCell: `i32 aabb x6 (tight, PS1 space); u16 firstTriRef (global index into the flat array); u16 triRefCount`.
@@ -241,7 +243,7 @@ Untextured: UVs all zero, `tpage = 0xFFFF`, clut = 0. Reader: `Tri`, `static_ass
 
 ### 2.13 Object name table (header nameTableOffset). `AlignToFourBytes`, then per exporter `{u8 len, bytes(UTF-8 of name truncated to 24 chars), 0}`. Reader walks `nameLen + 1` bytes per object.
 
-### 2.14 Audio clip table (header audioTableOffset; only if audioClipCount>0). `AlignToFourBytes`, then `audioClipCount` x 16 B `{ u32 dataOffset=0, u32 sizeBytes, u16 sampleRate, u8 loop, u8 nameLen, u32 nameOffset }`, then all names (ASCII, NUL-terminated, name truncated to 255 chars) with nameOffset backfilled. Reader reads the same 16 B (R:splashpack.cpp "dataOff, size, rate, loop, nameLen, nameOff"); ADPCM data comes from `.spu`.
+### 2.14 Audio clip table (header audioTableOffset; only if audioClipCount>0). `AlignToFourBytes`, then `audioClipCount` x 16 B `{ u16 near, u16 far, u32 sizeBytes, u16 sampleRate, u8 loop, u8 nameLen, u32 nameOffset }`, then all names (ASCII, NUL-terminated, name truncated to 255 chars) with nameOffset backfilled. Reader reads the same 16 B; ADPCM data comes from `.spu`. `near` and `far` are the distances of `Audio.PlayAt` for this clip, `metres/gte*4096` unsigned; both 0 = the engine's own, 82 and 492 (2 m and 12 m at a GTE scaling of 100), and the exporter writes 0 for exactly those. They were one `u32 dataOffset`, 0 since v20, which engines without them read and drop, so the version stays.
 
 ### 2.15 Cutscenes (header cutsceneTableOffset; only if cutsceneCount>0) - `PSXCutsceneExporter.ExportCutscenes`
 Caps: 16 cutscenes, 16 tracks, 64 keyframes/track, 64 audio events, 16 skin-anim events, names 24 chars (writer consts, equal to R:cutscene.hh).
@@ -351,7 +353,7 @@ Order: font descriptors, canvas descriptors, then for each canvas with elements 
 
 | off | size | field |
 |---|---|---|
-| 0 | 1 | type (Image 0, Box 1, Text 2, Progress 3, Line 4) |
+| 0 | 1 | type (Image 0, Box 1, Text 2, Progress 3, Line 4, Triangle 5) |
 | 1 | 1 | flags (bit0 startVisible) |
 | 2 | 1 | nameLen |
 | 3 | 1 | pad |
@@ -384,6 +386,17 @@ This exporter (`core/splashpack.cpp`, `writeUi`) writes the same records with th
   rounding error of each anchor at the project resolution is added to x/w (y/h), and the element
   lands on the pixel the scene asks for: a bar anchored 0..1 at 320 wide resolves to 320 px, where
   2.4.0's bake gives 318 (tests/cli/test_ui.py, which fails with the correction removed).
+- A Triangle (type 5) has a u32 at the start of its type data, the offset of its record; the other 12
+  bytes are 0. The records of a canvas follow its element array, before its strings, each 4-byte aligned
+  and 36 bytes (psxsplash `src/uitriangle.hh`, `UITriangleData`), read in place and never written:
+  `{i16 points[3][2] (4.12 fractions of the element's rect, 0..4096); u8 colors[3][3] (128 = neutral);
+  u8 flags (bit 0 textured; bits 1 to 6 far edge, below); u8 texpageX, texpageY; u16 clutX, clutY; u8 bitDepthIndex; u8 uv[3][2]
+  (texels from the page's corner, never past the texture's last); u8 0}`. A point lands at `rectX + ((fx * w + 2048) >> 12)`; its colour
+  is `min(255, element * point >> 7)`. Flag bit `1 + 2 * point + axis` (u 0, v 1) marks a texel at the
+  texture's far edge, where uv holds the last texel: whenever the element's size changes the engine takes
+  one more there, so that every texel shows, unless a pixel of the triangle would then round to it or the
+  byte would pass 255; it decides so per axis, for all points together (`fitTexels`). In a `.loading` pack the record is the same. There is no version
+  bump: an engine without the type loads the element, answers 5 for it, and draws nothing.
 - Line endpoints are written as i16 in both the layout and the type data.
 - More than 24 canvases, 256 elements, 255 elements in one canvas or 3 fonts fails the export; the
   loader would drop the rest.
@@ -424,6 +437,9 @@ splashedit-ng (`core/splashpack.cpp`, `memCardTable`; scene `settings.memCard`, 
 `{u16 regionCount, u16 objectRefCount, u16 slotCount, u16 0, u32 slotBytes, i32 loadRadius, i32 unloadRadius}` (20 B), `regionCount` x 32 B `{i32 minX, minZ, maxX, maxZ (fp12); u32 firstSector; u32 byteSize; u16 firstObjectRef; u16 objectRefCount; u32 0}`, then `objectRefCount` x 8 B `{u16 objectIndex; u16 polyCount; u32 offsetInRegionBlob}` (offset += count*52). `.geo` = per region the concatenated `Tri` arrays of its objects, zero padded to a 2048-byte multiple (`ByteSize`); `FirstSector` = cumulative `ByteSize/2048`. Reader: `SPLASHPACKStreamTable/Region/ObjectRef` (R:streamplanner.hh) 20/32/8. Planner (W:PSXWorldStreaming.cs): `BytesPerTri 52`, `SectorSize 2048`, uniform XZ grid, regions in `SortedDictionary<long,...>` key `cz*2^31+cx` order, auto cell size searched over k=1..96, slots <= 32, default draw distance `OrderingTableSize()` = 8192, fog => `min(draw, 20000/fogDensity)`, `load = draw*5/4`, `unload = load*3/2`. Eligible = no lua, not skinned, no interactable/agent, not Dynamic collider, not a cutscene/animation track target name, name not quoted in any Lua source text.
 
 splashedit-ng (`core/worldstream.cpp`, scene setting `streamWorld`) writes the same table with two differences. An object wider than a region is cut by triangle centre into one part per region: the first part keeps the object's index and the others are appended after the scene's objects as copies (same name, transform and flags, their own AABB), so no object index moves; small objects go whole to the region holding their centre. With streaming on and no fog, the automatic draw distance (ordering table) is `min(scene diagonal, 8192)` rather than the diagonal, and the bump allocator counts streamed triangles as the most within the draw distance of one camera position instead of all of them.
+
+### 2.23a Spawn pools (v35; header spawnPoolTableOffset @176; only if an exported object has a spawn pool) - `AlignToFourBytes` first, after the stream table, the last chunk of the pack
+`{u16 poolCount, u16 0}`, then `poolCount` x 8 B `{u16 firstObjectIndex, u16 count, u32 nameOffset}`, then the NUL-terminated pool names that nameOffset (from the start of the pack) points at (psxsplash `spawnpool.hh`). An object with a pool of N is written as N copies back to back in the object table (sec. 2.2), each a whole game object with its own triangles, collider, shadow and name-table entry (the object's name); their active bit is 0, and the engine forces them inactive at load anyway. Pooled objects are never streamed, cut no navigation and take no decals. At most 64 pools, names unique.
 
 ### 2.24 Final backfills (order): pixelDataOffset=0, atlas/CLUT/audio/font data offsets=0, memcard offset, stream offset, then lua offsets, then mesh offsets. The pack ends at the last section written (no trailing pad guaranteed).
 

@@ -224,7 +224,8 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
     };
     // Start active, as with one object (shown while all of them are on):
     // off loads them hidden, with no collision, until a script or cutscene switches them on.
-    if (all([](const splash::Object& o) { return o.active; })) {
+    // Not with a spawn pool among them: its copies always load off.
+    if (all([](const splash::Object& o) { return o.active && o.spawnPool <= 0; })) {
         toggleAll("startactive", "Start active",
                   "Off loads these objects hidden and without collision. Scripts (Entity.SetActive) and cutscenes can switch them on. "
                   "When they differ, a click turns it on for all.",
@@ -498,6 +499,9 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
             num("shadowdark", "Darkness", "How much the shadows darken the floor (a blob, at its centre): 0 leaves it as it is, 100 turns it black.",
                 [](const splash::Object& o) { return o.mesh->shadowDarkness; }, "%", 0, 100,
                 [](splash::Object& ob, float v) { ob.mesh->shadowDarkness = v; });
+        toggleAll("hidden", "Hidden",
+                  "On, the objects are not drawn and have no shadow, but they still collide, trigger and run their scripts.",
+                  [](const splash::Object& o) { return o.mesh->hidden; }, [](splash::Object& ob, bool v) { ob.mesh->hidden = v; });
         sectionEnd(top);
     }
 
@@ -512,6 +516,9 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
         int pick = pickRow("shape", "lshape", "Shape", "Static never moves. Dynamic can be moved by scripts. None turns collision off.", cur,
                            mixed, colliderLabel(pk), {"Static", "Dynamic", "None"});
         if (pick >= 0) editAll([&](splash::Object& ob) { ob.collider->kind = kinds[pick]; });
+        if (all([](const splash::Object& o) { return o.collider->kind == splash::ColliderKind::Static; }))
+            toggleAll("platform", "Platform", kPlatformTip, [](const splash::Object& o) { return o.collider->platform; },
+                      [](splash::Object& ob, bool v) { ob.collider->platform = v; });
         sectionEnd(top);
     }
 
@@ -677,6 +684,13 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
         toggleAll("atrim", "Trim silence", "Cuts the quiet part at the start of each file, so it plays the moment it is triggered.",
                   [](const splash::Object& o) { return o.audio->trimLeadingSilence; },
                   [](splash::Object& ob, bool v) { ob.audio->trimLeadingSilence = v; });
+        const float most = splash::maxSoundDistance(doc.scene().settings.gteScaling);
+        num("anear", "Near", "Audio.PlayAt plays the clips at full volume up to this distance from the camera.",
+            [](const splash::Object& o) { return o.audio->nearDistance; }, "m", 0, splash::maxNear(most),
+            [most](splash::Object& ob, float v) { splash::setNear(*ob.audio, v, most); });
+        num("afar", "Far", "Audio.PlayAt is silent from this distance on, and gets quieter from Near to here.",
+            [](const splash::Object& o) { return o.audio->farDistance; }, "m", splash::kSoundGap, std::max(most, splash::kSoundGap),
+            [](splash::Object& ob, float v) { splash::setFar(*ob.audio, v); });
         sectionEnd(top);
     }
 

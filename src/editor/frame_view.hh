@@ -52,7 +52,7 @@ public:
     bool load(const std::filesystem::path& file, std::string* error, const std::filesystem::path& packs = {});
     bool loaded() const { return m_loaded; }
     // Takes the bottom of `area` (with a drag bar to resize) when open; returns what is left above.
-    ImRect dock(ImRect area);
+    ImRect dock(ImRect area, float& height);
     // Takes all of `area` (the Scene view out in its own window), in place of dock().
     void fill(ImRect area) { m_rect = area; }
     // Draws in the rect dock() took.
@@ -90,7 +90,6 @@ private:
     ImVec2 m_pan{0, 0};
     float m_listScroll = 0;
     bool m_scrollToSelection = false;
-    float m_height = 430;
     ImRect m_rect;
     unsigned m_tex = 0, m_vramTex = 0;
     size_t m_uploaded = size_t(-1);  // replay target the textures show

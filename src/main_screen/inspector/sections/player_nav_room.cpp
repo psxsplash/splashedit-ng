@@ -79,6 +79,85 @@ void navigationSection(ObjectInspector& cx) {
     }
 }
 
+// The Shape row of a Trigger or Hit box and its size rows. `ids` starts their
+// names: tshape, tradius, theight, tsize. part(object) is the component.
+template <typename Part>
+static void shapeRows(ObjectInspector& cx, const std::string& ids, const char* shapeTip, const char* boxTip, Part part) {
+    const auto& c = part(*cx.o);
+    static const char* const shapes[3] = {"Box", "Sphere", "Cylinder"};
+    const std::string shapeId = ids + "shape", radiusId = ids + "radius", heightId = ids + "height", sizeId = ids + "size";
+    const ImRect sr = cx.row(("l" + shapeId).c_str(), "Shape", shapeTip);
+    nameRect("obj." + shapeId, sr);
+    const splash::TriggerShape shape = c.shape;
+    const splash::Vec3 size = c.size;
+    const int pick = dropdownMenu(shapeId.c_str(), sr, nullptr, shapes[int(shape)], {shapes[0], shapes[1], shapes[2]}, int(shape));
+    if (pick >= 0) cx.doc.edit(cx.path, [pick, part](splash::Object& ob) { part(ob).shape = splash::TriggerShape(pick); });
+    if (shape == splash::TriggerShape::Box) {
+        float sz[3] = {size.x, size.y, size.z};
+        cx.commit(vec3Field(sizeId.c_str(), cx.row(("l" + sizeId).c_str(), "Size", boxTip), fmtFixed(size.x).c_str(),
+                            fmtFixed(size.y).c_str(), fmtFixed(size.z).c_str(), nullptr, sz),
+                  sizeId, [&](splash::Object& ob) { part(ob).size = {std::max(0.0f, sz[0]), std::max(0.0f, sz[1]), std::max(0.0f, sz[2])}; });
+        return;
+    }
+    cx.number(radiusId.c_str(), "Radius", "From the middle to the edge, before the object's scale.", size.x * 0.5f, "m", radiusId.c_str(), 0, 500,
+              [part](splash::Object& ob, float v) { part(ob).size.x = part(ob).size.z = v * 2; });
+    if (shape == splash::TriggerShape::Cylinder)
+        cx.number(heightId.c_str(), "Height", "From bottom to top.", size.y, "m", heightId.c_str(), 0, 1000,
+                  [part](splash::Object& ob, float v) { part(ob).size.y = v; });
+}
+
+// A row of letters, one per hit group, that turn on and off; with `player`,
+// Player too. Returns the bits to flip.
+static uint8_t groupRow(ObjectInspector& cx, const char* id, const char* label, const char* tip, uint8_t on, bool player) {
+    const ImRect r = cx.row((std::string("l") + id).c_str(), label, tip);
+    const float gap = space::xxs, wide = player ? 46.0f : 0.0f;
+    const float w = (r.GetWidth() - gap * splash::kHitGroups - (player ? wide : -gap)) / splash::kHitGroups;
+    uint8_t flip = 0;
+    float x = r.Min.x;
+    for (int i = 0; i < (player ? 8 : splash::kHitGroups); i++) {
+        static const char* const names[8] = {"A", "B", "C", "D", "E", "F", "G", "Player"};
+        const ImRect cell(ImVec2(x, r.Min.y), ImVec2(x + (i == 7 ? wide : w), r.Max.y));
+        x = cell.Max.x + gap;
+        const std::string cid = std::string(id) + names[i];
+        const bool lit = on >> i & 1;
+        const Hit h = interact(cid.c_str(), cell);
+        cx.dl->AddRectFilled(cell.Min, cell.Max, lit ? kind::hitBox : h.hovered ? color::hover : color::field, radius::field);
+        textCentered(cx.dl, cell, cx.f.semibold, type::caption, lit ? rgb(0x14161a) : color::textDim, names[i]);
+        nameRect("obj." + cid, cell);
+        if (h.clicked) flip |= uint8_t(1 << i);
+    }
+    return flip;
+}
+
+void hitBoxSection(ObjectInspector& cx) {
+    auto& doc = cx.doc;
+    auto& y = cx.y;
+    auto& o = cx.o;
+    auto& path = cx.path;
+    if (!o->hitBox) return;
+    const splash::HitBoxComponent hb = *o->hitBox;
+    const float top = y;
+    cx.top = top;
+    cx.compSection("s_hitbox", editor::ComponentKind::HitBox);
+    shapeRows(cx, "h", "What other hit boxes touch. A Sphere or an upright Cylinder ignores the object's rotation, and a Box does not turn with the object in the game.",
+              "The box, in metres, before the object's scale.", [](auto& ob) -> auto& { return *ob.hitBox; });
+    float ce[3] = {hb.center.x, hb.center.y, hb.center.z};
+    cx.commit(vec3Field("hcenter", cx.row("lhcenter", "Centre", "Where the middle is, from the object's position."), fmtFixed(ce[0]).c_str(),
+                        fmtFixed(ce[1]).c_str(), fmtFixed(ce[2]).c_str(), nullptr, ce),
+              "hcenter", [&](splash::Object& ob) { ob.hitBox->center = {ce[0], ce[1], ce[2]}; });
+    if (o->mesh && button("hfit", ImVec2(cx.x0 + space::sm + cx.lw, y + space::xxs), icon::maximize, "Fit to mesh", ButtonKind::Secondary, nullptr,
+                          "Sets the size and the centre from the mesh."))
+        doc.edit(path, [&doc](splash::Object& ob) { fitHitBox(doc, ob); });
+    if (o->mesh) y += cx.rowH + space::xs;
+    if (const uint8_t flip = groupRow(cx, "hgroups", "In groups", "What this object is. Objects that hit one of these groups get onCollision when they touch it.",
+                                      hb.groups, false))
+        doc.edit(path, [flip](splash::Object& ob) { ob.hitBox->groups ^= flip; });
+    if (const uint8_t flip = groupRow(cx, "hhits", "Hits", "This object's script gets onCollision(self, other) when it touches an object in one of these groups, and onCollideWithPlayer(self) for Player.",
+                                      hb.hits, true))
+        doc.edit(path, [flip](splash::Object& ob) { ob.hitBox->hits ^= flip; });
+    cx.sectionEnd(top);
+}
+
 void triggerSection(ObjectInspector& cx) {
     auto& st = cx.st;
     auto& dl = cx.dl;
@@ -94,33 +173,16 @@ void triggerSection(ObjectInspector& cx) {
     auto& top = cx.top;
     auto& row = cx.row;
     auto& sectionEnd = cx.sectionEnd;
-    auto& commit = cx.commit;
     auto& report = cx.report;
     auto& compSection = cx.compSection;
     if (o->trigger) {
         const splash::TriggerComponent& tr = *o->trigger;
         top = y;
         compSection("s_trigger", editor::ComponentKind::Trigger);
-        {
-            const ImRect sr = row("ltshape", "Shape", "What the player walks into. A Sphere or an upright Cylinder has no corners to catch on; "
-                                                     "a Cylinder ignores the object's rotation.");
-            nameRect("obj.tshape", sr);
-            static const char* const shapes[3] = {"Box", "Sphere", "Cylinder"};
-            const int pick = dropdownMenu("tshape", sr, nullptr, shapes[int(tr.shape)], {shapes[0], shapes[1], shapes[2]}, int(tr.shape));
-            if (pick >= 0) doc.edit(path, [pick](splash::Object& ob) { ob.trigger->shape = splash::TriggerShape(pick); });
-        }
-        float sz[3] = {tr.size.x, tr.size.y, tr.size.z};
-        if (tr.shape != splash::TriggerShape::Box) {
-            cx.number("tradius", "Radius", "From the middle to the edge, before the object's scale.", tr.size.x * 0.5f, "m", "tradius", 0, 500,
-                      [](splash::Object& ob, float v) { ob.trigger->size.x = ob.trigger->size.z = v * 2; });
-            if (tr.shape == splash::TriggerShape::Cylinder)
-                cx.number("theight", "Height", "From bottom to top, centred on the object.", tr.size.y, "m", "theight", 0, 1000,
-                          [](splash::Object& ob, float v) { ob.trigger->size.y = v; });
-        } else {
-            commit(vec3Field("tsize", row("ltsize", "Size", "The box, in metres, centred on the object."), fmtFixed(tr.size.x).c_str(),
-                             fmtFixed(tr.size.y).c_str(), fmtFixed(tr.size.z).c_str(), nullptr, sz),
-                   "tsize", [&](splash::Object& ob) { ob.trigger->size = {std::max(0.0f, sz[0]), std::max(0.0f, sz[1]), std::max(0.0f, sz[2])}; });
-        }
+        shapeRows(cx, "t",
+                  "What the player walks into. A Sphere or an upright Cylinder has no corners to catch on; "
+                  "a Cylinder ignores the object's rotation.",
+                  "The box, in metres, centred on the object.", [](auto& ob) -> auto& { return *ob.trigger; });
         bool found = !tr.lua.empty() && doc.fileExists(tr.lua);
         if (slotField(st, doc, static_cast<int>(AssetSlot::TriggerLua), path, "tlua", "obj.tlua", row("ltlua", "Script", "The script, blocks or Lua, that gets the enter and exit calls. Click to pick one."), icon::fileCode,
                        tr.lua.empty() || found ? kind::script : color::warn, tr.lua.empty() ? "None" : fileName(tr.lua).c_str(), nullptr))
@@ -225,6 +287,16 @@ void roomSection(ObjectInspector& cx) {
         const int rvp = reverbCombo("obj.rreverb", row("lrreverb", "Reverb", roomTip.c_str()), rm.reverb, "Scene's");
         if (rvp >= 0) doc.edit(path, [rvp](splash::Object& ob) { ob.room->reverb = rvp; });
         report("roomreverb", "reverb: room " + o->name + " " + reverbKey(rm.reverb));
+        {
+            const ImRect sr = row("lrstart", "At start", "What the game draws of this room when the scene loads. Through portals: when the camera is in it "
+                                                         "or sees it through a portal. Hidden: never. Always: every frame, for rooms without portals; what is seen "
+                                                         "through its own portals is not. "
+                                                         "Scripts (Room.SetVisible) and room tracks change it.");
+            nameRect("obj.rstart", sr);
+            static const char* const starts[3] = {"Through portals", "Hidden", "Always"};
+            const int pick = dropdownMenu("obj.rstart", sr, nullptr, starts[int(rm.start)], {starts[0], starts[1], starts[2]}, int(rm.start));
+            if (pick >= 0) doc.edit(path, [pick](splash::Object& ob) { ob.room->start = splash::RoomStart(pick); });
+        }
         // What the last live export made of this room. Drawn from the first
         // frame, so nothing below moves when the export lands.
         const std::optional<splash::ExportResult>& res = st.live.result();

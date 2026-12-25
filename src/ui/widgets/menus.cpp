@@ -40,7 +40,9 @@ void dropdown(const char* id, ImRect r, const char* ic, const char* value) {
         text(dl, ImVec2(x, centerY(f.medium, type::icon, r.Min.y, r.Max.y)), f.medium, type::icon - 2, color::textDim, ic);
         x += 20;
     }
-    text(dl, ImVec2(x, centerY(f.regular, type::body, r.Min.y, r.Max.y)), f.regular, type::body, color::text, value);
+    const std::string shown = fit(f.regular, type::body, value, r.Max.x - 20 - space::xs - x);
+    text(dl, ImVec2(x, centerY(f.regular, type::body, r.Min.y, r.Max.y)), f.regular, type::body, color::text, shown.c_str());
+    if (shown != value) tooltip(value);
     text(dl, ImVec2(r.Max.x - 20, centerY(f.medium, type::label, r.Min.y, r.Max.y)), f.medium, type::label, color::textDim,
          icon::chevronDown);
 }
@@ -58,13 +60,22 @@ int dropdownMenu(const char* id, ImRect r, const char* ic, const char* value, co
     const float pad = space::xs, rowH = size::field + 4;
     const float full = pad * 2 + rowH * static_cast<float>(items.size());
     ImVec2 size(r.GetWidth(), full);
+    // Wide enough for the widest item (#520), up to 480 px: past that the item is cut and its tooltip has it whole.
+    const float itemX = pad + space::sm + (ic ? 20 : 0), itemEnd = pad + space::sm;
+    const ImVec2 display = ImGui::GetIO().DisplaySize;
+    if (ImGui::IsPopupOpen(popupId.c_str())) {
+        float widest = 0;
+        for (const char* item : items) widest = std::max(widest, std::ceil(measure(f.medium, type::body, item).x));
+        size.x = std::max(size.x, std::min({itemX + widest + itemEnd, 480.0f, display.x - space::xs * 2}));
+    }
+    const float left = std::max(space::xs, std::min(r.Min.x, display.x - space::xs - size.x));
     // A long list that would run off the bottom opens above the field instead; one that fits neither way takes
     // the larger room, a margin off the screen's edge, and scrolls (#285).
     float top = r.Max.y + space::xs;
-    const float below = ImGui::GetIO().DisplaySize.y - top, above = r.Min.y - space::xs;
+    const float below = display.y - top, above = r.Min.y - space::xs;
     if (size.y > below && size.y > above) size.y = std::max(below, above) - space::xs;
     if (size.y > below && above > below) top = r.Min.y - space::xs - size.y;
-    ImGui::SetNextWindowPos(ImVec2(r.Min.x, top));
+    ImGui::SetNextWindowPos(ImVec2(left, top));
     ImGui::SetNextWindowSize(size);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0f);
@@ -92,14 +103,17 @@ int dropdownMenu(const char* id, ImRect r, const char* ic, const char* value, co
             Hit h = interact("item", ir);
             ImGui::PopID();
             nameRect(std::string(id) + "/" + item, ir);  // --click @id/item
+            ImFont* font = i == current ? f.medium : f.regular;
+            const std::string shown = fit(font, type::body, item, size.x - itemX - itemEnd);
+            if (shown != item) tooltip(item);
             if (i == current) {
                 dl->AddRectFilled(ir.Min, ir.Max, color::accentSoft, radius::field);
                 dl->AddRectFilled(ir.Min + ImVec2(0, 5), ImVec2(ir.Min.x + 2, ir.Max.y - 5), color::accent, 1);
             } else if (h.hover > 0) {
                 dl->AddRectFilled(ir.Min, ir.Max, lerpColor(rgb(0x2a2f39, 0), color::hover, h.hover), radius::field);
             }
-            text(dl, ImVec2(ir.Min.x + space::sm + (ic ? 20 : 0), centerY(f.regular, type::body, ir.Min.y, ir.Max.y)),
-                 i == current ? f.medium : f.regular, type::body, i == current || h.hover > 0.5f ? color::text : color::textDim, item);
+            text(dl, ImVec2(box.Min.x + itemX, centerY(f.regular, type::body, ir.Min.y, ir.Max.y)), font, type::body,
+                 i == current || h.hover > 0.5f ? color::text : color::textDim, shown.c_str());
             if (h.clicked) {
                 picked = i;
                 ImGui::CloseCurrentPopup();
