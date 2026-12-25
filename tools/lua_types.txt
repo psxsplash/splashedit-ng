@@ -45,6 +45,7 @@ class PlayOptions { loop?: boolean, onComplete?: fun() }
 class SkinnedAnimOptions { loop?: boolean, fade?: number, onComplete?: fun() }
 class MovieOptions { skip?: boolean, loop?: boolean, overlay?: boolean, speed?: number, x?: number, y?: number, thenScene?: number, rgb24?: boolean, behind?: ElementId, onComplete?: fun(result: "ended"|"skipped"|"stopped"|"failed", shown: integer, dropped: integer), onUpdate?: fun(frame: integer) }
 class MovieTextureOptions { fps?: number, loop?: boolean, onComplete?: fun(result: "ended") }
+class PlayAtOptions { near?: num, far?: num, volume?: number, falloff?: "linear"|"squared", pan?: boolean }
 class TimelineEvents { [string]: integer }
 class TriggerBoxes { [string]: integer }
 class NetStats { socket: integer, bytesRx: integer, bytesTx: integer, rxIrqs: integer, rxOverflows: integer, rxHighWater: integer, rxCapacity: integer, txPending: integer, txHighWater: integer, txCapacity: integer, txRejected: integer, snapshotsDropped: integer, goodput: integer, inbound: integer, rttMillis: integer, rtoMillis: integer, rttSamples: integer, peerGoodput: integer, peerRttMillis: integer, latestDeferred: integer, pingDeferred: integer, heapKB: integer, padInits: integer, rxRevivals: integer, snapsPerSec: integer, lerpMs: integer, baud: integer, irqStorms: integer, txSpinTimeouts: integer, serialErrors: integer, rxOverrunErrors: integer, rxFramingErrors: integer, rxParityErrors: integer, rxDrainOverruns: integer, acksDeferred: integer, frames: integer, crcErrors: integer, resyncs: integer, queueDepth: integer, rxMode: integer }
@@ -197,6 +198,9 @@ Screen.Trail(strength?: number)
 Screen.IsFading(): boolean
 
 Audio.Play(soundId: SoundId|string, volume?: number, pan?: number): ChannelId
+Audio.PlayAt(soundId: SoundId|string, where: ActorObject|VectorArg, options?: PlayAtOptions): ChannelId
+Audio.Attach(channelId: ChannelId, where: ActorObject|VectorArg)
+Audio.Detach(channelId: ChannelId)
 Audio.Find(name: string): SoundId?
 Audio.Stop(channelId: ChannelId)
 Audio.SetVolume(channelId: ChannelId, volume: number, pan?: number)
