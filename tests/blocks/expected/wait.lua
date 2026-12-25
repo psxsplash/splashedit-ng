@@ -77,7 +77,7 @@ function onButtonPress(self, button)
         startTask("onButtonPress_CROSS", function()
             Entity.SetActive(self, true)
             lit = true
-            wait(FixedPoint.new(1) / 2)
+            wait(0.5)
             Entity.SetActive(self, false)
         end)
     elseif button == Input.CIRCLE then

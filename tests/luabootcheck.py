@@ -45,7 +45,7 @@ while j < 9 do
   j = j + 1
   if j % 2 == 0 then evens = evens + j end
 end
-local half = FixedPoint.new(seven) / 2
+local half = FixedPoint.new(seven) / 2 + 0.25
 local words = {}
 for w in string.gmatch("psx lua pin", "%a+") do words[#words + 1] = w:upper() end
 local token = string.format("LUABOOT %d %d %d %d %d %d %d %d %d %s", up, sq, div, mod, pw,
@@ -56,9 +56,9 @@ function onCreate(self)
 end
 '''
 # psxlua numbers are 32-bit integers with C division and modulo: -7 / 2 is -3, -7 % 3 is -1.
-# 7 as FixedPoint is 7 << 12; halved, raw 14336. FixedPoint's metatable has no __index, so
+# 7 as FixedPoint is 7 << 12; halved, raw 14336, and a quarter more, 15360. FixedPoint's metatable has no __index, so
 # its methods are called as FixedPoint.raw(x), not x:raw().
-TOKEN = 'LUABOOT 9 385 -3 -1 1024 12 140 20 14336 PSX-LUA-PIN!3'
+TOKEN = 'LUABOOT 9 385 -3 -1 1024 12 140 20 15360 PSX-LUA-PIN!3'
 
 work = tempfile.mkdtemp()
 try:
