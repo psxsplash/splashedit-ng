@@ -3,11 +3,15 @@
 # the node's own mesh), checks the row is on, picks Bottom centre and checks the
 # mesh file now sits on its origin (lowest y 0, x and z centred) with the pivot
 # kept in the sidecar. A second run picks Custom and keeps the screenshot of the
-# row with its x/y/z fields open.
-import json, os, shutil, subprocess, tempfile
+# rows with their x/y/z fields open. Then Custom's own (#526): the rows stay open
+# after Apply, Move by goes on from where the origin is, Origin reads and takes
+# where it is in the model's file, and Move in scene puts handles in the Scene
+# view that set the point without touching the object. The editor prints
+#   import pivot: by X,Y,Z at X,Y,Z
+import json, os, re, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import ENV
-from support.script import W
+from support.script import W, click, typed
 
 
 MESH = 'models/pivotcube/Cube.mesh'
@@ -66,3 +70,35 @@ def test_pivot(editor, keep, check):
     out, _, side = run('custom', ['--click', '@ipivot'] + W(10) + ['--click', '@ipivot/Custom'] + W(20))
     check('Custom opens the x/y/z row', 'import pivot: ready custom' in out, out[-600:])
     check('Custom alone changes nothing', 'pivots' not in side, side)
+
+    CUSTOM = click('ipivot') + W(7) + click('ipivot/Custom') + W(10) + ['--scroll-to', '@ipivotapply'] + W(5)
+    APPLY = click('ipivotapply') + W(17) + ['--wait-import'] + W(20)
+
+    def point(out):
+        hits = re.findall(r'^import pivot: by (\S+) at (\S+)$', out, re.M)
+        return [tuple(float(v) for v in p.split(',')) for p in hits[-1]] if hits else None
+
+    def near(a, b, tol=1e-3):
+        return a is not None and all(abs(x - y) <= tol for x, y in zip(a, b))
+
+    def kept(side):
+        p = side.get('pivots', {}).get(MESH)
+        return p and tuple(p[k] for k in 'xyz') if isinstance(p, dict) else p
+
+    out, _, side = run('nudge', CUSTOM + typed('ipivotby.y', '0.1') + APPLY + typed('ipivotby.y', '0.05') + APPLY)
+    check('every control was drawn', 'no such control drawn' not in out, [l for l in out.splitlines() if l.startswith('@')])
+    check('two moves add up in the sidecar', near(kept(side), (0, 0.15, 0)), side)
+    check('the rows are still open, at no move from there', near((point(out) or [None])[0], (0, 0, 0)) and near(point(out)[1], (0, 0.15, 0)),
+          point(out))
+    widths = [int(m.group(2)) - int(m.group(1)) for m in re.finditer(r'^control ipivot(?:by|at)\.[xyz] at (\d+),\d+ (\d+),\d+$', out, re.M)]
+    check('the six fields have room for a value', len(widths) == 6 and min(widths) >= 70, widths)
+
+    out, _, side = run('absolute', CUSTOM + typed('ipivotby.y', '0.1') + APPLY + typed('ipivotat.y', '0.25') + typed('ipivotat.x', '-0.5'))
+    check('Origin given, Move by follows', near((point(out) or [None])[0], (-0.5, 0.15, 0)), point(out))
+
+    out, _, side = run('handles', CUSTOM + click('ipivothandles') + W(5) + ['--drag', '@vp.move.y,0,0,0,-40'] + W(5) + APPLY)
+    check('every control was drawn', 'no such control drawn' not in out, [l for l in out.splitlines() if l.startswith('@')])
+    p = kept(side)
+    print('dragged to', p)
+    check('dragging the Y handle up moves the origin up alone', p and p[1] > 0.05 and abs(p[0]) < 1e-3 and abs(p[2]) < 1e-3, p)
+    check('Apply set it', 'pivot: set ' + MESH in out, out[-600:])

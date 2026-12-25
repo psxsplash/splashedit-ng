@@ -1,4 +1,5 @@
 #include "decal.hh"
+#include "facing.hh"
 
 #include <algorithm>
 #include <cmath>
@@ -149,9 +150,13 @@ Quat decalPlacement(Vec3 normal, Vec3 viewForward) {
 std::string decalExclusion(const Object& o) {
     if (o.skin) return "skinned";
     if (o.collider && o.collider->kind == ColliderKind::Dynamic) return "dynamic";
+    if (o.hitBox) return "has a hit box";  // what hits it may turn it off or move it
     // Both move the mesh at runtime; baked pieces would stay where it started.
     if (o.followPath) return "on a path";
     if (o.agent) return "an agent";
+    if (o.spawnPool > 0) return "a spawn pool";
+    if (o.mesh && o.mesh->hidden) return "hidden";
+    if (facingOf(o) != Facing::None) return "turned to the camera";
     return {};
 }
 

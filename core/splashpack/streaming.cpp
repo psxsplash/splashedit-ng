@@ -24,20 +24,22 @@ void planStreaming(const Scene& scene, std::vector<ExpObject>& exporters, std::v
 
     std::vector<stream::Candidate> cands;
     std::vector<std::vector<float>> triLowY;  // per candidate, per tri: lowest world Y (scene view overlay)
+    std::deque<std::vector<Vec3>> store;
     for (size_t i = 0; i < exporters.size(); i++) {
         const ExpObject& e = exporters[i];
-        if (e.tris.empty() || e.obj->script || e.obj->skin || e.obj->agent) continue;
-        if (e.obj->collider && e.obj->collider->kind == ColliderKind::Dynamic) continue;
+        if (e.tris.empty() || e.obj->script || e.obj->skin || e.obj->agent || e.obj->spawnPool > 0) continue;
+        if (e.obj->hitBox || (e.obj->collider && e.obj->collider->kind == ColliderKind::Dynamic)) continue;
         if (std::any_of(interactables.begin(), interactables.end(), [&](const FlatObject* fo) { return fo->object == e.obj; }))
             continue;
         if (trackTargets.count(e.obj->name) || namedInLua(e.obj->name)) continue;
         stream::Candidate c{int(i), {INT32_MAX, INT32_MAX, INT32_MIN, INT32_MIN}, {}};
         std::vector<float> lowY;
+        const CullPoints cp = cullPoints(e, store);
         for (size_t t = 0; t < e.tris.size(); t++) {
             stream::Box b{INT32_MAX, INT32_MAX, INT32_MIN, INT32_MIN};
             float low = FLT_MAX;
             for (int k = 0; k < 3; k++) {
-                Vec3 p = e.flat->localToWorld.point(e.triPositions[t * 3 + size_t(k)]);
+                Vec3 p = cp.toWorld.point((*cp.points)[t * 3 + size_t(k)]);
                 low = std::min(low, p.y);
                 int32_t x = toWorldFixed12(p.x / gte), z = toWorldFixed12(p.z / gte);
                 b = {std::min(b.minX, x), std::min(b.minZ, z), std::max(b.maxX, x), std::max(b.maxZ, z)};
@@ -56,7 +58,7 @@ void planStreaming(const Scene& scene, std::vector<ExpObject>& exporters, std::v
     };
     if (cands.empty()) {
         warn(StreamProblem::NothingStreams, "Nothing can stream",
-             "Objects with a script, a skin, an interaction, an agent, a dynamic collider or an animation track stay loaded, and so "
+             "Objects with a script, a skin, an interaction, an agent, a dynamic collider, a hit box or an animation track stay loaded, and so "
              "do objects a script names. Take the script off scenery that does not need one, or turn streaming off.");
         return;
     }

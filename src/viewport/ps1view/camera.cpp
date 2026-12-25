@@ -20,6 +20,7 @@
 #include "gl.h"
 #include "scene.hh"
 #include "decal.hh"
+#include "facing.hh"
 #include "splashpack.hh"
 #include "terrain.hh"
 #include "unitymath.hh"
@@ -38,6 +39,12 @@ void Ps1View::basis(Vec3* right, Vec3* up, Vec3* forward) const {
     if (right) *right = s;
     if (up) *up = cross(s, f);
     if (forward) *forward = f;
+}
+
+splash::Quat Ps1View::cameraRotation() const {
+    Vec3 r, u, f;
+    basis(&r, &u, &f);
+    return splash::axesRotation({r.x, r.y, -r.z}, {u.x, u.y, -u.z}, {f.x, f.y, -f.z});
 }
 
 Vec3 Ps1View::eye() const {

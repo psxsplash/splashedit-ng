@@ -40,7 +40,7 @@ const std::vector<fs::path> kScenes{"b.scene", "levels/a.scene"};
 TEST(ProjectFile, Convert) {
     const fs::path root = fresh("Old Game");
     put(root / "scenes.list", "b.scene\r\nlevels/a.scene\n\n");
-    put(root / "disc.json", R"({"volume": "GAME", "licence": "none", "tracks": ["m.wav"], "later": 7})");
+    put(root / "disc.json", R"({"volume": "GAME", "licence": "none", "tracks": ["m.wav"], "songs": ["n.xm"], "later": 7})");
     put(root / "vram.json", R"({"prohibited": [{"x": 512, "y": 0, "w": 64, "h": 32}]})");
     put(root / "player.json", R"({"exe": "play", "fastBoot": false})");
     CHECK(splash::findProjectFile(root).empty() && splash::projectSettingsFile(root, "disc.json") == root / "disc.json");
@@ -53,7 +53,7 @@ TEST(ProjectFile, Convert) {
     for (const char* old : {"scenes.list", "disc.json", "vram.json", "player.json"}) CHECK(!fs::exists(root / old));
     CHECK(splash::readProjectScenes(root) == kScenes);
     const splash::DiscSettings d = splash::readProjectDisc(root);
-    CHECK(d.volume == "GAME" && d.licence == "none" && d.tracks == std::vector<std::string>{"m.wav"});
+    CHECK(d.volume == "GAME" && d.licence == "none" && d.tracks == std::vector<std::string>{"m.wav"} && d.songs == std::vector<std::string>{"n.xm"});
     CHECK(splash::readProjectVram(root).prohibited.size() == 1 && splash::readProjectVram(root).prohibited[0].x == 512);
     CHECK(splash::readProjectPlayer(root).exe == "play" && !splash::readProjectPlayer(root).fastBoot);
     CHECK(parsed(file)["disc"]["later"] == 7);  // a key this build does not know came along

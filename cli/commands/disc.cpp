@@ -62,6 +62,10 @@ int cmdDisc(int argc, char** argv) {
                                               "adds a movie (or its .srt subtitles) as MOVIES/<NAME>.STR; any "
                                               "--movie replaces the project's list",
                                               {"movie"});
+    args::ValueFlagList<std::string> songArg(p.args, "xm file",
+                                             "adds a song (.xm or .mod) as MUSIC/<NAME>.XMP and .SMP; any --song "
+                                             "replaces the project's list",
+                                             {"song"});
     args::Flag singleSpeedArg(p.args, "single-speed", "has the engine read the whole disc at single speed, for burned discs",
                               {"single-speed"});
     args::Flag archiveArg(p.args, "archive",
@@ -71,7 +75,7 @@ int cmdDisc(int argc, char** argv) {
     const std::vector<std::string> scenePaths = args::get(scenesArg);
     const std::string outPath = args::get(outArg), project = args::get(projectArg), engine = args::get(engineArg),
                       licence = args::get(licenceArg), volume = args::get(volumeArg);
-    std::vector<std::string> tracks, movies;
+    std::vector<std::string> tracks, movies, songs;
     for (const std::string& t : args::get(trackArg)) {
         std::u8string u = fs::absolute(fs::path(t)).u8string();
         tracks.push_back(std::string(u.begin(), u.end()));
@@ -79,6 +83,10 @@ int cmdDisc(int argc, char** argv) {
     for (const std::string& m : args::get(movieArg)) {
         std::u8string u = fs::absolute(fs::path(m)).u8string();
         movies.push_back(std::string(u.begin(), u.end()));
+    }
+    for (const std::string& s : args::get(songArg)) {
+        std::u8string u = fs::absolute(fs::path(s)).u8string();
+        songs.push_back(std::string(u.begin(), u.end()));
     }
     const bool hasLicence = licenceArg, hasVolume = volumeArg, singleSpeed = singleSpeedArg, archive = archiveArg;
     if (scenePaths.empty() || outPath.empty() || engine.empty()) return usage();
@@ -101,6 +109,7 @@ int cmdDisc(int argc, char** argv) {
         if (hasVolume) disc.volume = volume;
         if (!tracks.empty()) disc.tracks = tracks;
         if (!movies.empty()) disc.movies = movies;
+        if (!songs.empty()) disc.songs = songs;
         if (singleSpeed) disc.singleSpeed = true;
         const splash::VramSettings vram = splash::readProjectVram(root);
         splash::DiscResult r = archive ? splash::exportArchiveDisc(ptrs, root, engine, outPath, names.front(), names,

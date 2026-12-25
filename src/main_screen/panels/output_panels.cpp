@@ -200,7 +200,7 @@ static void networkView(State& st, float tableH = 340) {
     }
     const std::vector<rl::Connection> conns = p.relay->connections();
     std::vector<rl::Packet> live;
-    if (!p.netPaused) live = p.relay->packets();
+    if (!p.netPaused) live = p.relay->packets(), p.netFrozen.clear();
     const std::vector<rl::Packet>& all = p.netPaused ? p.netFrozen : live;
 
     // What the relay is doing, in one line, and Pause at the right.
@@ -229,8 +229,8 @@ static void networkView(State& st, float tableH = 340) {
         if (button("net.pause", at, ic, label, p.netPaused ? ButtonKind::Secondary : ButtonKind::Ghost,
                    nullptr, p.netPaused ? "Show packets as they come again" : "Hold the list still to read it; the relay keeps routing")) {
             p.netPaused = !p.netPaused;
-            if (p.netPaused) p.netFrozen = p.relay->packets();
-            else p.netFrozen.clear();
+            // What this frame shows, not the relay's list as it is by now.
+            if (p.netPaused) p.netFrozen = live;
             scriptLine(nullptr, std::string("net: ") + (p.netPaused ? "paused" : "resumed"));
         }
         nameRect("net.pause", ImRect(at, at + ImVec2(bw, rowH)));
@@ -479,19 +479,7 @@ float playStatus(ImDrawList* dl, ImRect bar, float x, float maxX, State& st, con
 // panel like the Frame tab, so it stays on screen beside the Scene, UI or
 // script tab and the Game view. consoleDock takes the bottom of `area` (the
 // bar above it drags its height) and returns what is left above.
-ImRect consoleDock(State& st, ImRect area) {
-    const float g = size::gutter, lo = 160;
-    const float hi = std::max(lo, area.GetHeight() - 160);
-    st.consoleHeight = std::clamp(st.consoleHeight, lo, hi);
-    const ImRect bar(ImVec2(area.Min.x, area.Max.y - st.consoleHeight - g), ImVec2(area.Max.x, area.Max.y - st.consoleHeight));
-    ImGui::SetCursorScreenPos(bar.Min);
-    ImGui::InvisibleButton("##consolesplit", ImMax(bar.GetSize(), ImVec2(1, 1)));
-    nameRect("console.split", bar);
-    if (ImGui::IsItemHovered() || ImGui::IsItemActive()) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
-    if (ImGui::IsItemActive()) st.consoleHeight = std::clamp(st.consoleHeight - ImGui::GetIO().MouseDelta.y, lo, hi);
-    st.consoleRect = ImRect(ImVec2(area.Min.x, area.Max.y - st.consoleHeight), area.Max);
-    return ImRect(area.Min, ImVec2(area.Max.x, bar.Min.y));
-}
+ImRect consoleDock(State& st, ImRect area) { return bottomDock(area, st.play.tools.dockHeight, &st.consoleRect); }
 
 void consoleTab(State& st, ImDrawList* dl, const editor::Document& doc, float tabsW) {
     State::Play& p = st.play;

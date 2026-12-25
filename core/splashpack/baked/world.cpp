@@ -52,6 +52,12 @@ std::optional<ExportResult> loadScriptsAndAudio(BakedExport& bk) {
     // Audio clips: SPU-ADPCM, laid out as core/audio.hh's encodeSpuAdpcm writes it.
     for (const FlatObject* fo : audioSources) {
         const AudioComponent& a = *fo->object->audio;
+        const float most = maxSoundDistance(scene.settings.gteScaling);
+        // An untouched Far is cut to that at a small scaling.
+        const AudioComponent untouched;
+        if (a.farDistance > most && (a.farDistance != untouched.farDistance || a.nearDistance != untouched.nearDistance))
+            res.errors.push_back("object '" + fo->object->name + "': its sound is heard up to " + std::to_string(std::lround(a.farDistance)) +
+                                 " m, at this GTE scaling Far can be at most " + std::to_string(int(most)) + " m");
         std::vector<uint8_t> data;
         if (!a.clip.empty()) {
             try {
@@ -115,6 +121,12 @@ std::optional<ExportResult> loadScriptsAndAudio(BakedExport& bk) {
             if (res.stats.memCardUse.empty())
                 for (const MemCardUse& u : memCardUses(src)) {
                     res.stats.memCardUse = p + " line " + std::to_string(u.line) + ": " + u.call;
+                    break;
+                }
+            if (res.stats.musicPlay.empty())
+                for (const TableRef& m : tableRefs(src, "Music")) {
+                    if (m.name != "Play") continue;
+                    res.stats.musicPlay = p + " line " + std::to_string(m.line);
                     break;
                 }
             // A literal sheet name the scene does not have: magenta or -1 on the console.
@@ -247,13 +259,20 @@ void buildSceneBvh(BakedExport& bk) {
     ExportStats& st = res.stats;
     // BVH over active objects' exported triangles.
     std::vector<BvhInputObject> bvhIn;
+    std::deque<std::vector<Vec3>> store;
     for (ExpObject& e : exporters) {
         // Over the exported Tris, which the engine's TriangleRef indexes into.
-        BvhInputObject b{e.obj->active, e.flat->localToWorld, &e.triPositions, {}};
+        // A pool's copies always move before they are seen: the engine draws
+        // moved objects without the BVH.
+        const CullPoints cp = cullPoints(e, store);
+        BvhInputObject b{e.obj->active && e.obj->spawnPool <= 0, cp.toWorld, cp.points, {}};
         for (size_t i = 0; i < e.triPositions.size(); i++) b.triangles.push_back(int(i));
         bvhIn.push_back(std::move(b));
     }
     bvh = buildBvh(bvhIn);
+    if (bvh.refs.size() > 65535)
+        res.errors.push_back("the scene has " + std::to_string(bvh.refs.size()) + " triangles that stand still and a splashpack holds 65535: "
+                             "turn world streaming on, or split the scene");
     st.bvhBoxes.clear();
     st.bvhDepth = 0;
     st.bvhBoxes.resize(bvh.nodes.size());
@@ -287,7 +306,12 @@ std::optional<ExportResult> buildRoomsAndReverb(BakedExport& bk) {
                              "streaming off");
     if (!res.ok()) return res;
     std::vector<RoomInputObject> roomIn;
-    for (ExpObject& e : exporters) roomIn.push_back({e.obj->active, e.flat->localToWorld, &e.triPositions});
+    std::deque<std::vector<Vec3>> store;
+    for (ExpObject& e : exporters) {
+        const CullPoints cp = cullPoints(e, store);
+        roomIn.push_back({e.obj->active && e.obj->spawnPool <= 0, cp.toWorld, cp.points});
+        if (facingOf(*e.obj) != Facing::None) roomIn.back().stands = e.flat->worldPosition;
+    }
     rooms = buildRooms(roomObjs, roomIn, res.errors);
     if (!res.ok()) return res;
     // Reverb: the preset with the largest work area anything in the scene
@@ -319,11 +343,22 @@ void prepareTableCounts(BakedExport& bk) {
     };
 
     clutCount = int(vram.cluts.size());
-    for (ExpObject& e : exporters)
+    int hitBoxes = 0;
+    for (ExpObject& e : exporters) {
         if (e.obj->collider && e.obj->collider->kind == ColliderKind::Dynamic) colliderCount++;
+        if (e.obj->hitBox) hitBoxes++;
+    }
     // What psxsplash sizes the scene's UI and collision blocks by (budget.hh).
     ExportStats& st = bk.res.stats;
     st.colliders = colliderCount;
+    if (colliderCount > kEngineColliders)
+        bk.res.warnings.push_back("the scene has " + std::to_string(colliderCount) + " dynamic colliders (spawn pool copies included) and "
+                                  "psxsplash holds " + std::to_string(kEngineColliders) + ": the player walks through the ones after that");
+    st.hitBoxes = hitBoxes;
+    if (hitBoxes > kEngineHitBoxes)
+        bk.res.warnings.push_back("the scene has " + std::to_string(hitBoxes) + " hit boxes (spawn pool copies included) and psxsplash holds " +
+                                  std::to_string(kEngineHitBoxes) + ": the ones after that, in tree order, touch nothing");
+    colliderCount += hitBoxes;  // records of the same table
     st.triggerBoxes = int(bk.triggers.size());
     st.uiCanvases = int(bk.canvases.size());
     st.uiElements = 0;

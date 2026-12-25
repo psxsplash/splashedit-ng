@@ -138,6 +138,7 @@ void CanvasView::multiInspector(ImDrawList* dl, ImRect r, float y, editor::Docum
         const float half = (field.GetWidth() - space::xs) * 0.5f;
         auto moveBy = [&](const char* id, ImRect fr, int value, ImU32 axis, const char* axisLabel, bool isX) {
             float v = float(value);
+            nameRect(std::string("ui.") + id, fr);
             FieldEdit fe = numberField(id, fr, std::to_string(value).c_str(), nullptr, axis, axisLabel, &v, true);
             if (fe.changed) {
                 const int d = int(std::lround(v)) - value;
@@ -197,7 +198,8 @@ void CanvasView::multiInspector(ImDrawList* dl, ImRect r, float y, editor::Docum
     // Appearance: the colour and blend all have, and the fields of their one type.
     const std::optional<UIElementType> one = uic::sharedValue(cv, sels, [](const UIElement& e) { return e.type; });
     const char* title = !one ? "Appearance" : *one == UIElementType::Text ? "Text" : *one == UIElementType::Image ? "Image"
-                      : *one == UIElementType::Progress ? "Progress bar" : *one == UIElementType::Line ? "Line" : "Box";
+                      : *one == UIElementType::Progress ? "Progress bar" : *one == UIElementType::Line ? "Line"
+                      : *one == UIElementType::Triangle ? "Triangle" : "Box";
     if (rows.sectionHead("uilook", one ? typeIcon(*one) : icon::layers, one ? typeColor(*one) : color::textDim, title)) {
         if (sf.text) {
             const UICanvas& ecv = cv;
@@ -348,14 +350,17 @@ void CanvasView::canvasInspector(ImDrawList* dl, ImRect r, float y, editor::Docu
                 "Select an element on the canvas or in the list to edit it.", nullptr, x1 - x0);
     rows.y += 40;
 
-    // Taller than the panel, it scrolls with the wheel.
-    const float content = rows.y - (top0 - m_cvScroll), view = r.Max.y - top0;
+    scrollInspector(dl, r, top0, rows.y, m_cvScroll);
+}
+
+void CanvasView::scrollInspector(ImDrawList* dl, ImRect r, float top0, float bottom, float& scroll) {
+    const float content = bottom - (top0 - scroll), view = r.Max.y - top0;
     const float maxScroll = std::max(0.0f, content - view);
     if (maxScroll > 0 && ImGui::IsMouseHoveringRect(r.Min, r.Max) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId))
-        m_cvScroll -= ImGui::GetIO().MouseWheel * 48.0f;
-    m_cvScroll = std::clamp(m_cvScroll, 0.0f, maxScroll);
+        scroll -= ImGui::GetIO().MouseWheel * 48.0f;
+    scroll = std::clamp(scroll, 0.0f, maxScroll);
     if (maxScroll > 0) {
-        const float h = view * view / content, t = top0 + (view - h) * (m_cvScroll / maxScroll);
+        const float h = view * view / content, t = top0 + (view - h) * (scroll / maxScroll);
         dl->AddRectFilled(ImVec2(r.Max.x - 5, t + 2), ImVec2(r.Max.x - 2, t + h - 2), rgb(0xffffff, 40), 2);
     }
 }

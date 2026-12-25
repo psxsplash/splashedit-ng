@@ -73,7 +73,19 @@ std::vector<Problem> elementProblems(const Document& doc, int c, int ei, Screen 
                                          "move it to " + std::to_string(nx) + ", " + std::to_string(ny) + ".",
                            Fix::MoveOnScreen});
         } else {
-            if (r.x < 0 || r.y < 0) {
+            if (e.type == UIElementType::Triangle) {
+                // Nothing clips its rect: the drawing area cuts it at every edge.
+                const auto p = splash::uiTrianglePoints(e, r.x, r.y, r.w, r.h);
+                const auto [x0, x1] = std::minmax({p[0][0], p[1][0], p[2][0]});
+                const auto [y0, y1] = std::minmax({p[0][1], p[1][1], p[2][1]});
+                if (x1 - x0 > 1023 || y1 - y0 > 511 || x0 < -1024 || x1 > 1023 || y0 < -1024 || y1 > 1023)
+                    out.push_back({"Too big", "The PS1 draws no triangle wider than 1023 px or taller than 511, or with a point past "
+                                              "-1024..1023. Make it smaller."});
+                else if (r.x < 0 || r.y < 0 || r.right() > s.w || r.bottom() > s.h)
+                    out.push_back({"Partly off screen", "Part of its rect lies outside the " + scr +
+                                                            " screen; what is out there is cut off. Drag it back on if that is not meant.",
+                                   Fix::MoveOnScreen});
+            } else if (r.x < 0 || r.y < 0) {
                 const bool l = r.x < 0;
                 const int by = l ? -r.x : -r.y;
                 out.push_back({l ? "Cut by the left edge" : "Cut by the top edge",
@@ -83,7 +95,7 @@ std::vector<Problem> elementProblems(const Document& doc, int c, int ei, Screen 
                                    ". Move it " + std::to_string(by) + " px " + (l ? "right" : "down") + ".",
                                Fix::MoveOnScreen});
             }
-            if (r.right() > s.w || r.bottom() > s.h) {
+            if (e.type != UIElementType::Triangle && (r.right() > s.w || r.bottom() > s.h)) {
                 const bool rt = r.right() > s.w;
                 const int by = rt ? r.right() - s.w : r.bottom() - s.h;
                 out.push_back({rt ? "Past the right edge" : "Past the bottom edge",
@@ -136,7 +148,14 @@ std::vector<Problem> elementProblems(const Document& doc, int c, int ei, Screen 
                                Fix::HalveColour});
         }
     }
-    if (e.type == UIElementType::Image) {
+    if (e.type == UIElementType::Triangle) {
+        const Rect r = drawn(e, s);
+        const auto p = splash::uiTrianglePoints(e, r.x, r.y, r.w, r.h);
+        if ((p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) == (p[1][1] - p[0][1]) * (p[2][0] - p[0][0]))
+            out.push_back({"Flat triangle", "Its three points lie on one line, so nothing shows. Drag one of its round handles away "
+                                            "from the line."});
+    }
+    if (e.type == UIElementType::Image || (e.type == UIElementType::Triangle && !(e.sheet.empty() && e.texture.empty()))) {
         if (!e.sheet.empty()) {
             if (!imageSheet(doc.scene(), e))
                 out.push_back({"No such sprite sheet", "The scene has no sprite sheet named '" + e.sheet +

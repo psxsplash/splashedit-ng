@@ -139,6 +139,13 @@ def test_light(cli, tmp_path, check):
     check('start active by default -> flag bit 0', all(o['flags'] & 1 for o in objs.values()), {k: hex(o['flags']) for k, o in objs.items()})
     check('startActive off -> exported, bit 0 clear', 'Unlit' in objs_sa and objs_sa['Unlit']['flags'] & 1 == 0, hex(objs_sa.get('Unlit', {}).get('flags', -1)))
     check('startActive off leaves other flags', objs_sa['Unlit']['flags'] | 1 == objs['Unlit']['flags'] and objs_sa['Lit']['flags'] == objs['Lit']['flags'])
+    # Hidden: bit 6 of the object flags, and nothing else changes in the pack.
+    def hide(s):
+        next(c for c in obj(s, 'Unlit')['components'] if c['type'] == 'mesh')['hidden'] = True
+    _, d_h = export(hide)
+    objs_h = read(d_h)[2]
+    check('hidden -> bit 6', objs_h['Unlit']['flags'] == objs['Unlit']['flags'] | 0x40, hex(objs_h['Unlit']['flags']))
+    check('one byte of the pack changes', len(d_h) == len(d) and sum(a != b for a, b in zip(d, d_h)) == 1)
     # No runtime lights -> no light table.
     _, d23 = export(lambda s: [comp(s, n).update(runtime=False) for n in ('Red', 'Spare')])
     v, t, o23, l23 = read(d23)

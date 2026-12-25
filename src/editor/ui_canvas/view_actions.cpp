@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <functional>
 #include <map>
+#include <utility>
 
 #include <SDL3/SDL_clipboard.h>
 #include <SDL3/SDL_dialog.h>
@@ -242,6 +243,18 @@ void CanvasView::keys(editor::Document& doc) {
 // ---- Inspector
 
 void CanvasView::inspector(ImDrawList* dl, ImRect r, float y, editor::Document& doc) {
+    // A press on the canvas has selected by now, and a field being typed in
+    // commits on that same press: draw what it edits once more, so it does (#521).
+    const editor::Document::UiSelection now = doc.uiSelection();
+    const editor::Document::UiSelection shown = std::exchange(m_inspected, now);
+    const bool committing = textEditOpen() && m_inspectedLoad == doc.loadId() && !(shown == now);
+    m_inspectedLoad = doc.loadId();
+    if (committing) doc.selectUi(shown);
+    drawInspector(dl, r, y, doc);
+    if (committing) doc.selectUi(now);
+}
+
+void CanvasView::drawInspector(ImDrawList* dl, ImRect r, float y, editor::Document& doc) {
     const editor::Document::UiSelection sel = validSelection(doc);
     if (reportLayout) {
         // Scripted tests: what the inspector shows when that changes.

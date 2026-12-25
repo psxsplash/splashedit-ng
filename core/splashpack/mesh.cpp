@@ -173,6 +173,15 @@ bool lightReaches(const RuntimeLight& rl, const Mat34& m, const Bounds& local) {
     return d.x * d.x + d.y * d.y + d.z * d.z < range * range;
 }
 
+void writeWorldBox(BinWriter& w, const Vec3& mn, const Vec3& mx, float gte) {
+    w.i32(toWorldFixed12(mn.x / gte));
+    w.i32(toWorldFixed12(-mx.y / gte));
+    w.i32(toWorldFixed12(mn.z / gte));
+    w.i32(toWorldFixed12(mx.x / gte));
+    w.i32(toWorldFixed12(-mn.y / gte));
+    w.i32(toWorldFixed12(mx.z / gte));
+}
+
 void writeWorldAabb(BinWriter& w, const Mat34& m, const Bounds& local, float gte) {
     Vec3 ext = local.extents, center = local.center;
     Vec3 mn{std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
@@ -184,12 +193,32 @@ void writeWorldAabb(BinWriter& w, const Mat34& m, const Bounds& local, float gte
         mn = vmin(mn, world);
         mx = vmax(mx, world);
     }
-    w.i32(toWorldFixed12(mn.x / gte));
-    w.i32(toWorldFixed12(-mx.y / gte));
-    w.i32(toWorldFixed12(mn.z / gte));
-    w.i32(toWorldFixed12(mx.x / gte));
-    w.i32(toWorldFixed12(-mn.y / gte));
-    w.i32(toWorldFixed12(mx.z / gte));
+    writeWorldBox(w, mn, mx, gte);
+}
+
+static Mat34 noTransform() {
+    Mat34 m;
+    m.m[0][0] = m.m[1][1] = m.m[2][2] = 1;
+    return m;
+}
+
+std::pair<Mat34, Bounds> drawnBounds(const ExpObject& e) {
+    const Facing f = facingOf(*e.obj);
+    const std::vector<Vec3>& points = e.triPositions.empty() ? e.mesh->positions : e.triPositions;
+    if (f == Facing::None || points.empty()) return {e.flat->localToWorld, e.pieceBounds ? *e.pieceBounds : e.mesh->bounds()};
+    return {noTransform(), facingBounds(f, e.flat->localToWorld, points.data(), points.size())};
+}
+
+CullPoints cullPoints(const ExpObject& e, std::deque<std::vector<Vec3>>& store) {
+    const Facing f = facingOf(*e.obj);
+    if (f == Facing::None) return {e.flat->localToWorld, &e.triPositions};
+    std::vector<Vec3>& out = store.emplace_back();
+    out.reserve(e.triPositions.size());
+    for (size_t i = 0; i + 2 < e.triPositions.size(); i += 3) {
+        const Bounds b = facingBounds(f, e.flat->localToWorld, &e.triPositions[i], 3);
+        out.insert(out.end(), {b.min(), b.center, b.max()});
+    }
+    return {noTransform(), &out};
 }
 
 // PSXTrig.ConvertRotationToPSXMatrix
@@ -205,7 +234,7 @@ Vec3 findCamPoint(Vec3 origin, float height, const std::vector<ExpObject>& expor
     double bestT = 100.0;
     bool hit = false;
     for (const ExpObject& e : exporters) {
-        if (!e.obj->active || !e.flat->activeInHierarchy) continue;
+        if (!e.obj->active || !e.flat->activeInHierarchy || e.obj->spawnPool > 0) continue;
         const Mat34& m = e.flat->localToWorld;
         for (const auto& sm : e.mesh->submeshes)
             for (size_t i = 0; i + 2 < sm.size(); i += 3) {

@@ -43,7 +43,8 @@ namespace cli {
 int cmdBuild(int argc, char** argv) {
     Parser p("build", "Exports the scenes as one build: <dir>/scene_<i>.{splashpack,vram,spu,loading}, the files "
                       "psxsplash's PCdrv loader opens (the game boots in scene 0), and <dir>/psxsplash.bin, the same "
-                      "files as the image psxsplash's archive loader reads over PCdrv, as Play does.");
+                      "files as the image psxsplash's archive loader reads over PCdrv, as Play does, with the "
+                      "songs the project lists.");
     args::PositionalList<std::string> scenesArg(p.args, "scene", "the scenes, scene 0 first");
     args::ValueFlag<std::string> outArg(p.args, "dir", "the folder to write", {'o'});
     args::ValueFlag<std::string> projectArg(p.args, "dir", "the project (default: the directory holding the first scene)",
@@ -88,7 +89,12 @@ int cmdBuild(int argc, char** argv) {
         if (!all.empty()) printRaised(all[0].stats);
         if (ok) {
             // psxsplash's archive loader reads the build from this image over PCdrv.
-            const std::string error = splash::writePcdrvImage(outDir, all.size());
+            std::vector<std::string> songErrors;
+            const std::vector<splash::DiscFile> songs =
+                splash::songFiles(root, splash::readProjectDisc(root).songs, songErrors);
+            for (auto& m : songErrors) std::fprintf(stderr, "error: %s\n", m.c_str());
+            const std::string error = splash::writePcdrvImage(outDir, all.size(), songs);
+            ok = songErrors.empty();
             if (!error.empty()) {
                 std::fprintf(stderr, "error: %s\n", error.c_str());
                 return 1;

@@ -89,25 +89,31 @@ version as it is.
   is exported only when it and every ancestor are active (Unity's `activeInHierarchy`), and the
   canonical order above skips the rest. `startActive: false` (written only when false) keeps the
   object in the pack but loads it hidden and without collision (object flag bit 0).
+- `spawnPool: {"count": N, "name": "crates"}` (written only when set) makes the object a spawn pool:
+  the pack holds N copies of it, back to back in the object table, all loaded inactive, which
+  Lua's `Scene.Spawn("crates", x, y, z)` hands out and `Scene.Despawn` takes back (splashpack v35,
+  spawn pool table). Without `name` the pool is called by the object's name. A prefab instance
+  keeps its own `spawnPool`, like its active flags.
 - Floats are written with the shortest representation that round-trips a 32-bit float.
 
 Components so far (more are added feature by feature, matching the splashpack sections):
 
 | type | fields |
 |---|---|
-| `mesh` | `mesh` (path to a `.mesh`), `materials` (one per submesh: `texture` path or null, `color` RGBA 0..1, and `bitDepth` 4/8/16 only on a material whose texture exports at its own depth instead of the component's, and `blend` `half`/`add`/`subtract`/`addQuarter` only on a semi-transparent one), `bitDepth` 4/8/16, `vertexColors` `baked`/`flat`/`mesh`/`painted`, `paintColors` (only once painted: the Scene view's painted layer, six hex digits `rrggbb` per vertex of the `.mesh` in its vertex order; `painted` exports it, or baked lighting when its length does not match the mesh), `flatColor` RGB 0..255, `smoothNormals`, `uvOffsetMaterial` (which texture a cutscene's UV offset track scrolls, counting the distinct textures (image and depth) in material order from 0; the inspector's UV offset row), `dynamicLighting` `auto`/`on`/`off`/`smooth` (whether runtime point lights light it on the console: `auto` when one reaches its bounds, `smooth` lights per vertex at about nine times the cost), `keep3dInFixedCameras` (written only when true: a static mesh stays drawn while a Fixed camera's background shows instead of being baked into it) |
-| `collider` | `kind`: `none`, `static`, `dynamic`; `platform` bool |
+| `mesh` | `mesh` (path to a `.mesh`), `materials` (one per submesh: `texture` path or null, `color` RGBA 0..1, and `bitDepth` 4/8/16 only on a material whose texture exports at its own depth instead of the component's, and `blend` `half`/`add`/`subtract`/`addQuarter` only on a semi-transparent one), `bitDepth` 4/8/16, `vertexColors` `baked`/`flat`/`mesh`/`painted`, `paintColors` (only once painted: the Scene view's painted layer, six hex digits `rrggbb` per vertex of the `.mesh` in its vertex order; `painted` exports it, or baked lighting when its length does not match the mesh), `flatColor` RGB 0..255, `smoothNormals`, `uvOffsetMaterial` (which texture a cutscene's UV offset track scrolls, counting the distinct textures (image and depth) in material order from 0; the inspector's UV offset row), `dynamicLighting` `auto`/`on`/`off`/`smooth` (whether runtime point lights light it on the console: `auto` when one reaches its bounds, `smooth` lights per vertex at about nine times the cost), `shadow` `blob`/`silhouette` (only when it casts one; core/shadow.hh), `shadowSize` (metres, a blob's radius) and `shadowDarkness` (percent), each only when not the default, `keep3dInFixedCameras` (written only when true: a static mesh stays drawn while a Fixed camera's background shows instead of being baked into it), `hidden` (written only when true: the object loads not drawn and without its shadow, but it still collides, triggers and runs its script; object flag bit 6, switched at run time by `Entity.SetVisible`), `facing` `upright`/`full` (written only when set: the mesh is drawn turned to the camera, about Y only or on every axis; its front is local +Z) |
+| `collider` | `kind`: `none`, `static`, `dynamic`; `platform` bool: on a static collider, the nav regions inside its box are flagged as a platform, the player jumps onto them and can walk off every edge |
 | `script` | `lua`: path to a `.lua` file |
 | `light` | `kind` `directional`/`point`/`spot`, `color` RGB 0..1, `intensity`, `range`, `spotAngle`, `innerSpotAngle`, `enabled` true, `runtime` false (point lights only: lit on the console and switchable from Lua instead of baked; up to 16 per scene and 4 per mesh, in scene order; a mesh lit at runtime leaves runtime lights out of its baked colours, any other mesh bakes them) |
 | `player` | `playerHeight` 1.8 (eye height above the feet), `playerRadius` 0.5, `moveSpeed` 3, `sprintSpeed` 8 (units/s), `turnSpeed` 105.46875 (degrees/s at full stick), `sprintToggle` false, `stickThreshold` 0.5 (stick deflection, 0..1, at which stick directions press), nav bake fields (below), `jumpHeight` 2, `gravity` 20 |
 | `navigation` | nav bake without a player: `agentHeight` 1.8, `agentRadius` 0.5, nav bake fields (below), `spawnAnchor` object name or null (null = this object) |
 | `trigger` | `shape` `"sphere"` or `"cylinder"`, absent for a box; `size` [1, 1, 1] before the object's transform (sphere: diameter x; cylinder: diameter x, height y, always upright), `lua` script path or null. The written box is the world AABB of the transformed box; the script gets `onTriggerEnter(index)` and `onTriggerExit(index)`. A scene with a script that uses `TriggerBoxes` gets a generated Lua file, loaded first, that maps each object's name to its index: `_G.TriggerBoxes = { Door = 0, ["Back yard"] = 1 }` |
+| `hitbox` | `shape` as a trigger's; `center` [0, 0, 0] and `size` [1, 1, 1] before the object's transform; `groups` (of `"A"` to `"G"`) the object is in; `hits` (of those and `"player"`) the object's script gets `onCollision(self, other)` for. The object becomes a game object even without a mesh or script |
 | `fixedCamera` | `h` 1..1024 (projection distance; 120 is 90 degrees tall), `layers` 0..8 (most depth slices per 16x16 tile when the export cuts the bake; 0 = the image only), `bitDepth` 16 or 8, `showAtStart`, `bakeQuality` `"full"` (lit per pixel by every light the export bakes, with soft shadow maps, rendered 4x each way and filtered down to 320x240; what a new camera gets) or `"ps1"` (drawn as the Scene view draws it, lit by the exported vertex colours; what a camera saved without the key loads as), `bake` (project path of the `.bgbake` file Bake wrote, or null). The camera looks along the object's +Z. A `.bgbake` is JSON `{format "splashedit-ng/background-bake", version 1, width 320, height 240, image (PNG), depth (raw little-endian uint16 per pixel, top row first: the GTE depth of what can cover a character, 0 for sky and upward-facing floors), hash (8 hex digits over what the bake was made of), h, occluders (pixels with a depth)}`, the files beside it |
 | `walkoff` | `size` [1, 2, 0.5] box size before the object's transform (no offset). On active objects only: every nav boundary edge whose midpoint, at its region's floor height, lies inside the world AABB of the transformed box gets its `walkoffEdgeMask` bit, so the player can walk off it |
 | `interactable` | `radius` 2, `shape` `"box"` to measure the radius from the sides of the mesh's bounds, absent for from the object's position, `button` 14 (pad bit, 14 = Cross), `repeatable` true, `cooldownFrames` 30, `showPrompt` false, `promptCanvas` "" (15 bytes kept), `lineOfSight` false, `facingAngle` 90 (degrees either side of forward, 0..180, only used with `lineOfSight`) |
 | `agent` | `startEnabled` true, `moveSpeed` 2 (units/s), `stopDistance` 0.5, `vision` true, `visionRange` 8, `fov` 90 (the whole cone, degrees, (0, 360]), `visionRegionDepth` 2 (0..8 nav region hops), `hearingRange` 0 (0 = deaf), `alertTimeout` 90 (frames, 0..65535), `waypoints` [[x, y, z], ...] world positions (8 are exported), `stateClips` {state name: skin clip index} for the states `Idle`, `Patrol`, `Seek`, `Flee`, `Attack`, `Wander`, `Investigate`, `Custom` (absent = none; the index is into this object's `skin` clips). Active objects only; the object becomes a game object even without a mesh |
 | `skin` | `clips` (paths to `.anim` files, 1..16), `fps` 1..30 [15], `clipSources` (model files whose animations were added onto this skeleton by joint name, written under `models/<model>/clips/<file>/` and imported again when either file changes; absent when none). Needs a `mesh` component whose `.mesh` has a `skin`. Lua plays a clip with `SkinnedAnim.Play(objectName, clipName)` |
-| `audio` | `clip` WAV path or null, `clipName` "" (the name Lua plays it by), `sampleRate` 22050, `loop` false, `defaultVolume` 100, `trimLeadingSilence` false. Channels are averaged to mono, resampled to `sampleRate` and encoded to SPU-ADPCM |
+| `audio` | `clip` WAV path or null, `clipName` "" (the name Lua plays it by), `sampleRate` 22050, `loop` false, `defaultVolume` 100, `trimLeadingSilence` false, `reverbSend` true (see Reverb), `nearDistance` 2 and `farDistance` 12 (metres, each written only when not the default, 0 <= near < far: `Audio.PlayAt` plays the clip at full volume up to the first and is silent from the second on; the export refuses a far of more than 15.99 times the GTE scaling). Channels are averaged to mono, resampled to `sampleRate` and encoded to SPU-ADPCM |
 
 Nav bake fields, shared by `player` and `navigation` (defaults in brackets): `maxStepHeight` [0.35],
 `walkableSlopeAngle` degrees [46], `navCellSize` [0.05], `navCellHeight` [0.025], `navMinRegionArea`
@@ -124,6 +130,12 @@ any active mesh within 100 units, raised by `playerHeight` (no hit: the position
 (or 1.8/0.5). The nav mesh is baked from the meshes of objects with a `static` collider, with the
 agent size of the player (or 1.8/0.5); if a `navigation` component exists, all its values win over
 the player's.
+
+### Rooms at start
+
+A `room` component's `start` is what the game draws of the room when the scene loads: `portals`
+(the default, not written: when the camera is in it or a portal leads there), `hidden` or `always`
+(every frame, portals or not; it does not open the view into the rooms behind its own portals). `Room.SetVisible` and `roomVisible` tracks change it.
 
 ### Reverb
 
@@ -234,8 +246,8 @@ element is written with the default font's index, and a default font the scene d
 export error. The canvas inspector's Default font row picks it; renaming or deleting the font
 follows into it as into the elements.
 
-Elements are drawn in array order. `type` is `box`, `text`, `progress`, `line` or `image`. Colours
-are 0..1. Layout is in screen pixels: on each axis with `anchorMin` equal to `anchorMax`, `rect`
+Elements are drawn in array order. `type` is `box`, `text`, `progress`, `line`, `image` or
+`triangle`. Colours are 0..1. Layout is in screen pixels: on each axis with `anchorMin` equal to `anchorMax`, `rect`
 x (or y) is the offset of the top-left corner from that fraction of the screen and w (or h) the
 size; with them apart the element stretches, x/y are the left/top insets and the right/bottom edge
 is the `anchorMax` point plus x + w (or y + h). Per type: `text` has `text` (ASCII; at most 63 bytes
@@ -244,7 +256,33 @@ are kept) and `font` (a font name, `null` for the system font); `progress` has `
 `image` has `texture`, `bitDepth` (4, 8, 16) and `cutout` [true], and, only when it shows a cell of
 a sprite sheet (a HUD sprite), `sheet` (a `spriteSheets` name) and `cell` (0..255, numbered as the
 sheet's): the sheet's texture, bit depth and cutout then stand in for the image's own, and export
-refuses a sheet the scene does not have or a cell past the sheet's last.
+refuses a sheet the scene does not have or a cell past the sheet's last; `triangle` is described next.
+
+A `triangle` fills three points of its rect:
+
+```json
+{ "type": "triangle", "name": "arrow", "visible": true, "rect": [100, 80, 64, 48],
+  "anchorMin": [0, 0], "anchorMax": [0, 0], "color": [0.95, 0.6, 0.15],
+  "points": [[0.5, 0], [1, 1], [0, 1]], "vertexColors": [[1, 1, 1], [0.5, 0.5, 0.5], [0.5, 0.5, 0.5]],
+  "texture": "textures/arrow.png", "bitDepth": 4, "cutout": true, "uv": [[0, 0], [1, 0], [0, 1]] }
+```
+
+- `points` [`[[0.5, 0], [1, 1], [0, 1]]`] are x, y fractions 0..1 of the rect, so moving, anchoring and
+  resizing the element (also from Lua or a UI Position track) move and scale the triangle. Each lands on
+  the nearest pixel; as with every PS1 polygon the pixels on its right and bottom edges are not drawn.
+- `vertexColors`, one colour per point, multiply `color`: 0.5 (byte 128) leaves it as it is, 1 doubles
+  it. Omitted when all are neutral. Colours that differ are shaded across the triangle.
+- `texture`, `bitDepth`, `cutout`, `sheet` and `cell` are those of an `image`; without a texture or sheet
+  the triangle is untextured. `UI.SetFrame` does not step a triangle's cell. With a texture, `color`
+  tints it as an image's does: 0.5 shows it as it is.
+- `uv` is the texture point under each point, as fractions 0..1 of the texture (of the cell, with a
+  sheet). Omitted when equal to `points`: the texture then lies over the rect, at 1:1 one texel per
+  pixel, and the points cut their triangle out of it. Mapping is affine. A 1 is the texture's far edge:
+  whatever the element's size, no pixel shows a texel past it.
+
+A triangle partly off the screen is cut by the screen's edges, where the other types are squeezed into
+what is left. One wider than 1023 or taller than 511 pixels, or with a point outside -1024..1023, is not
+drawn at all.
 
 ### Sprite sheets: `spriteSheets`
 
@@ -299,6 +337,9 @@ Camera and object position and rotation tracks can have `"axes": "y"`, the axes 
 `xyz`, absent for all three; the others keep what they have), and `"relative": true`, keys that are
 offsets from where the target is when playback starts. For `objectRotation` both work from the
 rotation the object has in the scene.
+
+The console applies `tracks` in their order in the file: where a follow path and a position track
+drive the same target, the later one wins.
 
 Track types and the units of `value`: `cameraPosition`, `objectPosition` (scene units; at most 8 PSX
 units, 8 x gteScaling, from the origin), `cameraRotation`, `objectRotation` (Euler degrees, as the
