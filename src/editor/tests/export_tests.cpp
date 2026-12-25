@@ -711,12 +711,12 @@ void testAudioDistances() {
     CHECK(exported(2, 12, 100) == Pair({0, 0}));
     CHECK(exported(4, 20, 100) == Pair({164, 819}));
     CHECK(exported(0, 12, 100) == Pair({0, 492}));
-    // The defaults are metres at any scaling, and 0, 0 where they do not fit.
+    // The defaults are metres at any scaling, Far cut where it does not fit.
     CHECK(exported(2, 12, 50) == Pair({164, 983}));
-    CHECK(exported(2, 12, 0.5f) == Pair({0, 0}));
+    CHECK(exported(2, 12, 0.5f) == Pair({16384, 65535}));
     // Never 0, 0 or an empty range from rounding.
     CHECK(exported(0, 0.01f, 100) == Pair({0, 1}));
-    CHECK(exported(5, 5.01f, 100) == Pair({205, 206}));
+    CHECK(exported(5, 5.01f, 100) == Pair({204, 205}));
     // The top of the range, and past it.
     CHECK(exported(1500, 1599, 100) == Pair({61440, 65495}));
     CHECK(exported(2, 1600, 100) == Pair({-1, -1}));

@@ -205,19 +205,13 @@ void audioSection(ObjectInspector& cx) {
         number("arate", "Sample rate", "The clip is resampled to this at export. Lower takes less sound RAM and sounds duller; 22050 is a good middle.",
                float(a.sampleRate), "Hz", "arate", 4000, 44100,
                [](splash::Object& ob, float v) { ob.audio->sampleRate = static_cast<int>(std::lround(v)); });
-        // Far stays more than Near: either one takes the other along.
-        constexpr float kGap = 0.1f;
         const float most = splash::maxSoundDistance(doc.scene().settings.gteScaling);
         number("anear", "Near", "Audio.PlayAt plays the clip at full volume up to this distance from the camera. A script can give its own.",
-               a.nearDistance, "m", "anear", 0, std::max(most - kGap, 0.0f), [](splash::Object& ob, float v) {
-                   ob.audio->nearDistance = v;
-                   ob.audio->farDistance = std::max(ob.audio->farDistance, v + kGap);
-               });
+               a.nearDistance, "m", "anear", 0, splash::maxNear(most),
+               [most](splash::Object& ob, float v) { splash::setNear(*ob.audio, v, most); });
         number("afar", "Far", "Audio.PlayAt is silent from this distance on, and gets quieter from Near to here. A script can give its own.",
-               a.farDistance, "m", "afar", kGap, std::max(most, kGap), [](splash::Object& ob, float v) {
-                   ob.audio->farDistance = v;
-                   ob.audio->nearDistance = std::clamp(ob.audio->nearDistance, 0.0f, v - kGap);
-               });
+               a.farDistance, "m", "afar", splash::kSoundGap, std::max(most, splash::kSoundGap),
+               [](splash::Object& ob, float v) { splash::setFar(*ob.audio, v); });
         toggleRow("aloop", "Loop", "Plays again from the start when it ends, until stopped.", a.loop,
                   [](splash::Object& ob) { ob.audio->loop = !ob.audio->loop; });
         toggleRow("atrim", "Trim silence", "Cuts the quiet part at the start of the file, so it plays the moment it is triggered.",

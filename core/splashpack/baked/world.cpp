@@ -53,7 +53,7 @@ std::optional<ExportResult> loadScriptsAndAudio(BakedExport& bk) {
     for (const FlatObject* fo : audioSources) {
         const AudioComponent& a = *fo->object->audio;
         const float most = maxSoundDistance(scene.settings.gteScaling);
-        // An untouched pair is written as the engine's own at any scaling.
+        // An untouched Far is cut to that at a small scaling.
         const AudioComponent untouched;
         if (a.farDistance > most && (a.farDistance != untouched.farDistance || a.nearDistance != untouched.nearDistance))
             res.errors.push_back("object '" + fo->object->name + "': its sound is heard up to " + std::to_string(std::lround(a.farDistance)) +

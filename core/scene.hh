@@ -287,6 +287,17 @@ struct AudioComponent {
 
 // The furthest a clip's farDistance can be: the splashpack holds it as an unsigned 4.12.
 inline float maxSoundDistance(float gteScaling) { return 15.99f * gteScaling; }
+// In the editor Far stays more than Near: either one takes the other along.
+inline constexpr float kSoundGap = 0.1f;
+inline float maxNear(float most) { return std::max(most - kSoundGap, 0.0f); }
+inline void setNear(AudioComponent& a, float v, float most) {
+    a.nearDistance = v;
+    a.farDistance = std::max(std::min(a.farDistance, most), v + kSoundGap);
+}
+inline void setFar(AudioComponent& a, float v) {
+    a.farDistance = v;
+    a.nearDistance = std::clamp(a.nearDistance, 0.0f, v - kSoundGap);
+}
 
 // PSXInteractable
 struct InteractableComponent {

@@ -90,9 +90,8 @@ void writeObjectNames(BakedExport& bk) {
 // A clip's near and far distance, unsigned 4.12 in PS1 units. 0, 0 stands for the
 // engine's own 82, 492, which are 2 m and 12 m at a GTE scaling of 100.
 static std::array<uint16_t, 2> clipDistances(const AudioComponent& a, float gte) {
-    if (a.farDistance > maxSoundDistance(gte)) return {0, 0};
-    const int nearRaw = roundToInt(a.nearDistance / gte * 4096.0f);
-    const int farRaw = std::max(roundToInt(a.farDistance / gte * 4096.0f), nearRaw + 1);
+    const int farRaw = std::clamp(roundToInt(a.farDistance / gte * 4096.0f), 1, 0xffff);
+    const int nearRaw = std::min(roundToInt(a.nearDistance / gte * 4096.0f), farRaw - 1);
     if (nearRaw == 82 && farRaw == 492) return {0, 0};
     return {uint16_t(nearRaw), uint16_t(farRaw)};
 }
