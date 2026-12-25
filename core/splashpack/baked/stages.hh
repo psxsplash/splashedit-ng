@@ -39,8 +39,16 @@ struct BgOut {
 
 struct ShadowOut {
     uint16_t object;
+    uint8_t mode;
     uint8_t darkness;
     uint16_t size;
+    uint32_t bumpBytes;
+};
+
+// A spawn pool: a run of copies of one object in the game object table.
+struct PoolOut {
+    uint16_t first, count;
+    std::string name;
 };
 
 struct BakedExport {
@@ -61,6 +69,8 @@ struct BakedExport {
 
     std::map<std::string, std::unique_ptr<Mesh>> meshes;
     std::deque<Mesh> terrainMeshes;  // built from terrain grids, one per terrain object
+    std::map<const Object*, TerrainComponent> terrainGrids;  // the grids they were built from
+    bool hasHeightmaps = false;
     std::map<std::string, Image> images;
     std::deque<PsxTexture> textureStore;
     std::function<const Mesh*(const std::string&)> meshFor;
@@ -110,6 +120,7 @@ struct BakedExport {
     bool hasShadows = false;
     std::vector<size_t> shiny;
     bool hasShine = false;
+    std::vector<PoolOut> pools;
     std::vector<particles::Record> emitters;
     bool hasParticles = false;
 
@@ -131,6 +142,8 @@ struct BakedExport {
     size_t backgroundTableOffsetPos = 0;
     size_t shineTableOffsetPos = 0;
     size_t particleTableOffsetPos = 0;
+    size_t spawnPoolTableOffsetPos = 0;
+    size_t terrainTableOffsetPos = 0;
     std::vector<size_t> luaOffsetPos;
     std::vector<size_t> meshOffsetPos;
     std::function<void(BinWriter&, const ExpObject&, const PsxTri&)> writeTri;
@@ -145,7 +158,9 @@ void setupLoaders(BakedExport& bk);
 void buildMemCard(BakedExport& bk);
 void collectLights(BakedExport& bk);
 std::optional<ExportResult> collectExporters(BakedExport& bk);
+std::optional<ExportResult> copySpawnPools(BakedExport& bk);
 void orderExporters(BakedExport& bk);
+std::optional<ExportResult> listSpawnPools(BakedExport& bk);
 std::optional<ExportResult> bakeSkins(BakedExport& bk);
 std::optional<ExportResult> buildTriangles(BakedExport& bk);
 
@@ -207,6 +222,8 @@ void writeShine(BakedExport& bk);
 void writeParticleTable(BakedExport& bk);
 void writeMemCardRecord(BakedExport& bk);
 void writeStreamTable(BakedExport& bk);
+void writeSpawnPools(BakedExport& bk);
+void writeTerrains(BakedExport& bk);
 
 // The .geo, .vram and .spu files and the memory stats (baked/files.cpp).
 void saveSplashpackAndGeo(BakedExport& bk);

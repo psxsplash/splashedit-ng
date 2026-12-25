@@ -25,7 +25,7 @@ void standalonePlayerSection(ProjectSettings& cx) {
         }
         auto save = [&](splash::PlayerSettings next) {
             if (editor::savePlayerSettings(root, next)) ps = std::move(next);
-            else notify(st, "Cannot write " + utf8(root / "player.json"), true);
+            else notify(st, "Cannot write " + utf8(splash::projectSettingsFile(root, "player.json")), true);
             readAt = now;
         };
         // Inside the project a picked file is kept relative, so the project can move.
@@ -166,7 +166,7 @@ void standalonePlayerSection(ProjectSettings& cx) {
                 "A folder whose contents Export Standalone Player copies into the player folder: a game, redux or config "
                 "folder in it adds to the player's own; anything else must not already be in the player folder.",
                 &splash::PlayerSettings::extraFiles, "None", 2);
-        pnote("Saved in player.json. The window title and the icon pcsx-redux shows while it runs are pcsx-redux's own for now.");
+        pnote("The window title and the icon pcsx-redux shows while it runs are pcsx-redux's own for now.");
         if (namedRectsOn() && ImGui::GetFrameCount() > 1 && !root.empty()) {
             const std::string now2 = "player settings: name " + (ps.name.empty() ? std::string("default") : ps.name) + " exe " +
                                      (ps.exe.empty() ? std::string("default") : ps.exe) + " linear " + (ps.linearFiltering ? "on" : "off") +

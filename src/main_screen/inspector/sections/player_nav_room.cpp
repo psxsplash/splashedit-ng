@@ -287,6 +287,16 @@ void roomSection(ObjectInspector& cx) {
         const int rvp = reverbCombo("obj.rreverb", row("lrreverb", "Reverb", roomTip.c_str()), rm.reverb, "Scene's");
         if (rvp >= 0) doc.edit(path, [rvp](splash::Object& ob) { ob.room->reverb = rvp; });
         report("roomreverb", "reverb: room " + o->name + " " + reverbKey(rm.reverb));
+        {
+            const ImRect sr = row("lrstart", "At start", "What the game draws of this room when the scene loads. Through portals: when the camera is in it "
+                                                         "or sees it through a portal. Hidden: never. Always: every frame, for rooms without portals; what is seen "
+                                                         "through its own portals is not. "
+                                                         "Scripts (Room.SetVisible) and room tracks change it.");
+            nameRect("obj.rstart", sr);
+            static const char* const starts[3] = {"Through portals", "Hidden", "Always"};
+            const int pick = dropdownMenu("obj.rstart", sr, nullptr, starts[int(rm.start)], {starts[0], starts[1], starts[2]}, int(rm.start));
+            if (pick >= 0) doc.edit(path, [pick](splash::Object& ob) { ob.room->start = splash::RoomStart(pick); });
+        }
         // What the last live export made of this room. Drawn from the first
         // frame, so nothing below moves when the export lands.
         const std::optional<splash::ExportResult>& res = st.live.result();

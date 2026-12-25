@@ -113,6 +113,11 @@ std::vector<Color> meshColors(const FlatObject& fo, const MeshComponent& mc, con
     if (mode == VertexColorMode::Painted && mc.paint.size() != m.positions.size()) mode = VertexColorMode::Baked;
     std::vector<Vec3> lightNormals;
     if (mode == VertexColorMode::Baked) lightNormals = mc.smoothNormals ? smoothNormals(m) : m.normals;
+    // A mesh that faces the camera has no heading of its own: baked as the
+    // average of eight round the circle, so its light does not depend on where
+    // it was placed pointing.
+    std::vector<FlatObject> turns;
+    if (mode == VertexColorMode::Baked) turns = facingTurns(fo);
     for (size_t i = 0; i < m.positions.size(); i++) {
         switch (mode) {
             case VertexColorMode::Painted:
@@ -125,6 +130,17 @@ std::vector<Color> meshColors(const FlatObject& fo, const MeshComponent& mc, con
                 out[i] = hasColors ? Color{m.colors[i][0], m.colors[i][1], m.colors[i][2]} : Color{0.5f, 0.5f, 0.5f};
                 break;
             default:
+                if (!turns.empty()) {
+                    Color sum;
+                    for (const FlatObject& t : turns) {
+                        const Color c = bake(t.localToWorld.point(m.positions[i]), normalized(rotate(t.worldRotation, lightNormals[i])),
+                                             lights, ambient);
+                        sum = {sum.r + c.r, sum.g + c.g, sum.b + c.b};
+                    }
+                    const float n = float(turns.size());
+                    out[i] = {sum.r / n, sum.g / n, sum.b / n};
+                    break;
+                }
                 out[i] = bake(fo.localToWorld.point(m.positions[i]),
                               normalized(rotate(fo.worldRotation, lightNormals[i])), lights, ambient);
                 break;

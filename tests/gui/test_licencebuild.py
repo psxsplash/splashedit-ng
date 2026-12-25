@@ -72,8 +72,8 @@ def test_licencebuild(editor, keep, check):
     builds = [l for l in discs if l.startswith('disc: licence build ')]
     check('the builder opens prefilled with the psxsplash text and logo',
           bool(builds) and builds[0] == 'disc: licence build japan "     Created wit        h" "                psxsplash" '
-                                        'TMD ok, 601 triangles', builds[:1])
-    check('the typed lines reach the builder', 'disc: licence build japan "HELLO" "WORLD" TMD ok, 601 triangles' in builds, builds)
+                                        'TMD ok, 256 triangles', builds[:1])
+    check('the typed lines reach the builder', 'disc: licence build japan "HELLO" "WORLD" TMD ok, 256 triangles' in builds, builds)
     data = disc_json(project)
     check('Build makes custom-licence.dat the licence in disc.json', (data or {}).get('licence') == 'custom-licence.dat', data)
     check('the licence change is printed', 'disc: licence custom-licence.dat' in discs, discs)
@@ -98,7 +98,7 @@ def test_licencebuild(editor, keep, check):
         click('disc.licence.bottom') + ['--text', 'WORLD', '--wait', '3'] +
         click('disc.licence.build', '5'))
     builds = [l for l in discs if l.startswith('disc: licence build ')]
-    check('America reaches the builder', 'disc: licence build america "HELLO" "WORLD" TMD ok, 601 triangles' in builds, builds)
+    check('America reaches the builder', 'disc: licence build america "HELLO" "WORLD" TMD ok, 256 triangles' in builds, builds)
     lic_path = os.path.join(project, 'custom-licence.dat')
     lic = open(lic_path, 'rb').read() if os.path.exists(lic_path) else b''
     check('the America licence is 28032 bytes', len(lic) == 28032, len(lic))

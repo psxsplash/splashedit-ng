@@ -22,8 +22,13 @@ uint32_t orderingTableNeed(const Scene& scene, const std::vector<ExpObject>& obj
         mx = any ? vmax(mx, p) : p;
         any = true;
     };
-    for (const ExpObject& e : objs)
+    for (const ExpObject& e : objs) {
         for (const Vec3& v : e.mesh->positions) add(e.flat->localToWorld.point(v));
+        if (facingOf(*e.obj) == Facing::None) continue;
+        const Bounds b = drawnBounds(e).second;
+        add(b.min());
+        add(b.max());
+    }
     if (any && eyeAbove > 0) add(Vec3{mx.x, mx.y + eyeAbove, mx.z});
     for (const Vec3& p : eyes) add(p);
     for (const Cutscene& c : scene.cutscenes)
@@ -75,10 +80,7 @@ BumpNeed bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& obj
     auto fogBytes = [&](const ExpObject& e, const PsxTri& t) -> uint64_t {
         if (!fog) return 0;
         const PsxTexture* tex = e.finalTextures[size_t(t.textureIndex)];
-        const bool masked = tex->cutout && tex->hasPalette &&
-                            ((tex->bitDepth == BitDepth::Bpp4 && vram.fogMaskClut4 >= 0) ||
-                             (tex->bitDepth == BitDepth::Bpp8 && vram.fogMaskClut8 >= 0));
-        return masked ? kFragTexturedTri : kFragGouraudTri;
+        return foggedByMask(*tex, vram) ? kFragTexturedTri : kFragGouraudTri;
     };
     uint64_t n = kNearPlaneAllowance;
     // A shiny triangle draws its overlay (a textured triangle), and with a
@@ -124,6 +126,10 @@ BumpNeed bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& obj
                 case UIElementType::Progress: n += 2 * (kFragRect + (el.blend != UIBlend::Opaque ? kFragTPage : 0)); break;
                 case UIElementType::Line: n += kFragLine + (el.blend != UIBlend::Opaque ? kFragTPage : 0); break;
                 case UIElementType::Image: n += 2 * kFragTexturedTri; break;
+                // Its draw mode goes in a TPage before it; gouraud or not can change from Lua.
+                case UIElementType::Triangle:
+                    n += (el.texture.empty() && el.sheet.empty() ? kFragGouraudTri : kFragTexturedTri) + kFragTPage;
+                    break;
                 case UIElementType::Text:
                     if (!effectiveFont(cv, el).empty()) n += kFragTPage + uint64_t(kUiTextMax) * kFragSprite;
                     break;

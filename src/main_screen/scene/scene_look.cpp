@@ -37,7 +37,7 @@ ObjectLook lookOf(const splash::Object& o, bool expanded) {
     if (o.terrain) return lookOf(K::Terrain);
     if (o.path && !o.mesh) return lookOf(K::Path);
     if (o.particles && !o.mesh) return lookOf(K::Particles);
-    if (o.mesh) return lookOf(K::Mesh);
+    if (o.mesh) return o.mesh->hidden ? ObjectLook{icon::eyeOff, kind::mesh} : lookOf(K::Mesh);
     if (o.script && !o.collider) return {icon::script, kind::script};
     if (o.player) return lookOf(K::Player);
     if (o.trigger) return lookOf(K::Trigger);
@@ -187,16 +187,6 @@ static bool treeMatches(const splash::Object& o, const std::string& filter) {
 static bool isUnder(const editor::ObjectPath& p, const editor::ObjectPath& ancestor) {
     return p.size() >= ancestor.size() && std::equal(ancestor.begin(), ancestor.end(), p.begin());
 }
-
-RowDragState& rowDragState() {
-    static RowDragState s;
-    return s;
-}
-
-int g_rowDragEscaped = -1;  // the frame Escape ended a drag
-
-// A row is dragged, or Escape ended a drag this frame (so it closes nothing).
-bool rowDragging() { return rowDragState().dragging || g_rowDragEscaped == ImGui::GetFrameCount(); }
 
 // While a row is dragged: the drop the mouse points at over row `rr`, which
 // shows the object at `path` (its top quarter drops before it, the bottom

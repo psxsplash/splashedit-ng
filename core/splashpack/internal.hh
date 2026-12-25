@@ -37,6 +37,7 @@
 #include "particles.hh"
 #include "shadow.hh"
 #include "skin.hh"
+#include "facing.hh"
 #include "texture.hh"
 #include "terrain.hh"
 #include "vrampacker.hh"
@@ -72,6 +73,25 @@ struct SceneLight {
     float r, g, b, intensity, spotAngle, innerSpotAngle;
 };
 
+// A terrain as psxsplash's terrain table holds it (src/terrain.hh there).
+struct HeightmapOut {
+    int cells = 0;                          // per side, a multiple of 16
+    int32_t originX = 0, originZ = 0;       // the grid's corner from the object, raw units
+    int32_t cellX = 0, cellZ = 0;           // 1/65536 raw units
+    std::vector<int16_t> heights;           // (cells + 1)^2, raw units, Y down
+    std::vector<uint8_t> colours;           // (cells + 1)^2, an index in palette
+    std::vector<uint8_t> layers;            // cells^2
+    struct Layer {
+        std::array<std::array<uint8_t, 3>, 256> palette{};
+        int texture = -1;                   // in finalTextures once they are packed, -1 untextured
+    };
+    std::vector<Layer> layer;
+    int tileShift = 0;                      // a texture copy spans 1 << tileShift cells
+    int lodCells = 0;                       // quads of one cell are drawn up to here
+    int quadBudget = 0;                     // quads a frame the engine stays under where it can
+    int maxQuads = 0;                       // most quads a frame
+};
+
 struct ExpObject {
     const FlatObject* flat;
     const Object* obj;
@@ -89,6 +109,7 @@ struct ExpObject {
     std::optional<Bounds> pieceBounds{};     // streaming cut this object: mesh-space bounds of its part
     const Shine* shine = nullptr;            // the shine the object draws (its first shiny material's)
     PsxTexture* shineTexture = nullptr;      // its reflection texture, every texel STP
+    std::shared_ptr<HeightmapOut> heightmap;  // a terrain the engine draws from its grid; it has no tris
 };
 
 // A runtime point light (light table, v24). Scene order is table order, which
@@ -97,6 +118,7 @@ struct RuntimeLight {
     const FlatObject* flat;
     const LightComponent* light;
 };
+constexpr int kMaxSceneTerrains = 4;     // MAX_SCENE_TERRAINS in psxsplash terrain.hh
 constexpr size_t kMaxSceneLights = 16;   // MAX_SCENE_LIGHTS in psxsplash lightmath.hh
 // psxsplash screenfx.cpp kMaskY: its dither masks (32 words) and CLUT (16) at x 960..1007, rows 456-463.
 constexpr int kScreenFxMaskY = 456;
@@ -187,11 +209,41 @@ PsxVert toPsxVertex(Vec3 vertex, float gte, Vec3 normal, Vec2 uv, int width, int
 
 void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, Color ambient, ExportResult& res);
 
+// Whether fog on this texture goes through the mask CLUT of its depth (Tri
+// flag 0x2), which leaves its transparent texels alone.
+inline bool foggedByMask(const PsxTexture& tex, const VramLayout& vram) {
+    return tex.cutout && tex.hasPalette &&
+           ((tex.bitDepth == BitDepth::Bpp4 && vram.fogMaskClut4 >= 0) || (tex.bitDepth == BitDepth::Bpp8 && vram.fogMaskClut8 >= 0));
+}
+
+// Why psxsplash cannot draw the object's terrain from its grid, empty when it
+// can: it is exported as a mesh then.
+std::string heightmapProblem(const ExpObject& e, const TerrainComponent& t, float gte);
+// Fills e.heightmap from the terrain's grid, and e.drawn for the decals on it.
+// `colours`: of the terrain mesh's vertices, which are the grid's points.
+void buildHeightmap(ExpObject& e, const TerrainComponent& t, float gte, const std::vector<Color>& colours);
+size_t heightmapBytes(const HeightmapOut& h);
+
 bool lightReaches(const RuntimeLight& rl, const Mat34& m, const Bounds& local);
 
 // A world box as 6 fp12 words, min then max, Y down.
 void writeWorldBox(BinWriter& w, const Vec3& mn, const Vec3& mx, float gte);
 void writeWorldAabb(BinWriter& w, const Mat34& m, const Bounds& local, float gte);
+
+// Where an object's triangles can be, for everything that culls or lights by
+// a box: its (cut) mesh bounds through its transform, or, for one that faces
+// the camera, the world box of every way it can turn, with no transform left.
+std::pair<Mat34, Bounds> drawnBounds(const ExpObject& e);
+
+// The triangles' corners as the BVH, the rooms and the streaming take them:
+// the mesh-space ones with the object's transform, or, for one that faces the
+// camera, three points per triangle spanning the box it turns in, already in
+// world space (kept in `store`).
+struct CullPoints {
+    Mat34 toWorld;
+    const std::vector<Vec3>* points;
+};
+CullPoints cullPoints(const ExpObject& e, std::deque<std::vector<Vec3>>& store);
 
 void writeRotation(BinWriter& w, Quat q);
 

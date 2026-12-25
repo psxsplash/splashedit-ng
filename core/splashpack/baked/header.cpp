@@ -78,13 +78,17 @@ void writeHeader(BakedExport& bk) {
     const bool v34 = std::any_of(exporters.begin(), exporters.end(), [](const ExpObject& e) {
         return std::any_of(e.tris.begin(), e.tris.end(), [](const PsxTri& t) { return t.blend != Blend::Opaque; });
     });
-    // v35 changes no layout either: some meshes are compact (compactmesh.hh).
-    const bool v35 = st.compactMeshes > 0;
+    // v35 adds the spawn pool table offset (4 bytes at 176).
+    // v36 adds the terrain table offset (4 bytes at 180).
+    // v37 changes no layout: some meshes are compact (compactmesh.hh).
+    const bool v37 = st.compactMeshes > 0;
+    const bool v36 = v37 || bk.hasHeightmaps;
+    const bool v35 = v36 || !bk.pools.empty();
     const bool v33 = v35 || v34 || turnRaw != 80 || sprintByte != 0 || threshRaw != 64;
     const bool v30Header = hasShine || manySkinClips || hasParticles || v33;
     w.u8('S');
     w.u8('P');
-    w.u16(v35 ? kCompactMeshVersion : v34 ? 34 : v33 ? 33 : hasParticles ? particles::kSplashpackVersion : manySkinClips ? 31 : hasShine ? 30 : !backgrounds.empty() ? 29 : hasShadows ? 28 : 27);
+    w.u16(v37 ? kCompactMeshVersion : v36 ? 36 : v35 ? 35 : v34 ? 34 : v33 ? 33 : hasParticles ? particles::kSplashpackVersion : manySkinClips ? 31 : hasShine ? 30 : !backgrounds.empty() ? 29 : hasShadows ? 28 : 27);
     w.u16(uint16_t(luaFiles.size()));
     w.u16(uint16_t(exporters.size()));
     res.stats.gameObjects = int(exporters.size());
@@ -203,6 +207,14 @@ void writeHeader(BakedExport& bk) {
         w.u8(uint8_t(sprintByte));
         w.u8(uint8_t(threshRaw));
     }
+    if (v35) {
+        bk.spawnPoolTableOffsetPos = w.pos();
+        w.u32(0);
+    }
+    if (v36) {
+        bk.terrainTableOffsetPos = w.pos();
+        w.u32(0);
+    }
 }
 
 void writeLuaMetadata(BakedExport& bk) {
@@ -239,8 +251,10 @@ void writeGameObjects(BakedExport& bk) {
         // A streamed object draws nothing until the stream table attaches its region.
         w.u16(streamed[oi] ? 0 : uint16_t(e.tris.size()));
         w.i16(e.obj->script ? luaIndex(e.obj->script->lua) : int16_t(-1));
-        w.u32((e.obj->startActive ? 1u : 0u) | (e.obj->skin ? 0x10u : 0u) | (hasLights && e.dynamicLit ? 0x10000u : 0u) |
-              (hasLights && e.dynamicLitSmooth ? 0x20000u : 0u) | (bk.compact[oi] ? kCompactMeshFlag : 0u));
+        w.u32((e.obj->loadsActive() ? 1u : 0u) | (e.obj->skin ? 0x10u : 0u) | (e.obj->mesh && e.obj->mesh->hidden ? 0x40u : 0u) |
+              (hasLights && e.dynamicLit ? 0x10000u : 0u) |
+              (hasLights && e.dynamicLitSmooth ? 0x20000u : 0u) | (uint32_t(facingOf(*e.obj)) << 18) |
+              (bk.compact[oi] ? kCompactMeshFlag : 0u));
         {
             auto it = std::find_if(interactables.begin(), interactables.end(),
                                    [&](const FlatObject* fo) { return fo->object == e.obj; });
@@ -248,7 +262,8 @@ void writeGameObjects(BakedExport& bk) {
         }
         w.u16(0);       // uv offset (legacy)
         w.u32(0);       // event mask
-        writeWorldAabb(w, e.flat->localToWorld, e.pieceBounds ? *e.pieceBounds : e.mesh->bounds(), gte);
+        const auto [toWorld, bounds] = drawnBounds(e);
+        writeWorldAabb(w, toWorld, bounds, gte);
     }
 }
 

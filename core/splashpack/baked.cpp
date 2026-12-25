@@ -14,7 +14,9 @@ ExportResult exportSplashpackBaked(const Scene& scene, const fs::path& root, con
     buildMemCard(bk);
     collectLights(bk);
     if (auto r = collectExporters(bk)) return std::move(*r);
+    if (auto r = copySpawnPools(bk)) return std::move(*r);
     orderExporters(bk);
+    if (auto r = listSpawnPools(bk)) return std::move(*r);
     if (auto r = bakeSkins(bk)) return std::move(*r);
     if (auto r = buildTriangles(bk)) return std::move(*r);
     prepareCanvases(bk);
@@ -64,6 +66,8 @@ ExportResult exportSplashpackBaked(const Scene& scene, const fs::path& root, con
     writeParticleTable(bk);
     writeMemCardRecord(bk);
     writeStreamTable(bk);
+    writeSpawnPools(bk);
+    writeTerrains(bk);
     saveSplashpackAndGeo(bk);
     writeVramFile(bk);
     writeSpuFile(bk);

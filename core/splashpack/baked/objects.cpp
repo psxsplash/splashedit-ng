@@ -137,6 +137,9 @@ std::optional<ExportResult> collectExporters(BakedExport& bk) {
             continue;
         }
         ExpObject e{&fo, fo.object, &*fo.object->mesh, nullptr, {}, {}, {}, {}, {}, {}};
+        if (e.mc->facing != Facing::None && facingOf(*e.obj) == Facing::None)
+            res.warnings.push_back(e.obj->name + ": " + facingProblem(*e.obj) +
+                                   " does not turn to the camera on the console; its Face camera is left out");
         try {
             if (fo.object->terrain) {
                 // A terrain's mesh comes from its grid (the editor's copy, or
@@ -152,6 +155,7 @@ std::optional<ExportResult> collectExporters(BakedExport& bk) {
                                            std::to_string(kTerrainMaxLayers) + " layers; the materials past them are not used");
                 terrainMeshes.push_back(buildTerrainMesh(t, int(e.mc->materials.size())));
                 e.mesh = &terrainMeshes.back();
+                bk.terrainGrids[fo.object] = std::move(t);
             } else {
                 e.mesh = meshFor(e.mc->mesh);
             }
@@ -245,6 +249,88 @@ std::optional<ExportResult> collectExporters(BakedExport& bk) {
     return std::nullopt;
 }
 
+// Spawn pools: an object with a pool exports as that many copies of itself,
+// back to back, each an ordinary game object (its own triangles, collider, skin
+// and BVH refs), so every count and meter sees them. The engine loads them
+// inactive and Scene.Spawn hands them out.
+std::optional<ExportResult> copySpawnPools(BakedExport& bk) {
+    auto& res = bk.res;
+    for (const FlatObject& fo : bk.flat) {
+        const Object& o = *fo.object;
+        if (!fo.activeInHierarchy || o.spawnPool <= 0) continue;
+        const std::string where = o.name + ": ";
+        if (o.spawnPool > kMaxSpawnPoolCopies)
+            res.errors.push_back(where + "a spawn pool holds at most " + std::to_string(kMaxSpawnPoolCopies) +
+                                 " copies, this one asks for " + std::to_string(o.spawnPool));
+        if (!o.mesh && !o.script)
+            res.errors.push_back(where + "a spawn pool's object needs a Mesh or a Script component, there is nothing to spawn");
+        const char* comp = o.player ? "Player" : o.trigger ? "Trigger" : o.interactable ? "Interactable" : o.agent ? "Agent"
+                         : o.navigation ? "Navigation" : o.room ? "Room" : o.portal ? "Portal" : o.walkoff ? "Walk-off zone"
+                         : o.path ? "Path" : o.followPath ? "Follow path" : o.fixedCamera ? "Fixed camera" : o.terrain ? "Terrain"
+                         : o.particles ? "Particle Emitter" : o.decal ? "Decal" : o.light ? "Light" : nullptr;
+        if (comp)
+            res.errors.push_back(where + "a spawn pool's object cannot have a " + comp +
+                                 " component: the copies would share it. Remove it or set Pool to Off");
+        if (o.collider && o.collider->kind == ColliderKind::Static)
+            res.warnings.push_back(where + "a Static collider only shapes the navigation, and a spawn pool's copies are not in it: "
+                                           "set it to Dynamic to block the player");
+        auto driven = [&](const CutsceneTrack& t) {
+            return t.target == o.name && ((int(t.type) >= 2 && int(t.type) <= 4) || t.type == TrackType::ObjectUVOffset);
+        };
+        for (const Cutscene& c : bk.scene.cutscenes)
+            if (std::any_of(c.tracks.begin(), c.tracks.end(), driven))
+                res.warnings.push_back(where + "cutscene \"" + c.name + "\" has a track for it, which only moves the pool's first copy");
+        for (const Animation& a : bk.scene.animations)
+            if (std::any_of(a.tracks.begin(), a.tracks.end(), driven))
+                res.warnings.push_back(where + "animation \"" + a.name + "\" has a track for it, which only moves the pool's first copy");
+        if (!o.children.empty())
+            res.warnings.push_back(where + "a spawn pool copies the object alone; its children are exported once "
+                                           "and do not move with a spawned copy");
+    }
+    if (!res.ok()) return res;
+    std::vector<ExpObject> out;
+    out.reserve(bk.exporters.size());
+    for (ExpObject& e : bk.exporters) {
+        for (int c = 1; c < e.obj->spawnPool; c++) out.push_back(e);
+        out.push_back(std::move(e));
+    }
+    bk.exporters = std::move(out);
+    if (bk.exporters.size() > size_t(kMaxObjects))
+        res.errors.push_back("the scene exports " + std::to_string(bk.exporters.size()) +
+                             " objects (spawn pool copies included) and a splashpack holds " + std::to_string(kMaxObjects) +
+                             ". Lower a Spawn pool or merge small props into one mesh");
+    if (!res.ok()) return res;
+    return std::nullopt;
+}
+
+// The runs of copies for the spawn pool table, in object order.
+std::optional<ExportResult> listSpawnPools(BakedExport& bk) {
+    auto& res = bk.res;
+    const auto& ex = bk.exporters;
+    for (size_t i = 0; i < ex.size();) {
+        const Object& o = *ex[i].obj;
+        size_t j = i + 1;
+        while (j < ex.size() && ex[j].obj == &o) j++;
+        if (o.spawnPool > 0) {
+            const std::string name = o.spawnPoolName.empty() ? o.name : o.spawnPoolName;
+            if (std::any_of(bk.pools.begin(), bk.pools.end(), [&](const PoolOut& p) { return p.name == name; }))
+                res.errors.push_back(o.name + ": another spawn pool is already called \"" + name +
+                                     "\"; Scene.Spawn would only find the first. Give each pool its own name");
+            bk.pools.push_back({uint16_t(i), uint16_t(j - i), name});
+        }
+        i = j;
+    }
+    if (bk.pools.size() > size_t(kMaxSpawnPools))
+        res.errors.push_back("the scene has " + std::to_string(bk.pools.size()) + " spawn pools and psxsplash holds " +
+                             std::to_string(kMaxSpawnPools));
+    if (!res.ok()) return res;
+    res.stats.spawnPools = int(bk.pools.size());
+    return std::nullopt;
+}
+
+// A pool's second and later copies: what is said about the object is said once.
+bool laterCopy(const std::vector<ExpObject>& ex, size_t i) { return i > 0 && ex[i].obj->spawnPool > 0 && ex[i - 1].obj == ex[i].obj; }
+
 void orderExporters(BakedExport& bk) {
     auto& options = bk.options;
     auto& exporters = bk.exporters;
@@ -289,8 +375,8 @@ std::optional<ExportResult> bakeSkins(BakedExport& bk) {
             continue;
         }
         if (skins.size() == 16) {
-            res.errors.push_back(where + "more than 16 skinned meshes in the scene");
-            continue;
+            res.errors.push_back(where + "more than 16 skinned meshes in the scene (each copy of a spawn pool is one)");
+            break;
         }
         SkinOut so{i, {}, sk.joints.size(), {}, {}};
         bool clamped = false;
@@ -315,7 +401,7 @@ std::optional<ExportResult> bakeSkins(BakedExport& bk) {
             for (auto& m : errs) res.errors.push_back(where + m);
             so.clips.push_back(std::move(b));
         }
-        if (clamped)
+        if (clamped && !laterCopy(exporters, i))
             res.warnings.push_back(where + "bone values outside the 4.12 range were clamped (bone moves more than " +
                                    std::to_string(int(8 * gte)) + " units from its bind position?)");
         {
@@ -344,8 +430,9 @@ std::optional<ExportResult> buildTriangles(BakedExport& bk) {
         if (runtimeLights.empty() || e.obj->skin) continue;  // the engine does not light skinned meshes
         size_t reaching = 0;
         std::string names;
+        const auto [toWorld, bounds] = drawnBounds(e);
         for (const RuntimeLight& rl : runtimeLights)
-            if (lightReaches(rl, e.flat->localToWorld, e.mesh->bounds())) {
+            if (lightReaches(rl, toWorld, bounds)) {
                 reaching++;
                 names += (names.empty() ? "" : ", ") + rl.flat->object->name;
             }
@@ -356,14 +443,41 @@ std::optional<ExportResult> buildTriangles(BakedExport& bk) {
             case DynamicLighting::Auto: e.dynamicLit = reaching > 0; break;
         }
         e.dynamicLitSmooth = e.dynamicLit && e.mc->dynamicLighting == DynamicLighting::Smooth;
-        if (e.dynamicLit && reaching > kMaxLightsPerMesh)
+        if (e.dynamicLit && reaching > kMaxLightsPerMesh && !laterCopy(exporters, size_t(&e - exporters.data())))
             res.warnings.push_back(e.obj->name + ": " + std::to_string(reaching) +
                                    " runtime point lights reach it and the PS1 lights a mesh with " +
                                    std::to_string(kMaxLightsPerMesh) + " (the first in scene order): " + names);
     }
     const auto& a = bk.scene.settings.ambient;
     const Color ambient{a[0], a[1], a[2]};
-    for (ExpObject& e : exporters) buildTris(e, gte, e.dynamicLit ? bakedOnlyLights : lights, ambient, res);
+    int heightmaps = 0;
+    for (ExpObject& e : exporters) {
+        if (auto grid = bk.terrainGrids.find(e.obj); grid != bk.terrainGrids.end()) {
+            const bool asMesh = e.obj->terrain->asMesh;
+            std::string problem = asMesh ? std::string() : heightmapProblem(e, grid->second, gte);
+            if (problem.empty() && heightmaps >= kMaxSceneTerrains)
+                problem = "the scene has " + std::to_string(kMaxSceneTerrains) + " terrains before it, the most the console draws from their grids";
+            if (!asMesh && problem.empty()) {
+                buildHeightmap(e, grid->second, gte, meshColors(*e.flat, *e.mc, *e.mesh, lights, ambient));
+                bk.hasHeightmaps = true;
+                const auto [lo, hi] = std::minmax_element(grid->second.heights.begin(), grid->second.heights.end());
+                if (const float most = std::max(-*lo, *hi) * e.flat->lossyScale.y; most > 8 * gte)
+                    res.warnings.push_back(e.obj->name + ": its ground goes " + std::to_string(int(most)) + " m from the object's height, and is cut off flat at " +
+                                           std::to_string(int(8 * gte)) + " m, the most at the scene's GTE scaling");
+                heightmaps++;
+                continue;
+            }
+            if (!asMesh) {
+                res.warnings.push_back(e.obj->name + ": exported as a mesh, which costs far more RAM and time to draw: " + problem);
+                res.stats.terrainMeshes.push_back({int(e.flat - bk.flat.data()), problem});
+            }
+            if (const int n = grid->second.resolution; n > kTerrainMaxMeshResolution)
+                res.errors.push_back(e.obj->name + ": " + std::to_string(n) + " cells a side is too many for a mesh, " +
+                                     std::to_string(kTerrainMaxMeshResolution) + " is the most: lower its resolution" +
+                                     (asMesh ? ", or switch Export as a mesh off" : ""));
+        }
+        buildTris(e, gte, e.dynamicLit ? bakedOnlyLights : lights, ambient, res);
+    }
     if (!res.ok()) return res;
     addDecals(exporters, textureStore, imageFor, gte, res);
     if (!res.ok()) return res;

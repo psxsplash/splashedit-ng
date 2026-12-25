@@ -110,6 +110,7 @@ void SDLCALL onFilePicked(void* kind, const char* const* files, int) {
 }
 
 const SDL_DialogFileFilter kSceneFilter[] = {{"psxsplash scene", "scene"}};
+const SDL_DialogFileFilter kOpenFilter[] = {{"psxsplash scene or project", "scene;psxsplashproj"}};
 
 // The folder New Project's Choose folder... picked, for its Location field.
 std::mutex g_newProjMutex;
@@ -178,6 +179,18 @@ void SDLCALL onTrackPicked(void*, const char* const* files, int) {
 
 const SDL_DialogFileFilter kAudioFilter[] = {{"Audio (WAV, AIFF, MP3, Ogg, FLAC)", splash::kAudioExtensions},
                                                     {"All files", "*"}};
+
+std::mutex g_songMutex;
+
+std::optional<std::string> g_songPicked;
+
+void SDLCALL onSongPicked(void*, const char* const* files, int) {
+    if (!files || !files[0]) return;
+    std::lock_guard<std::mutex> lock(g_songMutex);
+    g_songPicked = files[0];
+}
+
+const SDL_DialogFileFilter kSongFilter[] = {{"Songs (XM, MOD)", "xm;mod"}, {"All files", "*"}};
 
 std::mutex g_movieMutex;
 

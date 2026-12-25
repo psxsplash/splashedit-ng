@@ -81,8 +81,10 @@ add_library(splashcore STATIC
     disc/licence.cpp
     disc/loadtime.cpp
     disc/movie.cpp
+    disc/song.cpp
     disc/sector.cpp
     disc/settings.cpp
+    project_file.cpp
     engine_info.cpp
     player/player.cpp
     player/exe.cpp
@@ -107,6 +109,7 @@ add_library(splashcore STATIC
     timelineevents.cpp
     triggernames.cpp
     terrain.cpp
+    splashpack/heightmap.cpp
     skin.cpp
     texture/quantize.cpp
     texture/convert.cpp
@@ -152,6 +155,7 @@ add_library(splashcore STATIC
     sortcheck.cpp
     compactmesh.cpp
     decal.cpp
+    facing.cpp
     unity_import/yaml.cpp
     unity_import/project.cpp
     unity_import/builtin_meshes.cpp

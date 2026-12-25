@@ -7,6 +7,11 @@ Object readObject(const json& j) {
     o.name = j.at("name").get<std::string>();
     o.active = j.value("active", true);
     o.startActive = j.value("startActive", true);
+    if (j.contains("spawnPool") && j["spawnPool"].is_object()) {
+        const json& sp = j["spawnPool"];
+        o.spawnPool = std::max(0, sp.value("count", 0));
+        o.spawnPoolName = sp.value("name", std::string());
+    }
     if (j.contains("transform")) {
         const json& t = j["transform"];
         if (t.contains("position")) o.transform.position = vec3(t["position"]);
@@ -62,11 +67,13 @@ Object readObject(const json& j) {
                 m.paint = std::move(*p);
             }
             m.keep3dInFixedCameras = c.value("keep3dInFixedCameras", false);
+            m.hidden = c.value("hidden", false);
+            if (c.contains("facing")) m.facing = enumFrom(c["facing"], kFacings);
             {
                 // The shadow keys are the mesh's own even when they hold the default;
-                // keep3dInFixedCameras is written only when on, so an explicit false is known too.
+                // keep3dInFixedCameras, hidden and facing are written only when on, so an explicit off is known too.
                 json written = writeMesh(m);
-                for (const char* k : {"shadow", "shadowSize", "shadowDarkness", "keep3dInFixedCameras"}) written[k] = nullptr;
+                for (const char* k : {"shadow", "shadowSize", "shadowDarkness", "keep3dInFixedCameras", "hidden", "facing"}) written[k] = nullptr;
                 m.extra = extrasOf(c, written);
             }
             o.mesh = m;
@@ -151,7 +158,16 @@ Object readObject(const json& j) {
             if (c.contains("size")) r.size = vec3(c["size"]);
             if (c.contains("offset")) r.offset = vec3(c["offset"]);
             r.reverb = readReverb(c, "object '" + o.name + "': room");
-            r.extra = extrasOf(c, writeRoom(r));
+            json written = writeRoom(r);
+            if (c.contains("start")) {
+                const std::string start = c["start"].get<std::string>();
+                size_t k = 0;
+                while (k < 3 && start != kRoomStarts[k]) k++;
+                if (k == 3) fail("object '" + o.name + "': room start must be portals, hidden or always, not '" + start + "'");
+                r.start = RoomStart(k);
+                written["start"] = nullptr;
+            }
+            r.extra = extrasOf(c, written);
             o.room = r;
         } else if (type == "fixedCamera") {
             FixedCameraComponent fc;
@@ -214,6 +230,10 @@ Object readObject(const json& j) {
             a.defaultVolume = c.value("defaultVolume", a.defaultVolume);
             a.trimLeadingSilence = c.value("trimLeadingSilence", a.trimLeadingSilence);
             a.reverbSend = c.value("reverbSend", true);
+            a.nearDistance = c.value("nearDistance", a.nearDistance);
+            a.farDistance = c.value("farDistance", a.farDistance);
+            if (!(a.nearDistance >= 0)) fail("object '" + o.name + "': audio nearDistance must be 0 or more");
+            if (!(a.farDistance > a.nearDistance)) fail("object '" + o.name + "': audio farDistance must be more than nearDistance");
             a.extra = extrasOf(c, writeAudio(a));
             o.audio = a;
         } else if (type == "agent") {
@@ -255,9 +275,13 @@ Object readObject(const json& j) {
             t.sizeX = c.value("sizeX", t.sizeX);
             t.sizeZ = c.value("sizeZ", t.sizeZ);
             t.tileCells = c.value("tileCells", t.tileCells);
+            t.detailCells = c.value("detailCells", t.detailCells);
+            t.asMesh = c.value("asMesh", t.asMesh);
             if (!(t.sizeX > 0) || !(t.sizeZ > 0)) fail("object '" + o.name + "': terrain size must be above 0");
             if (t.tileCells < 1 || t.tileCells > 256) fail("object '" + o.name + "': terrain tileCells must be 1..256");
-            t.extra = extrasOf(c, writeTerrain(t));
+            json written = writeTerrain(t);
+            written["detailCells"] = written["asMesh"] = nullptr;
+            t.extra = extrasOf(c, written);
             o.terrain = t;
         } else if (type == "path") {
             PathComponent pc;
@@ -339,7 +363,7 @@ Object readObject(const json& j) {
     }
     for (const json& cj : j.value("children", json::array())) o.children.push_back(readObject(cj));
     if (j.contains("prefab") && !j["prefab"].is_null()) o.prefab = j["prefab"].get<std::string>();
-    o.extra = extrasOf(j, json{{"name", 0}, {"active", 0}, {"startActive", 0}, {"transform", 0}, {"prefab", 0}, {"components", 0},
+    o.extra = extrasOf(j, json{{"name", 0}, {"active", 0}, {"startActive", 0}, {"spawnPool", 0}, {"transform", 0}, {"prefab", 0}, {"components", 0},
                                {"children", 0}});
     return o;
 }
@@ -349,6 +373,11 @@ json writeObject(const Object& o) {
     j["name"] = o.name;
     j["active"] = o.active;
     if (!o.startActive) j["startActive"] = false;
+    if (o.spawnPool > 0 || !o.spawnPoolName.empty()) {
+        json sp = {{"count", o.spawnPool}};
+        if (!o.spawnPoolName.empty()) sp["name"] = o.spawnPoolName;
+        j["spawnPool"] = sp;
+    }
     j["transform"] = {{"position", vec3(o.transform.position)},
                       {"rotation", json::array({o.transform.rotation.x, o.transform.rotation.y,
                                                 o.transform.rotation.z, o.transform.rotation.w})},

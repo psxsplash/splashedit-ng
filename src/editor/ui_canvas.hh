@@ -52,14 +52,14 @@ struct Rect {
 Rect layout(const splash::UIElement& e, Screen s);
 // What the runtime draws: layout() clipped the way UISystem::resolveLayout
 // does (a left or top overhang shrinks the element, at least 1 px, cut at the
-// right and bottom edges).
+// right and bottom edges). A triangle is not clipped, at least 1 px.
 Rect drawn(const splash::UIElement& e, Screen s);
 // Sets the element's rect (or, for a line, moves its endpoints) so that
 // layout() gives `r`, keeping its anchors. A line keeps its size.
 void place(splash::UIElement& e, Rect r, Screen s);
 
 // The front-most visible element of `cv` at screen point (x, y), or -1. Lines
-// count within `slop` pixels.
+// count within `slop` pixels, a triangle by its shape and as near to it.
 int hitTest(const splash::UICanvas& cv, Screen s, float x, float y, float slop = 2);
 
 // The box an element occupies on screen: layout(), or for a line the box
@@ -70,12 +70,27 @@ Rect boundsOf(const splash::UIElement& e, Screen s);
 // through it. Ascending indices; for a rubber band.
 std::vector<int> elementsInBox(const splash::UICanvas& cv, Screen s, float x0, float y0, float x1, float y1);
 
-enum class Handle { None, Move, Left, Top, Right, Bottom, TopLeft, TopRight, BottomLeft, BottomRight, LineFrom, LineTo };
+enum class Handle { None, Move, Left, Top, Right, Bottom, TopLeft, TopRight, BottomLeft, BottomRight, LineFrom, LineTo,
+                    PointA, PointB, PointC };
 // The resize handle of `r` at (x, y), within `slop` pixels of a corner or an
 // edge (corners first); Move inside it; None elsewhere.
 Handle hitHandle(Rect r, float x, float y, float slop);
 // A line's endpoint handle at (x, y) within `slop`; Move near the line; None elsewhere.
 Handle hitLineHandle(const splash::UIElement& line, float x, float y, float slop);
+// Where the handle of a triangle's point `i` sits, its rect being `r`: `inset`
+// pixels from the point towards the middle (at most half way), clear of the
+// rect's own handles.
+std::array<float, 2> pointKnob(const splash::UIElement& e, Rect r, int i, float inset);
+// The handle of the triangle's point at (x, y) within `slop`, else None.
+Handle hitPointHandle(const splash::UIElement& e, Rect r, float x, float y, float inset, float slop);
+// Whether a triangle's point handles are offered: both sides of `r` are at least `room`.
+bool pointHandlesFit(Rect r, float room);
+// The handle of a selected triangle at (x, y): its rect's corners, then its
+// points where they fit, then the rest of the rect as hitHandle has it.
+Handle hitTriangleHandle(const splash::UIElement& e, Rect r, float x, float y, float slop, float inset, float knob, float room);
+// Puts point `i` (0..2) of a triangle at screen pixel (x, y), kept inside its
+// rect; returns where it went.
+std::array<int, 2> setTrianglePoint(splash::UIElement& e, int i, int x, int y, Screen s);
 
 // `start` with handle `h` dragged by (dx, dy) pixels. The opposite edges stay
 // put and the dragged ones stop 1 px short of them, so the size never drops
@@ -152,8 +167,8 @@ struct SharedFields {
     const char* colourLabel = "Colour";  // Tint when all are images, Fill when all are bars
 };
 SharedFields sharedFields(const splash::UICanvas& cv, const std::vector<int>& idx);
-// ---- Sheet-backed images: a UI Image showing one cell of a scene sprite sheet.
-// The sheet an Image names, or nullptr (a plain image, or no sheet of that name).
+// ---- Sheet-backed images: a UI Image or Triangle showing one cell of a scene sprite sheet.
+// The sheet it names, or nullptr (a plain image, or no sheet of that name).
 const splash::SpriteSheet* imageSheet(const splash::Scene& scene, const splash::UIElement& e);
 // Image `e` of canvas `c` shows sheet `sheet` ("" = a plain image again), from
 // cell 0 when the sheet changes. One undo step; false when nothing changed.
@@ -213,8 +228,17 @@ bool deleteCanvas(Document& doc, int c);
 int addFont(Document& doc, const std::string& source);
 // Runs `fn` on font `i`; its name stays (renameFont renames).
 bool editFont(Document& doc, int i, const std::function<void(splash::UIFont&)>& fn, const std::string& mergeKey = {});
+// Shares font `i` with the project's other scenes (UIFont::shared), or makes it
+// the scene's own again. `project` is what the project shares already
+// (splash::readProjectFonts): of its names, the project's definition is taken.
+// The project file is written when the scene is saved.
+bool setFontShared(Document& doc, int i, bool shared, const std::vector<splash::UIFont>& project);
+// Adds one of the project's fonts, shared. Returns its index, or -1 (no
+// change) when the scene has kMaxFonts or one of its name already.
+int addSharedFont(Document& doc, const splash::UIFont& font);
 // Renames font `i` and every text element of every canvas that uses it.
 // Refuses, with the reason in `why`, an empty name or one another font has.
+// A shared font renamed is a new one to the project: other scenes keep the old.
 bool renameFont(Document& doc, int i, const std::string& newName, std::string* why = nullptr);
 // Removes font `i`; text elements that used it go back to the system font.
 bool deleteFont(Document& doc, int i);

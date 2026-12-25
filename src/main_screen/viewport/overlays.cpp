@@ -8,7 +8,8 @@ static ImU32 overlayCol(ImU32 c, unsigned a) { return (c & 0x00ffffffu) | (a << 
 // Portal opening (with its A to B arrow), every Trigger box (the
 // world box the splashpack stores), every Interactable's reach as a ring on
 // the ground plane through its origin, and the last export's nav regions.
-// The selected object's shapes are drawn brighter.
+// The selected object's shapes are drawn brighter; an agent's senses and an
+// Audio clip's Near and Far are drawn only for it.
 
 // Where a nav region sits: its Room's name, or with no Room objects in the
 // scene its connectivity island. Scripted: "<name>", "island-k" or "none";
@@ -219,6 +220,14 @@ static bool meshWorldBounds(const editor::Document& doc, const splash::FlatObjec
     if (mc.mesh.empty()) return false;
     const std::optional<splash::Bounds>& lb = localBounds(doc, mc.mesh);
     if (!lb) return false;
+    if (const splash::Facing facing = splash::facingOf(*fo.object); facing != splash::Facing::None) {
+        splash::Vec3 corners[8];
+        for (int c = 0; c < 8; c++)
+            corners[c] = lb->center + splash::scale({c & 1 ? 1.f : -1.f, c & 2 ? 1.f : -1.f, c & 4 ? 1.f : -1.f}, lb->extents);
+        const splash::Bounds b = splash::facingBounds(facing, fo.localToWorld, corners, 8);
+        *lo = b.min(), *hi = b.max();
+        return true;
+    }
     editor::worldBox(*lb, fo.localToWorld, lo, hi);
     return true;
 }
@@ -258,10 +267,12 @@ const SheetTex* sheetTexture(const editor::Document& doc, const splash::SpriteSh
 }
 }  // namespace
 
-void particleOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const editor::Document& doc,
+void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const editor::Document& doc,
                             const std::vector<splash::FlatObject>& shown) {
     namespace P = splash::particles;
     static std::map<std::string, ParticlePreview> previews;
+    const auto ask = std::exchange(st.particleAsk, std::nullopt);
+    st.particlesAsked.clear();
     const double now = ImGui::GetTime();
     const float gte = doc.scene().settings.gteScaling > 0 ? doc.scene().settings.gteScaling : 100.f;
     viewport::Vec3 right, up, fwd;
@@ -286,31 +297,51 @@ void particleOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 
         if (view.project(toGl(fo.localToWorld.position()), mn, sz, &origin))
             nameRect("vp.particles." + name, ImRect(origin - ImVec2(6, 6), origin + ImVec2(6, 6)));
         if (sit == sheets.end() || sit->cellW < 1 || sit->cellH < 1) continue;
+        const bool pressed = ask && ask->first == name;
+        if (const auto it = previews.find(name); !st.particles && !pressed && (it == previews.end() || !it->second.asked)) continue;
         const splash::SpriteAnim* anim = nullptr;
         for (const splash::SpriteAnim& a : sit->anims)
             if (a.name == pe.anim) anim = &a;
         // The record as exported (world position, no followed object), played.
         P::Record r = P::particleRecord(name, pe, fo.localToWorld, gte, 0, P::kNoAnim, P::kNoObject);
-        r.flags |= P::kFlagAutoplay;
         // An emitter with a track in the sequence the timeline previews shows
         // what its keys have done to it by the scrub head.
         const auto commands = view.preview().particles.find(name);
-        const bool driven = commands != view.preview().particles.end();
         std::string key = splash::writeObjectsText({*fo.object});
         for (int32_t v : r.pos) key += "/" + std::to_string(v);
         key += "/" + std::to_string(gte);
         seen.insert(name);
         ParticlePreview& pv = previews[name];
         if (pv.key != key) {
+            // Edited while a button has it playing, it plays on from the start.
+            const bool asked = pv.asked && pv.state.playing;
             pv = ParticlePreview{};
             pv.key = key;
             pv.start = now;
+            pv.asked = asked;
+            r.flags = uint8_t(st.particles || asked ? r.flags | P::kFlagAutoplay : r.flags & ~P::kFlagAutoplay);
             pv.state = P::simulate(r, 0);
         }
+        if (pressed) {
+            using Ask = State::ParticleAsk;
+            if (ask->second == Ask::Play) {
+                pv.state.head = pv.state.count = 0;
+                P::play(r, pv.state);
+            } else if (ask->second == Ask::Stop) {
+                pv.state.playing = false;
+            } else {
+                for (int i = 0; i < pe.burst && pv.state.count < r.maxParticles; i++) P::spawn(r, pv.state);
+            }
+            if (ask->second != Ask::Stop) pv.asked = true;
+            pv.idleSince = -1;
+        }
+        if (pv.asked && !pv.state.playing && pv.state.count == 0) pv.asked = false;
+        if (pv.asked && pv.state.playing) st.particlesAsked.insert(name);
+        const bool driven = commands != view.preview().particles.end() && !pv.asked;
         if (driven) {
             // On from the last frame while it plays, from the start when it goes back.
             P::Record own = r;
-            if (!pe.autoplay) own.flags &= uint8_t(~P::kFlagAutoplay);
+            own.flags = uint8_t(pe.autoplay ? own.flags | P::kFlagAutoplay : own.flags & ~P::kFlagAutoplay);
             const int frame = view.preview().frame;
             if (pv.posedFrame < 0 || frame < pv.posedFrame || pv.posedBy != commands->second) {
                 pv.posed = P::simulate(own, 0);
@@ -326,7 +357,7 @@ void particleOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 
         // At most two seconds of catching up a frame (a long stall jumps).
         for (int steps = 0; pv.ticks < want && steps < 120; steps++, pv.ticks++) P::tick(r, pv.state);
         if (pv.ticks < want) pv.start = now - double(pv.ticks) / P::kTicksPerSecond;
-        if (!pv.state.playing && pv.state.count == 0) {
+        if (st.particles && !pv.state.playing && pv.state.count == 0) {
             if (pv.idleSince < 0) pv.idleSince = now;
             else if (now - pv.idleSince > 0.5) {
                 P::play(r, pv.state);
@@ -401,11 +432,12 @@ void particleOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 
     }
 }
 
-// Every Blob shadow as the console draws it (core/shadow.hh): a fan of eight
+// Every shadow as the console draws it (core/shadow.hh). A blob: a fan of eight
 // triangles on the last export's nav floor, else under the object's bounds
 // and kept to the footprint of the object it stands on (the exported objects'
 // world bounds, the caster's own left out), shrinking and fading with height.
-std::vector<SceneBlob> sceneBlobs(const editor::Document& doc, const std::vector<splash::FlatObject>& shown,
+// A silhouette: how the object's drawn triangles fall on that floor.
+SceneShadows sceneShadows(const editor::Document& doc, const std::vector<splash::FlatObject>& shown,
                                          const std::optional<splash::ExportResult>& res) {
     static const std::vector<std::vector<splash::Vec3>> noOutlines;
     static const std::vector<splash::ExportStats::NavRegionInfo> noInfo;
@@ -413,16 +445,40 @@ std::vector<SceneBlob> sceneBlobs(const editor::Document& doc, const std::vector
     const std::vector<std::vector<splash::Vec3>>& outlines = nav ? res->stats.navOutlines : noOutlines;
     const std::vector<splash::ExportStats::NavRegionInfo>& info = nav ? res->stats.navInfo : noInfo;
     auto exported = [](const splash::FlatObject& fo) {
-        return fo.activeInHierarchy && fo.object->startActive && fo.object->mesh;
+        return fo.activeInHierarchy && fo.object->loadsActive() && fo.object->mesh && !fo.object->mesh->hidden;
     };
-    std::vector<SceneBlob> out;
+    SceneShadows out;
+    std::vector<splash::shadow::ShadowLamp> lamps;
+    splash::shadow::Slopes sun;
+    bool lightsRead = false;
     std::vector<std::pair<const splash::Object*, splash::shadow::SupportBox>> boxes;
     bool boxesBuilt = false;
     const float gte = doc.scene().settings.gteScaling > 0 ? doc.scene().settings.gteScaling : 100.f;
-    for (const splash::FlatObject& fo : shown) {
+    for (size_t oi = 0; oi < shown.size(); oi++) {
+        const splash::FlatObject& fo = shown[oi];
         if (!exported(fo)) continue;
         const splash::MeshComponent& mc = *fo.object->mesh;
-        if (mc.shadow != splash::ShadowMode::Blob) continue;
+        if (mc.shadow == splash::ShadowMode::Off) continue;
+        // The world bounds, as the exporter's world AABB.
+        const splash::Vec3 pos = fo.localToWorld.position();
+        splash::Vec3 lo = pos, hi = pos;
+        if (!meshWorldBounds(doc, fo, &lo, &hi)) lo = hi = pos;
+        if (mc.shadow == splash::ShadowMode::Silhouette) {
+            if (!lightsRead) {
+                lightsRead = true;
+                sun = splash::shadow::sunSlopes(shown);
+                size_t runtime = 0;
+                for (const splash::FlatObject& l : shown)
+                    if (l.object->light && l.activeInHierarchy && l.object->light->runtime && runtime++ < splash::shadow::kMaxLamps &&
+                        l.object->light->enabled)
+                        lamps.push_back({l.worldPosition, l.object->light->range, l.object->light->intensity});
+            }
+            out.silhouettes.push_back({fo.object, oi,
+                                       splash::shadow::silhouetteFor(pos, lo.y, hi.y,
+                                                                     splash::shadow::silhouetteEdgeFade(hi.x - lo.x, hi.z - lo.z),
+                                                                     mc.shadowDarkness, outlines, info, lamps, sun)});
+            continue;
+        }
         if (!boxesBuilt) {
             boxesBuilt = true;
             for (const splash::FlatObject& so : shown) {
@@ -433,22 +489,24 @@ std::vector<SceneBlob> sceneBlobs(const editor::Document& doc, const std::vector
         std::vector<splash::shadow::SupportBox> supports;
         for (const auto& [o, box] : boxes)
             if (o != fo.object) supports.push_back(box);
-        // The world bounds' bottom and top, as the exporter's world AABB.
-        const splash::Vec3 pos = fo.localToWorld.position();
-        float bottom = pos.y, top = pos.y;
-        splash::Vec3 lo, hi;
-        if (meshWorldBounds(doc, fo, &lo, &hi)) bottom = lo.y, top = hi.y;
-        out.push_back({fo.object, splash::shadow::blobFor(pos, bottom, top, mc.shadowSize, mc.shadowDarkness, outlines, info,
+        out.blobs.push_back({fo.object, splash::shadow::blobFor(pos, lo.y, hi.y, mc.shadowSize, mc.shadowDarkness, outlines, info,
                                                           supports, splash::shadow::supportTolerance(gte))});
     }
     return out;
 }
 
-// The scene view draws the blobs (Ps1View::setBlobs). Scripted tests get one
+// The scene view draws them (Ps1View::setBlobs, setSilhouettes). Scripted tests get one
 // "shadow preview:" line per blob and its screen box as vp.shadow.<name>.
-void shadowReport(viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const std::vector<SceneBlob>& blobs) {
+void shadowReport(viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const SceneShadows& shadows) {
     std::string lines;
-    for (const SceneBlob& sb : blobs) {
+    for (const SceneSilhouette& ss : shadows.silhouettes) {
+        const splash::shadow::Silhouette& s = ss.shadow;
+        lines += "shadow preview: " + ss.object->name + " silhouette floor " +
+                 (s.floor.region >= 0 ? "R" + std::to_string(s.floor.region) : std::string("bounds")) + " height " +
+                 fmtFixed(s.floor.height) + " light " + fmtFixed(s.light.x) + " " + fmtFixed(s.light.z) + " darkness " +
+                 std::to_string(int(std::lround(s.darkness * 255))) + (s.visible ? "" : " hidden") + "\n";
+    }
+    for (const SceneBlob& sb : shadows.blobs) {
         const splash::shadow::Blob& b = sb.blob;
         lines += "shadow preview: " + sb.object->name + " floor " +
                  (b.region >= 0 ? "R" + std::to_string(b.region) : std::string("bounds")) + " height " + fmtFixed(b.height) +
@@ -497,6 +555,13 @@ void sceneOverlays(const editor::Document& doc, ImDrawList* dl, viewport::Ps1Vie
     for (size_t i = 0; i < flats.size() && i < shown.size(); ++i) {
         const splash::FlatObject& fo = shown[i];
         const bool hot = flats[i].object == sel;
+        // A hidden mesh, which the view does not draw: the box it collides with.
+        if (fo.object->mesh && fo.object->mesh->hidden && fo.activeInHierarchy) {
+            splash::Vec3 lo, hi;
+            if (meshWorldBounds(doc, fo, &lo, &hi))
+                selectionOutline(dl, view, mn, sz, toGl(lo), toGl(hi), overlayCol(fo.object->collider ? kind::collider : kind::mesh, hot ? 255 : 170),
+                                 hot ? 2.0f : 1.5f);
+        }
         if (fo.object->room) {
             splash::Vec3 lo, hi;
             splash::roomWorldBox(fo, &lo, &hi);
@@ -591,6 +656,13 @@ void sceneOverlays(const editor::Document& doc, ImDrawList* dl, viewport::Ps1Vie
             } else {
                 ringOutline(dl, view, mn, sz, c, {rad, 0, 0}, {0, 0, rad}, col, hot ? 2.0f : 1.5f);
             }
+        }
+        // Where a sound is at full volume and where it ends, only while it is selected.
+        if (fo.object->audio && hot) {
+            const splash::Vec3 c = fo.localToWorld.position();
+            const float nearR = fo.object->audio->nearDistance, farR = fo.object->audio->farDistance;
+            ringOutline(dl, view, mn, sz, c, {nearR, 0, 0}, {0, 0, nearR}, overlayCol(kind::audio, 255), 2.0f);
+            ringOutline(dl, view, mn, sz, c, {farR, 0, 0}, {0, 0, farR}, overlayCol(kind::audio, 170), 1.5f);
         }
         // An agent's senses and patrol only while it is selected (they cover a lot).
         if (fo.object->agent && hot) agentOverlay(dl, view, mn, sz, fo);
