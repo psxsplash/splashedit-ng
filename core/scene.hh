@@ -592,6 +592,8 @@ struct SceneSettings {
     // computed name (Strings.Get(prefix .. n)): the generated Strings library
     // carries the keys the scene names plus every key starting with one of these.
     std::vector<std::string> stringPrefixes;
+    // Sound banks (DiscSettings::banks) psxsplash loads with the scene, by name.
+    std::vector<std::string> preloadBanks;
     ExtraKeys extra;
 };
 

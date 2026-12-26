@@ -9,6 +9,7 @@
 #include <fstream>
 #include <initializer_list>
 #include <iterator>
+#include <map>
 #include <string>
 #include <system_error>
 
@@ -54,12 +55,23 @@ static splash::ExportResult exportScene(const splash::Scene& scene, const fs::pa
         .front();
 }
 
-// dir/psxsplash.bin with the project's songs; one that fails is a warning, and Play runs without it.
-static std::string writeImage(const fs::path& projectRoot, const fs::path& dir, splash::ExportResult& r) {
+// dir/psxsplash.bin with the project's songs and sound banks; one that fails is a warning, and Play
+// runs without it.
+static std::string writeImage(const fs::path& projectRoot, const fs::path& dir, const splash::DiscSettings& ds,
+                              const std::map<std::string, std::vector<uint8_t>>& banks, splash::ExportResult& r) {
     std::vector<std::string> left;
-    const std::vector<splash::DiscFile> songs = splash::songFiles(projectRoot, loadDiscSettings(projectRoot).songs, left);
+    std::vector<splash::DiscFile> more = splash::songFiles(projectRoot, ds.songs, left);
     for (const std::string& m : left) r.warnings.push_back(m + " (Play runs without it)");
-    return splash::writePcdrvImage(dir, size_t(-1), songs);
+    for (const auto& [file, data] : banks) more.push_back({"BANKS/" + file, data});
+    return splash::writePcdrvImage(dir, size_t(-1), more);
+}
+
+static std::map<std::string, std::vector<uint8_t>> banksForPlay(const fs::path& projectRoot, const splash::DiscSettings& ds,
+                                                                splash::ExportResult& r) {
+    std::vector<std::string> left;
+    std::map<std::string, std::vector<uint8_t>> banks = splash::buildBankFiles(ds.banks, projectRoot, left);
+    for (const std::string& m : left) r.warnings.push_back(m + " (Play runs without it)");
+    return banks;
 }
 
 splash::ExportResult exportForPlay(const std::vector<const splash::Scene*>& scenes, const fs::path& projectRoot,
@@ -90,15 +102,19 @@ splash::ExportResult exportForPlay(const std::vector<const splash::Scene*>& scen
     for (size_t i = 0; i < scenes.size(); ++i) removeSceneFiles(dir, i);
     std::vector<splash::ExportResult> all = splash::exportBuild(
         scenes, projectRoot, [&](size_t i) { return dir / (sceneStem(i) + ".splashpack"); }, playOptions(projectRoot));
+    const splash::DiscSettings ds = loadDiscSettings(projectRoot);
+    const std::map<std::string, std::vector<uint8_t>> banks = banksForPlay(projectRoot, ds, r);
     for (size_t i = 0; i < scenes.size(); ++i) {
         const std::string tag = splash::sceneTag(i, scenes.size(), i < names.size() ? names[i] : std::string());
         splash::ExportResult& one = all[i];
+        splash::checkPreloads(scenes[i]->settings.preloadBanks, banks, one.stats.spuEnd + one.stats.reverbBytes,
+                              one.warnings);
         for (const std::string& m : one.errors) r.errors.push_back(tag + m);
         for (const std::string& m : one.warnings) r.warnings.push_back(tag + m);
         if (i == 0) r.stats = std::move(one.stats);
     }
     if (r.errors.empty()) {
-        const std::string error = writeImage(projectRoot, dir, r);
+        const std::string error = writeImage(projectRoot, dir, ds, banks, r);
         if (!error.empty()) r.errors.push_back(error);
     }
     return r;
@@ -243,6 +259,9 @@ splash::ExportResult reloadForPlay(const splash::Scene& scene, const fs::path& p
     }
     splash::ExportResult r = exportScene(scene, projectRoot, next, index);
     if (!r.ok()) return r;
+    const splash::DiscSettings ds = loadDiscSettings(projectRoot);
+    const std::map<std::string, std::vector<uint8_t>> banks = banksForPlay(projectRoot, ds, r);
+    splash::checkPreloads(scene.settings.preloadBanks, banks, r.stats.spuEnd + r.stats.reverbBytes, r.warnings);
     for (const fs::directory_entry& e : fs::directory_iterator(next, ec)) {
         fs::rename(e.path(), dir / e.path().filename(), ec);
         if (ec) {
@@ -250,7 +269,7 @@ splash::ExportResult reloadForPlay(const splash::Scene& scene, const fs::path& p
             return r;
         }
     }
-    const std::string error = writeImage(projectRoot, dir, r);
+    const std::string error = writeImage(projectRoot, dir, ds, banks, r);
     if (!error.empty()) {
         r.errors.push_back(error);
         return r;

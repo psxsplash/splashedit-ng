@@ -32,6 +32,8 @@ void buildListSection(ProjectSettings& cx);
 void vramLayoutSection(ProjectSettings& cx);
 // project_files/disc.cpp
 void discSettingsSection(ProjectSettings& cx);
+// project_files/banks.cpp
+void soundBanksSection(ProjectSettings& cx);
 // project_files/standalone_player.cpp
 void standalonePlayerSection(ProjectSettings& cx);
 

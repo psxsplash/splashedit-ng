@@ -57,6 +57,37 @@ DiscSettings discSettingsFromJson(const nlohmann::json& j) {
     if (mv != j.end() && mv->is_array())
         for (const auto& m : *mv)
             if (m.is_string()) s.movies.push_back(m.get<std::string>());
+    auto bk = j.find("banks");
+    if (bk != j.end() && bk->is_array())
+        for (const auto& b : *bk) {
+            if (!b.is_object()) continue;
+            // A key of the wrong type reads as the default, as everywhere in this file.
+            auto get = [](const nlohmann::json& o, const char* key, auto def) {
+                auto it = o.find(key);
+                if (it == o.end()) return def;
+                try {
+                    return it->template get<decltype(def)>();
+                } catch (const nlohmann::json::exception&) {
+                    return def;
+                }
+            };
+            SoundBank bank;
+            bank.name = get(b, "name", std::string());
+            auto cl = b.find("clips");
+            if (cl != b.end() && cl->is_array())
+                for (const auto& c : *cl) {
+                    if (!c.is_object()) continue;
+                    BankClip clip;
+                    clip.clip = get(c, "clip", std::string());
+                    clip.name = get(c, "name", std::string());
+                    clip.sampleRate = get(c, "sampleRate", 22050);
+                    clip.loop = get(c, "loop", false);
+                    clip.reverbSend = get(c, "reverbSend", true);
+                    clip.trimLeadingSilence = get(c, "trimLeadingSilence", false);
+                    bank.clips.push_back(std::move(clip));
+                }
+            s.banks.push_back(std::move(bank));
+        }
     auto sg = j.find("songs");
     if (sg != j.end() && sg->is_array())
         for (const auto& s2 : *sg)
@@ -74,6 +105,21 @@ nlohmann::json discSettingsToJson(const DiscSettings& s) {
     j["licence"] = s.licence;
     if (!s.tracks.empty()) j["tracks"] = s.tracks;  // written only when there is music
     if (!s.movies.empty()) j["movies"] = s.movies;  // and when there are movies
+    if (!s.banks.empty()) {  // and banks
+        nlohmann::json banks = nlohmann::json::array();
+        for (const SoundBank& b : s.banks) {
+            nlohmann::json clips = nlohmann::json::array();
+            for (const BankClip& c : b.clips) {
+                nlohmann::json cj = {{"clip", c.clip}, {"name", c.name}, {"sampleRate", c.sampleRate}};
+                if (c.loop) cj["loop"] = true;
+                if (!c.reverbSend) cj["reverbSend"] = false;
+                if (c.trimLeadingSilence) cj["trimLeadingSilence"] = true;
+                clips.push_back(std::move(cj));
+            }
+            banks.push_back({{"name", b.name}, {"clips", std::move(clips)}});
+        }
+        j["banks"] = std::move(banks);
+    }
     if (!s.songs.empty()) j["songs"] = s.songs;  // and when there are songs
     if (!s.bootLogo) j["bootLogo"] = false;  // written only when it is off
     if (s.singleSpeed) j["singleSpeed"] = true;  // and this only when it is on

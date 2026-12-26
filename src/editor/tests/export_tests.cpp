@@ -274,8 +274,8 @@ void testBumpAllocatorAuto() {
 // at 1347438 bytes crashed. That engine's heap started at 0x800c27f0, so on
 // this one both scenes have to be smaller by what the start has moved.
 void testEngineRamCapacity() {
-    CHECK(splash::kEngineHeapStart == 0x800cc784u);
-    CHECK(splash::kEngineHeapBytes == size_t(0x801ffff8u - 0x800cc784u));
+    CHECK(splash::kEngineHeapStart == 0x800cf0c4u);
+    CHECK(splash::kEngineHeapBytes == size_t(0x801ffff8u - 0x800cf0c4u));
     CHECK(splash::kEngineStackReserve == 32 * 1024);
     splash::ExportStats s;
     const size_t capacity = splash::ramBudget(s).capacity;
