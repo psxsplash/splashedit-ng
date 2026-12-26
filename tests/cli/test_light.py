@@ -2,7 +2,7 @@
 # dynamic-lighting object flags and the light tracks back the way psxsplash's
 # splashpack.cpp does, and check that runtime lights are left out of a
 # runtime-lit mesh's bake.
-import json, os, struct, subprocess
+import json, math, os, struct, subprocess
 from support import TESTS as here
 from support.splashpack import cstr, field
 
@@ -26,7 +26,8 @@ def read(d):
         poly, = struct.unpack_from('<H', d, o + 52)
         flags, = struct.unpack_from('<I', d, o + 56)
         colours = [d[mesh + t * 52 + 24:mesh + t * 52 + 36] for t in range(poly)]
-        objs.append(dict(flags=flags, colours=colours))
+        tris = [d[mesh + t * 52:mesh + t * 52 + 52] for t in range(poly)]
+        objs.append(dict(flags=flags, colours=colours, tris=tris))
     names = d[field(d, 'nameTableOffset'):]
     objnames = []
     p = 0
@@ -43,6 +44,52 @@ def read(d):
             lights.append(dict(pos=(x, y, z), radius=rad, intensity=inten, rgb=(r, g, b), flags=fl,
                                name=cstr(d, noff)))
     return version, table, dict(zip(objnames, objs)), lights
+
+
+def corners(tri):
+    return [struct.unpack_from('<hhh', tri, i * 6) for i in range(3)]
+
+
+# v0's normal, and v1's and v2's the way psxsplash's vertexnormal.hh unpacks them.
+def normals(tri):
+    v0 = struct.unpack_from('<hhh', tri, 18)
+    bits = int.from_bytes(bytes([tri[27], tri[31], tri[35]]) + tri[42:44], 'little')
+    out = [v0]
+    for k in range(2):
+        n = bits >> 20 * k
+        x, y, z = n & 0x7F, n >> 7 & 0x7F, n >> 14 & 0x3F
+        out.append(((x ^ 0x40) - 0x40, (y ^ 0x40) - 0x40, (z ^ 0x20) - 0x20))
+    return [v0] * 3 if bits == 0 else [v0] + [(x * 65, y * 65, z * 132) for x, y, z in out[1:]]
+
+
+def angle(a, b):
+    d = sum(x * y for x, y in zip(a, b)) / (math.hypot(*a) * math.hypot(*b))
+    return math.degrees(math.acos(max(-1, min(1, d))))
+
+
+# A 2 m square wall facing -z in four squares, whose rim normals lean out by 45 degrees, as a
+# model shaded smooth into its neighbours has them.
+def wallObj(path, scale=1, sheet=False):
+    with open(path, 'w') as f:
+        for y in range(3):
+            for x in range(3):
+                f.write('v %f %f 0\n' % ((x - 1) * scale, (y - 1) * scale))
+        for y in range(3):
+            for x in range(3):
+                n = (x - 1, y - 1, -1)
+                f.write('vn %f %f %f\n' % tuple(c / math.hypot(*n) for c in n))
+        for y in range(2):
+            for x in range(2):
+                a, b, c, e = (y * 3 + x + 1, y * 3 + x + 2, y * 3 + x + 5, y * 3 + x + 4)
+                f.write('f %d//%d %d//%d %d//%d\nf %d//%d %d//%d %d//%d\n' % (a, a, c, c, b, b, a, a, e, e, c, c))
+        if sheet:  # the same squares seen from behind, normals turned round
+            for y in range(3):
+                for x in range(3):
+                    f.write('v %f %f 0\nvn 0 0 1\n' % ((x - 1) * scale, (y - 1) * scale))
+            for y in range(2):
+                for x in range(2):
+                    a, b, c, e = (9 + y * 3 + x + 1, 9 + y * 3 + x + 2, 9 + y * 3 + x + 5, 9 + y * 3 + x + 4)
+                    f.write('f %d//%d %d//%d %d//%d\nf %d//%d %d//%d %d//%d\n' % (a, a, b, b, c, c, a, a, c, c, e, e))
 
 
 # The table holds 16; extra lights are dropped with a warning.
@@ -132,6 +179,48 @@ def test_light(cli, tmp_path, check):
     check('lit mesh: runtime light not baked', objs['Lit']['colours'] == objs_none['Lit']['colours'])
     check('lit mesh: baked light changes colours (control)', objs_baked['Lit']['colours'] != objs_none['Lit']['colours'])
     check('off mesh: runtime light still baked', objs['Unlit']['colours'] == objs_baked['Unlit']['colours'])
+    # The normals the lights use. Lit has one shade a triangle: its face's normal, so the
+    # triangles of a flat wall agree whatever its vertex normals do. Smooth has each corner's own.
+    def model(name, **kw):
+        wallObj(os.path.join(tmp, name + '.obj'), **kw)
+        subprocess.run([cli, 'import', os.path.join(tmp, name + '.obj'), '--project', tmp], check=True, capture_output=True)
+        return next(os.path.join(root, f) for root, _, files in os.walk(os.path.join(tmp, 'models', name)) for f in files)
+    flatWall = model('wall')
+    def walls(smoothNormals=False, scale=(1, 1, 1), wall=flatWall):
+        def edit(s):
+            for n in ('Lit', 'Smooth', 'Unlit'):
+                comp(s, n).update(mesh=wall, smoothNormals=smoothNormals)
+                obj(s, n)['transform']['scale'] = list(scale)
+        r, d = export(edit)
+        check('wall exports', r.returncode == 0, r.stderr)
+        return read(d)[2]
+    w = walls()
+    check('flat: every triangle of the wall has its face normal', all(normals(t) == [(0, 0, -4096)] * 3 for t in w['Lit']['tris']),
+          [normals(t) for t in w['Lit']['tris']])
+    check('flat, control: an unlit wall keeps its corner normals', any(normals(t)[0] != (0, 0, -4096) for t in w['Unlit']['tris']))
+    at = {}
+    for t in w['Smooth']['tris']:
+        for p, n in zip(corners(t), normals(t)):
+            at.setdefault(p, set()).add(n)
+    check('smooth: one normal a corner, in all its triangles', len(at) == 9 and all(len(v) == 1 for v in at.values()), at)
+    def lean(p):  # PSX axes: y down
+        return (p[0], p[1], -max(abs(c) for q in at for c in q))
+    check('smooth: each corner its own normal', all(angle(next(iter(v)), lean(p)) < 1.5 for p, v in at.items()),
+          {p: (v, angle(next(iter(v)), lean(p))) for p, v in at.items()})
+    # Scaled 3 to 1 along x, the lean along x is a third.
+    w = walls(scale=(3, 1, 1))
+    tilt = [n for t in w['Smooth']['tris'] for p, n in zip(corners(t), normals(t)) if p[1] == 0 and p[0] > 0]
+    check('smooth: a scaled mesh has the scaled surface\'s normals', tilt and all(angle(n, (1, 0, -3)) < 1.5 for n in tilt), tilt)
+    check('flat: scaled, still the face normal', all(normals(t) == [(0, 0, -4096)] * 3 for t in w['Lit']['tris']))
+    # No normal ever comes out as nothing, which would leave the triangle dark.
+    w = walls(scale=(1, 1, 0))
+    check('scaled to nothing along its normal: still faces -z', all(n[2] < -4000 for k in ('Lit', 'Smooth') for t in w[k]['tris'] for n in normals(t)[:1]),
+          [normals(t) for t in w['Smooth']['tris']])
+    w = walls(smoothNormals=True, wall=model('sheet', sheet=True))
+    check('smooth normals of a two-sided sheet: each side keeps one', len(w['Smooth']['tris']) == 16 and
+          all(math.hypot(*n) > 4000 for t in w['Smooth']['tris'] for n in normals(t)), [normals(t) for t in w['Smooth']['tris']])
+    w = walls(wall=model('tiny', scale=0.001))
+    check('flat: a wall of 1 mm squares has its face normal', all(normals(t)[0] == (0, 0, -4096) for t in w['Lit']['tris']))
     # Start active: bit 0 of the object flags. Off keeps the object in the pack
     # with the bit clear; the default sets it.
     _, d_sa = export(lambda s: obj(s, 'Unlit').update(startActive=False))

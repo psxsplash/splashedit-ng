@@ -131,6 +131,25 @@ void testDiscSongs() {
     std::memcpy(&sampleBytes, song.patterns.data.data() + 24, 4);
     CHECK(sampleBytes == song.samples.data.size() && sampleBytes > 0 && sampleBytes % 16 == 0);
 
+    // Seven samples that take 461 KB as ADPCM: under sound RAM, over what a song has. They are halved until they fit.
+    {
+        const size_t count = 7, length = 117000;
+        std::string mod(20 + 31 * 30 + 2 + 128 + 4 + 64 * 4 * 4, '\0');
+        for (size_t i = 0; i < count; i++) {
+            char* h = &mod[20 + i * 30];
+            h[22] = char(length / 2 >> 8), h[23] = char(length / 2 & 255), h[25] = 64, h[29] = 1;
+            char* note = &mod[20 + 31 * 30 + 2 + 128 + 4 + i * 16];  // row i, channel 0: C-2 (period 428)
+            note[0] = 1, note[1] = char(0xac), note[2] = char((i + 1) << 4);
+        }
+        mod[950] = 1, mod[951] = 127;
+        mod.replace(1080, 4, "M.K.");
+        uint32_t noise = 1;
+        for (size_t i = 0; i < count * length; i++) noise = noise * 1664525u + 1013904223u, mod += char(noise >> 26);
+        std::ofstream(dir / "music" / "big.mod", std::ios::binary) << mod;
+        const size_t took = splash::loadSong(dir / "music" / "big.mod").samples.data.size();
+        CHECK(took < 411 * 1024 && took > 350 * 1024);
+    }
+
     std::vector<std::string> errors;
     const std::vector<splash::DiscFile> files = splash::songFiles(
         dir, {"music/gone.xm", "music/tune.xm", "music/again/TUNE.XM", "music/averylongname.xm", "music/junk.xm"}, errors);

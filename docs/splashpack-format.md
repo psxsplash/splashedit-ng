@@ -231,14 +231,19 @@ no `dofile` or `loadfile`. Export warns about a script that uses any of them.
 | off | size | field |
 |---|---|---|
 | 0 | 6 x3 | v0, v1, v2 positions i16 x,y,z |
-| 18 | 6 | normal of v0 only (i16 x,y,z) |
-| 24 | 4 x3 | colours r,g,b,0 for v0,v1,v2 |
+| 18 | 6 | normal of v0 only (i16 x,y,z), read by the point lights alone: a mesh with dynamic flag 0x10000 has the face normal here, one with 0x20000 too has v0's |
+| 24 | 4 x3 | colours r,g,b,n for v0,v1,v2; the three n are the low 24 bits of the 40 that hold v1's and v2's normals (below) |
 | 36 | 2 x3 | uv (u,v) for v0,v1,v2 |
-| 42 | 2 | padding (0) |
+| 42 | 2 | the high 16 bits of those 40 |
 | 44 | 2 | tpage (TPageAttr info) or 0xFFFF if untextured |
 | 46 | 2 | clutX (`ClutPackingX`, units of 16 px), 0 if untextured |
 | 48 | 2 | clutY, 0 if untextured |
 | 50 | 2 | flags: bit0 = `exporter.UVOffsetMaterial == tri.TextureIndex`; bit1 = paletted cutout texture whose depth has a fog mask CLUT |
+
+A mesh lit per vertex (object flag 0x20000) carries v1's and v2's normals in those 40 bits, v1's in the low 20: x and
+y in 7 bits and z in 6, signed, x lowest, times 65 (x, y) and 132 (z) for 4.12 (psxsplash `vertexnormal.hh`); v0's is
+rounded to the same steps. All zero: the triangle has v0's normal at every corner, as every other mesh and every older
+pack has.
 
 Untextured: UVs all zero, `tpage = 0xFFFF`, clut = 0. Reader: `Tri`, `static_assert(sizeof(Tri) == 52`, `UNTEXTURED_TPAGE = 0xFFFF`, `ANIM_FLAG = 0x1`, `CUTOUT_FLAG = 0x2`. Same record is used in `.geo`.
 
