@@ -3,6 +3,7 @@
 // The stages of exportSplashpackBaked (splashpack/baked.cpp), in the order it
 // runs them, and the state they share.
 
+#include "compactmesh.hh"
 #include "splashpack/internal.hh"
 
 #include <functional>
@@ -146,6 +147,8 @@ struct BakedExport {
     std::vector<size_t> luaOffsetPos;
     std::vector<size_t> meshOffsetPos;
     std::function<void(BinWriter&, const ExpObject&, const PsxTri&)> writeTri;
+    std::vector<std::vector<uint8_t>> meshData;  // each object's mesh data as the pack holds it, by index
+    std::vector<char> compact;                 // ... which of them are compact meshes (compactmesh.hh)
     fs::path outPath;
 };
 
@@ -204,6 +207,7 @@ void writeAtlasAndClutTables(BakedExport& bk);
 void writeLuaData(BakedExport& bk);
 
 // Mesh data and the tables after it (baked/tables.cpp).
+void packMeshes(BakedExport& bk);
 void writeMeshData(BakedExport& bk);
 void writeObjectNames(BakedExport& bk);
 void writeAudioTable(BakedExport& bk);

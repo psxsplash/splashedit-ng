@@ -44,7 +44,7 @@ OFFSET_FIELDS = {"nameTableOffset", "audioTableOffset", "cutsceneTableOffset", "
                  "spriteTableOffset", "tilemapTableOffset", "lightTableOffset", "shadowTableOffset",
                  "backgroundTableOffset", "shineTableOffset", "particleTableOffset",
                  "spawnPoolTableOffset", "terrainTableOffset"}
-VERSIONS = range(23, 37)
+VERSIONS = range(23, 38)
 
 
 def header_size(version):  # psxsplash splashpackversion.hh splashpackHeaderSize
@@ -181,9 +181,27 @@ class Pack:
             self.names.append(self.d[p + 1:p + 1 + n].decode("utf-8", "replace"))
             p += n + 2
         for o in self.objects:
+            if o["flags"] & 0x100000:
+                o["tris"] = self.compact_tris(o["meshOffset"])
+                continue
             o["tris"] = [self.d[o["meshOffset"] + i * 52:o["meshOffset"] + (i + 1) * 52]
                          for i in range(o["polyCount"])]
         self.decode_vram()
+
+    def compact_tris(self, mesh):
+        """A compact mesh (docs/splashpack-format.md 2.12) as Tri records."""
+        count, corners, faces, materials, colours, normals = struct.unpack_from("<6H", self.d, mesh)
+        normals_at = mesh + 12 + 8 * (count + corners + faces + materials) + 4 * colours
+        tris = []
+        for i in range(count):
+            refs = [mesh + 4 * r for r in struct.unpack_from("<4H", self.d, mesh + 12 + 8 * i)]
+            corner = [self.d[r:r + 6] for r in refs[:3]]
+            colour = [mesh + 4 * struct.unpack_from("<H", self.d, r + 6)[0] for r in refs[:3]]
+            material = mesh + 4 * struct.unpack_from("<H", self.d, refs[3] + 6)[0]
+            normal = self.d[normals_at + 6 * i:normals_at + 6 * i + 6] if normals else bytes(6)
+            tris.append(b"".join(corner) + normal + b"".join(self.d[c:c + 4] for c in colour) +
+                        self.d[refs[3]:refs[3] + 6] + bytes(2) + self.d[material:material + 8])
+        return tris
 
     def decode_vram(self):
         v = self.vram

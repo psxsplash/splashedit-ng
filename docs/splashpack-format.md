@@ -1,4 +1,4 @@
-# splashpack scene format (writer v27..v36, reader accepts v20..v36)
+# splashpack scene format (writer v27..v37, reader accepts v20..v37)
 
 Sources read (all via `git show origin/main:<path>`, never the working checkout):
 
@@ -26,7 +26,7 @@ A fifth, separate format `.loading` ("LP" magic, `PSXLoaderPackWriter`; ng `expo
 
 Version written (W:PSXSceneWriter.cs:233): `writer.Write((ushort)(hasLights ? 24 : 23));`
 So the writer emits exactly two versions: **23** when `pointLights.Length == 0`, **24** otherwise.
-Header size: **144 bytes (v23)**, **148 bytes (v24)**, **156 bytes (v25..v27)**, **160 bytes (v28)**, **164 bytes (v29)**, **168 bytes (v30..v31)**, **172 bytes (v32)**, **176 bytes (v33..v34)**, **180 bytes (v35)**, **184 bytes (v36)**. The writer emits v36 when the scene has a terrain drawn from its grid (sec. 2.23b). The writer emits v35 when the scene has a spawn pool (sec. 2.23a). The writer emits v34 (v33's layout) when a material is semi-transparent (Tri flags 0x10 to 0x80), else v33 (the v32 header plus 4 bytes at 172, all earlier header words written, 0 where unused) only when the player controls differ from the engine defaults (turn speed, sprint mode or stick threshold), else v32 (the v30 header plus the particle table offset at byte 168, sec. 2.22b) when the scene has particle emitters, whatever else it has, else v31 (the v30 header, its shadow, background and shine offsets 0 where the scene has none) when a skin has more than 16 clips, else v30 when a material has a shine (the shine table at byte 164), else v29 when the scene exports a baked Fixed camera (sec. 2.21b), else v28 when it has blob shadows (sec. 2.22a), and v27 (156 bytes, byte for byte what it wrote before shadows existed) otherwise.
+Header size: **144 bytes (v23)**, **148 bytes (v24)**, **156 bytes (v25..v27)**, **160 bytes (v28)**, **164 bytes (v29)**, **168 bytes (v30..v31)**, **172 bytes (v32)**, **176 bytes (v33..v34)**, **180 bytes (v35)**, **184 bytes (v36..v37)**. The writer emits v37 (v36's layout) when it writes compact meshes (2.12). The writer emits v36 when the scene has a terrain drawn from its grid (sec. 2.23b). The writer emits v35 when the scene has a spawn pool (sec. 2.23a). The writer emits v34 (v33's layout) when a material is semi-transparent (Tri flags 0x10 to 0x80), else v33 (the v32 header plus 4 bytes at 172, all earlier header words written, 0 where unused) only when the player controls differ from the engine defaults (turn speed, sprint mode or stick threshold), else v32 (the v30 header plus the particle table offset at byte 168, sec. 2.22b) when the scene has particle emitters, whatever else it has, else v31 (the v30 header, its shadow, background and shine offsets 0 where the scene has none) when a skin has more than 16 clips, else v30 when a material has a shine (the shine table at byte 164), else v29 when the scene exports a baked Fixed camera (sec. 2.21b), else v28 when it has blob shadows (sec. 2.22a), and v27 (156 bytes, byte for byte what it wrote before shadows existed) otherwise.
 Reader (R:splashpack.cpp): `static_assert(sizeof(SPLASHPACKFileHeader) == 156 ...)`, `assert(header->version >= 20, ...)`, and
 `splashpackHeaderSize` (R:splashpackversion.hh): `>=32 -> 172`, `>=30 -> 168`, `>=29 -> 164`, `>=28 -> 160`, `>=25 -> 156`, `>=24 -> 148`, `>=22 -> 144`, `>=21 -> 128`, else `120`. The reader assumes the header only ever grows by appending.
 The doc comment at the top of W says "splashpack v16"; the Write() doc says "v20". Both are stale. The emitted number is 23/24.
@@ -103,10 +103,10 @@ Field table (writer order = reader struct order; `writer.Write('S')` writes the 
 | 172 | 2 | u16 | turnSpeed | v33+ (header 176 bytes): fp12 pi-units per 30 fps frame at full stick, `Clamp(RoundToInt(degPerSec / 180 * 4096 / 30), 0, 65535)`; 0 = engine default (80) |
 | 174 | 1 | u8 | sprintMode | v33+: 0 = hold, 1 = toggle |
 | 175 | 1 | u8 | stickThreshold | v33+: stick deflection 1..127 at which a stick direction becomes a button press (`Clamp(RoundToInt(fraction * 127), 1, 127)`); 0 = engine default (64) |
-| 176 | 4 | u32 | spawnPoolTableOffset | v35 (header 180 bytes): written only when the scene has a spawn pool; backfilled after the spawn pool chunk (sec. 2.23a); 0 in a v36 pack without one |
-| 180 | 4 | u32 | terrainTableOffset | v36 (header 184 bytes): written only when the scene has a terrain drawn from its grid; sec. 2.23b |
+| 176 | 4 | u32 | spawnPoolTableOffset | v35 (header 180 bytes): written only when the scene has a spawn pool; backfilled after the spawn pool chunk (sec. 2.23a); 0 in a newer pack without one |
+| 180 | 4 | u32 | terrainTableOffset | v36 (header 184 bytes): written when the scene has a terrain drawn from its grid, 0 in a v37 pack without one; sec. 2.23b |
 
-Reader gating (R:splashpack.cpp): agentCount only used if `version>=22`; skin table `version>=18`; memcard `>=21`; sprite/sceneHash `>=22`; tilemap `>=23`; lights `>=24`; render buffer sizes `>=25`; skin bind positions and joint names `>=26`; interactable facing cosine (32-byte records) `>=27`; stream table `>=21`; per-cutscene/animation skin events `>=19`; shadow table `>=28` and offset != 0; baked backgrounds `>=29` and offset != 0; shine `>=30` and offset != 0; more than 16 clips on a skin `>=31` (no layout change); particle table `>=32` and offset != 0; turn speed, sprint mode and stick threshold `>=33`; semi-transparent triangles `>=34` (no layout change); spawn pool table `>=35` and offset != 0; terrain table `>=36` and offset != 0. The writer emits v27 (v28 with shadows, v29 with a baked Fixed camera, v30 with a shine, v31 with a skin of more than 16 clips, v32 with particle emitters, v33 with non-default turn speed, sprint mode or stick threshold, v34 with a semi-transparent material, v35 with a spawn pool, v36 with a terrain drawn from its grid), so all gates are satisfied.
+Reader gating (R:splashpack.cpp): agentCount only used if `version>=22`; skin table `version>=18`; memcard `>=21`; sprite/sceneHash `>=22`; tilemap `>=23`; lights `>=24`; render buffer sizes `>=25`; skin bind positions and joint names `>=26`; interactable facing cosine (32-byte records) `>=27`; stream table `>=21`; per-cutscene/animation skin events `>=19`; shadow table `>=28` and offset != 0; baked backgrounds `>=29` and offset != 0; shine `>=30` and offset != 0; more than 16 clips on a skin `>=31` (no layout change); particle table `>=32` and offset != 0; turn speed, sprint mode and stick threshold `>=33`; semi-transparent triangles `>=34` (no layout change); spawn pool table `>=35` and offset != 0; terrain table `>=36` and offset != 0; compact meshes `>=37` (no layout change). The writer emits v27 (v28 with shadows, v29 with a baked Fixed camera, v30 with a shine, v31 with a skin of more than 16 clips, v32 with particle emitters, v33 with non-default turn speed, sprint mode or stick threshold, v34 with a semi-transparent material, v35 with a spawn pool, v36 with a terrain drawn from its grid, v37 with compact meshes), so all gates are satisfied.
 
 ---
 
@@ -124,12 +124,12 @@ Reader: `static_assert(sizeof(GameObject) == 92`.
 
 | off | size | field | writer |
 |---|---|---|---|
-| 0 | 4 | meshOffset (u32; union with `Tri*`) | placeholder, backfilled at end with the absolute offset of this object's tri array, or **0 if streamed** |
+| 0 | 4 | meshOffset (u32; union with `Tri*` and `CompactMesh*`) | placeholder, backfilled at end with the absolute offset of this object's tri array, or of its compact mesh when flag 0x100000 is set (2.12), or **0 if streamed** |
 | 4 | 12 | position i32 x3 | `ConvertWorldToFixed12(pos.x / gte)`, `(-pos.y / gte)`, `(pos.z / gte)`; pos = `transform.localToWorldMatrix.GetPosition()` |
 | 16 | 36 | rotation i32[9], row-major `[r][c]` | `ConvertRotationToPSXMatrix(transform.rotation)`; each value is an int16-range fp12 stored as `int32` (`writer.Write((int)rot[r, c])`) |
 | 52 | 2 | polyCount u16 | `streamed ? 0 : exporter.Mesh.Triangles.Count` |
 | 54 | 2 | luaFileIndex i16 | index into lua list or -1 |
-| 56 | 4 | flags u32 | bit0 isActive; bit4 (0x10) skinned proxy; bit6 (0x40) hidden: not drawn, still colliding (psxsplash#203; older engines draw it); bit16 (0x10000) dynamicLit (only if hasLights); bit17 (0x20000) dynamicLitSmooth (only if hasLights); bits 18-19 facing (0 none, 1 upright, 2 full: drawn turned to the camera, R:facing.hh) |
+| 56 | 4 | flags u32 | bit0 isActive; bit4 (0x10) skinned proxy; bit6 (0x40) hidden: not drawn, still colliding (psxsplash#203; older engines draw it); bit16 (0x10000) dynamicLit (only if hasLights); bit17 (0x20000) dynamicLitSmooth (only if hasLights); bits 18-19 facing (0 none, 1 upright, 2 full: drawn turned to the camera, R:facing.hh); bit20 (0x100000) meshOffset is a compact mesh (2.12) |
 | 60 | 2 | interactableIndex u16 | index into interactable array, 0xFFFF none |
 | 62 | 2 | uvOffset | 0 ("legacy healthIndex") |
 | 64 | 4 | eventMask | 0 ("runtime-only, must be zero") |
@@ -246,6 +246,18 @@ rounded to the same steps. All zero: the triangle has v0's normal at every corne
 pack has.
 
 Untextured: UVs all zero, `tpage = 0xFFFF`, clut = 0. Reader: `Tri`, `static_assert(sizeof(Tri) == 52`, `UNTEXTURED_TPAGE = 0xFFFF`, `ANIM_FLAG = 0x1`, `CUTOUT_FLAG = 0x2`. Same record is used in `.geo`.
+
+**Compact meshes (v37).** When the Tri records of a scene take more than 128 KB (`kCompactAboveBytes`), each object that is not skinned, streamed or shiny, and has no normals for the second and third corners, has a compact mesh instead, if that is smaller (`core/compactmesh.cpp`; reader: `src/compactmesh.hh`), and object flag 0x100000. Triangle i is the one Tri i would have been, so BVH and room references do not change. A 12-byte header, then the arrays with nothing between them. A reference from one to another is a u16 counting 4-byte words from the start of the header, so a mesh over 256 KB keeps its Tri records:
+
+| size | content |
+|---|---|
+| 12 | u16 triangles, corners, faces, materials, colours, normals |
+| 8 per triangle | references to 3 corners and a face |
+| 8 per corner | i16 x,y,z, reference to a colour |
+| 8 per face | uv (u,v) for v0,v1,v2, reference to a material |
+| 8 per material | tpage, clutX, clutY, flags, as at 44 of a Tri |
+| 4 per colour | r,g,b,0 |
+| 6 per normal | i16 x,y,z, one per triangle if the object is lit at run time (flag 0x10000), else none |
 
 ### 2.13 Object name table (header nameTableOffset). `AlignToFourBytes`, then per exporter `{u8 len, bytes(UTF-8 of name truncated to 24 chars), 0}`. Reader walks `nameLen + 1` bytes per object.
 
