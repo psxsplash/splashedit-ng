@@ -6,6 +6,102 @@ namespace splashpack_detail {
 
 namespace baked_export {
 
+namespace {
+
+// The terrain's ground at world (x, z), metres; nothing beside it.
+std::optional<float> terrainFloor(const ExpObject& e, float gte, float x, float z) {
+    const HeightmapOut& h = *e.heightmap;
+    const Vec3 at = e.flat->worldPosition;
+    const double unit = gte / 4096.0;
+    const double gx = ((x - at.x) / unit - h.originX) * 65536.0 / h.cellX, gz = ((z - at.z) / unit - h.originZ) * 65536.0 / h.cellZ;
+    if (!(gx >= 0) || !(gz >= 0) || gx > h.cells || gz > h.cells) return std::nullopt;
+    const int cx = std::min(int(gx), h.cells - 1), cz = std::min(int(gz), h.cells - 1);
+    const double fx = gx - cx, fz = gz - cz;
+    auto y = [&](int i, int k) { return double(h.heights[size_t((cz + k) * (h.cells + 1) + cx + i)]); };
+    const double y16 = (y(0, 0) * (1 - fx) + y(1, 0) * fx) * (1 - fz) + (y(0, 1) * (1 - fx) + y(1, 1) * fx) * fz;
+    return at.y - float(y16 * unit);
+}
+
+// Flags the regions whose floor is a terrain drawn from its grid, so the engine
+// reads their floor from the grid. A region with anything else to walk on just
+// over the terrain (a slab, a rug, a ramp's foot) keeps its plane. What is an
+// agent's height above the ground is a roof, unless the plane is nearer to it.
+void flagTerrainRegions(BakedExport& bk, const std::vector<NavInputObject>& navIn, const std::vector<const ExpObject*>& from,
+                        float agentHeight) {
+    const float roof = agentHeight * 0.9f;
+    std::vector<const ExpObject*> terrains;
+    struct Tri {
+        Vec3 a, b, c;
+    };
+    std::vector<Tri> others;
+    for (size_t i = 0; i < navIn.size(); i++) {
+        if (!navIn[i].walkable) continue;
+        if (from[i]->heightmap) {
+            terrains.push_back(from[i]);
+            continue;
+        }
+        const NavInputObject& n = navIn[i];
+        for (size_t t = 0; t + 2 < n.triangles.size(); t += 3) {
+            auto at = [&](size_t k) { return n.localToWorld.point((*n.positions)[size_t(n.triangles[t + k])]); };
+            others.push_back({at(0), at(1), at(2)});
+        }
+    }
+    if (terrains.empty()) return;
+    for (NavRegion& r : bk.nav.regions) {
+        if (r.verts.size() < 3) continue;
+        Vec2 lo = r.verts[0], hi = lo, mid{0, 0};
+        for (const Vec2& v : r.verts) {
+            lo = {std::min(lo.x, v.x), std::min(lo.y, v.y)}, hi = {std::max(hi.x, v.x), std::max(hi.y, v.y)};
+            mid = {mid.x + v.x / float(r.verts.size()), mid.y + v.y / float(r.verts.size())};
+        }
+        // The corners and a 12 x 12 grid, drawn a little towards the middle:
+        // a corner may touch what stands next to the region.
+        std::vector<Vec2> points{mid};
+        auto add = [&](Vec2 p) { points.push_back({p.x + (mid.x - p.x) * 0.02f, p.y + (mid.y - p.y) * 0.02f}); };
+        for (const Vec2& v : r.verts) add(v);
+        for (int i = 0; i < 144; i++) {
+            const Vec2 p{lo.x + (hi.x - lo.x) * (float(i % 12) + 0.5f) / 12, lo.y + (hi.y - lo.y) * (float(i / 12) + 0.5f) / 12};
+            bool in = true;
+            for (size_t k = 0; k < r.verts.size() && in; k++) {
+                const Vec2 &a = r.verts[k], &b = r.verts[(k + 1) % r.verts.size()];
+                const float side = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+                const float inside = (b.x - a.x) * (mid.y - a.y) - (b.y - a.y) * (mid.x - a.x);
+                in = side * inside >= 0;
+            }
+            if (in) add(p);
+        }
+        std::vector<const Tri*> near;
+        for (const Tri& t : others)
+            if (std::min({t.a.x, t.b.x, t.c.x}) <= hi.x && std::max({t.a.x, t.b.x, t.c.x}) >= lo.x &&
+                std::min({t.a.z, t.b.z, t.c.z}) <= hi.y && std::max({t.a.z, t.b.z, t.c.z}) >= lo.y)
+                near.push_back(&t);
+        bool onTerrain = true;
+        for (const Vec2& p : points) {
+            const float plane = r.planeA * p.x + r.planeB * p.y + r.planeD;
+            std::optional<float> ground;
+            for (const ExpObject* e : terrains)
+                if (const auto y = terrainFloor(*e, bk.gte, p.x, p.y); y && (!ground || std::fabs(*y - plane) < std::fabs(*ground - plane)))
+                    ground = y;
+            const float gap = ground ? std::fabs(*ground - plane) : 0;
+            onTerrain = ground && gap <= roof;
+            for (size_t k = 0; k < near.size() && onTerrain; k++) {
+                const Tri& t = *near[k];
+                const float d = (t.b.x - t.a.x) * (t.c.z - t.a.z) - (t.b.z - t.a.z) * (t.c.x - t.a.x);
+                if (std::fabs(d) < 1e-9f) continue;
+                const float u = ((p.x - t.a.x) * (t.c.z - t.a.z) - (p.y - t.a.z) * (t.c.x - t.a.x)) / d;
+                const float v = ((t.b.x - t.a.x) * (p.y - t.a.z) - (t.b.z - t.a.z) * (p.x - t.a.x)) / d;
+                if (u < 0 || v < 0 || u + v > 1) continue;
+                const float y = t.a.y + u * (t.b.y - t.a.y) + v * (t.c.y - t.a.y), over = y - *ground;
+                onTerrain = (over <= 0.01f || over > roof) && std::fabs(y - plane) > gap;
+            }
+            if (!onTerrain) break;
+        }
+        if (onTerrain) r.flags |= kNavFlagTerrain;
+    }
+}
+
+}  // namespace
+
 std::optional<ExportResult> buildNavigation(BakedExport& bk) {
     auto& res = bk.res;
     auto& flat = bk.flat;
@@ -49,6 +145,7 @@ std::optional<ExportResult> buildNavigation(BakedExport& bk) {
         np.maxPlaneError = bake->maxPlaneError;
     }
     std::vector<NavInputObject> navIn;
+    std::vector<const ExpObject*> navFrom;
     // Over the scene's objects; parts cut out for streaming share their mesh.
     for (size_t oi = 0; oi < sceneObjects; oi++) {
         const ExpObject& e = exporters[oi];
@@ -63,6 +160,7 @@ std::optional<ExportResult> buildNavigation(BakedExport& bk) {
         // Walkable terrain rolls inside one Recast region: split them to fit.
         if (n.walkable && e.obj->terrain) np.splitByPlaneError = true;
         navIn.push_back(std::move(n));
+        navFrom.push_back(&e);
     }
     // Walk-off zones: active objects only, like trigger boxes.
     std::vector<Bounds> walkoffBoxes;
@@ -81,6 +179,7 @@ std::optional<ExportResult> buildNavigation(BakedExport& bk) {
     for (size_t z = 0; z < st.walkoffZones.size() && z < nav.walkoffEdgesPerZone.size(); z++)
         st.walkoffZones[z].edges = nav.walkoffEdgesPerZone[z];
     if (!res.ok()) return res;
+    flagTerrainRegions(bk, navIn, navFrom, np.agentHeight);
     if (nav.regions.size() > 65535 || nav.portals.size() > 65535) {
         res.errors.push_back("too many nav regions or portals");
         return res;
@@ -113,6 +212,7 @@ std::optional<ExportResult> buildNavigation(BakedExport& bk) {
         info.room = r.roomIndex == 0xFF ? -1 : int(r.roomIndex);
         info.surface = int(r.surfaceType);
         info.platform = (r.flags & 1) != 0;
+        info.terrain = (r.flags & kNavFlagTerrain) != 0;
         info.walkoffEdges = r.walkoffEdgeMask;
         info.planeDeviation = r.maxPlaneDeviation;
         for (int p = r.portalStart; p < r.portalStart + r.portalCount; p++) {
@@ -378,10 +478,29 @@ void sizeBumpAllocator(BakedExport& bk) {
         for (const BgOut& b : backgrounds) most = std::max(most, b.image.size() + b.layers.size());
         after += most * 28;
     }
-    const uint64_t need = drawn.world + silhouettes + after;
+    // A terrain's quads: in the fog or the edge fade a textured one has a
+    // second quad over it, any other is two triangles with a fog pass, and near
+    // the camera some are split.
+    const bool fades = scene.settings.fog.enabled || scene.settings.edgeFade;
+    int terrainQuads = 0;
+    uint32_t terrainBytes = 0;
+    for (const ExpObject& e : exporters)
+        if (e.heightmap) {
+            const bool masked = std::any_of(e.heightmap->layer.begin(), e.heightmap->layer.end(), [&](const HeightmapOut::Layer& l) {
+                return l.texture >= 0 && foggedByMask(*e.finalTextures[size_t(l.texture)], vram);
+            });
+            terrainQuads += e.heightmap->maxQuads;
+            const bool plain = std::any_of(e.heightmap->layer.begin(), e.heightmap->layer.end(), [](const HeightmapOut::Layer& l) { return l.texture < 0; });
+            terrainBytes += uint32_t(e.heightmap->maxQuads) *
+                            (!fades ? 52 : masked ? 4 * kFragTexturedTri : plain ? 2 * (kFragTexturedTri + kFragGouraudTri) : 88);
+        }
+    // It stops at the last eighth of the buffer (Renderer::renderTerrainPatch).
+    // maxQuads is what a view can show, so Auto keeps room for all of it.
+    const uint64_t terrain = terrainQuads ? (uint64_t(terrainBytes) + 8192) / 7 * 8 : 0;
+    const uint64_t need = drawn.world + silhouettes + terrain + after;
     st.bumpAllocatorNeed = uint32_t(std::min<uint64_t>((need + 3) & ~uint64_t(3), UINT32_MAX));
     st.bumpAllocatorAuto = bumpAllocatorAuto(need, drawn.world, after);
-    st.trianglesInView = st.streamDrawTris;
+    st.trianglesInView = st.streamDrawTris + uint64_t(terrainQuads) * 2;
     {
         uint64_t streamTotal = 0, streamShiny = 0;
         for (size_t i = 0; i < exporters.size(); i++) {

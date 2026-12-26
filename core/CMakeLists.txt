@@ -110,6 +110,7 @@ add_library(splashcore STATIC
     timelineevents.cpp
     triggernames.cpp
     terrain.cpp
+    splashpack/heightmap.cpp
     skin.cpp
     texture/quantize.cpp
     texture/convert.cpp
@@ -153,6 +154,7 @@ add_library(splashcore STATIC
     import/detail.cpp
     simplify.cpp
     sortcheck.cpp
+    compactmesh.cpp
     decal.cpp
     facing.cpp
     unity_import/yaml.cpp

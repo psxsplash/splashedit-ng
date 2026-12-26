@@ -1,4 +1,4 @@
-# splashpack scene format (writer v27..v35, reader accepts v20..v35)
+# splashpack scene format (writer v27..v37, reader accepts v20..v37)
 
 Sources read (all via `git show origin/main:<path>`, never the working checkout):
 
@@ -26,7 +26,7 @@ A fifth, separate format `.loading` ("LP" magic, `PSXLoaderPackWriter`; ng `expo
 
 Version written (W:PSXSceneWriter.cs:233): `writer.Write((ushort)(hasLights ? 24 : 23));`
 So the writer emits exactly two versions: **23** when `pointLights.Length == 0`, **24** otherwise.
-Header size: **144 bytes (v23)**, **148 bytes (v24)**, **156 bytes (v25..v27)**, **160 bytes (v28)**, **164 bytes (v29)**, **168 bytes (v30..v31)**, **172 bytes (v32)**, **176 bytes (v33..v34)**, **180 bytes (v35)**. The writer emits v35 when the scene has a spawn pool (sec. 2.23a). The writer emits v34 (v33's layout) when a material is semi-transparent (Tri flags 0x10 to 0x80), else v33 (the v32 header plus 4 bytes at 172, all earlier header words written, 0 where unused) only when the player controls differ from the engine defaults (turn speed, sprint mode or stick threshold), else v32 (the v30 header plus the particle table offset at byte 168, sec. 2.22b) when the scene has particle emitters, whatever else it has, else v31 (the v30 header, its shadow, background and shine offsets 0 where the scene has none) when a skin has more than 16 clips, else v30 when a material has a shine (the shine table at byte 164), else v29 when the scene exports a baked Fixed camera (sec. 2.21b), else v28 when it has blob shadows (sec. 2.22a), and v27 (156 bytes, byte for byte what it wrote before shadows existed) otherwise.
+Header size: **144 bytes (v23)**, **148 bytes (v24)**, **156 bytes (v25..v27)**, **160 bytes (v28)**, **164 bytes (v29)**, **168 bytes (v30..v31)**, **172 bytes (v32)**, **176 bytes (v33..v34)**, **180 bytes (v35)**, **184 bytes (v36..v37)**. The writer emits v37 (v36's layout) when it writes compact meshes (2.12). The writer emits v36 when the scene has a terrain drawn from its grid (sec. 2.23b). The writer emits v35 when the scene has a spawn pool (sec. 2.23a). The writer emits v34 (v33's layout) when a material is semi-transparent (Tri flags 0x10 to 0x80), else v33 (the v32 header plus 4 bytes at 172, all earlier header words written, 0 where unused) only when the player controls differ from the engine defaults (turn speed, sprint mode or stick threshold), else v32 (the v30 header plus the particle table offset at byte 168, sec. 2.22b) when the scene has particle emitters, whatever else it has, else v31 (the v30 header, its shadow, background and shine offsets 0 where the scene has none) when a skin has more than 16 clips, else v30 when a material has a shine (the shine table at byte 164), else v29 when the scene exports a baked Fixed camera (sec. 2.21b), else v28 when it has blob shadows (sec. 2.22a), and v27 (156 bytes, byte for byte what it wrote before shadows existed) otherwise.
 Reader (R:splashpack.cpp): `static_assert(sizeof(SPLASHPACKFileHeader) == 156 ...)`, `assert(header->version >= 20, ...)`, and
 `splashpackHeaderSize` (R:splashpackversion.hh): `>=32 -> 172`, `>=30 -> 168`, `>=29 -> 164`, `>=28 -> 160`, `>=25 -> 156`, `>=24 -> 148`, `>=22 -> 144`, `>=21 -> 128`, else `120`. The reader assumes the header only ever grows by appending.
 The doc comment at the top of W says "splashpack v16"; the Write() doc says "v20". Both are stale. The emitted number is 23/24.
@@ -103,9 +103,10 @@ Field table (writer order = reader struct order; `writer.Write('S')` writes the 
 | 172 | 2 | u16 | turnSpeed | v33+ (header 176 bytes): fp12 pi-units per 30 fps frame at full stick, `Clamp(RoundToInt(degPerSec / 180 * 4096 / 30), 0, 65535)`; 0 = engine default (80) |
 | 174 | 1 | u8 | sprintMode | v33+: 0 = hold, 1 = toggle |
 | 175 | 1 | u8 | stickThreshold | v33+: stick deflection 1..127 at which a stick direction becomes a button press (`Clamp(RoundToInt(fraction * 127), 1, 127)`); 0 = engine default (64) |
-| 176 | 4 | u32 | spawnPoolTableOffset | v35 (header 180 bytes): written only when the scene has a spawn pool; backfilled after the spawn pool chunk (sec. 2.23a) |
+| 176 | 4 | u32 | spawnPoolTableOffset | v35 (header 180 bytes): written only when the scene has a spawn pool; backfilled after the spawn pool chunk (sec. 2.23a); 0 in a newer pack without one |
+| 180 | 4 | u32 | terrainTableOffset | v36 (header 184 bytes): written when the scene has a terrain drawn from its grid, 0 in a v37 pack without one; sec. 2.23b |
 
-Reader gating (R:splashpack.cpp): agentCount only used if `version>=22`; skin table `version>=18`; memcard `>=21`; sprite/sceneHash `>=22`; tilemap `>=23`; lights `>=24`; render buffer sizes `>=25`; skin bind positions and joint names `>=26`; interactable facing cosine (32-byte records) `>=27`; stream table `>=21`; per-cutscene/animation skin events `>=19`; shadow table `>=28` and offset != 0; baked backgrounds `>=29` and offset != 0; shine `>=30` and offset != 0; more than 16 clips on a skin `>=31` (no layout change); particle table `>=32` and offset != 0; turn speed, sprint mode and stick threshold `>=33`; semi-transparent triangles `>=34` (no layout change). The writer emits v27 (v28 with shadows, v29 with a baked Fixed camera, v30 with a shine, v31 with a skin of more than 16 clips, v32 with particle emitters, v33 with non-default turn speed, sprint mode or stick threshold, v34 with a semi-transparent material), so all gates are satisfied.
+Reader gating (R:splashpack.cpp): agentCount only used if `version>=22`; skin table `version>=18`; memcard `>=21`; sprite/sceneHash `>=22`; tilemap `>=23`; lights `>=24`; render buffer sizes `>=25`; skin bind positions and joint names `>=26`; interactable facing cosine (32-byte records) `>=27`; stream table `>=21`; per-cutscene/animation skin events `>=19`; shadow table `>=28` and offset != 0; baked backgrounds `>=29` and offset != 0; shine `>=30` and offset != 0; more than 16 clips on a skin `>=31` (no layout change); particle table `>=32` and offset != 0; turn speed, sprint mode and stick threshold `>=33`; semi-transparent triangles `>=34` (no layout change); spawn pool table `>=35` and offset != 0; terrain table `>=36` and offset != 0; compact meshes `>=37` (no layout change). The writer emits v27 (v28 with shadows, v29 with a baked Fixed camera, v30 with a shine, v31 with a skin of more than 16 clips, v32 with particle emitters, v33 with non-default turn speed, sprint mode or stick threshold, v34 with a semi-transparent material, v35 with a spawn pool, v36 with a terrain drawn from its grid, v37 with compact meshes), so all gates are satisfied.
 
 ---
 
@@ -123,12 +124,12 @@ Reader: `static_assert(sizeof(GameObject) == 92`.
 
 | off | size | field | writer |
 |---|---|---|---|
-| 0 | 4 | meshOffset (u32; union with `Tri*`) | placeholder, backfilled at end with the absolute offset of this object's tri array, or **0 if streamed** |
+| 0 | 4 | meshOffset (u32; union with `Tri*` and `CompactMesh*`) | placeholder, backfilled at end with the absolute offset of this object's tri array, or of its compact mesh when flag 0x100000 is set (2.12), or **0 if streamed** |
 | 4 | 12 | position i32 x3 | `ConvertWorldToFixed12(pos.x / gte)`, `(-pos.y / gte)`, `(pos.z / gte)`; pos = `transform.localToWorldMatrix.GetPosition()` |
 | 16 | 36 | rotation i32[9], row-major `[r][c]` | `ConvertRotationToPSXMatrix(transform.rotation)`; each value is an int16-range fp12 stored as `int32` (`writer.Write((int)rot[r, c])`) |
 | 52 | 2 | polyCount u16 | `streamed ? 0 : exporter.Mesh.Triangles.Count` |
 | 54 | 2 | luaFileIndex i16 | index into lua list or -1 |
-| 56 | 4 | flags u32 | bit0 isActive; bit4 (0x10) skinned proxy; bit6 (0x40) hidden: not drawn, still colliding (psxsplash#203; older engines draw it); bit16 (0x10000) dynamicLit (only if hasLights); bit17 (0x20000) dynamicLitSmooth (only if hasLights); bits 18-19 facing (0 none, 1 upright, 2 full: drawn turned to the camera, R:facing.hh) |
+| 56 | 4 | flags u32 | bit0 isActive; bit4 (0x10) skinned proxy; bit6 (0x40) hidden: not drawn, still colliding (psxsplash#203; older engines draw it); bit16 (0x10000) dynamicLit (only if hasLights); bit17 (0x20000) dynamicLitSmooth (only if hasLights); bits 18-19 facing (0 none, 1 upright, 2 full: drawn turned to the camera, R:facing.hh); bit20 (0x100000) meshOffset is a compact mesh (2.12) |
 | 60 | 2 | interactableIndex u16 | index into interactable array, 0xFFFF none |
 | 62 | 2 | uvOffset | 0 ("legacy healthIndex") |
 | 64 | 4 | eventMask | 0 ("runtime-only, must be zero") |
@@ -162,7 +163,7 @@ This exporter (the `agent` component, active objects only, in canonical object o
 ### 2.8 Nav regions (only if navRegionCount>0) - `AlignToFourBytes` first (W:`if (RegionCount > 0)`). Reader aligns itself too.
 Header 8 B: `{ u16 regionCount, u16 portalCount, u16 startRegion, u16 0 }`.
 Region 84 B (`GetBinarySize() => 8 + regions*84 + portals*20`):
-`i32 vertsX[8] = fp12(vertsXZ[v].x/gte) (0 beyond vertCount); i32 vertsZ[8] = fp12(vertsXZ[v].y/gte); i32 planeA = fp12(-planeA); i32 planeB = fp12(-planeB); i32 planeD = fp12(-planeD/gte); u16 portalStart; u8 portalCount; u8 vertCount; u8 surfaceType (0 Flat <3deg, 1 Ramp <25deg, 2 Stairs); u8 roomIndex; u8 flags (bit0 platform); u8 walkoffEdgeMask`.
+`i32 vertsX[8] = fp12(vertsXZ[v].x/gte) (0 beyond vertCount); i32 vertsZ[8] = fp12(vertsXZ[v].y/gte); i32 planeA = fp12(-planeA); i32 planeB = fp12(-planeB); i32 planeD = fp12(-planeD/gte); u16 portalStart; u8 portalCount; u8 vertCount; u8 surfaceType (0 Flat <3deg, 1 Ramp <25deg, 2 Stairs); u8 roomIndex; u8 flags (bit0 platform, bit1 v36: the floor is the terrain of sec. 2.23b under the point, the plane only where there is none); u8 walkoffEdgeMask`.
 Portal 20 B: `i32 ax = fp12(a.x/gte), az = fp12(a.y/gte), bx, bz; u16 neighborRegion; i16 heightDelta = ConvertToFixed12(heightDelta/gte)`.
 `boundaryEdgeMask` exists in `NavRegionExport` but is **not** written. Reader: `NavRegion` 84 B, `NavPortal` 20 B, `NavDataHeader` 8 B (R:navregion.hh), `initializeFromData` returns the advanced cursor.
 Content is produced by a full DotRecast (Recast port) voxelisation pipeline on geometry of exporters with `CollisionType` Static (downward-facing world triangles `normal.y < 0` are dropped), parameters from `PSXNavigationSettings` or `PSXPlayer`; start region = region whose centroid (+plane Y) is closest to spawn.
@@ -230,16 +231,33 @@ no `dofile` or `loadfile`. Export warns about a script that uses any of them.
 | off | size | field |
 |---|---|---|
 | 0 | 6 x3 | v0, v1, v2 positions i16 x,y,z |
-| 18 | 6 | normal of v0 only (i16 x,y,z) |
-| 24 | 4 x3 | colours r,g,b,0 for v0,v1,v2 |
+| 18 | 6 | normal of v0 only (i16 x,y,z), read by the point lights alone: a mesh with dynamic flag 0x10000 has the face normal here, one with 0x20000 too has v0's |
+| 24 | 4 x3 | colours r,g,b,n for v0,v1,v2; the three n are the low 24 bits of the 40 that hold v1's and v2's normals (below) |
 | 36 | 2 x3 | uv (u,v) for v0,v1,v2 |
-| 42 | 2 | padding (0) |
+| 42 | 2 | the high 16 bits of those 40 |
 | 44 | 2 | tpage (TPageAttr info) or 0xFFFF if untextured |
 | 46 | 2 | clutX (`ClutPackingX`, units of 16 px), 0 if untextured |
 | 48 | 2 | clutY, 0 if untextured |
 | 50 | 2 | flags: bit0 = `exporter.UVOffsetMaterial == tri.TextureIndex`; bit1 = paletted cutout texture whose depth has a fog mask CLUT |
 
+A mesh lit per vertex (object flag 0x20000) carries v1's and v2's normals in those 40 bits, v1's in the low 20: x and
+y in 7 bits and z in 6, signed, x lowest, times 65 (x, y) and 132 (z) for 4.12 (psxsplash `vertexnormal.hh`); v0's is
+rounded to the same steps. All zero: the triangle has v0's normal at every corner, as every other mesh and every older
+pack has.
+
 Untextured: UVs all zero, `tpage = 0xFFFF`, clut = 0. Reader: `Tri`, `static_assert(sizeof(Tri) == 52`, `UNTEXTURED_TPAGE = 0xFFFF`, `ANIM_FLAG = 0x1`, `CUTOUT_FLAG = 0x2`. Same record is used in `.geo`.
+
+**Compact meshes (v37).** When the Tri records of a scene take more than 128 KB (`kCompactAboveBytes`), each object that is not skinned, streamed or shiny, and has no normals for the second and third corners, has a compact mesh instead, if that is smaller (`core/compactmesh.cpp`; reader: `src/compactmesh.hh`), and object flag 0x100000. Triangle i is the one Tri i would have been, so BVH and room references do not change. A 12-byte header, then the arrays with nothing between them. A reference from one to another is a u16 counting 4-byte words from the start of the header, so a mesh over 256 KB keeps its Tri records:
+
+| size | content |
+|---|---|
+| 12 | u16 triangles, corners, faces, materials, colours, normals |
+| 8 per triangle | references to 3 corners and a face |
+| 8 per corner | i16 x,y,z, reference to a colour |
+| 8 per face | uv (u,v) for v0,v1,v2, reference to a material |
+| 8 per material | tpage, clutX, clutY, flags, as at 44 of a Tri |
+| 4 per colour | r,g,b,0 |
+| 6 per normal | i16 x,y,z, one per triangle if the object is lit at run time (flag 0x10000), else none |
 
 ### 2.13 Object name table (header nameTableOffset). `AlignToFourBytes`, then per exporter `{u8 len, bytes(UTF-8 of name truncated to 24 chars), 0}`. Reader walks `nameLen + 1` bytes per object.
 
@@ -440,6 +458,30 @@ splashedit-ng (`core/worldstream.cpp`, scene setting `streamWorld`) writes the s
 
 ### 2.23a Spawn pools (v35; header spawnPoolTableOffset @176; only if an exported object has a spawn pool) - `AlignToFourBytes` first, after the stream table, the last chunk of the pack
 `{u16 poolCount, u16 0}`, then `poolCount` x 8 B `{u16 firstObjectIndex, u16 count, u32 nameOffset}`, then the NUL-terminated pool names that nameOffset (from the start of the pack) points at (psxsplash `spawnpool.hh`). An object with a pool of N is written as N copies back to back in the object table (sec. 2.2), each a whole game object with its own triangles, collider, shadow and name-table entry (the object's name); their active bit is 0, and the engine forces them inactive at load anyway. Pooled objects are never streamed, cut no navigation and take no decals. At most 64 pools, names unique.
+
+### 2.23b Terrains (v36; header terrainTableOffset @180; only if a terrain is drawn from its grid) - `AlignToFourBytes` first
+`{u16 count, u16 0}`, then `count` x 40 B records, at most 4 (psxsplash `terrain.hh`, which also says how the ground is built from them every frame). All offsets are from the start of the pack.
+
+| at | field |
+|---|---|
+| 0 | `u16 objectIndex`: a game object with no triangles; the terrain is where it is, and hidden or inactive with it |
+| 2 | `u8 chunksX, chunksZ`: 1 to 16 chunks of 16 x 16 cells |
+| 4 | `i32 originX, originZ`: the grid's corner from the object's position, `fp12(m / gte)` |
+| 12 | `i32 cellX, cellZ`: cell size, `fp12(m / gte) * 65536`; grid line i is at `(i * cell + 0x8000) >> 16` |
+| 20 | `i16 minY, maxY` of every height |
+| 24 | `u8 rootStep`: cells per quad of the coarsest patches (4 x 4 quads): the largest of 4, 8, 16 whose patches divide the grid evenly (16 cells: 4) |
+| 25 | `u8 tileShift`: a texture copy spans `1 << tileShift` cells |
+| 26 | `u8 layerCount`: 1 to 8 (the editor writes up to 4) |
+| 27 | `u8 lodCells`: quads of one cell are drawn this many cells around the camera, at least 12 |
+| 28 | `u16 quadBudget`: quads a frame the engine lowers the detail to stay under; a view that needs more at the least detail is still drawn, `u16 0` |
+| 32 | `u32 chunksOffset`: `chunksX * chunksZ` x `u32`, a chunk's offset each, row by row |
+| 36 | `u32 layersOffset` |
+
+A layer is 40 B: `u16 tpage; u16 clut; u32 coloursOffset` (256 GP0 colour words, the layer's tint in them when it has no texture); `u8 flags` (1 textured, 2 a paletted cutout that fogs through the mask CLUT, 4 moved by the object's UV offset); `u8 0;` then five times `{u8 u, u8 v, i16 du, i16 dv}`, where quads of 1, 2, 4, 8 and 16 cells find one copy of the texture: the texel at its low x and low z corner and the texels to the other side (the editor writes the same five times).
+
+A chunk is 1044 B, all of it needed to draw its cells: `i16 minY, maxY; i16 height[17 * 17]` (rows of rising x, z rising row by row, `fp12(-m / gte)`), `u8 colour[17 * 17]` (index in each layer's colour words), then a nibble per cell, the even column in the low half: the 16 x 16 cells' layers, then the commonest layer of each 2 x 2, 4 x 4, 8 x 8 and 16 x 16 block (171 B), and 2 B of padding. Bit 3 of a cell's nibble is a hole, not drawn and without a floor (the editor writes none). Rows and columns 0 and 16 are the neighbours' too.
+
+A cell's two triangles meet along the shorter of its diagonals (by height difference; equal ones alternate, `(column + row) & 1`). A terrain that cannot be drawn this way (rotated, lit at runtime, shiny, a semi-transparent layer, a grid that is not 16 or a multiple of 32, cells under a 4096th of a GTE unit, a side over 7.7 GTE units or 16 times the other, a texture repeat that is not 1, 2, 4, 8 or 16 cells) is written as a mesh, with a warning, up to 64 cells a side.
 
 ### 2.24 Final backfills (order): pixelDataOffset=0, atlas/CLUT/audio/font data offsets=0, memcard offset, stream offset, then lua offsets, then mesh offsets. The pack ends at the last section written (no trailing pad guaranteed).
 

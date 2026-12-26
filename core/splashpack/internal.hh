@@ -61,6 +61,7 @@ struct PsxTri {
     bool shine = false;   // drawn again through the object's reflection texture (Tri flag 0x4)
     bool decal = false;   // a decal piece (core/decal.hh): Tri flag 0x8
     Blend blend = Blend::Opaque;  // Tri flag 0x10, and the GPU's blend mode in the two bits above it
+    uint32_t normals12[2] = {};   // v1's and v2's normals, 20 bits each (packVertexNormal), 0 = v0's for all three
 };
 
 struct Color {
@@ -71,6 +72,25 @@ struct SceneLight {
     LightKind kind;
     Vec3 position, forward;
     float r, g, b, intensity, spotAngle, innerSpotAngle;
+};
+
+// A terrain as psxsplash's terrain table holds it (src/terrain.hh there).
+struct HeightmapOut {
+    int cells = 0;                          // per side, a multiple of 16
+    int32_t originX = 0, originZ = 0;       // the grid's corner from the object, raw units
+    int32_t cellX = 0, cellZ = 0;           // 1/65536 raw units
+    std::vector<int16_t> heights;           // (cells + 1)^2, raw units, Y down
+    std::vector<uint8_t> colours;           // (cells + 1)^2, an index in palette
+    std::vector<uint8_t> layers;            // cells^2
+    struct Layer {
+        std::array<std::array<uint8_t, 3>, 256> palette{};
+        int texture = -1;                   // in finalTextures once they are packed, -1 untextured
+    };
+    std::vector<Layer> layer;
+    int tileShift = 0;                      // a texture copy spans 1 << tileShift cells
+    int lodCells = 0;                       // quads of one cell are drawn up to here
+    int quadBudget = 0;                     // quads a frame the engine stays under where it can
+    int maxQuads = 0;                       // most quads a frame
 };
 
 struct ExpObject {
@@ -90,6 +110,7 @@ struct ExpObject {
     std::optional<Bounds> pieceBounds{};     // streaming cut this object: mesh-space bounds of its part
     const Shine* shine = nullptr;            // the shine the object draws (its first shiny material's)
     PsxTexture* shineTexture = nullptr;      // its reflection texture, every texel STP
+    std::shared_ptr<HeightmapOut> heightmap;  // a terrain the engine draws from its grid; it has no tris
 };
 
 // A runtime point light (light table, v24). Scene order is table order, which
@@ -98,6 +119,7 @@ struct RuntimeLight {
     const FlatObject* flat;
     const LightComponent* light;
 };
+constexpr int kMaxSceneTerrains = 4;     // MAX_SCENE_TERRAINS in psxsplash terrain.hh
 constexpr size_t kMaxSceneLights = 16;   // MAX_SCENE_LIGHTS in psxsplash lightmath.hh
 // psxsplash screenfx.cpp kMaskY: its dither masks (32 words) and CLUT (16) at x 960..1007, rows 456-463.
 constexpr int kScreenFxMaskY = 456;
@@ -184,9 +206,31 @@ SceneLight sceneLight(const FlatObject& fo);
 std::vector<Color> meshColors(const FlatObject& fo, const MeshComponent& mc, const Mesh& m,
                               const std::vector<SceneLight>& lights, Color ambient);
 
+// A PSX-axes unit normal as psxsplash vertexnormal.hh packs it, x and y in 7 bits and z in 6, signed, x
+// lowest; and the 4.12 the engine unpacks it to.
+struct PackedNormal {
+    uint32_t bits;
+    int16_t x, y, z;
+};
+PackedNormal packVertexNormal(Vec3 n);
 PsxVert toPsxVertex(Vec3 vertex, float gte, Vec3 normal, Vec2 uv, int width, int height, Color c);
 
 void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, Color ambient, ExportResult& res);
+
+// Whether fog on this texture goes through the mask CLUT of its depth (Tri
+// flag 0x2), which leaves its transparent texels alone.
+inline bool foggedByMask(const PsxTexture& tex, const VramLayout& vram) {
+    return tex.cutout && tex.hasPalette &&
+           ((tex.bitDepth == BitDepth::Bpp4 && vram.fogMaskClut4 >= 0) || (tex.bitDepth == BitDepth::Bpp8 && vram.fogMaskClut8 >= 0));
+}
+
+// Why psxsplash cannot draw the object's terrain from its grid, empty when it
+// can: it is exported as a mesh then.
+std::string heightmapProblem(const ExpObject& e, const TerrainComponent& t, float gte);
+// Fills e.heightmap from the terrain's grid, and e.drawn for the decals on it.
+// `colours`: of the terrain mesh's vertices, which are the grid's points.
+void buildHeightmap(ExpObject& e, const TerrainComponent& t, float gte, const std::vector<Color>& colours);
+size_t heightmapBytes(const HeightmapOut& h);
 
 bool lightReaches(const RuntimeLight& rl, const Mat34& m, const Bounds& local);
 

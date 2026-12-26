@@ -40,6 +40,7 @@ ExportResult exportSplashpackBaked(const Scene& scene, const fs::path& root, con
     if (auto r = collectParticles(bk)) return std::move(*r);
     sizeBumpAllocator(bk);
     checkSorting(bk);
+    packMeshes(bk);
     writeHeader(bk);
     writeLuaMetadata(bk);
     writeGameObjects(bk);
@@ -66,6 +67,7 @@ ExportResult exportSplashpackBaked(const Scene& scene, const fs::path& root, con
     writeMemCardRecord(bk);
     writeStreamTable(bk);
     writeSpawnPools(bk);
+    writeTerrains(bk);
     saveSplashpackAndGeo(bk);
     writeVramFile(bk);
     writeSpuFile(bk);

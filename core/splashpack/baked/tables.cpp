@@ -6,14 +6,12 @@ namespace splashpack_detail {
 
 namespace baked_export {
 
-void writeMeshData(BakedExport& bk) {
+void packMeshes(BakedExport& bk) {
     auto& exporters = bk.exporters;
-    auto& streamed = bk.streamed;
-    auto& w = bk.w;
-    auto& meshOffsetPos = bk.meshOffsetPos;
     auto& writeTri = bk.writeTri;
-    // ---- mesh data (52-byte Tri). Streamed objects' triangles go to the .geo
-    // file instead and their offset stays 0.
+    ExportStats& st = bk.res.stats;
+    // ---- mesh data: an array of 52-byte Tri, or a compact mesh. Streamed
+    // objects' triangles go to the .geo file, always as Tri.
     // Tri flag 0x2: a paletted cutout texture whose depth has a fog mask CLUT.
     writeTri = [&vram = bk.vram](BinWriter& w, const ExpObject& e, const PsxTri& t) {
         for (const PsxVert& v : t.v) {
@@ -24,11 +22,14 @@ void writeMeshData(BakedExport& bk) {
         w.i16(t.v[0].nx);
         w.i16(t.v[0].ny);
         w.i16(t.v[0].nz);
-        for (const PsxVert& v : t.v) {
+        // The spare bytes hold v1's and v2's normals (psxsplash vertexnormal.hh).
+        const uint64_t normals12 = t.normals12[0] | uint64_t(t.normals12[1]) << 20;
+        for (int i = 0; i < 3; i++) {
+            const PsxVert& v = t.v[i];
             w.u8(v.r);
             w.u8(v.g);
             w.u8(v.b);
-            w.u8(0);
+            w.u8(uint8_t(normals12 >> (8 * i)));
         }
         uint16_t flags = e.mc->uvOffsetMaterial == t.textureIndex && !t.decal ? 1 : 0;
         if (t.shine && e.shineTexture) flags |= 4;
@@ -37,7 +38,7 @@ void writeMeshData(BakedExport& bk) {
         if (t.blend != Blend::Opaque && t.textureIndex >= 0 && !e.finalTextures[size_t(t.textureIndex)]->semiTransparent) flags |= 0x80;
         if (t.textureIndex < 0) {
             for (int i = 0; i < 6; i++) w.u8(0);
-            w.u16(0);
+            w.u16(uint16_t(normals12 >> 24));
             w.u16(0xFFFF);
             w.u16(0);
             w.u16(0);
@@ -49,26 +50,50 @@ void writeMeshData(BakedExport& bk) {
                 w.u8(uint8_t(v.u + tex->packingX * expander));
                 w.u8(uint8_t(v.v + tex->packingY));
             }
-            w.u16(0);
+            w.u16(uint16_t(normals12 >> 24));
             uint16_t mode = tex->bitDepth == BitDepth::Bpp4 ? 0 : tex->bitDepth == BitDepth::Bpp8 ? 1 : 2;
             uint16_t tpage = uint16_t((tex->texpageX & 0xF) | ((tex->texpageY & 1) << 4) | (mode << 7) | 0x200);
             w.u16(tpage);
             w.u16(tex->clutPackingX);
             w.u16(tex->clutPackingY);
-            if (tex->cutout && tex->hasPalette &&
-                ((tex->bitDepth == BitDepth::Bpp4 && vram.fogMaskClut4 >= 0) ||
-                 (tex->bitDepth == BitDepth::Bpp8 && vram.fogMaskClut8 >= 0)))
-                flags |= 2;
+            if (foggedByMask(*tex, vram)) flags |= 2;
             // Tri flag 0x8: a decal piece, drawn kDecalDepthBias buckets in front (psxsplash otdepth.hh).
             if (t.decal) flags |= 8;
             w.u16(flags);
         }
     };
+    bk.meshData.resize(exporters.size());
+    bk.compact.assign(exporters.size(), 0);
+    size_t bytes = 0;
     for (size_t oi = 0; oi < exporters.size(); oi++) {
-        if (streamed[oi]) continue;
+        if (bk.streamed[oi]) continue;
+        BinWriter tris;
+        for (const PsxTri& t : exporters[oi].tris) writeTri(tris, exporters[oi], t);
+        bk.meshData[oi] = tris.data();
+        bytes += bk.meshData[oi].size();
+    }
+    st.triBytes = st.meshBytes = bytes;
+    if (bytes <= kCompactAboveBytes) return;
+    for (size_t oi = 0; oi < exporters.size(); oi++) {
+        const ExpObject& e = exporters[oi];
+        // The skin pass and the shine read the Tri records.
+        if (bk.streamed[oi] || e.obj->skin || (e.shine && e.shineTexture)) continue;
+        std::vector<uint8_t> small = compactMesh(bk.meshData[oi].data(), e.tris.size(), e.dynamicLit);
+        if (small.empty()) continue;
+        st.meshBytes -= bk.meshData[oi].size() - small.size();
+        st.compactMeshes++;
+        bk.meshData[oi] = std::move(small);
+        bk.compact[oi] = 1;
+    }
+}
+
+void writeMeshData(BakedExport& bk) {
+    auto& w = bk.w;
+    for (size_t oi = 0; oi < bk.meshData.size(); oi++) {
+        if (bk.streamed[oi]) continue;
         w.align4();
-        w.patchU32(meshOffsetPos[oi], uint32_t(w.pos()));
-        for (const PsxTri& t : exporters[oi].tris) writeTri(w, exporters[oi], t);
+        w.patchU32(bk.meshOffsetPos[oi], uint32_t(w.pos()));
+        w.bytes(bk.meshData[oi].data(), bk.meshData[oi].size());
     }
 }
 

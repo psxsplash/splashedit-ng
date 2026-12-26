@@ -18,7 +18,7 @@ import struct
 import sys
 from pathlib import Path
 
-HEADER = [  # (name, fmt) in order, 176 bytes (v33); 172 in v32, 168 in v30-v31, 164 in v29, 160 in v28, 156 in v25-v27, 148 in v24, 144 in v22-v23
+HEADER = [  # (name, fmt) in order, 184 bytes (v36); 180 in v35, 176 in v33-v34, 172 in v32, 168 in v30-v31, 164 in v29, 160 in v28, 156 in v25-v27, 148 in v24, 144 in v22-v23
     ("magic", "2s"), ("version", "H"), ("luaFileCount", "H"), ("gameObjectCount", "H"),
     ("textureAtlasCount", "H"), ("clutCount", "H"), ("colliderCount", "H"), ("interactableCount", "H"),
     ("playerStartPos", "3h"), ("playerStartRot", "3h"), ("playerHeight", "H"), ("sceneLuaFileIndex", "h"),
@@ -37,16 +37,18 @@ HEADER = [  # (name, fmt) in order, 176 bytes (v33); 172 in v32, 168 in v30-v31,
     ("lightTableOffset", "I"), ("orderingTableSize", "I"), ("bumpAllocatorSize", "I"),
     ("shadowTableOffset", "I"), ("backgroundTableOffset", "I"), ("shineTableOffset", "I"), ("particleTableOffset", "I"),
     ("turnSpeed", "H"), ("sprintMode", "B"), ("stickThreshold", "B"),
+    ("spawnPoolTableOffset", "I"), ("terrainTableOffset", "I"),
 ]
 OFFSET_FIELDS = {"nameTableOffset", "audioTableOffset", "cutsceneTableOffset", "uiTableOffset",
                  "animationTableOffset", "skinTableOffset", "memcardTableOffset", "streamTableOffset",
                  "spriteTableOffset", "tilemapTableOffset", "lightTableOffset", "shadowTableOffset",
-                 "backgroundTableOffset", "shineTableOffset", "particleTableOffset"}
-VERSIONS = range(23, 35)
+                 "backgroundTableOffset", "shineTableOffset", "particleTableOffset",
+                 "spawnPoolTableOffset", "terrainTableOffset"}
+VERSIONS = range(23, 38)
 
 
 def header_size(version):  # psxsplash splashpackversion.hh splashpackHeaderSize
-    return (176 if version >= 33 else 172 if version >= 32 else 168 if version >= 30 else 164 if version >= 29 else 160 if version >= 28
+    return (184 if version >= 36 else 180 if version >= 35 else 176 if version >= 33 else 172 if version >= 32 else 168 if version >= 30 else 164 if version >= 29 else 160 if version >= 28
             else 156 if version >= 25 else 148 if version >= 24 else 144)
 
 
@@ -54,7 +56,7 @@ UNSUPPORTED = ["triggerBoxCount", "interactableCount", "audioClipCount",
                "cutsceneCount", "animationCount", "skinnedMeshCount", "agentCount", "uiCanvasCount",
                "uiFontCount", "spriteSheetCount", "memcardTableOffset", "streamTableOffset",
                "tilemapTableOffset", "lightTableOffset", "shadowTableOffset", "backgroundTableOffset",
-               "shineTableOffset", "particleTableOffset"]
+               "shineTableOffset", "particleTableOffset", "spawnPoolTableOffset", "terrainTableOffset"]
 
 
 class Pack:
@@ -81,7 +83,7 @@ class Pack:
             else:
                 self.h[name] = 0
             p += n
-        assert p == 176
+        assert p == 184
         p = size
         h = self.h
         self.lua = []
@@ -179,9 +181,27 @@ class Pack:
             self.names.append(self.d[p + 1:p + 1 + n].decode("utf-8", "replace"))
             p += n + 2
         for o in self.objects:
+            if o["flags"] & 0x100000:
+                o["tris"] = self.compact_tris(o["meshOffset"])
+                continue
             o["tris"] = [self.d[o["meshOffset"] + i * 52:o["meshOffset"] + (i + 1) * 52]
                          for i in range(o["polyCount"])]
         self.decode_vram()
+
+    def compact_tris(self, mesh):
+        """A compact mesh (docs/splashpack-format.md 2.12) as Tri records."""
+        count, corners, faces, materials, colours, normals = struct.unpack_from("<6H", self.d, mesh)
+        normals_at = mesh + 12 + 8 * (count + corners + faces + materials) + 4 * colours
+        tris = []
+        for i in range(count):
+            refs = [mesh + 4 * r for r in struct.unpack_from("<4H", self.d, mesh + 12 + 8 * i)]
+            corner = [self.d[r:r + 6] for r in refs[:3]]
+            colour = [mesh + 4 * struct.unpack_from("<H", self.d, r + 6)[0] for r in refs[:3]]
+            material = mesh + 4 * struct.unpack_from("<H", self.d, refs[3] + 6)[0]
+            normal = self.d[normals_at + 6 * i:normals_at + 6 * i + 6] if normals else bytes(6)
+            tris.append(b"".join(corner) + normal + b"".join(self.d[c:c + 4] for c in colour) +
+                        self.d[refs[3]:refs[3] + 6] + bytes(2) + self.d[material:material + 8])
+        return tris
 
     def decode_vram(self):
         v = self.vram

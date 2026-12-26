@@ -95,6 +95,10 @@ struct ExportStats {
     int reverbPreset = 0;
     size_t reverbBytes = 0;
     int triangles = 0;
+    // The mesh data in the splashpack, what it would take as 52-byte Tri
+    // records, and how many objects have a compact mesh instead (compactmesh.hh).
+    size_t meshBytes = 0, triBytes = 0;
+    int compactMeshes = 0;
     // Most triangles that can be in view in one frame: every triangle of the
     // objects that do not stream plus streamDrawTris (the same worst case
     // bumpAllocatorNeed sizes the render buffer for). A shiny triangle counts
@@ -221,6 +225,7 @@ struct ExportStats {
         int room = -1;
         int surface = 0;  // 0 flat, 1 ramp, 2 stairs
         bool platform = false;
+        bool terrain = false;  // the engine reads the floor from the heightmap terrain, not the plane
         // Bit j: the edge from outline vertex j to j+1 lets the player walk
         // off (a platform's boundary, or inside a walk-off zone).
         uint8_t walkoffEdges = 0;
@@ -233,6 +238,22 @@ struct ExportStats {
     int shadows = 0;  // shadow records written (v28 when not 0)
     int spawnPools = 0;                // spawn pool records written (v35 when not 0)
     uint32_t spawnPoolTableBytes = 0;  // the table and its names
+    // Terrains the console draws from their grid: cells per side, their bytes
+    // in the pack and the most quads a frame draws of them.
+    struct TerrainInfo {
+        std::string name;
+        int cells;
+        uint32_t bytes;
+        int quads;
+        int object;  // depth-first index in the scene
+    };
+    std::vector<TerrainInfo> terrains;
+    // Terrains exported as a mesh for want of something their grid needs.
+    struct TerrainMesh {
+        int object;
+        std::string why;
+    };
+    std::vector<TerrainMesh> terrainMeshes;
     // Particle emitters written (v32 when not 0) and their pools: the most
     // particles alive at once (the sum of Max particles), the heap block
     // psxsplash allocates for them when the scene loads (counted in the RAM
@@ -544,7 +565,7 @@ ExportResult exportLoaderPack(const Scene& scene, const std::filesystem::path& p
 std::vector<Vec3> exportVertexColors(const std::vector<FlatObject>& flat, const FlatObject& object,
                                      const Mesh& mesh, const std::array<float, 3>& ambient);
 
-// The normals a Baked mesh with smoothNormals on is lit with: each averaged
+// The normals a mesh with smoothNormals on is lit with, in the bake or per vertex on the console: each averaged
 // over the vertices at exactly the same position.
 std::vector<Vec3> smoothNormals(const Mesh& m);
 
