@@ -634,6 +634,13 @@ to 1600x960, the resolution and the hint must both show again. Needs a display (
 
     python3 -m pytest tests/gui/test_uicanvassmall.py --editor <splashedit>
 
+`gui/test_uiborders.py` clicks the UI tab's borders toggle. The screen is drawn at a whole scale, so with
+the borders off every canvas pixel on the screenshot must be a block of one colour, but for the element under
+the pointer and the selected one; the toggle must be saved in the play settings. Needs a display (CI runs it
+under `xvfb-run`).
+
+    python3 -m pytest tests/gui/test_uiborders.py --editor <splashedit> [--keep screenshot prefix]
+
 `gui/test_uitexpreview.py` checks the UI tab's inspector shows an Image element's texture as the mesh
 inspector does: Source next to the PS1 image at the element's bit depth and cutout. The scene is a
 copy of `ui/ui.scene` whose image uses a generated 32 x 32 RGBA texture (a transparent left quarter,
