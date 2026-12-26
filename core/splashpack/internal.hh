@@ -61,6 +61,7 @@ struct PsxTri {
     bool shine = false;   // drawn again through the object's reflection texture (Tri flag 0x4)
     bool decal = false;   // a decal piece (core/decal.hh): Tri flag 0x8
     Blend blend = Blend::Opaque;  // Tri flag 0x10, and the GPU's blend mode in the two bits above it
+    uint32_t normals12[2] = {};   // v1's and v2's normals, 20 bits each (packVertexNormal), 0 = v0's for all three
 };
 
 struct Color {
@@ -184,6 +185,13 @@ SceneLight sceneLight(const FlatObject& fo);
 std::vector<Color> meshColors(const FlatObject& fo, const MeshComponent& mc, const Mesh& m,
                               const std::vector<SceneLight>& lights, Color ambient);
 
+// A PSX-axes unit normal as psxsplash vertexnormal.hh packs it, x and y in 7 bits and z in 6, signed, x
+// lowest; and the 4.12 the engine unpacks it to.
+struct PackedNormal {
+    uint32_t bits;
+    int16_t x, y, z;
+};
+PackedNormal packVertexNormal(Vec3 n);
 PsxVert toPsxVertex(Vec3 vertex, float gte, Vec3 normal, Vec2 uv, int width, int height, Color c);
 
 void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, Color ambient, ExportResult& res);
