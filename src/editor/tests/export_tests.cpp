@@ -271,8 +271,8 @@ void testBumpAllocatorAuto() {
 // The RAM meter's capacity is the bundled engine's heap less the stack
 // (budget.hh). Measured on psxsplash.ps-exe in pcsx-redux, one 5512-triangle
 // scene the meter put at 1241734 bytes booted and ran, one of 6050 triangles
-// at 1347438 bytes crashed; the meter read 86% and 93% when it
-// still had the heap of an older engine and no stack.
+// at 1347438 bytes crashed. That engine's heap started at 0x800c27f0, so on
+// this one both scenes have to be smaller by what the start has moved.
 void testEngineRamCapacity() {
     CHECK(splash::kEngineHeapStart == 0x800cc784u);
     CHECK(splash::kEngineHeapBytes == size_t(0x801ffff8u - 0x800cc784u));
@@ -280,7 +280,8 @@ void testEngineRamCapacity() {
     splash::ExportStats s;
     const size_t capacity = splash::ramBudget(s).capacity;
     CHECK(capacity == splash::kEngineHeapBytes - splash::kEngineStackReserve);
-    const splash::Budget booted{1241734, capacity}, crashed{1347438, capacity};
+    const size_t moved = splash::kEngineHeapStart - 0x800c27f0u;
+    const splash::Budget booted{1241734 - moved, capacity}, crashed{1347438 - moved, capacity};
     CHECK(booted.fraction() < 1.0f);
     CHECK(crashed.fraction() >= 1.0f);
 }
