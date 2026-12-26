@@ -16,6 +16,9 @@ constexpr size_t kPosition = 6, kNormal = 18, kColours = 24, kUvs = 36, kUvBytes
 constexpr size_t kHeader = 12, kRecord = 8, kColour = 4;
 constexpr size_t kWord = 4;  // references count words from the mesh's start
 constexpr size_t kMaxRef = 0xffff;
+// The bytes beside the colours and the third UV, not 0 in a triangle with a
+// normal for each corner (normals12 in splashpack/internal.hh).
+constexpr std::array<size_t, 5> kSpare = {27, 31, 35, 42, 43};
 
 void u16(std::vector<uint8_t>& out, size_t v) {
     out.push_back(uint8_t(v));
@@ -59,6 +62,7 @@ std::vector<uint8_t> compactMesh(const uint8_t* tris, size_t count, bool normals
     std::vector<std::array<size_t, 4>> refs(count);
     for (size_t i = 0; i < count; i++) {
         const uint8_t* t = tris + kTriBytes * i;
+        if (std::any_of(kSpare.begin(), kSpare.end(), [t](size_t b) { return t[b] != 0; })) return {};
         for (size_t c = 0; c < 3; c++)
             refs[i][c] = corners.add({take<kPosition>(t + kPosition * c), colours.add(take<kColour>(t + kColours + kColour * c))});
         refs[i][3] = faces.add({take<kUvBytes>(t + kUvs), materials.add(take<kRecord>(t + kMaterial))});

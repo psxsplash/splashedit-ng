@@ -22,11 +22,14 @@ void packMeshes(BakedExport& bk) {
         w.i16(t.v[0].nx);
         w.i16(t.v[0].ny);
         w.i16(t.v[0].nz);
-        for (const PsxVert& v : t.v) {
+        // The spare bytes hold v1's and v2's normals (psxsplash vertexnormal.hh).
+        const uint64_t normals12 = t.normals12[0] | uint64_t(t.normals12[1]) << 20;
+        for (int i = 0; i < 3; i++) {
+            const PsxVert& v = t.v[i];
             w.u8(v.r);
             w.u8(v.g);
             w.u8(v.b);
-            w.u8(0);
+            w.u8(uint8_t(normals12 >> (8 * i)));
         }
         uint16_t flags = e.mc->uvOffsetMaterial == t.textureIndex && !t.decal ? 1 : 0;
         if (t.shine && e.shineTexture) flags |= 4;
@@ -35,7 +38,7 @@ void packMeshes(BakedExport& bk) {
         if (t.blend != Blend::Opaque && t.textureIndex >= 0 && !e.finalTextures[size_t(t.textureIndex)]->semiTransparent) flags |= 0x80;
         if (t.textureIndex < 0) {
             for (int i = 0; i < 6; i++) w.u8(0);
-            w.u16(0);
+            w.u16(uint16_t(normals12 >> 24));
             w.u16(0xFFFF);
             w.u16(0);
             w.u16(0);
@@ -47,7 +50,7 @@ void packMeshes(BakedExport& bk) {
                 w.u8(uint8_t(v.u + tex->packingX * expander));
                 w.u8(uint8_t(v.v + tex->packingY));
             }
-            w.u16(0);
+            w.u16(uint16_t(normals12 >> 24));
             uint16_t mode = tex->bitDepth == BitDepth::Bpp4 ? 0 : tex->bitDepth == BitDepth::Bpp8 ? 1 : 2;
             uint16_t tpage = uint16_t((tex->texpageX & 0xF) | ((tex->texpageY & 1) << 4) | (mode << 7) | 0x200);
             w.u16(tpage);

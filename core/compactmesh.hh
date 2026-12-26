@@ -17,7 +17,7 @@ constexpr uint16_t kCompactMeshVersion = 37;
 constexpr size_t kCompactAboveBytes = 128 * 1024;
 
 // The compact mesh of `count` Tri records, or nothing when it would not be
-// smaller. `normals` keeps the normals, which only point lights read.
+// smaller or a triangle has a normal for each corner, which it has no room for. `normals` keeps the normals, which only point lights read.
 std::vector<uint8_t> compactMesh(const uint8_t* tris, size_t count, bool normals);
 
 // The Tri records of the compact mesh at `mesh`, normals 0 if it has none. Empty when it does
