@@ -85,6 +85,12 @@ TEST(CompactMesh, roundTrip) {
             CHECK(splash::expandCompactMesh(bad.data(), bad.size()).empty());
         }
     }
+    // A normal for each corner sits in the bytes that are 0 above: a compact mesh would lose it.
+    for (size_t b : {27, 31, 35, 42, 43}) {
+        std::vector<uint8_t> smooth = tris;
+        smooth[splash::kTriBytes * 499 + b] = 1;
+        CHECK(splash::compactMesh(smooth.data(), 500, true).empty());
+    }
     // Nothing shared: the records are smaller, so there is no compact mesh.
     CHECK(splash::compactMesh(tris.data(), 1, false).empty());
     CHECK(splash::compactMesh(tris.data(), 0, false).empty());

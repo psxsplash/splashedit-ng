@@ -3,7 +3,7 @@
 # Show prompt and prompt canvas; Player's sprint speed, gravity, step height,
 # max slope and nav cell size/height (and Navigation's, which reach the
 # bake through splashpack-cli); Audio's name, sample rate, Loop and Trim silence; Mesh's
-# Smooth normals; a spot Light's inner angle. Each run selects an object,
+# Runtime lighting and Smooth normals; a spot Light's inner angle. Each run selects an object,
 # edits, saves with Ctrl+S and reads the saved scene; the undo arms take one
 # edit back with one Ctrl+Z. Controls are clicked by name (--click
 # @obj.irepeat): the editor aims at where the frame before drew them, so no
@@ -216,6 +216,10 @@ def test_compfields(editor, cli, check):
     # Mesh: Smooth normals (on by default) and a spot light's inner angle, clamped to the spot angle.
     s, out = run('Crate', ['--scroll-to', '@obj.smooth', '--wait', '3'] + click('obj.smooth'))
     check('Smooth normals turns off', comp(s, 'Crate', 'mesh')['smoothNormals'] is False, str(comp(s, 'Crate', 'mesh')) + ' | ' + out[-200:])
+    # Mesh: what runtime lights do to it (auto by default).
+    s, out = run('Crate', ['--scroll-to', '@obj.dynlight', '--wait', '3'] + click('obj.dynlight') + click('obj.dynlight/Smooth'))
+    check('Runtime lighting Smooth lands in the saved scene', comp(s, 'Crate', 'mesh').get('dynamicLighting') == 'smooth',
+          str(comp(s, 'Crate', 'mesh')) + ' | ' + out[-200:])
     s, out = run('Torch Light', typed('obj.linner', '25'))
     check('the spot light\'s inner angle lands in the saved scene', comp(s, 'Torch Light', 'light')['innerSpotAngle'] == 25,
           str(comp(s, 'Torch Light', 'light')) + ' | ' + out[-200:])

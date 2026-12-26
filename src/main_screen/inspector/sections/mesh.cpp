@@ -449,14 +449,28 @@ void meshSection(ObjectInspector& cx) {
         }
         paintLine = "paint: " + o->name + " " + lightingLabel(m.vertexColors) + " layer " + std::to_string(m.paint.size()) +
                     (doc.paintMismatch(m) ? " mismatch" : "");
-        // Smoothed normals only feed baked vertex lighting.
-        const bool baked = m.vertexColors == splash::VertexColorMode::Baked;
+        // What the runtime lights do to this mesh on the console; they leave skinned ones out.
+        if (!o->skin) {
+            const splash::DynamicLighting lights[4] = {splash::DynamicLighting::Auto, splash::DynamicLighting::On,
+                                                       splash::DynamicLighting::Off, splash::DynamicLighting::Smooth};
+            const char* const names[4] = {"Auto", "On", "Off", "Smooth"};
+            const int cur = int(std::find(std::begin(lights), std::end(lights), m.dynamicLighting) - std::begin(lights));
+            const ImRect rtRow = row("ldynlight", "Runtime lighting",
+                                     "Lighting by runtime lights on the console. Auto lights the mesh if one's range reaches it, each "
+                                     "triangle in one shade. Smooth lights every vertex, for big triangles and round shapes, and costs more.");
+            nameRect("obj.dynlight", rtRow);  // its items are obj.dynlight/<label>
+            const int pick = dropdownMenu("obj.dynlight", rtRow, nullptr, names[cur], {"Auto", "On", "Off", "Smooth"}, cur);
+            if (pick >= 0 && pick != cur) doc.edit(path, [d = lights[pick]](splash::Object& ob) { ob.mesh->dynamicLighting = d; });
+        }
+        // Smoothed normals feed baked vertex lighting and Smooth runtime lighting.
+        const bool smoothUsed =
+            m.vertexColors == splash::VertexColorMode::Baked || (m.dynamicLighting == splash::DynamicLighting::Smooth && !o->skin);
         const float smoothTop = y;
         toggleRow("smooth", "Smooth normals",
-                  baked ? "Bakes the lighting as if the surface were smoothly curved, instead of shading each face flat. Off keeps the model's own normals, for hard edges."
-                        : "Not used: only Baked vertex lighting uses it. Bakes the lighting as if the surface were smoothly curved.",
+                  smoothUsed ? "Lights the surface as if it were smoothly curved, instead of shading each face flat. Off keeps the model's own normals, for hard edges."
+                             : "Not used: only Baked vertex lighting and Smooth runtime lighting use it.",
                   m.smoothNormals, [](splash::Object& ob) { ob.mesh->smoothNormals = !ob.mesh->smoothNormals; });
-        if (!baked) dimFrom(smoothTop);
+        if (!smoothUsed) dimFrom(smoothTop);
         // Drawn turned to the camera (core/facing.hh); the scene view turns it too.
         {
             const std::string why = splash::facingProblem(*o);

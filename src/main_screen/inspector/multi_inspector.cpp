@@ -452,24 +452,28 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
             ImGui::PopStyleColor(2);
         }
         {
-            // Smoothed normals only feed baked vertex lighting: shaded, as with one object, unless all bake.
-            const bool baked = all([](const splash::Object& o) { return o.mesh->vertexColors == splash::VertexColorMode::Baked; });
+            // Smoothed normals feed baked vertex and Smooth runtime lighting: shaded, as with one object, unless all use them.
+            const bool used = all([](const splash::Object& o) {
+                return o.mesh->vertexColors == splash::VertexColorMode::Baked ||
+                       (o.mesh->dynamicLighting == splash::DynamicLighting::Smooth && !o.skin);
+            });
             const float smoothTop = y;
             toggleAll("smooth", "Smooth normals",
-                      baked ? "Bakes the lighting as if the surfaces were smoothly curved, instead of shading each face flat."
-                            : "Only Baked vertex lighting uses it. Bakes the lighting as if the surfaces were smoothly curved.",
+                      used ? "Lights the surfaces as if they were smoothly curved, instead of shading each face flat."
+                           : "Only Baked vertex lighting and Smooth runtime lighting use it.",
                       [](const splash::Object& o) { return o.mesh->smoothNormals; },
                       [](splash::Object& ob, bool v) { ob.mesh->smoothNormals = v; });
-            if (!baked) dl->AddRectFilled(ImVec2(x0 + space::sm, smoothTop), ImVec2(x1 - space::sm, y), rgb(0x1b1e24, 150));
+            if (!used) dl->AddRectFilled(ImVec2(x0 + space::sm, smoothTop), ImVec2(x1 - space::sm, y), rgb(0x1b1e24, 150));
         }
-        {
+        if (!all([](const splash::Object& o) { return bool(o.skin); })) {
             const splash::DynamicLighting lights[4] = {splash::DynamicLighting::Auto, splash::DynamicLighting::On,
                                                        splash::DynamicLighting::Off, splash::DynamicLighting::Smooth};
             const char* names[4] = {"Auto", "On", "Off", "Smooth"};
             const bool mixed = !all([&](const splash::Object& o) { return o.mesh->dynamicLighting == m.dynamicLighting; });
             const int cur = (int)(std::find(std::begin(lights), std::end(lights), m.dynamicLighting) - std::begin(lights));
             const int pick = pickRow("dynlight", "ldynlight", "Runtime lighting",
-                                     "Lighting by runtime lights on the console. Auto: lit by the runtime lights whose range reaches each mesh.",
+                                     "Lighting by runtime lights on the console. Auto lights a mesh if one's range reaches it, each triangle in one shade. "
+                                     "Smooth lights every vertex and costs more.",
                                      cur, mixed, names[cur], {"Auto", "On", "Off", "Smooth"});
             if (pick >= 0) editAll([&](splash::Object& ob) { ob.mesh->dynamicLighting = lights[pick]; });
         }
