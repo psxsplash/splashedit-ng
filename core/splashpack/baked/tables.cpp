@@ -58,10 +58,7 @@ void writeMeshData(BakedExport& bk) {
             w.u16(tpage);
             w.u16(tex->clutPackingX);
             w.u16(tex->clutPackingY);
-            if (tex->cutout && tex->hasPalette &&
-                ((tex->bitDepth == BitDepth::Bpp4 && vram.fogMaskClut4 >= 0) ||
-                 (tex->bitDepth == BitDepth::Bpp8 && vram.fogMaskClut8 >= 0)))
-                flags |= 2;
+            if (foggedByMask(*tex, vram)) flags |= 2;
             // Tri flag 0x8: a decal piece, drawn kDecalDepthBias buckets in front (psxsplash otdepth.hh).
             if (t.decal) flags |= 8;
             w.u16(flags);

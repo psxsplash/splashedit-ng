@@ -109,6 +109,7 @@ add_library(splashcore STATIC
     timelineevents.cpp
     triggernames.cpp
     terrain.cpp
+    splashpack/heightmap.cpp
     skin.cpp
     texture/quantize.cpp
     texture/convert.cpp

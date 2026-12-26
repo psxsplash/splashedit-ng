@@ -389,6 +389,9 @@ void remapTextures(BakedExport& bk) {
         }
         for (PsxTri& t : e.tris)
             if (t.textureIndex >= 0) t.textureIndex = remap[size_t(t.textureIndex)];
+        if (e.heightmap)
+            for (HeightmapOut::Layer& l : e.heightmap->layer)
+                if (l.texture >= 0) l.texture = remap[size_t(l.texture)];
     }
 }
 

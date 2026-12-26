@@ -18,7 +18,7 @@ import struct
 import sys
 from pathlib import Path
 
-HEADER = [  # (name, fmt) in order, 176 bytes (v33); 172 in v32, 168 in v30-v31, 164 in v29, 160 in v28, 156 in v25-v27, 148 in v24, 144 in v22-v23
+HEADER = [  # (name, fmt) in order, 184 bytes (v36); 180 in v35, 176 in v33-v34, 172 in v32, 168 in v30-v31, 164 in v29, 160 in v28, 156 in v25-v27, 148 in v24, 144 in v22-v23
     ("magic", "2s"), ("version", "H"), ("luaFileCount", "H"), ("gameObjectCount", "H"),
     ("textureAtlasCount", "H"), ("clutCount", "H"), ("colliderCount", "H"), ("interactableCount", "H"),
     ("playerStartPos", "3h"), ("playerStartRot", "3h"), ("playerHeight", "H"), ("sceneLuaFileIndex", "h"),
@@ -37,16 +37,18 @@ HEADER = [  # (name, fmt) in order, 176 bytes (v33); 172 in v32, 168 in v30-v31,
     ("lightTableOffset", "I"), ("orderingTableSize", "I"), ("bumpAllocatorSize", "I"),
     ("shadowTableOffset", "I"), ("backgroundTableOffset", "I"), ("shineTableOffset", "I"), ("particleTableOffset", "I"),
     ("turnSpeed", "H"), ("sprintMode", "B"), ("stickThreshold", "B"),
+    ("spawnPoolTableOffset", "I"), ("terrainTableOffset", "I"),
 ]
 OFFSET_FIELDS = {"nameTableOffset", "audioTableOffset", "cutsceneTableOffset", "uiTableOffset",
                  "animationTableOffset", "skinTableOffset", "memcardTableOffset", "streamTableOffset",
                  "spriteTableOffset", "tilemapTableOffset", "lightTableOffset", "shadowTableOffset",
-                 "backgroundTableOffset", "shineTableOffset", "particleTableOffset"}
-VERSIONS = range(23, 35)
+                 "backgroundTableOffset", "shineTableOffset", "particleTableOffset",
+                 "spawnPoolTableOffset", "terrainTableOffset"}
+VERSIONS = range(23, 37)
 
 
 def header_size(version):  # psxsplash splashpackversion.hh splashpackHeaderSize
-    return (176 if version >= 33 else 172 if version >= 32 else 168 if version >= 30 else 164 if version >= 29 else 160 if version >= 28
+    return (184 if version >= 36 else 180 if version >= 35 else 176 if version >= 33 else 172 if version >= 32 else 168 if version >= 30 else 164 if version >= 29 else 160 if version >= 28
             else 156 if version >= 25 else 148 if version >= 24 else 144)
 
 
@@ -54,7 +56,7 @@ UNSUPPORTED = ["triggerBoxCount", "interactableCount", "audioClipCount",
                "cutsceneCount", "animationCount", "skinnedMeshCount", "agentCount", "uiCanvasCount",
                "uiFontCount", "spriteSheetCount", "memcardTableOffset", "streamTableOffset",
                "tilemapTableOffset", "lightTableOffset", "shadowTableOffset", "backgroundTableOffset",
-               "shineTableOffset", "particleTableOffset"]
+               "shineTableOffset", "particleTableOffset", "spawnPoolTableOffset", "terrainTableOffset"]
 
 
 class Pack:
@@ -81,7 +83,7 @@ class Pack:
             else:
                 self.h[name] = 0
             p += n
-        assert p == 176
+        assert p == 184
         p = size
         h = self.h
         self.lua = []

@@ -221,6 +221,7 @@ struct ExportStats {
         int room = -1;
         int surface = 0;  // 0 flat, 1 ramp, 2 stairs
         bool platform = false;
+        bool terrain = false;  // the engine reads the floor from the heightmap terrain, not the plane
         // Bit j: the edge from outline vertex j to j+1 lets the player walk
         // off (a platform's boundary, or inside a walk-off zone).
         uint8_t walkoffEdges = 0;
@@ -233,6 +234,22 @@ struct ExportStats {
     int shadows = 0;  // shadow records written (v28 when not 0)
     int spawnPools = 0;                // spawn pool records written (v35 when not 0)
     uint32_t spawnPoolTableBytes = 0;  // the table and its names
+    // Terrains the console draws from their grid: cells per side, their bytes
+    // in the pack and the most quads a frame draws of them.
+    struct TerrainInfo {
+        std::string name;
+        int cells;
+        uint32_t bytes;
+        int quads;
+        int object;  // depth-first index in the scene
+    };
+    std::vector<TerrainInfo> terrains;
+    // Terrains exported as a mesh for want of something their grid needs.
+    struct TerrainMesh {
+        int object;
+        std::string why;
+    };
+    std::vector<TerrainMesh> terrainMeshes;
     // Particle emitters written (v32 when not 0) and their pools: the most
     // particles alive at once (the sum of Max particles), the heap block
     // psxsplash allocates for them when the scene loads (counted in the RAM
