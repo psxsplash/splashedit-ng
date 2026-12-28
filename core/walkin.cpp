@@ -11,6 +11,8 @@ namespace {
 
 // Larger than this many radii on a side, it is a room.
 constexpr float kFurnitureRadii = 10;
+// The part of a side, across and up, that something has to cover to be its front.
+constexpr float kCovers = 0.75f;
 
 Bounds worldBounds(const NavInputObject& o) {
     Vec3 lo{std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()}, hi = lo * -1.f;
@@ -39,6 +41,18 @@ std::vector<Tri> worldTriangles(const NavInputObject& o) {
         out.push_back({at(0), at(1) - at(0), at(2) - at(0)});
     }
     return out;
+}
+// Whether its box touches the one from lo to hi.
+bool touches(const Tri& t, Vec3 lo, Vec3 hi) {
+    const Vec3 b = t.a + t.e1, c = t.a + t.e2, mn = vmin(t.a, vmin(b, c)), mx = vmax(t.a, vmax(b, c));
+    return mn.x <= hi.x && mx.x >= lo.x && mn.y <= hi.y && mx.y >= lo.y && mn.z <= hi.z && mx.z >= lo.z;
+}
+// How far they reach along `dir`, both ways.
+std::pair<float, float> extent(const std::vector<Tri>& tris, Vec3 dir) {
+    float lo = std::numeric_limits<float>::max(), hi = -lo;
+    for (const Tri& t : tris)
+        for (const Vec3& p : {t.a, t.a + t.e1, t.a + t.e2}) lo = std::min(lo, dot(p, dir)), hi = std::max(hi, dot(p, dir));
+    return {lo, hi};
 }
 // Whether the segment from `from` along `dir` meets one of them, from either side.
 bool meets(const std::vector<Tri>& tris, Vec3 from, Vec3 dir) {
@@ -75,15 +89,19 @@ std::vector<WalkIn> walkInFurniture(const std::vector<NavInputObject>& objects, 
         const Vec3 lo = box.min(), hi = box.max(), size = box.size();
         if (!objects[shell].walkable || size.x > most || size.z > most || size.y < by.height) continue;
         std::vector<std::pair<size_t, std::vector<Tri>>> covers;
-        std::vector<Tri> walls;  // of the shell and what is static around it
         for (size_t i = 0; i < objects.size(); i++) {
-            if (!overlap(bounds[i], box)) continue;
-            if (cover[i]) covers.push_back({i, worldTriangles(objects[i])});
-            if (!objects[i].walkable) continue;
-            const std::vector<Tri> t = worldTriangles(objects[i]);
-            walls.insert(walls.end(), t.begin(), t.end());
+            if (!cover[i] || !overlap(bounds[i], box)) continue;
+            // As good as all of the opening: a plant or a door leaf in there is none.
+            const float tall = std::min(bounds[i].max().y, hi.y) - std::max(bounds[i].min().y, lo.y);
+            if (tall >= size.y * kCovers) covers.push_back({i, worldTriangles(objects[i])});
         }
         if (covers.empty()) continue;
+        std::vector<Tri> walls;  // of the shell and what is static around it
+        for (size_t i = 0; i < objects.size(); i++) {
+            if (!objects[i].walkable || !overlap(bounds[i], box)) continue;
+            for (const Tri& t : worldTriangles(objects[i]))
+                if (touches(t, lo, hi)) walls.push_back(t);
+        }
         if (walked.empty()) walked = reached();
         std::vector<const NavRegion*> floors;
         for (size_t i = 0; i < nav.regions.size() && i < walked.size(); i++) {
@@ -100,7 +118,14 @@ std::vector<WalkIn> walkInFurniture(const std::vector<NavInputObject>& objects, 
         ax.y = 0;
         const float len = std::sqrt(dot(ax, ax));
         ax = len > 1e-6f ? ax * (reach / len) : Vec3{reach, 0, 0};
-        const Vec3 ways[4] = {ax, ax * -1.f, {-ax.z, 0, ax.x}, {ax.z, 0, -ax.x}};
+        const Vec3 ways[4] = {ax, {-ax.z, 0, ax.x}, ax * -1.f, {ax.z, 0, -ax.x}};
+        // Whether cover `c` is as wide as the shell, seen along `way`.
+        auto wide = [&](const std::vector<Tri>& c, Vec3 way) {
+            const Vec3 across{-way.z, 0, way.x};
+            const auto [a, b] = extent(own, across);
+            const auto [p, q] = extent(c, across);
+            return std::min(b, q) - std::max(a, p) >= (b - a) * kCovers;
+        };
         auto find = [&]() {
             const float step = std::max(by.radius / 16, 0.02f);
             for (float z = lo.z + step / 2; z < hi.z; z += step)
@@ -109,25 +134,23 @@ std::vector<WalkIn> walkInFurniture(const std::vector<NavInputObject>& objects, 
                         if (!inside(*r, {x, z})) continue;
                         const Vec3 floor{x, r->planeA * x + r->planeB * z + r->planeD, z};
                         if (floor.y < lo.y - by.stepHeight || floor.y + by.height / 2 > hi.y) continue;
-                        // Closed all round, by itself on two sides or more, and only a cover on another.
+                        // Closed all round: by itself on two sides that meet or more (an arch has two that
+                        // do not), and only by a cover on another.
                         const Vec3 waist = floor + Vec3{0, by.height / 2, 0};
-                        int sides = 0, closed = 0;
-                        size_t by1 = objects.size();
-                        for (const Vec3& way : ways) {
-                            if (meets(walls, waist, way)) {
-                                closed++;
-                                sides += meets(own, waist, way);
-                                continue;
-                            }
-                            for (const auto& [c, tris] : covers)
-                                if (meets(tris, waist, way)) {
-                                    closed++;
-                                    by1 = c;
-                                    break;
-                                }
+                        bool closed = true, side[4] = {};
+                        size_t front = objects.size();
+                        for (int w = 0; w < 4 && closed; w++) {
+                            side[w] = meets(own, waist, ways[w]);
+                            if (side[w] || meets(walls, waist, ways[w])) continue;
+                            const auto c = std::find_if(covers.begin(), covers.end(), [&](const auto& k) {
+                                return meets(k.second, waist, ways[w]) && wide(k.second, ways[w]);
+                            });
+                            closed = c != covers.end();
+                            if (closed) front = c->first;
                         }
-                        if (closed == 4 && sides >= 2 && by1 < objects.size()) {
-                            out.push_back({shell, by1, floor});
+                        const bool corner = (side[0] || side[2]) && (side[1] || side[3]);
+                        if (closed && corner && front < objects.size()) {
+                            out.push_back({shell, front, floor});
                             return;
                         }
                     }

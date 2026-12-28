@@ -41,7 +41,13 @@ void testStandableRegions() {
     CHECK(!standable({start})[table] && !standable({start})[bench]);
     nav.regions[shelf].verts = {{5, -1}, {7, -1}, {7, -0.6f}, {5, -0.6f}};
     CHECK(standable({start})[table] && !standable({start})[bench]);
-    (void)cellar, (void)gallery, (void)loft;
+    // A table upstairs, over the first floor too.
+    nav.regions[bench] = nav.regions[table];
+    nav.regions[bench].verts = {{18, 1}, {19, 1}, {19, 1.4f}, {18, 1.4f}}, nav.regions[bench].planeD = 3.3f;
+    CHECK(standable({start})[bench]);  // as a loft
+    const size_t upstairs = box(15, 2, 21, 10, 2.5f);
+    CHECK(!standable({start, {20, 2.5f, 9}})[bench]);
+    (void)cellar, (void)gallery, (void)loft, (void)upstairs;
 
     // A step up is no furniture.
     nav.regions.clear(), nav.portals.clear();
@@ -93,6 +99,15 @@ void testWalkInFurniture() {
     const std::vector<splash::WalkIn> in = find(false, {false, false, true});
     CHECK(in.size() == 1 && in[0].shell == 1 && in[0].cover == 2);
     CHECK(!in.empty() && in[0].at.z > 1.1f && in[0].at.z < 2.4f);
+    // A plant is no front, and neither is what hangs in an arch.
+    const Part all = books;
+    for (splash::Vec3& v : books.p) v.x *= 0.5f;
+    CHECK(find(false, {false, false, true}).empty());
+    books = all;
+    const Part shut = frame;
+    frame.p.erase(frame.p.begin() + 8, frame.p.begin() + 12), frame.t.resize(frame.t.size() - 6);
+    CHECK(find(false, {false, false, true}).empty());
+    frame = shut;
     // Books with a collider keep the player out, and an alcove with nothing in front is one to walk into.
     CHECK(find(true, {false, false, false}).empty());
     CHECK(find(false, {false, false, false}).empty());

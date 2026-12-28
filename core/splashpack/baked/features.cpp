@@ -185,8 +185,8 @@ std::optional<ExportResult> buildNavMesh(BakedExport& bk) {
     std::vector<bool> cover;
     for (const ExpObject* e : navFrom)
         cover.push_back(still[size_t(e->flat - flat.data())] && (!e->obj->collider || e->obj->collider->kind == ColliderKind::None));
-    const std::vector<WalkIn> open =
-        walkInFurniture(navIn, cover, nav, [&]() { return reachedRegions(nav, bk.navStarts, bk.mover); }, bk.mover);
+    std::vector<WalkIn> open;
+    if (playerObj) open = walkInFurniture(navIn, cover, nav, [&]() { return reachedRegions(nav, {bk.navStarts.front()}, bk.mover); }, bk.mover);
     if (!open.empty())
         res.warnings.push_back(walkInWarning(navFrom[open[0].shell]->obj->name, navFrom[open[0].cover]->obj->name, open.size() - 1));
     st.navCellSizeAsked = np.cellSize;
