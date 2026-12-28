@@ -171,6 +171,9 @@ Scene loadScene(const fs::path& file) {
         if (st.contains("stringPrefixes") && st["stringPrefixes"].is_array())
             for (const json& p : st["stringPrefixes"])
                 if (p.is_string()) s.settings.stringPrefixes.push_back(p.get<std::string>());
+        if (st.contains("preloadBanks") && st["preloadBanks"].is_array())
+            for (const json& b : st["preloadBanks"])
+                if (b.is_string()) s.settings.preloadBanks.push_back(b.get<std::string>());
         s.settings.extra = extrasOf(st, writeSettings(s.settings));
         // A memCard left at its defaults is not written back.
         std::erase_if(s.settings.extra, [](const auto& e) { return e.first == "memCard"; });

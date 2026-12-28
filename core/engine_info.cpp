@@ -7,18 +7,40 @@
 #include <iterator>
 #include <string>
 
+#include "support/binstruct.h"
+#include "support/typestring-wrapper.h"
+
 namespace splash {
 
-EngineInfo engineInfo(const std::vector<uint8_t>& exe) {
+typedef PCSX::BinStruct::Field<PCSX::BinStruct::CString<4>, TYPESTRING("Signature")> Signature;
+typedef PCSX::BinStruct::Field<PCSX::BinStruct::UInt16, TYPESTRING("Version")> Version;
+typedef PCSX::BinStruct::Field<PCSX::BinStruct::UInt16, TYPESTRING("BlockLength")> BlockLength;
+typedef PCSX::BinStruct::Field<PCSX::BinStruct::UInt32, TYPESTRING("HeapStart")> HeapStart;
+typedef PCSX::BinStruct::Field<PCSX::BinStruct::UInt32, TYPESTRING("HeapEnd")> HeapEnd;
+typedef PCSX::BinStruct::Field<PCSX::BinStruct::UInt32, TYPESTRING("StackReserve")> StackReserve;
+typedef PCSX::BinStruct::RepeatedField<PCSX::BinStruct::UInt8, TYPESTRING("Reserved"), 12> Reserved;
+typedef PCSX::BinStruct::Field<PCSX::BinStruct::CString<8>, TYPESTRING("Id")> Id;
+typedef PCSX::BinStruct::Field<PCSX::BinStruct::UInt16, TYPESTRING("TagVersion")> TagVersion;
+typedef PCSX::BinStruct::Field<PCSX::BinStruct::UInt8, TYPESTRING("LoaderKind")> LoaderKind;
+typedef PCSX::BinStruct::Field<PCSX::BinStruct::UInt8, TYPESTRING("Reserved2")> Reserved2;
+typedef PCSX::BinStruct::Field<PCSX::BinStruct::UInt32, TYPESTRING("FeatureBits")> FeatureBits;
+typedef PCSX::BinStruct::Field<PCSX::BinStruct::UInt16, TYPESTRING("OldestSplashpackVersion")> OldestSplashpackVersion;
+typedef PCSX::BinStruct::Field<PCSX::BinStruct::UInt16, TYPESTRING("NewestSplashpackVersion")> NewestSplashpackVersion;
+typedef PCSX::BinStruct::Field<PCSX::BinStruct::UInt32, TYPESTRING("OT_SIZE")> OT_SIZE;
+typedef PCSX::BinStruct::Field<PCSX::BinStruct::UInt32, TYPESTRING("BUMP_SIZE")> BUMP_SIZE;
+
+typedef PCSX::BinStruct::Struct<TYPESTRING("InfoBlock"), Signature, Version, BlockLength, HeapStart, HeapEnd,
+                                StackReserve, Reserved, Id, TagVersion, LoaderKind, Reserved2, FeatureBits,
+                                OldestSplashpackVersion, NewestSplashpackVersion, OT_SIZE, BUMP_SIZE>
+    InfoBlock;
+
+EngineInfo engineInfoLegacy(const std::vector<uint8_t>& exe) {
     EngineInfo info;
     auto find = [&](const char* s) {
         const size_t n = std::strlen(s);
         return std::search(exe.begin(), exe.end(), s, s + n);
     };
     auto has = [&](const char* s) { return find(s) != exe.end(); };
-    info.pcdrvNames = has("scene_%d.splashpack");
-    info.cdromDevice = has("CDRomDevice");
-    info.archiveLoader = has("FileLoader: archive of");
     info.pcdrvNet = has("probe:net");
     static const char kNewer[] = "Scene is newer than this engine (splashpack v";
     if (auto at = find(kNewer); at != exe.end()) {
@@ -27,12 +49,51 @@ EngineInfo engineInfo(const std::vector<uint8_t>& exe) {
     }
     if (auto at = find("psxsplash disc read speed 2"); at != exe.end()) info.readSpeedTag = size_t(at - exe.begin());
 
-    if (exe.size() < 2048 || std::memcmp(exe.data(), "PS-X EXE", 8) != 0) info.kind = EngineKind::NotExe;
+    if (exe.size() < 2048 || std::memcmp(exe.data(), "PS-X EXE", 8) != 0)
+        info.kind = EngineKind::NotExe;
     // The archive loader keys its files by the PCdrv names, so it goes first.
-    else if (info.archiveLoader) info.kind = EngineKind::Archive;
+    else if (has("FileLoader: archive of"))
+        info.kind = EngineKind::Archive;
     // Each loader names its files differently (psxsplash src/fileloader.cpp).
-    else if (info.pcdrvNames) info.kind = EngineKind::Pcdrv;
-    else info.kind = EngineKind::Cdrom;
+    else if (has("scene_%d.splashpack"))
+        info.kind = EngineKind::Pcdrv;
+    else
+        info.kind = EngineKind::Cdrom;
+    return info;
+}
+
+EngineInfo engineInfo(const std::vector<uint8_t>& exe) {
+    if (exe.size() < 2048 || std::string_view{reinterpret_cast<const char*>(exe.data()), 8} != "PS-X EXE")
+        return engineInfoLegacy(exe);
+    PCSX::IO<PCSX::File> infoBlockBuffer =
+        new PCSX::BufferFile(const_cast<uint8_t*>(exe.data()) + 0x780, 0x80, PCSX::BufferFile::BORROW);
+    InfoBlock infoBlock;
+
+    infoBlock.deserialize(infoBlockBuffer);
+    if (std::string_view{infoBlock.get<Signature>().value} != "NGTB") return engineInfoLegacy(exe);
+    if (infoBlock.get<Version>().value != 1) return engineInfoLegacy(exe);
+    if (std::string_view{infoBlock.get<Id>().value} != "PSXSPLSH") return engineInfoLegacy(exe);
+    if (infoBlock.get<TagVersion>().value != 1) return engineInfoLegacy(exe);
+
+    // The block has no field for the read speed tag, so that still comes from the strings.
+    EngineInfo info = engineInfoLegacy(exe);
+    info.pcdrvNet = (infoBlock.get<FeatureBits>().value & 0x00000002) != 0;
+    switch (infoBlock.get<LoaderKind>().value) {
+        case 0:
+            info.kind = EngineKind::Pcdrv;
+            break;
+        case 1:
+            info.kind = EngineKind::Cdrom;
+            break;
+        case 2:
+            info.kind = EngineKind::Archive;
+            break;
+    }
+
+    info.heapStart = infoBlock.get<HeapStart>().value;
+    info.heapTop = infoBlock.get<HeapEnd>().value;  // the stack reserve is already out
+    info.newestSplashpack = infoBlock.get<NewestSplashpackVersion>().value;
+
     return info;
 }
 

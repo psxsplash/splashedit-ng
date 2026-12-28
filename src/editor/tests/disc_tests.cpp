@@ -738,7 +738,7 @@ void testEngineKind() {
 
 // What else the engine's bytes say, and where EngineInfo travels: the disc
 // export stamps the engine it read on its stats, and the RAM meter's capacity
-// is that engine's. Until the engine says its own heap, every engine gets the
+// is that engine's. An engine that does not say its own heap gets the
 // bundled one's.
 void testEngineInfo() {
     namespace fs = std::filesystem;
@@ -750,21 +750,18 @@ void testEngineInfo() {
         return v;
     };
     const EngineInfo none = splash::engineInfo(exe(""));
-    CHECK(!none.pcdrvNames && !none.cdromDevice && !none.archiveLoader && !none.pcdrvNet);
-    CHECK(!none.newestSplashpack && !none.readSpeedTag);
+    CHECK(!none.pcdrvNet && !none.newestSplashpack && !none.readSpeedTag);
     CHECK(none.heapStart == splash::kEngineHeapStart && none.heapTop == splash::kEngineHeapTop);
-    CHECK(none.heapBytes() == splash::kEngineHeapBytes && none.ramCapacity() == splash::kEngineRamCapacity);
+    CHECK(none.ramCapacity() == splash::kEngineRamCapacity);
     CHECK(EngineInfo{}.ramCapacity() == splash::kEngineRamCapacity && EngineInfo{}.kind == splash::EngineKind::NotExe);
 
     const std::string nul(1, '\0');
     const std::string body = "CDRomDevice" + nul + "probe:net" + nul + "Scene is newer than this engine (splashpack v31 newest)" +
                              nul + "psxsplash disc read speed 2";
     const EngineInfo all = splash::engineInfo(exe(body));
-    CHECK(all.cdromDevice && all.pcdrvNet && !all.pcdrvNames && !all.archiveLoader);
+    CHECK(all.pcdrvNet && all.kind == splash::EngineKind::Cdrom);
     CHECK(all.newestSplashpack == 31);
     CHECK(all.readSpeedTag == size_t(16 + body.find("psxsplash disc read speed 2")));
-    const EngineInfo arch = splash::engineInfo(exe(std::string("FileLoader: archive of\0scene_%d.splashpack", 42)));
-    CHECK(arch.archiveLoader && arch.pcdrvNames && arch.kind == splash::EngineKind::Archive);
     // Strings count in a file that is no exe; the kind does not.
     const EngineInfo shortOne = splash::engineInfo(std::vector<uint8_t>{'p', 'r', 'o', 'b', 'e', ':', 'n', 'e', 't'});
     CHECK(shortOne.pcdrvNet && shortOne.kind == splash::EngineKind::NotExe);
@@ -786,7 +783,7 @@ void testEngineInfo() {
     CHECK(splash::ramBudget(s).capacity == splash::kEngineRamCapacity);
     s.engine.heapStart = splash::kEngineHeapStart + 0x10000;
     CHECK(splash::ramBudget(s).capacity == splash::kEngineRamCapacity - 0x10000);
-    s.engine.heapStart = splash::kEngineHeapTop;  // nothing left: Budget's least capacity, not a wrap
+    s.engine.heapStart = splash::kEngineHeapTop + 8;  // nothing left: Budget's least capacity, not a wrap
     CHECK(splash::ramBudget(s).capacity == 1);
 }
 

@@ -568,11 +568,12 @@ void testEngineLoaderNote() {
     fs::create_directories(dir, ec);
     auto exe = [&](const char* name, const std::string& body) {
         const fs::path p = dir / name;
-        std::ofstream(p, std::ios::binary) << std::string("PS-X EXE") + std::string(8, '\0') + body;
+        std::ofstream(p, std::ios::binary) << std::string("PS-X EXE") + std::string(2040, '\0') + body;
         return p;
     };
     const fs::path pcdrv = exe("pcdrv.ps-exe", "x scene_%d.splashpack x scene_%d.vram");
     const fs::path cdrom = exe("cdrom.ps-exe", "x CDRomDevice::readSectors called with pending action");
+    const fs::path archive = exe("archive.ps-exe", "x FileLoader: archive of %u files x scene_%d.splashpack x CDRomDevice::readSectors");
     const fs::path neither = exe("neither.ps-exe", "nothing to tell");
     CHECK(editor::engineLoaderNote(pcdrv, false).empty());
     CHECK(editor::engineLoaderNote(cdrom, true).empty());
@@ -581,22 +582,26 @@ void testEngineLoaderNote() {
     CHECK(play.find("boot logo") != std::string::npos && play.find("psxsplash.ps-exe from running xmake") != std::string::npos);
     CHECK(editor::engineLoaderNote(pcdrv, true).find("pcdrv.ps-exe is the PCdrv build") == 0 &&
           editor::engineLoaderNote(pcdrv, true).find("psxsplash-cdrom.ps-exe from running xmake") != std::string::npos);
-    CHECK(editor::engineLoaderNote(neither, false).empty());
+    CHECK(editor::engineLoaderNote(archive, false).empty());
+    CHECK(editor::engineLoaderNote(archive, true).empty());
+    // No loader's string: Play needs the PCdrv names and it has none, so it gets the CD-ROM build's note.
+    CHECK(editor::engineLoaderNote(neither, false).find("neither.ps-exe is the CD-ROM build") == 0);
     CHECK(editor::engineLoaderNote(neither, true).empty());
     CHECK(editor::engineLoaderNote(dir / "missing.ps-exe", false).empty());
-    // Both loaders' strings: no telling which build it is, so no note either way.
+    CHECK(editor::engineLoaderNote(dir / "missing.ps-exe", true).empty());
+    // The PCdrv names decide, as they do for a disc export, whatever else is in it.
     const fs::path both = exe("both.ps-exe", "x scene_%d.splashpack x CDRomDevice::readSectors");
     CHECK(editor::engineLoaderNote(both, false).empty());
-    CHECK(editor::engineLoaderNote(both, true).empty());
+    CHECK(editor::engineLoaderNote(both, true).find("both.ps-exe is the PCdrv build") == 0);
     // From an EngineInfo already read, the same notes.
-    for (const fs::path& p : {pcdrv, cdrom, neither, both})
+    for (const fs::path& p : {pcdrv, cdrom, archive, neither, both})
         for (bool disc : {false, true})
             CHECK(editor::engineLoaderNote(splash::engineInfo(p), p, disc) == editor::engineLoaderNote(p, disc));
 
     // The cache reads the file again when it changes, and gives the defaults for none.
     editor::EngineInfoCache cache;
     const fs::path e = dir / "cached.ps-exe";
-    CHECK(cache.get(e).kind == splash::EngineKind::NotExe && !cache.get(e).pcdrvNames);
+    CHECK(cache.get(e).kind == splash::EngineKind::NotExe);
     std::ofstream(e, std::ios::binary) << std::string("PS-X EXE") + std::string(2040, '\0') + "scene_%d.splashpack";
     CHECK(cache.get(e).kind == splash::EngineKind::Pcdrv);
     std::ofstream(e, std::ios::binary) << std::string("PS-X EXE") + std::string(2040, '\0') + "FileLoader: archive of, more";

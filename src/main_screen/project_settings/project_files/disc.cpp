@@ -45,6 +45,8 @@ void discSettingsSection(ProjectSettings& cx) {
             resolve();
         }
         auto save = [&](splash::DiscSettings next) {
+            // The banks are the Sound banks section's: keep what is on disk.
+            next.banks = editor::loadDiscSettings(root).banks;
             if (editor::saveDiscSettings(root, next)) {
                 ds = std::move(next);
                 resolve();

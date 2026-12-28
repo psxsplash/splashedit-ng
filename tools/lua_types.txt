@@ -203,7 +203,10 @@ Audio.Play(soundId: SoundId|string, volume?: number, pan?: number): ChannelId
 Audio.PlayAt(soundId: SoundId|string, where: ActorObject|VectorArg, options?: PlayAtOptions): ChannelId
 Audio.Attach(channelId: ChannelId, where: ActorObject|VectorArg)
 Audio.Detach(channelId: ChannelId)
-Audio.Find(name: string): SoundId?
+Audio.Find(name: string, bank?: string): SoundId?
+Audio.LoadBank(name: string): boolean
+Audio.UnloadBank(name: string): boolean
+Audio.IsBankLoaded(name: string): boolean
 Audio.Stop(channelId: ChannelId)
 Audio.SetVolume(channelId: ChannelId, volume: number, pan?: number)
 Audio.StopAll()

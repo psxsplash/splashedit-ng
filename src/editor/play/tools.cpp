@@ -92,6 +92,7 @@ PlayTools loadPlayTools(const fs::path& file) {
         else if (key == "game_crop") t.gameCrop = std::max(0, gameCropFromName(value));
         else if (key == "game_fps") t.gameFps = value == "1";
         else if (key == "ui_safe_area") t.uiSafeArea = value == "1";
+        else if (key == "ui_borders") t.uiBorders = value != "0";
         else if (key == "scale_lock") t.scaleLock = value == "1";
         else if (key == "snap_steps") {
             // move,turn,scale
@@ -151,6 +152,7 @@ bool savePlayTools(const fs::path& file, const PlayTools& t) {
         << "game_crop=" << gameCropName(t.gameCrop) << "\n"
         << "game_fps=" << (t.gameFps ? 1 : 0) << "\n"
         << "ui_safe_area=" << (t.uiSafeArea ? 1 : 0) << "\n"
+        << "ui_borders=" << (t.uiBorders ? 1 : 0) << "\n"
         << "scale_lock=" << (t.scaleLock ? 1 : 0) << "\n"
         << "snap_steps=" << t.snapSteps.move << "," << t.snapSteps.turn << "," << t.snapSteps.scale << "\n"
         << "game_every_tab=" << (t.gameEveryTab ? 1 : 0) << "\n"

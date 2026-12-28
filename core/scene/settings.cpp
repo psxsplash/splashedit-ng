@@ -55,6 +55,7 @@ json writeSettings(const SceneSettings& st) {
     if (!st.loadingCanvas.empty()) j["loadingCanvas"] = st.loadingCanvas;
     if (json mc = writeMemCard(st.memCard); !mc.empty()) j["memCard"] = mc;
     if (!st.stringPrefixes.empty()) j["stringPrefixes"] = st.stringPrefixes;
+    if (!st.preloadBanks.empty()) j["preloadBanks"] = st.preloadBanks;
     putExtras(j, st.extra);
     return j;
 }

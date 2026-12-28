@@ -521,13 +521,15 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
         viewportPanel(st, dl, body, doc, view);
         st.viewportRect = body;
     } else if (st.scripts.uiShown()) {
-        // Its safe-area toggle is saved with Play's tools, like the Game view's.
+        // Its safe-area and borders toggles are saved with Play's tools, like the Game view's.
         st.canvasView.safeArea = st.play.tools.uiSafeArea;
+        st.canvasView.borders = st.play.tools.uiBorders;
         // The game beside it with the keyboard: its keys are the controller.
         st.canvasView.takeKeys = !(gameShown && st.play.gameFocus);
         st.canvasView.draw(dl, body, doc);
-        if (st.canvasView.safeArea != st.play.tools.uiSafeArea) {
+        if (st.canvasView.safeArea != st.play.tools.uiSafeArea || st.canvasView.borders != st.play.tools.uiBorders) {
             st.play.tools.uiSafeArea = st.canvasView.safeArea;
+            st.play.tools.uiBorders = st.canvasView.borders;
             if (!st.play.settingsFile.empty()) editor::savePlayTools(st.play.settingsFile, st.play.tools);
         }
         scriptLine("ui.safearea", std::string("uicanvas: safe area ") + (st.play.tools.uiSafeArea ? "on" : "off"));

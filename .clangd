@@ -1,0 +1,6 @@
+# The flags come from CMake, which knows nothing of headers, so these get those of a source file
+# with a similar name. Paths are from build/.
+If:
+  PathMatch: src/editor/.*_view\.hh
+CompileFlags:
+  Add: [-I_deps/imgui-src]

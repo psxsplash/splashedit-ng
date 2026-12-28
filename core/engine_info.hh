@@ -14,24 +14,25 @@ namespace splash {
 
 // The heap of the engine SplashEdit bundles, psxsplash.ps-exe, which a disc
 // and a PCdrv run boot alike (psxsplash-cdrom.ps-exe is the same bytes). It
-// starts at __heap_start in psxsplash.elf; the PS-X EXE header does not say
-// where (psyqo leaves b_addr/b_size zero, and t_addr + t_size ends before the
-// BSS), so it is written here, from what the engine prints at boot ("Current
-// heap start"). The engine job in .github/workflows/build.yml fails when the
+// starts at __heap_start in psxsplash.elf. An engine stamped with the header
+// info block (nugget doc/psexe-header.md) says its own heap; these are for one
+// without it, whose header does not (psyqo leaves b_addr/b_size zero, and
+// t_addr + t_size ends before the BSS), so it is written here, from what the
+// engine prints at boot ("Current heap start"). The engine job in .github/workflows/build.yml fails when the
 // built engine's __heap_start is another (tools/engineheapcheck.sh). The
 // -nologo builds start about 48 KB lower and fit more; the -perf and -rooms
 // debug builds start up to about 6 KB higher. psxsplash#169 took 70976 bytes
 // of UI, collision and memory card buffers out of the BSS (0x800c4850 before)
 // and allocates them per scene: uiPoolBytes, collisionBytes, memCardBytes.
-constexpr uint32_t kEngineHeapStart = 0x800cc784;
-// psyqo's allocator hands out nothing past this.
-constexpr uint32_t kEngineHeapTop = 0x801ffff8;
-constexpr size_t kEngineHeapBytes = kEngineHeapTop - kEngineHeapStart;
-// The heap stops this far below the top of RAM and leaves the rest to the
-// stack: the engine's __stack_reserve (its Makefile and xmake.lua).
+constexpr uint32_t kEngineHeapStart = 0x800cf0c4;
+// How many bytes at the top of RAM the engine leaves to the stack: its
+// __stack_reserve (its Makefile and xmake.lua).
 constexpr size_t kEngineStackReserve = 0x8000;
+// psyqo's allocator hands out nothing past this. The stack reserve is already
+// out, as in the info block, whose heap end is 8 bytes higher (0x801f8000).
+constexpr uint32_t kEngineHeapTop = 0x801ffff8 - kEngineStackReserve;
 // What the RAM meter offers a scene.
-constexpr size_t kEngineRamCapacity = kEngineHeapBytes - kEngineStackReserve;
+constexpr size_t kEngineRamCapacity = kEngineHeapTop - kEngineHeapStart;
 
 // Which loader the build has: a CD-ROM build, a PCdrv build, an archive build
 // (it prints "FileLoader: archive of"), or not a PS-X EXE at all.
@@ -39,11 +40,6 @@ enum class EngineKind { NotExe, Cdrom, Pcdrv, Archive };
 
 struct EngineInfo {
     EngineKind kind = EngineKind::NotExe;
-    // The strings the kind and the notes are told by, found anywhere in the
-    // file (psxsplash src/fileloader*.cpp, psyqo's CDRomDevice, src/net.cpp).
-    bool pcdrvNames = false;     // "scene_%d.splashpack"
-    bool cdromDevice = false;    // "CDRomDevice"
-    bool archiveLoader = false;  // "FileLoader: archive of"
     // "probe:net": the build can reach a server over PCDRV tcp:// (psxsplash#121).
     bool pcdrvNet = false;
     // The newest splashpack version it reads, from its "Scene is newer than
@@ -52,19 +48,22 @@ struct EngineInfo {
     // Where "psxsplash disc read speed 2" is in the file, the byte a disc with
     // single speed patches; none for a build from before single speed.
     std::optional<size_t> readSpeedTag;
-    // Its heap, and so the RAM a scene gets: the bundled engine's.
+    // Its heap, and so the RAM a scene gets: from the info block, else the
+    // bundled engine's. heapTop has the stack reserve already out.
     uint32_t heapStart = kEngineHeapStart;
     uint32_t heapTop = kEngineHeapTop;
-    size_t stackReserve = kEngineStackReserve;
 
-    size_t heapBytes() const { return heapTop > heapStart ? heapTop - heapStart : 0; }
-    size_t ramCapacity() const { return heapBytes() > stackReserve ? heapBytes() - stackReserve : 0; }
+    size_t ramCapacity() const { return heapTop > heapStart ? heapTop - heapStart : 0; }
 };
 
 // From the engine's bytes. A file under 2048 bytes or without the "PS-X EXE"
-// magic is NotExe; its strings are still looked for. Of an exe: archive when
-// it has the archive loader's string (it also has the PCdrv names, which it
-// keys its files by), else PCdrv when it has the PCdrv names, else CD-ROM.
+// magic is NotExe; its strings are still looked for. An exe with the info
+// block and psxsplash's tag in its header gives its loader, PCdrv network
+// support, heap and newest splashpack from there (the read speed tag is always
+// searched for). Of any other exe: archive when it has the archive loader's
+// string (it also has the PCdrv names, which it keys its files by), else PCdrv
+// when it has the PCdrv names, else CD-ROM: that build's own strings are not
+// asked for, so an exe with none is one too.
 EngineInfo engineInfo(const std::vector<uint8_t>& exe);
 // From a file; one that cannot be read gives the defaults (NotExe, nothing found).
 EngineInfo engineInfo(const std::filesystem::path& exe);

@@ -55,6 +55,7 @@ struct PlayTools {
     // How the Game view shows the frame (editor/tv_preview.hh): the safe-area
     // guides, 4:3 like a TV or integer scaled, and the RGB, S-video or
     // composite look (a tv::Look). uiSafeArea: the guides on the UI canvas.
+    // uiBorders: the border around each of its elements.
     bool safeArea = false, tvAspect = true;
     // Whether Play's consoles dither (pcsx-redux's emulator.Dither, which it
     // reads once, at startup; editor::prepareConsole writes it).
@@ -71,7 +72,7 @@ struct PlayTools {
     // game's frame rate beside the tag.
     int gameOverlay = 0, gameCrop = 0;
     bool gameFps = false;
-    bool uiSafeArea = false;
+    bool uiSafeArea = false, uiBorders = true;
     // Where the Game view and Play's output show (#345): gameEveryTab keeps
     // the Game view beside the UI, Tilemap and script tabs too (off: on the
     // Scene tab only); consoleDocked shows the output in a Console tab of
@@ -105,6 +106,7 @@ inline bool usesRelay(const PlayTools& t) { return t.players >= 3 || (t.players 
 // game_wireframe= (1 or 0),
 // game_look= (rgb, svideo or composite), game_overlay= (over, strip or hover),
 // game_crop= (none, action or title), game_fps= (1 or 0), ui_safe_area= (1 or 0),
+// ui_borders= (1 or 0),
 // scale_lock= (1 or 0), snap_steps= (move,turn,scale), game_every_tab= (1 or 0), console_docked= (1 or 0),
 // dock_height= (pixels at 1x),
 // <panel>_detached= (1 or 0) and <panel>_window= (x,y,w,h in screen
@@ -172,8 +174,7 @@ std::filesystem::path discEngineFor(const std::filesystem::path& disc, bool boot
 // Play and Run on hardware load scenes over PCdrv (`disc` false), a disc
 // image reads them from the CD (`disc` true). The two builds differ only in
 // LOADER=cdrom and both boot to the logo, so a swapped file stops there with
-// no other sign. Told apart by the PCdrv scene name ("scene_%d.splashpack")
-// and psyqo's CDRomDevice strings in the exe; a file with neither or both
+// no other sign. An archive build does both, and a file that is not an exe
 // says nothing.
 std::string engineLoaderNote(const std::filesystem::path& exe, bool disc);
 // The same from the engine's EngineInfo, `exe` naming it in the note.

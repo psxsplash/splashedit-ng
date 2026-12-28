@@ -101,12 +101,11 @@ fs::path discEngineFor(const fs::path& disc, bool bootLogo, std::string* note) {
 }
 
 std::string engineLoaderNote(const splash::EngineInfo& info, const fs::path& exe, bool disc) {
-    if (info.pcdrvNames == info.cdromDevice) return {};
-    if (!disc && info.cdromDevice)
+    if (!disc && info.kind == splash::EngineKind::Cdrom)
         return utf8(exe.filename()) + " is the CD-ROM build of psxsplash (LOADER=cdrom). Play and Run on hardware "
                "load the scene over PCdrv, so it stops on the boot logo: use psxsplash.ps-exe from running xmake in "
                "psxsplash (or a make build without LOADER=cdrom).";
-    if (disc && info.pcdrvNames)
+    if (disc && info.kind == splash::EngineKind::Pcdrv)
         return utf8(exe.filename()) + " is the PCdrv build of psxsplash. A disc image needs the CD-ROM build, "
                "psxsplash-cdrom.ps-exe from running xmake in psxsplash (or make LOADER=cdrom), or it stops on the boot logo.";
     return {};

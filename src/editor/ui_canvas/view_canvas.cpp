@@ -48,7 +48,7 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
     const auto& cvs = doc.scene().canvases;
     const uic::Screen s = m_screen;
 
-    // Header: resolution, the zoom controls, the snap switch, the hints.
+    // Header: resolution, the zoom controls, the snap, safe area and borders switches, the hints.
     const float headH = size::panelHeader;
     ImRect head(r.Min, ImVec2(r.Max.x, r.Min.y + headH));
     ImRect area(ImVec2(r.Min.x, head.Max.y), r.Max);
@@ -58,19 +58,21 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
     m_fit = fit >= 1 ? std::floor(fit) : std::max(fit, 0.25f);  // whole pixels when it fits
     layoutCanvas();
 
-    // Right to left: the snap switch, fit, zoom in, the zoom, zoom out. When
+    // Right to left: the borders, safe area and snap switches, fit, zoom in, the zoom, zoom out. When
     // the header is narrow the gaps and the zoom label tighten, then the
     // hints, the resolution and last the zoom label give way; the buttons stay.
     char res[64];
     std::snprintf(res, sizeof res, "%d x %d", s.w, s.h);
     const float resW = measure(f.medium, type::label, res).x;
     const float bw = 26, by0 = head.Min.y + 5, by1 = head.Max.y - 5;
-    const float fullW = 6 + bw + 2 + bw + 12 + bw + 2 + bw + 2 + 50 + 2 + bw;  // 206
+    const float fullW = 6 + bw + 2 + bw + 2 + bw + 12 + bw + 2 + bw + 2 + 50 + 2 + bw;  // 234
     const bool compact = head.Min.x + space::md + resW + space::sm + fullW > head.Max.x;
     const float snapGap = compact ? 6 : 12, pctW0 = compact ? 40 : 50;
-    const float needPct = 6 + bw + 2 + bw + snapGap + bw + 2 + bw + 2 + pctW0 + 2 + bw;
+    const float needPct = 6 + bw + 2 + bw + 2 + bw + snapGap + bw + 2 + bw + 2 + pctW0 + 2 + bw;
     const float pctW = head.Min.x + space::xs + needPct <= head.Max.x ? pctW0 : 0;
     float x = head.Max.x - 6;
+    const ImRect bordersR(ImVec2(x - bw, by0), ImVec2(x, by1));
+    x -= bw + 2;
     const ImRect safeR(ImVec2(x - bw, by0), ImVec2(x, by1));
     x -= bw + 2;
     const ImRect snapR(ImVec2(x - bw, by0), ImVec2(x, by1));
@@ -120,6 +122,10 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
                             : "Show the safe area guides: what a TV's overscan may crop"))
         safeArea = !safeArea;
     nameRect("ui.safearea", safeR);
+    if (iconButton("borders", bordersR, icon::square, borders,
+                   borders ? "Element borders: shown on every element" : "Element borders: only on the selection and under the pointer"))
+        borders = !borders;
+    nameRect("ui.borders", bordersR);
     const bool canZoom = sel.canvas >= 0;
     if (iconButton("zoomfit", fitR, icon::maximize, m_zoom <= 0, "Fit the screen in the view (Ctrl+0)", color::textDim, canZoom))
         m_zoom = 0, m_pan = ImVec2(0, 0);
@@ -139,7 +145,7 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
     }
     if (iconButton("zoomout", outR, icon::minus, false, "Zoom out (Ctrl+-, wheel)", color::textDim, canZoom))
         zoomAt(stepZoom(m_scale, -1), area.GetCenter());
-    const char* hint = "Drag moves, handles resize, arrows nudge, wheel zooms, Space/mid-drag pans";
+    const char* hint = "Drag moves, handles resize, arrows nudge, wheel zooms, Space+drag pans";
     const float hw = measure(f.regular, type::caption, hint).x;
     const bool showHint = tools - space::md - hw >= textX;
     if (showHint)
@@ -160,7 +166,7 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
                            span(pctW > 0, pctR.GetCenter().x - measure(f.medium, type::caption, pct).x * 0.5f,
                                 pctR.GetCenter().x + measure(f.medium, type::caption, pct).x * 0.5f) +
                            " zoomin " + span(true, inR.Min.x, inR.Max.x) + " zoomfit " + span(true, fitR.Min.x, fitR.Max.x) + " snap " +
-                           span(true, snapR.Min.x, snapR.Max.x) + " safe " + span(true, safeR.Min.x, safeR.Max.x);
+                           span(true, snapR.Min.x, snapR.Max.x) + " safe " + span(true, safeR.Min.x, safeR.Max.x) + " borders " + span(true, bordersR.Min.x, bordersR.Max.x);
         if (m_headReported != line) {
             m_headReported = line;
             std::printf("%s\n", line.c_str());
@@ -448,7 +454,7 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
     }
     if (m_panning || (spaceHeld && overArea)) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
 
-    // Outlines: every element faintly, the one under the pointer brighter,
+    // Outlines: every element faintly (with borders on), the one under the pointer brighter,
     // the selection with its handles.
     const UICanvas& now = doc.scene().canvases[size_t(sel.canvas)];
     const std::vector<int> sels2 = uic::selectedElements(doc);
@@ -457,6 +463,7 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
         if (!e.unknown.empty()) continue;
         const bool selected = std::binary_search(sels2.begin(), sels2.end(), i), hovered = i == hoverEl && m_drag.element < 0;
         if (!e.visible && !selected) continue;
+        if (!borders && !selected && !hovered) continue;
         const ImU32 col = selected ? color::accent : hovered ? rgb(0xffffff, 150) : rgb(0xffffff, 26);
         if (e.type == UIElementType::Line) {
             dl->AddLine(toScreen(e.from[0] + 0.5f, e.from[1] + 0.5f), toScreen(e.to[0] + 0.5f, e.to[1] + 0.5f), col,

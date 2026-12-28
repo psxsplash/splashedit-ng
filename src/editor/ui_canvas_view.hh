@@ -84,6 +84,9 @@ public:
     // The safe-area guides over the screen (the header's toggle). The app
     // loads it from and saves it to Play's tools.
     bool safeArea = false;
+    // The faint border around every element (#540), kept the same way. Off,
+    // only the selection and the element under the pointer have one.
+    bool borders = true;
 
 private:
     void list(ImDrawList* dl, ImRect r, editor::Document& doc);

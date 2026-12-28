@@ -3,6 +3,8 @@ project(splashedit-ng LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# For clangd, which looks for it in build/. The Visual Studio generators ignore this.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # MSVC's default COFF section limit is too small for src/main_screen/main_screen.cpp
 # and editor_tests.cpp in a Debug build (error C1128).
@@ -257,11 +259,13 @@ add_executable(editor_tests
     src/editor/tests/blocks_2_tests.cpp
     src/editor/tests/blocks_tests.cpp
     src/editor/tests/decal_tests.cpp
+    src/editor/tests/banks_tests.cpp
     src/editor/tests/disc_2_tests.cpp
     src/editor/tests/disc_load_tests.cpp
     src/editor/tests/disc_tests.cpp
     src/editor/tests/document_2_tests.cpp
     src/editor/tests/document_tests.cpp
+    src/editor/tests/engine_info_tests.cpp
     src/editor/tests/export_2_tests.cpp
     src/editor/tests/export_tests.cpp
     src/editor/tests/facing_tests.cpp
@@ -456,6 +460,8 @@ add_executable(splashedit
     src/main_screen/play/perf_map.cpp
     src/main_screen/project_settings/helpers.cpp
     src/main_screen/project_settings/project_files/build_list_vram.cpp
+    src/main_screen/project_settings/project_files/banks.cpp
+    src/main_screen/inspector/scene_sections/sound_banks.cpp
     src/main_screen/project_settings/project_files/disc.cpp
     src/main_screen/project_settings/project_files/project_file.cpp
     src/main_screen/project_settings/project_files/standalone_player.cpp

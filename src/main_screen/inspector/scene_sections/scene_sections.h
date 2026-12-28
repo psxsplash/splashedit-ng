@@ -27,6 +27,8 @@ void sceneScriptSection(SceneInspector& cx);
 void sceneTimelinesSection(SceneInspector& cx);
 void sceneFogSection(SceneInspector& cx);
 void loadingScreenSection(SceneInspector& cx);
+// scene_sections/sound_banks.cpp
+void sceneSoundBanksSection(SceneInspector& cx);
 // scene_sections/bvh_nav.cpp
 void bvhSection(SceneInspector& cx);
 void navBakeSection(SceneInspector& cx);
