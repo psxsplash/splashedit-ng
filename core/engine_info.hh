@@ -14,10 +14,11 @@ namespace splash {
 
 // The heap of the engine SplashEdit bundles, psxsplash.ps-exe, which a disc
 // and a PCdrv run boot alike (psxsplash-cdrom.ps-exe is the same bytes). It
-// starts at __heap_start in psxsplash.elf; the PS-X EXE header does not say
-// where (psyqo leaves b_addr/b_size zero, and t_addr + t_size ends before the
-// BSS), so it is written here, from what the engine prints at boot ("Current
-// heap start"). The engine job in .github/workflows/build.yml fails when the
+// starts at __heap_start in psxsplash.elf. An engine stamped with the header
+// info block (nugget doc/psexe-header.md) says its own heap; these are for one
+// without it, whose header does not (psyqo leaves b_addr/b_size zero, and
+// t_addr + t_size ends before the BSS), so it is written here, from what the
+// engine prints at boot ("Current heap start"). The engine job in .github/workflows/build.yml fails when the
 // built engine's __heap_start is another (tools/engineheapcheck.sh). The
 // -nologo builds start about 48 KB lower and fit more; the -perf and -rooms
 // debug builds start up to about 6 KB higher. psxsplash#169 took 70976 bytes
@@ -47,7 +48,8 @@ struct EngineInfo {
     // Where "psxsplash disc read speed 2" is in the file, the byte a disc with
     // single speed patches; none for a build from before single speed.
     std::optional<size_t> readSpeedTag;
-    // Its heap, and so the RAM a scene gets: the bundled engine's.
+    // Its heap, and so the RAM a scene gets: from the info block, else the
+    // bundled engine's. The stack reserve comes off heapTop.
     uint32_t heapStart = kEngineHeapStart;
     uint32_t heapTop = kEngineHeapTop;
     size_t stackReserve = kEngineStackReserve;
@@ -57,7 +59,10 @@ struct EngineInfo {
 };
 
 // From the engine's bytes. A file under 2048 bytes or without the "PS-X EXE"
-// magic is NotExe; its strings are still looked for. Of an exe: archive when
+// magic is NotExe; its strings are still looked for. An exe with the info
+// block and psxsplash's tag in its header gives its loader, PCdrv network
+// support, heap, stack reserve and newest splashpack from there (the read speed
+// tag is always searched for). Of any other exe: archive when
 // it has the archive loader's string (it also has the PCdrv names, which it
 // keys its files by), else PCdrv when it has the PCdrv names, else CD-ROM:
 // that build's own strings are not asked for, so an exe with none is one too.

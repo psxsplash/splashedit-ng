@@ -262,6 +262,7 @@ add_executable(editor_tests
     src/editor/tests/disc_tests.cpp
     src/editor/tests/document_2_tests.cpp
     src/editor/tests/document_tests.cpp
+    src/editor/tests/engine_info_tests.cpp
     src/editor/tests/export_2_tests.cpp
     src/editor/tests/export_tests.cpp
     src/editor/tests/facing_tests.cpp
