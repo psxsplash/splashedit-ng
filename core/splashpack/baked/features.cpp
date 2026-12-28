@@ -175,14 +175,11 @@ std::optional<ExportResult> buildNavMesh(BakedExport& bk) {
         st.walkoffZones[z].edges = nav.walkoffEdgesPerZone[z];
     if (!res.ok()) return res;
     flagTerrainRegions(bk, navIn, navFrom, np.agentHeight);
-    // Where the player and the agents start; without any, wherever there is a floor.
-    std::vector<Vec3> starts;
-    if (playerObj) starts.push_back(playerObj->worldPosition);
-    else if (navObj) starts.push_back(navSpawn);
+    if (playerObj) bk.navStarts.push_back(playerObj->worldPosition);
+    else if (navObj) bk.navStarts.push_back(navSpawn);
     for (const FlatObject& fo : flat)
-        if (fo.activeInHierarchy && fo.object->active && fo.object->agent) starts.push_back(fo.worldPosition);
-    bk.standable = standableRegions(nav, starts, np.agentRadius, np.maxStepHeight);
-    bk.maxStepHeight = np.maxStepHeight;
+        if (fo.activeInHierarchy && fo.object->active && fo.object->agent) bk.navStarts.push_back(fo.worldPosition);
+    bk.mover = {np.agentRadius, np.agentHeight, np.maxStepHeight, std::max(bk.moveSpeed, bk.sprintSpeed), bk.jumpHeight, bk.gravity};
     st.navCellSizeAsked = np.cellSize;
     st.navMaxPlaneError = np.maxPlaneError;
     return std::nullopt;

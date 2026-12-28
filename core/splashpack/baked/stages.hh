@@ -115,8 +115,8 @@ struct BakedExport {
     int clutCount = 0;
     int colliderCount = 0;
     NavMesh nav;
-    std::vector<bool> standable;  // per region of `nav`
-    float maxStepHeight = 0;
+    Mover mover;                     // who it was built for
+    std::vector<Vec3> navStarts;     // where the player and the agents start
     std::vector<ShadowOut> shadows;
     bool hasShadows = false;
     std::vector<size_t> shiny;

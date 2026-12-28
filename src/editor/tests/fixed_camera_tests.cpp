@@ -589,7 +589,7 @@ void testFixedCameraPack() {
         tops.assign(size_t(W) * H, 0);
         for (int y = 160; y < 176; y++)
             for (int x = 96; x < 160; x++) {
-                const splash::Vec3 d = c.forward + c.right * ((x + 0.5f - 160) / c.h) - c.up * ((y + 0.5f - 120) / c.h);
+                const splash::Vec3 d = c.forward + c.right * ((x - 160) / c.h) - c.up * ((y - 120) / c.h);
                 tops[size_t(y) * W + x] = uint16_t(std::lround(((x < 128 ? 0 : 1) - c.position.y) / d.y * 4096 / 100));
             }
         bake();

@@ -191,7 +191,7 @@ BgBake readBake(const std::filesystem::path& file);
 struct BgBakePixels {
     Image image;                  // bottom-up like every Image
     std::vector<uint16_t> depth;  // top row first
-    std::vector<uint16_t> tops;   // too; empty when the bake has none
+    std::vector<uint16_t> tops;   // too; empty when the bake has none or its file is gone
 };
 BgBakePixels readBakePixels(const std::filesystem::path& file, const BgBake& bake);
 // The project path a Fixed camera's bake goes to: bakes/<scene>-<object>.bgbake.

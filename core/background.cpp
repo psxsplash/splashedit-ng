@@ -361,9 +361,9 @@ void addTops(std::vector<uint16_t>* depth, const std::vector<uint16_t>& tops, co
     }
     if (floors.empty() || depth->size() != tops.size() || tops.size() != size_t(kBgWidth) * kBgHeight) return;
     for (size_t i = 0; i < tops.size(); i++) {
-        if (!tops[i] || (*depth)[i]) continue;
+        if (!tops[i] || tops[i] == 65535 || (*depth)[i]) continue;  // 65535: farther than it can say
         const float z = float(tops[i]) * c.gte / 4096.f;
-        const float vx = (float(i % kBgWidth) + 0.5f - kBgCenterX) * z / c.h, vy = (float(i / kBgWidth) + 0.5f - kBgCenterY) * z / c.h;
+        const float vx = (float(i % kBgWidth) - kBgCenterX) * z / c.h, vy = (float(i / kBgWidth) - kBgCenterY) * z / c.h;
         const Vec3 p = c.position + c.right * vx - c.up * vy + c.forward * z;
         if (p.y <= lowest) continue;
         const bool level = std::any_of(floors.begin(), floors.end(), [&](const Floor& f) {
@@ -564,7 +564,8 @@ BgBakePixels readBakePixels(const fs::path& file, const BgBake& bake) {
         return out;
     };
     p.depth = readDepth(bake.depth);
-    if (!bake.tops.empty()) p.tops = readDepth(bake.tops);
+    std::error_code ec;
+    if (!bake.tops.empty() && fs::exists(file.parent_path() / bake.tops, ec)) p.tops = readDepth(bake.tops);
     return p;
 }
 
