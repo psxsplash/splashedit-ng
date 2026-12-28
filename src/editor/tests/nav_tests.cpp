@@ -2,6 +2,57 @@
 
 using namespace edtest;
 
+// Where somebody can come to stand: not on furniture, unless it is a platform.
+void testStandableRegions() {
+    splash::NavMesh nav;
+    auto box = [&](float x0, float z0, float x1, float z1, float y) {
+        splash::NavRegion r;
+        r.verts = {{x0, z0}, {x1, z0}, {x1, z1}, {x0, z1}};
+        r.planeD = y;
+        nav.regions.push_back(r);
+        return nav.regions.size() - 1;
+    };
+    auto join = [&](size_t a, size_t b) {
+        nav.regions[a].portalStart = int(nav.portals.size()), nav.regions[a].portalCount = 1;
+        nav.portals.push_back({{}, {}, int(b), 0});
+        nav.regions[b].portalStart = int(nav.portals.size()), nav.regions[b].portalCount = 1;
+        nav.portals.push_back({{}, {}, int(a), 0});
+    };
+    const size_t floor = box(0, 0, 10, 10, 0), hall = box(10, 0, 21, 10, 0);
+    join(floor, hall);
+    const size_t table = box(2, -1.2f, 3, -0.8f, 0.8f);  // beside the first floor
+    const size_t shelf = box(5, 10.8f, 7, 11, 2);      // beside it too
+    const size_t cellar = box(40, 0, 41, 1, -3);       // small, but over and beside nothing
+    const size_t gallery = box(0, 6, 10, 10, 3);       // over it, but no furniture that big
+    const size_t loft = box(12, 2, 14, 4, 3);          // small, with the second floor under it
+    const size_t bench = box(22, 2, 23, 2.4f, 0.8f);   // beside the second floor
+    using Flags = std::vector<bool>;
+    const splash::Mover mover{0.4f, 1.8f, 0.35f, 4, 1, 20};
+    auto standable = [&](std::vector<splash::Vec3> from) { return splash::standableRegions(nav, from, mover); };
+    const splash::Vec3 start{1, 0, 1};
+    CHECK((standable({start}) == Flags{true, true, false, false, true, true, true, false}));
+    // An agent put on the table, and nobody anywhere.
+    CHECK(standable({start, {2.5f, 0.8f, -1}})[table]);
+    CHECK((standable({}) == Flags(8, true)));
+    // A platform can be jumped on, and a running jump off it ends on the table, not on the bench 14 m away.
+    nav.regions[shelf].flags = 1;
+    CHECK(standable({start})[shelf] && !standable({start})[table]);
+    nav.regions[shelf].walkoffEdgeMask = 1;
+    CHECK(!standable({start})[table] && !standable({start})[bench]);
+    nav.regions[shelf].verts = {{5, -1}, {7, -1}, {7, -0.6f}, {5, -0.6f}};
+    CHECK(standable({start})[table] && !standable({start})[bench]);
+    (void)cellar, (void)gallery, (void)loft;
+
+    // A step up is no furniture.
+    nav.regions.clear(), nav.portals.clear();
+    box(0, 0, 10, 10, 0), box(2, 2, 3, 3, 0.3f);
+    CHECK((standable({start}) == Flags{true, true}));
+
+    CHECK(splash::nearestFloor(nav.regions[1], {9, 9}) == 0.3f);
+    nav.regions[0].planeA = 0.5f;
+    CHECK(splash::nearestFloor(nav.regions[0], {4, 4}) == 2 && splash::nearestFloor(nav.regions[0], {14, 4}) == 5);
+}
+
 // What the Navigation inspector shows per nav region (ExportStats::navInfo):
 // one entry per outline, the centroid on the region's floor plane (the plane
 // is linear, so its height at the vertex average is the average of the
@@ -574,6 +625,7 @@ void testPlatformWalls() {
     CHECK(wayOff(0.4f, 0.9f));  // low enough to step onto
 }
 
+TEST(Nav, testStandableRegions) { testStandableRegions(); }
 TEST(Nav, testNavInfo) { testNavInfo(); }
 TEST(Nav, testPlatformWalls) { testPlatformWalls(); }
 TEST(Nav, testNavPresets) { testNavPresets(); }

@@ -242,11 +242,9 @@ void planWorldStreaming(BakedExport& bk) {
     auto& exporters = bk.exporters;
     auto& interactables = bk.interactables;
     auto& luaSources = bk.luaSources;
-    auto& sceneObjects = bk.sceneObjects;
     auto& streamed = bk.streamed;
     auto& streamRegions = bk.streamRegions;
     // World streaming: splits exporters, so it runs before anything indexes them.
-    sceneObjects = exporters.size();  // streaming appends the cut parts after these
     streamed.assign(exporters.size(), false);
     if (scene.settings.streamWorld)
         planStreaming(scene, exporters, streamed, streamRegions, luaSources, interactables, gte, res);

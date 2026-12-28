@@ -102,19 +102,16 @@ void flagTerrainRegions(BakedExport& bk, const std::vector<NavInputObject>& navI
 
 }  // namespace
 
-std::optional<ExportResult> buildNavigation(BakedExport& bk) {
+std::optional<ExportResult> buildNavMesh(BakedExport& bk) {
     auto& res = bk.res;
     auto& flat = bk.flat;
     auto& exporters = bk.exporters;
-    auto& agents = bk.agents;
     auto& playerObj = bk.playerObj;
     auto& navObj = bk.navObj;
     auto& navSpawn = bk.navSpawn;
     auto& playerPos = bk.playerPos;
     auto& playerHeight = bk.playerHeight;
     auto& playerRadius = bk.playerRadius;
-    const auto& sceneObjects = bk.sceneObjects;
-    auto& roomObjs = bk.roomObjs;
     auto& nav = bk.nav;
     ExportStats& st = res.stats;
     // Nav regions. Agent size comes from the player (or its defaults); the
@@ -146,9 +143,7 @@ std::optional<ExportResult> buildNavigation(BakedExport& bk) {
     }
     std::vector<NavInputObject> navIn;
     std::vector<const ExpObject*> navFrom;
-    // Over the scene's objects; parts cut out for streaming share their mesh.
-    for (size_t oi = 0; oi < sceneObjects; oi++) {
-        const ExpObject& e = exporters[oi];
+    for (const ExpObject& e : exporters) {
         if (e.obj->spawnPool > 0) continue;  // its copies are not there when the scene loads
         NavInputObject n{e.obj->collider && e.obj->collider->kind == ColliderKind::Static,
                          e.obj->collider && e.obj->collider->platform,
@@ -175,19 +170,34 @@ std::optional<ExportResult> buildNavigation(BakedExport& bk) {
         st.walkoffZones.push_back({fo.object->name, int(i), 0});
     }
     nav = buildNavRegions(navIn, np, playerObj ? playerPos : navObj ? navSpawn : playerPos, res.errors,
-                                  roomBoxes(roomObjs), walkoffBoxes);
+                          {}, walkoffBoxes);
     for (size_t z = 0; z < st.walkoffZones.size() && z < nav.walkoffEdgesPerZone.size(); z++)
         st.walkoffZones[z].edges = nav.walkoffEdgesPerZone[z];
     if (!res.ok()) return res;
     flagTerrainRegions(bk, navIn, navFrom, np.agentHeight);
+    if (playerObj) bk.navStarts.push_back(playerObj->worldPosition);
+    else if (navObj) bk.navStarts.push_back(navSpawn);
+    for (const FlatObject& fo : flat)
+        if (fo.activeInHierarchy && fo.object->active && fo.object->agent) bk.navStarts.push_back(fo.worldPosition);
+    bk.mover = {np.agentRadius, np.agentHeight, np.maxStepHeight, std::max(bk.moveSpeed, bk.sprintSpeed), bk.jumpHeight, bk.gravity};
+    st.navCellSizeAsked = np.cellSize;
+    st.navMaxPlaneError = np.maxPlaneError;
+    return std::nullopt;
+}
+
+std::optional<ExportResult> buildNavigation(BakedExport& bk) {
+    auto& res = bk.res;
+    auto& agents = bk.agents;
+    auto& roomObjs = bk.roomObjs;
+    auto& nav = bk.nav;
+    ExportStats& st = res.stats;
+    if (const std::vector<Bounds> boxes = roomBoxes(roomObjs); !boxes.empty()) assignRoomsFromBoxes(nav, boxes);
     if (nav.regions.size() > 65535 || nav.portals.size() > 65535) {
         res.errors.push_back("too many nav regions or portals");
         return res;
     }
-    st.navWanted = playerObj || navObj;
+    st.navWanted = bk.playerObj || bk.navObj;
     st.navRegions = int(nav.regions.size());
-    st.navCellSizeAsked = np.cellSize;
-    st.navMaxPlaneError = np.maxPlaneError;
     st.navCellSize = nav.cellSize;
     st.navExtentX = nav.extentX;
     st.navExtentZ = nav.extentZ;
