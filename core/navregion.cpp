@@ -654,28 +654,33 @@ float regionArea(const NavRegion& r) {
     return std::fabs(twice) / 2;
 }
 
-}  // namespace
-
-float nearestFloor(const NavRegion& r, Vec2 at) { return evalY(r, nearestIn(r, at)); }
-
-std::vector<bool> standableRegions(const NavMesh& nav, const std::vector<Vec3>& from, const Mover& by) {
-    const size_t count = nav.regions.size();
-    struct Box {
-        Vec2 lo, hi;
-        float y;  // of the centroid
-    };
-    std::vector<Box> boxes;
+struct RegionBox {
+    Vec2 lo, hi;
+    float y;  // of the centroid
+};
+std::vector<RegionBox> regionBoxes(const NavMesh& nav) {
+    std::vector<RegionBox> boxes;
     for (const NavRegion& r : nav.regions) {
-        Box b{r.verts.empty() ? Vec2{} : r.verts[0], r.verts.empty() ? Vec2{} : r.verts[0], centroid(r).y};
+        RegionBox b{r.verts.empty() ? Vec2{} : r.verts[0], r.verts.empty() ? Vec2{} : r.verts[0], centroid(r).y};
         for (const Vec2& v : r.verts)
             b.lo = {std::min(b.lo.x, v.x), std::min(b.lo.y, v.y)}, b.hi = {std::max(b.hi.x, v.x), std::max(b.hi.y, v.y)};
         boxes.push_back(b);
     }
-    auto within = [&](size_t a, size_t b, float reach) {
-        const Box &p = boxes[a], &q = boxes[b];
-        const float dx = std::max({p.lo.x - q.hi.x, q.lo.x - p.hi.x, 0.f}), dy = std::max({p.lo.y - q.hi.y, q.lo.y - p.hi.y, 0.f});
-        return dx <= reach && dy <= reach && regionGap(nav.regions[a], nav.regions[b]) <= reach;
-    };
+    return boxes;
+}
+bool regionsWithin(const NavMesh& nav, const std::vector<RegionBox>& boxes, size_t a, size_t b, float reach) {
+    const RegionBox &p = boxes[a], &q = boxes[b];
+    const float dx = std::max({p.lo.x - q.hi.x, q.lo.x - p.hi.x, 0.f}), dy = std::max({p.lo.y - q.hi.y, q.lo.y - p.hi.y, 0.f});
+    return dx <= reach && dy <= reach && regionGap(nav.regions[a], nav.regions[b]) <= reach;
+}
+
+}  // namespace
+
+float nearestFloor(const NavRegion& r, Vec2 at) { return evalY(r, nearestIn(r, at)); }
+
+std::vector<bool> reachedRegions(const NavMesh& nav, const std::vector<Vec3>& from, const Mover& by) {
+    const size_t count = nav.regions.size();
+    const std::vector<RegionBox> boxes = regionBoxes(nav);
     std::vector<bool> out(count);
     std::deque<size_t> next;
     auto reach = [&](size_t i) {
@@ -704,10 +709,17 @@ std::vector<bool> standableRegions(const NavMesh& nav, const std::vector<Vec3>& 
         if (!r.walkoffEdgeMask) continue;
         for (size_t i = 0; i < count; i++) {
             const float drop = boxes[at].y + by.jumpHeight - boxes[i].y;
-            if (!out[i] && drop >= 0 && within(at, i, by.speed * (up + std::sqrt(2 * drop / g)) + 3 * by.radius)) reach(i);
+            if (!out[i] && drop >= 0 && regionsWithin(nav, boxes, at, i, by.speed * (up + std::sqrt(2 * drop / g)) + 3 * by.radius)) reach(i);
         }
     }
-    const std::vector<bool> walked = out;
+    return out;
+}
+
+std::vector<bool> standableRegions(const NavMesh& nav, const std::vector<Vec3>& from, const Mover& by) {
+    const size_t count = nav.regions.size();
+    const std::vector<RegionBox> boxes = regionBoxes(nav);
+    const std::vector<bool> walked = reachedRegions(nav, from, by);
+    std::vector<bool> out = walked;
     // Two radii of gap from the erosion on both sides, and the bake's cells.
     const float beside = 3 * by.radius, small = 36 * by.radius * by.radius;
     std::vector<bool> seen = walked;
@@ -729,7 +741,7 @@ std::vector<bool> standableRegions(const NavMesh& nav, const std::vector<Vec3>& 
         for (size_t k = 0; k < island.size() && !loft; k++)
             for (size_t i = 0; i < count && !loft; i++) {
                 const float over = boxes[island[k]].y - boxes[i].y;
-                if (!walked[i] || over <= 0 || !within(island[k], i, beside)) continue;
+                if (!walked[i] || over <= 0 || !regionsWithin(nav, boxes, island[k], i, beside)) continue;
                 const Vec3 c = centroid(nav.regions[island[k]]);
                 const float rise = c.y - nearestFloor(nav.regions[i], {c.x, c.z});
                 furniture = furniture || (rise > by.stepHeight && rise <= 2 * by.height);

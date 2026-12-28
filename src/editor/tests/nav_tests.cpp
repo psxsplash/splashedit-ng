@@ -53,6 +53,53 @@ void testStandableRegions() {
     CHECK(splash::nearestFloor(nav.regions[0], {4, 4}) == 2 && splash::nearestFloor(nav.regions[0], {14, 4}) == 5);
 }
 
+// A bookcase whose frame is static and whose books are not: the player walks into it.
+void testWalkInFurniture() {
+    struct Part {
+        std::vector<splash::Vec3> p;
+        std::vector<int> t;
+        // A quad from corner `a` with sides u and v.
+        void quad(splash::Vec3 a, splash::Vec3 u, splash::Vec3 v) {
+            const int n = int(p.size());
+            for (const splash::Vec3& c : {a, a + u, a + u + v, a + v}) p.push_back(c);
+            for (int i : {0, 1, 2, 0, 2, 3}) t.push_back(n + i);
+        }
+    };
+    Part floor, frame, books;
+    floor.quad({-5, 0, -5}, {0, 0, 10}, {10, 0, 0});
+    frame.quad({-1.5f, 0, 1}, {0, 2.4f, 0}, {0, 0, 1.4f});     // the sides,
+    frame.quad({1.5f, 0, 1}, {0, 2.4f, 0}, {0, 0, 1.4f});
+    frame.quad({-1.5f, 0, 2.4f}, {0, 2.4f, 0}, {3, 0, 0});     // the back,
+    frame.quad({-1.5f, 0.1f, 1}, {0, 0, 1.4f}, {3, 0, 0});     // a base to step on
+    frame.quad({-1.5f, 2.4f, 1}, {0, 0, 1.4f}, {3, 0, 0});     // and a top
+    books.quad({-1.5f, 0.1f, 1.1f}, {0, 2.2f, 0}, {3, 0, 0});  // its front
+    auto part = [](const Part& a, bool walkable) {
+        splash::Bounds b;
+        splash::Vec3 lo = a.p[0], hi = a.p[0];
+        for (const splash::Vec3& v : a.p) lo = splash::vmin(lo, v), hi = splash::vmax(hi, v);
+        b.setMinMax(lo, hi);
+        return splash::NavInputObject{walkable, false, splash::Mat34::trs({0, 0, 0}, {0, 0, 0, 1}, {1, 1, 1}), &a.p, a.t, b};
+    };
+    const splash::Mover mover{0.4f, 1.8f, 0.35f, 4, 1, 20};
+    auto find = [&](bool booksStatic, std::vector<bool> cover) {
+        const std::vector<splash::NavInputObject> objects = {part(floor, true), part(frame, true), part(books, booksStatic)};
+        splash::NavBuildParams np;
+        np.agentRadius = 0.4f;
+        std::vector<std::string> errors;
+        const splash::NavMesh nav = splash::buildNavRegions(objects, np, {0, 0, -3}, errors);
+        CHECK(errors.empty() && !nav.regions.empty());
+        return splash::walkInFurniture(objects, cover, nav, [&]() { return splash::reachedRegions(nav, {{0, 0, -3}}, mover); }, mover);
+    };
+    const std::vector<splash::WalkIn> in = find(false, {false, false, true});
+    CHECK(in.size() == 1 && in[0].shell == 1 && in[0].cover == 2);
+    CHECK(!in.empty() && in[0].at.z > 1.1f && in[0].at.z < 2.4f);
+    // Books with a collider keep the player out, and an alcove with nothing in front is one to walk into.
+    CHECK(find(true, {false, false, false}).empty());
+    CHECK(find(false, {false, false, false}).empty());
+    CHECK(splash::walkInWarning("case", "books", 0) ==
+          "The player can walk into 'case' through 'books', which has no collider. Give 'books' a Static collider.");
+}
+
 // What the Navigation inspector shows per nav region (ExportStats::navInfo):
 // one entry per outline, the centroid on the region's floor plane (the plane
 // is linear, so its height at the vertex average is the average of the
@@ -626,6 +673,7 @@ void testPlatformWalls() {
 }
 
 TEST(Nav, testStandableRegions) { testStandableRegions(); }
+TEST(Nav, testWalkInFurniture) { testWalkInFurniture(); }
 TEST(Nav, testNavInfo) { testNavInfo(); }
 TEST(Nav, testPlatformWalls) { testPlatformWalls(); }
 TEST(Nav, testNavPresets) { testNavPresets(); }

@@ -109,6 +109,7 @@
 #include "licencetmd.hh"
 #include "font.hh"
 #include "navregion.hh"
+#include "walkin.hh"
 #include "rooms.hh"
 #include "splashpack.hh"
 #include "particles.hh"
