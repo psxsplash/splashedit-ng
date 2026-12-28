@@ -50,8 +50,7 @@ std::vector<uint8_t> stamped(uint8_t loader, uint32_t features = 0, const std::s
 }
 
 bool hasBundledHeap(const EngineInfo& info) {
-    return info.heapStart == splash::kEngineHeapStart && info.heapTop == splash::kEngineHeapTop &&
-           info.stackReserve == splash::kEngineStackReserve;
+    return info.heapStart == splash::kEngineHeapStart && info.heapTop == splash::kEngineHeapTop;
 }
 
 }  // namespace
@@ -70,12 +69,12 @@ TEST(EngineInfo, stampedFeaturesAndHeap) {
     CHECK(splash::engineInfo(stamped(1, kPcdrvNetBit)).pcdrvNet);
     CHECK(!splash::engineInfo(stamped(1, ~kPcdrvNetBit, "probe:net")).pcdrvNet);
     const EngineInfo info = splash::engineInfo(stamped(0));
-    CHECK(info.heapStart == kHeapStart && info.heapTop == kHeapEnd + kStackReserve);
+    CHECK(info.heapStart == kHeapStart && info.heapTop == kHeapEnd);
 }
 
+// The block's heap end has the stack reserve already out, so it is not taken off again.
 TEST(EngineInfo, stampedStackReserve) {
     const EngineInfo info = splash::engineInfo(stamped(0));
-    CHECK(info.stackReserve == kStackReserve);
     CHECK(info.ramCapacity() == kHeapEnd - kHeapStart);
 }
 
@@ -140,5 +139,5 @@ TEST(EngineInfo, truncated) {
     const std::vector<uint8_t> least(whole.begin(), whole.begin() + 2048);
     const EngineInfo info = splash::engineInfo(least);
     CHECK(info.kind == EngineKind::Archive && info.pcdrvNet && info.heapStart == kHeapStart &&
-          info.heapTop == kHeapEnd + kStackReserve);
+          info.heapTop == kHeapEnd);
 }

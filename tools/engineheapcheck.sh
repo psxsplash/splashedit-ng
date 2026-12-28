@@ -2,8 +2,8 @@
 # Checks that the RAM meter's heap start and stack reserve are the bundled engine's.
 # usage: engineheapcheck.sh <psxsplash.elf> <editor core/engine_info.hh>
 # The engine's is the __heap_start symbol of the ELF (nm from $NM, default
-# mipsel-linux-gnu-nm); the editor's is kEngineHeapStart in engine_info.hh. The
-# PS-X EXE does not record it, so this runs where the engine is built. The stack
+# mipsel-linux-gnu-nm); the editor's is kEngineHeapStart in engine_info.hh, for
+# an engine whose PS-X EXE does not record its own. The stack
 # reserve is its __stack_reserve symbol and kEngineStackReserve. Exit 0
 # if they are the same, 1 if they differ, 2 if either cannot be read.
 set -u

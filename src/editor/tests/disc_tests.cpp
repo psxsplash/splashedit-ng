@@ -738,7 +738,7 @@ void testEngineKind() {
 
 // What else the engine's bytes say, and where EngineInfo travels: the disc
 // export stamps the engine it read on its stats, and the RAM meter's capacity
-// is that engine's. Until the engine says its own heap, every engine gets the
+// is that engine's. An engine that does not say its own heap gets the
 // bundled one's.
 void testEngineInfo() {
     namespace fs = std::filesystem;
@@ -752,7 +752,7 @@ void testEngineInfo() {
     const EngineInfo none = splash::engineInfo(exe(""));
     CHECK(!none.pcdrvNet && !none.newestSplashpack && !none.readSpeedTag);
     CHECK(none.heapStart == splash::kEngineHeapStart && none.heapTop == splash::kEngineHeapTop);
-    CHECK(none.heapBytes() == splash::kEngineHeapBytes && none.ramCapacity() == splash::kEngineRamCapacity);
+    CHECK(none.ramCapacity() == splash::kEngineRamCapacity);
     CHECK(EngineInfo{}.ramCapacity() == splash::kEngineRamCapacity && EngineInfo{}.kind == splash::EngineKind::NotExe);
 
     const std::string nul(1, '\0');
@@ -783,7 +783,7 @@ void testEngineInfo() {
     CHECK(splash::ramBudget(s).capacity == splash::kEngineRamCapacity);
     s.engine.heapStart = splash::kEngineHeapStart + 0x10000;
     CHECK(splash::ramBudget(s).capacity == splash::kEngineRamCapacity - 0x10000);
-    s.engine.heapStart = splash::kEngineHeapTop;  // nothing left: Budget's least capacity, not a wrap
+    s.engine.heapStart = splash::kEngineHeapTop + 8;  // nothing left: Budget's least capacity, not a wrap
     CHECK(splash::ramBudget(s).capacity == 1);
 }
 
