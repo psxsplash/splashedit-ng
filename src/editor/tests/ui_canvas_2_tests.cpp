@@ -374,6 +374,21 @@ void testUiTextAlign() {
     wide.anchorMax = {1, 0};
     CHECK(textLeft(wide, s, 16) == s.w - 10 - 16);
 
+    // A rect past the screen's edge, or of no width, is no mistake for them.
+    const auto problemsAt = [&](int x, int w, splash::UITextAlign align) {
+        splash::Scene one = sc;
+        one.canvases[0].elements[0].rect = {x, 0, w, 16};
+        one.canvases[0].elements[0].align = align;
+        editor::Document d;
+        d.reset(one);
+        return elementProblems(d, 0, 0, s).size();
+    };
+    using enum splash::UITextAlign;
+    CHECK(problemsAt(-20, 100, Left) == 1 && problemsAt(-20, 100, Centre) == 0);
+    CHECK(problemsAt(300, 100, Left) == 1 && problemsAt(300, 100, Right) == 0);
+    CHECK(problemsAt(160, 0, Left) == 1 && problemsAt(160, 0, Centre) == 0);
+    CHECK(problemsAt(400, 100, Centre) == 1 && problemsAt(-200, 100, Centre) == 1);
+
     // Setting it is an edit.
     editor::Document d;
     d.reset(sc);
