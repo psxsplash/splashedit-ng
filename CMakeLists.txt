@@ -3,6 +3,8 @@ project(splashedit-ng LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+# For clangd, which looks for it in build/. The Visual Studio generators ignore this.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # MSVC's default COFF section limit is too small for src/main_screen/main_screen.cpp
 # and editor_tests.cpp in a Debug build (error C1128).

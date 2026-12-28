@@ -1,0 +1,26 @@
+name: clangd
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  clangd:
+    uses: pcsx-redux/.github/.github/workflows/clangd.yml@ea7cba985619df65124ee88fbfb2695c6a4136a6
+    with:
+      packages: >-
+        ninja-build libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxtst-dev
+        libxkbcommon-dev libwayland-dev wayland-protocols libegl1-mesa-dev libgl1-mesa-dev
+      prepare: |
+        cmake -S . -B build -G Ninja -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=ON -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON
+        cmake --build build --target third_party_licences
+      # Windows only.
+      ignore: ^(tools/player_launcher/launcher\.c|src/editor/tests/exe_icons\.hh)$
