@@ -263,9 +263,10 @@ void buildSceneBvh(BakedExport& bk) {
     for (ExpObject& e : exporters) {
         // Over the exported Tris, which the engine's TriangleRef indexes into.
         // A pool's copies always move before they are seen: the engine draws
-        // moved objects without the BVH.
+        // moved objects without the BVH. So it does objects with levels of
+        // detail, of which most triangles are not drawn at any one time.
         const CullPoints cp = cullPoints(e, store);
-        BvhInputObject b{e.obj->active && e.obj->spawnPool <= 0, cp.toWorld, cp.points, {}};
+        BvhInputObject b{e.obj->active && e.obj->spawnPool <= 0 && !hasLods(e), cp.toWorld, cp.points, {}};
         for (size_t i = 0; i < e.triPositions.size(); i++) b.triangles.push_back(int(i));
         bvhIn.push_back(std::move(b));
     }

@@ -122,6 +122,8 @@ TEST(Lod, table) {
     CHECK(r.ok() && r.stats.triangles == 200 + 2 * 18 && r.stats.gameObjects == plain.stats.gameObjects + 2);
     // Only one version is drawn at a time, and it is no larger than the first.
     CHECK(r.stats.trianglesInView == plain.stats.trianglesInView && r.stats.bumpAllocatorSize == plain.stats.bumpAllocatorSize);
+    // The engine draws them whole: the BVH is for what stands still and has one version.
+    CHECK(plain.stats.bvhTriangleRefs == 200 && r.stats.bvhTriangleRefs == 0);
     // The agent's index is the one in the scene as given.
     CHECK(plain.stats.agents.size() == 1 && plain.stats.agents[0].flatIndex == 1);
     CHECK(r.stats.agents.size() == 1 && r.stats.agents[0].flatIndex == 1 &&

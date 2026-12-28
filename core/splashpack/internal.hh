@@ -183,7 +183,10 @@ struct SkinTarget {
 std::optional<Scene> expandLods(const Scene& scene, const fs::path& root, ExportResult& res);
 // Whether e is a farther version of another object: drawn in place of it.
 inline bool isLodVersion(const Object& o) { return o.mesh && o.mesh->lodLevel > 0; }
-struct ExpObject;
+// Whether e has levels of detail, or is one.
+inline bool hasLods(const ExpObject& e) {
+    return isLodVersion(*e.obj) || (e.mc && (!e.mc->lods.empty() || e.mc->lodHideFrom > 0));
+}
 // Adds up what `cost` says of each object, an object with levels of detail
 // counted once, at its most expensive version.
 uint64_t sumDrawn(const std::vector<ExpObject>& objs, const std::function<uint64_t(size_t)>& cost);
