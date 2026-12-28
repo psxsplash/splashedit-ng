@@ -340,6 +340,77 @@ void testUiBlendEdit() {
     CHECK(d.redo() && d.scene().canvases[0].elements[0].blend == splash::UIBlend::Half);
 }
 
+// A Text element's alignment: in the scene file, in the pack and in the preview.
+void testUiTextAlign() {
+    using namespace editor::uic;
+    namespace fs = std::filesystem;
+    const fs::path project = fs::path(SPLASHEDIT_SOURCE_DIR) / "examples" / "courtyard";
+    const fs::path dir = g_outDir / "uialign";
+    fs::create_directories(dir);
+    splash::Scene sc = splash::loadScene(project / "courtyard.scene");
+    sc.canvases.clear();
+    sc.fonts.clear();
+    splash::UICanvas cv;
+    cv.name = "hud";
+    for (int i = 0; i < 3; i++) {
+        splash::UIElement t = uiBox(("t" + std::to_string(i)).c_str(), 10, 20 * i, 100, 16);
+        t.type = splash::UIElementType::Text;
+        t.text = "Hi";
+        t.color = {1, 1, 1};
+        t.align = splash::UITextAlign(i);
+        cv.elements.push_back(t);
+    }
+    sc.canvases.push_back(cv);
+    const std::vector<splash::UIElement>& els = sc.canvases[0].elements;
+    const Screen s;
+    CHECK(textLeft(els[0], s, 16) == 10 && textLeft(els[1], s, 16) == 52 && textLeft(els[2], s, 16) == 94);
+    CHECK(textLeft(els[1], s, 17) == 51);                // rounds as psxsplash does
+    CHECK(textLeft(els[1], s, 200) == -40);              // too long: over both ends
+    splash::UIElement off = els[1];
+    off.rect[0] = -20;
+    CHECK(textLeft(off, s, 16) == 22);                   // of the whole rect, not of what is on the screen
+    splash::UIElement wide = els[2];
+    wide.rect = {0, 0, -10, 16};
+    wide.anchorMax = {1, 0};
+    CHECK(textLeft(wide, s, 16) == s.w - 10 - 16);
+
+    // Setting it is an edit.
+    editor::Document d;
+    d.reset(sc);
+    CHECK(editElement(d, 0, 0, [](splash::UIElement& e) { e.align = splash::UITextAlign::Right; }) && d.historySize() == 1);
+
+    // Drawn there: the columns with ink, for each.
+    Assets assets;
+    const uint32_t bg = 0xff808080u;
+    const std::vector<uint32_t> px = render(sc, {true}, s, assets, bg);
+    const int from[] = {10, 52, 94};
+    for (int i = 0; i < 3; i++) {
+        int x0 = s.w, x1 = -1;
+        for (int y = 20 * i; y < 20 * i + 16; y++)
+            for (int x = 0; x < s.w; x++)
+                if (px[size_t(y) * size_t(s.w) + size_t(x)] != bg) x0 = std::min(x0, x), x1 = std::max(x1, x);
+        CHECK(x0 >= from[i] && x0 < from[i] + 4 && x1 > x0 && x1 < from[i] + 16);
+    }
+
+    splash::saveScene(sc, dir / "align.scene");
+    const std::string text = fileBytes(dir / "align.scene");
+    CHECK(text.find("\"align\": \"center\"") != std::string::npos && text.find("\"align\": \"right\"") != std::string::npos);
+    CHECK(text.find("\"left\"") == std::string::npos);
+    const splash::Scene back = splash::loadScene(dir / "align.scene");
+    for (size_t i = 0; i < 3; i++) CHECK(back.canvases[0].elements[i].align == splash::UITextAlign(i) && back.canvases[0].elements[i].extra.empty());
+
+    const splash::ExportResult r = splash::exportSplashpack(sc, project, dir / "align.splashpack");
+    CHECK(r.ok());
+    const std::string b = fileBytes(dir / "align.splashpack");
+    CHECK(b.size() > 100);
+    if (b.size() <= 100) return;
+    const size_t table = size_t(roomtest::rd32(b, 96)), data = size_t(roomtest::rd32(b, table));
+    CHECK(data + 3 * 48 <= b.size());
+    if (data + 3 * 48 > b.size()) return;
+    // The type data is 24 bytes into the element: the font, then the alignment.
+    for (size_t i = 0; i < 3; i++) CHECK(b[data + i * 48 + 24] == 0 && size_t(b[data + i * 48 + 25]) == i);
+}
+
 // The canvas preview blends with the GPU's math: over a drawn element on its
 // 15-bit colour, over the backdrop on 8-bit channels.
 void testUiBlendRender() {
@@ -591,6 +662,7 @@ TEST(UiCanvas, testUiMultiEdit) { testUiMultiEdit(); }
 TEST(UiCanvas, testUiProblems) { testUiProblems(); }
 TEST(UiCanvas, testUiRender) { testUiRender(); }
 TEST(UiCanvas, testUiBlendSaveLoad) { testUiBlendSaveLoad(); }
+TEST(UiCanvas, testUiTextAlign) { testUiTextAlign(); }
 TEST(UiCanvas, testUiBlendExport) { testUiBlendExport(); }
 TEST(UiCanvas, testUiBlendEdit) { testUiBlendEdit(); }
 TEST(UiCanvas, testUiBlendRender) { testUiBlendRender(); }

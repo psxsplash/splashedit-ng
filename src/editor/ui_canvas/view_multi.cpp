@@ -229,6 +229,10 @@ void CanvasView::multiInspector(ImDrawList* dl, ImRect r, float y, editor::Docum
                 ImGui::EndPopup();
             }
             popMenuStyle();
+            const std::optional<splash::UITextAlign> align = uic::sharedValue(cv, sels, [](const UIElement& e) { return e.align; });
+            static const char* const kAlign[] = {"Left", "Centre", "Right"};
+            report("align", align ? kAlign[int(*align)] : "mixed");
+            alignRow(rows, doc, c, sels, align);
         }
         if (sf.image) {
             ImRect bf = rows.row("lbpp", "Bit depth", "4 and 8 bpp use a palette (16 and 256 colours) and less VRAM.");

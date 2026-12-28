@@ -383,7 +383,7 @@ Order: font descriptors, canvas descriptors, then for each canvas with elements 
 | 40 | 4 | textOffset |
 | 44 | 4 | pad |
 
-Type data: Image `{u8 texpageX, texpageY; u16 clutX, clutY; u8 u0,v0,u1,v1; u8 bitDepthIndex (0=4bpp,1=8bpp,2=16bpp); u8 cellW, cellH, sheetCols, baseU, baseV}`; Progress `{bgR,bgG,bgB,value; 12 zero}`; Text `{fontIndex (0 system, 1+ custom); 15 zero}`; Line `{i16 x,y,w,h again; 8 zero}`; Box all zero. Reader reads the same bytes (R:uisystem.cpp).
+Type data: Image `{u8 texpageX, texpageY; u16 clutX, clutY; u8 u0,v0,u1,v1; u8 bitDepthIndex (0=4bpp,1=8bpp,2=16bpp); u8 cellW, cellH, sheetCols, baseU, baseV}`; Progress `{bgR,bgG,bgB,value; 12 zero}`; Text `{fontIndex (0 system, 1+ custom); align (0 left, 1 centre, 2 right in the rect); 14 zero}`; Line `{i16 x,y,w,h again; 8 zero}`; Box all zero. Reader reads the same bytes (R:uisystem.cpp).
 Strings: for each element in order: text (only Text type and only if non-empty) then name (always, even empty); each NUL-terminated UTF-8; `nameOffset`/`textOffset` backfilled. The element's layout is baked by `PSXUILayout.Bake` (sec. 3).
 
 This exporter (`core/splashpack.cpp`, `writeUi`) writes the same records with these differences:

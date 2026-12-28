@@ -157,6 +157,7 @@ void writeUi(BinWriter& w, size_t tableOffsetPos, const std::vector<UICanvas>& c
             case UIElementType::Text:
                 if (const std::string& font = effectiveFont(cv, e); !font.empty()) w.u8(uint8_t(fontIndex.at(font)));
                 else w.u8(0);
+                w.u8(uint8_t(e.align));
                 break;
             case UIElementType::Line:
                 w.i16(int16_t(e.from[0]));

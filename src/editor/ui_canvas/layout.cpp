@@ -91,6 +91,14 @@ Rect drawn(const UIElement& e, Screen s) {
     return Rect{x, y, w, h};
 }
 
+int textLeft(const UIElement& e, Screen s, int width) {
+    if (e.align == splash::UITextAlign::Left) return drawn(e, s).x;
+    // In the rect as authored, not as cut at the screen's edges (psxsplash
+    // uilayout.hh, alignedX).
+    const Rect r = layout(e, s);
+    return e.align == splash::UITextAlign::Centre ? r.x + ((r.w - width) >> 1) : r.x + r.w - width;
+}
+
 void place(UIElement& e, Rect r, Screen s) {
     if (e.type == UIElementType::Line) {
         Rect now = layout(e, s);

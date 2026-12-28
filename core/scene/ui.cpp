@@ -9,6 +9,8 @@ namespace {
 const std::initializer_list<std::pair<const char*, UIElementType>> kUITypes = {
     {"image", UIElementType::Image}, {"box", UIElementType::Box},  {"text", UIElementType::Text},
     {"progress", UIElementType::Progress}, {"line", UIElementType::Line}, {"triangle", UIElementType::Triangle}};
+const std::initializer_list<std::pair<const char*, UITextAlign>> kTextAligns = {
+    {"left", UITextAlign::Left}, {"center", UITextAlign::Centre}, {"right", UITextAlign::Right}};
 
 json rgb(const std::array<float, 3>& c) { return json::array({c[0], c[1], c[2]}); }
 
@@ -249,6 +251,8 @@ json writeElement(const UIElement& e) {
     case UIElementType::Text:
         j["text"] = e.text;
         j["font"] = e.font.empty() ? json(nullptr) : json(e.font);
+        // Written only when not left, so older scenes keep their bytes.
+        if (e.align != UITextAlign::Left) j["align"] = enumTo(e.align, kTextAligns);
         if (!e.textKey.empty()) j["textKey"] = e.textKey;
         break;
     case UIElementType::Progress:
@@ -298,6 +302,7 @@ UIElement readElement(const json& j, const std::string& canvas) {
     if (j.contains("blend")) e.blend = enumFrom(j["blend"], kBlends);
     e.text = j.value("text", "");
     if (j.contains("font") && !j["font"].is_null()) e.font = j["font"].get<std::string>();
+    if (e.type == UIElementType::Text && j.contains("align")) e.align = enumFrom(j["align"], kTextAligns);
     if (j.contains("textKey") && j["textKey"].is_string()) e.textKey = j["textKey"].get<std::string>();
     readInts(j, "from", e.from);
     readInts(j, "to", e.to);

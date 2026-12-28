@@ -97,6 +97,7 @@ Commit forElement(editor::Document& doc, int c, int e, std::function<void(editor
 bool colourRow(editor::Document& doc, Rows& rows, const char* id, const char* label, const char* tip, std::array<float, 3> value,
                const std::function<void(UIElement&, const std::array<float, 3>&)>& set, int c, const std::vector<int>& idx,
                bool mixed = false);
+void alignRow(Rows& rows, editor::Document& doc, int c, const std::vector<int>& idx, std::optional<splash::UITextAlign> align);
 void blendRow(Rows& rows, editor::Document& doc, int c, const std::vector<int>& idx, bool can, splash::UIBlend blend, bool mixed = false);
 
 }  // namespace ui::canvas_detail
