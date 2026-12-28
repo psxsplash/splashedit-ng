@@ -90,9 +90,8 @@ EngineInfo engineInfo(const std::vector<uint8_t>& exe) {
             break;
     }
 
-    info.stackReserve = infoBlock.get<StackReserve>().value;
     info.heapStart = infoBlock.get<HeapStart>().value;
-    info.heapTop = infoBlock.get<HeapEnd>().value + info.stackReserve;
+    info.heapTop = infoBlock.get<HeapEnd>().value;  // the stack reserve is already out
     info.newestSplashpack = infoBlock.get<NewestSplashpackVersion>().value;
 
     return info;
