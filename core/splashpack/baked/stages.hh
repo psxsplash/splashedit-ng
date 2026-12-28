@@ -106,7 +106,6 @@ struct BakedExport {
     float playerHeight = 1.8f, playerRadius = 0.5f, moveSpeed = 3.f, sprintSpeed = 8.f, jumpHeight = 2.f,
           gravity = 20.f, turnSpeed = 105.46875f, stickThreshold = 0.5f;
     bool sprintToggle = false;
-    size_t sceneObjects = 0;
     std::vector<bool> streamed;
     std::vector<StreamRegionOut> streamRegions;
     Bvh bvh;
@@ -116,6 +115,8 @@ struct BakedExport {
     int clutCount = 0;
     int colliderCount = 0;
     NavMesh nav;
+    std::vector<bool> standable;  // per region of `nav`
+    float maxStepHeight = 0;
     std::vector<ShadowOut> shadows;
     bool hasShadows = false;
     std::vector<size_t> shiny;
@@ -184,6 +185,8 @@ std::optional<ExportResult> buildRoomsAndReverb(BakedExport& bk);
 void prepareTableCounts(BakedExport& bk);
 
 // Navigation, shadows, shine, particles and render buffer sizes (baked/features.cpp).
+// The mesh, wanted by the baked backgrounds, then its rooms and what the stats say of it.
+std::optional<ExportResult> buildNavMesh(BakedExport& bk);
 std::optional<ExportResult> buildNavigation(BakedExport& bk);
 void collectShadows(BakedExport& bk);
 void collectShine(BakedExport& bk);

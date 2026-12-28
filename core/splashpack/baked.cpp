@@ -21,6 +21,8 @@ ExportResult exportSplashpackBaked(const Scene& scene, const fs::path& root, con
     if (auto r = buildTriangles(bk)) return std::move(*r);
     prepareCanvases(bk);
     if (auto r = convertSpriteSheets(bk)) return std::move(*r);
+    if (auto r = findPlayer(bk)) return std::move(*r);
+    if (auto r = buildNavMesh(bk)) return std::move(*r);
     bakeBackgrounds(bk);
     packTextures(bk);
     checkBackgroundVram(bk);
@@ -28,7 +30,6 @@ ExportResult exportSplashpackBaked(const Scene& scene, const fs::path& root, con
     if (auto r = buildVramMap(bk)) return std::move(*r);
     remapTextures(bk);
     if (auto r = loadScriptsAndAudio(bk)) return std::move(*r);
-    if (auto r = findPlayer(bk)) return std::move(*r);
     sizeOrderingTable(bk);
     planWorldStreaming(bk);
     buildSceneBvh(bk);

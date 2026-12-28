@@ -180,6 +180,7 @@ void bakeBackgrounds(BakedExport& bk) {
             textureStore.back().source = id + "image" + std::to_string(i);
             b.image.push_back({tiles[i].x, tiles[i].y, tiles[i].image.width, tiles[i].image.height, 0, -1, 0, 0, &textureStore.back()});
         }
+        if (!px.tops.empty()) addTops(&px.depth, px.tops, bgCameraAsEngine(cam, fo.worldRotation), bk.nav, bk.standable, bk.maxStepHeight);
         std::vector<BgLayerTile> lt = cutLayerTiles(px.depth, fc.layers, layerSpanSZ(gte));
         ExportStats::BackgroundInfo info;
         info.object = fo.object->name;

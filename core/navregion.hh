@@ -111,6 +111,15 @@ void assignRoomsFromBoxes(NavMesh& nav, const std::vector<Bounds>& rooms);
 // nav.walkoffEdgesPerZone.
 void applyWalkoffZones(NavMesh& nav, const std::vector<Bounds>& boxes);
 
+// Per region, whether somebody may come to stand on it. Those that start at
+// `from` walk through the portals, jump onto platforms and fall off walk-off
+// edges. What they cannot get to is a floor too (a script may put them there),
+// unless it is the top of furniture: small, and beside or over a floor of
+// theirs that is more than a step lower.
+std::vector<bool> standableRegions(const NavMesh& nav, const std::vector<Vec3>& from, float agentRadius, float maxStepHeight);
+// The floor's height at (x, z), or at the point of the region nearest to it.
+float nearestFloor(const NavRegion& r, Vec2 at);
+
 // PSXNavRegionBuilder.WriteToBinary
 void writeNavRegions(BinWriter& w, const NavMesh& nav, float gte);
 

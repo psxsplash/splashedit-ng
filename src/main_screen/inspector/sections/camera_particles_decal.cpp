@@ -77,6 +77,7 @@ void fixedCameraSection(ObjectInspector& cx) {
                             line += ", " + std::to_string(bi.layerTiles) + " layer tiles, " + std::to_string((bi.vramBytes + 1023) / 1024) +
                                     " KB VRAM (" + std::to_string((bi.vramBytes * 100 + 524288) / 1048576) + "% of it)" +
                                     (bi.droppedTiles ? ", " + std::to_string(bi.droppedTiles) + " over the limit" : std::string());
+                if (b.tops.empty()) line += "; bake again and the tops of tables hide who is behind them";
                 tone = color::textDim;
                 thumbFile = (std::filesystem::path(fc.bake).parent_path() / b.image).generic_string();
             } catch (const std::exception& ex) {

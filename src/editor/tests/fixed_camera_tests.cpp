@@ -369,19 +369,22 @@ void testFixedCameraBakeFiles() {
         }
     const fs::path dir = g_outDir / "fixedcamfiles";
     fs::remove_all(dir);
+    std::vector<uint16_t> tops(size_t(W) * H, 0);
+    tops[7] = 1234;
     splash::BgBake b;
     b.image = "t.png";
     b.depth = "t.depth";
+    b.tops = "t.tops";
     b.hash = "0badf00d";
     b.h = 130;
     b.occluders = 64 * 36 + 20 * 10;
-    splash::writeBake(dir / "t.bgbake", b, rgba, depth);
+    splash::writeBake(dir / "t.bgbake", b, rgba, depth, tops);
     std::error_code ec;
     CHECK(fs::exists(dir / "t.png") && fs::file_size(dir / "t.depth", ec) == size_t(W) * H * 2);
     const splash::BgBake r = splash::readBake(dir / "t.bgbake");
     CHECK(r.hash == "0badf00d" && r.h == 130 && r.occluders == b.occluders && r.image == "t.png" && r.depth == "t.depth");
     const splash::BgBakePixels px = splash::readBakePixels(dir / "t.bgbake", r);
-    CHECK(px.depth == depth);
+    CHECK(px.depth == depth && r.tops == "t.tops" && px.tops == tops);
     // Image rows are bottom-up: the top-left pixel is the last row's first.
     CHECK(std::lround(px.image.pixels[size_t(H - 1) * W + 3].r * 255) == 3);
     const std::vector<splash::BgTileImage> cols = splash::backgroundTiles(px.image);
@@ -502,6 +505,7 @@ void testFixedCameraPack() {
     std::vector<uint16_t> depth(size_t(W) * H, 0);
     for (int y = 0; y < 16; y++)
         for (int x = 0; x < 32; x++) depth[size_t(y) * W + x] = uint16_t(x < 16 ? 250 : y < 8 ? 300 + (x - 16) : 600);
+    std::vector<uint16_t> tops;
     auto bake = [&]() {
         const std::vector<splash::FlatObject> flats = splash::flatten(scene);
         const splash::ScriptNames named =
@@ -514,7 +518,8 @@ void testFixedCameraPack() {
         b.depth = "yard.depth";
         b.h = 120;
         b.hash = splash::hashHex(splash::bakeHash(scene, flats, *fo, named, [&](const std::string& p) { return bgtest::fnvFile(project / p); }));
-        splash::writeBake(project / "bakes" / "yard.bgbake", b, rgba, depth);
+        if (!tops.empty()) b.tops = "yard.tops";
+        splash::writeBake(project / "bakes" / "yard.bgbake", b, rgba, depth, tops);
     };
     bake();
     const splash::ExportResult r = splash::exportSplashpack(scene, project, dir / "bg.splashpack");
@@ -576,6 +581,26 @@ void testFixedCameraPack() {
     // Lua records start right after the 164-byte header.
     const size_t luaAt = 164;
     CHECK(rd32(b, luaAt) > luaAt && rd32(b, luaAt) < b.size());
+
+    // Upward-facing pixels: two cells of the ground, which hide nobody, and two of
+    // a shelf 1 m above it, which do.
+    {
+        const splash::BgCamera c = splash::bgCamera(bgtest::flatAt(cam, cam.transform.position, cam.transform.rotation), 100);
+        tops.assign(size_t(W) * H, 0);
+        for (int y = 160; y < 176; y++)
+            for (int x = 96; x < 160; x++) {
+                const splash::Vec3 d = c.forward + c.right * ((x + 0.5f - 160) / c.h) - c.up * ((y + 0.5f - 120) / c.h);
+                tops[size_t(y) * W + x] = uint16_t(std::lround(((x < 128 ? 0 : 1) - c.position.y) / d.y * 4096 / 100));
+            }
+        bake();
+        const splash::ExportResult rt = splash::exportSplashpack(scene, project, dir / "tops.splashpack");
+        CHECK(rt.ok() && rt.stats.backgroundInfo.size() == 1 && rt.stats.backgroundInfo[0].layerTiles == 5);
+        const std::string t = bgtest::slurp(dir / "tops.splashpack");
+        const size_t at = rd32(t, rd32(t, 160) + 4 + 56);
+        CHECK(bgtest::rdi16(t, at + 60) == 128 && bgtest::rdi16(t, at + 62) == 160 && bgtest::rdi16(t, at + 80) == 144);
+        tops.clear();
+        bake();
+    }
 
     // With a blob shadow too: still v29, the shadow table at 156 and the
     // background table at 160, each where its slot points.
