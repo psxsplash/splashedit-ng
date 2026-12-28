@@ -736,18 +736,20 @@ std::vector<bool> standableRegions(const NavMesh& nav, const std::vector<Vec3>& 
                 if (n < count && !seen[n]) seen[n] = true, island.push_back(n);
             }
         }
-        // Furniture stands on the floor: with room to walk under it, it is a loft.
-        bool furniture = false, loft = area > small;
-        for (size_t k = 0; k < island.size() && !loft; k++)
-            for (size_t i = 0; i < count && !loft; i++) {
+        // Furniture stands on the floor beside it: over a floor no lower than that one, it is a loft.
+        const float none = std::numeric_limits<float>::max();
+        float furniture = none, loft = none;  // how far above the nearest floor of each kind
+        for (size_t k = 0; k < island.size() && area <= small; k++)
+            for (size_t i = 0; i < count; i++) {
                 const float over = boxes[island[k]].y - boxes[i].y;
-                if (!walked[i] || over <= 0 || !regionsWithin(nav, boxes, island[k], i, beside)) continue;
+                if (!walked[i] || over <= 0 || over > 2 * by.height || !regionsWithin(nav, boxes, island[k], i, beside)) continue;
                 const Vec3 c = centroid(nav.regions[island[k]]);
                 const float rise = c.y - nearestFloor(nav.regions[i], {c.x, c.z});
-                furniture = furniture || (rise > by.stepHeight && rise <= 2 * by.height);
-                loft = regionGap(nav.regions[island[k]], nav.regions[i]) <= 0;
+                if (rise <= by.stepHeight) continue;
+                float& kind = regionGap(nav.regions[island[k]], nav.regions[i]) <= 0 ? loft : furniture;
+                kind = std::min(kind, rise);
             }
-        if (!furniture || loft)
+        if (furniture == none || loft <= furniture + by.stepHeight)
             for (size_t i : island) out[i] = true;
     }
     return out;
