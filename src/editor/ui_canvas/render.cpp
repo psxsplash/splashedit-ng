@@ -422,10 +422,11 @@ std::vector<uint32_t> render(const splash::Scene& scene, const std::vector<bool>
                 case UIElementType::Triangle: drawTriangle(f, scene, assets, e, r); break;
                 case UIElementType::Text: {
                     const std::string& font = splash::effectiveFont(scene.canvases[size_t(c)], e);
+                    const int x = textLeft(e, s, textWidth(scene, assets, font, e.text));
                     if (font.empty()) {
-                        systemText.push_back({r.x, r.y, flat(e.color), &e.text});
+                        systemText.push_back({x, r.y, flat(e.color), &e.text});
                     } else if (const splash::FontSheet* sh = assets.font(scene, font)) {
-                        drawFontText(f, r.x, r.y, e.text, *sh, e.color);
+                        drawFontText(f, x, r.y, e.text, *sh, e.color);
                     }
                     break;
                 }

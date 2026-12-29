@@ -212,6 +212,10 @@ Two optional top-level arrays after `objects`.
 ]
 ```
 
+A text element's `"align"` (`"center"` or `"right"`, omitted when left) is where its text sits between
+the left and right of its rect. psxsplash measures the text each time it draws it. A text wider than
+the rect sticks out on both sides when centred and on the left when it is at the right.
+
 A font is either `source`, a TTF/OTF rasterised at `size` pixels per em (4..64), or `bitmap`, a PNG
 256 pixels wide of `glyphWidth` x `glyphHeight` cells from 0x20 in ASCII order (ink = alpha above
 0.5). A bitmap font may give `advances`, 96 widths for 0x20..0x7F; without them each character

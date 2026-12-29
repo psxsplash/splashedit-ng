@@ -63,7 +63,13 @@ std::vector<Problem> elementProblems(const Document& doc, int c, int ei, Screen 
                                                   "X within 0.." + std::to_string(s.w - 1) + " and Y within 0.." +
                                                   std::to_string(s.h - 1) + "."});
     } else {
-        const Rect r = layout(e, s);
+        Rect r = layout(e, s);
+        // An aligned text is drawn in the rect as it is, over its edges and the
+        // screen's: only one wholly to a side of the screen is a mistake.
+        if (e.type == UIElementType::Text && e.align != splash::UITextAlign::Left && r.x < s.w && std::max(r.x, r.right()) >= 0) {
+            r.x = 0;
+            r.w = s.w;
+        }
         if (r.w <= 0 || r.h <= 0) {
             out.push_back({"No size", "Width and height must be at least 1 px; psxsplash draws it 1 px wide. Set W and H, or "
                                       "drag a corner handle."});
