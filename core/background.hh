@@ -14,6 +14,7 @@
 #include <string>
 #include <vector>
 
+#include "navregion.hh"
 #include "scene.hh"
 #include "texture.hh"
 
@@ -134,6 +135,12 @@ int layerSpanSZ(float gteScaling);
 // Upward-facing pixels from depth alone: each pixel's view position from SZ,
 // the normal from its neighbours, up if its world Y is over 0.7.
 std::vector<uint8_t> groundPixels(const std::vector<float>& sz, const BgCamera& c);
+// Of the upward-facing pixels (`tops`, their depth, 0 for the others), puts into
+// `depth` the ones a character can only be behind, as a table's: higher than
+// a floor somebody may stand on (`standable`, a flag per region of `nav`) and a
+// step or more above or below every such floor.
+void addTops(std::vector<uint16_t>* depth, const std::vector<uint16_t>& tops, const BgCamera& c, const NavMesh& nav,
+             const std::vector<bool>& standable, float maxStepHeight);
 
 // A Full quality bake (BakeQuality::Full) renders kBgSupersample times the
 // screen each way and filters it down.
@@ -165,23 +172,26 @@ uint32_t bakeHash(const Scene& scene, const std::vector<FlatObject>& flats, cons
 std::string hashHex(uint32_t h);
 
 // A bake on disk: <stem>.bgbake (JSON) beside <stem>.png (the image) and
-// <stem>.depth (occluderDepth, 320x240 little-endian uint16, top row first).
+// <stem>.depth (occluderDepth, 320x240 little-endian uint16, top row first) and
+// <stem>.tops (the same for the upward-facing pixels occluderDepth leaves out).
 struct BgBake {
     int width = kBgWidth, height = kBgHeight;
     std::string image, depth;  // file names beside the .bgbake
+    std::string tops;          // too; empty in a bake from before there were any
     std::string hash;          // hashHex(bakeHash(...)) when baked
     int h = 120;
     int occluders = 0;         // pixels with a depth
 };
-// Writes the three files; `rgba` and `depth` are top row first.
+// Writes the files; `rgba`, `depth` and `tops` are top row first.
 void writeBake(const std::filesystem::path& file, const BgBake& bake, const std::vector<uint8_t>& rgba,
-               const std::vector<uint16_t>& depth);
+               const std::vector<uint16_t>& depth, const std::vector<uint16_t>& tops);
 // Throws std::runtime_error with the reason when it cannot be read.
 BgBake readBake(const std::filesystem::path& file);
 // The image and the occluder depth of each pixel, as loaded from the bake's files.
 struct BgBakePixels {
     Image image;                  // bottom-up like every Image
     std::vector<uint16_t> depth;  // top row first
+    std::vector<uint16_t> tops;   // too; empty when the bake has none or its file is gone
 };
 BgBakePixels readBakePixels(const std::filesystem::path& file, const BgBake& bake);
 // The project path a Fixed camera's bake goes to: bakes/<scene>-<object>.bgbake.
