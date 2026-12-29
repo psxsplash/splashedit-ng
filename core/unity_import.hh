@@ -160,9 +160,9 @@ void bakeLayout(const YNode& rectTransform, float scaleX, float scaleY, UIElemen
 // ---- Scenes ----
 
 struct SceneEntry {
-    std::string name;            // the file stem, "SCN_Menu"
-    std::string path;            // "Assets/Scenes/SCN_Menu.unity"
-    bool hasExporter = false;    // holds a PSXSceneExporter
+    std::string name;          // the file stem, "SCN_Menu"
+    std::string path;          // "Assets/Scenes/SCN_Menu.unity"
+    bool hasExporter = false;  // holds a PSXSceneExporter
     bool inBuildSettings = false;
 };
 // Every .unity under Assets/: the ones in EditorBuildSettings first, in its
@@ -228,7 +228,8 @@ ImportReport importProject(const std::filesystem::path& unityProject, const std:
 // The conversion of one scene, for tests: the objects and settings of
 // `scenePath` (a .unity file) as importProject writes them, assets copied
 // into `dest`. Report items go to `report`.
-Scene convertScene(const std::filesystem::path& unityProject, const GuidIndex& index, const std::filesystem::path& scenePath,
-                   const std::filesystem::path& dest, ImportReport& report, const ImportOptions& options = {});
+Scene convertScene(const std::filesystem::path& unityProject, const GuidIndex& index,
+                   const std::filesystem::path& scenePath, const std::filesystem::path& dest, ImportReport& report,
+                   const ImportOptions& options = {});
 
 }  // namespace splash::unity

@@ -28,7 +28,8 @@ Rect safeRect(Rect f, float fraction) {
 
 Crop cropDisplay(Rect panel, int fw, int fh, float fraction, bool tvAspect) {
     Crop c;
-    c.src = fraction >= 1 ? Rect{0, 0, float(fw), float(fh)} : safeRect({0, 0, float(std::max(fw, 0)), float(std::max(fh, 0))}, fraction);
+    c.src = fraction >= 1 ? Rect{0, 0, float(fw), float(fh)}
+                          : safeRect({0, 0, float(std::max(fw, 0)), float(std::max(fh, 0))}, fraction);
     c.dst = displayRect(panel, int(c.src.w()), int(c.src.h()), tvAspect);
     return c;
 }
@@ -89,7 +90,9 @@ std::vector<uint8_t> applyLook(const uint8_t* rgba, int w, int h, Look look, boo
             for (int pass = 0; pass < lumaR; ++pass) {
                 tmp.assign(Y.begin(), Y.end());
                 for (int x = 0; x < w; ++x)
-                    Y[size_t(x)] = (tmp[size_t(std::max(x - 1, 0))] + 2 * tmp[size_t(x)] + tmp[size_t(std::min(x + 1, w - 1))]) * 0.25f;
+                    Y[size_t(x)] =
+                        (tmp[size_t(std::max(x - 1, 0))] + 2 * tmp[size_t(x)] + tmp[size_t(std::min(x + 1, w - 1))]) *
+                        0.25f;
             }
         }
         uint8_t* o = out.data() + size_t(scan ? y * 2 : y) * size_t(w) * 4;
@@ -111,9 +114,12 @@ std::vector<uint8_t> applyLook(const uint8_t* rgba, int w, int h, Look look, boo
 
 const char* lookName(Look look) {
     switch (look) {
-        case Look::SVideo: return "svideo";
-        case Look::Composite: return "composite";
-        default: return "rgb";
+        case Look::SVideo:
+            return "svideo";
+        case Look::Composite:
+            return "composite";
+        default:
+            return "rgb";
     }
 }
 

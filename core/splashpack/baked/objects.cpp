@@ -108,14 +108,16 @@ std::optional<ExportResult> collectExporters(BakedExport& bk) {
     for (const FlatObject& fo : flat)
         if (fo.activeInHierarchy && fo.object->mesh)
             for (const Material& mat : fo.object->mesh->materials)
-                if (mat.blend != Blend::Opaque && !mat.texture.empty()) blendedTextures.insert(blendKey(*fo.object->mesh, mat));
+                if (mat.blend != Blend::Opaque && !mat.texture.empty())
+                    blendedTextures.insert(blendKey(*fo.object->mesh, mat));
     for (const FlatObject& fo : flat) {
         // An object that is off, or under an off parent, is not in the pack at
         // all (Unity's FindObjectsByType skips it), so its components are not
         // checked either.
         if (!fo.activeInHierarchy) continue;
         if (fo.object->terrain && !fo.object->mesh)
-            res.errors.push_back(fo.object->name + ": a terrain needs a mesh component (its materials are the terrain layers)");
+            res.errors.push_back(fo.object->name +
+                                 ": a terrain needs a mesh component (its materials are the terrain layers)");
         if (fo.object->terrain && fo.object->skin)
             res.errors.push_back(fo.object->name + ": a terrain cannot have a skin");
         if (fo.object->skin && !fo.object->mesh)
@@ -152,7 +154,8 @@ std::optional<ExportResult> collectExporters(BakedExport& bk) {
                 }
                 if (e.mc->materials.size() > size_t(kTerrainMaxLayers))
                     res.warnings.push_back(fo.object->name + ": a terrain paints with at most " +
-                                           std::to_string(kTerrainMaxLayers) + " layers; the materials past them are not used");
+                                           std::to_string(kTerrainMaxLayers) +
+                                           " layers; the materials past them are not used");
                 terrainMeshes.push_back(buildTerrainMesh(t, int(e.mc->materials.size())));
                 e.mesh = &terrainMeshes.back();
                 bk.terrainGrids[fo.object] = std::move(t);
@@ -203,8 +206,10 @@ std::optional<ExportResult> collectExporters(BakedExport& bk) {
             // A palette sidecar that sets STP itself picks the colours that blend.
             if (blendedTextures.count(blendKey(*e.mc, mat))) {
                 PsxTexture& t = textureStore.back();
-                if (hasStpColour(t)) unblendBlack(t);
-                else setSemiTransparent(t);
+                if (hasStpColour(t))
+                    unblendBlack(t);
+                else
+                    setSemiTransparent(t);
             }
             textureStore.back().source = mat.texture;
             textureStore.back().paletteGroup = group;
@@ -221,8 +226,10 @@ std::optional<ExportResult> collectExporters(BakedExport& bk) {
                 continue;
             }
             if (sh.texture != e.shine->texture || sh.strength != e.shine->strength || sh.blend != e.shine->blend)
-                res.warnings.push_back(e.obj->name + ": its materials shine differently; the console draws one reflection per "
-                                       "object, so every shiny material uses the first one's texture, strength and blend");
+                res.warnings.push_back(
+                    e.obj->name +
+                    ": its materials shine differently; the console draws one reflection per "
+                    "object, so every shiny material uses the first one's texture, strength and blend");
         }
         if (e.shine) {
             const std::string key = "shine:" + std::to_string(int(e.mc->bitDepth)) + ":" + e.shine->texture;
@@ -263,29 +270,48 @@ std::optional<ExportResult> copySpawnPools(BakedExport& bk) {
             res.errors.push_back(where + "a spawn pool holds at most " + std::to_string(kMaxSpawnPoolCopies) +
                                  " copies, this one asks for " + std::to_string(o.spawnPool));
         if (!o.mesh && !o.script)
-            res.errors.push_back(where + "a spawn pool's object needs a Mesh or a Script component, there is nothing to spawn");
-        const char* comp = o.player ? "Player" : o.trigger ? "Trigger" : o.interactable ? "Interactable" : o.agent ? "Agent"
-                         : o.navigation ? "Navigation" : o.room ? "Room" : o.portal ? "Portal" : o.walkoff ? "Walk-off zone"
-                         : o.path ? "Path" : o.followPath ? "Follow path" : o.fixedCamera ? "Fixed camera" : o.terrain ? "Terrain"
-                         : o.particles ? "Particle Emitter" : o.decal ? "Decal" : o.light ? "Light" : nullptr;
+            res.errors.push_back(where +
+                                 "a spawn pool's object needs a Mesh or a Script component, there is nothing to spawn");
+        const char* comp = o.player         ? "Player"
+                           : o.trigger      ? "Trigger"
+                           : o.interactable ? "Interactable"
+                           : o.agent        ? "Agent"
+                           : o.navigation   ? "Navigation"
+                           : o.room         ? "Room"
+                           : o.portal       ? "Portal"
+                           : o.walkoff      ? "Walk-off zone"
+                           : o.path         ? "Path"
+                           : o.followPath   ? "Follow path"
+                           : o.fixedCamera  ? "Fixed camera"
+                           : o.terrain      ? "Terrain"
+                           : o.particles    ? "Particle Emitter"
+                           : o.decal        ? "Decal"
+                           : o.light        ? "Light"
+                                            : nullptr;
         if (comp)
             res.errors.push_back(where + "a spawn pool's object cannot have a " + comp +
                                  " component: the copies would share it. Remove it or set Pool to Off");
         if (o.collider && o.collider->kind == ColliderKind::Static)
-            res.warnings.push_back(where + "a Static collider only shapes the navigation, and a spawn pool's copies are not in it: "
-                                           "set it to Dynamic to block the player");
+            res.warnings.push_back(
+                where +
+                "a Static collider only shapes the navigation, and a spawn pool's copies are not in it: "
+                "set it to Dynamic to block the player");
         auto driven = [&](const CutsceneTrack& t) {
-            return t.target == o.name && ((int(t.type) >= 2 && int(t.type) <= 4) || t.type == TrackType::ObjectUVOffset);
+            return t.target == o.name &&
+                   ((int(t.type) >= 2 && int(t.type) <= 4) || t.type == TrackType::ObjectUVOffset);
         };
         for (const Cutscene& c : bk.scene.cutscenes)
             if (std::any_of(c.tracks.begin(), c.tracks.end(), driven))
-                res.warnings.push_back(where + "cutscene \"" + c.name + "\" has a track for it, which only moves the pool's first copy");
+                res.warnings.push_back(where + "cutscene \"" + c.name +
+                                       "\" has a track for it, which only moves the pool's first copy");
         for (const Animation& a : bk.scene.animations)
             if (std::any_of(a.tracks.begin(), a.tracks.end(), driven))
-                res.warnings.push_back(where + "animation \"" + a.name + "\" has a track for it, which only moves the pool's first copy");
+                res.warnings.push_back(where + "animation \"" + a.name +
+                                       "\" has a track for it, which only moves the pool's first copy");
         if (!o.children.empty())
-            res.warnings.push_back(where + "a spawn pool copies the object alone; its children are exported once "
-                                           "and do not move with a spawned copy");
+            res.warnings.push_back(where +
+                                   "a spawn pool copies the object alone; its children are exported once "
+                                   "and do not move with a spawned copy");
     }
     if (!res.ok()) return res;
     std::vector<ExpObject> out;
@@ -297,8 +323,8 @@ std::optional<ExportResult> copySpawnPools(BakedExport& bk) {
     bk.exporters = std::move(out);
     if (bk.exporters.size() > size_t(kMaxObjects))
         res.errors.push_back("the scene exports " + std::to_string(bk.exporters.size()) +
-                             " objects (spawn pool copies included) and a splashpack holds " + std::to_string(kMaxObjects) +
-                             ". Lower a Spawn pool or merge small props into one mesh");
+                             " objects (spawn pool copies included) and a splashpack holds " +
+                             std::to_string(kMaxObjects) + ". Lower a Spawn pool or merge small props into one mesh");
     if (!res.ok()) return res;
     return std::nullopt;
 }
@@ -329,7 +355,9 @@ std::optional<ExportResult> listSpawnPools(BakedExport& bk) {
 }
 
 // A pool's second and later copies: what is said about the object is said once.
-bool laterCopy(const std::vector<ExpObject>& ex, size_t i) { return i > 0 && ex[i].obj->spawnPool > 0 && ex[i - 1].obj == ex[i].obj; }
+bool laterCopy(const std::vector<ExpObject>& ex, size_t i) {
+    return i > 0 && ex[i].obj->spawnPool > 0 && ex[i - 1].obj == ex[i].obj;
+}
 
 void orderExporters(BakedExport& bk) {
     auto& options = bk.options;
@@ -371,7 +399,8 @@ std::optional<ExportResult> bakeSkins(BakedExport& bk) {
             continue;
         }
         if (sc.clips.size() > size_t(kSkinMaxClips)) {
-            res.errors.push_back(where + std::to_string(sc.clips.size()) + " clips, at most " + std::to_string(kSkinMaxClips));
+            res.errors.push_back(where + std::to_string(sc.clips.size()) + " clips, at most " +
+                                 std::to_string(kSkinMaxClips));
             continue;
         }
         if (skins.size() == 16) {
@@ -438,9 +467,15 @@ std::optional<ExportResult> buildTriangles(BakedExport& bk) {
             }
         switch (e.mc->dynamicLighting) {
             case DynamicLighting::On:
-            case DynamicLighting::Smooth: e.dynamicLit = true; break;
-            case DynamicLighting::Off: e.dynamicLit = false; break;
-            case DynamicLighting::Auto: e.dynamicLit = reaching > 0; break;
+            case DynamicLighting::Smooth:
+                e.dynamicLit = true;
+                break;
+            case DynamicLighting::Off:
+                e.dynamicLit = false;
+                break;
+            case DynamicLighting::Auto:
+                e.dynamicLit = reaching > 0;
+                break;
         }
         e.dynamicLitSmooth = e.dynamicLit && e.mc->dynamicLighting == DynamicLighting::Smooth;
         if (e.dynamicLit && reaching > kMaxLightsPerMesh && !laterCopy(exporters, size_t(&e - exporters.data())))
@@ -456,19 +491,22 @@ std::optional<ExportResult> buildTriangles(BakedExport& bk) {
             const bool asMesh = e.obj->terrain->asMesh;
             std::string problem = asMesh ? std::string() : heightmapProblem(e, grid->second, gte);
             if (problem.empty() && heightmaps >= kMaxSceneTerrains)
-                problem = "the scene has " + std::to_string(kMaxSceneTerrains) + " terrains before it, the most the console draws from their grids";
+                problem = "the scene has " + std::to_string(kMaxSceneTerrains) +
+                          " terrains before it, the most the console draws from their grids";
             if (!asMesh && problem.empty()) {
                 buildHeightmap(e, grid->second, gte, meshColors(*e.flat, *e.mc, *e.mesh, lights, ambient));
                 bk.hasHeightmaps = true;
                 const auto [lo, hi] = std::minmax_element(grid->second.heights.begin(), grid->second.heights.end());
                 if (const float most = std::max(-*lo, *hi) * e.flat->lossyScale.y; most > 8 * gte)
-                    res.warnings.push_back(e.obj->name + ": its ground goes " + std::to_string(int(most)) + " m from the object's height, and is cut off flat at " +
+                    res.warnings.push_back(e.obj->name + ": its ground goes " + std::to_string(int(most)) +
+                                           " m from the object's height, and is cut off flat at " +
                                            std::to_string(int(8 * gte)) + " m, the most at the scene's GTE scaling");
                 heightmaps++;
                 continue;
             }
             if (!asMesh) {
-                res.warnings.push_back(e.obj->name + ": exported as a mesh, which costs far more RAM and time to draw: " + problem);
+                res.warnings.push_back(e.obj->name +
+                                       ": exported as a mesh, which costs far more RAM and time to draw: " + problem);
                 res.stats.terrainMeshes.push_back({int(e.flat - bk.flat.data()), problem});
             }
             if (const int n = grid->second.resolution; n > kTerrainMaxMeshResolution)

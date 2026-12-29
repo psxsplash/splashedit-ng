@@ -1,6 +1,3 @@
-#include "editor/blocks_view.hh"
-#include "editor/blocks/view_internal.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cfloat>
@@ -8,6 +5,8 @@
 #include <cstdio>
 #include <functional>
 
+#include "editor/blocks/view_internal.hh"
+#include "editor/blocks_view.hh"
 #include "ui/icons.h"
 #include "ui/theme.h"
 #include "ui/widgets.h"
@@ -77,15 +76,18 @@ void BlocksView::drawColumn(ImDrawList* dl, ImRect col, Result* out) {
         const ImRect delR(ImVec2(x1 - fh, ry), ImVec2(x1, ry + fh));
         if (iconButton((id + "delete").c_str(), delR, icon::trash, false, tip.c_str(), color::textDim, uses == 0)) {
             std::string why;
-            if (auto ns = blk::deleteVariable(m_history.current(), i, &why)) edit(std::move(*ns), out);
-            else m_varNote = why;
+            if (auto ns = blk::deleteVariable(m_history.current(), i, &why))
+                edit(std::move(*ns), out);
+            else
+                m_varNote = why;
         }
         nameRect(id + "delete", delR);
         // Kind and starting value.
         const float y2 = ry + fh + space::xs;
         const int kind = valueKind(v.value);
         const ImRect kindR(ImVec2(x0, y2), ImVec2(x0 + kindW, y2 + fh));
-        const int k = dropdownMenu((id + "kind").c_str(), kindR, nullptr, kKinds[kind], {kKinds[0], kKinds[1], kKinds[2]}, kind);
+        const int k =
+            dropdownMenu((id + "kind").c_str(), kindR, nullptr, kKinds[kind], {kKinds[0], kKinds[1], kKinds[2]}, kind);
         nameRect(id + "kind", kindR);
         std::optional<std::string> value;
         if (k >= 0 && k != kind) value = k == 0 ? "0" : k == 1 ? "false" : "";
@@ -94,15 +96,17 @@ void BlocksView::drawColumn(ImDrawList* dl, ImRect col, Result* out) {
             const ImRect tr(ImVec2(vx, y2 + 3), ImVec2(vx + 34, y2 + fh - 3));
             if (toggle((id + "value").c_str(), tr, v.value == "true")) value = v.value == "true" ? "false" : "true";
             nameRect(id + "value", tr);
-            text(dl, ImVec2(tr.Max.x + space::sm, std::round(tr.GetCenter().y - type::body * 0.5f - 1)), f.regular, type::body,
-                 color::textDim, v.value.c_str());
+            text(dl, ImVec2(tr.Max.x + space::sm, std::round(tr.GetCenter().y - type::body * 0.5f - 1)), f.regular,
+                 type::body, color::textDim, v.value.c_str());
         } else {
             const ImRect vr(ImVec2(vx, y2), ImVec2(x1, y2 + fh));
             if (textField((id + "value").c_str(), vr, v.value, &typed, kind == 2 ? "empty text" : nullptr, 0,
                           kind == 0 ? numberFilter : nullptr)) {
                 if (kind == 0 && typed.empty()) typed = "0";
-                if (kind == 0 && valueKind(typed) != 0) m_varNote = "\"" + typed + "\" is not a number";
-                else value = typed;
+                if (kind == 0 && valueKind(typed) != 0)
+                    m_varNote = "\"" + typed + "\" is not a number";
+                else
+                    value = typed;
             }
             nameRect(id + "value", vr);
         }
@@ -136,10 +140,11 @@ void BlocksView::drawColumn(ImDrawList* dl, ImRect col, Result* out) {
     y += fh + 6 + space::sm;
     // Two lines kept for why a change was refused (a hint while there is none).
     {
-        const char* note = m_varNote.empty() ? "Names take letters, digits and _, and don't start with a digit." : m_varNote.c_str();
+        const char* note =
+            m_varNote.empty() ? "Names take letters, digits and _, and don't start with a digit." : m_varNote.c_str();
         const ImVec4 clip(x0, y, x1, y + 34);
-        dl->AddText(f.regular, type::caption, ImVec2(x0, y), m_varNote.empty() ? color::textFaint : color::warn, note, nullptr, x1 - x0,
-                    &clip);
+        dl->AddText(f.regular, type::caption, ImVec2(x0, y), m_varNote.empty() ? color::textFaint : color::warn, note,
+                    nullptr, x1 - x0, &clip);
         y += 34 + space::sm;
     }
     dl->AddLine(ImVec2(col.Min.x, std::round(y) + 0.5f), ImVec2(col.Max.x, std::round(y) + 0.5f), color::border);
@@ -159,7 +164,8 @@ void BlocksView::drawColumn(ImDrawList* dl, ImRect col, Result* out) {
         at = nl + 1;
     }
     {
-        std::string rep = "blocks: lua " + std::to_string(lines.size()) + " lines, " + std::to_string(m_gen.errors.size()) + " errors";
+        std::string rep = "blocks: lua " + std::to_string(lines.size()) + " lines, " +
+                          std::to_string(m_gen.errors.size()) + " errors";
         for (const std::string& e : m_gen.errors) rep += "\nblocks: lua error " + e;
         if (namedRectsOn() && rep != m_luaReported) say(rep);
         m_luaReported = rep;
@@ -180,7 +186,8 @@ void BlocksView::drawColumn(ImDrawList* dl, ImRect col, Result* out) {
         y += 16;
     }
     if (errShown < m_gen.errors.size()) {
-        const std::string more = std::to_string(m_gen.errors.size() - errShown) + " more (the first is in the status line)";
+        const std::string more =
+            std::to_string(m_gen.errors.size() - errShown) + " more (the first is in the status line)";
         text(dl, ImVec2(x0, y), f.regular, type::caption, color::bad, more.c_str());
         y += 16;
     }
@@ -192,11 +199,14 @@ void BlocksView::drawColumn(ImDrawList* dl, ImRect col, Result* out) {
     ImFont* mono = f.mono ? f.mono : f.regular;
     const float cs = type::label, lineH = 17, pad = space::sm;
     float wide = 0;
-    for (std::string_view l : lines) wide = std::max(wide, mono->CalcTextSizeA(cs, FLT_MAX, 0, l.data(), l.data() + l.size()).x);
+    for (std::string_view l : lines)
+        wide = std::max(wide, mono->CalcTextSizeA(cs, FLT_MAX, 0, l.data(), l.data() + l.size()).x);
     const ImVec2 room(box.GetWidth() - pad * 2, box.GetHeight() - pad * 2);
     if (!popup && box.Contains(mouse)) {
-        if (io.KeyShift && io.MouseWheel != 0) m_luaScroll.x -= io.MouseWheel * 48;
-        else if (io.MouseWheel != 0) m_luaScroll.y -= io.MouseWheel * 48;
+        if (io.KeyShift && io.MouseWheel != 0)
+            m_luaScroll.x -= io.MouseWheel * 48;
+        else if (io.MouseWheel != 0)
+            m_luaScroll.y -= io.MouseWheel * 48;
         if (io.MouseWheelH != 0) m_luaScroll.x -= io.MouseWheelH * 48;
     }
     m_luaScroll.x = std::clamp(m_luaScroll.x, 0.0f, std::max(0.0f, wide - room.x));
@@ -214,6 +224,5 @@ void BlocksView::drawColumn(ImDrawList* dl, ImRect col, Result* out) {
     }
     dl->PopClipRect();
 }
-
 
 }  // namespace ui

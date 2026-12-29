@@ -1,6 +1,3 @@
-#include "editor/play.hh"
-#include "editor/play/internal.hh"
-
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -15,6 +12,8 @@
 
 #include "disc.hh"
 #include "editor/luadebug.hh"
+#include "editor/play.hh"
+#include "editor/play/internal.hh"
 #include "editor/project.hh"
 #include "editor/tv_preview.hh"
 #include "scene.hh"
@@ -50,8 +49,9 @@ static void removeSceneFiles(const fs::path& dir, size_t i) {
 static splash::ExportResult exportScene(const splash::Scene& scene, const fs::path& projectRoot, const fs::path& dir,
                                         size_t i) {
     removeSceneFiles(dir, i);
-    return splash::exportBuild({&scene}, projectRoot, [&](size_t) { return dir / (sceneStem(i) + ".splashpack"); },
-                               playOptions(projectRoot))
+    return splash::exportBuild(
+               {&scene}, projectRoot, [&](size_t) { return dir / (sceneStem(i) + ".splashpack"); },
+               playOptions(projectRoot))
         .front();
 }
 
@@ -66,7 +66,8 @@ static std::string writeImage(const fs::path& projectRoot, const fs::path& dir, 
     return splash::writePcdrvImage(dir, size_t(-1), more);
 }
 
-static std::map<std::string, std::vector<uint8_t>> banksForPlay(const fs::path& projectRoot, const splash::DiscSettings& ds,
+static std::map<std::string, std::vector<uint8_t>> banksForPlay(const fs::path& projectRoot,
+                                                                const splash::DiscSettings& ds,
                                                                 splash::ExportResult& r) {
     std::vector<std::string> left;
     std::map<std::string, std::vector<uint8_t>> banks = splash::buildBankFiles(ds.banks, projectRoot, left);
@@ -181,8 +182,8 @@ bool parseRenderPeak(const std::string& line, RenderPeak* out) {
     size_t at = line.find(tag);
     if (at == std::string::npos) return false;
     RenderPeak p;
-    if (std::sscanf(line.c_str() + at + std::strlen(tag), "%d of %u, bump %u of %u", &p.depth, &p.orderingTable, &p.bump,
-                    &p.bumpSize) != 4)
+    if (std::sscanf(line.c_str() + at + std::strlen(tag), "%d of %u, bump %u of %u", &p.depth, &p.orderingTable,
+                    &p.bump, &p.bumpSize) != 4)
         return false;
     *out = p;
     return true;
@@ -193,8 +194,8 @@ bool parseRenderLost(const std::string& line, RenderLost* out) {
     size_t at = line.find(tag);
     if (at == std::string::npos) return false;
     RenderLost l;
-    if (std::sscanf(line.c_str() + at + std::strlen(tag), "%u skinnear %u leaf %u clamp %u of %u tris", &l.ot, &l.skinNear,
-                    &l.leaf, &l.clamp, &l.tris) != 5)
+    if (std::sscanf(line.c_str() + at + std::strlen(tag), "%u skinnear %u leaf %u clamp %u of %u tris", &l.ot,
+                    &l.skinNear, &l.leaf, &l.clamp, &l.tris) != 5)
         return false;
     const size_t full = line.find(" full ", at);
     if (full != std::string::npos && std::sscanf(line.c_str() + full, " full %u", &l.full) != 1) return false;
@@ -211,7 +212,8 @@ std::string describeRenderLost(const RenderLost& lost) {
         if (!n) return;
         if (!s.empty()) s += ", ";
         s += std::to_string(n) + kind;
-        if (!triangles || !named) s += n == 1 ? (triangles ? " triangle" : " piece") : (triangles ? " triangles" : " pieces");
+        if (!triangles || !named)
+            s += n == 1 ? (triangles ? " triangle" : " piece") : (triangles ? " triangles" : " pieces");
         named = named || triangles;
         s += what;
     };
@@ -306,7 +308,8 @@ std::vector<std::string> reduxCommand(const PlayTools& t, const fs::path& dir, c
     }
     a.insert(a.end(), {"-loadexe", utf8(engineFor(t)), "-pcdrv", "-pcdrvbase", utf8(dir)});
     std::error_code ec;
-    if (fs::is_regular_file(dir / splash::kPlayDiscCue, ec)) a.insert(a.end(), {"-iso", utf8(dir / splash::kPlayDiscCue)});
+    if (fs::is_regular_file(dir / splash::kPlayDiscCue, ec))
+        a.insert(a.end(), {"-iso", utf8(dir / splash::kPlayDiscCue)});
     if (pcdrvNet) a.push_back("-pcdrvnet");
     if (!console.empty()) a.insert(a.end(), {"-portable", utf8(console)});
     if (!captureScript.empty() && !console.empty()) a.insert(a.end(), {"-dofile", utf8(console / "capturedir.lua")});
@@ -320,8 +323,8 @@ std::vector<std::string> reduxCommand(const PlayTools& t, const fs::path& dir, c
 
 std::vector<std::string> licencePreviewCommand(const PlayTools& t, const fs::path& cue, const fs::path& dir,
                                                const fs::path& script) {
-    return {utf8(t.redux), "-no-ui",       "-testmode",  "-safe",     "-no-fastboot", "-bios",   utf8(t.bios),
-            "-iso",        utf8(cue),      "-pcdrvbase", utf8(dir),   "-run",         "-dofile", utf8(script)};
+    return {utf8(t.redux), "-no-ui",  "-testmode",  "-safe",   "-no-fastboot", "-bios",   utf8(t.bios),
+            "-iso",        utf8(cue), "-pcdrvbase", utf8(dir), "-run",         "-dofile", utf8(script)};
 }
 
 std::string licencePreviewBiosError(const fs::path& bios) {

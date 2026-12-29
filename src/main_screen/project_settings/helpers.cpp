@@ -37,11 +37,13 @@ PalGroupInfo palGroupInfo(const editor::Document& doc, const std::string& group,
     g.members = splash::paletteGroupMembers(doc.scene(), group, depth, cutout, cutoutOf);
     for (splash::BitDepth d : {splash::BitDepth::Bpp4, splash::BitDepth::Bpp8})
         for (bool c : {false, true})
-            if (d != depth || c != cutout) g.elsewhere += int(splash::paletteGroupMembers(doc.scene(), group, d, c, cutoutOf).size());
+            if (d != depth || c != cutout)
+                g.elsewhere += int(splash::paletteGroupMembers(doc.scene(), group, d, c, cutoutOf).size());
     std::string key = group + "#" + std::to_string(int(depth)) + (cutout ? "#cutout" : "");
     for (const std::string& m : g.members) {
         const editor::TextureInfo* t = doc.texture(m);
-        key += "\n" + m + " " + std::to_string(t->width) + "x" + std::to_string(t->height) + " " + std::to_string(t->colors15);
+        key += "\n" + m + " " + std::to_string(t->width) + "x" + std::to_string(t->height) + " " +
+               std::to_string(t->colors15);
     }
     static std::map<std::string, std::vector<uint16_t>> built;
     static unsigned builtAssets = ~0u;
@@ -117,37 +119,50 @@ splash::Quat quatFromEuler(splash::Vec3 deg) {
 
 const char* bppLabel(splash::BitDepth d) {
     switch (d) {
-        case splash::BitDepth::Bpp4: return "4 bpp";
-        case splash::BitDepth::Bpp8: return "8 bpp";
-        case splash::BitDepth::Bpp16: return "16 bpp";
+        case splash::BitDepth::Bpp4:
+            return "4 bpp";
+        case splash::BitDepth::Bpp8:
+            return "8 bpp";
+        case splash::BitDepth::Bpp16:
+            return "16 bpp";
     }
     return "";
 }
 
 const char* lightingLabel(splash::VertexColorMode m) {
     switch (m) {
-        case splash::VertexColorMode::Baked: return "Baked vertex";
-        case splash::VertexColorMode::Flat: return "Flat";
-        case splash::VertexColorMode::Mesh: return "Mesh colours";
-        case splash::VertexColorMode::Painted: return "Painted";
+        case splash::VertexColorMode::Baked:
+            return "Baked vertex";
+        case splash::VertexColorMode::Flat:
+            return "Flat";
+        case splash::VertexColorMode::Mesh:
+            return "Mesh colours";
+        case splash::VertexColorMode::Painted:
+            return "Painted";
     }
     return "";
 }
 
 const char* colliderLabel(splash::ColliderKind k) {
     switch (k) {
-        case splash::ColliderKind::Static: return "Static";
-        case splash::ColliderKind::Dynamic: return "Dynamic";
-        case splash::ColliderKind::None: return "None";
+        case splash::ColliderKind::Static:
+            return "Static";
+        case splash::ColliderKind::Dynamic:
+            return "Dynamic";
+        case splash::ColliderKind::None:
+            return "None";
     }
     return "";
 }
 
 const char* lightKindLabel(splash::LightKind k) {
     switch (k) {
-        case splash::LightKind::Point: return "Point";
-        case splash::LightKind::Spot: return "Spot";
-        case splash::LightKind::Directional: return "Directional";
+        case splash::LightKind::Point:
+            return "Point";
+        case splash::LightKind::Spot:
+            return "Spot";
+        case splash::LightKind::Directional:
+            return "Directional";
     }
     return "";
 }
@@ -169,8 +184,8 @@ const std::vector<std::string>& projectImages(const std::filesystem::path& root)
     list.clear();
     std::error_code ec;
     if (root.empty()) return list;
-    for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end;
-         it.increment(ec)) {
+    for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
+         !ec && it != end; it.increment(ec)) {
         const std::string name = utf8(it->path().filename());
         if (it->is_directory(ec)) {
             if (!name.empty() && name[0] == '.') it.disable_recursion_pending();
@@ -191,8 +206,8 @@ static ProjectFileLists walkProjectFiles(const std::filesystem::path& root) {
     ProjectFileLists l;
     std::error_code ec;
     if (!root.empty())
-        for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end;
-             it.increment(ec)) {
+        for (fs::recursive_directory_iterator it(root, fs::directory_options::skip_permission_denied, ec), end;
+             !ec && it != end; it.increment(ec)) {
             if (!it->is_regular_file(ec)) continue;
             const fs::path& p = it->path();
             if (p.extension() == ".scene") l.scenes.push_back(p.lexically_relative(root));
@@ -239,7 +254,8 @@ const ProjectFileLists& projectFileLists(const std::filesystem::path& root, doub
 // or -1. --click @<id>/<label> picks an item.
 int reverbCombo(const char* id, ImRect r, int current, const char* zeroLabel) {
     std::vector<const char*> items;
-    for (int i = 0; i < splash::kReverbPresetCount; i++) items.push_back(i ? splash::kReverbPresets[i].label : zeroLabel);
+    for (int i = 0; i < splash::kReverbPresetCount; i++)
+        items.push_back(i ? splash::kReverbPresets[i].label : zeroLabel);
     current = std::clamp(current, 0, splash::kReverbPresetCount - 1);
     nameRect(id, r);
     return dropdownMenu(id, r, icon::music, items[size_t(current)], items, current);
@@ -251,7 +267,8 @@ std::string reverbTip(const char* lead) {
     std::string tip = lead;
     for (int i = 1; i < splash::kReverbPresetCount; i++) {
         const splash::ReverbPreset& p = splash::kReverbPresets[i];
-        tip += std::string("\n") + p.label + " (" + std::to_string((p.workAreaBytes + 1023) / 1024) + " KB): " + p.goodFor;
+        tip +=
+            std::string("\n") + p.label + " (" + std::to_string((p.workAreaBytes + 1023) / 1024) + " KB): " + p.goodFor;
     }
     return tip + "\nOff: " + splash::kReverbPresets[0].goodFor;
 }
@@ -273,7 +290,8 @@ void endSectionCard(ImDrawList* dl, bool open, float x0, float x1, float top, fl
 void scrollPanelBody(ImDrawList* dl, ImRect r, float top0, float content, float& scroll) {
     const float view = r.Max.y - top0;
     const float maxScroll = std::max(0.0f, content - view);
-    if (maxScroll > 0 && ImGui::IsMouseHoveringRect(r.Min, r.Max) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId))
+    if (maxScroll > 0 && ImGui::IsMouseHoveringRect(r.Min, r.Max) &&
+        !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId))
         scroll -= ImGui::GetIO().MouseWheel * 48.0f;
     scroll = std::clamp(scroll, 0.0f, maxScroll);
     if (maxScroll > 0) {

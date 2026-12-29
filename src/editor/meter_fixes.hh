@@ -50,7 +50,7 @@ struct MeterFix {
         SimplifyMesh,        // set `model`'s import settings' Triangles to `target` and import it again
     };
     Kind kind = Kind::TextureDepth;
-    std::vector<ObjectPath> objects;    // the objects the fix edits (SimplifyMesh: the mesh's instances)
+    std::vector<ObjectPath> objects;  // the objects the fix edits (SimplifyMesh: the mesh's instances)
     // TextureDepth: the other carriers of those textures at depth `from`, as
     // the scene indexes them: plain UI images (canvas, element) and sprite
     // sheets. A sheet-backed image is not one: it shows its sheet's texture.
@@ -58,7 +58,7 @@ struct MeterFix {
     std::vector<int> sheets;
     std::vector<std::string> textures;  // TextureDepth: the textures they share, first is the largest
     splash::BitDepth from = splash::BitDepth::Bpp8, to = splash::BitDepth::Bpp4;
-    int colors = 0;  // TextureDepth: most distinct 15-bit colours in one of `textures`
+    int colors = 0;                     // TextureDepth: most distinct 15-bit colours in one of `textures`
     std::string mesh;                   // SimplifyMesh: project-relative .mesh
     int triangles = 0, simplified = 0;  // SimplifyMesh: per instance, now and simplified to half
     // SimplifyMesh, when it can be applied: the project-relative model file
@@ -97,8 +97,8 @@ bool applyFix(Document& doc, const MeterFix& fix, std::string* error = nullptr);
 // texture-depth candidates are exported (the biggest first). `stop` is
 // polled between exports; `progress(done, total)` is called after each.
 struct MeterFixResult {
-    bool ok = false;               // the scene as it is exported
-    splash::ExportStats base;      // its stats
+    bool ok = false;           // the scene as it is exported
+    splash::ExportStats base;  // its stats
     std::vector<MeterFix> fixes;
     std::vector<std::string> errors;
 };
@@ -112,7 +112,7 @@ std::vector<const MeterFix*> fixesFor(const MeterFixResult& r, FixMeter m);
 // Runs findMeterFixes on a worker thread for a document revision; a new
 // revision restarts it.
 class MeterFixFinder {
-public:
+  public:
     MeterFixFinder() = default;
     ~MeterFixFinder();
     MeterFixFinder(const MeterFixFinder&) = delete;
@@ -129,7 +129,7 @@ public:
     State state() const;
     void wait();
 
-private:
+  private:
     void join();
     mutable std::mutex m_mu;
     State m_state;

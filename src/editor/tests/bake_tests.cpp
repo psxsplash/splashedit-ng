@@ -28,9 +28,7 @@ splash::RgbaImage pixels(const fs::path& f) {
     const std::string b = bytes(f);
     return splash::decodeRgba(std::vector<unsigned char>(b.begin(), b.end())).value_or(splash::RgbaImage{});
 }
-int at(const splash::RgbaImage& im, int x, int y, int c) {
-    return im.w ? im.rgba[(size_t(y) * im.w + x) * 4 + c] : -1;
-}
+int at(const splash::RgbaImage& im, int x, int y, int c) { return im.w ? im.rgba[(size_t(y) * im.w + x) * 4 + c] : -1; }
 // A normal encoded as a normal map texel.
 Px encode(float x, float y, float z) {
     const float l = std::sqrt(x * x + y * y + z * z);
@@ -55,24 +53,27 @@ void quad(const fs::path& dir, const std::vector<std::string>& images, const std
     std::ofstream(dir / "q.bin", std::ios::binary) << bin;
     std::string prims, mats, texs, imgs;
     for (size_t i = 0; i < materials.size(); i++) {
-        prims += std::string(i ? "," : "") + R"({"attributes":{"POSITION":0,"TEXCOORD_0":1},"indices":2,"material":)" + std::to_string(i) + "}";
+        prims += std::string(i ? "," : "") + R"({"attributes":{"POSITION":0,"TEXCOORD_0":1},"indices":2,"material":)" +
+                 std::to_string(i) + "}";
         mats += (i ? "," : "") + materials[i];
     }
     for (size_t i = 0; i < images.size(); i++) {
         texs += std::string(i ? "," : "") + R"({"source":)" + std::to_string(i) + "}";
         imgs += std::string(i ? "," : "") + R"({"uri":")" + images[i] + "\"}";
     }
-    std::ofstream(dir / "q.gltf") << R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],)"
-                                  << R"("meshes":[{"primitives":[)" << prims << "]}],\"materials\":[" << mats << "],\"textures\":[" << texs
-                                  << "],\"images\":[" << imgs << R"(],"buffers":[{"uri":"q.bin","byteLength":)" << bin.size()
-                                  << R"(}],"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":48},{"buffer":0,"byteOffset":48,"byteLength":32},)"
-                                  << R"({"buffer":0,"byteOffset":80,"byteLength":12}],"accessors":[)"
-                                  << R"({"bufferView":0,"componentType":5126,"count":4,"type":"VEC3","min":[0,0,0],"max":[1,1,0]},)"
-                                  << R"({"bufferView":1,"componentType":5126,"count":4,"type":"VEC2"},)"
-                                  << R"({"bufferView":2,"componentType":5123,"count":6,"type":"SCALAR"}]})";
+    std::ofstream(dir / "q.gltf")
+        << R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],)"
+        << R"("meshes":[{"primitives":[)" << prims << "]}],\"materials\":[" << mats << "],\"textures\":[" << texs
+        << "],\"images\":[" << imgs << R"(],"buffers":[{"uri":"q.bin","byteLength":)" << bin.size()
+        << R"(}],"bufferViews":[{"buffer":0,"byteOffset":0,"byteLength":48},{"buffer":0,"byteOffset":48,"byteLength":32},)"
+        << R"({"buffer":0,"byteOffset":80,"byteLength":12}],"accessors":[)"
+        << R"({"bufferView":0,"componentType":5126,"count":4,"type":"VEC3","min":[0,0,0],"max":[1,1,0]},)"
+        << R"({"bufferView":1,"componentType":5126,"count":4,"type":"VEC2"},)"
+        << R"({"bufferView":2,"componentType":5123,"count":6,"type":"SCALAR"}]})";
 }
 // Imports dir/q.gltf into a fresh project dir/<as>; the texture of material `name`.
-fs::path imported(const fs::path& dir, const char* as, bool bake, const std::string& name = {}, splash::ImportedModel* model = nullptr) {
+fs::path imported(const fs::path& dir, const char* as, bool bake, const std::string& name = {},
+                  splash::ImportedModel* model = nullptr) {
     const fs::path proj = dir / as;
     fs::remove_all(proj);
     fs::create_directories(proj);
@@ -81,7 +82,8 @@ fs::path imported(const fs::path& dir, const char* as, bool bake, const std::str
     splash::ImportedModel m = splash::importModel(dir / "q.gltf", proj, s);
     fs::path tex;
     for (size_t i = 0; i < m.materials.size(); i++)
-        if (tex.empty() && (name.empty() || m.materialNames[i] == name) && !m.materials[i].texture.empty()) tex = proj / m.materials[i].texture;
+        if (tex.empty() && (name.empty() || m.materialNames[i] == name) && !m.materials[i].texture.empty())
+            tex = proj / m.materials[i].texture;
     if (model) *model = m;
     return tex;
 }
@@ -98,7 +100,8 @@ void testBakeDetailFlat() {
     png(dir / "flat.png", 16, 16, [](int, int y) { return y < 8 ? Px{128, 128, 255, 255} : Px{127, 127, 255, 255}; });
     quad(dir, {"base.png"}, {kBase});
     const std::string plain = bytes(imported(dir, "plain", true));
-    quad(dir, {"base.png", "flat.png"}, {R"({"pbrMetallicRoughness":{"baseColorTexture":{"index":0}},"normalTexture":{"index":1,"scale":10}})"});
+    quad(dir, {"base.png", "flat.png"},
+         {R"({"pbrMetallicRoughness":{"baseColorTexture":{"index":0}},"normalTexture":{"index":1,"scale":10}})"});
     const fs::path flat = imported(dir, "flat", true);
     CHECK(!plain.empty() && bytes(flat) == plain);
 }
@@ -110,10 +113,13 @@ void testBakeDetailShade() {
     for (const Px tilt : {encode(-0.4f, 0.5f, 1), encode(0.4f, -0.5f, 1)}) {
         splash::RgbaImage base{8, 8, std::vector<unsigned char>(8 * 8 * 4, 128)};
         splash::RgbaImage normal{4, 4, {}};
-        for (int i = 0; i < 16; i++) normal.rgba.insert(normal.rgba.end(), {(unsigned char)tilt[0], (unsigned char)tilt[1], (unsigned char)tilt[2], 255});
+        for (int i = 0; i < 16; i++)
+            normal.rgba.insert(normal.rgba.end(),
+                               {(unsigned char)tilt[0], (unsigned char)tilt[1], (unsigned char)tilt[2], 255});
         splash::bakeSurfaceDetail(base, {&normal, 1, nullptr, 0, 1});
         const int want = int(std::lround(128 * shadeOf(tilt)));
-        CHECK(std::abs(at(base, 3, 5, 0) - want) <= 1 && std::abs(at(base, 7, 0, 2) - want) <= 1 && at(base, 3, 5, 3) == 128);
+        CHECK(std::abs(at(base, 3, 5, 0) - want) <= 1 && std::abs(at(base, 7, 0, 2) - want) <= 1 &&
+              at(base, 3, 5, 3) == 128);
         CHECK(tilt[0] < 128 ? want >= 150 : want <= 66);
     }
 }
@@ -128,7 +134,8 @@ void testBakeDetailOff() {
     png(dir / "bump.png", 8, 8, [](int, int) { return encode(-0.4f, 0.5f, 1); });
     quad(dir, {"base.png"}, {kBase});
     const std::string plain = bytes(imported(dir, "plain", false));
-    quad(dir, {"base.png", "bump.png"}, {R"({"pbrMetallicRoughness":{"baseColorTexture":{"index":0}},"normalTexture":{"index":1}})"});
+    quad(dir, {"base.png", "bump.png"},
+         {R"({"pbrMetallicRoughness":{"baseColorTexture":{"index":0}},"normalTexture":{"index":1}})"});
     CHECK(!plain.empty() && bytes(imported(dir, "off", false)) == plain);
     CHECK(bytes(imported(dir, "on", true)) != plain);
     const fs::path model = dir / "m.gltf";
@@ -181,21 +188,24 @@ void testBakeDetailUnity() {
     png(tex / "bump.png", 8, 8, [&](int, int y) { return y < 4 ? tilt : Px{128, 128, 255, 255}; });
     png(tex / "occ.png", 8, 8, [](int x, int) { return x < 4 ? Px{255, 0, 255, 255} : Px{0, 255, 0, 255}; });
     for (const char* n : {"bump", "occ"})
-        std::ofstream(tex / (std::string(n) + ".png.meta")) << "fileFormatVersion: 2\nguid: b10000000000000000000000000000" << (n[0] == 'b' ? "02" : "03")
-                                                            << "\nTextureImporter:\n  serializedVersion: 13\n";
+        std::ofstream(tex / (std::string(n) + ".png.meta"))
+            << "fileFormatVersion: 2\nguid: b10000000000000000000000000000" << (n[0] == 'b' ? "02" : "03")
+            << "\nTextureImporter:\n  serializedVersion: 13\n";
     std::ofstream(proj / "Assets" / "Materials" / "Checker.mat")
-        << "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n--- !u!21 &2100000\nMaterial:\n  m_Name: Checker\n  m_SavedProperties:\n"
+        << "%YAML 1.1\n%TAG !u! tag:unity3d.com,2011:\n--- !u!21 &2100000\nMaterial:\n  m_Name: Checker\n  "
+           "m_SavedProperties:\n"
            "    m_TexEnvs:\n"
            "    - _BumpMap:\n        m_Texture: {fileID: 2800000, guid: b1000000000000000000000000000002, type: 3}\n"
            "    - _MainTex:\n        m_Texture: {fileID: 2800000, guid: b1000000000000000000000000000001, type: 3}\n"
-           "    - _OcclusionMap:\n        m_Texture: {fileID: 2800000, guid: b1000000000000000000000000000003, type: 3}\n"
+           "    - _OcclusionMap:\n        m_Texture: {fileID: 2800000, guid: b1000000000000000000000000000003, type: "
+           "3}\n"
            "    m_Floats:\n    - _BumpScale: 1\n    - _OcclusionStrength: 0.5\n"
            "    m_Colors:\n    - _Color: {r: 1, g: 0.5, b: 0.25, a: 1}\n";
     splash::unity::ImportReport r;
     splash::unity::ImportOptions o;
     o.bakeDetail = true;
-    const splash::Scene s =
-        splash::unity::convertScene(proj, splash::unity::indexGuids(proj), proj / "Assets" / "Scenes" / "Mini.unity", dest, r, o);
+    const splash::Scene s = splash::unity::convertScene(proj, splash::unity::indexGuids(proj),
+                                                        proj / "Assets" / "Scenes" / "Mini.unity", dest, r, o);
     const splash::Object* q = unitytest::findObj(s.objects, "Quad");
     const std::string t = q && q->mesh && q->mesh->materials.size() == 1 ? q->mesh->materials[0].texture : "";
     CHECK(t == "textures/checker_detail.png");
@@ -230,11 +240,11 @@ void testBakeDetailDedupe() {
 // Bake lost detail (ImportSettings::bakeLost, splash::bakeLostDetail).
 namespace lostbake {
 namespace fs = std::filesystem;
-constexpr int kN = 64;                                  // quads a side, and texels a side
-constexpr int kGrooves[2] = {19, 45};                   // groove bottoms, in quads from the left
-constexpr int kHalf = 4;                                // a groove's half width, in quads
-constexpr float kDepth = kHalf / float(kN) * 0.36f;     // walls about 20 degrees off flat
-constexpr int kSlot0 = 14, kSlot1 = 50;                 // rows of vertices the grooves run along
+constexpr int kN = 64;                               // quads a side, and texels a side
+constexpr int kGrooves[2] = {19, 45};                // groove bottoms, in quads from the left
+constexpr int kHalf = 4;                             // a groove's half width, in quads
+constexpr float kDepth = kHalf / float(kN) * 0.36f;  // walls about 20 degrees off flat
+constexpr int kSlot0 = 14, kSlot1 = 50;              // rows of vertices the grooves run along
 // A 1 x 1 plate in XY facing +Z, UV = (x, y), with two V-grooves along Y
 // (each with a wall facing +X, then one facing -X); normals hard at 10 degrees.
 float depthAt(int i, int j) {
@@ -295,16 +305,17 @@ void gltf(const fs::path& dir) {
         << R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],"nodes":[{"mesh":0}],)"
         << R"("meshes":[{"primitives":[{"attributes":{"POSITION":0,"TEXCOORD_0":1},"indices":2,"material":0}]}],)"
         << R"("materials":[{"pbrMetallicRoughness":{"baseColorTexture":{"index":0}}}],"textures":[{"source":0}],)"
-        << R"("images":[{"uri":"base.png"}],"buffers":[{"uri":"p.bin","byteLength":)" << bin.size() << R"(}],"bufferViews":[)"
-        << R"({"buffer":0,"byteOffset":0,"byteLength":)" << nv * 12 << "},"
+        << R"("images":[{"uri":"base.png"}],"buffers":[{"uri":"p.bin","byteLength":)" << bin.size()
+        << R"(}],"bufferViews":[)" << R"({"buffer":0,"byteOffset":0,"byteLength":)" << nv * 12 << "},"
         << R"({"buffer":0,"byteOffset":)" << nv * 12 << R"(,"byteLength":)" << nv * 8 << "},"
         << R"({"buffer":0,"byteOffset":)" << nv * 20 << R"(,"byteLength":)" << ni * 2 << "}],"
-        << R"("accessors":[{"bufferView":0,"componentType":5126,"count":)" << nv << R"(,"type":"VEC3","min":[0,0,)" << -kDepth
-        << R"(],"max":[1,1,0]},{"bufferView":1,"componentType":5126,"count":)" << nv << R"(,"type":"VEC2"},)"
+        << R"("accessors":[{"bufferView":0,"componentType":5126,"count":)" << nv << R"(,"type":"VEC3","min":[0,0,)"
+        << -kDepth << R"(],"max":[1,1,0]},{"bufferView":1,"componentType":5126,"count":)" << nv << R"(,"type":"VEC2"},)"
         << R"({"bufferView":2,"componentType":5123,"count":)" << ni << R"(,"type":"SCALAR"}]})";
 }
 // dir/p.gltf imported into a fresh project dir/<as>: its texture's bytes.
-std::string imported(const fs::path& dir, const char* as, bool lost, int target, splash::ImportedModel* model = nullptr) {
+std::string imported(const fs::path& dir, const char* as, bool lost, int target,
+                     splash::ImportedModel* model = nullptr) {
     const fs::path proj = dir / as;
     fs::remove_all(proj);
     fs::create_directories(proj);
@@ -313,7 +324,8 @@ std::string imported(const fs::path& dir, const char* as, bool lost, int target,
     s.targetTriangles = target;
     const splash::ImportedModel m = splash::importModel(dir / "p.gltf", proj, s);
     if (model) *model = m;
-    return m.materials.empty() || m.materials[0].texture.empty() ? std::string() : baketest::bytes(proj / m.materials[0].texture);
+    return m.materials.empty() || m.materials[0].texture.empty() ? std::string()
+                                                                 : baketest::bytes(proj / m.materials[0].texture);
 }
 }  // namespace lostbake
 
@@ -364,8 +376,8 @@ void testLostBakeGrooves() {
                 farSame += im.rgba[o] == 128 && im.rgba[o + 1] == 128 && im.rgba[o + 2] == 128 && im.rgba[o + 3] == 255;
             }
     towards /= walls / 2, away /= walls / 2;
-    std::printf("lostbake grooves: %d/%d wall texels changed, far %d/%d same, +X wall %.1f, -X wall %.1f\n", changed, walls, farSame,
-                farAll, towards, away);
+    std::printf("lostbake grooves: %d/%d wall texels changed, far %d/%d same, +X wall %.1f, -X wall %.1f\n", changed,
+                walls, farSame, farAll, towards, away);
     CHECK(changed == walls);
     CHECK(farAll > 1000 && farSame == farAll);
     CHECK(towards > 128 && 128 > away);  // the lamp's side
@@ -402,11 +414,13 @@ void testLostBakeImport() {
     splash::ImportedModel m;
     const std::string off = imported(dir, "off", false, 200), on = imported(dir, "on", true, 200, &m);
     const std::string all = imported(dir, "all", false, 0), allOn = imported(dir, "allon", true, 0);
-    std::printf("lostbake import: %d -> %d triangles, %zu warnings\n", m.sourceTriangles, m.triangles, m.warnings.size());
+    std::printf("lostbake import: %d -> %d triangles, %zu warnings\n", m.sourceTriangles, m.triangles,
+                m.warnings.size());
     CHECK(m.triangles < m.sourceTriangles);
     CHECK(!off.empty() && !on.empty() && on != off);
     CHECK(!all.empty() && allOn == all);
-    for (const std::string& w : m.warnings) CHECK(w.find("overlap") == std::string::npos && w.find("outside 0 to 1") == std::string::npos);
+    for (const std::string& w : m.warnings)
+        CHECK(w.find("overlap") == std::string::npos && w.find("outside 0 to 1") == std::string::npos);
     splash::ImportSettings s;
     s.bakeLost = true;
     splash::saveImportSettings(dir / "p.gltf", s);

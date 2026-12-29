@@ -28,7 +28,9 @@ float cellZ(const TerrainComponent& t) { return t.sizeZ / float(t.resolution); }
 void putU32(std::vector<uint8_t>& b, uint32_t v) {
     for (int i = 0; i < 4; i++) b.push_back(uint8_t(v >> (8 * i)));
 }
-uint32_t getU32(const uint8_t* p) { return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24; }
+uint32_t getU32(const uint8_t* p) {
+    return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
+}
 
 void eachTerrain(std::vector<Object>& objs, const std::function<void(Object&)>& fn) {
     for (Object& o : objs) {
@@ -46,7 +48,8 @@ void eachTerrain(const std::vector<Object>& objs, const std::function<void(const
 // 3x3 inverse of the linear part.
 bool invert3(const Mat34& m, float r[3][3]) {
     const float(&a)[3][4] = m.m;
-    const float det = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) +
+    const float det = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1]) -
+                      a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0]) +
                       a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
     if (std::fabs(det) < 1e-12f) return false;
     const float id = 1.f / det;
@@ -80,7 +83,8 @@ void loadTerrainData(TerrainComponent& t, const fs::path& file) {
     std::ifstream in(file, std::ios::binary);
     if (!in) throw std::runtime_error("cannot read terrain " + file.string());
     std::vector<uint8_t> b((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-    if (b.size() < 12 || std::memcmp(b.data(), "SPTR", 4) != 0) throw std::runtime_error(file.string() + ": not a terrain file");
+    if (b.size() < 12 || std::memcmp(b.data(), "SPTR", 4) != 0)
+        throw std::runtime_error(file.string() + ": not a terrain file");
     const uint32_t version = getU32(&b[4]);
     if (version != kTerrainFileVersion)
         throw std::runtime_error(file.string() + ": terrain version " + std::to_string(version) + " is not supported");
@@ -188,7 +192,8 @@ Mesh buildTerrainMesh(const TerrainComponent& t, int layers) {
         for (int x = 0; x <= n; x++) {
             m.positions.push_back({x0 + float(x) * dx, hv(t, x, z), z0 + float(z) * dz});
             // Central differences inside, one-sided at the edges.
-            const int xa = std::max(x - 1, 0), xb = std::min(x + 1, n), za = std::max(z - 1, 0), zb = std::min(z + 1, n);
+            const int xa = std::max(x - 1, 0), xb = std::min(x + 1, n), za = std::max(z - 1, 0),
+                      zb = std::min(z + 1, n);
             const float sx = (hv(t, xb, z) - hv(t, xa, z)) / (float(xb - xa) * dx);
             const float sz = (hv(t, x, zb) - hv(t, x, za)) / (float(zb - za) * dz);
             m.normals.push_back(normalized(Vec3{-sx, 1.f, -sz}));
@@ -198,7 +203,8 @@ Mesh buildTerrainMesh(const TerrainComponent& t, int layers) {
     m.submeshes.assign(size_t(layers), {});
     for (int z = 0; z < n; z++)
         for (int x = 0; x < n; x++) {
-            const int a = int(vid(t, x, z)), b = int(vid(t, x + 1, z)), c = int(vid(t, x, z + 1)), d = int(vid(t, x + 1, z + 1));
+            const int a = int(vid(t, x, z)), b = int(vid(t, x + 1, z)), c = int(vid(t, x, z + 1)),
+                      d = int(vid(t, x + 1, z + 1));
             const int l = std::min<int>(t.cellLayers[size_t(z) * size_t(n) + size_t(x)], layers - 1);
             std::vector<int>& sm = m.submeshes[size_t(l)];
             // Same horizontal length both ways: the shorter diagonal is the flatter one.
@@ -239,12 +245,13 @@ void resampleTerrain(TerrainComponent& t, int resolution) {
     for (int z = 0; z <= resolution; z++)
         for (int x = 0; x <= resolution; x++)
             g.heights[vid(g, x, z)] = terrainHeightAt(t, x0 + t.sizeX * float(x) / float(resolution),
-                                                       z0 + t.sizeZ * float(z) / float(resolution));
+                                                      z0 + t.sizeZ * float(z) / float(resolution));
     for (int z = 0; z < resolution; z++)
         for (int x = 0; x < resolution; x++) {
             const int ox = std::min(int((float(x) + 0.5f) * float(t.resolution) / float(resolution)), t.resolution - 1);
             const int oz = std::min(int((float(z) + 0.5f) * float(t.resolution) / float(resolution)), t.resolution - 1);
-            g.cellLayers[size_t(z) * size_t(resolution) + size_t(x)] = t.cellLayers[size_t(oz) * size_t(t.resolution) + size_t(ox)];
+            g.cellLayers[size_t(z) * size_t(resolution) + size_t(x)] =
+                t.cellLayers[size_t(oz) * size_t(t.resolution) + size_t(ox)];
         }
     t = std::move(g);
 }
@@ -328,8 +335,10 @@ bool applyTerrainBrush(TerrainComponent& t, float px, float pz, const TerrainBru
             }
         return changed;
     }
-    const int xa = std::max(0, int(std::floor((px - b.radius - x0) / dx))), xb = std::min(n, int(std::ceil((px + b.radius - x0) / dx)));
-    const int za = std::max(0, int(std::floor((pz - b.radius - z0) / dz))), zb = std::min(n, int(std::ceil((pz + b.radius - z0) / dz)));
+    const int xa = std::max(0, int(std::floor((px - b.radius - x0) / dx))),
+              xb = std::min(n, int(std::ceil((px + b.radius - x0) / dx)));
+    const int za = std::max(0, int(std::floor((pz - b.radius - z0) / dz))),
+              zb = std::min(n, int(std::ceil((pz + b.radius - z0) / dz)));
     const std::vector<float> before = b.tool == TerrainTool::Smooth ? t.heights : std::vector<float>{};
     for (int z = za; z <= zb; z++)
         for (int x = xa; x <= xb; x++) {
@@ -339,8 +348,12 @@ bool applyTerrainBrush(TerrainComponent& t, float px, float pz, const TerrainBru
             const float old = h;
             const float k = std::clamp(b.strength * w * dt, 0.f, 1.f);
             switch (b.tool) {
-                case TerrainTool::Raise: h += b.strength * w * dt; break;
-                case TerrainTool::Lower: h -= b.strength * w * dt; break;
+                case TerrainTool::Raise:
+                    h += b.strength * w * dt;
+                    break;
+                case TerrainTool::Lower:
+                    h -= b.strength * w * dt;
+                    break;
                 case TerrainTool::Smooth: {
                     auto at = [&](int ix, int iz) {
                         return before[vid(t, std::clamp(ix, 0, n), std::clamp(iz, 0, n))];
@@ -349,8 +362,11 @@ bool applyTerrainBrush(TerrainComponent& t, float px, float pz, const TerrainBru
                     h += (avg - h) * k;
                     break;
                 }
-                case TerrainTool::Flatten: h += (b.target - h) * k; break;
-                case TerrainTool::Paint: break;
+                case TerrainTool::Flatten:
+                    h += (b.target - h) * k;
+                    break;
+                case TerrainTool::Paint:
+                    break;
             }
             if (h != old) changed = true;
         }

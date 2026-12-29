@@ -5,11 +5,14 @@
 
 namespace editor {
 
-static constexpr const char* kNames[kDetachPanels] = {"game", "console", "scene", "inspector", "project", "timeline", "view"};
-static constexpr const char* kTitles[kDetachPanels] = {"Game", "Console", "Scene", "Inspector", "Project", "Timeline", "Scene View"};
+static constexpr const char* kNames[kDetachPanels] = {"game",    "console",  "scene", "inspector",
+                                                      "project", "timeline", "view"};
+static constexpr const char* kTitles[kDetachPanels] = {"Game",    "Console",  "Scene",     "Inspector",
+                                                       "Project", "Timeline", "Scene View"};
 // The size each window first opens at.
-static constexpr WindowRect kDefaultRects[kDetachPanels] = {
-    {0, 0, 680, 560}, {0, 0, 760, 420}, {0, 0, 320, 640}, {0, 0, 400, 720}, {0, 0, 900, 360}, {0, 0, 1000, 380}, {0, 0, 960, 640}};
+static constexpr WindowRect kDefaultRects[kDetachPanels] = {{0, 0, 680, 560}, {0, 0, 760, 420}, {0, 0, 320, 640},
+                                                            {0, 0, 400, 720}, {0, 0, 900, 360}, {0, 0, 1000, 380},
+                                                            {0, 0, 960, 640}};
 
 const char* detachPanelName(DetachPanel panel) { return kNames[int(panel)]; }
 const char* detachPanelTitle(DetachPanel panel) { return kTitles[int(panel)]; }
@@ -23,7 +26,8 @@ std::string windowRectValue(const WindowRect& r) {
 bool parseWindowRect(const std::string& text, WindowRect& out) {
     WindowRect r;
     int used = 0;
-    if (std::sscanf(text.c_str(), "%d,%d,%d,%d%n", &r.x, &r.y, &r.w, &r.h, &used) != 4 || size_t(used) != text.size()) return false;
+    if (std::sscanf(text.c_str(), "%d,%d,%d,%d%n", &r.x, &r.y, &r.w, &r.h, &used) != 4 || size_t(used) != text.size())
+        return false;
     if (r.empty()) return false;
     out = r;
     return true;

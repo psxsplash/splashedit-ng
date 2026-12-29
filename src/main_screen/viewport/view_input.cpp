@@ -23,8 +23,7 @@ void fitHitBox(const editor::Document& doc, splash::Object& o) {
 
 // World AABB of the selected object's mesh in GL space, or a small box at its
 // origin when it has no usable mesh.
-void selectedBoxGl(const editor::Document& doc, const splash::FlatObject& fo, viewport::Vec3* lo,
-                          viewport::Vec3* hi) {
+void selectedBoxGl(const editor::Document& doc, const splash::FlatObject& fo, viewport::Vec3* lo, viewport::Vec3* hi) {
     if (fo.object->mesh && !fo.object->mesh->mesh.empty()) {
         if (const std::optional<splash::Bounds>& lb = localBounds(doc, fo.object->mesh->mesh)) {
             splash::Vec3 wmin, wmax;
@@ -40,8 +39,8 @@ void selectedBoxGl(const editor::Document& doc, const splash::FlatObject& fo, vi
 }
 
 // GL-space bounds of the selection, or of the whole scene with nothing selected.
-static bool frameBounds(const editor::Document& doc, const viewport::Ps1View& view, const std::vector<splash::FlatObject>& flats,
-                        viewport::Vec3* lo, viewport::Vec3* hi) {
+static bool frameBounds(const editor::Document& doc, const viewport::Ps1View& view,
+                        const std::vector<splash::FlatObject>& flats, viewport::Vec3* lo, viewport::Vec3* hi) {
     // Several selected: the box around all of them (#263).
     if (doc.selectionCount() > 1) {
         bool any = false;
@@ -70,7 +69,8 @@ static bool frameBounds(const editor::Document& doc, const viewport::Ps1View& vi
 }
 
 // Puts the camera's pivot on the selection (or the scene) and backs off to fit it.
-static void frameSelection(const editor::Document& doc, viewport::Ps1View& view, const std::vector<splash::FlatObject>& flats) {
+static void frameSelection(const editor::Document& doc, viewport::Ps1View& view,
+                           const std::vector<splash::FlatObject>& flats) {
     viewport::Vec3 lo, hi;
     if (!frameBounds(doc, view, flats, &lo, &hi)) return;
     viewport::Vec3 c{(lo.x + hi.x) * 0.5f, (lo.y + hi.y) * 0.5f, (lo.z + hi.z) * 0.5f};
@@ -116,7 +116,8 @@ static splash::Quat lookRotation(splash::Vec3 f, splash::Vec3 u) {
 
 // Ctrl+Shift+F: moves and turns the selection to where the camera is and
 // how it looks, like Unity's Align With View.
-static void alignWithView(editor::Document& doc, const viewport::Ps1View& view, const std::vector<splash::FlatObject>& flats) {
+static void alignWithView(editor::Document& doc, const viewport::Ps1View& view,
+                          const std::vector<splash::FlatObject>& flats) {
     const std::optional<editor::ObjectPath> path = doc.selection();
     if (!path) return;
     viewport::Vec3 s, u, f, e = view.ortho() ? view.pivot() : view.eye();
@@ -147,7 +148,7 @@ static void alignWithView(editor::Document& doc, const viewport::Ps1View& view, 
 // frames the selection, Shift+F also follows it, Ctrl+Shift+F aligns it
 // with the view. Effects show from the next frame's render.
 void viewportInput(State& st, ImRect r, editor::Document& doc, viewport::Ps1View& view,
-                          const std::vector<splash::FlatObject>& flats) {
+                   const std::vector<splash::FlatObject>& flats) {
     ImGuiIO& io = ImGui::GetIO();
     ImGuiContext& g = *GImGui;
     ImGuiID id = ImGui::GetID("##viewport");
@@ -220,8 +221,10 @@ void viewportInput(State& st, ImRect r, editor::Document& doc, viewport::Ps1View
                 const bool add = io.KeyCtrl || io.KeyShift;
                 if (hit && *hit >= 0 && (size_t)*hit < paths.size()) {
                     const editor::ObjectPath p = pickTarget(doc, paths[(size_t)*hit]);
-                    if (add) doc.toggleSelected(p);
-                    else doc.select(p);
+                    if (add)
+                        doc.toggleSelected(p);
+                    else
+                        doc.select(p);
                 } else if (!add) {
                     doc.select(std::nullopt);
                 }
@@ -244,7 +247,8 @@ void viewportInput(State& st, ImRect r, editor::Document& doc, viewport::Ps1View
     }
 
     const bool keys = !io.WantTextInput && !(st.play.gameFocus && st.play.cons[0].game.attached());
-    if ((keys && io.KeyCtrl && io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_F, false)) || st.alignRequest) alignWithView(doc, view, flats);
+    if ((keys && io.KeyCtrl && io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_F, false)) || st.alignRequest)
+        alignWithView(doc, view, flats);
     st.alignRequest = false;
     if ((keys && !io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_F, false)) || st.frameRequest) {
         frameSelection(doc, view, flats);
@@ -309,11 +313,13 @@ uint16_t keyboardPad(bool keyboard) {
         uint16_t bit;
     };
     static const Map map[] = {
-        {ImGuiKey_UpArrow, padbit::up},      {ImGuiKey_DownArrow, padbit::down}, {ImGuiKey_LeftArrow, padbit::left},
-        {ImGuiKey_RightArrow, padbit::right}, {ImGuiKey_Enter, padbit::start},    {ImGuiKey_Backspace, padbit::select},
-        {ImGuiKey_Z, padbit::cross},          {ImGuiKey_X, padbit::circle},       {ImGuiKey_A, padbit::square},
-        {ImGuiKey_S, padbit::triangle},       {ImGuiKey_Q, padbit::l1},           {ImGuiKey_W, padbit::r1},
-        {ImGuiKey_1, padbit::l2},             {ImGuiKey_2, padbit::r2},
+        {ImGuiKey_UpArrow, padbit::up},     {ImGuiKey_DownArrow, padbit::down},
+        {ImGuiKey_LeftArrow, padbit::left}, {ImGuiKey_RightArrow, padbit::right},
+        {ImGuiKey_Enter, padbit::start},    {ImGuiKey_Backspace, padbit::select},
+        {ImGuiKey_Z, padbit::cross},        {ImGuiKey_X, padbit::circle},
+        {ImGuiKey_A, padbit::square},       {ImGuiKey_S, padbit::triangle},
+        {ImGuiKey_Q, padbit::l1},           {ImGuiKey_W, padbit::r1},
+        {ImGuiKey_1, padbit::l2},           {ImGuiKey_2, padbit::r2},
     };
     uint16_t pad = 0xffff;
     if (!keyboard || ImGui::GetIO().WantTextInput) return pad;
@@ -363,7 +369,8 @@ std::vector<uint16_t> hostGamepads() {
         uint16_t pad = 0xffff;
         for (const Map& m : map)
             if (SDL_GetGamepadButton(o.second, m.button)) pad &= (uint16_t)~m.bit;
-        const int lx = SDL_GetGamepadAxis(o.second, SDL_GAMEPAD_AXIS_LEFTX), ly = SDL_GetGamepadAxis(o.second, SDL_GAMEPAD_AXIS_LEFTY);
+        const int lx = SDL_GetGamepadAxis(o.second, SDL_GAMEPAD_AXIS_LEFTX),
+                  ly = SDL_GetGamepadAxis(o.second, SDL_GAMEPAD_AXIS_LEFTY);
         if (lx < -dead) pad &= (uint16_t)~padbit::left;
         if (lx > dead) pad &= (uint16_t)~padbit::right;
         if (ly < -dead) pad &= (uint16_t)~padbit::up;

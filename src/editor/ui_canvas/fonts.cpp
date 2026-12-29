@@ -1,8 +1,6 @@
-#include "editor/ui_canvas.hh"
-
 #include <algorithm>
-#include <climits>
 #include <cctype>
+#include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -10,6 +8,7 @@
 #include <system_error>
 
 #include "editor/document.hh"
+#include "editor/ui_canvas.hh"
 #include "editor/ui_canvas/internal.hh"
 #include "font.hh"
 #include "project_file.hh"
@@ -23,7 +22,6 @@ using namespace detail;
 using splash::UICanvas;
 using splash::UIElement;
 using splash::UIElementType;
-
 
 // ---- Fonts
 
@@ -155,6 +153,5 @@ int fontUses(const splash::Scene& scene, const std::string& name) {
             n += (e.type == UIElementType::Text ? splash::effectiveFont(cv, e) : e.font) == name;
     return n;
 }
-
 
 }  // namespace editor::uic

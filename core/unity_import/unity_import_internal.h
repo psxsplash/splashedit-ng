@@ -61,8 +61,8 @@ struct UObj {
     // model's own MeshFilter/MeshRenderer would give it.
     std::string modelMesh;
     std::vector<Material> modelMats;
-    bool modelSkinned = false;  // that mesh is the model's SkinnedMeshRenderer's
-    std::string modelGuid;      // the placed model, for its clips
+    bool modelSkinned = false;        // that mesh is the model's SkinnedMeshRenderer's
+    std::string modelGuid;            // the placed model, for its clips
     std::map<int, Ref> matOverrides;  // m_Materials.Array.data[i] overrides
     // The RectTransform (class 224) body: m_AnchorMin/Max, m_AnchoredPosition,
     // m_SizeDelta, m_Pivot. nullptr for a plain Transform.
@@ -91,7 +91,8 @@ void applyProperty(YNode& body, const std::string& path, const YNode& value);
 
 class Importer {
   public:
-    Importer(const fs::path& unity, const GuidIndex& index, const fs::path& dest, ImportReport& report, bool bakeDetail = false)
+    Importer(const fs::path& unity, const GuidIndex& index, const fs::path& dest, ImportReport& report,
+             bool bakeDetail = false)
         : m_unity(unity), m_index(index), m_dest(dest), m_report(report), m_bakeDetail(bakeDetail) {}
 
     Scene convert(const fs::path& sceneFile, const std::string& sceneName);
@@ -127,7 +128,8 @@ class Importer {
     // The canvas of the PSXCanvas object `idx`, added to the scene; its 3D
     // objects (no RectTransform) go to `hoisted` when given, else are reported.
     void convertCanvas(int idx, const std::string& path, std::vector<Object>* hoisted);
-    std::optional<UIElement> elementOf(const UObj& o, const std::string& path, float scaleX, float scaleY, bool& usesCanvasFont);
+    std::optional<UIElement> elementOf(const UObj& o, const std::string& path, float scaleX, float scaleY,
+                                       bool& usesCanvasFont);
     void loadingScreen(const Ref& prefab);
     void tilemapOf(const YNode& renderer, const std::string& path);
     // The scene's name for a PSXFontAsset / PSXSpriteSheet asset, converting it
@@ -166,9 +168,9 @@ class Importer {
     std::vector<UObj> m_objs;
     std::vector<std::unique_ptr<std::vector<YDoc>>> m_docStore;
     std::map<std::string, std::vector<YDoc>> m_parsed;  // file -> docs, parsed once
-    std::map<std::string, std::string> m_copied;         // source file -> project path
-    std::set<std::string> m_taken;                       // project paths given out
-    std::map<std::string, std::string> m_primitives;     // name -> mesh path
+    std::map<std::string, std::string> m_copied;        // source file -> project path
+    std::set<std::string> m_taken;                      // project paths given out
+    std::map<std::string, std::string> m_primitives;    // name -> mesh path
     std::map<std::string, std::unique_ptr<ModelAsset>> m_models;
     std::map<std::string, std::string> m_clipFiles;  // "guid:fileID" of a clip -> its .anim
     std::set<std::string> m_sceneAssetsReported;

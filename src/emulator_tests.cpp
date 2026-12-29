@@ -99,7 +99,8 @@ static int fakeRedux(int argc, char** argv) {
     // that size, 75% colour bars over the top two thirds, black below with a
     // white line every 32 pixels. Any other value: no frame.
     int fw = 0, fh = 0;
-    if (std::sscanf(std::getenv("SPLASHEDIT_FAKE_REDUX"), "%dx%d", &fw, &fh) == 2 && fw > 0 && fh > 0 && fw <= 1024 && fh <= 512) {
+    if (std::sscanf(std::getenv("SPLASHEDIT_FAKE_REDUX"), "%dx%d", &fw, &fh) == 2 && fw > 0 && fh > 0 && fw <= 1024 &&
+        fh <= 512) {
         uint16_t* vram = (uint16_t*)((uint8_t*)mem + vramOffset);
         static const uint16_t bars[8] = {0x5ef7, 0x02f7, 0x5ee0, 0x02e0, 0x5c17, 0x0017, 0x5c00, 0x0000};
         for (int y = 0; y < fh; ++y)
@@ -121,7 +122,8 @@ static int fakeRedux(int argc, char** argv) {
         const int every = (std::max)(1, std::atoi(flip));  // windows.h defines max
         std::string dir;
         for (int a = 1; a + 1 < argc; ++a)
-            if (!std::strcmp(argv[a], "-portable") || (dir.empty() && !std::strcmp(argv[a], "-pcdrvbase"))) dir = argv[a + 1];
+            if (!std::strcmp(argv[a], "-portable") || (dir.empty() && !std::strcmp(argv[a], "-pcdrvbase")))
+                dir = argv[a + 1];
         const std::string flag = dir + "/pause.flag";
         uint16_t* vram = (uint16_t*)((uint8_t*)mem + vramOffset);
         for (int y = 0; y < fh; ++y) std::memcpy(vram + (y + 256) * 1024, vram + y * 1024, size_t(fw) * 2);
@@ -265,7 +267,8 @@ int main(int argc, char** argv) {
         auto childPid = [&] {
             long long child = 0;
             for (const std::string& l : sh.output())
-                if (const size_t at = l.find("pid "); at != std::string::npos) child = std::atoll(l.c_str() + at + 4);  // after cmd.exe's prompt
+                if (const size_t at = l.find("pid "); at != std::string::npos)
+                    child = std::atoll(l.c_str() + at + 4);  // after cmd.exe's prompt
             return child;
         };
         auto ends = [&](long long child) {
@@ -354,7 +357,8 @@ int main(int argc, char** argv) {
         kill(pid_t(parent.pid()), SIGKILL);
 #endif
         bool gone = false;
-        for (Uint64 t = SDL_GetTicks(); !gone && SDL_GetTicks() - t < 5000; SDL_Delay(20)) gone = child > 0 && !alive(child);
+        for (Uint64 t = SDL_GetTicks(); !gone && SDL_GetTicks() - t < 5000; SDL_Delay(20))
+            gone = child > 0 && !alive(child);
         check(gone, "the child dies with its parent, killed outright");
         if (!gone && child > 0) {
 #ifdef _WIN32

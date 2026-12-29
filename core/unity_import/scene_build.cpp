@@ -1,5 +1,3 @@
-#include "unity_import_internal.h"
-
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
@@ -7,6 +5,7 @@
 #include <system_error>
 
 #include "disc.hh"
+#include "unity_import_internal.h"
 
 namespace splash::unity {
 
@@ -15,30 +14,54 @@ namespace detail {
 // Unity component class IDs this import names in the report.
 const char* builtinClassName(int id) {
     switch (id) {
-        case 20: return "Camera";
-        case 23: return "MeshRenderer";
-        case 33: return "MeshFilter";
-        case 54: return "Rigidbody";
-        case 64: return "MeshCollider";
-        case 65: return "BoxCollider";
-        case 81: return "AudioListener";
-        case 82: return "AudioSource";
-        case 95: return "Animator";
-        case 108: return "Light";
-        case 111: return "Animation";
-        case 114: return "MonoBehaviour";
-        case 135: return "SphereCollider";
-        case 136: return "CapsuleCollider";
-        case 137: return "SkinnedMeshRenderer";
-        case 143: return "CharacterController";
-        case 198: return "ParticleSystem";
-        case 199: return "ParticleSystemRenderer";
-        case 212: return "SpriteRenderer";
-        case 222: return "CanvasRenderer";
-        case 223: return "Canvas";
-        case 225: return "CanvasGroup";
-        case 1660057539: return "SceneRoots";
-        default: return nullptr;
+        case 20:
+            return "Camera";
+        case 23:
+            return "MeshRenderer";
+        case 33:
+            return "MeshFilter";
+        case 54:
+            return "Rigidbody";
+        case 64:
+            return "MeshCollider";
+        case 65:
+            return "BoxCollider";
+        case 81:
+            return "AudioListener";
+        case 82:
+            return "AudioSource";
+        case 95:
+            return "Animator";
+        case 108:
+            return "Light";
+        case 111:
+            return "Animation";
+        case 114:
+            return "MonoBehaviour";
+        case 135:
+            return "SphereCollider";
+        case 136:
+            return "CapsuleCollider";
+        case 137:
+            return "SkinnedMeshRenderer";
+        case 143:
+            return "CharacterController";
+        case 198:
+            return "ParticleSystem";
+        case 199:
+            return "ParticleSystemRenderer";
+        case 212:
+            return "SpriteRenderer";
+        case 222:
+            return "CanvasRenderer";
+        case 223:
+            return "Canvas";
+        case 225:
+            return "CanvasGroup";
+        case 1660057539:
+            return "SceneRoots";
+        default:
+            return nullptr;
     }
 }
 
@@ -68,14 +91,16 @@ std::map<long long, std::pair<int, std::string>> metaIds(const fs::path& meta) {
                         for (const YNode& e : v.seq) {
                             const YNode& first = e["first"];
                             if (first.kind == YNode::Map && !first.map.empty())
-                                out[first.map.front().second.integer()] = {std::atoi(first.map.front().first.c_str()), e["second"].str()};
+                                out[first.map.front().second.integer()] = {std::atoi(first.map.front().first.c_str()),
+                                                                           e["second"].str()};
                         }
                     else if (k == "fileIDToRecycleName" && v.kind == YNode::Map)
                         for (const auto& [id, name] : v.map) {
                             const long long f = std::atoll(id.c_str());
                             out[f] = {int(f / 100000), name.str()};
                         }
-                    else walk(v);
+                    else
+                        walk(v);
                 }
             }
         };
@@ -203,11 +228,13 @@ Importer::Unit Importer::buildUnit(std::vector<YDoc>& docs, int depth) {
             const YDoc& cd = *it->second;
             if (cd.classId == 4 || cd.classId == 224) continue;
             attached.insert(cf);
-            m_objs[size_t(o)].comps.push_back({cd.classId, cd.classId == 114 ? monoClass(cd.body, m_index) : "", &cd.body});
+            m_objs[size_t(o)].comps.push_back(
+                {cd.classId, cd.classId == 114 ? monoClass(cd.body, m_index) : "", &cd.body});
         }
     }
     for (YDoc& d : docs) {
-        if (d.stripped || d.classId == 1 || d.classId == 4 || d.classId == 224 || d.classId == 1001 || attached.count(d.fileId))
+        if (d.stripped || d.classId == 1 || d.classId == 4 || d.classId == 224 || d.classId == 1001 ||
+            attached.count(d.fileId))
             continue;
         const YNode* go = d.body.find("m_GameObject");
         if (!go) continue;
@@ -238,9 +265,11 @@ Importer::Unit Importer::buildUnit(std::vector<YDoc>& docs, int depth) {
         if (d.classId == 1660057539)
             for (const YNode& r : d.body["m_Roots"].seq) {
                 const int o = obj(refOf(r).fileId);
-                if (o >= 0 && m_objs[size_t(o)].parent < 0 && std::find(roots.begin(), roots.end(), o) == roots.end()) roots.push_back(o);
+                if (o >= 0 && m_objs[size_t(o)].parent < 0 && std::find(roots.begin(), roots.end(), o) == roots.end())
+                    roots.push_back(o);
             }
-    std::stable_sort(mine.begin(), mine.end(), [&](int a, int b) { return m_objs[size_t(a)].order < m_objs[size_t(b)].order; });
+    std::stable_sort(mine.begin(), mine.end(),
+                     [&](int a, int b) { return m_objs[size_t(a)].order < m_objs[size_t(b)].order; });
     for (int o : mine)
         if (m_objs[size_t(o)].parent < 0 && std::find(roots.begin(), roots.end(), o) == roots.end()) roots.push_back(o);
     u.roots = std::move(roots);
@@ -262,7 +291,8 @@ Importer::Unit Importer::instantiate(const YDoc& inst, int depth) {
         o.name = name.empty() ? "Missing prefab" : name;
         m_objs.push_back(std::move(o));
         item(ReportItem::Missing, m_objs.back().name,
-             "prefab " + (file.empty() ? "with guid " + source.guid : m_index.path(source.guid)) + " not found; an empty object stands in");
+             "prefab " + (file.empty() ? "with guid " + source.guid : m_index.path(source.guid)) +
+                 " not found; an empty object stands in");
         Unit u;
         u.roots.push_back(int(m_objs.size()) - 1);
         return u;
@@ -291,7 +321,8 @@ Importer::Unit Importer::instantiate(const YDoc& inst, int depth) {
         bool passed = false;
         for (YDoc& d : docs)
             if (d.classId == 1001 && refOf(d.body["m_SourcePrefab"]).guid == target.guid) {
-                YNode& list = d.body.find("m_Modification") ? *d.body.find("m_Modification") : d.body.set("m_Modification", YNode());
+                YNode& list = d.body.find("m_Modification") ? *d.body.find("m_Modification")
+                                                            : d.body.set("m_Modification", YNode());
                 YNode* mods = list.find("m_Modifications");
                 if (!mods) mods = &list.set("m_Modifications", YNode());
                 if (mods->kind != YNode::Seq) {
@@ -305,7 +336,8 @@ Importer::Unit Importer::instantiate(const YDoc& inst, int depth) {
         if (!passed) ++lost;
     }
     if (!removed.empty())
-        docs.erase(std::remove_if(docs.begin(), docs.end(), [&](const YDoc& d) { return removed.count(d.fileId) > 0; }), docs.end());
+        docs.erase(std::remove_if(docs.begin(), docs.end(), [&](const YDoc& d) { return removed.count(d.fileId) > 0; }),
+                   docs.end());
     Unit u = buildUnit(docs, depth);
     if (u.roots.empty()) {
         UObj o;
@@ -317,7 +349,8 @@ Importer::Unit Importer::instantiate(const YDoc& inst, int depth) {
     if (u.roots.size() > 1) u.roots.resize(1);
     if (lost)
         item(ReportItem::Changed, m_objs[size_t(u.roots[0])].name,
-             std::to_string(lost) + (lost == 1 ? " prefab override" : " prefab overrides") + " could not be applied (nested prefab)");
+             std::to_string(lost) + (lost == 1 ? " prefab override" : " prefab overrides") +
+                 " could not be applied (nested prefab)");
     return u;
 }
 
@@ -409,25 +442,36 @@ Importer::Unit Importer::instantiateModel(const Ref& source, const YNode& mod) {
         UObj& ob = m_objs[size_t(o)];
         const std::string& p = m["propertyPath"].str();
         const YNode& v = m["value"];
-        if (p == "m_Name") ob.name = v.str();
-        else if (p == "m_IsActive") ob.active = v.flag(true);
-        else if (p == "m_LocalPosition.x") ob.t.position.x = float(v.num());
-        else if (p == "m_LocalPosition.y") ob.t.position.y = float(v.num());
-        else if (p == "m_LocalPosition.z") ob.t.position.z = float(v.num());
-        else if (p == "m_LocalRotation.x") ob.t.rotation.x = float(v.num());
-        else if (p == "m_LocalRotation.y") ob.t.rotation.y = float(v.num());
-        else if (p == "m_LocalRotation.z") ob.t.rotation.z = float(v.num());
-        else if (p == "m_LocalRotation.w") ob.t.rotation.w = float(v.num(1));
-        else if (p == "m_LocalScale.x") ob.t.scale.x = float(v.num(1));
-        else if (p == "m_LocalScale.y") ob.t.scale.y = float(v.num(1));
-        else if (p == "m_LocalScale.z") ob.t.scale.z = float(v.num(1));
+        if (p == "m_Name")
+            ob.name = v.str();
+        else if (p == "m_IsActive")
+            ob.active = v.flag(true);
+        else if (p == "m_LocalPosition.x")
+            ob.t.position.x = float(v.num());
+        else if (p == "m_LocalPosition.y")
+            ob.t.position.y = float(v.num());
+        else if (p == "m_LocalPosition.z")
+            ob.t.position.z = float(v.num());
+        else if (p == "m_LocalRotation.x")
+            ob.t.rotation.x = float(v.num());
+        else if (p == "m_LocalRotation.y")
+            ob.t.rotation.y = float(v.num());
+        else if (p == "m_LocalRotation.z")
+            ob.t.rotation.z = float(v.num());
+        else if (p == "m_LocalRotation.w")
+            ob.t.rotation.w = float(v.num(1));
+        else if (p == "m_LocalScale.x")
+            ob.t.scale.x = float(v.num(1));
+        else if (p == "m_LocalScale.y")
+            ob.t.scale.y = float(v.num(1));
+        else if (p == "m_LocalScale.z")
+            ob.t.scale.z = float(v.num(1));
         else if (p.starts_with("m_Materials.Array.data["))
             ob.matOverrides[std::atoi(p.c_str() + 23)] = refOf(m["objectReference"]);
     }
     u.roots.push_back(root);
     return u;
 }
-
 
 }  // namespace detail
 

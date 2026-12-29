@@ -35,12 +35,14 @@ fs::path consoleDir(const fs::path& playDir, int index) { return playDir / ("con
 static std::string jsonString(const std::string& s) {
     std::string out = "\"";
     for (unsigned char c : s) {
-        if (c == '"' || c == '\\') out += '\\', out += char(c);
+        if (c == '"' || c == '\\')
+            out += '\\', out += char(c);
         else if (c < 0x20) {
             char hex[8];
             std::snprintf(hex, sizeof hex, "\\u%04x", c);
             out += hex;
-        } else out += char(c);
+        } else
+            out += char(c);
     }
     return out + "\"";
 }
@@ -50,17 +52,19 @@ static std::string jsonString(const std::string& s) {
 // emulator.Mcd1 and Mcd2: the memory card files, absolute, under `cards`;
 // left out without `cards`, so redux keeps them in its -portable directory.
 static std::string emulatorHead(bool dither, const fs::path& cards, bool wireframe) {
-    std::string head = std::string("{\"emulator\":{\"Dither\":") + (dither ? "1" : "0") + ",\"PolygonMode\":" +
-                       (wireframe ? "1" : "0") + ",";
+    std::string head = std::string("{\"emulator\":{\"Dither\":") + (dither ? "1" : "0") +
+                       ",\"PolygonMode\":" + (wireframe ? "1" : "0") + ",";
     if (!cards.empty())
-        head += "\"Mcd1\":" + jsonString(utf8(cards / "memcard1.mcd")) + ",\"Mcd2\":" + jsonString(utf8(cards / "memcard2.mcd")) + ",";
+        head += "\"Mcd1\":" + jsonString(utf8(cards / "memcard1.mcd")) +
+                ",\"Mcd2\":" + jsonString(utf8(cards / "memcard2.mcd")) + ",";
     return head;
 }
 
 std::string linkSettings(bool server, uint16_t port, bool dither, const fs::path& cards, bool wireframe) {
     const std::string p = std::to_string(port);
     if (server)
-        return emulatorHead(dither, cards, wireframe) + "\"Debug\":{\"SIO1Server\":true,\"SIO1ServerPort\":" + p + ",\"SIO1Client\":false}}}\n";
+        return emulatorHead(dither, cards, wireframe) + "\"Debug\":{\"SIO1Server\":true,\"SIO1ServerPort\":" + p +
+               ",\"SIO1Client\":false}}}\n";
     return emulatorHead(dither, cards, wireframe) +
            "\"Debug\":{\"SIO1Server\":false,\"SIO1Client\":true,\"SIO1Clienthost\":\"127.0.0.1\","
            "\"SIO1ClientPort\":" +
@@ -128,9 +132,12 @@ bool prepareConsole(const fs::path& dir, bool server, uint16_t port, std::string
         if (error) *error = "Cannot create " + utf8(dir) + ": " + ec.message();
         return false;
     }
-    for (const char* stale : {"capture.flag", "capture.gpd", "capture.err", "capture.gpd.part", "pause.flag"}) fs::remove(dir / stale, ec);
-    return writeText(dir / "pcsx.json", sio1 ? linkSettings(server, port, dither, cards, wireframe)
-                                                : noLinkSettings(dither, cards, wireframe), error) &&
+    for (const char* stale : {"capture.flag", "capture.gpd", "capture.err", "capture.gpd.part", "pause.flag"})
+        fs::remove(dir / stale, ec);
+    return writeText(
+               dir / "pcsx.json",
+               sio1 ? linkSettings(server, port, dither, cards, wireframe) : noLinkSettings(dither, cards, wireframe),
+               error) &&
            writeText(dir / "capturedir.lua", captureDirLua(dir), error);
 }
 
@@ -193,7 +200,8 @@ std::string linkReporterLua() {
            "    frames = 0\n"
            "    local host = 0\n"
            "    if Net.IsHost() then host = 1 end\n"
-           "    Debug.Log(\"splashedit-link: state \" .. Net.State() .. \" host \" .. host .. \" slot \" .. Net.LocalSlot() ..\n"
+           "    Debug.Log(\"splashedit-link: state \" .. Net.State() .. \" host \" .. host .. \" slot \" .. "
+           "Net.LocalSlot() ..\n"
            "              \" players \" .. Net.PlayerCount())\n"
            "end\n";
 }
@@ -213,8 +221,8 @@ bool parseLinkStatus(const std::string& line, LinkStatus* out) {
     if (at == std::string::npos) return false;
     LinkStatus s;
     int host = 0;
-    if (std::sscanf(line.c_str() + at + std::strlen(tag), "state %d host %d slot %d players %d", &s.state, &host, &s.slot,
-                    &s.players) != 4)
+    if (std::sscanf(line.c_str() + at + std::strlen(tag), "state %d host %d slot %d players %d", &s.state, &host,
+                    &s.slot, &s.players) != 4)
         return false;
     s.host = host != 0;
     if (out) *out = s;
@@ -224,15 +232,26 @@ bool parseLinkStatus(const std::string& line, LinkStatus* out) {
 std::string describeLinkStatus(const LinkStatus& s, bool networkId) {
     std::string line;
     switch (s.state) {
-        case 0: line = "Not linked: the scene has not called Net.Connect()"; break;
-        case 1: line = "Connecting..."; break;
-        case 2:
-            line = "Linked \xc2\xb7 slot " + std::to_string(s.slot) + (s.host ? " \xc2\xb7 host" : " \xc2\xb7 not host") +
-                   " \xc2\xb7 " + std::to_string(s.players) + " players";
+        case 0:
+            line = "Not linked: the scene has not called Net.Connect()";
             break;
-        case 3: line = "Link refused: the other console runs another engine version"; break;
-        case 4: line = "Link refused: the other console runs another scene"; break;
-        default: line = "Link state " + std::to_string(s.state); break;
+        case 1:
+            line = "Connecting...";
+            break;
+        case 2:
+            line = "Linked \xc2\xb7 slot " + std::to_string(s.slot) +
+                   (s.host ? " \xc2\xb7 host" : " \xc2\xb7 not host") + " \xc2\xb7 " + std::to_string(s.players) +
+                   " players";
+            break;
+        case 3:
+            line = "Link refused: the other console runs another engine version";
+            break;
+        case 4:
+            line = "Link refused: the other console runs another scene";
+            break;
+        default:
+            line = "Link state " + std::to_string(s.state);
+            break;
     }
     if (!networkId) line += " \xc2\xb7 no Network id: set one in Scene > Network";
     return line;

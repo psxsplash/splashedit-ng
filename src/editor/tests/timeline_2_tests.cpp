@@ -39,11 +39,14 @@ void testSeqRenameLua() {
               "Animation.Play(\"run\", {loop = true, onComplete = function() Animation.Stop() end})\n"
               "Cutscene.Play(\"walk\") SkinnedAnim.Play(\"walk\", \"walk\") Animation.Find(\"walk\")\n" &&
           n == 7);
-    CHECK(editor::renameSeqInLua(an, SeqKind::Cutscene, "walk", "run", &n).find("Cutscene.Play(\"run\")") != std::string::npos &&
+    CHECK(editor::renameSeqInLua(an, SeqKind::Cutscene, "walk", "run", &n).find("Cutscene.Play(\"run\")") !=
+              std::string::npos &&
           n == 1);
     // The new name is quoted for the literal it lands in.
-    CHECK(editor::renameSeqInLua("Animation.Play('walk')", SeqKind::Animation, "walk", "it's", &n) == "Animation.Play('it\\'s')");
-    CHECK(editor::renameSeqInLua("x = 1 -- nothing\n", SeqKind::Animation, "walk", "run", &n) == "x = 1 -- nothing\n" && n == 0);
+    CHECK(editor::renameSeqInLua("Animation.Play('walk')", SeqKind::Animation, "walk", "it's", &n) ==
+          "Animation.Play('it\\'s')");
+    CHECK(editor::renameSeqInLua("x = 1 -- nothing\n", SeqKind::Animation, "walk", "run", &n) == "x = 1 -- nothing\n" &&
+          n == 0);
 }
 
 // Renaming a sequence rewrites the scene's scripts on disk in the same undo
@@ -95,7 +98,8 @@ void testSeqRenameScripts() {
     CHECK(sr.refs == 2 && sr.failed.empty() &&
           (sr.files == std::vector<std::string>{"scripts/obj.lua", "scripts/trig.lua"}));
     CHECK(get("scripts/obj.lua") == "function onCreate(self)\r\n  Cutscene.Play(\"opening\")\r\nend\r\n");
-    CHECK(get("scripts/trig.lua") == "function onTriggerEnter(e) Cutscene.Play('opening') Animation.Play('intro') end\n");
+    CHECK(get("scripts/trig.lua") ==
+          "function onTriggerEnter(e) Cutscene.Play('opening') Animation.Play('intro') end\n");
     CHECK(get("scene.lua") == scn && get("scripts/other.lua") == other);
     CHECK(d.assetsId() != assets);  // open script tabs reload from this
     // One step: undo puts the name and the files back, redo again.
@@ -130,26 +134,26 @@ void testSeqRenameScriptVars() {
     auto put = [&](const char* p, const std::string& text) { std::ofstream(dir / p, std::ios::binary) << text; };
     auto get = [&](const char* p) { return fileBytes(dir / p); };
     const std::string scn =
-        "local seq = \"intro\"\n"                            // 1 local, played: rewritten
-        "Cutscene.Play(seq)\n"                               // 2
-        "current = 'intro'\n"                                // 3 global, played: rewritten
+        "local seq = \"intro\"\n"  // 1 local, played: rewritten
+        "Cutscene.Play(seq)\n"     // 2
+        "current = 'intro'\n"      // 3 global, played: rewritten
         "function onSceneCreationEnd() Cutscene.Play(current) end\n"
-        "local said = \"intro\" -- dialogue\n"               // 5 never played: left
+        "local said = \"intro\" -- dialogue\n"  // 5 never played: left
         "print(said)\n"
-        "local spin = \"intro\"\n"                           // 7 an animation's: left
+        "local spin = \"intro\"\n"  // 7 an animation's: left
         "Animation.Play(spin)\n"
-        "local a, b = 1, \"intro\"\n"                        // 9 second of two: rewritten
+        "local a, b = 1, \"intro\"\n"  // 9 second of two: rewritten
         "Cutscene.Play(b, {loop = true})\n"
-        "local t = {name = \"intro\"}\n"                     // 11 a table field: left
+        "local t = {name = \"intro\"}\n"  // 11 a table field: left
         "Cutscene.Play(t.name)\n"
-        "do local cue = \"intro\" print(cue) end\n"          // 13 another variable of that name: left
-        "cue = \"intro\"\n"                                  // 14 the global played: rewritten
+        "do local cue = \"intro\" print(cue) end\n"  // 13 another variable of that name: left
+        "cue = \"intro\"\n"                          // 14 the global played: rewritten
         "Cutscene.Play(cue)\n"
-        "Cutscene.Play(\"intro\")\n"                         // 16 a literal call: rewritten
-        "local joined = \"intro\" .. \"!\"\n"                // 17 not the whole value: left
+        "Cutscene.Play(\"intro\")\n"           // 16 a literal call: rewritten
+        "local joined = \"intro\" .. \"!\"\n"  // 17 not the whole value: left
         "Cutscene.Play(joined)\n"
-        "print(\"caf\xc3\xa9\") Animation.Play(\"intro\")\n"   // 19 an animation's: left, not listed
-        "if Animation.IsPlaying(\"intro\") then end\n";      // 20 an animation's: left, not listed
+        "print(\"caf\xc3\xa9\") Animation.Play(\"intro\")\n"  // 19 an animation's: left, not listed
+        "if Animation.IsPlaying(\"intro\") then end\n";       // 20 an animation's: left, not listed
     std::string want = scn;
     for (const char* line : {"local seq = \"", "current = '", "local a, b = 1, \"", "\ncue = \"", "Cutscene.Play(\""}) {
         const size_t at = want.find(line) + std::strlen(line);
@@ -164,7 +168,8 @@ void testSeqRenameScriptVars() {
     CHECK(editor::renameSeqInLua(scn, SeqKind::Cutscene, "intro", "opening", &n) == want && n == 5);
     // An animation rename takes the Animation variable, and none of the cutscene's.
     const std::string anim = editor::renameSeqInLua(scn, SeqKind::Animation, "intro", "turn", &n);
-    CHECK(n == 3 && anim.find("local spin = \"turn\"\n") != std::string::npos && anim.find("local seq = \"intro\"") != std::string::npos);
+    CHECK(n == 3 && anim.find("local spin = \"turn\"\n") != std::string::npos &&
+          anim.find("local seq = \"intro\"") != std::string::npos);
 
     splash::Scene sc;
     splash::Object o;
@@ -227,7 +232,7 @@ void testTimelineUiPositionStart() {
     cv.elements = {bar, mid, neg, line};
     CHECK((splash::uiPositionTrackStart(bar) == std::array<int, 2>{278, 219}));  // on screen at 280, 220
     CHECK((splash::uiPositionTrackStart(mid) == std::array<int, 2>{150, 124}));
-    CHECK((splash::uiPositionTrackStart(neg) == std::array<int, 2>{0, 3}));      // the runtime clamps at 0
+    CHECK((splash::uiPositionTrackStart(neg) == std::array<int, 2>{0, 3}));  // the runtime clamps at 0
     CHECK((splash::uiPositionTrackStart(line) == std::array<int, 2>{7, 9}));
 
     splash::Scene sc;
@@ -417,13 +422,14 @@ void testTimelineRetarget() {
     size_t h = d.historySize();
     CHECK(editor::setTrackTarget(d, ref, 2, "Barrel"));
     CHECK(d.historySize() == h + 1 && d.scene().cutscenes[0].tracks[2].target == "Barrel");
-    CHECK(d.scene().cutscenes[0].tracks[2].keyframes.size() == 1 && d.scene().cutscenes[0].tracks[2].keyframes[0].value[1] == 90);
+    CHECK(d.scene().cutscenes[0].tracks[2].keyframes.size() == 1 &&
+          d.scene().cutscenes[0].tracks[2].keyframes[0].value[1] == 90);
     CHECK(d.undo() && d.scene().cutscenes[0].tracks[2].target == "Crate");
     h = d.historySize();
     CHECK(!editor::setTrackTarget(d, ref, 0, "Barrel"));  // Barrel already has a position track
     CHECK(!editor::setTrackTarget(d, ref, 0, "Crate"));   // unchanged
     CHECK(!editor::setTrackTarget(d, ref, 0, ""));
-    CHECK(!editor::setTrackTarget(d, ref, 3, "Crate"));   // the camera has no target
+    CHECK(!editor::setTrackTarget(d, ref, 3, "Crate"));  // the camera has no target
     CHECK(!editor::setTrackTarget(d, ref, 9, "Crate"));
     CHECK(d.historySize() == h);
 }
@@ -458,8 +464,8 @@ void testTimelineDuplicateTrack() {
     CHECK(tr.size() == 4);
     CHECK(tr[0].target == "Crate" && tr[0].keyframes.size() == 2);
     CHECK(tr.size() == 4 && tr[3].type == TrackType::ObjectRotation && tr[3].target == "Barrel");
-    CHECK(tr.size() == 4 && tr[3].keyframes.size() == 2 && tr[3].keyframes[0].frame == 10 && tr[3].keyframes[0].value[1] == 90 &&
-          tr[3].keyframes[1].frame == 30 && tr[3].keyframes[1].value[1] == 180);
+    CHECK(tr.size() == 4 && tr[3].keyframes.size() == 2 && tr[3].keyframes[0].frame == 10 &&
+          tr[3].keyframes[0].value[1] == 90 && tr[3].keyframes[1].frame == 30 && tr[3].keyframes[1].value[1] == 180);
     // The copy is its own: a key added to it leaves the original as it was.
     CHECK(editor::addKey(d, ref, 3, 50, editor::KeyValue{0, 10, 0}));
     const std::vector<splash::CutsceneTrack>& after = d.scene().cutscenes[0].tracks;
@@ -471,11 +477,11 @@ void testTimelineDuplicateTrack() {
     CHECK(editor::duplicateTrack(d, ref, 1, "Barrel") == -1);  // its own target
     CHECK(editor::duplicateTrack(d, ref, 0, "Crate") == -1);
     CHECK(editor::duplicateTrack(d, ref, 0, "") == -1);
-    CHECK(editor::duplicateTrack(d, ref, 2, "Crate") == -1);   // the camera has no target
+    CHECK(editor::duplicateTrack(d, ref, 2, "Crate") == -1);  // the camera has no target
     CHECK(editor::duplicateTrack(d, ref, 9, "Crate") == -1);
     CHECK(editor::addTrack(d, ref, TrackType::ObjectRotation, "Box") == 3);
     h = d.historySize();
-    CHECK(editor::duplicateTrack(d, ref, 0, "Box") == -1);     // Box already has a rotation track
+    CHECK(editor::duplicateTrack(d, ref, 0, "Box") == -1);  // Box already has a rotation track
     CHECK(d.historySize() == h && d.scene().cutscenes[0].tracks.size() == 4);
 }
 
@@ -512,7 +518,8 @@ void testTimelineFixedSample() {
     splash::CutsceneTrack late = trackOf(TrackType::ObjectPosition, {{10, 1.0f}});
     CHECK(editor::sampleFixedRaw(late, 5, {0, 0, 1}, 100)[2] == int16_t(41 + ((0 - 41) * 2048 >> 12)));
     // On the keys and past the end: the keys' packed values exactly.
-    CHECK(editor::sampleFixedRaw(t, 3, {0, 0, 0}, 100)[0] == -41 && editor::sampleFixedRaw(t, 9, {0, 0, 0}, 100)[0] == -41);
+    CHECK(editor::sampleFixedRaw(t, 3, {0, 0, 0}, 100)[0] == -41 &&
+          editor::sampleFixedRaw(t, 9, {0, 0, 0}, 100)[0] == -41);
     CHECK(editor::sampleFixedRaw(t, 0, {0, 0, 0}, 100)[0] == 0);
     // Angles: degrees * 1024 / 180, X negated; colours to 0..255.
     CHECK((editor::encodeValue(TrackType::ObjectRotation, {90, 45, 0}, 100) == editor::FixedValue{-512, 256, 0}));
@@ -612,7 +619,8 @@ void testTimelinePreviewMore() {
     const editor::LightPose& lp = p.lights.at("Lamp");
     // Halfway into the first colour key, from the light's own white: 255 + (-255 * 2048 >> 12) = 127, not 127.5.
     CHECK(lp.color && std::fabs((*lp.color)[0] - 127 / 255.0f) < 1e-6f && (*lp.color)[2] == 1.0f);
-    CHECK(lp.intensity && *lp.intensity == 2.0f && lp.enabled == false && lp.radius && std::fabs(*lp.radius - 4) < 0.025f);
+    CHECK(lp.intensity && *lp.intensity == 2.0f && lp.enabled == false && lp.radius &&
+          std::fabs(*lp.radius - 4) < 0.025f);
     CHECK(lp.position && std::fabs(lp.position->y - 5) < 0.025f);
     CHECK(p.objects.at("Crate").uvOffset && (*p.objects.at("Crate").uvOffset == std::array<float, 2>{8, 16}));
     // Camera H blends from the runtime's 120.
@@ -620,7 +628,8 @@ void testTimelinePreviewMore() {
     splash::Scene posed = d.scene();
     editor::applyPreview(posed, p);
     const splash::LightComponent& l = *posed.objects[0].light;
-    CHECK(!l.enabled && l.intensity == 2.0f && std::fabs(l.range - 4) < 0.025f && std::fabs(posed.objects[0].transform.position.y - 5) < 0.025f);
+    CHECK(!l.enabled && l.intensity == 2.0f && std::fabs(l.range - 4) < 0.025f &&
+          std::fabs(posed.objects[0].transform.position.y - 5) < 0.025f);
     CHECK(d.scene().objects[0].light->enabled && d.scene().objects[0].light->intensity == 1.0f);
     CHECK(editor::samplePreview(d, ref, 3).lights.at("Lamp").enabled == true);
 }
@@ -643,7 +652,8 @@ void testScreenFx() {
     // Kinds: no target, cutscenes only, trail on/off, the fade colour held key to key.
     for (int t = 19; t <= 23; t++) {
         CHECK(splash::isScreenTrack(TrackType(t)) && !editor::needsTarget(TrackType(t)));
-        CHECK(editor::allowedIn(editor::SeqKind::Cutscene, TrackType(t)) && !editor::allowedIn(editor::SeqKind::Animation, TrackType(t)));
+        CHECK(editor::allowedIn(editor::SeqKind::Cutscene, TrackType(t)) &&
+              !editor::allowedIn(editor::SeqKind::Animation, TrackType(t)));
     }
     CHECK(!splash::isScreenTrack(TrackType::LightEnabled));
     CHECK(editor::isDiscrete(TrackType::Trail) && !editor::isDiscrete(TrackType::ScreenFadeColor));
@@ -682,7 +692,8 @@ void testScreenFx() {
     CHECK(p.screen.trail == true && !p.empty());
     CHECK(editor::samplePreview(d, ref, 4).screen.trail == false);  // the runtime's initial value: off
     CHECK((*editor::samplePreview(d, ref, 20).screen.fadeColor == std::array<float, 3>{0, 0, 1}));
-    CHECK(editor::samplePreview(d, ref, 5).screen.letterbox && *editor::samplePreview(d, ref, 5).screen.letterbox == 16);
+    CHECK(editor::samplePreview(d, ref, 5).screen.letterbox &&
+          *editor::samplePreview(d, ref, 5).screen.letterbox == 16);
 
     // The export: a cutscene with screen tracks packs, an animation with one is an error.
     const fs::path project = g_outDir / "screenfx";
@@ -731,10 +742,10 @@ void testScreenFx() {
 // Fixture: tests/particles/particles.scene (Fountain is emitter 0, Sparks 1).
 void testParticleTrack() {
     namespace fs = std::filesystem;
-    using splash::Interp;
-    using splash::TrackType;
     using roomtest::rd16;
     using roomtest::rd32;
+    using splash::Interp;
+    using splash::TrackType;
     const TrackType pt = TrackType::ParticleEvent;
     CHECK(int(pt) == 24 && std::string(editor::trackTypeName(pt)) == "Particles");
     CHECK(editor::isEventTrack(pt) && editor::isStepped(pt) && !editor::isDiscrete(pt) && editor::valueCount(pt) == 2);
@@ -792,8 +803,9 @@ void testParticleTrack() {
     // The scene file keeps it.
     splash::saveScene(d.scene(), dir / "a.scene");
     const splash::Scene back = splash::loadScene(dir / "a.scene");
-    CHECK(back.cutscenes.size() == 1 && back.cutscenes[0].tracks.size() == 1 && back.cutscenes[0].tracks[0].type == pt &&
-          back.cutscenes[0].tracks[0].target == "Sparks" && back.animations[0].tracks[0].type == pt);
+    CHECK(back.cutscenes.size() == 1 && back.cutscenes[0].tracks.size() == 1 &&
+          back.cutscenes[0].tracks[0].type == pt && back.cutscenes[0].tracks[0].target == "Sparks" &&
+          back.animations[0].tracks[0].type == pt);
 
     // Export: track type 24, the index byte is Sparks' table index (1), no name.
     splash::ExportResult res = splash::exportSplashpack(d.scene(), project, dir / "p.splashpack");
@@ -832,7 +844,8 @@ void testParticleTrack() {
         splash::Scene bad = d.scene();
         bad.cutscenes[0].tracks[0].target = "Crate";
         splash::ExportResult r = splash::exportSplashpack(bad, project, dir / "bad.splashpack");
-        CHECK(!r.ok() && !r.errors.empty() && r.errors[0].find("no particle emitter named 'Crate'") != std::string::npos);
+        CHECK(!r.ok() && !r.errors.empty() &&
+              r.errors[0].find("no particle emitter named 'Crate'") != std::string::npos);
         bad.cutscenes[0].tracks[0].target = "Sparks";
         bad.cutscenes[0].tracks[0].keyframes[0].value[0] = 5;
         r = splash::exportSplashpack(bad, project, dir / "bad.splashpack");
@@ -848,14 +861,15 @@ void testParticleTrack() {
 // Fixture: roomtest::twoRooms ("Room A" is room 0, "Room B" room 1).
 void testRoomAndLuaEventTracks() {
     namespace fs = std::filesystem;
-    using splash::Interp;
-    using splash::TrackType;
     using roomtest::rd16;
     using roomtest::rd32;
     using roomtest::rdi16;
+    using splash::Interp;
+    using splash::TrackType;
     const TrackType rt = TrackType::RoomVisible, lt = TrackType::LuaEvent;
     CHECK(int(rt) == 25 && int(lt) == 26);
-    CHECK(std::string(editor::trackTypeName(rt)) == "Room Visibility" && std::string(editor::trackTypeName(lt)) == "Lua Event");
+    CHECK(std::string(editor::trackTypeName(rt)) == "Room Visibility" &&
+          std::string(editor::trackTypeName(lt)) == "Lua Event");
     for (TrackType t : {rt, lt}) {
         CHECK(splash::isCommandTrack(t) && editor::isEventTrack(t) && editor::isStepped(t) && !editor::isDiscrete(t));
         CHECK(!editor::needsTarget(t) && !splash::isScreenTrack(t) && !splash::isLightTrack(t));
@@ -868,10 +882,11 @@ void testRoomAndLuaEventTracks() {
     CHECK((editor::encodeValue(lt, {3, -5, 9}, 100) == editor::FixedValue{3, -5, 0}));
 
     // The constants: Lua names, ids as given, in list order.
-    CHECK(splash::isLuaName("Door") && splash::isLuaName("_x9") && !splash::isLuaName("9x") && !splash::isLuaName("end") &&
-          !splash::isLuaName("a-b") && !splash::isLuaName(""));
+    CHECK(splash::isLuaName("Door") && splash::isLuaName("_x9") && !splash::isLuaName("9x") &&
+          !splash::isLuaName("end") && !splash::isLuaName("a-b") && !splash::isLuaName(""));
     std::vector<splash::TimelineEvent> evs = {{"Door", 3, {}}, {"Alarm", 1, {}}};
-    CHECK(splash::timelineEventsLua(evs).find("_G.TimelineEvents = {\n    Door = 3,\n    Alarm = 1,\n}\n") != std::string::npos);
+    CHECK(splash::timelineEventsLua(evs).find("_G.TimelineEvents = {\n    Door = 3,\n    Alarm = 1,\n}\n") !=
+          std::string::npos);
     CHECK(splash::timelineEventsLua({}).empty());
     CHECK(splash::timelineEventProblems(evs).empty());
     CHECK(splash::nextTimelineEventId(evs) == 4 && splash::nextTimelineEventId({}) == 1);
@@ -902,9 +917,11 @@ void testRoomAndLuaEventTracks() {
     CHECK(editor::trackLabel((*editor::seqTracks(d, anim))[0]) == "Lua: Event");
     // New keys: room 0 hidden; the first named event (Door, id 3), arg 0. Step.
     const std::optional<editor::KeyRef> r1 = editor::addKey(d, cut, ct, 10);
-    CHECK(r1 && (editor::key(d, cut, *r1)->value == editor::KeyValue{0, 0, 0}) && editor::key(d, cut, *r1)->interp == Interp::Step);
+    CHECK(r1 && (editor::key(d, cut, *r1)->value == editor::KeyValue{0, 0, 0}) &&
+          editor::key(d, cut, *r1)->interp == Interp::Step);
     const std::optional<editor::KeyRef> l1 = editor::addKey(d, anim, at, 4);
-    CHECK(l1 && (editor::key(d, anim, *l1)->value == editor::KeyValue{3, 0, 0}) && editor::key(d, anim, *l1)->interp == Interp::Step);
+    CHECK(l1 && (editor::key(d, anim, *l1)->value == editor::KeyValue{3, 0, 0}) &&
+          editor::key(d, anim, *l1)->interp == Interp::Step);
     if (!r1 || !l1) return;
     // Room 1 hidden but forced at 10 (force without visible still hides), room 0
     // shown at 20: visible and force differ in each key, so a swap shows.
@@ -914,7 +931,8 @@ void testRoomAndLuaEventTracks() {
     CHECK(editor::setKeysComponent(d, anim, {*l1}, 1, {-5.0f}));
     // A new event takes the next id after the largest; a bad or taken name is refused.
     CHECK(editor::addTimelineEvent(d, "Bell") == std::optional<int>(4));
-    CHECK(!editor::addTimelineEvent(d, "Door") && !editor::addTimelineEvent(d, "9lives") && !editor::addTimelineEvent(d, "end"));
+    CHECK(!editor::addTimelineEvent(d, "Door") && !editor::addTimelineEvent(d, "9lives") &&
+          !editor::addTimelineEvent(d, "end"));
     CHECK(d.scene().timelineEvents.size() == 3 && d.scene().timelineEvents[2].name == "Bell");
     CHECK(d.undo() && d.scene().timelineEvents.size() == 2);
     CHECK(editor::addTimelineEvent(d, "Bell") == std::optional<int>(4));
@@ -925,8 +943,9 @@ void testRoomAndLuaEventTracks() {
     // The scene file keeps the tracks and the events.
     splash::saveScene(d.scene(), dir / "a.scene");
     const splash::Scene back = splash::loadScene(dir / "a.scene");
-    CHECK(back.cutscenes.size() == 1 && back.cutscenes[0].tracks.size() == 1 && back.cutscenes[0].tracks[0].type == rt &&
-          back.cutscenes[0].tracks[0].target.empty() && back.animations[0].tracks[0].type == lt);
+    CHECK(back.cutscenes.size() == 1 && back.cutscenes[0].tracks.size() == 1 &&
+          back.cutscenes[0].tracks[0].type == rt && back.cutscenes[0].tracks[0].target.empty() &&
+          back.animations[0].tracks[0].type == lt);
     CHECK(back.timelineEvents.size() == 3 && back.timelineEvents[0].name == "Door" && back.timelineEvents[0].id == 3 &&
           back.timelineEvents[2].name == "Bell" && back.timelineEvents[2].id == 4);
     CHECK(roomtest::readAll(dir / "a.scene").find("\"type\": \"roomVisible\"") != std::string::npos &&
@@ -950,10 +969,11 @@ void testRoomAndLuaEventTracks() {
         CHECK(tr != 0);
         if (tr) {
             // Type 25, two keys, no name, no index byte.
-            CHECK(uint8_t(b[tr]) == 25 && uint8_t(b[tr + 1]) == 2 && uint8_t(b[tr + 2]) == 0 && uint8_t(b[tr + 3]) == 0 &&
-                  rd32(b, tr + 4) == 0);
+            CHECK(uint8_t(b[tr]) == 25 && uint8_t(b[tr + 1]) == 2 && uint8_t(b[tr + 2]) == 0 &&
+                  uint8_t(b[tr + 3]) == 0 && rd32(b, tr + 4) == 0);
             const size_t keys = size_t(rd32(b, tr + 8));
-            CHECK(rd16(b, keys) == ((1 << 13) | 10) && rd16(b, keys + 2) == 1 && rd16(b, keys + 4) == 0 && rd16(b, keys + 6) == 1);
+            CHECK(rd16(b, keys) == ((1 << 13) | 10) && rd16(b, keys + 2) == 1 && rd16(b, keys + 4) == 0 &&
+                  rd16(b, keys + 6) == 1);
             CHECK(rd16(b, keys + 8) == ((1 << 13) | 20) && rd16(b, keys + 10) == 0 && rd16(b, keys + 12) == 1 &&
                   rd16(b, keys + 14) == 0);
         }
@@ -962,9 +982,11 @@ void testRoomAndLuaEventTracks() {
         const size_t tr = firstTrack(104, 108);
         CHECK(tr != 0);
         if (tr) {
-            CHECK(uint8_t(b[tr]) == 26 && uint8_t(b[tr + 1]) == 2 && uint8_t(b[tr + 2]) == 0 && uint8_t(b[tr + 3]) == 0);
+            CHECK(uint8_t(b[tr]) == 26 && uint8_t(b[tr + 1]) == 2 && uint8_t(b[tr + 2]) == 0 &&
+                  uint8_t(b[tr + 3]) == 0);
             const size_t keys = size_t(rd32(b, tr + 8));
-            CHECK(rd16(b, keys) == ((1 << 13) | 4) && rdi16(b, keys + 2) == 3 && rdi16(b, keys + 4) == -5 && rdi16(b, keys + 6) == 0);
+            CHECK(rd16(b, keys) == ((1 << 13) | 4) && rdi16(b, keys + 2) == 3 && rdi16(b, keys + 4) == -5 &&
+                  rdi16(b, keys + 6) == 0);
             CHECK(rd16(b, keys + 8) == ((1 << 13) | 12) && rdi16(b, keys + 10) == 4 && rdi16(b, keys + 12) == 300);
         }
     }
@@ -1022,9 +1044,11 @@ void testTimelineEventEdits() {
           "  local s = 'TimelineEvents.Door' -- TimelineEvents.Door\n"
           "  my.TimelineEvents.Door = TimelineEvents.Doorbell\nend");
     CHECK(n == 2);
-    const std::vector<splash::TableRef> refs = splash::tableRefs("x = TimelineEvents.Door\ny = TimelineEvents.Dor\nz = TimelineEvents.Dor", "TimelineEvents");
+    const std::vector<splash::TableRef> refs =
+        splash::tableRefs("x = TimelineEvents.Door\ny = TimelineEvents.Dor\nz = TimelineEvents.Dor", "TimelineEvents");
     const std::vector<std::string> warned = splash::timelineEventRefWarnings("a.lua", refs, {{"Door", 3, {}}});
-    CHECK(warned.size() == 1 && warned[0].rfind("a.lua line 2: TimelineEvents.Dor: the scene has no Timeline event named 'Dor'", 0) == 0);
+    CHECK(warned.size() == 1 &&
+          warned[0].rfind("a.lua line 2: TimelineEvents.Dor: the scene has no Timeline event named 'Dor'", 0) == 0);
 
     const fs::path dir = g_outDir / "eventedits";
     fs::remove_all(dir);
@@ -1047,16 +1071,18 @@ void testTimelineEventEdits() {
     editor::Document d;
     CHECK(!d.load(dir, dir / "a.scene"));
     CHECK(editor::timelineEventUses(d, 3) == 1 && editor::timelineEventUses(d, 1) == 0);
-    CHECK(!editor::renameTimelineEvent(d, 3, "Alarm") && !editor::renameTimelineEvent(d, 3, "Door") && !editor::renameTimelineEvent(d, 3, "a b") &&
-          !editor::renameTimelineEvent(d, 9, "Gate"));
+    CHECK(!editor::renameTimelineEvent(d, 3, "Alarm") && !editor::renameTimelineEvent(d, 3, "Door") &&
+          !editor::renameTimelineEvent(d, 3, "a b") && !editor::renameTimelineEvent(d, 9, "Gate"));
     editor::ScriptRenames sr;
-    CHECK(editor::renameTimelineEvent(d, 3, "Gate", &sr) && sr.refs == 1 && sr.files == std::vector<std::string>{"scene.lua"});
+    CHECK(editor::renameTimelineEvent(d, 3, "Gate", &sr) && sr.refs == 1 &&
+          sr.files == std::vector<std::string>{"scene.lua"});
     CHECK(d.scene().timelineEvents[0].name == "Gate" && d.scene().timelineEvents[0].id == 3);
     CHECK(fileBytes(dir / "scene.lua").find("TimelineEvents.Gate") != std::string::npos);
     CHECK(d.undo() && d.scene().timelineEvents[0].name == "Door" && fileBytes(dir / "scene.lua") == before);
     // One a key fires stays.
     CHECK(!editor::removeTimelineEvent(d, 3) && !editor::removeTimelineEvent(d, 9));
-    CHECK(editor::removeTimelineEvent(d, 1) && d.scene().timelineEvents.size() == 1 && d.scene().timelineEvents[0].id == 3);
+    CHECK(editor::removeTimelineEvent(d, 1) && d.scene().timelineEvents.size() == 1 &&
+          d.scene().timelineEvents[0].id == 3);
     CHECK(d.undo() && d.scene().timelineEvents.size() == 2);
 }
 

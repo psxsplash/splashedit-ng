@@ -6,9 +6,6 @@
 // 320x240. The lighting is the exporter's (splashpack lighting.cpp: N.L,
 // 1 / d^2 for point and spot lights, the spot cone to the fourth, the sum
 // starting at the scene's ambient colour and clamped to 0.8 a channel); fog is the PS1 path's.
-#include "viewport/ps1view.h"
-#include "viewport/ps1view/internal.hh"
-
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -23,6 +20,8 @@
 #include "gl.h"
 #include "scene.hh"
 #include "unitymath.hh"
+#include "viewport/ps1view.h"
+#include "viewport/ps1view/internal.hh"
 
 namespace viewport {
 
@@ -238,7 +237,9 @@ Rows orthoAlong(splash::Vec3 fwd, splash::Vec3 c, float r) {
     const splash::Vec3 f = splash::normalized(fwd);
     const splash::Vec3 helper = std::fabs(f.y) < 0.9f ? splash::Vec3{0, 1, 0} : splash::Vec3{1, 0, 0};
     const splash::Vec3 x = splash::normalized(splash::cross(helper, f)), y = splash::cross(f, x);
-    auto row = [&](splash::Vec3 a) -> std::array<float, 4> { return {a.x / r, a.y / r, a.z / r, -splash::dot(a, c) / r}; };
+    auto row = [&](splash::Vec3 a) -> std::array<float, 4> {
+        return {a.x / r, a.y / r, a.z / r, -splash::dot(a, c) / r};
+    };
     const auto rx = row(x), ry = row(y), rz = row(f);
     return {rx[0], rx[1], rx[2], rx[3], ry[0], ry[1], ry[2], ry[3], rz[0], rz[1], rz[2], rz[3], 0, 0, 0, 1};
 }
@@ -253,10 +254,8 @@ Rows faceView(int face, splash::Vec3 at, float zn, float zf) {
     const splash::Vec3 x = splash::normalized(splash::cross(helper, f)), y = splash::cross(f, x);
     const float a = (zf + zn) / (zf - zn), b = -2 * zf * zn / (zf - zn);
     const float k = 1.f / kFaceTan;
-    return {x.x * k, x.y * k, x.z * k, -splash::dot(x, at) * k,
-            y.x * k, y.y * k, y.z * k, -splash::dot(y, at) * k,
-            f.x * a, f.y * a, f.z * a, -splash::dot(f, at) * a + b,
-            f.x,     f.y,     f.z,     -splash::dot(f, at)};
+    return {x.x * k, x.y * k, x.z * k, -splash::dot(x, at) * k,     y.x * k, y.y * k, y.z * k, -splash::dot(y, at) * k,
+            f.x * a, f.y * a, f.z * a, -splash::dot(f, at) * a + b, f.x,     f.y,     f.z,     -splash::dot(f, at)};
 }
 
 constexpr int kShadowSize = 2048;
@@ -364,7 +363,8 @@ bool Ps1View::bakeFull(const splash::BgCamera& cam, BakeShot* out) {
 
     glGenTextures(1, &shadow);
     glBindTexture(GL_TEXTURE_2D_ARRAY, shadow);
-    glTexImage3D_(GL_TEXTURE_2D_ARRAY, 0, GL_DEPTH_COMPONENT24, kShadowSize, kShadowSize, 6, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+    glTexImage3D_(GL_TEXTURE_2D_ARRAY, 0, GL_DEPTH_COMPONENT24, kShadowSize, kShadowSize, 6, 0, GL_DEPTH_COMPONENT,
+                  GL_FLOAT, nullptr);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D_ARRAY, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -494,7 +494,8 @@ bool Ps1View::bakeFull(const splash::BgCamera& cam, BakeShot* out) {
     const int sw = splash::kBgWidth, sh = splash::kBgHeight;
     if (small.size() != size_t(sw) * sh * 4) return false;
     out->rgba.assign(small.size(), 0);
-    for (int y = 0; y < sh; ++y) std::memcpy(&out->rgba[size_t(y) * sw * 4], &small[size_t(sh - 1 - y) * sw * 4], size_t(sw) * 4);
+    for (int y = 0; y < sh; ++y)
+        std::memcpy(&out->rgba[size_t(y) * sw * 4], &small[size_t(sh - 1 - y) * sw * 4], size_t(sw) * 4);
     return true;
 }
 

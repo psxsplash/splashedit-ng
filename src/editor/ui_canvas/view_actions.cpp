@@ -1,4 +1,7 @@
-#include "editor/ui_canvas_view.hh"
+#include <SDL3/SDL_clipboard.h>
+#include <SDL3/SDL_dialog.h>
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_stdinc.h>
 
 #include <algorithm>
 #include <cctype>
@@ -8,27 +11,22 @@
 #include <cstdio>
 #include <functional>
 #include <map>
-#include <utility>
-
-#include <SDL3/SDL_clipboard.h>
-#include <SDL3/SDL_dialog.h>
-#include <SDL3/SDL_error.h>
-#include <SDL3/SDL_stdinc.h>
-
 #include <mutex>
+#include <utility>
 
 #include "editor/document.hh"
 #include "editor/project.hh"
 #include "editor/strings_edit.hh"
 #include "editor/ui_canvas/view_internal.hh"
+#include "editor/ui_canvas_view.hh"
 #include "font.hh"
 #include "gl.h"
-#include "ui/file_dialog.h"
 #include "ui/colour_hex.hh"
+#include "ui/file_dialog.h"
 #include "ui/icons.h"
+#include "ui/scrub.hh"
 #include "ui/texture_image.h"
 #include "ui/theme.h"
-#include "ui/scrub.hh"
 #include "ui/widgets.h"
 
 namespace ui {
@@ -39,7 +37,6 @@ namespace uic = editor::uic;
 using splash::UICanvas;
 using splash::UIElement;
 using splash::UIElementType;
-
 
 // ---- Element commands
 
@@ -111,12 +108,15 @@ void CanvasView::paste(editor::Document& doc, bool atPointer, const std::array<i
     // At the pointer when it is over the canvas, snapped the way a drag is; else offset from the originals.
     std::array<int, 2> pos{};
     bool placed = forced != nullptr;
-    if (forced) pos = *forced;
-    else if (atPointer) placed = pointerOnCanvas(&pos);
+    if (forced)
+        pos = *forced;
+    else if (atPointer)
+        placed = pointerOnCanvas(&pos);
     if (placed && m_snap) {
         if (const std::optional<uic::Rect> b = uic::clipboardBounds(text, m_screen)) {
-            const uic::Snapped sn = uic::snapMove(doc.scene().canvases[size_t(sel.canvas)], -1, uic::Rect{pos[0], pos[1], b->w, b->h},
-                                                  m_screen, std::max(1, int(std::lround(6.0f / m_scale))));
+            const uic::Snapped sn =
+                uic::snapMove(doc.scene().canvases[size_t(sel.canvas)], -1, uic::Rect{pos[0], pos[1], b->w, b->h},
+                              m_screen, std::max(1, int(std::lround(6.0f / m_scale))));
             pos = {sn.rect.x, sn.rect.y};
         }
     }
@@ -126,8 +126,9 @@ void CanvasView::paste(editor::Document& doc, bool atPointer, const std::array<i
         statusBad = true;
         notice(status, true);
     } else if (r < 0) {
-        notice(text.find("splashedit-objects") != std::string::npos ? "The clipboard holds scene objects: paste them on the Scene tab"
-                                                                     : "The clipboard holds no UI elements",
+        notice(text.find("splashedit-objects") != std::string::npos
+                   ? "The clipboard holds scene objects: paste them on the Scene tab"
+                   : "The clipboard holds no UI elements",
                true);
     }
 }
@@ -169,7 +170,8 @@ void CanvasView::elementMenu(editor::Document& doc) {
             // Scripted tests: where the first row is and how far apart rows are.
             char buf[96];
             const ImVec2 p = ImGui::GetCursorScreenPos();
-            std::snprintf(buf, sizeof buf, "uicanvas: menu %.0f,%.0f step %.0f", p.x + 40, p.y + 11, 22 + ImGui::GetStyle().ItemSpacing.y);
+            std::snprintf(buf, sizeof buf, "uicanvas: menu %.0f,%.0f step %.0f", p.x + 40, p.y + 11,
+                          22 + ImGui::GetStyle().ItemSpacing.y);
             if (m_menuReported != buf) {
                 m_menuReported = buf;
                 std::printf("%s\n", buf);
@@ -178,7 +180,8 @@ void CanvasView::elementMenu(editor::Document& doc) {
         }
         if (menuItem(icon::x, color::textDim, "Cut", "Ctrl+X", any)) cut(doc);
         if (menuItem(icon::copy, color::textDim, "Copy", "Ctrl+C", any)) copy(doc);
-        if (menuItem(icon::plus, color::textDim, "Paste", "Ctrl+V", canPaste)) paste(doc, false, m_menuAtCanvas ? &m_menuAt : nullptr);
+        if (menuItem(icon::plus, color::textDim, "Paste", "Ctrl+V", canPaste))
+            paste(doc, false, m_menuAtCanvas ? &m_menuAt : nullptr);
         if (menuItem(icon::layers, color::textDim, "Duplicate", "Ctrl+D", any)) duplicate(doc);
         if (menuItem(icon::trash, color::bad, "Delete", "Del", any)) remove(doc);
         ImGui::Separator();
@@ -201,8 +204,10 @@ void CanvasView::keys(editor::Document& doc) {
     if (ctrl && !shift && pressed(ImGuiKey_V, false)) paste(doc);
     if (ctrl && !shift && pressed(ImGuiKey_0, false)) m_zoom = 0, m_pan = ImVec2(0, 0);
     if (ctrl && !shift && pressed(ImGuiKey_1, false)) m_zoom = 1, m_pan = ImVec2(0, 0);
-    if (ctrl && (pressed(ImGuiKey_Equal) || pressed(ImGuiKey_KeypadAdd))) zoomAt(stepZoom(m_scale, 1), m_area.GetCenter());
-    if (ctrl && (pressed(ImGuiKey_Minus) || pressed(ImGuiKey_KeypadSubtract))) zoomAt(stepZoom(m_scale, -1), m_area.GetCenter());
+    if (ctrl && (pressed(ImGuiKey_Equal) || pressed(ImGuiKey_KeypadAdd)))
+        zoomAt(stepZoom(m_scale, 1), m_area.GetCenter());
+    if (ctrl && (pressed(ImGuiKey_Minus) || pressed(ImGuiKey_KeypadSubtract)))
+        zoomAt(stepZoom(m_scale, -1), m_area.GetCenter());
     const std::vector<int> sels = uic::selectedElements(doc);
     if (sels.empty()) return;
     const int c = sel.canvas, e = sel.element;
@@ -259,9 +264,10 @@ void CanvasView::drawInspector(ImDrawList* dl, ImRect r, float y, editor::Docume
     if (reportLayout) {
         // Scripted tests: what the inspector shows when that changes.
         const size_t n = uic::selectedElements(doc).size();
-        const std::string what = n > 1 ? std::to_string(n) + " elements"
-                                 : n == 1 ? "element " + doc.scene().canvases[size_t(sel.canvas)].elements[size_t(sel.element)].name
-                                          : "canvas";
+        const std::string what =
+            n > 1    ? std::to_string(n) + " elements"
+            : n == 1 ? "element " + doc.scene().canvases[size_t(sel.canvas)].elements[size_t(sel.element)].name
+                     : "canvas";
         if (m_inspReported != what) {
             m_inspReported = what;
             std::printf("uicanvas: inspector %s\n", what.c_str());

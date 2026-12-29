@@ -70,8 +70,23 @@ Rect boundsOf(const splash::UIElement& e, Screen s);
 // through it. Ascending indices; for a rubber band.
 std::vector<int> elementsInBox(const splash::UICanvas& cv, Screen s, float x0, float y0, float x1, float y1);
 
-enum class Handle { None, Move, Left, Top, Right, Bottom, TopLeft, TopRight, BottomLeft, BottomRight, LineFrom, LineTo,
-                    PointA, PointB, PointC };
+enum class Handle {
+    None,
+    Move,
+    Left,
+    Top,
+    Right,
+    Bottom,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+    LineFrom,
+    LineTo,
+    PointA,
+    PointB,
+    PointC
+};
 // The resize handle of `r` at (x, y), within `slop` pixels of a corner or an
 // edge (corners first); Move inside it; None elsewhere.
 Handle hitHandle(Rect r, float x, float y, float slop);
@@ -87,7 +102,8 @@ Handle hitPointHandle(const splash::UIElement& e, Rect r, float x, float y, floa
 bool pointHandlesFit(Rect r, float room);
 // The handle of a selected triangle at (x, y): its rect's corners, then its
 // points where they fit, then the rest of the rect as hitHandle has it.
-Handle hitTriangleHandle(const splash::UIElement& e, Rect r, float x, float y, float slop, float inset, float knob, float room);
+Handle hitTriangleHandle(const splash::UIElement& e, Rect r, float x, float y, float slop, float inset, float knob,
+                         float room);
 // Puts point `i` (0..2) of a triangle at screen pixel (x, y), kept inside its
 // rect; returns where it went.
 std::array<int, 2> setTrianglePoint(splash::UIElement& e, int i, int x, int y, Screen s);
@@ -144,26 +160,28 @@ bool editElements(Document& doc, int c, const std::vector<int>& idx,
 // `get`'s value when it is the same for each element `idx` of `cv`, else
 // nullopt (mixed); nullopt too for none or an index that is not there.
 template <class Get>
-auto sharedValue(const splash::UICanvas& cv, const std::vector<int>& idx, Get get)
-    -> std::optional<std::decay_t<decltype(get(std::declval<const splash::UIElement&>()))>> {
+auto sharedValue(const splash::UICanvas& cv, const std::vector<int>& idx,
+                 Get get) -> std::optional<std::decay_t<decltype(get(std::declval<const splash::UIElement&>()))>> {
     std::optional<std::decay_t<decltype(get(std::declval<const splash::UIElement&>()))>> out;
     for (int i : idx) {
         if (i < 0 || size_t(i) >= cv.elements.size()) return std::nullopt;
         auto v = get(cv.elements[size_t(i)]);
-        if (!out) out = std::move(v);
-        else if (!(*out == v)) return std::nullopt;
+        if (!out)
+            out = std::move(v);
+        else if (!(*out == v))
+            return std::nullopt;
     }
     return out;
 }
 // Which fields the elements `idx` of `cv` all have, beyond position, visible
 // and colour. Type-specific ones only when every element is of that type.
 struct SharedFields {
-    bool look = false;      // none is of an unknown type: the appearance section
-    bool size = false;      // none is a line: size and anchor
-    bool blend = false;     // all can blend (boxes, bars, lines)
-    bool text = false;      // all are text: font
-    bool image = false;     // all are images without a sheet: bit depth and cutout
-    bool progress = false;  // all are progress bars: value and background
+    bool look = false;                   // none is of an unknown type: the appearance section
+    bool size = false;                   // none is a line: size and anchor
+    bool blend = false;                  // all can blend (boxes, bars, lines)
+    bool text = false;                   // all are text: font
+    bool image = false;                  // all are images without a sheet: bit depth and cutout
+    bool progress = false;               // all are progress bars: value and background
     const char* colourLabel = "Colour";  // Tint when all are images, Fill when all are bars
 };
 SharedFields sharedFields(const splash::UICanvas& cv, const std::vector<int>& idx);
@@ -180,7 +198,8 @@ bool snapImageToCell(Document& doc, int c, int e, Screen s);
 
 // Renaming the scene's loading canvas (SceneSettings::loadingCanvas) renames
 // that setting too, in the same undo step; deleting it leaves the name.
-bool editCanvas(Document& doc, int c, const std::function<void(splash::UICanvas&)>& fn, const std::string& mergeKey = {});
+bool editCanvas(Document& doc, int c, const std::function<void(splash::UICanvas&)>& fn,
+                const std::string& mergeKey = {});
 // A new element of `type` on top of canvas `c`, centred, named after its type
 // and numbered when taken. Selects it and returns its index (-1: no canvas).
 int addElement(Document& doc, int c, splash::UIElementType type, Screen s);
@@ -278,7 +297,7 @@ constexpr int kMaxFonts = 3;
 
 // Files the render reads, cached by path and settings until refresh().
 class Assets {
-public:
+  public:
     Assets();
     ~Assets();
     // Drops everything read from disk so it is read again (the project changed
@@ -295,7 +314,7 @@ public:
     // font or it cannot be built (the reason in *error).
     const splash::FontSheet* font(const splash::Scene& scene, const std::string& name, std::string* error = nullptr);
 
-private:
+  private:
     std::filesystem::path m_root;
     unsigned m_assetsId = ~0u;
     std::map<std::tuple<std::string, int, bool>, Texture> m_textures;
@@ -312,8 +331,8 @@ int textLeft(const splash::UIElement& e, Screen s, int width);
 
 // `text` in font `font` of `scene`, white, drawn by render() on an image just
 // big enough for it (its size in *size): a font's sample line.
-std::vector<uint32_t> renderSample(const splash::Scene& scene, Assets& assets, const std::string& font, const std::string& text,
-                                   uint32_t background, Screen* size);
+std::vector<uint32_t> renderSample(const splash::Scene& scene, Assets& assets, const std::string& font,
+                                   const std::string& text, uint32_t background, Screen* size);
 
 // The canvases with `show[c]` set drawn on a w x h RGBA image (0xAABBGGRR,
 // row 0 on top) as psxsplash draws them: canvases by sortOrder, elements in

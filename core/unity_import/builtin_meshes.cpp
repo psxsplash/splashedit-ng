@@ -1,6 +1,6 @@
-#include "unity_import_internal.h"
-
 #include <cmath>
+
+#include "unity_import_internal.h"
 
 namespace splash::unity {
 
@@ -24,15 +24,17 @@ void addTri(Mesh& m, int a, int b, int c, Vec3 out) {
 Mesh unityCube() {
     Mesh m;
     const float h = 0.5f;
-    m.positions = {{h, -h, h},  {-h, -h, h}, {h, h, h},   {-h, h, h},   {h, h, -h},  {-h, h, -h}, {h, -h, -h}, {-h, -h, -h},
-                   {h, h, h},   {-h, h, h},  {h, h, -h},  {-h, h, -h},  {h, -h, -h}, {h, -h, h},  {-h, -h, h}, {-h, -h, -h},
-                   {-h, -h, h}, {-h, h, h},  {-h, h, -h}, {-h, -h, -h}, {h, -h, -h}, {h, h, -h},  {h, h, h},   {h, -h, h}};
+    m.positions = {{h, -h, h},  {-h, -h, h},  {h, h, h},   {-h, h, h},   {h, h, -h},  {-h, h, -h},
+                   {h, -h, -h}, {-h, -h, -h}, {h, h, h},   {-h, h, h},   {h, h, -h},  {-h, h, -h},
+                   {h, -h, -h}, {h, -h, h},   {-h, -h, h}, {-h, -h, -h}, {-h, -h, h}, {-h, h, h},
+                   {-h, h, -h}, {-h, -h, -h}, {h, -h, -h}, {h, h, -h},   {h, h, h},   {h, -h, h}};
     m.normals = {{0, 0, 1},  {0, 0, 1},  {0, 0, 1},  {0, 0, 1},  {0, 1, 0},  {0, 1, 0},  {0, 0, -1}, {0, 0, -1},
                  {0, 1, 0},  {0, 1, 0},  {0, 0, -1}, {0, 0, -1}, {0, -1, 0}, {0, -1, 0}, {0, -1, 0}, {0, -1, 0},
                  {-1, 0, 0}, {-1, 0, 0}, {-1, 0, 0}, {-1, 0, 0}, {1, 0, 0},  {1, 0, 0},  {1, 0, 0},  {1, 0, 0}};
     m.uv = {{0, 0}, {1, 0}, {0, 1}, {1, 1}, {0, 1}, {1, 1}, {0, 1}, {1, 1}, {0, 0}, {1, 0}, {0, 0}, {1, 0},
             {0, 0}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, {0, 1}, {1, 1}, {1, 0}, {0, 0}, {0, 1}, {1, 1}, {1, 0}};
-    m.submeshes = {{0, 2, 3, 0, 3, 1, 8, 4, 5, 8, 5, 9, 10, 6, 7, 10, 7, 11, 12, 13, 14, 12, 14, 15, 16, 17, 18, 16, 18, 19, 20, 21, 22, 20, 22, 23}};
+    m.submeshes = {{0,  2,  3,  0,  3,  1,  8,  4,  5,  8,  5,  9,  10, 6,  7,  10, 7,  11,
+                    12, 13, 14, 12, 14, 15, 16, 17, 18, 16, 18, 19, 20, 21, 22, 20, 22, 23}};
     return m;
 }
 
@@ -85,7 +87,8 @@ void addRevolution(Mesh& m, const std::vector<Ring>& rings, int segs) {
     for (size_t k = 0; k + 1 < rings.size(); ++k)
         for (int s = 0; s < segs; ++s) {
             const int a = base + int(k) * (segs + 1) + s, b = a + 1, c = a + segs + 1, d = c + 1;
-            const Vec3 out = normalized(m.normals[size_t(a)] + m.normals[size_t(b)] + m.normals[size_t(c)] + m.normals[size_t(d)]);
+            const Vec3 out =
+                normalized(m.normals[size_t(a)] + m.normals[size_t(b)] + m.normals[size_t(c)] + m.normals[size_t(d)]);
             addTri(m, a, b, d, out);
             addTri(m, a, d, c, out);
         }
@@ -114,7 +117,8 @@ Mesh unitySphere() {
     std::vector<Ring> rs;
     for (int k = 0; k <= rings; ++k) {
         const float lat = -1.57079632679f + 3.14159265359f * float(k) / float(rings);
-        rs.push_back({0.5f * std::sin(lat), 0.5f * std::cos(lat), std::sin(lat), std::cos(lat), float(k) / float(rings)});
+        rs.push_back(
+            {0.5f * std::sin(lat), 0.5f * std::cos(lat), std::sin(lat), std::cos(lat), float(k) / float(rings)});
     }
     addRevolution(m, rs, segs);
     return m;
@@ -153,13 +157,20 @@ Mesh unityCapsule() {
 
 std::optional<Primitive> builtinMesh(long long fileId) {
     switch (fileId) {
-        case 10202: return Primitive{"cube", true, unityCube()};
-        case 10209: return Primitive{"plane", true, unityPlane()};
-        case 10210: return Primitive{"quad", true, unityQuad()};
-        case 10207: return Primitive{"sphere", false, unitySphere()};
-        case 10206: return Primitive{"cylinder", false, unityCylinder()};
-        case 10208: return Primitive{"capsule", false, unityCapsule()};
-        default: return std::nullopt;
+        case 10202:
+            return Primitive{"cube", true, unityCube()};
+        case 10209:
+            return Primitive{"plane", true, unityPlane()};
+        case 10210:
+            return Primitive{"quad", true, unityQuad()};
+        case 10207:
+            return Primitive{"sphere", false, unitySphere()};
+        case 10206:
+            return Primitive{"cylinder", false, unityCylinder()};
+        case 10208:
+            return Primitive{"capsule", false, unityCapsule()};
+        default:
+            return std::nullopt;
     }
 }
 

@@ -74,8 +74,8 @@ void discSettingsSection(ProjectSettings& cx) {
         }();
 
         const float stop = y;
-        const bool sOpen = section("s_disc", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::hardDrive, color::textDim, "Disc", true,
-                                   true, false);
+        const bool sOpen = section("s_disc", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::hardDrive, color::textDim,
+                                   "Disc", true, true, false);
         if (!sOpen) ImGui::PushClipRect(ImVec2(0, 0), ImVec2(0, 0), false);
         y += 34 + space::xs;
 
@@ -93,14 +93,15 @@ void discSettingsSection(ProjectSettings& cx) {
 
         // Boot logo: off, Export writes the psxsplash build without it.
         {
-            const ImRect br = row("ldisclogo", "Boot logo",
-                                  "On: the disc plays the psxsplash logo and jingle before your first scene. Off: Export puts the "
-                                  "psxsplash build without them on the disc, so the game starts straight in scene 0.");
+            const ImRect br =
+                row("ldisclogo", "Boot logo",
+                    "On: the disc plays the psxsplash logo and jingle before your first scene. Off: Export puts the "
+                    "psxsplash build without them on the disc, so the game starts straight in scene 0.");
             const ImRect sw(ImVec2(br.Min.x, br.GetCenter().y - 8), ImVec2(br.Min.x + 30, br.GetCenter().y + 8));
             nameRect("disc.bootlogo", sw);
             const char* state = ds.bootLogo ? "Logo and jingle before scene 0" : "Off: starts straight in scene 0";
-            text(dl, ImVec2(sw.Max.x + space::sm, centerY(f.regular, type::caption, br.Min.y, br.Max.y)), f.regular, type::caption,
-                 color::textFaint, state);
+            text(dl, ImVec2(sw.Max.x + space::sm, centerY(f.regular, type::caption, br.Min.y, br.Max.y)), f.regular,
+                 type::caption, color::textFaint, state);
             if (toggle("disclogo", sw, ds.bootLogo) && !root.empty()) {
                 splash::DiscSettings next = ds;
                 next.bootLogo = !ds.bootLogo;
@@ -112,11 +113,12 @@ void discSettingsSection(ProjectSettings& cx) {
 
         // Read speed: single for burned discs.
         {
-            const ImRect br = row("ldiscspeed", "Single speed",
-                                  "For burned discs. A console's laser can read a CD-R perfectly at single speed and "
-                                  "badly at double, where movies skip and scenes can fail to load. On: the whole disc "
-                                  "reads at single speed. Scenes load half as fast, and movies want encoding for single speed and "
-                                  "Movie.Play(name, {speed = 1}).");
+            const ImRect br =
+                row("ldiscspeed", "Single speed",
+                    "For burned discs. A console's laser can read a CD-R perfectly at single speed and "
+                    "badly at double, where movies skip and scenes can fail to load. On: the whole disc "
+                    "reads at single speed. Scenes load half as fast, and movies want encoding for single speed and "
+                    "Movie.Play(name, {speed = 1}).");
             const ImRect sw(ImVec2(br.Min.x, br.GetCenter().y - 8), ImVec2(br.Min.x + 30, br.GetCenter().y + 8));
             nameRect("disc.singlespeed", sw);
             const char* state = ds.singleSpeed ? "Reads at single speed" : "Off: reads at double speed";
@@ -134,14 +136,15 @@ void discSettingsSection(ProjectSettings& cx) {
         // Licence: none, the built-in psxsplash one, or a file.
         const int cur = ds.licence == "none" ? 0 : ds.licence.empty() || ds.licence == "psxsplash" ? 1 : 2;
         const std::string shown = cur == 0 ? "None" : cur == 1 ? "psxsplash" : licenceFile;
-        const ImRect lr = row("ldisclicence", "Licence",
-                              "The licence data in the disc's first 16 sectors. A retail console's BIOS checks it before booting; "
-                              "emulators and modded consoles do not need it. In pcsx-redux, the Japanese BIOSes and the "
-                              "European PSone's (4.4E, 4.5E) stop at the Sony screen for any logo but Sony's, the psxsplash "
-                              "one included; not measured on a console.");
+        const ImRect lr =
+            row("ldisclicence", "Licence",
+                "The licence data in the disc's first 16 sectors. A retail console's BIOS checks it before booting; "
+                "emulators and modded consoles do not need it. In pcsx-redux, the Japanese BIOSes and the "
+                "European PSone's (4.4E, 4.5E) stop at the Sony screen for any logo but Sony's, the psxsplash "
+                "one included; not measured on a console.");
         nameRect("disc.licence", lr);
-        const int pick =
-            dropdownMenu("disc.licence", lr, nullptr, shown.c_str(), {"None", "psxsplash", "Choose file...", "Build..."}, cur);
+        const int pick = dropdownMenu("disc.licence", lr, nullptr, shown.c_str(),
+                                      {"None", "psxsplash", "Choose file...", "Build..."}, cur);
         // The builder: rows under the licence's lines, drawn only while open.
         static bool buildOpen = false;
         static std::string buildTop, buildBottom, buildTmdName, buildTmdError;
@@ -191,13 +194,15 @@ void discSettingsSection(ProjectSettings& cx) {
             }
         } else if (pick == 2) {
             const std::string loc = utf8(root);
-            ui::showOpenFileDialog("licence", onLicencePicked, nullptr, kLicenceFilter, 2, root.empty() ? nullptr : loc.c_str(), false);
+            ui::showOpenFileDialog("licence", onLicencePicked, nullptr, kLicenceFilter, 2,
+                                   root.empty() ? nullptr : loc.c_str(), false);
         }
         // One dim line, then room for the error, there from the first frame
         // so nothing below moves when one shows.
-        const std::string about = cur == 0   ? "No licence data: with a Sony BIOS some emulators then glitch"
-                                  : cur == 1 ? "psxsplash licence, with its own boot logo. May not start on Japanese consoles"
-                                             : licenceFile;
+        const std::string about = cur == 0 ? "No licence data: with a Sony BIOS some emulators then glitch"
+                                  : cur == 1
+                                      ? "psxsplash licence, with its own boot logo. May not start on Japanese consoles"
+                                      : licenceFile;
         {
             // Fixed heights (two lines, then three), whatever the text wraps to.
             const float tx = x0 + space::sm, tw = x1 - space::sm - tx;
@@ -214,7 +219,8 @@ void discSettingsSection(ProjectSettings& cx) {
                 const fs::path p(std::u8string(ds.licence.begin(), ds.licence.end()));
                 const std::string full = utf8(p.is_relative() ? root / p : p);
                 if (!full.empty() && msg.rfind(full + ": ", 0) == 0) msg.erase(0, full.size() + 2);
-                for (size_t at; !full.empty() && (at = msg.find(full)) != std::string::npos;) msg.replace(at, full.size(), licenceFile);
+                for (size_t at; !full.empty() && (at = msg.find(full)) != std::string::npos;)
+                    msg.replace(at, full.size(), licenceFile);
                 const ImVec4 clip(er.Min.x, er.Min.y, er.Max.x, er.Max.y);
                 dl->AddText(f.regular, type::caption, er.Min, color::warn, msg.c_str(), nullptr, tw, &clip);
                 nameRect("disc.error", er);
@@ -257,10 +263,11 @@ void discSettingsSection(ProjectSettings& cx) {
                         "Build a licence from a logo (a TMD or a model) and two lines of text.", nullptr, tw);
             y += lineH + space::xs;
 
-            const ImRect mr = row("ldisclictmd", "Logo (.tmd or model)",
-                                  "The logo the BIOS shows: a TMD model of flat triangles, at most 14336 bytes. A model "
-                                  "(glTF, FBX, OBJ, .blend) is converted to flat triangles, as seen from the front, and "
-                                  "simplified when it does not fit.");
+            const ImRect mr =
+                row("ldisclictmd", "Logo (.tmd or model)",
+                    "The logo the BIOS shows: a TMD model of flat triangles, at most 14336 bytes. A model "
+                    "(glTF, FBX, OBJ, .blend) is converted to flat triangles, as seen from the front, and "
+                    "simplified when it does not fit.");
             const float bh = size::field + 6;
             const ImVec2 bp(mr.Min.x, mr.GetCenter().y - bh / 2);
             if (button("disc.licence.tmd", bp, nullptr, "Choose file...", ButtonKind::Secondary)) {
@@ -274,11 +281,13 @@ void discSettingsSection(ProjectSettings& cx) {
             dl->AddText(f.regular, type::caption, ImVec2(nameX, centerY(f.regular, type::caption, mr.Min.y, mr.Max.y)),
                         buildTmdName.empty() ? color::textFaint : color::text, tmdShown.c_str(), nullptr, 0.0f, &nclip);
             if (!buildModel.empty()) {
-                const ImRect sr = row("ldisclicsize", "Logo size",
-                                      "How large the converted model is drawn: 100% fills the stock logo's box (10 to 200%).");
+                const ImRect sr =
+                    row("ldisclicsize", "Logo size",
+                        "How large the converted model is drawn: 100% fills the stock logo's box (10 to 200%).");
                 nameRect("disc.licence.logosize", sr);
                 float v = float(buildLogoSize);
-                const FieldEdit fe = numberField("disclicsize", sr, std::to_string(buildLogoSize).c_str(), "%", 0, nullptr, &v, true);
+                const FieldEdit fe =
+                    numberField("disclicsize", sr, std::to_string(buildLogoSize).c_str(), "%", 0, nullptr, &v, true);
                 if (fe.changed) buildLogoSize = std::clamp(int(std::lround(v)), 10, 200);
                 // A conversion takes up to a second: a drag converts once, when released.
                 if ((fe.done || (fe.changed && !fe.scrubbed)) && buildLogoSize != buildConvertedSize) convertModel();
@@ -286,17 +295,19 @@ void discSettingsSection(ProjectSettings& cx) {
 
             static const char* const regionItems[3] = {"Japan", "America", "Europe"};
             const int curRegion = int(buildRegion);
-            const ImRect rr = row("ldisclicregion", "Region",
-                                  "The console region whose sector layout the licence takes. America and Europe allow a "
-                                  "38-byte bottom line.");
+            const ImRect rr =
+                row("ldisclicregion", "Region",
+                    "The console region whose sector layout the licence takes. America and Europe allow a "
+                    "38-byte bottom line.");
             nameRect("disc.licence.region", rr);
             const int rp = dropdownMenu("disc.licence.region", rr, nullptr, regionItems[curRegion],
                                         {regionItems[0], regionItems[1], regionItems[2]}, curRegion);
             if (rp >= 0) buildRegion = splash::LicenceRegion(rp);
             {
-                const char* note = "Japanese BIOSes and the European PSone's (4.4E, 4.5E) stop at the Sony screen for a "
-                                   "logo that is not Sony's; the SCPH-5500 goes to its menu for text that is not "
-                                   "Sony's (seen in pcsx-redux, not measured on a console).";
+                const char* note =
+                    "Japanese BIOSes and the European PSone's (4.4E, 4.5E) stop at the Sony screen for a "
+                    "logo that is not Sony's; the SCPH-5500 goes to its menu for text that is not "
+                    "Sony's (seen in pcsx-redux, not measured on a console).";
                 const float nh = f.regular->CalcTextSizeA(type::caption, FLT_MAX, tw, note).y;
                 dl->AddText(f.regular, type::caption, ImVec2(tx, y - 2), color::textFaint, note, nullptr, tw);
                 y += nh + space::xs;
@@ -305,12 +316,12 @@ void discSettingsSection(ProjectSettings& cx) {
             const std::string bottomTip = "The second line of text under the logo: printable ASCII, at most " +
                                           std::to_string(bottomMax) + " bytes.";
 
-            const ImRect topR = row("ldisclictop", "Top line", "The first line of text under the logo: printable ASCII, at most 32 bytes.");
+            const ImRect topR = row("ldisclictop", "Top line",
+                                    "The first line of text under the logo: printable ASCII, at most 32 bytes.");
             nameRect("disc.licence.top", topR);
             std::string typed;
             if (textField("disclictop", topR, buildTop, &typed, nullptr, 32)) buildTop = typed;
-            const ImRect botR =
-                row("ldisclicbottom", "Bottom line", bottomTip.c_str());
+            const ImRect botR = row("ldisclicbottom", "Bottom line", bottomTip.c_str());
             nameRect("disc.licence.bottom", botR);
             if (textField("disclicbottom", botR, buildBottom, &typed, nullptr, bottomMax)) buildBottom = typed;
 
@@ -327,30 +338,32 @@ void discSettingsSection(ProjectSettings& cx) {
                 status = "Bottom line: " + e2;
             } else {
                 good = true;
-                status = !buildConverted.empty()
-                             ? buildConverted
-                             : "TMD ok, " + std::to_string(c.triangles) + (c.triangles == 1 ? " triangle" : " triangles");
+                status = !buildConverted.empty() ? buildConverted
+                                                 : "TMD ok, " + std::to_string(c.triangles) +
+                                                       (c.triangles == 1 ? " triangle" : " triangles");
             }
             {
                 // Two lines, whatever the message wraps to, so the buttons stay put.
                 const ImRect sr(ImVec2(tx, y + space::xs - 2), ImVec2(tx + tw, y + space::xs - 2 + 2 * lineH));
                 const ImVec4 sclip(sr.Min.x, sr.Min.y, sr.Max.x, sr.Max.y);
-                dl->AddText(f.regular, type::caption, sr.Min, good ? color::textDim : color::warn, status.c_str(), nullptr, tw,
-                            &sclip);
+                dl->AddText(f.regular, type::caption, sr.Min, good ? color::textDim : color::warn, status.c_str(),
+                            nullptr, tw, &sclip);
                 nameRect("disc.licence.status", sr);
                 y += space::xs + 2 * lineH + space::xs;
             }
 
             const bool canBuild = good && !root.empty();
             ImGui::BeginDisabled(!canBuild);
-            const bool doBuild = button("disc.licence.build", ImVec2(tx, y), nullptr, "Build", ButtonKind::Primary, nullptr,
-                                        root.empty() ? "Open a project first" : "Writes custom-licence.dat in the project and uses it");
+            const bool doBuild =
+                button("disc.licence.build", ImVec2(tx, y), nullptr, "Build", ButtonKind::Primary, nullptr,
+                       root.empty() ? "Open a project first" : "Writes custom-licence.dat in the project and uses it");
             ImGui::EndDisabled();
-            const bool doCancel = button("disc.licence.cancel", ImVec2(tx + buttonWidth(nullptr, "Build") + space::sm, y), nullptr,
-                                         "Cancel", ButtonKind::Ghost);
+            const bool doCancel =
+                button("disc.licence.cancel", ImVec2(tx + buttonWidth(nullptr, "Build") + space::sm, y), nullptr,
+                       "Cancel", ButtonKind::Ghost);
             y += bh + space::sm;
-            scriptLine("disclicbuild", std::string("disc: licence build ") + splash::licenceRegionName(buildRegion) + " \"" +
-                                           buildTop + "\" \"" + buildBottom + "\" " + status);
+            scriptLine("disclicbuild", std::string("disc: licence build ") + splash::licenceRegionName(buildRegion) +
+                                           " \"" + buildTop + "\" \"" + buildBottom + "\" " + status);
             if (doBuild && canBuild) {
                 std::vector<uint8_t> bytes;
                 std::string err;
@@ -389,20 +402,23 @@ void discSettingsSection(ProjectSettings& cx) {
             const float bh = size::field + 6;
             ImGui::BeginDisabled(busy || root.empty());
             const char* label = busy ? "Booting..." : "Preview boot screen";
-            const bool doPreview =
-                button("disc.licence.preview", ImVec2(tx, y), nullptr, label, ButtonKind::Secondary, nullptr,
-                       root.empty() ? "Open a project first"
-                                    : "Boots this licence on the BIOS set in Play settings, in pcsx-redux, and shows its boot screen "
-                                      "(with no BIOS, or Simulated on, a software re-render of it)");
+            const bool doPreview = button(
+                "disc.licence.preview", ImVec2(tx, y), nullptr, label, ButtonKind::Secondary, nullptr,
+                root.empty()
+                    ? "Open a project first"
+                    : "Boots this licence on the BIOS set in Play settings, in pcsx-redux, and shows its boot screen "
+                      "(with no BIOS, or Simulated on, a software re-render of it)");
             ImGui::EndDisabled();
             const float swX = tx + buttonWidth(nullptr, label) + space::md, swY = y + bh / 2;
             const ImRect simSw(ImVec2(swX, swY - 8), ImVec2(swX + 30, swY + 8));
             nameRect("disc.licence.previewsim", simSw);
             if (toggle("previewsim", simSw, lp.simulated)) lp.simulated = !lp.simulated;
-            dl->AddText(f.regular, type::caption, ImVec2(simSw.Max.x + space::xs, swY - lineH / 2), color::textFaint, "Simulated");
+            dl->AddText(f.regular, type::caption, ImVec2(simSw.Max.x + space::xs, swY - lineH / 2), color::textFaint,
+                        "Simulated");
             y += bh + space::xs;
             if (doPreview && !busy && !root.empty()) startLicencePreview(st, root, ds.licence);
-            if (lp.status == "simulated" && !busy && !root.empty() && (lp.licence != ds.licence || now - lp.simAt > 1.0)) {
+            if (lp.status == "simulated" && !busy && !root.empty() &&
+                (lp.licence != ds.licence || now - lp.simAt > 1.0)) {
                 lp.simAt = now;
                 simulateLicencePreview(lp, root, ds.licence, lp.message.rfind("No BIOS", 0) == 0);
             }
@@ -412,8 +428,8 @@ void discSettingsSection(ProjectSettings& cx) {
                 const ImRect sr(ImVec2(tx, y - 2), ImVec2(tx + tw, y - 2 + 2 * lineH));
                 const ImVec4 sclip(sr.Min.x, sr.Min.y, sr.Max.x, sr.Max.y);
                 const bool bad = lp.status == "no-bios" || lp.status.rfind("failed", 0) == 0;
-                dl->AddText(f.regular, type::caption, sr.Min, bad ? color::warn : color::textFaint, lp.message.c_str(), nullptr, tw,
-                            &sclip);
+                dl->AddText(f.regular, type::caption, sr.Min, bad ? color::warn : color::textFaint, lp.message.c_str(),
+                            nullptr, tw, &sclip);
                 nameRect("disc.licence.previewstatus", sr);
                 y += 2 * lineH + space::xs;
             }
@@ -488,8 +504,8 @@ void discSettingsSection(ProjectSettings& cx) {
             const std::string& d = i < durList.size() ? durList[i] : std::string();
             const bool bad = d == "missing" || d == "unreadable";
             const float dw = f.regular->CalcTextSizeA(type::body, FLT_MAX, 0, d.c_str()).x;
-            dl->AddText(f.regular, type::body, ImVec2(rr.Max.x - 3 * 22 - 8 - dw, ty), bad ? color::warn : color::textDim,
-                        d.c_str(), nullptr);
+            dl->AddText(f.regular, type::body, ImVec2(rr.Max.x - 3 * 22 - 8 - dw, ty),
+                        bad ? color::warn : color::textDim, d.c_str(), nullptr);
             ImGui::PushID(int(1000 + i));
             const float bw = 22;
             const ImRect up(ImVec2(rr.Max.x - 3 * bw - 4, rr.Min.y + 3), ImVec2(rr.Max.x - 2 * bw - 4, rr.Max.y - 3));
@@ -530,7 +546,8 @@ void discSettingsSection(ProjectSettings& cx) {
         std::vector<const char*> addItems;
         for (const std::string& a : audioFiles) addItems.push_back(a.c_str());
         addItems.push_back("Choose file...");
-        const ImRect addRow(ImVec2(x0 + space::sm, y + space::xs), ImVec2(x0 + space::sm + 220, y + space::xs + size::field));
+        const ImRect addRow(ImVec2(x0 + space::sm, y + space::xs),
+                            ImVec2(x0 + space::sm + 220, y + space::xs + size::field));
         nameRect("disc.addtrack", addRow);
         const int addPick = dropdownMenu("disc.addtrack", addRow, icon::plus, "Add track", addItems, -1);
         if (addPick >= 0 && addPick < int(audioFiles.size())) {
@@ -539,7 +556,8 @@ void discSettingsSection(ProjectSettings& cx) {
             save(std::move(next));
         } else if (addPick == int(audioFiles.size())) {
             const std::string loc = utf8(root);
-            ui::showOpenFileDialog("track", onTrackPicked, nullptr, kAudioFilter, 1, root.empty() ? nullptr : loc.c_str(), false);
+            ui::showOpenFileDialog("track", onTrackPicked, nullptr, kAudioFilter, 1,
+                                   root.empty() ? nullptr : loc.c_str(), false);
         }
         y += size::field + space::xs + space::sm;
         caption("Music plays in Play and on the disc image, as tracks 2 and up: Audio.PlayCDDA(2) is the first.",
@@ -580,8 +598,9 @@ void discSettingsSection(ProjectSettings& cx) {
         if (mvLook) {
             mvAt = now;
             for (const std::string& rel : movies)
-                stampsNow.push_back(editor::fileStamp(root.empty() ? fs::path(std::u8string(rel.begin(), rel.end()))
-                                                                   : root / fs::path(std::u8string(rel.begin(), rel.end()))));
+                stampsNow.push_back(editor::fileStamp(root.empty()
+                                                          ? fs::path(std::u8string(rel.begin(), rel.end()))
+                                                          : root / fs::path(std::u8string(rel.begin(), rel.end()))));
         }
         if (mvLook && (mvFor != movies || stampsNow != mvStamps)) {
             mvFor = movies;
@@ -622,12 +641,12 @@ void discSettingsSection(ProjectSettings& cx) {
                         if (!movie) {
                             d = "no movie of this name";
                         } else if (!info.leftOut.empty()) {
-                            std::snprintf(b, sizeof b, "%u subtitle%s, %zu left out", info.subtitles, info.subtitles == 1 ? "" : "s",
-                                          info.leftOut.size());
+                            std::snprintf(b, sizeof b, "%u subtitle%s, %zu left out", info.subtitles,
+                                          info.subtitles == 1 ? "" : "s", info.leftOut.size());
                             d = b;
                         } else if (!info.wide.empty()) {
-                            std::snprintf(b, sizeof b, "%u subtitle%s, %zu too wide", info.subtitles, info.subtitles == 1 ? "" : "s",
-                                          info.wide.size());
+                            std::snprintf(b, sizeof b, "%u subtitle%s, %zu too wide", info.subtitles,
+                                          info.subtitles == 1 ? "" : "s", info.wide.size());
                             d = b;
                         } else {
                             std::snprintf(b, sizeof b, "%u subtitle%s", info.subtitles, info.subtitles == 1 ? "" : "s");
@@ -680,7 +699,8 @@ void discSettingsSection(ProjectSettings& cx) {
         std::vector<const char*> addMovies;
         for (const std::string& a : movieFiles) addMovies.push_back(a.c_str());
         addMovies.push_back("Choose file...");
-        const ImRect addMovieRow(ImVec2(x0 + space::sm, y + space::xs), ImVec2(x0 + space::sm + 220, y + space::xs + size::field));
+        const ImRect addMovieRow(ImVec2(x0 + space::sm, y + space::xs),
+                                 ImVec2(x0 + space::sm + 220, y + space::xs + size::field));
         nameRect("disc.addmovie", addMovieRow);
         const int moviePick = dropdownMenu("disc.addmovie", addMovieRow, icon::plus, "Add movie", addMovies, -1);
         if (moviePick >= 0 && moviePick < int(movieFiles.size())) {
@@ -689,11 +709,14 @@ void discSettingsSection(ProjectSettings& cx) {
             save(std::move(next));
         } else if (moviePick == int(movieFiles.size())) {
             const std::string loc = utf8(root);
-            ui::showOpenFileDialog("movie", onMoviePicked, nullptr, kMovieFilter, 1, root.empty() ? nullptr : loc.c_str(), false);
+            ui::showOpenFileDialog("movie", onMoviePicked, nullptr, kMovieFilter, 1,
+                                   root.empty() ? nullptr : loc.c_str(), false);
         }
         y += size::field + space::xs + space::sm;
-        caption("Movies play in Play and on the disc image: Movie.Play(\"INTRO\") plays intro.str, with intro.srt's subtitles when it is listed too; Movie.PlayOn a .sbs on a mesh.",
-                color::textFaint);
+        caption(
+            "Movies play in Play and on the disc image: Movie.Play(\"INTRO\") plays intro.str, with intro.srt's "
+            "subtitles when it is listed too; Movie.PlayOn a .sbs on a mesh.",
+            color::textFaint);
         if (namedRectsOn() && ImGui::GetFrameCount() > 1 && !root.empty()) {
             // Scripted tests: the whole list after every change, one block.
             std::string block = "disc movies: " + std::to_string(movies.size()) + " movies";
@@ -734,7 +757,8 @@ void discSettingsSection(ProjectSettings& cx) {
                     try {
                         const splash::Song song = splash::loadSong(file);
                         char b[48];
-                        std::snprintf(b, sizeof b, "%u voices  %zu KB sound", song.channels, (song.samples.data.size() + 1023) / 1024);
+                        std::snprintf(b, sizeof b, "%u voices  %zu KB sound", song.channels,
+                                      (song.samples.data.size() + 1023) / 1024);
                         return std::string(b);
                     } catch (const std::exception& e) {
                         return std::string("!") + e.what();
@@ -762,8 +786,8 @@ void discSettingsSection(ProjectSettings& cx) {
             dl->AddText(f.regular, type::body, ImVec2(rr.Min.x + space::xs, ty), color::text, file.c_str(), nullptr);
             // The converter's reason can be longer than the row: cut there, whole in the tooltip.
             const ImVec4 clip(left, rr.Min.y, right, rr.Max.y);
-            dl->AddText(f.regular, type::body, ImVec2(std::max(left, right - dw), ty), bad ? color::warn : color::textDim,
-                        d.c_str(), nullptr, 0.0f, &clip);
+            dl->AddText(f.regular, type::body, ImVec2(std::max(left, right - dw), ty),
+                        bad ? color::warn : color::textDim, d.c_str(), nullptr, 0.0f, &clip);
             ImGui::PushID(int(3000 + i));
             if (bad) {
                 interact("songwhy", ImRect(ImVec2(left, rr.Min.y), ImVec2(right, rr.Max.y)));
@@ -784,7 +808,8 @@ void discSettingsSection(ProjectSettings& cx) {
         std::vector<const char*> addSongs;
         for (const std::string& a : songFileList) addSongs.push_back(a.c_str());
         addSongs.push_back("Choose file...");
-        const ImRect addSongRow(ImVec2(x0 + space::sm, y + space::xs), ImVec2(x0 + space::sm + 220, y + space::xs + size::field));
+        const ImRect addSongRow(ImVec2(x0 + space::sm, y + space::xs),
+                                ImVec2(x0 + space::sm + 220, y + space::xs + size::field));
         nameRect("disc.addsong", addSongRow);
         const int songPick = dropdownMenu("disc.addsong", addSongRow, icon::plus, "Add song", addSongs, -1);
         if (songPick >= 0 && songPick < int(songFileList.size())) {
@@ -793,11 +818,14 @@ void discSettingsSection(ProjectSettings& cx) {
             save(std::move(next));
         } else if (songPick == int(songFileList.size())) {
             const std::string loc = utf8(root);
-            ui::showOpenFileDialog("song", onSongPicked, nullptr, kSongFilter, 2, root.empty() ? nullptr : loc.c_str(), false);
+            ui::showOpenFileDialog("song", onSongPicked, nullptr, kSongFilter, 2, root.empty() ? nullptr : loc.c_str(),
+                                   false);
         }
         y += size::field + space::xs + space::sm;
-        caption("Songs play on the sound chip, in Play and on the disc image: Music.Play(\"NIGHT\") plays night.xm, through scene loads too. A song takes a voice per channel from Audio.Play.",
-                color::textFaint);
+        caption(
+            "Songs play on the sound chip, in Play and on the disc image: Music.Play(\"NIGHT\") plays night.xm, "
+            "through scene loads too. A song takes a voice per channel from Audio.Play.",
+            color::textFaint);
         if (namedRectsOn() && ImGui::GetFrameCount() > 1 && !root.empty()) {
             std::string block = "disc songs: " + std::to_string(songs.size()) + " songs";
             for (size_t i = 0; i < songs.size(); ++i)
@@ -816,12 +844,13 @@ void discSettingsSection(ProjectSettings& cx) {
                 std::fflush(stdout);
             };
             report(reportedVolume, "disc: volume " + (ds.volume.empty() ? std::string("default") : ds.volume));
-            report(reportedLicence, "disc: licence " + (cur == 0 ? std::string("none") : cur == 1 ? std::string("psxsplash") : licenceFile));
+            report(reportedLicence, "disc: licence " + (cur == 0   ? std::string("none")
+                                                        : cur == 1 ? std::string("psxsplash")
+                                                                   : licenceFile));
             report(reportedError, licenceError.empty() ? std::string() : "disc: licence error " + licenceError);
         }
         endSectionCard(dl, sOpen, x0, x1, stop, y);
     }
-
 }
 
 }  // namespace mainscreen

@@ -44,9 +44,9 @@ struct TexturePreviewView {
     editor::PaletteSidecarState pal;
     std::vector<uint16_t> ps1Palette;  // the cycled palette ps1Tex shows
     unsigned ps1PaletteGen = 0;
-    int selFirst = -1, selLast = -1;   // selected entries (a click, or Shift+click to extend)
-    int dragFrom = -1, dragTo = -1;    // a drag across the swatches, while the mouse is down
-    std::string message;               // why the last edit was refused (or what it did)
+    int selFirst = -1, selLast = -1;  // selected entries (a click, or Shift+click to extend)
+    int dragFrom = -1, dragTo = -1;   // a drag across the swatches, while the mouse is down
+    std::string message;              // why the last edit was refused (or what it did)
     double messageUntil = 0;
     std::string fileQuery;
     std::vector<std::string> paletteFiles;  // project palette files, scanned when the picker opens

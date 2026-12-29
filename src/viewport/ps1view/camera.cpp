@@ -1,29 +1,28 @@
-#include "viewport/ps1view.h"
-#include "viewport/ps1view/internal.hh"
+#include <stb_image.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
-#include <filesystem>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <set>
 
-#include <stb_image.h>
-
+#include "decal.hh"
 #include "editor/document.hh"
 #include "editor/palette_edit.hh"
 #include "editor/pick.hh"
+#include "facing.hh"
 #include "gl.h"
 #include "scene.hh"
-#include "decal.hh"
-#include "facing.hh"
 #include "splashpack.hh"
 #include "terrain.hh"
 #include "unitymath.hh"
+#include "viewport/ps1view.h"
+#include "viewport/ps1view/internal.hh"
 
 namespace viewport {
 

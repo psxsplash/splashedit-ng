@@ -50,7 +50,9 @@ static void appendQuoted(const wchar_t* s) {
     *o = 0;
 }
 
-static void append(const wchar_t* s) { lstrcpynW(g_cmd + lstrlenW(g_cmd), s, (int)(sizeof g_cmd / sizeof g_cmd[0]) - lstrlenW(g_cmd)); }
+static void append(const wchar_t* s) {
+    lstrcpynW(g_cmd + lstrlenW(g_cmd), s, (int)(sizeof g_cmd / sizeof g_cmd[0]) - lstrlenW(g_cmd));
+}
 
 int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR args, int show) {
     (void)inst, (void)prev, (void)args, (void)show;
@@ -83,7 +85,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR args, int show) {
         char* next = *eol ? eol + 1 : eol;
         if (eol > line && eol[-1] == '\r') --eol;
         *eol = 0;
-        if (!*line) return fail(L"The player's config\\launch.txt does not name the program, the disc and the config folder:", config);
+        if (!*line)
+            return fail(L"The player's config\\launch.txt does not name the program, the disc and the config folder:",
+                        config);
         lstrcpynW(g_paths[i], g_dir, MAX_TEXT);
         int len = lstrlenW(g_paths[i]);
         int w = MultiByteToWideChar(CP_UTF8, 0, line, -1, g_paths[i] + len, MAX_TEXT - len);
@@ -102,11 +106,13 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE prev, PWSTR args, int show) {
             return fail(L"The player's config\\launch.txt is not readable text:", config);
     }
 
-    static const wchar_t* const missing[3] = {L"The player's pcsx-redux is missing:", L"The player's disc image is missing:",
+    static const wchar_t* const missing[3] = {L"The player's pcsx-redux is missing:",
+                                              L"The player's disc image is missing:",
                                               L"The player's config folder is missing:"};
     for (int i = 0; i < 3; ++i) {
         DWORD a = GetFileAttributesW(g_paths[i]);
-        if (a == INVALID_FILE_ATTRIBUTES || (i == 2) != ((a & FILE_ATTRIBUTE_DIRECTORY) != 0)) return fail(missing[i], g_paths[i]);
+        if (a == INVALID_FILE_ATTRIBUTES || (i == 2) != ((a & FILE_ATTRIBUTE_DIRECTORY) != 0))
+            return fail(missing[i], g_paths[i]);
     }
 
     g_cmd[0] = 0;

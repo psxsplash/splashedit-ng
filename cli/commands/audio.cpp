@@ -1,6 +1,8 @@
+#include "audio.hh"
+
 #include <bit>
-#include <cmath>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -10,13 +12,14 @@
 #include <iterator>
 #include <random>
 #include <stdexcept>
-#include <vector>
 #include <string>
+#include <vector>
 
-#include "luacompile.hh"
-#include "audio.hh"
+#include "../common.h"
+#include "../parser.h"
 #include "blocks.hh"
 #include "budget.hh"
+#include "commands.h"
 #include "disc.hh"
 #include "font.hh"
 #include "gpu_raster.hh"
@@ -24,15 +27,12 @@
 #include "import.hh"
 #include "licencesim.hh"
 #include "licencetmd.hh"
+#include "luacompile.hh"
 #include "player.hh"
-#include "webexport.hh"
 #include "splashpack.hh"
 #include "texture.hh"
 #include "unity_import.hh"
-
-#include "../common.h"
-#include "../parser.h"
-#include "commands.h"
+#include "webexport.hh"
 
 namespace fs = std::filesystem;
 
@@ -65,8 +65,8 @@ int cmdAudio(int argc, char** argv) {
     args::ValueFlag<std::string> rateArg(p.args, "hz", "the sample rate to encode at (default 22050)", {"rate"});
     args::Flag loopArg(p.args, "loop", "encodes the clip to loop", {"loop"});
     args::Flag trimArg(p.args, "trim", "trims the leading silence", {"trim"});
-    args::ValueFlag<std::string> pcmArg(p.args, "src.wav",
-                                        "writes the 16-bit mono WAV the encoder starts from, before resampling", {"pcm"});
+    args::ValueFlag<std::string> pcmArg(
+        p.args, "src.wav", "writes the 16-bit mono WAV the encoder starts from, before resampling", {"pcm"});
     args::ValueFlag<std::string> decodedArg(p.args, "out.wav", "writes the decoded ADPCM as a WAV", {"decoded"});
     if (const int rc = p.parse(argc, argv); rc >= 0) return rc;
     const std::string in = args::get(inArg), out = args::get(outArg), pcmOut = args::get(pcmArg),
@@ -81,8 +81,8 @@ int cmdAudio(int argc, char** argv) {
         splash::MonoAudio res = splash::resample(src, rate);
         std::vector<int16_t> pcm = splash::toPcm16(res.samples);
         std::vector<uint8_t> adpcm = splash::encodeSpuAdpcm(pcm, loop);
-        std::ofstream(out, std::ios::binary).write(reinterpret_cast<const char*>(adpcm.data()),
-                                                   std::streamsize(adpcm.size()));
+        std::ofstream(out, std::ios::binary)
+            .write(reinterpret_cast<const char*>(adpcm.data()), std::streamsize(adpcm.size()));
         // SNR of the decoded ADPCM against the PCM it was encoded from
         // (skipping the leading silent block).
         std::vector<int16_t> dec = splash::decodeSpuAdpcm(adpcm);

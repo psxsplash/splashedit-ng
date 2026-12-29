@@ -45,7 +45,8 @@ MemCardProblem classify(const std::string& msg, bool error) {
         p.fixLabel = label;
     };
     if (has(msg, "Memory card region"))
-        set(error ? "Region must be 2 letters" : "Region the BIOS does not know", MemCardFix::RegionBA, "Use BA (America)");
+        set(error ? "Region must be 2 letters" : "Region the BIOS does not know", MemCardFix::RegionBA,
+            "Use BA (America)");
     else if (has(msg, "product code is empty"))
         set("No product code", MemCardFix::ProductDefault, "Use SLUS-00000");
     else if (has(msg, "Memory card product code") && has(msg, "characters, the splashpack"))
@@ -97,18 +98,29 @@ bool applyMemCardFix(splash::MemCardSettings& mc, MemCardFix fix, const std::str
     const splash::MemCardSettings before = mc;
     switch (fix) {
         case MemCardFix::None:
-        case MemCardFix::AddIcon: return false;
-        case MemCardFix::RegionBA: mc.region = "BA"; break;
-        case MemCardFix::ProductDefault: mc.product = splash::MemCardSettings().product; break;
+        case MemCardFix::AddIcon:
+            return false;
+        case MemCardFix::RegionBA:
+            mc.region = "BA";
+            break;
+        case MemCardFix::ProductDefault:
+            mc.product = splash::MemCardSettings().product;
+            break;
         case MemCardFix::ProductCut:
             if (mc.product.size() > splash::kMemCardProductMax) mc.product.resize(splash::kMemCardProductMax);
             break;
-        case MemCardFix::ProductAscii: mc.product = keepPrintable(mc.product); break;
+        case MemCardFix::ProductAscii:
+            mc.product = keepPrintable(mc.product);
+            break;
         case MemCardFix::TitleCut:
             if (mc.title.size() > splash::kMemCardTitleMax) mc.title.resize(splash::kMemCardTitleMax);
             break;
-        case MemCardFix::TitleAscii: mc.title = keepPrintable(mc.title); break;
-        case MemCardFix::TitleScene: mc.title = memCardTitleFrom(sceneName); break;
+        case MemCardFix::TitleAscii:
+            mc.title = keepPrintable(mc.title);
+            break;
+        case MemCardFix::TitleScene:
+            mc.title = memCardTitleFrom(sceneName);
+            break;
         case MemCardFix::TitleDropMarks:
             std::erase_if(mc.title, [](char c) { return std::string("\"'-\\~").find(c) != std::string::npos; });
             break;
@@ -116,7 +128,8 @@ bool applyMemCardFix(splash::MemCardSettings& mc, MemCardFix fix, const std::str
             if (mc.icons.size() > splash::kMemCardIconsMax) mc.icons.resize(splash::kMemCardIconsMax);
             break;
     }
-    return mc.region != before.region || mc.product != before.product || mc.title != before.title || mc.icons != before.icons;
+    return mc.region != before.region || mc.product != before.product || mc.title != before.title ||
+           mc.icons != before.icons;
 }
 
 MemCardIcon memCardIcon(const std::vector<std::string>& icons, const fs::path& projectRoot) {

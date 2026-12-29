@@ -14,14 +14,14 @@
 namespace editor {
 
 class MeshBoundsCache {
-public:
+  public:
     // Local-space bounds of the mesh at `projectPath`; empty when it is
     // missing or unreadable.
     const std::optional<splash::Bounds>& local(const Document& doc, const std::string& projectPath);
     // How many times a mesh file has been read.
     unsigned reads() const { return m_reads; }
 
-private:
+  private:
     std::map<std::string, std::optional<splash::Bounds>> m_bounds;
     const Document* m_doc = nullptr;
     unsigned m_loadId = 0, m_assetsId = 0;

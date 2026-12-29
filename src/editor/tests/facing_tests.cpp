@@ -1,7 +1,6 @@
-#include "test_helpers.hh"
-
 #include "bvh.hh"
 #include "facing.hh"
+#include "test_helpers.hh"
 
 using namespace edtest;
 
@@ -68,7 +67,9 @@ void testFacingTurn() {
     for (float yaw : {0.f, 40.f, 90.f, 179.f, 180.f, -120.f})
         for (float pitch : {0.f, 60.f, -90.f}) {
             const Quat q = turn(yaw, pitch, 15);
-            CHECK(sameTurn(splash::axesRotation(splash::rotate(q, {1, 0, 0}), splash::rotate(q, {0, 1, 0}), splash::rotate(q, {0, 0, 1})), q));
+            CHECK(sameTurn(splash::axesRotation(splash::rotate(q, {1, 0, 0}), splash::rotate(q, {0, 1, 0}),
+                                                splash::rotate(q, {0, 0, 1})),
+                           q));
         }
     // Tilt and roll stay, the heading goes; a front that points straight down
     // or up has the heading of its top.
@@ -84,7 +85,8 @@ void testFacingTurn() {
             for (float own : {0.f, 110.f}) {
                 const Quat cam = turn(yaw, pitch);
                 const Vec3 look = splash::rotate(cam, {0, 0, 1});
-                const splash::Object up = sign("Up", Facing::Upright, at, turn(own)), full = sign("Full", Facing::Full, at, turn(own));
+                const splash::Object up = sign("Up", Facing::Upright, at, turn(own)),
+                                     full = sign("Full", Facing::Full, at, turn(own));
                 const auto flat = [&](const splash::Object& o) {
                     splash::Scene s;
                     s.objects.push_back(o);
@@ -92,7 +94,8 @@ void testFacingTurn() {
                     fo.object = &o;
                     return fo;
                 };
-                const splash::FlatObject u = splash::facedObject(flat(up), cam), f = splash::facedObject(flat(full), cam);
+                const splash::FlatObject u = splash::facedObject(flat(up), cam),
+                                         f = splash::facedObject(flat(full), cam);
                 CHECK(same(splash::rotate(u.worldRotation, {0, 1, 0}), {0, 1, 0}));
                 CHECK(same(splash::rotate(u.worldRotation, {0, 0, 1}), splash::normalized(Vec3{-look.x, 0, -look.z})));
                 CHECK(same(splash::rotate(f.worldRotation, {0, 0, 1}), look * -1.f));
@@ -128,8 +131,8 @@ void testFacingBounds() {
                     const Vec3 p = d.localToWorld.point(c);
                     lo = splash::vmin(lo, p), hi = splash::vmax(hi, p);
                     const Vec3 mn = b.min(), mx = b.max();
-                    inside &= p.x > mn.x - 1e-3f && p.y > mn.y - 1e-3f && p.z > mn.z - 1e-3f && p.x < mx.x + 1e-3f && p.y < mx.y + 1e-3f &&
-                              p.z < mx.z + 1e-3f;
+                    inside &= p.x > mn.x - 1e-3f && p.y > mn.y - 1e-3f && p.z > mn.z - 1e-3f && p.x < mx.x + 1e-3f &&
+                              p.y < mx.y + 1e-3f && p.z < mx.z + 1e-3f;
                 }
             }
         CHECK(inside);
@@ -146,11 +149,13 @@ void testFacingFile() {
     fs::remove_all(dir);
     fs::create_directories(dir);
     splash::Scene s;
-    s.objects = {sign("Off", Facing::None, {}, {}), sign("Up", Facing::Upright, {}, {}), sign("Full", Facing::Full, {}, {})};
+    s.objects = {sign("Off", Facing::None, {}, {}), sign("Up", Facing::Upright, {}, {}),
+                 sign("Full", Facing::Full, {}, {})};
     splash::saveScene(s, dir / "a.scene");
     const std::vector<uint8_t> raw = bytesOf(dir / "a.scene");
     const std::string text(raw.begin(), raw.end());
-    CHECK(text.find("\"facing\": \"upright\"") != std::string::npos && text.find("\"facing\": \"full\"") != std::string::npos);
+    CHECK(text.find("\"facing\": \"upright\"") != std::string::npos &&
+          text.find("\"facing\": \"full\"") != std::string::npos);
     CHECK(text.find("\"facing\": \"none\"") == std::string::npos);
     const splash::Scene back = splash::loadScene(dir / "a.scene");
     CHECK(back.objects[0].mesh->facing == Facing::None && back.objects[1].mesh->facing == Facing::Upright &&
@@ -183,23 +188,30 @@ void testFacingExport() {
     for (const std::string& e : r.errors) std::printf("facing export: %s\n", e.c_str());
     CHECK(r.ok());
     int warned = 0;
-    for (const std::string& w : r.warnings) warned += w == "Skinned: a decal does not turn to the camera on the console; its Face camera is left out";
+    for (const std::string& w : r.warnings)
+        warned += w == "Skinned: a decal does not turn to the camera on the console; its Face camera is left out";
     CHECK(warned == 1);
     const std::vector<uint8_t> d = bytesOf(dir / "out.splashpack");
     CHECK(d.size() > 1000);
     if (d.size() <= 1000) return;
     // The first object's record: position (0, 0, 0), then a quarter turn, 5 polys... found by its flags row.
     const int version = d[2] | d[3] << 8, luas = d[4] | d[5] << 8;
-    const size_t header = version >= 33 ? 176 : version == 32 ? 172 : version >= 30 ? 168 : version == 29 ? 164 : version == 28 ? 160
-                          : version >= 25 ? 156 : version == 24 ? 148 : 144;
+    const size_t header = version >= 33   ? 176
+                          : version == 32 ? 172
+                          : version >= 30 ? 168
+                          : version == 29 ? 164
+                          : version == 28 ? 160
+                          : version >= 25 ? 156
+                          : version == 24 ? 148
+                                          : 144;
     const size_t at = header + 8 * size_t(luas);
     const auto flags = [&](size_t i) { return uint32_t(i32At(d, at + 92 * i + 56)); };
-    CHECK((flags(0) >> 18 & 3) == 0 && (flags(1) >> 18 & 3) == 1 && (flags(2) >> 18 & 3) == 1 && (flags(3) >> 18 & 3) == 2 &&
-          (flags(4) >> 18 & 3) == 0);
+    CHECK((flags(0) >> 18 & 3) == 0 && (flags(1) >> 18 & 3) == 1 && (flags(2) >> 18 & 3) == 1 &&
+          (flags(3) >> 18 & 3) == 2 && (flags(4) >> 18 & 3) == 0);
     // Its own rotation is in the record all the same: m02 is the sine of the heading.
     CHECK(std::abs(i32At(d, at + 92 + 16 + 8) - 4096) <= 1);
     const auto box = [&](size_t i, int k) { return i32At(d, at + 92 * i + 68 + 4 * size_t(k)); };  // min xyz, max xyz
-    const int m = 41;  // a metre, 4096 / 100
+    const int m = 41;                                                                   // a metre, 4096 / 100
     CHECK(box(0, 3) - box(0, 0) <= 2 && std::abs(box(0, 5) - box(0, 2) - 2 * m) <= 2);  // side on
     for (size_t i : {1, 2}) {
         CHECK(std::abs(box(i, 3) - box(i, 0) - 2 * m) <= 2 && std::abs(box(i, 5) - box(i, 2) - 2 * m) <= 2);

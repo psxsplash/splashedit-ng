@@ -28,8 +28,10 @@ void startPerfMap(State& st, const editor::Document& doc) {
     if (p.cons[0].emu.running()) stopPlay(p);
     st.perfMap.asked = true;
     togglePlay(st, doc);
-    if (!p.build.valid()) st.perfMap.asked = false;  // Play did not start (tools missing, scripts unsaved)
-    else st.perfMap.status = "Building the scene";
+    if (!p.build.valid())
+        st.perfMap.asked = false;  // Play did not start (tools missing, scripts unsaved)
+    else
+        st.perfMap.status = "Building the scene";
 }
 
 bool beginPerfMap(State& st, const editor::Document& doc, const splash::ExportResult& r, const editor::PlayTools& eff) {
@@ -45,8 +47,9 @@ bool beginPerfMap(State& st, const editor::Document& doc, const splash::ExportRe
         return false;
     }
     if (p.reloadIndex != 0) {
-        p.message = "Performance Map walks the first scene in the build list, and the open scene is not first. "
-                    "Open that scene, or put this one first in the build list.";
+        p.message =
+            "Performance Map walks the first scene in the build list, and the open scene is not first. "
+            "Open that scene, or put this one first in the build list.";
         m.status = "Not the first scene";
         return false;
     }
@@ -77,8 +80,8 @@ bool beginPerfMap(State& st, const editor::Document& doc, const splash::ExportRe
     m.reported = -1;
     m.status = "Waiting for the engine";
     char buf[160];
-    std::snprintf(buf, sizeof buf, "perfmap: walk points %zu regions %zu step %.2f yaws %d", m.points.size(), m.outlines.size(),
-                  double(step), layout.yaws);
+    std::snprintf(buf, sizeof buf, "perfmap: walk points %zu regions %zu step %.2f yaws %d", m.points.size(),
+                  m.outlines.size(), double(step), layout.yaws);
     scriptLine(nullptr, buf);
     return true;
 }
@@ -87,13 +90,15 @@ static void finishPerfMap(State& st, bool stopped) {
     State::PerfMap& m = st.perfMap;
     m.walking = false;
     m.result = editor::aggregatePerfMap(m.points, m.run.poses, int(m.outlines.size()));
-    const std::string range = m.result.empty() ? std::string()
-                                               : "min " + std::to_string(m.result.min) + " median " + std::to_string(m.result.median) +
-                                                     " max " + std::to_string(m.result.max);
+    const std::string range = m.result.empty()
+                                  ? std::string()
+                                  : "min " + std::to_string(m.result.min) + " median " +
+                                        std::to_string(m.result.median) + " max " + std::to_string(m.result.max);
     if (m.run.state == editor::PerfMapRun::Finished) {
         m.status = "Done: " + std::to_string(m.points.size()) + " points, " + std::to_string(m.yaws) + " facings each";
         scriptLine(nullptr, "perfmap: done poses " + std::to_string(m.result.poses) + " " + range);
-        notify(st, "Performance Map done: " + std::to_string(m.points.size()) + " points painted on the Scene view", false);
+        notify(st, "Performance Map done: " + std::to_string(m.points.size()) + " points painted on the Scene view",
+               false);
     } else if (m.run.state == editor::PerfMapRun::Failed) {
         m.status = "Failed: " + m.run.error;
         scriptLine(nullptr, "perfmap: failed " + m.run.error);
@@ -132,7 +137,8 @@ static ImU32 heat(int64_t us, const editor::PerfMapResult& r, unsigned a) {
     return IM_COL32(cr, cg, cb, a);
 }
 
-void perfMapOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, State& st, const editor::Document& doc) {
+void perfMapOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, State& st,
+                    const editor::Document& doc) {
     State::PerfMap& m = st.perfMap;
     if (!m.show || m.result.empty() || m.sceneId != doc.loadId()) return;
     const editor::PerfMapResult& r = m.result;
@@ -161,12 +167,14 @@ void perfMapOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 s
     // then min / median / max over every pose.
     Fonts& f = fonts();
     const float w = 280, h = 108, pad = 10;
-    const ImRect box(ImVec2(mn.x + sz.x - pad - w, mn.y + sz.y - h - pad), ImVec2(mn.x + sz.x - pad, mn.y + sz.y - pad));
+    const ImRect box(ImVec2(mn.x + sz.x - pad - w, mn.y + sz.y - h - pad),
+                     ImVec2(mn.x + sz.x - pad, mn.y + sz.y - pad));
     nameRect("perfmap.legend", box);
     dl->AddRectFilled(box.Min, box.Max, rgb(0x0e1014, 225), 6.f);
     dl->AddRect(box.Min, box.Max, rgb(0x3a3f4a), 6.f);
     float y = box.Min.y + 8;
-    dl->AddText(f.medium, type::caption, ImVec2(box.Min.x + 10, y), rgb(0xe8eaed), "Render time per frame, worst facing");
+    dl->AddText(f.medium, type::caption, ImVec2(box.Min.x + 10, y), rgb(0xe8eaed),
+                "Render time per frame, worst facing");
     y += 18;
     const float x0 = box.Min.x + 10, x1 = box.Max.x - 10;
     constexpr int kSteps = 48;
@@ -179,11 +187,12 @@ void perfMapOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 s
     y += 14;
     const std::string lo = editor::perfMapMs(r.paintMin), hi = editor::perfMapMs(r.paintMax);
     dl->AddText(f.medium, type::caption, ImVec2(x0, y), rgb(0xb8bcc4), lo.c_str());
-    dl->AddText(f.medium, type::caption, ImVec2(x1 - measure(f.medium, type::caption, hi.c_str()).x, y), rgb(0xb8bcc4), hi.c_str());
+    dl->AddText(f.medium, type::caption, ImVec2(x1 - measure(f.medium, type::caption, hi.c_str()).x, y), rgb(0xb8bcc4),
+                hi.c_str());
     y += 18;
     char all[128];
-    std::snprintf(all, sizeof all, "%d poses: min %.1f, median %.1f, max %.1f ms", r.poses, r.min / 1000.0, r.median / 1000.0,
-                  r.max / 1000.0);
+    std::snprintf(all, sizeof all, "%d poses: min %.1f, median %.1f, max %.1f ms", r.poses, r.min / 1000.0,
+                  r.median / 1000.0, r.max / 1000.0);
     dl->AddText(f.medium, type::caption, ImVec2(x0, y), rgb(0xffffff), all);
     y += 18;
     dl->AddText(f.medium, type::caption, ImVec2(x0, y), rgb(0x8a8f99), m.status.c_str());

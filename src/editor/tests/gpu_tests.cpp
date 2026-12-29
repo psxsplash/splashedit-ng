@@ -20,7 +20,7 @@ std::vector<int> uiImageGpuTexels(int tw, int th, int w, int h) {
     auto vtx = [&](uint32_t cmd, int x, int y, uint32_t u, uint32_t v, uint32_t extra) {
         f.insert(f.end(), {cmd | 0x808080, gpdXY(x, y), extra | v << 8 | u});
     };
-    vtx(0x35000000, 0, 0, 0, 0, 0), vtx(0, w, 0, uR, 0, page), vtx(0, 0, h, 0, vB, 0);         // raw: texels as they are
+    vtx(0x35000000, 0, 0, 0, 0, 0), vtx(0, w, 0, uR, 0, page), vtx(0, 0, h, 0, vB, 0);  // raw: texels as they are
     vtx(0x35000000, w, 0, uR, 0, 0), vtx(0, w, h, uR, vB, page), vtx(0, 0, h, 0, vB, 0);
     gpuraster::Options o;
     o.dither = false;
@@ -75,8 +75,11 @@ void testUiImageTexels() {
         int w, h;
         const char *uRuns, *vRuns;
     };
-    const std::string one(128, '1'), twos = std::string(64, '2') + "3" + std::string(62, '2') + "1",
-                      halves = [] { std::string r; for (int i = 0; i < 64; i++) r += "12"; return r; }();
+    const std::string one(128, '1'), twos = std::string(64, '2') + "3" + std::string(62, '2') + "1", halves = [] {
+        std::string r;
+        for (int i = 0; i < 64; i++) r += "12";
+        return r;
+    }();
     const Case cases[] = {{128, 13, one.c_str(), "1111111111111"},
                           {256, 26, twos.c_str(), "2222223222221"},
                           {192, 19, halves.c_str(), "1212121121212"}};
@@ -95,7 +98,8 @@ void testUiImageTexels() {
         const std::vector<int> got = preview("uitexels.png", c.w, c.h);
         int bad = 0;
         for (size_t i = 0; i < got.size(); i++) bad += got[i] != want[i];
-        if (bad) std::fprintf(stderr, "uiimage %dx%d: %d of %zu pixels show another texel\n", c.w, c.h, bad, got.size());
+        if (bad)
+            std::fprintf(stderr, "uiimage %dx%d: %d of %zu pixels show another texel\n", c.w, c.h, bad, got.size());
         CHECK(bad == 0);
         CHECK(uiImageGpuTexels(128, 13, c.w, c.h) == want);  // the model agrees with redux
     }
@@ -109,14 +113,14 @@ void testGpuDumpParse() {
     namespace fs = std::filesystem;
     // A polygon that starts in one GP0 packet and ends in the next, a GP1 word between them.
     const std::vector<uint8_t> bytes = gpdBytes({
-        gpdPacket(6, {2}),                                    // GPUVersion
-        gpdPacket(0x12, {0x00006968}),                        // Comment "hi"
-        gpdPacket(1, {0x00000000}),                           // reset
-        gpdPacket(5, {}),                                     // TraceBegin
-        gpdPacket(0, {0x200000ff, gpdXY(10, 20)}),            // flat triangle, first two words
-        gpdPacket(1, {0x05000000 | 256u << 10}),              // display start 0,256
+        gpdPacket(6, {2}),                                         // GPUVersion
+        gpdPacket(0x12, {0x00006968}),                             // Comment "hi"
+        gpdPacket(1, {0x00000000}),                                // reset
+        gpdPacket(5, {}),                                          // TraceBegin
+        gpdPacket(0, {0x200000ff, gpdXY(10, 20)}),                 // flat triangle, first two words
+        gpdPacket(1, {0x05000000 | 256u << 10}),                   // display start 0,256
         gpdPacket(0, {gpdXY(30, 40), gpdXY(-5, 60), 0xe1000005}),  // the rest, then E1
-        gpdPacket(2, {0, 0}),                                 // VSync
+        gpdPacket(2, {0, 0}),                                      // VSync
     });
     gpudump::Dump d;
     std::string err;
@@ -150,12 +154,15 @@ void testGpuDumpParse() {
     CHECK(!gpudump::parse(bad, d, &err) && !err.empty());
     std::vector<uint8_t> cut(bytes.begin(), bytes.end() - 4);
     CHECK(gpudump::parse(cut, d, &err) && d.truncated && d.packets.size() == 7);
-    CHECK(gpudump::parse(gpdBytes({gpdPacket(0, {0x200000ff, gpdXY(1, 1)})}), d, &err) && gpudump::decode(d).incomplete);
+    CHECK(gpudump::parse(gpdBytes({gpdPacket(0, {0x200000ff, gpdXY(1, 1)})}), d, &err) &&
+          gpudump::decode(d).incomplete);
 }
 
 // psxsplash capture tags (gpudump::PrimTag): 2 GP0(00h) words after a mesh
 // triangle's words name its object, triangle and ordering-table slot.
-uint32_t gpdTag1(unsigned kind, unsigned obj, unsigned tri) { return 0x00a00000u | kind << 18 | (obj >> 10) << 16 | tri; }
+uint32_t gpdTag1(unsigned kind, unsigned obj, unsigned tri) {
+    return 0x00a00000u | kind << 18 | (obj >> 10) << 16 | tri;
+}
 
 uint32_t gpdTag2(unsigned obj, unsigned slot) { return (obj & 0x3ffu) << 14 | slot; }
 
@@ -163,9 +170,11 @@ void testGpuTags() {
     namespace fs = std::filesystem;
     using gpudump::Kind;
     // A: gouraud-textured triangle, tagged (object 1500 needs the high bits in word 1).
-    const std::vector<uint32_t> a = {0x340000ff, gpdXY(0, 0), 0x7c400010, 0x0000ff00, gpdXY(40, 0), 0x00051120, 0x000000ff, gpdXY(0, 40), 0x00003010};
-    const std::vector<uint32_t> b = {0x200000ff, gpdXY(50, 50), gpdXY(60, 50), gpdXY(50, 60)};       // B: flat, untagged
-    const std::vector<uint32_t> c = {0x3000ff00, gpdXY(5, 5), 0x00ff0000, gpdXY(25, 5), 0x000000ff, gpdXY(5, 25)};  // C: gouraud
+    const std::vector<uint32_t> a = {0x340000ff, gpdXY(0, 0), 0x7c400010,   0x0000ff00, gpdXY(40, 0),
+                                     0x00051120, 0x000000ff,  gpdXY(0, 40), 0x00003010};
+    const std::vector<uint32_t> b = {0x200000ff, gpdXY(50, 50), gpdXY(60, 50), gpdXY(50, 60)};  // B: flat, untagged
+    const std::vector<uint32_t> c = {0x3000ff00,   gpdXY(5, 5), 0x00ff0000,
+                                     gpdXY(25, 5), 0x000000ff,  gpdXY(5, 25)};  // C: gouraud
     std::vector<uint32_t> tagged, plain;
     auto add = [](std::vector<uint32_t>& v, const std::vector<uint32_t>& w) { v.insert(v.end(), w.begin(), w.end()); };
     add(tagged, a), add(tagged, {gpdTag1(0, 1500, 7), gpdTag2(1500, 300)});
@@ -180,7 +189,8 @@ void testGpuTags() {
         const gpudump::Command& ta = t.commands[size_t(t.drawn[0])];
         const gpudump::Command& tb = t.commands[size_t(t.drawn[1])];
         const gpudump::Command& tc = t.commands[size_t(t.drawn[2])];
-        CHECK(ta.tag.present && ta.tag.kind == gpudump::kTagMain && ta.tag.obj == 1500 && ta.tag.tri == 7 && ta.tag.slot == 300);
+        CHECK(ta.tag.present && ta.tag.kind == gpudump::kTagMain && ta.tag.obj == 1500 && ta.tag.tri == 7 &&
+              ta.tag.slot == 300);
         CHECK(ta.words.size() == 9 && ta.words == a);  // the tag is not in the polygon's words
         CHECK(!tb.tag.present);
         CHECK(tc.tag.present && tc.tag.kind == gpudump::kTagFog && tc.tag.obj == 3 && tc.tag.tri == 65535 &&
@@ -194,7 +204,8 @@ void testGpuTags() {
     CHECK(gpdRender(tagged).vram == gpdRender(plain).vram);
     // An untagged stream decodes as before: a plain NOP stays a NOP command.
     {
-        const gpudump::CommandList n = gpdFrame({0x00000000, 0x200000ff, gpdXY(1, 1), gpdXY(9, 1), gpdXY(1, 9), 0x00123456});
+        const gpudump::CommandList n =
+            gpdFrame({0x00000000, 0x200000ff, gpdXY(1, 1), gpdXY(9, 1), gpdXY(1, 9), 0x00123456});
         CHECK(n.commands.size() >= 3 && n.drawn.size() == 1 && n.tagged == 0);
         int nops = 0;
         for (const gpudump::Command& cmd : n.commands) nops += cmd.live && cmd.kind == Kind::Nop;
@@ -204,11 +215,12 @@ void testGpuTags() {
     // rectangle (not a mesh triangle), a second tag after a tagged triangle. Each word stays a NOP.
     {
         std::vector<uint32_t> s;
-        add(s, b), add(s, {gpdTag1(0, 9, 9)}), add(s, {0x02000000, gpdXY(0, 100), gpdXY(16, 4)});  // B, lone word 1, fill
-        add(s, {gpdTag2(4, 4)});                                                                  // stray word 2
-        add(s, {0x60ffffff, gpdXY(70, 70), gpdXY(4, 4), gpdTag1(0, 5, 5), gpdTag2(5, 5)});         // rect + tag
-        add(s, c), add(s, {gpdTag1(0, 2, 11), gpdTag2(2, 12), gpdTag1(0, 8, 8), gpdTag2(8, 8)});   // C + 2 tags
-        add(s, b), add(s, {gpdTag1(0, 6, 6)});                                                    // B + word 1 at the end
+        add(s, b), add(s, {gpdTag1(0, 9, 9)}),
+            add(s, {0x02000000, gpdXY(0, 100), gpdXY(16, 4)});                              // B, lone word 1, fill
+        add(s, {gpdTag2(4, 4)});                                                            // stray word 2
+        add(s, {0x60ffffff, gpdXY(70, 70), gpdXY(4, 4), gpdTag1(0, 5, 5), gpdTag2(5, 5)});  // rect + tag
+        add(s, c), add(s, {gpdTag1(0, 2, 11), gpdTag2(2, 12), gpdTag1(0, 8, 8), gpdTag2(8, 8)});  // C + 2 tags
+        add(s, b), add(s, {gpdTag1(0, 6, 6)});  // B + word 1 at the end
         const gpudump::CommandList l = gpdFrame(s);
         CHECK(l.drawn.size() == 5 && l.tagged == 1);
         int nops = 0;
@@ -266,7 +278,8 @@ void testGpuTags() {
         const gpudump::TagScene::Object& fo = scene.objects[size_t(floorObj)];
         // A textured triangle with the floorObj's triangle 0 CLUT and page, tagged as it.
         const uint32_t look = fo.looks.empty() ? 0 : fo.looks[0];
-        const std::vector<uint32_t> tri = {0x24808080, gpdXY(0, 0), (look & 0xffff0000u) | 0x0000, gpdXY(8, 0), (look & 0x19f) << 16, gpdXY(0, 8), 0};
+        const std::vector<uint32_t> tri = {
+            0x24808080, gpdXY(0, 0), (look & 0xffff0000u) | 0x0000, gpdXY(8, 0), (look & 0x19f) << 16, gpdXY(0, 8), 0};
         std::vector<uint32_t> s = tri;
         add(s, {gpdTag1(0, unsigned(floorObj), 0), gpdTag2(unsigned(floorObj), 40)});
         const gpudump::CommandList l = gpdFrame(s);
@@ -290,30 +303,52 @@ void testGpuTags() {
 void testGpuDecode() {
     using gpudump::Kind;
     const std::vector<uint32_t> frame = {
-        0x4800ff00, gpdXY(0, 0), gpdXY(10, 0), gpdXY(10, 10), 0x55555555,                      // flat polyline, 3 points
-        0x58ff0000, gpdXY(0, 0), 0x0000ff00, gpdXY(5, 5), 0x000000ff, gpdXY(9, 0), 0x50005000,  // gouraud polyline
-        0x40ffffff, gpdXY(1, 2), gpdXY(3, 4),                                                    // line
-        0x60102030, gpdXY(4, 4), gpdXY(20, 10),                                                  // variable rect
-        0x68000000, gpdXY(1, 1), 0x70000000, gpdXY(2, 2), 0x78000000, gpdXY(3, 3),               // 1x1, 8x8, 16x16
-        0xa0000000, gpdXY(100, 0), gpdXY(3, 1), 0x00020001, 0x00000003,                          // 3 pixels: two data words
-        0x2c808080, gpdXY(0, 0), 0x7d000000, gpdXY(8, 0), 0x00850008, gpdXY(0, 8), 0x0800, gpdXY(8, 8), 0x0808,  // textured quad
-        0x7c808080, gpdXY(0, 0), 0x7d000000,                                                     // textured rect16 after it
-        0x02ffffff, gpdXY(0x13, 7), gpdXY(0x3f1, 9),                                             // fill
-        0x80000000, gpdXY(1, 2), gpdXY(3, 4), gpdXY(0, 0),                                       // VRAM copy, size 0 = max
-        0xe2012345, 0xe5000000 | (0x7ffu - 9) << 11 | 12u, 0xe6000003,
+        0x4800ff00,      gpdXY(0, 0),
+        gpdXY(10, 0),    gpdXY(10, 10),
+        0x55555555,  // flat polyline, 3 points
+        0x58ff0000,      gpdXY(0, 0),
+        0x0000ff00,      gpdXY(5, 5),
+        0x000000ff,      gpdXY(9, 0),
+        0x50005000,  // gouraud polyline
+        0x40ffffff,      gpdXY(1, 2),
+        gpdXY(3, 4),  // line
+        0x60102030,      gpdXY(4, 4),
+        gpdXY(20, 10),  // variable rect
+        0x68000000,      gpdXY(1, 1),
+        0x70000000,      gpdXY(2, 2),
+        0x78000000,      gpdXY(3, 3),  // 1x1, 8x8, 16x16
+        0xa0000000,      gpdXY(100, 0),
+        gpdXY(3, 1),     0x00020001,
+        0x00000003,  // 3 pixels: two data words
+        0x2c808080,      gpdXY(0, 0),
+        0x7d000000,      gpdXY(8, 0),
+        0x00850008,      gpdXY(0, 8),
+        0x0800,          gpdXY(8, 8),
+        0x0808,  // textured quad
+        0x7c808080,      gpdXY(0, 0),
+        0x7d000000,  // textured rect16 after it
+        0x02ffffff,      gpdXY(0x13, 7),
+        gpdXY(0x3f1, 9),  // fill
+        0x80000000,      gpdXY(1, 2),
+        gpdXY(3, 4),     gpdXY(0, 0),  // VRAM copy, size 0 = max
+        0xe2012345,      0xe5000000 | (0x7ffu - 9) << 11 | 12u,
+        0xe6000003,
     };
     const gpudump::CommandList l = gpdFrame(frame);
     std::vector<int> d = l.drawn;
     CHECK(d.size() == 12);
     if (d.size() != 12) return;
     const auto& pl = l.commands[size_t(d[0])];
-    CHECK(pl.kind == Kind::Line && pl.vertices.size() == 3 && pl.words.size() == 5 && gpudump::typeName(pl) == "polyline");
+    CHECK(pl.kind == Kind::Line && pl.vertices.size() == 3 && pl.words.size() == 5 &&
+          gpudump::typeName(pl) == "polyline");
     const auto& pg = l.commands[size_t(d[1])];
-    CHECK(pg.kind == Kind::Line && pg.gouraud() && pg.vertices.size() == 3 && pg.vertices[1].g == 0xff && pg.words.size() == 7);
+    CHECK(pg.kind == Kind::Line && pg.gouraud() && pg.vertices.size() == 3 && pg.vertices[1].g == 0xff &&
+          pg.words.size() == 7);
     CHECK(l.commands[size_t(d[2])].vertices.size() == 2 && gpudump::typeName(l.commands[size_t(d[2])]) == "line");
     const auto& rv = l.commands[size_t(d[3])];
     CHECK(rv.kind == Kind::Rect && rv.width == 20 && rv.height == 10 && rv.vertices[0].r == 0x30);
-    CHECK(l.commands[size_t(d[4])].width == 1 && l.commands[size_t(d[5])].width == 8 && l.commands[size_t(d[6])].height == 16);
+    CHECK(l.commands[size_t(d[4])].width == 1 && l.commands[size_t(d[5])].width == 8 &&
+          l.commands[size_t(d[6])].height == 16);
     const auto& up = l.commands[size_t(d[7])];
     CHECK(up.kind == Kind::CopyIn && up.width == 3 && up.height == 1 && up.words.size() == 5);
     const auto& quad = l.commands[size_t(d[8])];
@@ -336,8 +371,8 @@ void testGpuDecode() {
 // word, the render buffer sized for the caster's triangles, and the model
 // (flattened onto the floor, along the mixed light). `blob`: the same scene
 // exported with a Blob on the Crate, its shadow table at `table`.
-static void testSilhouettes(const splash::Scene& base, const std::filesystem::path& project, const std::filesystem::path& dir,
-                            const std::string& blob, uint32_t table) {
+static void testSilhouettes(const splash::Scene& base, const std::filesystem::path& project,
+                            const std::filesystem::path& dir, const std::string& blob, uint32_t table) {
     using roomtest::rd16;
     using roomtest::rd32;
     namespace shadow = splash::shadow;
@@ -349,7 +384,9 @@ static void testSilhouettes(const splash::Scene& base, const std::filesystem::pa
     // The strongest directional light, turned to shine along +X, 45 degrees down.
     splash::Object* sun = nullptr;
     for (splash::Object& o : sc.objects)
-        if (o.light && o.light->kind == splash::LightKind::Directional && (!sun || o.light->intensity > sun->light->intensity)) sun = &o;
+        if (o.light && o.light->kind == splash::LightKind::Directional &&
+            (!sun || o.light->intensity > sun->light->intensity))
+            sun = &o;
     CHECK(sun != nullptr);
     if (!sun) return;
     // Yaw 90 (forward +X), then pitch 45 down about its own X.
@@ -378,7 +415,9 @@ static void testSilhouettes(const splash::Scene& base, const std::filesystem::pa
         splash::Mesh open = splash::loadMesh(project / findNamed(sc, "Crate")->mesh->mesh);
         CHECK(!open.submeshes.empty() && open.submeshes[0].size() > 3);
         open.submeshes[0].resize(open.submeshes[0].size() - 3);
-        std::filesystem::copy(project, dir / "open", std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing);
+        std::filesystem::copy(
+            project, dir / "open",
+            std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing);
         splash::saveMesh(open, dir / "open" / findNamed(sc, "Crate")->mesh->mesh);
         const splash::ExportResult ro = splash::exportSplashpack(sc, dir / "open", dir / "open.splashpack");
         const std::string bo = fileBytes(dir / "open.splashpack");
@@ -387,7 +426,8 @@ static void testSilhouettes(const splash::Scene& base, const std::filesystem::pa
 
     // The words: straight down without a sun, clamped at the ends.
     CHECK(shadow::sunWord({}) == 0 && shadow::sunWord({0.5f, -2.f}) == uint16_t(32 | (uint8_t(-127) << 8)));
-    CHECK(shadow::slopesAlong({1, 0, 0}).x == 0 && shadow::slopesAlong({4, -1, 2}).x == 2 && shadow::slopesAlong({4, -1, 2}).z == 1);
+    CHECK(shadow::slopesAlong({1, 0, 0}).x == 0 && shadow::slopesAlong({4, -1, 2}).x == 2 &&
+          shadow::slopesAlong({4, -1, 2}).z == 1);
     // The mix: the sun with no lamp in range, a strong near lamp's own
     // direction, and nothing jumping as the caster leaves the lamp's range.
     const shadow::Slopes sunS{0.5f, 0};
@@ -408,11 +448,14 @@ static void testSilhouettes(const splash::Scene& base, const std::filesystem::pa
     in[0].walkoffEdges = 1;
     const shadow::Silhouette f = shadow::silhouetteFor({2, 0.5f, 2}, 0.5f, 1.5f, 0.5f, 100, sq, in, {}, sunS);
     CHECK(f.visible && f.darkness == 1.f && f.floor.region == 0);
-    for (const splash::Vec3 p : {splash::Vec3{2, 1.5f, 2}, splash::Vec3{1.5f, 1.f, 2.5f}, splash::Vec3{2.5f, 0.625f, 1.f}}) {
+    for (const splash::Vec3 p :
+         {splash::Vec3{2, 1.5f, 2}, splash::Vec3{1.5f, 1.f, 2.5f}, splash::Vec3{2.5f, 0.625f, 1.f}}) {
         const splash::Vec3 q = f.flatten(p);
-        CHECK(std::fabs(q.y - 0.25f * q.x) < 1e-5f && std::fabs((q.x - p.x) - 0.5f * (p.y - q.y)) < 1e-5f && q.z == p.z);
+        CHECK(std::fabs(q.y - 0.25f * q.x) < 1e-5f && std::fabs((q.x - p.x) - 0.5f * (p.y - q.y)) < 1e-5f &&
+              q.z == p.z);
     }
-    CHECK(std::fabs(shadow::silhouetteFor({2, 0.5f, 0.25f}, 0.5f, 1.5f, 0.5f, 100, sq, in, {}, sunS).darkness - 0.5f) < 1e-4f);
+    CHECK(std::fabs(shadow::silhouetteFor({2, 0.5f, 0.25f}, 0.5f, 1.5f, 0.5f, 100, sq, in, {}, sunS).darkness - 0.5f) <
+          1e-4f);
 }
 
 // ---- Blob shadows (core/shadow.hh): the mesh fields round-trip through the
@@ -515,7 +558,8 @@ void testShadows() {
     CHECK(obj < ngo);
     if (obj < ngo) {
         const size_t at = 160 + 8 * nlua + 92 * obj;
-        CHECK(rd32(b, at + 4) == splash::toWorldFixed12(0.f) && rd32(b, at + 8) == splash::toWorldFixed12(-0.5f / gte) &&
+        CHECK(rd32(b, at + 4) == splash::toWorldFixed12(0.f) &&
+              rd32(b, at + 8) == splash::toWorldFixed12(-0.5f / gte) &&
               rd32(b, at + 12) == splash::toWorldFixed12(1.f / gte));
     }
 
@@ -526,8 +570,8 @@ void testShadows() {
     splash::shadow::Blob g = splash::shadow::blobFor({0.6f, 0.f, -1.f}, 0.f, 1.f, 0.5f, 60, st.navOutlines, st.navInfo);
     CHECK(g.region >= 0 && std::fabs(g.height) < 0.05f && std::fabs(g.radius - 0.5f * (1 - g.height / 2.5f)) < 1e-4f);
     const float floorY = g.centre.y;
-    splash::shadow::Blob half =
-        splash::shadow::blobFor({0.6f, 0.f, -1.f}, floorY + 1.25f, floorY + 2.25f, 0.5f, 60, st.navOutlines, st.navInfo);
+    splash::shadow::Blob half = splash::shadow::blobFor({0.6f, 0.f, -1.f}, floorY + 1.25f, floorY + 2.25f, 0.5f, 60,
+                                                        st.navOutlines, st.navInfo);
     CHECK(half.region == g.region && std::fabs(half.radius - 0.25f) < 1e-4f &&
           std::fabs(half.darkness - 153.f / 255.f * 0.5f) < 1e-3f);
     splash::shadow::Blob gone =
@@ -621,8 +665,10 @@ void testShine() {
     {
         splash::Scene sc = base;
         splash::Object* crate = find(sc, "Crate");
-        CHECK(crate && crate->mesh && crate->mesh->materials.size() == 1 && crate->mesh->materials[0].shine.texture.empty());
-        CHECK(crate->mesh->materials[0].shine.strength == 0.5f && crate->mesh->materials[0].shine.blend == splash::ShineBlend::Add);
+        CHECK(crate && crate->mesh && crate->mesh->materials.size() == 1 &&
+              crate->mesh->materials[0].shine.texture.empty());
+        CHECK(crate->mesh->materials[0].shine.strength == 0.5f &&
+              crate->mesh->materials[0].shine.blend == splash::ShineBlend::Add);
         crate->mesh->materials[0].shine.strength = 0.8f;  // no texture: not written
         splash::saveScene(sc, dir / "plain.scene");
         CHECK(slurp(dir / "plain.scene").find("shine") == std::string::npos);
@@ -715,7 +761,8 @@ void testShine() {
     const uint16_t tpage = uint16_t(rd16(b, table + 8));
     const int pageX = (tpage & 0xF) * 64, pageY = ((tpage >> 4) & 1) * 256;
     CHECK(tp->bitDepth == 8 && (tpage & ~0x1Fu) == ((1u << 7) | 0x200u));
-    CHECK(pageX <= tp->x && tp->x + tp->width / 2 <= pageX + 128 && pageY <= tp->y && tp->y + tp->height <= pageY + 256);
+    CHECK(pageX <= tp->x && tp->x + tp->width / 2 <= pageX + 128 && pageY <= tp->y &&
+          tp->y + tp->height <= pageY + 256);
     CHECK(rd16(b, table + 10) * 16 == tp->clutX && rd16(b, table + 12) == tp->clutY);
     CHECK(uint8_t(b[table + 14]) == (tp->x - pageX) * 2 && uint8_t(b[table + 15]) == tp->y - pageY);
     CHECK(uint8_t(b[table + 16]) == tp->width - 1 && uint8_t(b[table + 17]) == tp->height - 1);

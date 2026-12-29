@@ -35,7 +35,7 @@ const TilesetImage& tilesetImage(const editor::Document& doc);
 void drawTileCell(ImDrawList* dl, const TilesetImage& img, int c, ImRect r);
 
 class TilemapView {
-public:
+  public:
     // The palette and the map, in `r`.
     void draw(ImDrawList* dl, ImRect r, editor::Document& doc);
     // The brush that paints (-1: the eraser).
@@ -45,7 +45,7 @@ public:
     enum class Tool { Paint, Rect, Fill, Pick };
     Tool tool() const { return m_tool; }
 
-private:
+  private:
     void tools(ImDrawList* dl, ImRect r);
     void palette(ImDrawList* dl, ImRect r, editor::Document& doc);
     void map(ImDrawList* dl, ImRect r, editor::Document& doc);

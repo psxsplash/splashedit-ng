@@ -92,7 +92,8 @@ bool StringsDoc::renameKey(const std::string& from, const std::string& to, std::
 
 bool StringsDoc::deleteKey(const std::string& key) {
     splash::StringTable t = m_table;
-    auto it = std::find_if(t.entries.begin(), t.entries.end(), [&](const splash::StringEntry& e) { return e.key == key; });
+    auto it =
+        std::find_if(t.entries.begin(), t.entries.end(), [&](const splash::StringEntry& e) { return e.key == key; });
     if (it == t.entries.end()) return false;
     t.entries.erase(it);
     return commit(std::move(t), nullptr);

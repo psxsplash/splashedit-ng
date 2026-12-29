@@ -50,7 +50,8 @@ std::filesystem::path cardsDir(const std::filesystem::path& prefDir, const std::
 // Creates `dir` (from cardsDir) and its first `consoles` console
 // directories, and writes dir/project.txt naming the project, so a person
 // can tell whose cards they are. False with `error` set if it cannot.
-bool prepareCards(const std::filesystem::path& dir, const std::filesystem::path& project, int consoles, std::string* error);
+bool prepareCards(const std::filesystem::path& dir, const std::filesystem::path& project, int consoles,
+                  std::string* error);
 
 // Lua for a -dofile before framecapture.lua: it points the capture at `dir`
 // (SplashEditCaptureDir) instead of the shared PCdrv directory, so each

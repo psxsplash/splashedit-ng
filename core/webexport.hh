@@ -17,7 +17,8 @@
 namespace splash {
 
 // What of a pcsx-redux web build the export copies, from the folder given.
-inline constexpr const char* kReduxWebFiles[] = {"pcsx-redux.js", "pcsx-redux.wasm", "pcsx-redux.data", "enable-threads.js"};
+inline constexpr const char* kReduxWebFiles[] = {"pcsx-redux.js", "pcsx-redux.wasm", "pcsx-redux.data",
+                                                 "enable-threads.js"};
 
 // The file marking a folder as a web export; it lists what the export wrote.
 inline constexpr const char* kWebMarker = ".splashedit-web";

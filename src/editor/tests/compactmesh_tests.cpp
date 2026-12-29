@@ -1,6 +1,5 @@
-#include "test_helpers.hh"
-
 #include "compactmesh.hh"
+#include "test_helpers.hh"
 
 using namespace edtest;
 
@@ -22,8 +21,9 @@ void writeFloor(const fs::path& file, int n) {
             }
             for (int k : {0, 2, 1, 1, 2, 3}) add(indices, std::to_string(v + k));
         }
-    std::ofstream(file) << R"({"format": "splashedit-ng/mesh", "version": 1, "positions": [)" << positions << R"(], "normals": [)"
-                        << normals << R"(], "uv": [)" << uvs << R"(], "submeshes": [[)" << indices << "]]}";
+    std::ofstream(file) << R"({"format": "splashedit-ng/mesh", "version": 1, "positions": [)" << positions
+                        << R"(], "normals": [)" << normals << R"(], "uv": [)" << uvs << R"(], "submeshes": [[)"
+                        << indices << "]]}";
 }
 
 splash::Object floorObject(const char* name, const char* mesh) {
@@ -48,7 +48,8 @@ uint32_t objectFlags(const std::vector<uint8_t>& pack, size_t object) {
 }
 
 std::vector<uint8_t> withoutNormals(std::vector<uint8_t> tris) {
-    for (size_t t = 0; t < tris.size(); t += splash::kTriBytes) std::fill_n(tris.begin() + ptrdiff_t(t) + 18, 6, uint8_t(0));
+    for (size_t t = 0; t < tris.size(); t += splash::kTriBytes)
+        std::fill_n(tris.begin() + ptrdiff_t(t) + 18, 6, uint8_t(0));
     return tris;
 }
 
@@ -59,7 +60,9 @@ TEST(CompactMesh, roundTrip) {
     // 500 triangles over 40 positions, 5 colours, 9 UV sets and 2 materials.
     std::vector<uint8_t> tris;
     uint32_t seed = 1;
-    const auto next = [&seed](uint32_t n) { return (seed = seed * 1103515245u + 12345u) >> 16 & 0x7fff ? (seed >> 16 & 0x7fff) % n : 0; };
+    const auto next = [&seed](uint32_t n) {
+        return (seed = seed * 1103515245u + 12345u) >> 16 & 0x7fff ? (seed >> 16 & 0x7fff) % n : 0;
+    };
     for (int i = 0; i < 500; i++) {
         std::vector<uint8_t> t(splash::kTriBytes, 0);
         for (size_t c = 0; c < 3; c++) {
@@ -75,7 +78,8 @@ TEST(CompactMesh, roundTrip) {
     }
     for (bool normals : {false, true}) {
         const std::vector<uint8_t> mesh = splash::compactMesh(tris.data(), 500, normals);
-        CHECK(mesh.size() > 12 + 500 * 8 && mesh.size() <= 12 + 500 * 8 + 200 * 8 + 9 * 8 + 2 * 8 + 5 * 4 + (normals ? 500 * 6 : 0));
+        CHECK(mesh.size() > 12 + 500 * 8 &&
+              mesh.size() <= 12 + 500 * 8 + 200 * 8 + 9 * 8 + 2 * 8 + 5 * 4 + (normals ? 500 * 6 : 0));
         CHECK(splash::expandCompactMesh(mesh.data(), mesh.size()) == (normals ? tris : withoutNormals(tris)));
         // Cut short, or with an index past its table: nothing, not a read past the end.
         CHECK(splash::expandCompactMesh(mesh.data(), mesh.size() - 1).empty());
@@ -114,7 +118,8 @@ TEST(CompactMesh, exported) {
     scene.objects.push_back(floorObject("Large", "large.mesh"));
     const splash::ExportResult plain = splash::exportSplashpack(scene, dir, dir / "out" / "plain.splashpack");
     CHECK(plain.ok() && plain.stats.triangles == 2450 && plain.stats.compactMeshes == 0);
-    CHECK(plain.stats.meshBytes == 2450 * 52 && plain.stats.triBytes == 2450 * 52 && plain.stats.meshBytes <= splash::kCompactAboveBytes);
+    CHECK(plain.stats.meshBytes == 2450 * 52 && plain.stats.triBytes == 2450 * 52 &&
+          plain.stats.meshBytes <= splash::kCompactAboveBytes);
     const std::vector<uint8_t> p = readAll(dir / "out" / "plain.splashpack");
     CHECK(p.size() > 156 + 92 && p[2] == 27);
 
@@ -142,7 +147,8 @@ TEST(CompactMesh, exported) {
     std::map<std::string, size_t> at;
     for (size_t i = 0; i < 4; i++) at[tags.objects[i].name] = objects + 92 * i;
     CHECK(at.size() == 4);
-    for (const auto& [name, object] : at) CHECK(((objectFlags(c, object) & splash::kCompactMeshFlag) != 0) == (name != "Shiny"));
+    for (const auto& [name, object] : at)
+        CHECK(((objectFlags(c, object) & splash::kCompactMeshFlag) != 0) == (name != "Shiny"));
     CHECK(splash::packTriangles(p, 156).size() == 2450 * 52);
     CHECK(splash::packTriangles(c, at["Large"]) == withoutNormals(splash::packTriangles(p, 156)));
     const std::vector<uint8_t> shiny = splash::packTriangles(c, at["Shiny"]), lit = splash::packTriangles(c, at["Lit"]);

@@ -9,14 +9,14 @@
 
 #include <stddef.h>
 
-#include "lua.h"
 #include "lobject.h"
 #include "lstate.h"
+#include "lua.h"
 #include "lundump.h"
 
 static void psx_luaU_header(lu_byte *h) {
-  luaU_header(h);
-  h[8] = 4; /* sizeof(size_t) on the PS1 */
+    luaU_header(h);
+    h[8] = 4; /* sizeof(size_t) on the PS1 */
 }
 
 #define luaU_header psx_luaU_header

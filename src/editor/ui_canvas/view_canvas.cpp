@@ -1,4 +1,7 @@
-#include "editor/ui_canvas_view.hh"
+#include <SDL3/SDL_clipboard.h>
+#include <SDL3/SDL_dialog.h>
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_stdinc.h>
 
 #include <algorithm>
 #include <cctype>
@@ -8,26 +11,21 @@
 #include <cstdio>
 #include <functional>
 #include <map>
-
-#include <SDL3/SDL_clipboard.h>
-#include <SDL3/SDL_dialog.h>
-#include <SDL3/SDL_error.h>
-#include <SDL3/SDL_stdinc.h>
-
 #include <mutex>
 
 #include "editor/document.hh"
 #include "editor/project.hh"
 #include "editor/strings_edit.hh"
 #include "editor/ui_canvas/view_internal.hh"
+#include "editor/ui_canvas_view.hh"
 #include "font.hh"
 #include "gl.h"
-#include "ui/file_dialog.h"
 #include "ui/colour_hex.hh"
+#include "ui/file_dialog.h"
 #include "ui/icons.h"
+#include "ui/scrub.hh"
 #include "ui/texture_image.h"
 #include "ui/theme.h"
-#include "ui/scrub.hh"
 #include "ui/widgets.h"
 
 namespace ui {
@@ -38,7 +36,6 @@ namespace uic = editor::uic;
 using splash::UICanvas;
 using splash::UIElement;
 using splash::UIElementType;
-
 
 void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
     Fonts& f = fonts();
@@ -112,22 +109,27 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
     const bool showRes = head.Min.x + space::md + resW + space::sm <= tools;
     const float textX = showRes ? head.Min.x + space::md + resW + space::lg : head.Min.x + space::md;
     if (showRes)
-        text(dl, ImVec2(head.Min.x + space::md, centerY(f.medium, type::label, head.Min.y, head.Max.y)), f.medium, type::label,
-             color::textDim, res);
-    if (iconButton("snap", snapR, icon::magnet, m_snap,
-                   m_snap ? "Snapping to the screen and other elements: on" : "Snapping: off (Ctrl snaps while dragging)"))
+        text(dl, ImVec2(head.Min.x + space::md, centerY(f.medium, type::label, head.Min.y, head.Max.y)), f.medium,
+             type::label, color::textDim, res);
+    if (iconButton(
+            "snap", snapR, icon::magnet, m_snap,
+            m_snap ? "Snapping to the screen and other elements: on" : "Snapping: off (Ctrl snaps while dragging)"))
         m_snap = !m_snap;
-    if (iconButton("safearea", safeR, icon::squareDashed, safeArea,
-                   safeArea ? "Safe area guides: on. Orange: action safe (90%), blue: title safe (80%). A TV may crop outside them"
-                            : "Show the safe area guides: what a TV's overscan may crop"))
+    if (iconButton(
+            "safearea", safeR, icon::squareDashed, safeArea,
+            safeArea
+                ? "Safe area guides: on. Orange: action safe (90%), blue: title safe (80%). A TV may crop outside them"
+                : "Show the safe area guides: what a TV's overscan may crop"))
         safeArea = !safeArea;
     nameRect("ui.safearea", safeR);
     if (iconButton("borders", bordersR, icon::square, borders,
-                   borders ? "Element borders: shown on every element" : "Element borders: only on the selection and under the pointer"))
+                   borders ? "Element borders: shown on every element"
+                           : "Element borders: only on the selection and under the pointer"))
         borders = !borders;
     nameRect("ui.borders", bordersR);
     const bool canZoom = sel.canvas >= 0;
-    if (iconButton("zoomfit", fitR, icon::maximize, m_zoom <= 0, "Fit the screen in the view (Ctrl+0)", color::textDim, canZoom))
+    if (iconButton("zoomfit", fitR, icon::maximize, m_zoom <= 0, "Fit the screen in the view (Ctrl+0)", color::textDim,
+                   canZoom))
         m_zoom = 0, m_pan = ImVec2(0, 0);
     if (iconButton("zoomin", inR, icon::plus, false, "Zoom in (Ctrl+=, wheel)", color::textDim, canZoom))
         zoomAt(stepZoom(m_scale, 1), area.GetCenter());
@@ -138,8 +140,10 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
         if (ph.hovered) dl->AddRectFilled(pctR.Min, pctR.Max, color::hover, radius::field);
         textCentered(dl, pctR, f.medium, type::caption, m_scale == 1 ? color::text : color::textDim, pct);
         if (ph.hovered) {
-            if (showRes) tooltip("Actual pixels: 100% (Ctrl+1)");
-            else tooltip((std::string("Screen ") + res + ". Actual pixels: 100% (Ctrl+1)").c_str());
+            if (showRes)
+                tooltip("Actual pixels: 100% (Ctrl+1)");
+            else
+                tooltip((std::string("Screen ") + res + ". Actual pixels: 100% (Ctrl+1)").c_str());
         }
         if (ph.clicked && canZoom) m_zoom = 1, m_pan = ImVec2(0, 0);
     }
@@ -149,24 +153,28 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
     const float hw = measure(f.regular, type::caption, hint).x;
     const bool showHint = tools - space::md - hw >= textX;
     if (showHint)
-        text(dl, ImVec2(tools - space::md - hw, centerY(f.regular, type::caption, head.Min.y, head.Max.y)), f.regular, type::caption,
-             color::textFaint, hint);
+        text(dl, ImVec2(tools - space::md - hw, centerY(f.regular, type::caption, head.Min.y, head.Max.y)), f.regular,
+             type::caption, color::textFaint, hint);
     if (reportLayout) {
         // Each header item as x0-x1, "-" when it gave way.
         auto span = [](bool shown, float a, float b) {
             char t[32];
-            if (shown) std::snprintf(t, sizeof t, "%.0f-%.0f", a, b);
-            else std::snprintf(t, sizeof t, "-");
+            if (shown)
+                std::snprintf(t, sizeof t, "%.0f-%.0f", a, b);
+            else
+                std::snprintf(t, sizeof t, "-");
             return std::string(t);
         };
         const float rx = head.Min.x + space::md, hx = tools - space::md - hw;
-        std::string line = "uicanvas: header " + span(true, head.Min.x, head.Max.x) + " res " + span(showRes, rx, rx + resW) +
-                           " hint " + span(showHint, hx, hx + hw) + " zoomout " + span(true, outR.Min.x, outR.Max.x) + " pct " +
-                           span(pctW > 0, pctR.Min.x, pctR.Max.x) + " pcttext " +
-                           span(pctW > 0, pctR.GetCenter().x - measure(f.medium, type::caption, pct).x * 0.5f,
-                                pctR.GetCenter().x + measure(f.medium, type::caption, pct).x * 0.5f) +
-                           " zoomin " + span(true, inR.Min.x, inR.Max.x) + " zoomfit " + span(true, fitR.Min.x, fitR.Max.x) + " snap " +
-                           span(true, snapR.Min.x, snapR.Max.x) + " safe " + span(true, safeR.Min.x, safeR.Max.x) + " borders " + span(true, bordersR.Min.x, bordersR.Max.x);
+        std::string line =
+            "uicanvas: header " + span(true, head.Min.x, head.Max.x) + " res " + span(showRes, rx, rx + resW) +
+            " hint " + span(showHint, hx, hx + hw) + " zoomout " + span(true, outR.Min.x, outR.Max.x) + " pct " +
+            span(pctW > 0, pctR.Min.x, pctR.Max.x) + " pcttext " +
+            span(pctW > 0, pctR.GetCenter().x - measure(f.medium, type::caption, pct).x * 0.5f,
+                 pctR.GetCenter().x + measure(f.medium, type::caption, pct).x * 0.5f) +
+            " zoomin " + span(true, inR.Min.x, inR.Max.x) + " zoomfit " + span(true, fitR.Min.x, fitR.Max.x) +
+            " snap " + span(true, snapR.Min.x, snapR.Max.x) + " safe " + span(true, safeR.Min.x, safeR.Max.x) +
+            " borders " + span(true, bordersR.Min.x, bordersR.Max.x);
         if (m_headReported != line) {
             m_headReported = line;
             std::printf("%s\n", line.c_str());
@@ -177,13 +185,17 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
     // Zoom about the pointer with the wheel; pan with the middle button or
     // Space + left. Before anything reads the transform this frame.
     const bool popup = ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
-    const bool overArea = canZoom && !popup && ImGui::IsMouseHoveringRect(area.Min, area.Max) && !ImGui::IsAnyItemActive();
+    const bool overArea =
+        canZoom && !popup && ImGui::IsMouseHoveringRect(area.Min, area.Max) && !ImGui::IsAnyItemActive();
     const bool spaceHeld = ImGui::IsKeyDown(ImGuiKey_Space) && !io.WantTextInput;
-    if (overArea && io.MouseWheel != 0 && m_drag.element < 0) zoomAt(stepZoom(m_scale, io.MouseWheel > 0 ? 1 : -1), io.MousePos);
+    if (overArea && io.MouseWheel != 0 && m_drag.element < 0)
+        zoomAt(stepZoom(m_scale, io.MouseWheel > 0 ? 1 : -1), io.MousePos);
     if (!m_panning && overArea && m_drag.element < 0) {
         int button = -1;
-        if (ImGui::IsMouseClicked(ImGuiMouseButton_Middle)) button = ImGuiMouseButton_Middle;
-        else if (spaceHeld && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) button = ImGuiMouseButton_Left;
+        if (ImGui::IsMouseClicked(ImGuiMouseButton_Middle))
+            button = ImGuiMouseButton_Middle;
+        else if (spaceHeld && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+            button = ImGuiMouseButton_Left;
         if (button >= 0) {
             m_panning = true;
             m_panButton = button;
@@ -241,7 +253,8 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
     for (int cy = 0; cy * cell < size.y; cy++)
         for (int cx = (cy & 1); cx * cell < size.x; cx += 2)
             dl->AddRectFilled(ImVec2(o.x + cx * cell, o.y + cy * cell),
-                              ImVec2(std::min(end.x, o.x + (cx + 1) * cell), std::min(end.y, o.y + (cy + 1) * cell)), kCheckerLight);
+                              ImVec2(std::min(end.x, o.x + (cx + 1) * cell), std::min(end.y, o.y + (cy + 1) * cell)),
+                              kCheckerLight);
     ui::addTextureImage(dl, (ImTextureID)(intptr_t)m_tex, o, end);
     dl->AddRect(o - ImVec2(1, 1), end + ImVec2(1, 1), color::borderStrong);
     if (safeArea) safeAreaGuides(dl, ImRect(o, end));
@@ -250,7 +263,8 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
     dl->AddLine(ImVec2(o.x + size.x * 0.5f, o.y - 6), ImVec2(o.x + size.x * 0.5f, o.y - 1), color::textFaint);
     dl->AddLine(ImVec2(o.x - 6, o.y + size.y * 0.5f), ImVec2(o.x - 1, o.y + size.y * 0.5f), color::textFaint);
     if (!atStart(size_t(sel.canvas))) {
-        const char* note = editingLoading ? "Loading screen: drawn alone while the scene loads" : "Hidden at start: shown here to edit";
+        const char* note = editingLoading ? "Loading screen: drawn alone while the scene loads"
+                                          : "Hidden at start: shown here to edit";
         ImVec2 ns = measure(f.medium, type::caption, note);
         ImRect chip(ImVec2(o.x, end.y + 6), ImVec2(o.x + ns.x + space::md * 2, end.y + 6 + 20));
         dl->AddRectFilled(chip.Min, chip.Max, color::warnSoft, radius::pill);
@@ -272,7 +286,8 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
     auto handleAt = [&](const UIElement& e) {
         if (e.type == UIElementType::Line) return uic::hitLineHandle(e, mx, my, slop);
         if (e.type == UIElementType::Triangle)
-            return uic::hitTriangleHandle(e, uic::drawn(e, s), mx, my, slop, kPointInset / scale, kPointKnob / scale, kPointRoom / scale);
+            return uic::hitTriangleHandle(e, uic::drawn(e, s), mx, my, slop, kPointInset / scale, kPointKnob / scale,
+                                          kPointRoom / scale);
         uic::Handle hd = uic::hitHandle(uic::layout(e, s), mx, my, slop);
         return hd;
     };
@@ -306,21 +321,27 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
             // Ctrl+click toggles the element in the selection.
             std::vector<int> v = sels;
             const bool was = inSel(el);
-            if (was) v.erase(std::find(v.begin(), v.end(), el));
-            else v.push_back(el);
+            if (was)
+                v.erase(std::find(v.begin(), v.end(), el));
+            else
+                v.push_back(el);
             select(doc, sel.canvas, v, was ? -1 : el);
             m_anchor = el;
             el = -1;
         } else if (el >= 0) {
-            if (hd == uic::Handle::Move && inSel(el) && sels.size() > 1) m_drag.narrowTo = el;  // moves them all
-            else select(doc, sel.canvas, {el}, el);
+            if (hd == uic::Handle::Move && inSel(el) && sels.size() > 1)
+                m_drag.narrowTo = el;  // moves them all
+            else
+                select(doc, sel.canvas, {el}, el);
             m_anchor = el;
         } else {
             // Empty canvas: a rubber band; plain, it starts from nothing selected, with Ctrl it adds.
             m_band.active = true;
             m_band.start = m_band.now = ImVec2(mx, my);
-            if (io.KeyCtrl) m_band.base = sels;
-            else doc.selectUi({sel.canvas, -1});
+            if (io.KeyCtrl)
+                m_band.base = sels;
+            else
+                doc.selectUi({sel.canvas, -1});
         }
         if (el >= 0) {
             const UIElement& e = cv.elements[size_t(el)];
@@ -348,11 +369,13 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
     m_dragLabel.clear();
     if (m_drag.element >= 0) {
         if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
-            if (m_drag.moved) doc.endMerge();
-            else if (m_drag.narrowTo >= 0) select(doc, sel.canvas, {m_drag.narrowTo}, m_drag.narrowTo);
+            if (m_drag.moved)
+                doc.endMerge();
+            else if (m_drag.narrowTo >= 0)
+                select(doc, sel.canvas, {m_drag.narrowTo}, m_drag.narrowTo);
             m_drag = Drag();
         } else if (m_drag.canvas == sel.canvas && std::all_of(m_drag.idx.begin(), m_drag.idx.end(),
-                                                               [&](int i) { return i < int(cv.elements.size()); })) {
+                                                              [&](int i) { return i < int(cv.elements.size()); })) {
             const ImVec2 dm = m - m_drag.mouse;
             if (!m_drag.moved && std::fabs(dm.x) + std::fabs(dm.y) >= 2) m_drag.moved = true;
             if (m_drag.moved) {
@@ -367,37 +390,46 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
                     p[0] += dx;
                     p[1] += dy;
                     if (snap) m_guides = uic::snapPoint(cv, ei, &p[0], &p[1], s, th);
-                    uic::editElement(doc, sel.canvas, ei, [&](UIElement& e) { (hd == uic::Handle::LineFrom ? e.from : e.to) = p; }, kDragKey);
+                    uic::editElement(
+                        doc, sel.canvas, ei, [&](UIElement& e) { (hd == uic::Handle::LineFrom ? e.from : e.to) = p; },
+                        kDragKey);
                     std::snprintf(label, sizeof label, "%d, %d", p[0], p[1]);
                 } else if (const int pi = pointOf(hd); pi >= 0) {
                     // A triangle's point, kept inside its rect.
                     std::array<int, 2> p{m_drag.from[0] + dx, m_drag.from[1] + dy};
                     if (snap) m_guides = uic::snapPoint(cv, ei, &p[0], &p[1], s, th);
-                    uic::editElement(doc, sel.canvas, ei, [&](UIElement& e) { p = uic::setTrianglePoint(e, pi, p[0], p[1], s); }, kDragKey);
+                    uic::editElement(
+                        doc, sel.canvas, ei, [&](UIElement& e) { p = uic::setTrianglePoint(e, pi, p[0], p[1], s); },
+                        kDragKey);
                     std::snprintf(label, sizeof label, "%c: %d, %d", 'A' + pi, p[0], p[1]);
                 } else if (hd == uic::Handle::Move) {
                     // The whole selection moves as one box; it snaps to what is not part of it.
                     int bx0 = INT_MAX, by0 = INT_MAX, bx1 = INT_MIN, by1 = INT_MIN;
                     for (const uic::Rect& q : m_drag.rects)
-                        bx0 = std::min(bx0, q.x), by0 = std::min(by0, q.y), bx1 = std::max(bx1, q.right()), by1 = std::max(by1, q.bottom());
+                        bx0 = std::min(bx0, q.x), by0 = std::min(by0, q.y), bx1 = std::max(bx1, q.right()),
+                        by1 = std::max(by1, q.bottom());
                     uic::Rect nr{bx0 + dx, by0 + dy, bx1 - bx0, by1 - by0};
                     if (snap) {
                         UICanvas others = cv;
-                        for (size_t k = m_drag.idx.size(); k-- > 0;) others.elements.erase(others.elements.begin() + m_drag.idx[k]);
+                        for (size_t k = m_drag.idx.size(); k-- > 0;)
+                            others.elements.erase(others.elements.begin() + m_drag.idx[k]);
                         uic::Snapped sn = uic::snapMove(others, -1, nr, s, th);
                         nr = sn.rect;
                         m_guides = sn.guides;
                     }
                     const int mx2 = nr.x - bx0, my2 = nr.y - by0;
-                    uic::editElements(doc, sel.canvas, m_drag.idx, [&](UIElement& e, size_t k) {
-                        if (e.type == UIElementType::Line) {
-                            e.from = {m_drag.froms[k][0] + mx2, m_drag.froms[k][1] + my2};
-                            e.to = {m_drag.tos[k][0] + mx2, m_drag.tos[k][1] + my2};
-                        } else {
-                            const uic::Rect& q = m_drag.rects[k];
-                            uic::place(e, uic::Rect{q.x + mx2, q.y + my2, q.w, q.h}, s);
-                        }
-                    }, kDragKey);
+                    uic::editElements(
+                        doc, sel.canvas, m_drag.idx,
+                        [&](UIElement& e, size_t k) {
+                            if (e.type == UIElementType::Line) {
+                                e.from = {m_drag.froms[k][0] + mx2, m_drag.froms[k][1] + my2};
+                                e.to = {m_drag.tos[k][0] + mx2, m_drag.tos[k][1] + my2};
+                            } else {
+                                const uic::Rect& q = m_drag.rects[k];
+                                uic::place(e, uic::Rect{q.x + mx2, q.y + my2, q.w, q.h}, s);
+                            }
+                        },
+                        kDragKey);
                     std::snprintf(label, sizeof label, "%d, %d", nr.x, nr.y);
                 } else {
                     uic::Rect nr = uic::resize(m_drag.rect, hd, dx, dy);
@@ -435,13 +467,21 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
     const uic::Handle cur = m_drag.element >= 0 ? m_drag.handle : (h.hovered ? hoverHandle : uic::Handle::None);
     switch (cur) {
         case uic::Handle::TopLeft:
-        case uic::Handle::BottomRight: ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNWSE); break;
+        case uic::Handle::BottomRight:
+            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNWSE);
+            break;
         case uic::Handle::TopRight:
-        case uic::Handle::BottomLeft: ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNESW); break;
+        case uic::Handle::BottomLeft:
+            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNESW);
+            break;
         case uic::Handle::Left:
-        case uic::Handle::Right: ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW); break;
+        case uic::Handle::Right:
+            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+            break;
         case uic::Handle::Top:
-        case uic::Handle::Bottom: ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS); break;
+        case uic::Handle::Bottom:
+            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
+            break;
         case uic::Handle::LineFrom:
         case uic::Handle::LineTo:
         case uic::Handle::PointA:
@@ -450,7 +490,8 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
         case uic::Handle::Move:
             if (m_drag.element >= 0 && m_drag.moved) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
             break;
-        case uic::Handle::None: break;
+        case uic::Handle::None:
+            break;
     }
     if (m_panning || (spaceHeld && overArea)) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
 
@@ -461,7 +502,8 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
     for (int i = 0; i < int(now.elements.size()); i++) {
         const UIElement& e = now.elements[size_t(i)];
         if (!e.unknown.empty()) continue;
-        const bool selected = std::binary_search(sels2.begin(), sels2.end(), i), hovered = i == hoverEl && m_drag.element < 0;
+        const bool selected = std::binary_search(sels2.begin(), sels2.end(), i),
+                   hovered = i == hoverEl && m_drag.element < 0;
         if (!e.visible && !selected) continue;
         if (!borders && !selected && !hovered) continue;
         const ImU32 col = selected ? color::accent : hovered ? rgb(0xffffff, 150) : rgb(0xffffff, 26);
@@ -470,8 +512,9 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
                         selected || hovered ? 1.5f : 1.0f);
         } else {
             const uic::Rect lr = uic::layout(e, s);
-            dl->AddRect(toScreen(float(lr.x), float(lr.y)) - ImVec2(0.5f, 0.5f), toScreen(float(lr.right()), float(lr.bottom())) + ImVec2(0.5f, 0.5f),
-                        col, 0, 0, selected ? 1.5f : 1.0f);
+            dl->AddRect(toScreen(float(lr.x), float(lr.y)) - ImVec2(0.5f, 0.5f),
+                        toScreen(float(lr.right()), float(lr.bottom())) + ImVec2(0.5f, 0.5f), col, 0, 0,
+                        selected ? 1.5f : 1.0f);
             if (e.type == UIElementType::Triangle) {
                 const uic::Rect dr = uic::drawn(e, s);
                 const auto p = splash::uiTrianglePoints(e, dr.x, dr.y, dr.w, dr.h);
@@ -481,8 +524,12 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
         }
     }
     for (const uic::Guide& g : m_guides) {
-        if (g.vertical) dl->AddLine(toScreen(float(g.pos), float(g.from) - 4), toScreen(float(g.pos), float(g.to) + 4), kGuide, 1.0f);
-        else dl->AddLine(toScreen(float(g.from) - 4, float(g.pos)), toScreen(float(g.to) + 4, float(g.pos)), kGuide, 1.0f);
+        if (g.vertical)
+            dl->AddLine(toScreen(float(g.pos), float(g.from) - 4), toScreen(float(g.pos), float(g.to) + 4), kGuide,
+                        1.0f);
+        else
+            dl->AddLine(toScreen(float(g.from) - 4, float(g.pos)), toScreen(float(g.to) + 4, float(g.pos)), kGuide,
+                        1.0f);
     }
     if (sels2.size() == 1 && now.elements[size_t(sels2[0])].unknown.empty()) {
         const UIElement& e = now.elements[size_t(sels2[0])];
@@ -530,7 +577,8 @@ void CanvasView::canvas(ImDrawList* dl, ImRect r, editor::Document& doc) {
     if (!m_notice.empty() && ImGui::GetTime() < m_noticeUntil) {
         ImVec2 ns = measure(f.medium, type::caption, m_notice.c_str());
         const float cx = area.GetCenter().x;
-        ImRect chip(ImVec2(cx - ns.x * 0.5f - space::md, area.Max.y - 40), ImVec2(cx + ns.x * 0.5f + space::md, area.Max.y - 16));
+        ImRect chip(ImVec2(cx - ns.x * 0.5f - space::md, area.Max.y - 40),
+                    ImVec2(cx + ns.x * 0.5f + space::md, area.Max.y - 16));
         dl->AddRectFilled(chip.Min, chip.Max, m_noticeBad ? color::warnSoft : color::raised, radius::pill);
         dl->AddRect(chip.Min, chip.Max, color::borderStrong, radius::pill);
         textCentered(dl, chip, f.medium, type::caption, m_noticeBad ? color::warn : color::text, m_notice.c_str());

@@ -1,5 +1,3 @@
-#include "disc_internal.h"
-
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -10,6 +8,8 @@
 #include <map>
 #include <stdexcept>
 #include <system_error>
+
+#include "disc_internal.h"
 
 namespace fs = std::filesystem;
 
@@ -67,7 +67,7 @@ namespace {
 
 constexpr size_t kLicenceSectors = 12, kLicenceStride = 2336, kTmdFirst = 5;
 constexpr size_t kTmdMax = (kLicenceSectors - kTmdFirst) * kSector;  // 14336
-constexpr size_t kLineMax = 32, kBottomMaxWest = 38;  // the America/Europe bottom line runs to data[69]
+constexpr size_t kLineMax = 32, kBottomMaxWest = 38;                 // the America/Europe bottom line runs to data[69]
 
 uint32_t rd32(const uint8_t* p) { return p[0] | p[1] << 8 | p[2] << 16 | uint32_t(p[3]) << 24; }
 
@@ -86,8 +86,8 @@ TmdCheck checkLicenceTmd(const std::vector<uint8_t>& tmd) {
         return r;
     };
     if (n < 13 || n > kTmdMax)
-        return fail("the file is " + std::to_string(n) + " bytes; a licence logo is 13 to " +
-                    std::to_string(kTmdMax) + " bytes");
+        return fail("the file is " + std::to_string(n) + " bytes; a licence logo is 13 to " + std::to_string(kTmdMax) +
+                    " bytes");
     const uint8_t* p = tmd.data();
     if (rd32(p) != 0x41) return fail("not a TMD file (id is not 0x41)");
     if (rd32(p + 4) != 0) return fail("flags are not 0");
@@ -106,7 +106,8 @@ TmdCheck checkLicenceTmd(const std::vector<uint8_t>& tmd) {
         const uint8_t ilen = h[1], mode = h[3];
         if (mode != 0x20 || ilen != 3) {
             char b[96];
-            std::snprintf(b, sizeof b, "primitive %llu is mode 0x%02x ilen %u; a licence logo is flat triangles (0x20, 3)",
+            std::snprintf(b, sizeof b,
+                          "primitive %llu is mode 0x%02x ilen %u; a licence logo is flat triangles (0x20, 3)",
                           (unsigned long long)i, mode, ilen);
             return fail(b);
         }
@@ -134,9 +135,12 @@ std::string licenceLineError(const std::string& line, size_t maxLen) {
 
 const char* licenceRegionName(LicenceRegion region) {
     switch (region) {
-        case LicenceRegion::America: return "america";
-        case LicenceRegion::Europe: return "europe";
-        default: return "japan";
+        case LicenceRegion::America:
+            return "america";
+        case LicenceRegion::Europe:
+            return "europe";
+        default:
+            return "japan";
     }
 }
 
@@ -193,7 +197,8 @@ bool buildLicence(const std::vector<uint8_t>& tmd, const std::string& top, const
 std::vector<uint8_t> licenceTmd(const std::vector<LicenceSector>& sectors) {
     std::vector<uint8_t> out;
     if (sectors.size() < kLicenceSectors) return out;
-    for (size_t i = kTmdFirst; i < kLicenceSectors; i++) out.insert(out.end(), sectors[i].data, sectors[i].data + kSector);
+    for (size_t i = kTmdFirst; i < kLicenceSectors; i++)
+        out.insert(out.end(), sectors[i].data, sectors[i].data + kSector);
     return out;
 }
 

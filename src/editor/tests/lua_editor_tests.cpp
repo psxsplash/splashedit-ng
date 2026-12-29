@@ -156,10 +156,11 @@ void testLuaComplete() {
     CHECK(!c.items.empty() && c.items[0].label == "health" && c.items[0].kind == K::Local);
     CHECK(!hasItem(c, "hea", K::Local));
     CHECK(hasItem(lua::complete(l, {1, 23}, true), "hurt", K::Function));  // Ctrl+Space, nothing typed
-    CHECK(lua::complete(l, {6, 6}).items.empty());  // in a comment
+    CHECK(lua::complete(l, {6, 6}).items.empty());                         // in a comment
     {
         // The open scene's own names; one of two words has no field to complete to.
-        const std::vector<lua::SceneTable> scene = {{"TimelineEvents", {"Door", "Bell"}}, {"TriggerBoxes", {"Porch", "Back yard"}}};
+        const std::vector<lua::SceneTable> scene = {{"TimelineEvents", {"Door", "Bell"}},
+                                                    {"TriggerBoxes", {"Porch", "Back yard"}}};
         const std::vector<std::string> own = {"if id == TimelineEvents.", "TriggerBoxes.", "Timel"};
         lua::Completions s = lua::complete(own, {0, 24}, false, scene);
         CHECK(s.items.size() == 2 && s.items[0].label == "Bell" && s.items[1].label == "Door");
@@ -180,17 +181,17 @@ void testLuaComplete() {
 
 void testLuaDefinitions() {
     std::vector<std::string> l = luaLines(
-        "local speed = 4\n"                      // 0
-        "local function step(self, dt)\n"        // 1
-        "  return speed * dt\n"                   // 2
-        "end\n"                                   // 3
-        "function onUpdate(self, dt)\n"          // 4
-        "  local speed = step(self, dt)\n"       // 5
-        "  helper(speed)\n"                       // 6
-        "  Entity.SetPosition(self, speed)\n"    // 7
-        "end\n"                                   // 8
-        "function helper(v) print(v) end\n");     // 9
-    lua::Lookup r = lua::lookup(l, {5, 17});  // step(
+        "local speed = 4\n"                    // 0
+        "local function step(self, dt)\n"      // 1
+        "  return speed * dt\n"                // 2
+        "end\n"                                // 3
+        "function onUpdate(self, dt)\n"        // 4
+        "  local speed = step(self, dt)\n"     // 5
+        "  helper(speed)\n"                    // 6
+        "  Entity.SetPosition(self, speed)\n"  // 7
+        "end\n"                                // 8
+        "function helper(v) print(v) end\n");  // 9
+    lua::Lookup r = lua::lookup(l, {5, 17});   // step(
     CHECK(r.def && r.def->pos == (lua::Pos{1, 15}) && r.def->kind == lua::DefKind::LocalFunction);
     CHECK(r.def && r.def->signature == "function step(self, dt)");
     r = lua::lookup(l, {2, 10});  // speed in step: the file-level local
@@ -210,20 +211,20 @@ void testLuaDefinitions() {
 
 void testLuaScopes() {
     std::vector<std::string> l = luaLines(
-        "function a() local x = 1 end\n"                                                   // 0
-        "function b() return x end\n"                                                      // 1
-        "function c(p) return p end\n"                                                     // 2
-        "function d() return p end\n"                                                      // 3
-        "for i = 1, 3 do print(i) end\n"                                                   // 4
-        "print(i)\n"                                                                       // 5
-        "local v = 1\n"                                                                    // 6
-        "do\n"                                                                             // 7
-        "  local v = v + 1\n"                                                              // 8
-        "  print(v)\n"                                                                     // 9
-        "end\n"                                                                            // 10
-        "print(v)\n"                                                                       // 11
+        "function a() local x = 1 end\n"                                                  // 0
+        "function b() return x end\n"                                                     // 1
+        "function c(p) return p end\n"                                                    // 2
+        "function d() return p end\n"                                                     // 3
+        "for i = 1, 3 do print(i) end\n"                                                  // 4
+        "print(i)\n"                                                                      // 5
+        "local v = 1\n"                                                                   // 6
+        "do\n"                                                                            // 7
+        "  local v = v + 1\n"                                                             // 8
+        "  print(v)\n"                                                                    // 9
+        "end\n"                                                                           // 10
+        "print(v)\n"                                                                      // 11
         "local function fact(n) if n < 2 then return 1 end return n * fact(n - 1) end\n"  // 12
-        "repeat local done = true until done\n"                                            // 13
+        "repeat local done = true until done\n"                                           // 13
         "if v then local w = 1 else print(w) end\n");                                     // 14
     // The nth whole-word `w` on line `line`.
     auto at = [&](int line, const std::string& w, int nth = 0) {

@@ -152,7 +152,8 @@ void GameView::update() {
     // m_rgba stays the frame as redux shows it; the look goes on a copy.
     int th = m_fh;
     std::vector<uint8_t> looked;
-    if (m_look != editor::tv::Look::RGB) looked = editor::tv::applyLook(m_rgba.data(), m_fw, m_fh, m_look, m_scanlines, &th);
+    if (m_look != editor::tv::Look::RGB)
+        looked = editor::tv::applyLook(m_rgba.data(), m_fw, m_fh, m_look, m_scanlines, &th);
     const uint8_t* pixels = looked.empty() ? m_rgba.data() : looked.data();
     const int w = m_fw;
     if (!m_tex) glGenTextures(1, &m_tex);

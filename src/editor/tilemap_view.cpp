@@ -37,7 +37,9 @@ void scriptLine(const char* tag, const std::string& line) {
     std::fflush(stdout);
 }
 
-std::filesystem::path fromUtf8(const std::string& s) { return std::filesystem::path(std::u8string(s.begin(), s.end())); }
+std::filesystem::path fromUtf8(const std::string& s) {
+    return std::filesystem::path(std::u8string(s.begin(), s.end()));
+}
 
 ImU32 tint(const std::array<float, 3>& c, unsigned a) {
     auto b = [](float v) { return unsigned(std::clamp(v, 0.0f, 1.0f) * 255 + 0.5f); };
@@ -143,7 +145,8 @@ void TilemapView::draw(ImDrawList* dl, ImRect r, editor::Document& doc) {
     dl->AddRectFilled(r.Min, r.Max, color::panel, radius::window, ImDrawFlags_RoundCornersBottom);
     const std::optional<splash::Tilemap>& tm = doc.scene().tilemap;
     if (!tm) {
-        textCentered(dl, r, fonts().regular, type::body, color::textFaint, "No tilemap: add one in the scene inspector");
+        textCentered(dl, r, fonts().regular, type::body, color::textFaint,
+                     "No tilemap: add one in the scene inspector");
         return;
     }
     m_brush = std::clamp(m_brush, -1, int(tm->brushes.size()) - 1);
@@ -160,19 +163,24 @@ void TilemapView::tools(ImDrawList* dl, ImRect r) {
         const char* tip;
     };
     static const ToolButton buttons[] = {
-        {Tool::Paint, icon::pencil, "paint", "Paint: click or drag to draw the brush, the right button erases.\n"
-                                             "Shift+drag: a rectangle, Alt+click: pick, in any tool."},
-        {Tool::Rect, icon::squareDashed, "rect", "Rectangle: drag to fill one with the brush, the right button erases one.\n"
-                                                 "Shift+drag does this in any tool."},
-        {Tool::Fill, icon::paintBucket, "fill", "Fill: the connected cells like the one clicked take the brush; the right "
-                                                "button empties them.\nShift+drag: a rectangle, Alt+click: pick."},
-        {Tool::Pick, icon::pipette, "pick", "Pick: click a cell to take its brush, then back to Paint.\n"
-                                            "Alt+click picks in any tool."},
+        {Tool::Paint, icon::pencil, "paint",
+         "Paint: click or drag to draw the brush, the right button erases.\n"
+         "Shift+drag: a rectangle, Alt+click: pick, in any tool."},
+        {Tool::Rect, icon::squareDashed, "rect",
+         "Rectangle: drag to fill one with the brush, the right button erases one.\n"
+         "Shift+drag does this in any tool."},
+        {Tool::Fill, icon::paintBucket, "fill",
+         "Fill: the connected cells like the one clicked take the brush; the right "
+         "button empties them.\nShift+drag: a rectangle, Alt+click: pick."},
+        {Tool::Pick, icon::pipette, "pick",
+         "Pick: click a cell to take its brush, then back to Paint.\n"
+         "Alt+click picks in any tool."},
     };
     const float gap = space::xs, w = std::floor((r.GetWidth() - gap * 3) / 4);
     for (int i = 0; i < 4; i++) {
         const ToolButton& b = buttons[i];
-        const ImRect br(ImVec2(r.Min.x + float(i) * (w + gap), r.Min.y), ImVec2(r.Min.x + float(i) * (w + gap) + w, r.Max.y));
+        const ImRect br(ImVec2(r.Min.x + float(i) * (w + gap), r.Min.y),
+                        ImVec2(r.Min.x + float(i) * (w + gap) + w, r.Max.y));
         nameRect(std::string("tiles.tool.") + b.name, br);
         const bool on = m_tool == b.tool;
         if (!on) dl->AddRect(br.Min, br.Max, color::border, radius::button);
@@ -210,7 +218,8 @@ void TilemapView::palette(ImDrawList* dl, ImRect r, editor::Document& doc) {
         if (i < 0) {
             dl->AddRect(sw.Min, sw.Max, color::borderStrong, radius::field);
             textCentered(dl, sw, f.medium, type::icon, color::textDim, icon::x);
-            text(dl, ImVec2(tx, rr.Min.y + 4), f.medium, type::body, i == m_brush ? color::text : color::textDim, "Eraser");
+            text(dl, ImVec2(tx, rr.Min.y + 4), f.medium, type::body, i == m_brush ? color::text : color::textDim,
+                 "Eraser");
             text(dl, ImVec2(tx, rr.Min.y + 21), f.regular, type::caption, color::textFaint, "or the right button");
         } else {
             const splash::TileBrush& b = t.brushes[size_t(i)];
@@ -221,9 +230,10 @@ void TilemapView::palette(ImDrawList* dl, ImRect r, editor::Document& doc) {
                  b.name.empty() ? "(no name)" : b.name.c_str());
             std::string meta = b.walkable ? "walkable" : "solid";
             if (b.kind != 0) {
-                const std::string kn = b.kind > 0 && b.kind < int(t.kindNames.size()) && !t.kindNames[size_t(b.kind)].empty()
-                                           ? t.kindNames[size_t(b.kind)]
-                                           : "kind " + std::to_string(b.kind);
+                const std::string kn =
+                    b.kind > 0 && b.kind < int(t.kindNames.size()) && !t.kindNames[size_t(b.kind)].empty()
+                        ? t.kindNames[size_t(b.kind)]
+                        : "kind " + std::to_string(b.kind);
                 meta += ", " + kn + (b.id >= 0 ? " " + std::to_string(b.id) : "");
             }
             text(dl, ImVec2(tx, rr.Min.y + 21), f.regular, type::caption, color::textFaint, meta.c_str());
@@ -235,8 +245,8 @@ void TilemapView::palette(ImDrawList* dl, ImRect r, editor::Document& doc) {
     }
     ImGui::PopClipRect();
     // How to paint, at the bottom.
-    static const char* const help[] = {"Left: the tool, right: erase", "Shift+drag: fill a rectangle", "Alt+click: pick the brush",
-                                       "Wheel: zoom, middle drag: pan"};
+    static const char* const help[] = {"Left: the tool, right: erase", "Shift+drag: fill a rectangle",
+                                       "Alt+click: pick the brush", "Wheel: zoom, middle drag: pan"};
     float hy = r.Max.y - space::md - 17 * float(std::size(help));
     if (hy > y + space::md)
         for (const char* l : help) {
@@ -258,8 +268,8 @@ void TilemapView::endStroke(editor::Document& doc) {
     std::string what = m_rect ? "fill " : "";
     what += m_paint < 0 ? std::string("erase") : (m_rect ? "brush " : "paint brush ") + std::to_string(m_paint);
     char line[160];
-    std::snprintf(line, sizeof line, "tiles: %s cells %d at %d,%d..%d,%d", what.c_str(), changed, m_min[0], m_min[1], m_max[0],
-                  m_max[1]);
+    std::snprintf(line, sizeof line, "tiles: %s cells %d at %d,%d..%d,%d", what.c_str(), changed, m_min[0], m_min[1],
+                  m_max[0], m_max[1]);
     scriptLine(nullptr, line);
 }
 
@@ -281,13 +291,15 @@ void TilemapView::map(ImDrawList* dl, ImRect r, editor::Document& doc) {
         nameRect("tiles.grid", gb);
         Hit gh = interact("tilegrid", gb);
         tooltip("Grid lines on the tile edges. A view setting: not saved in the scene.");
-        if (m_grid) dl->AddRectFilled(gb.Min, gb.Max, color::accentSoft, radius::button);
-        else if (gh.hover > 0) dl->AddRectFilled(gb.Min, gb.Max, rgb(0x2a2f39, int(255 * gh.hover)), radius::button);
+        if (m_grid)
+            dl->AddRectFilled(gb.Min, gb.Max, color::accentSoft, radius::button);
+        else if (gh.hover > 0)
+            dl->AddRectFilled(gb.Min, gb.Max, rgb(0x2a2f39, int(255 * gh.hover)), radius::button);
         if (!m_grid) dl->AddRect(gb.Min, gb.Max, color::border, radius::button);
         const ImU32 fg = m_grid ? color::accentHover : lerpColor(color::textDim, color::text, gh.hover);
         const float cy = gb.GetCenter().y;
-        textCentered(dl, ImRect(ImVec2(gb.Min.x + space::md, gb.Min.y), ImVec2(gb.Min.x + space::md + 16, gb.Max.y)), f.medium, type::icon,
-                     fg, icon::grid);
+        textCentered(dl, ImRect(ImVec2(gb.Min.x + space::md, gb.Min.y), ImVec2(gb.Min.x + space::md + 16, gb.Max.y)),
+                     f.medium, type::icon, fg, icon::grid);
         const ImVec2 ls = measure(f.medium, type::label, label);
         text(dl, ImVec2(gb.Min.x + space::md + 16 + space::xs, cy - ls.y * 0.5f), f.medium, type::label, fg, label);
         if (gh.clicked) m_grid = !m_grid;
@@ -306,7 +318,8 @@ void TilemapView::map(ImDrawList* dl, ImRect r, editor::Document& doc) {
     }
     const float z = m_zoom;
     auto originOf = [&](ImVec2 pan) {
-        return ImVec2(std::round(area.GetCenter().x - mw * z * 0.5f + pan.x), std::round(area.GetCenter().y - mh * z * 0.5f + pan.y));
+        return ImVec2(std::round(area.GetCenter().x - mw * z * 0.5f + pan.x),
+                      std::round(area.GetCenter().y - mh * z * 0.5f + pan.y));
     };
 
     // Zoom about the pointer; pan with the middle button.
@@ -330,8 +343,10 @@ void TilemapView::map(ImDrawList* dl, ImRect r, editor::Document& doc) {
         m_panStart = m_pan;
     }
     if (m_panning) {
-        if (!ImGui::IsMouseDown(ImGuiMouseButton_Middle)) m_panning = false;
-        else m_pan = m_panStart + (io.MousePos - m_panMouse);
+        if (!ImGui::IsMouseDown(ImGuiMouseButton_Middle))
+            m_panning = false;
+        else
+            m_pan = m_panStart + (io.MousePos - m_panMouse);
     }
     const float zz = m_zoom;
     const ImVec2 o = originOf(m_pan);
@@ -349,14 +364,18 @@ void TilemapView::map(ImDrawList* dl, ImRect r, editor::Document& doc) {
     ImGui::PushClipRect(area.Min, area.Max, true);
     dl->AddRectFilled(area.Min, area.Max, rgb(0x121419), radius::field);
     const ImVec2 end(sx(t.width), sy(t.height));
-    const int x0 = std::max(0, int(std::floor((area.Min.x - o.x) / (tw * zz)))), x1 = std::min(t.width - 1, int((area.Max.x - o.x) / (tw * zz)));
-    const int y0 = std::max(0, int(std::floor((area.Min.y - o.y) / (th * zz)))), y1 = std::min(t.height - 1, int((area.Max.y - o.y) / (th * zz)));
+    const int x0 = std::max(0, int(std::floor((area.Min.x - o.x) / (tw * zz)))),
+              x1 = std::min(t.width - 1, int((area.Max.x - o.x) / (tw * zz)));
+    const int y0 = std::max(0, int(std::floor((area.Min.y - o.y) / (th * zz)))),
+              y1 = std::min(t.height - 1, int((area.Max.y - o.y) / (th * zz)));
     for (int y = y0; y <= y1; y++)
         for (int x = x0; x <= x1; x++) {
             const ImU32 c = (x + y) & 1 ? rgb(0x1a1d23) : rgb(0x16181d);
             dl->AddRectFilled(ImVec2(sx(x), sy(y)), ImVec2(sx(x + 1), sy(y + 1)), c);
         }
-    auto brushOf = [&](int b) -> const splash::TileBrush* { return b >= 0 && b < int(t.brushes.size()) ? &t.brushes[size_t(b)] : nullptr; };
+    auto brushOf = [&](int b) -> const splash::TileBrush* {
+        return b >= 0 && b < int(t.brushes.size()) ? &t.brushes[size_t(b)] : nullptr;
+    };
     if (img.ready())
         addTextureImages(dl, [&] {
             for (int y = y0; y <= y1; y++)
@@ -364,7 +383,8 @@ void TilemapView::map(ImDrawList* dl, ImRect r, editor::Document& doc) {
                     const splash::TileBrush* b = brushOf(t.at(x, y));
                     ImVec2 uv0, uv1;
                     if (b && img.cellUv(b->cell, &uv0, &uv1))
-                        dl->AddImage((ImTextureID)(intptr_t)img.tex, ImVec2(sx(x), sy(y)), ImVec2(sx(x + 1), sy(y + 1)), uv0, uv1);
+                        dl->AddImage((ImTextureID)(intptr_t)img.tex, ImVec2(sx(x), sy(y)), ImVec2(sx(x + 1), sy(y + 1)),
+                                     uv0, uv1);
                 }
         });
     // What the texture does not show: cells with a missing brush or a cell
@@ -402,14 +422,16 @@ void TilemapView::map(ImDrawList* dl, ImRect r, editor::Document& doc) {
     if (namedRectsOn() && (x1 - x0 + 1) * (y1 - y0 + 1) <= 4096)
         for (int y = y0; y <= y1; y++)
             for (int x = x0; x <= x1; x++)
-                nameRect("tiles.cell." + std::to_string(x) + "." + std::to_string(y), ImRect(ImVec2(sx(x), sy(y)), ImVec2(sx(x + 1), sy(y + 1))));
+                nameRect("tiles.cell." + std::to_string(x) + "." + std::to_string(y),
+                         ImRect(ImVec2(sx(x), sy(y)), ImVec2(sx(x + 1), sy(y + 1))));
 
     // Painting. Left paints the brush, right erases; Shift makes it a
     // rectangle filled on release; Alt+click picks the brush under the pointer.
     int hx = -1, hy = -1;
     const bool onMap = cellAt(io.MousePos, &hx, &hy);
     if (over && m_button < 0 && !m_panning) {
-        const bool left = ImGui::IsMouseClicked(ImGuiMouseButton_Left), right = ImGui::IsMouseClicked(ImGuiMouseButton_Right);
+        const bool left = ImGui::IsMouseClicked(ImGuiMouseButton_Left),
+                   right = ImGui::IsMouseClicked(ImGuiMouseButton_Right);
         // Shift (a rectangle) and Alt (pick) work whatever the tool; the right
         // button erases in every tool (in Fill, the whole region).
         const bool rect = io.KeyShift || (m_tool == Tool::Rect && !io.KeyAlt);
@@ -417,7 +439,8 @@ void TilemapView::map(ImDrawList* dl, ImRect r, editor::Document& doc) {
             if (onMap) {
                 const int b = t.at(hx, hy);
                 m_brush = b >= 0 && b < int(t.brushes.size()) ? b : -1;
-                scriptLine(nullptr, "tiles: pick brush " + std::to_string(m_brush) + " at " + std::to_string(hx) + "," + std::to_string(hy));
+                scriptLine(nullptr, "tiles: pick brush " + std::to_string(m_brush) + " at " + std::to_string(hx) + "," +
+                                        std::to_string(hy));
                 // As in an image editor's eyedropper: one pick, then back to painting with it.
                 if (m_tool == Tool::Pick) m_tool = Tool::Paint;
             }
@@ -426,8 +449,10 @@ void TilemapView::map(ImDrawList* dl, ImRect r, editor::Document& doc) {
                 doc.endMerge();
                 const int paint = left ? m_brush : -1;
                 const int n = editor::floodTiles(doc, hx, hy, paint);
-                scriptLine(nullptr, std::string("tiles: flood ") + (paint < 0 ? std::string("erase") : "brush " + std::to_string(paint)) +
-                                        " cells " + std::to_string(n) + " at " + std::to_string(hx) + "," + std::to_string(hy));
+                scriptLine(nullptr, std::string("tiles: flood ") +
+                                        (paint < 0 ? std::string("erase") : "brush " + std::to_string(paint)) +
+                                        " cells " + std::to_string(n) + " at " + std::to_string(hx) + "," +
+                                        std::to_string(hy));
             }
         } else if ((left || right) && (onMap || rect)) {
             m_button = left ? ImGuiMouseButton_Left : ImGuiMouseButton_Right;
@@ -479,21 +504,26 @@ void TilemapView::map(ImDrawList* dl, ImRect r, editor::Document& doc) {
         const int b = ts.at(hx, hy);
         const splash::TileBrush* br = b >= 0 && b < int(ts.brushes.size()) ? &ts.brushes[size_t(b)] : nullptr;
         status = std::to_string(hx) + ", " + std::to_string(hy) + "   " +
-                 (b < 0 ? std::string("empty") : br ? br->name + (br->walkable ? ", walkable" : ", solid") : "missing brush " + std::to_string(b));
+                 (b < 0 ? std::string("empty")
+                  : br  ? br->name + (br->walkable ? ", walkable" : ", solid")
+                        : "missing brush " + std::to_string(b));
     }
     char right[96];
-    std::snprintf(right, sizeof right, "%d x %d tiles of %d x %d px   %g%%", ts.width, ts.height, tw, th, double(zz * 100));
+    std::snprintf(right, sizeof right, "%d x %d tiles of %d x %d px   %g%%", ts.width, ts.height, tw, th,
+                  double(zz * 100));
     const float ty = area.Max.y + 4;
     text(dl, ImVec2(area.Min.x, ty), f.regular, type::caption, color::textDim, status.c_str());
     const ImVec2 rs = measure(f.regular, type::caption, right);
     text(dl, ImVec2(area.Max.x - rs.x, ty), f.regular, type::caption, color::textFaint, right);
     if (!img.ready()) {
-        const char* why = !sheet ? "No tileset: pick a sprite sheet in the inspector's Tilemap section" : "Converting the tileset...";
-        textCentered(dl, ImRect(area.Min, ImVec2(area.Max.x, area.Min.y + 40)), f.regular, type::caption, color::warn, why);
+        const char* why =
+            !sheet ? "No tileset: pick a sprite sheet in the inspector's Tilemap section" : "Converting the tileset...";
+        textCentered(dl, ImRect(area.Min, ImVec2(area.Max.x, area.Min.y + 40)), f.regular, type::caption, color::warn,
+                     why);
     }
     char view[128];
-    std::snprintf(view, sizeof view, "tiles: view %dx%d tile %dx%d zoom %g brush %d tileset %s", ts.width, ts.height, tw, th,
-                  double(zz), m_brush, img.ready() ? "ready" : "none");
+    std::snprintf(view, sizeof view, "tiles: view %dx%d tile %dx%d zoom %g brush %d tileset %s", ts.width, ts.height,
+                  tw, th, double(zz), m_brush, img.ready() ? "ready" : "none");
     scriptLine("tilesview", view);
 }
 

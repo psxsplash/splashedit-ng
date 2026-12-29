@@ -1,21 +1,19 @@
-#include "editor/document.hh"
-
-#include <optional>
-
 #include <algorithm>
 #include <cmath>
 #include <exception>
 #include <functional>
+#include <optional>
 #include <system_error>
 #include <unordered_set>
 
 #include "audio.hh"
-#include "uvtile.hh"
 #include "editor/catalog.hh"
+#include "editor/document.hh"
 #include "editor/document/internal.hh"
 #include "project_file.hh"
 #include "terrain.hh"
 #include "texture.hh"
+#include "uvtile.hh"
 
 namespace fs = std::filesystem;
 
@@ -155,8 +153,8 @@ std::optional<std::string> Document::load(const fs::path& project, const fs::pat
     ++m_revision;
 
     std::error_code ec;
-    for (fs::recursive_directory_iterator it(project, fs::directory_options::skip_permission_denied, ec), end; !ec && it != end;
-         it.increment(ec))
+    for (fs::recursive_directory_iterator it(project, fs::directory_options::skip_permission_denied, ec), end;
+         !ec && it != end; it.increment(ec))
         if (it->is_regular_file(ec)) ++m_projectFiles;
 
     try {
@@ -203,12 +201,13 @@ void Document::reset(splash::Scene scene, const fs::path& project, const std::st
 void Document::refreshAssets(const std::vector<std::string>& projectPaths) {
     for (const std::string& p : projectPaths) {
         const fs::path ext = fs::path(p).extension();
-        if (ext == ".mesh") m_meshes[p] = analyseMesh(resolve(p));
+        if (ext == ".mesh")
+            m_meshes[p] = analyseMesh(resolve(p));
         else if (ext == ".lua" || ext == ".blocks" || ext == ".anim" || splash::isAudioFile(p)) {
             m_files[p] = isFile(resolve(p));
             if (splash::isAudioFile(p)) m_audio[p] = analyseAudio(resolve(p));
-        }
-        else m_textures[p] = analyseTexture(resolve(p));
+        } else
+            m_textures[p] = analyseTexture(resolve(p));
     }
     ++m_assetsId;
     ++m_revision;
@@ -218,7 +217,8 @@ void Document::recount() { m_objectCount = countObjects(m_scene.objects); }
 
 void Document::cacheAssets(const splash::Object& o) {
     if (o.mesh) {
-        if (!o.mesh->mesh.empty() && !m_meshes.count(o.mesh->mesh)) m_meshes[o.mesh->mesh] = analyseMesh(resolve(o.mesh->mesh));
+        if (!o.mesh->mesh.empty() && !m_meshes.count(o.mesh->mesh))
+            m_meshes[o.mesh->mesh] = analyseMesh(resolve(o.mesh->mesh));
         for (const splash::Material& mat : o.mesh->materials)
             for (const std::string* p : {&mat.texture, &mat.shine.texture})
                 if (!p->empty() && !m_textures.count(*p)) m_textures[*p] = analyseTexture(resolve(*p));
@@ -232,7 +232,8 @@ void Document::cacheAssets(const splash::Object& o) {
     if (o.trigger) file(o.trigger->lua);
     if (o.audio) {
         file(o.audio->clip);
-        if (!o.audio->clip.empty() && !m_audio.count(o.audio->clip)) m_audio[o.audio->clip] = analyseAudio(resolve(o.audio->clip));
+        if (!o.audio->clip.empty() && !m_audio.count(o.audio->clip))
+            m_audio[o.audio->clip] = analyseAudio(resolve(o.audio->clip));
     }
     if (o.skin)
         for (const std::string& c : o.skin->clips) file(c);
@@ -279,7 +280,6 @@ std::vector<ObjectPath> Document::flatPaths() const {
     return out;
 }
 
-
 bool Document::undo() {
     if (!canUndo()) return false;
     m_mergeOpen = false;
@@ -311,8 +311,8 @@ std::optional<std::string> Document::save() {
         if (!errs.empty()) return errs.front();
         if (!m_outer) {
             if (!splash::shareSceneFonts(m_scene, m_savedFonts, m_project))
-                return "all but the fonts shared with the project: " + splash::findProjectFile(m_project).filename().string() +
-                       " cannot be read or written";
+                return "all but the fonts shared with the project: " +
+                       splash::findProjectFile(m_project).filename().string() + " cannot be read or written";
             m_savedFonts = m_scene.fonts;
         }
     } catch (const std::exception& e) {
@@ -441,7 +441,8 @@ bool Document::couldBe4bpp(const splash::MeshComponent& m) const {
         auto [it, fresh] = groups.try_emplace({mat.paletteGroup, t->holes});
         it->second.insert(t->colorSet.begin(), t->colorSet.end());
         if (!fresh) continue;
-        for (const std::string& p : splash::paletteGroupMembers(scene(), mat.paletteGroup, splash::BitDepth::Bpp4, t->holes, cutoutOf)) {
+        for (const std::string& p :
+             splash::paletteGroupMembers(scene(), mat.paletteGroup, splash::BitDepth::Bpp4, t->holes, cutoutOf)) {
             const TextureInfo* member = texture(p);
             if (member->colorSet.empty()) return false;
             it->second.insert(member->colorSet.begin(), member->colorSet.end());
@@ -523,8 +524,10 @@ static std::string modelKey(const fs::path& project, const fs::path& model) {
 
 void Document::setImportWarnings(const fs::path& model, std::vector<std::string> warnings) {
     const std::string key = modelKey(m_project, model);
-    if (warnings.empty()) m_importWarnings.erase(key);
-    else m_importWarnings[key] = std::move(warnings);
+    if (warnings.empty())
+        m_importWarnings.erase(key);
+    else
+        m_importWarnings[key] = std::move(warnings);
 }
 
 const std::vector<std::string>& Document::importWarnings(const fs::path& model) const {

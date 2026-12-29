@@ -96,7 +96,8 @@ std::array<uint8_t, 3> lightMarkerTint(const std::array<float, 3>& color) {
     for (int i = 0; i < 3; i++) c[i] = std::isfinite(color[size_t(i)]) ? std::clamp(color[size_t(i)], 0.f, 1.f) : 0.f;
     const float top = std::max({c[0], c[1], c[2]});
     if (top < kTintFloor) {
-        if (top <= 0) c[0] = c[1] = c[2] = kTintFloor;
+        if (top <= 0)
+            c[0] = c[1] = c[2] = kTintFloor;
         else
             for (float& v : c) v *= kTintFloor / top;
     }
@@ -117,10 +118,10 @@ StickFigure playerStickFigure(const splash::FlatObject& fo) {
     f.head = at(0, 0.9f);
     const splash::Vec3 neck = at(0, 0.8f), shoulders = at(0, 0.74f), hips = at(0, 0.48f);
     f.lines = {
-        {neck, hips},                     // body
-        {shoulders, at(-0.2f, 0.46f)},    // arms
+        {neck, hips},                   // body
+        {shoulders, at(-0.2f, 0.46f)},  // arms
         {shoulders, at(0.2f, 0.46f)},
-        {hips, at(-0.12f, 0)},            // legs, the feet on the floor
+        {hips, at(-0.12f, 0)},  // legs, the feet on the floor
         {hips, at(0.12f, 0)},
     };
     return f;
@@ -157,7 +158,8 @@ bool saveProjectionH(const std::filesystem::path& file, const std::filesystem::p
     if (file.empty() || project.empty()) return false;
     const std::string key = projectKey(project);
     std::vector<std::pair<int, std::string>> lines = readLines(file);
-    lines.erase(std::remove_if(lines.begin(), lines.end(), [&](const auto& l) { return l.second == key; }), lines.end());
+    lines.erase(std::remove_if(lines.begin(), lines.end(), [&](const auto& l) { return l.second == key; }),
+                lines.end());
     lines.emplace_back(clampH(h), key);
     std::ofstream out(file, std::ios::binary | std::ios::trunc);
     if (!out) return false;

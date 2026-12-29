@@ -1,11 +1,10 @@
-#include "blocks.hh"
-
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <nlohmann/json.hpp>
 #include <stdexcept>
 
-#include <nlohmann/json.hpp>
+#include "blocks.hh"
 
 namespace splash {
 
@@ -20,7 +19,9 @@ using F = BlockField;
 // Version 2 added a block's "player".
 constexpr int64_t kFormatVersion = 2;
 
-[[noreturn]] void fail(const std::string& path, const std::string& what) { throw std::runtime_error(path + ": " + what); }
+[[noreturn]] void fail(const std::string& path, const std::string& what) {
+    throw std::runtime_error(path + ": " + what);
+}
 
 // ---- JSON ---------------------------------------------------------------
 
@@ -51,7 +52,8 @@ Block readBlock(const json& j, const std::string& path, const std::string& at) {
     if (j.contains("player")) b.player = stringAt(j, "player", path, at);
     if (j.contains("args")) {
         const json& a = arrayAt(j, "args", path, at);
-        for (size_t i = 0; i < a.size(); i++) b.args.push_back(readBlock(a[i], path, at + ".args[" + std::to_string(i) + "]"));
+        for (size_t i = 0; i < a.size(); i++)
+            b.args.push_back(readBlock(a[i], path, at + ".args[" + std::to_string(i) + "]"));
     }
     if (j.contains("bodies")) {
         const json& bs = arrayAt(j, "bodies", path, at);
@@ -112,7 +114,9 @@ BlockScript parseBlocks(const std::string& text, const std::string& path) {
     if (!j.contains("format") || j["format"] != "splashedit-blocks") fail(path, "not a splashedit block script");
     if (!j.contains("version") || !j["version"].is_number_integer()) fail(path, "missing or invalid \"version\"");
     int64_t v = j["version"].get<int64_t>();
-    if (v < 1 || v > kFormatVersion) fail(path, "format version " + std::to_string(v) + ", this build reads up to " + std::to_string(kFormatVersion));
+    if (v < 1 || v > kFormatVersion)
+        fail(path,
+             "format version " + std::to_string(v) + ", this build reads up to " + std::to_string(kFormatVersion));
     const std::string top = "file";
     onlyKeys(j, {"format", "version", "variables", "stacks"}, path, top);
     BlockScript s;

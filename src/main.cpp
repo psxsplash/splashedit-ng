@@ -1,22 +1,22 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <imgui.h>
-#include <imgui_internal.h>
 #include <imgui_impl_opengl3.h>
 #include <imgui_impl_sdl3.h>
+#include <imgui_internal.h>
 
 #include <algorithm>
 #include <array>
+#include <cctype>
 #include <cfloat>
 #include <chrono>
 #include <cmath>
-#include <optional>
-#include <cctype>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <map>
+#include <optional>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -54,7 +54,8 @@ int main(int argc, char** argv) {
     attachParentConsole();
 #endif
     if (argc >= 2 && !std::strcmp(argv[1], "--version")) {
-        std::printf("SplashEdit %s\nassets %s\n", SPLASHEDIT_VERSION, resourceDir("assets", SPLASHEDIT_ASSET_DIR).c_str());
+        std::printf("SplashEdit %s\nassets %s\n", SPLASHEDIT_VERSION,
+                    resourceDir("assets", SPLASHEDIT_ASSET_DIR).c_str());
         return 0;
     }
     if (argc >= 2 && !std::strcmp(argv[1], "--dump-texture-preview")) return dumpTexturePreview(argc, argv);
@@ -64,7 +65,8 @@ int main(int argc, char** argv) {
     if (args.uiScale <= 0) {
         const char* env = std::getenv("SPLASHEDIT_UI_SCALE");
         if (env && *env && !ui::parseUiScale(env, args.uiScale))
-            std::fprintf(stderr, "SPLASHEDIT_UI_SCALE=%s: want a number from 0.5 to 4; using the display's scale\n", env);
+            std::fprintf(stderr, "SPLASHEDIT_UI_SCALE=%s: want a number from 0.5 to 4; using the display's scale\n",
+                         env);
     }
     // Before any window, so the taskbar button and its Jump List match.
     if (!args.screenshot) editor::setTaskbarAppId();
@@ -80,7 +82,8 @@ int main(int argc, char** argv) {
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
 
-    SDL_WindowFlags flags = SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIGH_PIXEL_DENSITY;
+    SDL_WindowFlags flags =
+        SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_BORDERLESS | SDL_WINDOW_HIGH_PIXEL_DENSITY;
     SDL_Window* window = SDL_CreateWindow("SplashEdit", args.width, args.height, flags);
     if (!window) {
         std::fprintf(stderr, "SDL_CreateWindow: %s\n", SDL_GetError());
@@ -99,7 +102,9 @@ int main(int argc, char** argv) {
             if (!display || !SDL_GetDisplayUsableBounds(display, &usable)) usable = SDL_Rect{};
             const ui::WindowSize size = ui::initialWindowSize(args.width, args.height, c, usable.w, usable.h);
             SDL_SetWindowSize(window, size.w, size.h);
-            if (display) SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED_DISPLAY(display), SDL_WINDOWPOS_CENTERED_DISPLAY(display));
+            if (display)
+                SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED_DISPLAY(display),
+                                      SDL_WINDOWPOS_CENTERED_DISPLAY(display));
         }
     }
     SDL_SetWindowHitTest(window, hitTest, nullptr);
@@ -159,7 +164,8 @@ int main(int argc, char** argv) {
     {
         // Capture frame: redux runs this beside the game (editor::reduxCommand).
         std::error_code ec;
-        const std::filesystem::path script = std::filesystem::path(std::u8string(assetDir.begin(), assetDir.end())) / "framecapture.lua";
+        const std::filesystem::path script =
+            std::filesystem::path(std::u8string(assetDir.begin(), assetDir.end())) / "framecapture.lua";
         if (std::filesystem::is_regular_file(script, ec)) state.play.captureScript = script;
         // Preview boot screen: the screenshot redux takes of the BIOS (editor::licencePreviewCommand).
         const std::filesystem::path preview = script.parent_path() / "licencepreview.lua";
@@ -192,13 +198,15 @@ int main(int argc, char** argv) {
         }
     } else if (!args.recentProjects.empty()) {
         // Screenshot runs keep recents in memory, unless a file is named for them.
-        state.recentProjects = editor::RecentScenes(std::filesystem::path(std::u8string(args.recentProjects.begin(), args.recentProjects.end())));
+        state.recentProjects = editor::RecentScenes(
+            std::filesystem::path(std::u8string(args.recentProjects.begin(), args.recentProjects.end())));
         state.recentProjects.load();
     }
     if (args.screenshot && !args.prefsDir.empty())
         state.play.prefDir = std::filesystem::path(std::u8string(args.prefsDir.begin(), args.prefsDir.end()));
     if (args.screenshot && !args.playSettings.empty()) {
-        state.play.settingsFile = std::filesystem::path(std::u8string(args.playSettings.begin(), args.playSettings.end()));
+        state.play.settingsFile =
+            std::filesystem::path(std::u8string(args.playSettings.begin(), args.playSettings.end()));
         state.play.tools = editor::loadPlayTools(state.play.settingsFile);
     }
     editor::Document doc;
@@ -206,7 +214,8 @@ int main(int argc, char** argv) {
     if (args.timeline) {
         for (const editor::SeqRef ref : editor::allSequences(doc))
             if (!state.timeline.open && *editor::seqName(doc, ref) == args.timeline) state.timeline.show(doc, ref);
-        if (!state.timeline.open) std::fprintf(stderr, "no cutscene or animation named '%s' in the scene\n", args.timeline);
+        if (!state.timeline.open)
+            std::fprintf(stderr, "no cutscene or animation named '%s' in the scene\n", args.timeline);
     }
     if (args.frame) {
         ui::namedRectsOn() = args.screenshot != nullptr;  // its scripted lines print from the load
@@ -271,9 +280,12 @@ int main(int argc, char** argv) {
                 if (args.screenshot) std::printf("panel window %s: closed\n", name);
             }
             if (want && !po.win) {
-                const editor::WindowRect r = editor::placePanelWindow(panel, mainscreen::panelWindow(state, panel).rect, displayRects());
+                const editor::WindowRect r =
+                    editor::placePanelWindow(panel, mainscreen::panelWindow(state, panel).rect, displayRects());
                 const std::string title = std::string(editor::detachPanelTitle(panel)) + " - SplashEdit";
-                po.win = SDL_CreateWindow(title.c_str(), r.w, r.h, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
+                po.win = SDL_CreateWindow(
+                    title.c_str(), r.w, r.h,
+                    SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN);
                 if (po.win) {
                     SDL_SetWindowPosition(po.win, r.x, r.y);
                     SDL_SetWindowMinimumSize(po.win, 240, 160);
@@ -315,8 +327,10 @@ int main(int argc, char** argv) {
                 state.raisePanel[size_t(k)] = false;
                 if (!raise) SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
                 SDL_ShowWindow(po.win);
-                if (raise) SDL_RaiseWindow(po.win);
-                else SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "1");
+                if (raise)
+                    SDL_RaiseWindow(po.win);
+                else
+                    SDL_SetHint(SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "1");
                 mainscreen::panelWindow(state, panel).rect = windowRectOf(po.win);
                 if (args.screenshot) {
                     int pw, ph;
@@ -336,8 +350,10 @@ int main(int argc, char** argv) {
             pio.DisplaySize = ImVec2(pio.DisplaySize.x / c, pio.DisplaySize.y / c);
             pio.DisplayFramebufferScale = ImVec2(pio.DisplayFramebufferScale.x * c, pio.DisplayFramebufferScale.y * c);
             if (args.screenshot) pio.DeltaTime = 1.0f / 60.0f;
-            if (state.play.gameFocus && panel == editor::DetachPanel::Game) pio.ConfigFlags &= ~ImGuiConfigFlags_NavEnableKeyboard;
-            else pio.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+            if (state.play.gameFocus && panel == editor::DetachPanel::Game)
+                pio.ConfigFlags &= ~ImGuiConfigFlags_NavEnableKeyboard;
+            else
+                pio.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
             if (ui::fileDialogOpen()) {
                 pio.ClearEventsQueue();
                 pio.ClearInputMouse();
@@ -365,7 +381,8 @@ int main(int argc, char** argv) {
             glClear(GL_COLOR_BUFFER_BIT);
             ImGui_ImplOpenGL3_RenderDrawData(dd);
             if (!shot.empty()) {
-                const std::string base = shot.size() > 4 && shot.ends_with(".png") ? shot.substr(0, shot.size() - 4) : shot;
+                const std::string base =
+                    shot.size() > 4 && shot.ends_with(".png") ? shot.substr(0, shot.size() - 4) : shot;
                 writeShot(po.win, (base + "-" + name + ".png").c_str());
             }
             SDL_GL_SwapWindow(po.win);
@@ -401,7 +418,8 @@ int main(int argc, char** argv) {
         return !fs.done || fs.revision != doc.revision() || mf.before.busy() || mf.after.busy();
     };
     const auto exportBehind = [&] {
-        return state.live.busy() || state.live.resultRevision() != doc.revision() || !state.live.result() || fixesBehind();
+        return state.live.busy() || state.live.resultRevision() != doc.revision() || !state.live.result() ||
+               fixesBehind();
     };
     std::string shotDue;
     // The end screenshot waits (up to 90 s, since when) for a model import still
@@ -428,15 +446,23 @@ int main(int argc, char** argv) {
                     ImGui_ImplSDL3_ProcessEvent(&e);
                     ImGui::SetCurrentContext(mainCtx);
                 }
-            if (const int k = e.type >= SDL_EVENT_WINDOW_FIRST && e.type <= SDL_EVENT_WINDOW_LAST ? panelOfWindow(e.window.windowID) : -1; k >= 0) {
+            if (const int k = e.type >= SDL_EVENT_WINDOW_FIRST && e.type <= SDL_EVENT_WINDOW_LAST
+                                  ? panelOfWindow(e.window.windowID)
+                                  : -1;
+                k >= 0) {
                 const editor::DetachPanel panel = editor::DetachPanel(k);
                 editor::PanelWindow& pw = mainscreen::panelWindow(state, panel);
-                if (e.type == SDL_EVENT_WINDOW_MOVED || e.type == SDL_EVENT_WINDOW_RESIZED) pw.rect = windowRectOf(g_panels[size_t(k)].win);
+                if (e.type == SDL_EVENT_WINDOW_MOVED || e.type == SDL_EVENT_WINDOW_RESIZED)
+                    pw.rect = windowRectOf(g_panels[size_t(k)].win);
                 // Out, the game has the keyboard only while its window has the focus.
-                if (panel == editor::DetachPanel::Game && e.type == SDL_EVENT_WINDOW_FOCUS_GAINED) state.play.gameWindowFocused = true;
-                if (panel == editor::DetachPanel::Game && e.type == SDL_EVENT_WINDOW_FOCUS_LOST) state.play.gameWindowFocused = false;
-                if (e.type == SDL_EVENT_WINDOW_FOCUS_GAINED && panel == editor::DetachPanel::Game) state.play.gameFocus = true;
-                else if (e.type == SDL_EVENT_WINDOW_FOCUS_GAINED && state.play.tools.gameWindow.detached) state.play.gameFocus = false;
+                if (panel == editor::DetachPanel::Game && e.type == SDL_EVENT_WINDOW_FOCUS_GAINED)
+                    state.play.gameWindowFocused = true;
+                if (panel == editor::DetachPanel::Game && e.type == SDL_EVENT_WINDOW_FOCUS_LOST)
+                    state.play.gameWindowFocused = false;
+                if (e.type == SDL_EVENT_WINDOW_FOCUS_GAINED && panel == editor::DetachPanel::Game)
+                    state.play.gameFocus = true;
+                else if (e.type == SDL_EVENT_WINDOW_FOCUS_GAINED && state.play.tools.gameWindow.detached)
+                    state.play.gameFocus = false;
                 // Its close button puts the panel back in the main window.
                 if (e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
                     pw.rect = windowRectOf(g_panels[size_t(k)].win);
@@ -444,19 +470,26 @@ int main(int argc, char** argv) {
                 }
                 continue;
             }
-            if (e.type == SDL_EVENT_WINDOW_FOCUS_GAINED && e.window.windowID == SDL_GetWindowID(window) && state.play.tools.gameWindow.detached)
+            if (e.type == SDL_EVENT_WINDOW_FOCUS_GAINED && e.window.windowID == SDL_GetWindowID(window) &&
+                state.play.tools.gameWindow.detached)
                 state.play.gameFocus = false;  // as above: the game's own window lost the focus
             // Closing the window asks about unsaved changes first; screenshot runs just stop.
             if (e.type == SDL_EVENT_QUIT || e.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) {
-                if (args.screenshot) running = false;
-                else state.quitRequested = true;
+                if (args.screenshot)
+                    running = false;
+                else
+                    state.quitRequested = true;
             }
             // Files dragged in from the desktop: hover feedback, then import where released.
             // Onto a panel's own window (#345) they land nowhere: its
             // coordinates are not the main window's. But on the Scene view's
             // they land where the pointer meets the scene there.
-            if (const int k = e.type >= SDL_EVENT_DROP_FILE && e.type <= SDL_EVENT_DROP_POSITION ? panelOfWindow(e.drop.windowID) : -1; k >= 0) {
-                if (k == int(editor::DetachPanel::View) && e.type == SDL_EVENT_DROP_FILE && e.drop.data && !ui::fileDialogOpen()) {
+            if (const int k = e.type >= SDL_EVENT_DROP_FILE && e.type <= SDL_EVENT_DROP_POSITION
+                                  ? panelOfWindow(e.drop.windowID)
+                                  : -1;
+                k >= 0) {
+                if (k == int(editor::DetachPanel::View) && e.type == SDL_EVENT_DROP_FILE && e.drop.data &&
+                    !ui::fileDialogOpen()) {
                     const float c = uiScaleOf(g_panels[size_t(k)].win);
                     state.drop.viewFiles.push_back({e.drop.data, ImVec2(ui::toUi(e.drop.x, c), ui::toUi(e.drop.y, c))});
                 }
@@ -524,7 +557,8 @@ int main(int argc, char** argv) {
                     if (frame != actionStart[i]) continue;
                     const bool inPanel = a.panel >= 0 && a.kind != Action::CloseWindow && a.kind != Action::FocusWindow;
                     if (inPanel && !g_panels[size_t(a.panel)].ctx) continue;
-                    const std::map<std::string, ImRect>& targets = inPanel ? g_panels[size_t(a.panel)].named : ui::namedRects();
+                    const std::map<std::string, ImRect>& targets =
+                        inPanel ? g_panels[size_t(a.panel)].named : ui::namedRects();
                     if (!a.target.empty() && !targets.contains(a.target)) missing = true;
                     if (a.endPanel >= 0) {
                         const PanelOs& po = g_panels[size_t(a.endPanel)];
@@ -546,7 +580,8 @@ int main(int argc, char** argv) {
                     if (!cancelSettled && state.importBusy()) {
                         if (!aimSince) aimSince = now;
                         aimHeld = now - *aimSince < std::chrono::seconds(90);
-                        if (!aimHeld) std::fprintf(stderr, "--click-import-cancel: the status bar still moving after 90 s\n");
+                        if (!aimHeld)
+                            std::fprintf(stderr, "--click-import-cancel: the status bar still moving after 90 s\n");
                     }
                     if (!aimHeld) aimSince.reset();
                     if (cancelNow.GetWidth() > 0) a.x0 = cancelNow.GetCenter().x, a.y0 = cancelNow.GetCenter().y;
@@ -554,18 +589,25 @@ int main(int argc, char** argv) {
                 // --in: a panel's own window takes the input, its controls the @names.
                 const bool inPanel = a.panel >= 0 && a.kind != Action::CloseWindow && a.kind != Action::FocusWindow;
                 if (inPanel && !g_panels[size_t(a.panel)].ctx) {
-                    if (frame == actionStart[i] && !held) std::fprintf(stderr, "--in %s: no such window open\n", editor::detachPanelName(editor::DetachPanel(a.panel)));
+                    if (frame == actionStart[i] && !held)
+                        std::fprintf(stderr, "--in %s: no such window open\n",
+                                     editor::detachPanelName(editor::DetachPanel(a.panel)));
                     continue;
                 }
                 ImGuiIO& aio = inPanel ? g_panels[size_t(a.panel)].ctx->IO : io;
-                const std::map<std::string, ImRect>& targets = inPanel ? g_panels[size_t(a.panel)].named : ui::namedRects();
+                const std::map<std::string, ImRect>& targets =
+                    inPanel ? g_panels[size_t(a.panel)].named : ui::namedRects();
                 if (!a.target.empty() && frame == actionStart[i] && !held) {
                     // Aims at the named control where the last frame drew it.
                     const auto it = targets.find(a.target);
                     if (it == targets.end()) std::fprintf(stderr, "@%s: no such control drawn\n", a.target.c_str());
-                    const ImVec2 c = it == targets.end() ? ImVec2(-100, -100) : ImVec2(it->second.GetCenter().x + a.dx, it->second.GetCenter().y + a.dy);
-                    if (a.kind == Action::Move) a.x1 = c.x, a.y1 = c.y;
-                    else a.x0 = c.x, a.y0 = c.y;
+                    const ImVec2 c = it == targets.end()
+                                         ? ImVec2(-100, -100)
+                                         : ImVec2(it->second.GetCenter().x + a.dx, it->second.GetCenter().y + a.dy);
+                    if (a.kind == Action::Move)
+                        a.x1 = c.x, a.y1 = c.y;
+                    else
+                        a.x0 = c.x, a.y0 = c.y;
                     if (a.kind == Action::Drag) a.x1 = c.x - a.dx + a.dx1, a.y1 = c.y - a.dy + a.dy1;
                 }
                 if (a.endPanel >= 0 && frame == actionStart[i] && !held) {
@@ -575,21 +617,28 @@ int main(int argc, char** argv) {
                     if (it == po.named.end())
                         std::fprintf(stderr, "@%s: no such control drawn in %s\n", a.endTarget.c_str(),
                                      editor::detachPanelName(editor::DetachPanel(a.endPanel)));
-                    const ImVec2 e = it == po.named.end() ? ImVec2(-100, -100)
-                                                          : uiPointIn(po.win, uiScaleOf(po.win), it->second.GetCenter() + ImVec2(a.ex, a.ey),
-                                                                      window, g_uiScale);
+                    const ImVec2 e = it == po.named.end()
+                                         ? ImVec2(-100, -100)
+                                         : uiPointIn(po.win, uiScaleOf(po.win),
+                                                     it->second.GetCenter() + ImVec2(a.ex, a.ey), window, g_uiScale);
                     a.x1 = e.x, a.y1 = e.y;
                 }
-                if (frame >= actionStart[i] && frame < actionStart[i] + actionFrames(a)) playAction(aio, a, frame - actionStart[i]);
+                if (frame >= actionStart[i] && frame < actionStart[i] + actionFrames(a))
+                    playAction(aio, a, frame - actionStart[i]);
                 if (frame != actionStart[i] || held) continue;
                 // --in view: released on the Scene view's own window, as a desktop drop there.
                 if (a.kind == Action::Drop)
-                    (inPanel && a.panel == int(editor::DetachPanel::View) ? state.drop.viewFiles : state.drop.files).push_back({a.text, ImVec2(a.x0, a.y0)});
+                    (inPanel && a.panel == int(editor::DetachPanel::View) ? state.drop.viewFiles : state.drop.files)
+                        .push_back({a.text, ImVec2(a.x0, a.y0)});
                 if (a.kind == Action::Shot) shotDue = a.text;
-                if (a.kind == Action::WaitImport && state.importBusy()) held = true, heldKind = a.kind, heldSince = std::chrono::steady_clock::now();
-                if (a.kind == Action::WaitExport && exportBehind()) held = true, heldKind = a.kind, heldSince = std::chrono::steady_clock::now();
-                if (a.kind == Action::WaitPlay && playBuilding()) held = true, heldKind = a.kind, heldSince = std::chrono::steady_clock::now();
-                if (a.kind == Action::WaitStop && notStopped()) held = true, heldKind = a.kind, heldSince = std::chrono::steady_clock::now();
+                if (a.kind == Action::WaitImport && state.importBusy())
+                    held = true, heldKind = a.kind, heldSince = std::chrono::steady_clock::now();
+                if (a.kind == Action::WaitExport && exportBehind())
+                    held = true, heldKind = a.kind, heldSince = std::chrono::steady_clock::now();
+                if (a.kind == Action::WaitPlay && playBuilding())
+                    held = true, heldKind = a.kind, heldSince = std::chrono::steady_clock::now();
+                if (a.kind == Action::WaitStop && notStopped())
+                    held = true, heldKind = a.kind, heldSince = std::chrono::steady_clock::now();
                 if (a.kind == Action::ScrollTo) {
                     held = true, heldKind = a.kind, heldSince = std::chrono::steady_clock::now();
                     scrollTarget = a.target, scrollStep = 0, scrollSeen = ImRect(), scrollDone = false;
@@ -603,7 +652,8 @@ int main(int argc, char** argv) {
                 const ImRect* panel = nullptr;
                 if (it != rects.end())
                     for (const auto& [name, r] : rects)
-                        if (name.ends_with(".panel") && it->second.GetCenter().x >= r.Min.x && it->second.GetCenter().x <= r.Max.x) {
+                        if (name.ends_with(".panel") && it->second.GetCenter().x >= r.Min.x &&
+                            it->second.GetCenter().x <= r.Max.x) {
                             panel = &r;
                             break;
                         }
@@ -611,12 +661,14 @@ int main(int argc, char** argv) {
                 if (panel) {
                     const ImRect& c = it->second;
                     const float m = 8;
-                    if (c.Min.y < panel->Min.y + m) notches = (panel->Min.y + m - c.Min.y) / 48.0f;
+                    if (c.Min.y < panel->Min.y + m)
+                        notches = (panel->Min.y + m - c.Min.y) / 48.0f;
                     else if (c.Max.y > panel->Max.y - m && c.GetHeight() < panel->GetHeight() - 2 * m)
                         notches = -(c.Max.y - (panel->Max.y - m)) / 48.0f;
                 }
                 if (it == rects.end() || !panel) {
-                    std::fprintf(stderr, "--scroll-to @%s: %s\n", scrollTarget.c_str(), it == rects.end() ? "no such control drawn" : "not in a panel");
+                    std::fprintf(stderr, "--scroll-to @%s: %s\n", scrollTarget.c_str(),
+                                 it == rects.end() ? "no such control drawn" : "not in a panel");
                     scrollDone = true;
                 } else if (notches == 0) {
                     scrollDone = true;
@@ -632,15 +684,19 @@ int main(int argc, char** argv) {
                 }
                 scrollStep++;
             }
-            const bool holding = heldKind == Action::WaitExport ? exportBehind() : heldKind == Action::WaitPlay ? playBuilding()
+            const bool holding = heldKind == Action::WaitExport ? exportBehind()
+                                 : heldKind == Action::WaitPlay ? playBuilding()
                                  : heldKind == Action::WaitStop ? notStopped()
-                                 : heldKind == Action::ScrollTo ? !scrollDone : state.importBusy();
+                                 : heldKind == Action::ScrollTo ? !scrollDone
+                                                                : state.importBusy();
             if (held && (!holding || std::chrono::steady_clock::now() - heldSince > std::chrono::seconds(90))) {
-                if (holding) std::fprintf(stderr, heldKind == Action::WaitExport ? "--wait-export: export still behind after 90 s\n"
-                                                  : heldKind == Action::WaitPlay ? "--wait-play: build still running after 90 s\n"
-                                                  : heldKind == Action::WaitStop ? "--wait-stop: the game did not stop within 90 s\n"
-                                                  : heldKind == Action::ScrollTo ? "--scroll-to: still scrolling after 90 s\n"
-                                                                                 : "--wait-import: still importing after 90 s\n");
+                if (holding)
+                    std::fprintf(stderr,
+                                 heldKind == Action::WaitExport ? "--wait-export: export still behind after 90 s\n"
+                                 : heldKind == Action::WaitPlay ? "--wait-play: build still running after 90 s\n"
+                                 : heldKind == Action::WaitStop ? "--wait-stop: the game did not stop within 90 s\n"
+                                 : heldKind == Action::ScrollTo ? "--scroll-to: still scrolling after 90 s\n"
+                                                                : "--wait-import: still importing after 90 s\n");
                 held = false;
                 ++frame;  // past the --wait-import frame
             }
@@ -649,12 +705,14 @@ int main(int argc, char** argv) {
                 state.drop.hovering = true;
                 state.drop.pos = ImVec2(args.dragX, args.dragY);
             }
-            if (!args.dropFile.empty() && frame == timelineEnd) state.drop.files.push_back({args.dropFile, ImVec2(args.dropX, args.dropY)});
+            if (!args.dropFile.empty() && frame == timelineEnd)
+                state.drop.files.push_back({args.dropFile, ImVec2(args.dropX, args.dropY)});
         }
         // While the Game view has the keyboard, arrows and Enter are the controller:
         // they must not move ImGui's keyboard focus or press the button it lands on.
         // The script editor's arrows, Tab and Enter edit text.
-        if ((state.play.gameFocus && state.play.cons[size_t(state.play.focus)].game.attached()) || state.scripts.hasKeyboard())
+        if ((state.play.gameFocus && state.play.cons[size_t(state.play.focus)].game.attached()) ||
+            state.scripts.hasKeyboard())
             io.ConfigFlags &= ~ImGuiConfigFlags_NavEnableKeyboard;
         else
             io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
@@ -673,8 +731,8 @@ int main(int argc, char** argv) {
         ui::interactiveRects().clear();
         ui::namedRects().clear();
         // The splash hides the editor until it starts fading out.
-        state.maximized = args.assumeMaximized ||
-                          (SDL_GetWindowFlags(SDL_GL_GetCurrentWindow()) & SDL_WINDOW_MAXIMIZED) != 0;
+        state.maximized =
+            args.assumeMaximized || (SDL_GetWindowFlags(SDL_GL_GetCurrentWindow()) & SDL_WINDOW_MAXIMIZED) != 0;
         const ImRect titleBar =
             splash::covering() ? ImRect() : mainscreen::drawMainScreen(state, doc, view, io.DisplaySize);
         g_hit.titleBar = chromeRect(titleBar);
@@ -697,10 +755,11 @@ int main(int argc, char** argv) {
         const std::string midShot = shotDue;
         if (!shotDue.empty()) {
             writeShot(window, shotDue.c_str());
-            std::printf("model import: %s, %d frames drawn while it ran, %zu queued\n", state.importBusy() ? "running" : "idle",
-                        state.importFrames(), state.imports.size());
+            std::printf("model import: %s, %d frames drawn while it ran, %zu queued\n",
+                        state.importBusy() ? "running" : "idle", state.importFrames(), state.imports.size());
             if (state.importCancel.GetWidth() > 0)
-                std::printf("cancel button at %d,%d\n", (int)state.importCancel.GetCenter().x, (int)state.importCancel.GetCenter().y);
+                std::printf("cancel button at %d,%d\n", (int)state.importCancel.GetCenter().x,
+                            (int)state.importCancel.GetCenter().y);
             if (state.importProgress >= 0) std::printf("import progress: %d%%\n", (int)(state.importProgress * 100));
             shotDue.clear();
         }
@@ -726,9 +785,11 @@ int main(int argc, char** argv) {
             for (const std::string& w : state.importPanel.shown) std::printf("  import warning: %s\n", w.c_str());
             std::printf("project panel open: %s\n", state.assets.open ? "yes" : "no");
             std::printf("project panel: %s\n", state.assets.shownList().c_str());
-            std::printf("project panel selected: %s\n", state.assets.selected().empty() ? "(none)" : state.assets.selected().c_str());
+            std::printf("project panel selected: %s\n",
+                        state.assets.selected().empty() ? "(none)" : state.assets.selected().c_str());
             for (const auto& [name, r] : ui::namedRects())
-                std::printf("control %s at %d,%d %d,%d\n", name.c_str(), int(r.Min.x), int(r.Min.y), int(r.Max.x), int(r.Max.y));
+                std::printf("control %s at %d,%d %d,%d\n", name.c_str(), int(r.Min.x), int(r.Min.y), int(r.Max.x),
+                            int(r.Max.y));
             // The panels' own windows (#345): open or not, their size and focus, and their controls.
             for (int k = 0; k < editor::kDetachPanels; ++k) {
                 const PanelOs& po = g_panels[size_t(k)];
@@ -740,13 +801,18 @@ int main(int argc, char** argv) {
                 }
                 int pw_, ph_;
                 SDL_GetWindowSizeInPixels(po.win, &pw_, &ph_);
-                std::printf("panel window %s: open %dx%d focus %s\n", name, pw_, ph_, SDL_GetKeyboardFocus() == po.win ? "yes" : "no");
+                std::printf("panel window %s: open %dx%d focus %s\n", name, pw_, ph_,
+                            SDL_GetKeyboardFocus() == po.win ? "yes" : "no");
                 for (const auto& [cname, r] : po.named)
-                    std::printf("control %s:%s at %d,%d %d,%d\n", name, cname.c_str(), int(r.Min.x), int(r.Min.y), int(r.Max.x), int(r.Max.y));
+                    std::printf("control %s:%s at %d,%d %d,%d\n", name, cname.c_str(), int(r.Min.x), int(r.Min.y),
+                                int(r.Max.x), int(r.Max.y));
             }
-            std::printf("keyboard focus: %s\n", SDL_GetKeyboardFocus() == window ? "main" : panelOfWindow(SDL_GetKeyboardFocus() ? SDL_GetWindowID(SDL_GetKeyboardFocus()) : 0) >= 0
-                                                       ? editor::detachPanelName(editor::DetachPanel(panelOfWindow(SDL_GetWindowID(SDL_GetKeyboardFocus()))))
-                                                       : "none");
+            std::printf("keyboard focus: %s\n",
+                        SDL_GetKeyboardFocus() == window ? "main"
+                        : panelOfWindow(SDL_GetKeyboardFocus() ? SDL_GetWindowID(SDL_GetKeyboardFocus()) : 0) >= 0
+                            ? editor::detachPanelName(
+                                  editor::DetachPanel(panelOfWindow(SDL_GetWindowID(SDL_GetKeyboardFocus()))))
+                            : "none");
             running = false;
         }
         panelWindows(!running && args.screenshot ? std::string(args.screenshot) : midShot);
@@ -768,7 +834,8 @@ int main(int argc, char** argv) {
         SDL_DestroyWindow(po.win);
         po = PanelOs{};
     }
-    if (panelsOpen && !state.play.settingsFile.empty()) editor::savePlayTools(state.play.settingsFile, state.play.tools);
+    if (panelsOpen && !state.play.settingsFile.empty())
+        editor::savePlayTools(state.play.settingsFile, state.play.tools);
 
     for (auto& c : state.play.cons) c.emu.stop();
     if (state.play.relay) state.play.relay->stop();

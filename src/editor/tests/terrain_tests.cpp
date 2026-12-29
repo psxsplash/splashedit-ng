@@ -14,7 +14,8 @@ static splash::Object terrainObject(const char* name, int res, float size, float
     splash::initTerrain(t, res);
     for (int z = 0; z <= res; z++)
         for (int x = 0; x <= res; x++)
-            t.heights[size_t(z) * size_t(res + 1) + size_t(x)] = h(-size / 2 + size * float(x) / float(res), -size / 2 + size * float(z) / float(res));
+            t.heights[size_t(z) * size_t(res + 1) + size_t(x)] =
+                h(-size / 2 + size * float(x) / float(res), -size / 2 + size * float(z) / float(res));
     o.mesh.emplace().materials.resize(size_t(layers));
     o.collider.emplace().kind = splash::ColliderKind::Static;
     return o;
@@ -24,7 +25,9 @@ void testTerrain() {
     namespace fs = std::filesystem;
     auto flat = [](float, float) { return 0.f; };
     auto slope = [](float x, float) { return 0.5f * x; };
-    auto hills = [](float x, float z) { return 2.5f * std::sin(x * 0.25f) * std::cos(z * 0.2f) + 1.5f * std::sin(x * 0.1f + z * 0.15f); };
+    auto hills = [](float x, float z) {
+        return 2.5f * std::sin(x * 0.25f) * std::cos(z * 0.2f) + 1.5f * std::sin(x * 0.1f + z * 0.15f);
+    };
     auto near = [](float a, float b, float e = 1e-4f) { return std::fabs(a - b) <= e; };
 
     // Mesh from the grid: (N+1)^2 vertices, 2 N^2 triangles, a submesh per layer kept even when empty.
@@ -45,7 +48,8 @@ void testTerrain() {
         // Every triangle faces up (clockwise from above, Unity's front face).
         for (const auto& sm : m.submeshes)
             for (size_t i = 0; i + 2 < sm.size(); i += 3) {
-                const splash::Vec3 a = m.positions[size_t(sm[i])], b = m.positions[size_t(sm[i + 1])], c = m.positions[size_t(sm[i + 2])];
+                const splash::Vec3 a = m.positions[size_t(sm[i])], b = m.positions[size_t(sm[i + 1])],
+                                   c = m.positions[size_t(sm[i + 2])];
                 CHECK(splash::cross(b - a, c - a).y > 0);
             }
     }
@@ -82,7 +86,11 @@ void testTerrain() {
         CHECK(back.resolution == 3 && back.heights == o.terrain->heights && back.cellLayers == o.terrain->cellLayers);
         { std::ofstream(dir / "bad.terrain") << "not a terrain"; }
         bool threw = false;
-        try { splash::loadTerrainData(back, dir / "bad.terrain"); } catch (const std::exception&) { threw = true; }
+        try {
+            splash::loadTerrainData(back, dir / "bad.terrain");
+        } catch (const std::exception&) {
+            threw = true;
+        }
         CHECK(threw && back.resolution == 3);
         // The scene keeps the settings, not the grid; loadTerrains fills it from the file.
         splash::Scene sc;
@@ -106,9 +114,11 @@ void testTerrain() {
         splash::resampleTerrain(*o.terrain, 8);
         CHECK(o.terrain->resolution == 8 && o.terrain->heights.size() == 81 && o.terrain->cellLayers.size() == 64);
         bool plane = true;
-        for (int x = 0; x <= 8; x++) plane = plane && near(o.terrain->heights[size_t(5 * 9 + x)], 0.5f * (-4 + float(x)));
+        for (int x = 0; x <= 8; x++)
+            plane = plane && near(o.terrain->heights[size_t(5 * 9 + x)], 0.5f * (-4 + float(x)));
         CHECK(plane);
-        CHECK(o.terrain->cellLayers[0] == 0 && o.terrain->cellLayers[3] == 0 && o.terrain->cellLayers[4] == 1 && o.terrain->cellLayers[63] == 1);
+        CHECK(o.terrain->cellLayers[0] == 0 && o.terrain->cellLayers[3] == 0 && o.terrain->cellLayers[4] == 1 &&
+              o.terrain->cellLayers[63] == 1);
         splash::resampleTerrain(*o.terrain, 1000);
         CHECK(o.terrain->resolution == splash::kTerrainMaxResolution);
     }
@@ -124,14 +134,15 @@ void testTerrain() {
         b.strength = 1;
         b.tool = TerrainTool::Raise;
         CHECK(splash::applyTerrainBrush(t, 0, 0, b, 0.5f));
-        CHECK(near(at(5, 5), 0.5f) && near(at(6, 5), 0.5f) && near(at(6, 6), 0.5f) && near(at(7, 5), 0) && near(at(0, 0), 0));
+        CHECK(near(at(5, 5), 0.5f) && near(at(6, 5), 0.5f) && near(at(6, 6), 0.5f) && near(at(7, 5), 0) &&
+              near(at(0, 0), 0));
         b.tool = TerrainTool::Lower;
         splash::applyTerrainBrush(t, 0, 0, b, 0.25f);
         CHECK(near(at(5, 5), 0.25f) && near(at(7, 5), 0));
         // Falloff: full strength inside radius*(1-falloff), less towards the edge.
         b.falloff = 1;
-        CHECK(near(splash::terrainBrushWeight(b, 0), 1) && splash::terrainBrushWeight(b, 1) < 1 && splash::terrainBrushWeight(b, 1) > 0 &&
-              splash::terrainBrushWeight(b, 2) == 0);
+        CHECK(near(splash::terrainBrushWeight(b, 0), 1) && splash::terrainBrushWeight(b, 1) < 1 &&
+              splash::terrainBrushWeight(b, 1) > 0 && splash::terrainBrushWeight(b, 2) == 0);
         b.falloff = 0;
         b.tool = TerrainTool::Flatten;
         b.target = 0;
@@ -189,7 +200,8 @@ void testTerrain() {
         CHECK(editor::stepTerrainStroke(st, doc, {-1, -0.5f, 0}, 0.1f));
         editor::endTerrainStroke(st, doc);
         CHECK(doc.historySize() == 1 && st.steps == 3);
-        CHECK(near(doc.scene().objects[0].terrain->heights[5 * 11 + 5], 1, 0.01f));  // the centre was 0, now at the target
+        CHECK(near(doc.scene().objects[0].terrain->heights[5 * 11 + 5], 1,
+                   0.01f));  // the centre was 0, now at the target
         // A second stroke is a second step.
         b.tool = splash::TerrainTool::Raise;
         editor::beginTerrainStroke(st, doc, {0}, b, {0, 1, 0});
@@ -217,7 +229,8 @@ void testTerrain() {
             CHECK(editor::terrainTileCells(t, 3) == 3 && editor::terrainTileCells(t, 300) == 256);
         }
         CHECK(doc.undo() && doc.scene().objects[0].terrain->heights == before);
-        CHECK(editor::terrainGridLine(21996, 800) == "21 KB of RAM, and about 1600 triangles a frame at most" && editor::terrainGridLine(-1, 0).empty());
+        CHECK(editor::terrainGridLine(21996, 800) == "21 KB of RAM, and about 1600 triangles a frame at most" &&
+              editor::terrainGridLine(-1, 0).empty());
         CHECK(editor::terrainInfoLine(2048, 4) == "2048 triangles, 4 regions when streamed");
     }
     // Add component: a flat grid, its layers in a mesh, a static collider.
@@ -226,7 +239,8 @@ void testTerrain() {
         o.name = "My Ground";
         CHECK(editor::addComponent(o, editor::ComponentKind::Terrain));
         CHECK(o.terrain && o.terrain->data == "terrain/My_Ground.terrain" && o.terrain->resolution == 32);
-        CHECK(o.mesh && o.mesh->materials.size() == 1 && o.collider && o.collider->kind == splash::ColliderKind::Static);
+        CHECK(o.mesh && o.mesh->materials.size() == 1 && o.collider &&
+              o.collider->kind == splash::ColliderKind::Static);
         splash::Object m;
         m.mesh.emplace().mesh = "meshes/a.mesh";
         CHECK(!editor::cannotAdd(m, editor::ComponentKind::Terrain).empty());
@@ -251,7 +265,8 @@ void testTerrain() {
         splash::loadTerrainData(onDisk, proj / "terrain/G_2.terrain");
         CHECK(onDisk.heights == doc.object(*dup)->terrain->heights);
         const size_t steps = doc.historySize();
-        CHECK(doc.undo() && doc.scene().objects.size() == 1 && fs::exists(proj / "terrain/G_2.terrain"));  // left unreferenced
+        CHECK(doc.undo() && doc.scene().objects.size() == 1 &&
+              fs::exists(proj / "terrain/G_2.terrain"));  // left unreferenced
         CHECK(doc.historySize() == steps);
         std::optional<editor::ObjectPath> pasted = doc.pasteObjects(doc.copyObject({0}), editor::ObjectPath{0});
         CHECK(pasted && doc.object(*pasted)->terrain->data == "terrain/G_3.terrain");  // _2 is taken on disk
@@ -303,7 +318,9 @@ void testTerrain() {
 void testTerrainGrid() {
     using roomtest::rd16;
     using roomtest::rd32;
-    auto hills = [](float x, float z) { return 2.5f * std::sin(x * 0.25f) * std::cos(z * 0.2f) + 0.3f * std::sin(x * 1.3f); };
+    auto hills = [](float x, float z) {
+        return 2.5f * std::sin(x * 0.25f) * std::cos(z * 0.2f) + 0.3f * std::sin(x * 1.3f);
+    };
     const fs::path dir = g_outDir / "terrain-grid";
     fs::remove_all(dir);
     fs::create_directories(dir);
@@ -333,7 +350,8 @@ void testTerrainGrid() {
         CHECK(r.stats.triangles == 0 && r.stats.terrains.size() == 1);
         if (r.stats.terrains.size() != 1) return;
         const splash::ExportStats::TerrainInfo& info = r.stats.terrains[0];
-        CHECK(info.name == "Ground" && info.cells == 32 && info.quads == 992 && info.object == 0 && r.stats.trianglesInView == 1984);
+        CHECK(info.name == "Ground" && info.cells == 32 && info.quads == 992 && info.object == 0 &&
+              r.stats.trianglesInView == 1984);
         CHECK(rd16(b, 2) == 36);
         {
             // The frame debugger's tag map reads the v36 header too.
@@ -346,8 +364,10 @@ void testTerrainGrid() {
         CHECK(table && table % 4 == 0 && rd16(b, table) == 1);
         CHECK(uint8_t(b[rec + 2]) == 2 && uint8_t(b[rec + 3]) == 2);  // chunks
         // 48 m at 40.96 units a metre, centred: the corner at -983 and cells of 61.44.
-        CHECK(std::abs(int32_t(rd32(b, rec + 4)) + 983) <= 1 && std::abs(int32_t(rd32(b, rec + 12)) - int32_t(61.44 * 65536)) <= 1);
-        CHECK(b[rec + 24] == 8 && b[rec + 25] == 2 && b[rec + 26] == 2 && b[rec + 27] == 12 && rd16(b, rec + 28) == 800);  // 32 cells: the largest patches have quads of 8
+        CHECK(std::abs(int32_t(rd32(b, rec + 4)) + 983) <= 1 &&
+              std::abs(int32_t(rd32(b, rec + 12)) - int32_t(61.44 * 65536)) <= 1);
+        CHECK(b[rec + 24] == 8 && b[rec + 25] == 2 && b[rec + 26] == 2 && b[rec + 27] == 12 &&
+              rd16(b, rec + 28) == 800);  // 32 cells: the largest patches have quads of 8
         const size_t chunks = rd32(b, rec + 32), layers = rd32(b, rec + 36);
         CHECK(info.bytes == 40 + 2 * (40 + 1024) + 4 * (4 + 1044) && chunks % 4 == 0 && layers % 4 == 0);
         int wrongHeight = 0, wrongLayer = 0, wrongColour = 0;
@@ -364,17 +384,22 @@ void testTerrainGrid() {
                         wrongHeight += std::fabs(float(y) + m * 40.96f) > 0.51f;
                         // Its colour, the second layer's tinted (untextured layers carry their tint).
                         const size_t i = uint8_t(b[c + 4 + 578 + size_t(z * 17 + x)]);
-                        const uint32_t c0 = rd32(b, rd32(b, layers + 4) + i * 4), c1 = rd32(b, rd32(b, layers + 44) + i * 4);
-                        wrongColour += std::abs(int(c0 & 255) - int(2 * (c1 & 255))) > 1 || ((c0 ^ c1) >> 8 & 255) != 0 || (c0 & 255) == 0;
+                        const uint32_t c0 = rd32(b, rd32(b, layers + 4) + i * 4),
+                                       c1 = rd32(b, rd32(b, layers + 44) + i * 4);
+                        wrongColour += std::abs(int(c0 & 255) - int(2 * (c1 & 255))) > 1 ||
+                                       ((c0 ^ c1) >> 8 & 255) != 0 || (c0 & 255) == 0;
                     }
                 CHECK(int16_t(rd16(b, c)) == lo && int16_t(rd16(b, c + 2)) == hi);
                 for (int z = 0; z < 16; z++)
                     for (int x = 0; x < 16; x++) {
                         const uint8_t n = uint8_t(b[c + 4 + 578 + 289 + size_t(z * 16 + x) / 2]);
-                        wrongLayer += ((x & 1 ? n >> 4 : n & 15) != t.cellLayers[size_t((cz * 16 + z) * 32 + cx * 16 + x)]);
+                        wrongLayer +=
+                            ((x & 1 ? n >> 4 : n & 15) != t.cellLayers[size_t((cz * 16 + z) * 32 + cx * 16 + x)]);
                     }
             }
-        if (wrongHeight + wrongLayer + wrongColour) std::printf("terrain grid: %d heights, %d layers, %d colours wrong\n", wrongHeight, wrongLayer, wrongColour);
+        if (wrongHeight + wrongLayer + wrongColour)
+            std::printf("terrain grid: %d heights, %d layers, %d colours wrong\n", wrongHeight, wrongLayer,
+                        wrongColour);
         CHECK(wrongHeight == 0 && wrongLayer == 0 && wrongColour == 0);
         // All of the ground is walked on at the grid's height.
         CHECK(r.stats.navInfo.size() > 1);
@@ -449,19 +474,24 @@ void testTerrainGrid() {
             splash::ExportOptions dry;
             dry.dryRun = true;
             const splash::ExportResult r = splash::exportSplashpack(sc, dir, dir / "c.splashpack", dry);
-            CHECK(r.stats.terrains.size() == 1 && std::any_of(r.warnings.begin(), r.warnings.end(), [](const std::string& w) {
-                return w.find("goes 900 m") != std::string::npos && w.find("cut off flat at 800 m") != std::string::npos;
-            }));
+            CHECK(r.stats.terrains.size() == 1 &&
+                  std::any_of(r.warnings.begin(), r.warnings.end(), [](const std::string& w) {
+                      return w.find("goes 900 m") != std::string::npos &&
+                             w.find("cut off flat at 800 m") != std::string::npos;
+                  }));
         }
         t.heights[40] = 0;
         {
             splash::Scene five;
-            for (int i = 0; i < 5; i++) five.objects.push_back(terrainObject(("G" + std::to_string(i)).c_str(), 16, 16, [](float, float) { return 0.f; }));
+            for (int i = 0; i < 5; i++)
+                five.objects.push_back(
+                    terrainObject(("G" + std::to_string(i)).c_str(), 16, 16, [](float, float) { return 0.f; }));
             splash::ExportOptions dry;
             dry.dryRun = true;
             const splash::ExportResult r = splash::exportSplashpack(five, dir, dir / "d.splashpack", dry);
             CHECK(r.ok() && r.stats.terrains.size() == 4 && r.stats.triangles == 512);
-            CHECK(r.stats.terrainMeshes.size() == 1 && r.stats.terrainMeshes[0].object == 4 && r.stats.terrainMeshes[0].why.find("4 terrains before it") != std::string::npos);
+            CHECK(r.stats.terrainMeshes.size() == 1 && r.stats.terrainMeshes[0].object == 4 &&
+                  r.stats.terrainMeshes[0].why.find("4 terrains before it") != std::string::npos);
         }
         // Past 64 cells a side there is no mesh to fall back to.
         splash::resampleTerrain(t, 96);

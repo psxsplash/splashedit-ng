@@ -1,8 +1,8 @@
 #pragma once
 // Internals shared by the texture translation units (quantize, convert,
 // palette sidecars).
-#include <cmath>
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -33,7 +33,7 @@ Lab wordLab(uint16_t w);
 // (p.l - c.l)^2, a lower bound of its float dist2 (adding non-negative floats
 // never goes down), is already greater than the bound.
 class NearestSearch {
-public:
+  public:
     explicit NearestSearch(const std::vector<Lab>& centres) : sorted_(centres.size()) {
         for (size_t j = 0; j < sorted_.size(); j++) sorted_[j] = {centres[j], int(j)};
         std::sort(sorted_.begin(), sorted_.end(), [](const Entry& a, const Entry& b) {
@@ -48,7 +48,7 @@ public:
     int find(Lab p, float& bd) const { return search<false>(p, bd, nullptr); }
     int find(Lab p, float& bd, float& second) const { return search<true>(p, bd, &second); }
 
-private:
+  private:
     template <bool kSecond>
     int search(Lab p, float& bd, float* second) const {
         const Entry* e = sorted_.data();
@@ -56,8 +56,10 @@ private:
         size_t lo = 0, hi = n;  // first entry with l >= p.l
         while (lo < hi) {
             size_t mid = (lo + hi) / 2;
-            if (e[mid].c.l < p.l) lo = mid + 1;
-            else hi = mid;
+            if (e[mid].c.l < p.l)
+                lo = mid + 1;
+            else
+                hi = mid;
         }
         int best = -1;
         float b = INFINITY, sd = INFINITY;
@@ -76,8 +78,10 @@ private:
                 float dl = p.l - c->c.l;
                 if (dl * dl > (kSecond ? sd : b)) {
                     // dist2 >= dl^2, and dl only grows further out this side.
-                    if (side == 0) goingUp = false;
-                    else goingDown = false;
+                    if (side == 0)
+                        goingUp = false;
+                    else
+                        goingDown = false;
                     continue;
                 }
                 float da = p.a - c->c.a, db = p.b - c->c.b;
@@ -88,8 +92,10 @@ private:
                 } else if (d < sd) {
                     sd = d;
                 }
-                if (side == 0) goingUp = ++up < n;
-                else goingDown = --down > 0;
+                if (side == 0)
+                    goingUp = ++up < n;
+                else
+                    goingDown = --down > 0;
             }
         }
         bd = b;

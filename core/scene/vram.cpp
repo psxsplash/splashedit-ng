@@ -24,7 +24,9 @@ VramSettings vramForScene(const VramSettings& project, VideoMode mode) {
 }
 
 VramSettings readVramSettings(const fs::path& file) { return vramSettingsFromJson(readSettingsJson(file)); }
-bool writeVramSettings(const fs::path& file, const VramSettings& vs) { return writeSettingsJson(file, vramSettingsToJson(vs)); }
+bool writeVramSettings(const fs::path& file, const VramSettings& vs) {
+    return writeSettingsJson(file, vramSettingsToJson(vs));
+}
 
 VramSettings vramSettingsFromJson(const nlohmann::json& j) {
     VramSettings vs;
@@ -41,8 +43,10 @@ VramSettings vramSettingsFromJson(const nlohmann::json& j) {
                 break;
             }
             double d = it->get<double>();
-            if (!(d > -1e6 && d < 1e6)) ok = false;
-            else v[i] = int(d);
+            if (!(d > -1e6 && d < 1e6))
+                ok = false;
+            else
+                v[i] = int(d);
         }
         if (ok) vs.prohibited.push_back(clampVramArea({v[0], v[1], v[2], v[3]}));
     }

@@ -28,16 +28,15 @@ void restoreSampler(const ImDrawList* dl, const ImDrawCmd* cmd) {
 
 }  // namespace
 
-void addTextureImage(ImDrawList* dl, ImTextureID tex, const ImVec2& pMin, const ImVec2& pMax,
-                     const ImVec2& uvMin, const ImVec2& uvMax, ImU32 col) {
+void addTextureImage(ImDrawList* dl, ImTextureID tex, const ImVec2& pMin, const ImVec2& pMax, const ImVec2& uvMin,
+                     const ImVec2& uvMax, ImU32 col) {
     dl->AddCallback(useTextureFilter, nullptr);
     dl->AddImage(tex, pMin, pMax, uvMin, uvMax, col);
     dl->AddCallback(restoreSampler, nullptr);
 }
 
 void addTextureImageRounded(ImDrawList* dl, ImTextureID tex, const ImVec2& pMin, const ImVec2& pMax,
-                            const ImVec2& uvMin, const ImVec2& uvMax, ImU32 col, float rounding,
-                            ImDrawFlags flags) {
+                            const ImVec2& uvMin, const ImVec2& uvMax, ImU32 col, float rounding, ImDrawFlags flags) {
     dl->AddCallback(useTextureFilter, nullptr);
     dl->AddImageRounded(tex, pMin, pMax, uvMin, uvMax, col, rounding, flags);
     dl->AddCallback(restoreSampler, nullptr);

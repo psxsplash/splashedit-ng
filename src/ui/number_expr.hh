@@ -50,7 +50,8 @@ struct Parser {
             ++s;
             return v;
         }
-        if (!(std::isdigit(static_cast<unsigned char>(*s)) || (*s == '.' && std::isdigit(static_cast<unsigned char>(s[1])))))
+        if (!(std::isdigit(static_cast<unsigned char>(*s)) ||
+              (*s == '.' && std::isdigit(static_cast<unsigned char>(s[1])))))
             return fail();
         char* end = nullptr;
         const double v = std::strtod(s, &end);
@@ -79,9 +80,12 @@ struct Parser {
             ++s;
             const Affine r = unary(depth);
             if (!ok || r.a != 0) return fail();  // never current * current
-            if (op == '*') v = {v.a * r.b, v.b * r.b};
-            else if (r.b == 0) return fail();
-            else v = {v.a / r.b, v.b / r.b};
+            if (op == '*')
+                v = {v.a * r.b, v.b * r.b};
+            else if (r.b == 0)
+                return fail();
+            else
+                v = {v.a / r.b, v.b / r.b};
         }
     }
     Affine sum(const Affine* first, int depth) {
@@ -119,7 +123,8 @@ inline bool evalNumber(const std::string& text, float current, float& out, Relat
     p.space();
     if (!p.ok || *p.s != 0) return false;
     const double result = v.a * double(current) + v.b;
-    if (!std::isfinite(result) || std::fabs(result) > 3.4e38 || !std::isfinite(v.a) || !std::isfinite(v.b)) return false;
+    if (!std::isfinite(result) || std::fabs(result) > 3.4e38 || !std::isfinite(v.a) || !std::isfinite(v.b))
+        return false;
     out = float(result);
     if (out == 0) out = 0;  // no "-0"
     if (rel) *rel = relative ? Relative{true, v.a, v.b} : Relative{};

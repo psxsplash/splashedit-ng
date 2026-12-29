@@ -6,14 +6,22 @@ namespace {
 
 const char* resultText(cgltf_result r) {
     switch (r) {
-        case cgltf_result_data_too_short: return "the file is cut short";
-        case cgltf_result_unknown_format: return "not a glTF file";
-        case cgltf_result_invalid_json: return "the JSON is not valid";
-        case cgltf_result_invalid_gltf: return "the glTF is not valid";
-        case cgltf_result_file_not_found: return "a file it refers to is missing";
-        case cgltf_result_io_error: return "it could not be read";
-        case cgltf_result_out_of_memory: return "out of memory";
-        default: return "it could not be read";
+        case cgltf_result_data_too_short:
+            return "the file is cut short";
+        case cgltf_result_unknown_format:
+            return "not a glTF file";
+        case cgltf_result_invalid_json:
+            return "the JSON is not valid";
+        case cgltf_result_invalid_gltf:
+            return "the glTF is not valid";
+        case cgltf_result_file_not_found:
+            return "a file it refers to is missing";
+        case cgltf_result_io_error:
+            return "it could not be read";
+        case cgltf_result_out_of_memory:
+            return "out of memory";
+        default:
+            return "it could not be read";
     }
 }
 
@@ -34,7 +42,8 @@ std::vector<unsigned char> imageBytes(const cgltf_options& opt, const cgltf_imag
         size_t pad = b64.size() >= 2 && b64[b64.size() - 1] == '=' ? (b64[b64.size() - 2] == '=' ? 2 : 1) : 0;
         size_t size = b64.size() / 4 * 3 - pad;
         void* out = nullptr;
-        if (cgltf_load_buffer_base64(&opt, size, b64.c_str(), &out) != cgltf_result_success) fail("an image data URI does not decode");
+        if (cgltf_load_buffer_base64(&opt, size, b64.c_str(), &out) != cgltf_result_success)
+            fail("an image data URI does not decode");
         std::vector<unsigned char> v(static_cast<unsigned char*>(out), static_cast<unsigned char*>(out) + size);
         std::free(out);
         return v;
@@ -72,7 +81,8 @@ void collectNodes(const cgltf_node* n, std::vector<const cgltf_node*>& out) {
 
 }  // namespace
 
-ImportedModel importGltf(const fs::path& source, const fs::path& project, const ImportSettings& settings, const std::string& stem) {
+ImportedModel importGltf(const fs::path& source, const fs::path& project, const ImportSettings& settings,
+                         const std::string& stem) {
     const std::string what = projectPath(source.filename());
     cgltf_options opt{};
     cgltf_data* data = nullptr;
@@ -144,7 +154,8 @@ ImportedModel importGltf(const fs::path& source, const fs::path& project, const 
             src.inverseBind[it->second] = ib;
         }
         if (!inScene || sk->joints_count == 0) {
-            out.warnings.push_back("a skin whose joints are not all in the scene was left out, its mesh stays in its rest pose");
+            out.warnings.push_back(
+                "a skin whose joints are not all in the scene was left out, its mesh stays in its rest pose");
             skinIndex[sk] = -1;
             continue;
         }
@@ -167,12 +178,14 @@ ImportedModel importGltf(const fs::path& source, const fs::path& project, const 
 
     // Writes one primitive into `sink` through the column-major matrix `m`.
     // `skin` (index into rig.skins, -1 for none) moves the vertices of `node`.
-    auto emitPrimitive = [&](Sink& sink, int material, const float* m, const cgltf_primitive& p, const std::vector<int>& idx,
-                             const cgltf_node* node, int skin) {
+    auto emitPrimitive = [&](Sink& sink, int material, const float* m, const cgltf_primitive& p,
+                             const std::vector<int>& idx, const cgltf_node* node, int skin) {
         Mesh& mesh = sink.mesh;
         Emitter emit{mesh, sink.influences, anyUv, anyColor, {}};
-        const Accessor joints[2] = {attribute(p, cgltf_attribute_type_joints, 0), attribute(p, cgltf_attribute_type_joints, 1)};
-        const Accessor weights[2] = {attribute(p, cgltf_attribute_type_weights, 0), attribute(p, cgltf_attribute_type_weights, 1)};
+        const Accessor joints[2] = {attribute(p, cgltf_attribute_type_joints, 0),
+                                    attribute(p, cgltf_attribute_type_joints, 1)};
+        const Accessor weights[2] = {attribute(p, cgltf_attribute_type_weights, 0),
+                                     attribute(p, cgltf_attribute_type_weights, 1)};
         Accessor pos = attribute(p, cgltf_attribute_type_position, 0);
         Accessor nrm = attribute(p, cgltf_attribute_type_normal, 0);
         Accessor uv = attribute(p, cgltf_attribute_type_texcoord, 0);
@@ -211,7 +224,8 @@ ImportedModel importGltf(const fs::path& source, const fs::path& project, const 
                 }
             }
             return emit.vertex(w, nn, uv.a ? Vec2{uv.at(i, 0), 1.0f - uv.at(i, 1)} : Vec2{0, 0},
-                               col.a ? std::array<float, 4>{col.at(i, 0), col.at(i, 1), col.at(i, 2), col.comps == 4 ? col.at(i, 3) : 1.0f}
+                               col.a ? std::array<float, 4>{col.at(i, 0), col.at(i, 1), col.at(i, 2),
+                                                            col.comps == 4 ? col.at(i, 3) : 1.0f}
                                      : std::array<float, 4>{1, 1, 1, 1});
         };
         if (nrm.a) {
@@ -228,14 +242,16 @@ ImportedModel importGltf(const fs::path& source, const fs::path& project, const 
             // No normals: flat shading, each triangle gets its own corners.
             for (size_t t = 0; t < idx.size(); t += 3) {
                 if (t % (3 * kCheckEvery) == 0) checkpoint();
-                int c0 = vertex(size_t(idx[t]), true), c1 = vertex(size_t(idx[t + 1]), true), c2 = vertex(size_t(idx[t + 2]), true);
+                int c0 = vertex(size_t(idx[t]), true), c1 = vertex(size_t(idx[t + 1]), true),
+                    c2 = vertex(size_t(idx[t + 2]), true);
                 addFlatTriangle(mesh, sm, c0, c1, c2, reverse);
             }
         }
     };
 
     static const float identity[16] = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
-    const size_t meshNodes = size_t(std::count_if(nodes.begin(), nodes.end(), [](const cgltf_node* n) { return n->mesh != nullptr; }));
+    const size_t meshNodes =
+        size_t(std::count_if(nodes.begin(), nodes.end(), [](const cgltf_node* n) { return n->mesh != nullptr; }));
     size_t meshesDone = 0;
     for (const cgltf_node* n : nodes) {
         if (!n->mesh) continue;
@@ -258,7 +274,8 @@ ImportedModel importGltf(const fs::path& source, const fs::path& project, const 
             if (!pos.a) continue;
             std::vector<int> idx;
             if (p.indices)
-                for (size_t i = 0; i < p.indices->count; i++) idx.push_back(int(cgltf_accessor_read_index(p.indices, i)));
+                for (size_t i = 0; i < p.indices->count; i++)
+                    idx.push_back(int(cgltf_accessor_read_index(p.indices, i)));
             else
                 for (size_t i = 0; i < pos.a->count; i++) idx.push_back(int(i));
             idx.resize(idx.size() / 3 * 3);
@@ -288,16 +305,21 @@ ImportedModel importGltf(const fs::path& source, const fs::path& project, const 
             const cgltf_animation_channel& ch = an.channels[c];
             auto it = ch.target_node ? indexOf.find(ch.target_node) : indexOf.end();
             if (ch.target_path == cgltf_animation_path_type_weights) morph = true;
-            if (it != indexOf.end() && !tree[size_t(it->second)].joint && ch.target_path != cgltf_animation_path_type_weights)
+            if (it != indexOf.end() && !tree[size_t(it->second)].joint &&
+                ch.target_path != cgltf_animation_path_type_weights)
                 dropped(tree[size_t(it->second)].name);
             if (it == indexOf.end() || !tree[size_t(it->second)].joint || !ch.sampler) continue;
             ChannelSource src;
             src.node = it->second;
             AnimChannel& out_ = src.channel;
-            if (ch.target_path == cgltf_animation_path_type_translation) out_.property = AnimProperty::Position;
-            else if (ch.target_path == cgltf_animation_path_type_rotation) out_.property = AnimProperty::Rotation;
-            else if (ch.target_path == cgltf_animation_path_type_scale) out_.property = AnimProperty::Scale;
-            else continue;
+            if (ch.target_path == cgltf_animation_path_type_translation)
+                out_.property = AnimProperty::Position;
+            else if (ch.target_path == cgltf_animation_path_type_rotation)
+                out_.property = AnimProperty::Rotation;
+            else if (ch.target_path == cgltf_animation_path_type_scale)
+                out_.property = AnimProperty::Scale;
+            else
+                continue;
             const cgltf_animation_sampler& sm = *ch.sampler;
             const bool spline = sm.interpolation == cgltf_interpolation_type_cubic_spline;
             cubic |= spline;
@@ -335,29 +357,37 @@ ImportedModel importGltf(const fs::path& source, const fs::path& project, const 
         if (t && t->image) {
             const cgltf_image* image = t->image;
             sm.image = image;
-            sm.load = [&opt, image, dir = source.parent_path()] { return std::make_optional(imageBytes(opt, *image, dir)); };
+            sm.load = [&opt, image, dir = source.parent_path()] {
+                return std::make_optional(imageBytes(opt, *image, dir));
+            };
         }
         auto detail = [&](const cgltf_texture_view& v, const void*& id, auto& load) {
             if (!v.texture || !v.texture->image) return;
             const cgltf_image* image = v.texture->image;
             id = image;
-            load = [&opt, image, dir = source.parent_path()] { return std::make_optional(imageBytes(opt, *image, dir)); };
+            load = [&opt, image, dir = source.parent_path()] {
+                return std::make_optional(imageBytes(opt, *image, dir));
+            };
         };
         if (mat) {
             detail(mat->normal_texture, sm.normal, sm.loadNormal);
             sm.normalScale = mat->normal_texture.texture ? mat->normal_texture.scale : 1.0f;
             detail(mat->occlusion_texture, sm.occlusion, sm.loadOcclusion);
-            sm.occlusionStrength = mat->occlusion_texture.texture ? mat->occlusion_texture.scale : 1.0f;  // cgltf keeps strength as scale
+            sm.occlusionStrength =
+                mat->occlusion_texture.texture ? mat->occlusion_texture.scale : 1.0f;  // cgltf keeps strength as scale
         }
         mats.push_back(std::move(sm));
     }
     finishImport(out, baked, tree, mats, rig, source, project, settings, stem);
     // After the skeleton's warnings, which matter more.
-    if (cubic) out.warnings.push_back("cubic-spline keys were read by their values only and play linearly: bake the animation to linear keys for its exact curve");
-    if (morph) out.warnings.push_back("morph target (shape key) animation was left out, psxsplash has no morph targets");
+    if (cubic)
+        out.warnings.push_back(
+            "cubic-spline keys were read by their values only and play linearly: bake the animation to linear keys for "
+            "its exact curve");
+    if (morph)
+        out.warnings.push_back("morph target (shape key) animation was left out, psxsplash has no morph targets");
     return out;
 }
-
 
 // Blender exports the .blend as a GLB into a fresh temporary folder, removed
 // again whatever happens, and that is imported under the .blend's name.

@@ -72,7 +72,8 @@ splash::Mesh paintGrid(int n, float size) {
     splash::Mesh m;
     for (int z = 0; z < n; z++)
         for (int x = 0; x < n; x++) {
-            m.positions.push_back({size * float(x) / float(n - 1) - size / 2, 0, size * float(z) / float(n - 1) - size / 2});
+            m.positions.push_back(
+                {size * float(x) / float(n - 1) - size / 2, 0, size * float(z) / float(n - 1) - size / 2});
             m.normals.push_back({0, 1, 0});
         }
     std::vector<int> tris;
@@ -138,12 +139,14 @@ void testVertexPaintSave() {
     CHECK(text.find("paintColors") == text.rfind("paintColors"));  // the unpainted mesh has none
     splash::Scene back = splash::loadScene(dir / "painted.scene");
     CHECK(back.objects.size() == 2 && back.objects[0].mesh->paint == s.objects[0].mesh->paint);
-    CHECK(back.objects[0].mesh->vertexColors == splash::VertexColorMode::Painted && back.objects[1].mesh->paint.empty());
+    CHECK(back.objects[0].mesh->vertexColors == splash::VertexColorMode::Painted &&
+          back.objects[1].mesh->paint.empty());
     CHECK(back.objects[0].mesh->extra.empty());
     splash::saveScene(back, dir / "painted2.scene");
     CHECK(readAll(dir / "painted2.scene") == text);
     // Copy and paste carry it.
-    std::optional<std::vector<splash::Object>> pasted = splash::readObjectsText(splash::writeObjectsText({s.objects[0]}));
+    std::optional<std::vector<splash::Object>> pasted =
+        splash::readObjectsText(splash::writeObjectsText({s.objects[0]}));
     CHECK(pasted && pasted->size() == 1 && (*pasted)[0].mesh->paint == s.objects[0].mesh->paint);
 }
 
@@ -165,7 +168,8 @@ void testVertexPaintExportSame() {
             int n = 0;
             *withinOne = pack.size() == baked.size();
             for (size_t i = 0; *withinOne && i < pack.size(); i++)
-                if (pack[i] != baked[i]) n++, *withinOne = std::abs(int(uint8_t(pack[i])) - int(uint8_t(baked[i]))) == 1;
+                if (pack[i] != baked[i])
+                    n++, *withinOne = std::abs(int(uint8_t(pack[i])) - int(uint8_t(baked[i]))) == 1;
             return n;
         };
         // One mesh at a time: the same bytes, except where the exporter cuts
@@ -186,7 +190,8 @@ void testVertexPaintExportSame() {
         }
         CHECK(paintable == 9);  // floor, walls, pillars, platform, crates
         CHECK(allWithinOne);
-        CHECK(std::count(exact.begin(), exact.end(), "Crate") == 1 && std::count(exact.begin(), exact.end(), "Crate (3)") == 1);
+        CHECK(std::count(exact.begin(), exact.end(), "Crate") == 1 &&
+              std::count(exact.begin(), exact.end(), "Crate (3)") == 1);
         int inPainted = 0;
         for (const editor::ObjectPath& p : d.flatPaths())
             if (editor::paintRefusal(d, p).empty()) inPainted += editor::setPaintedMode(d, p);
@@ -206,7 +211,8 @@ void testVertexPaintExportSame() {
     grid.colors.assign(grid.positions.size(), {0.25f, 0.5f, 0.75f, 1});
     for (size_t i = 0; i < grid.colors.size(); i++) grid.colors[i][0] = float(i) / 17.f;
     splash::saveMesh(grid, dir / "grid.mesh");
-    for (splash::VertexColorMode mode : {splash::VertexColorMode::Flat, splash::VertexColorMode::Mesh, splash::VertexColorMode::Baked}) {
+    for (splash::VertexColorMode mode :
+         {splash::VertexColorMode::Flat, splash::VertexColorMode::Mesh, splash::VertexColorMode::Baked}) {
         splash::Scene s;
         s.objects.push_back(paintObject("Grid", 0, mode));
         s.objects.push_back(paintLamp());
@@ -220,7 +226,8 @@ void testVertexPaintExportSame() {
         // Back to the first mode keeps the layer; Painted again uses it as it is.
         d.edit({0}, [mode](splash::Object& ob) { ob.mesh->vertexColors = mode; });
         CHECK(!d.object({0})->mesh->paint.empty());
-        CHECK(editor::clearPaint(d, {0}) && d.object({0})->mesh->paint.empty() && d.object({0})->mesh->vertexColors == mode);
+        CHECK(editor::clearPaint(d, {0}) && d.object({0})->mesh->paint.empty() &&
+              d.object({0})->mesh->vertexColors == mode);
     }
 }
 
@@ -234,7 +241,8 @@ void testVertexPaintCull() {
     fs::create_directories(dir);
     splash::Mesh grid = paintGrid(4, 2);
     splash::saveMesh(grid, dir / "grid.mesh");
-    for (size_t k = 0; k + 2 < grid.submeshes[0].size(); k += 3) std::swap(grid.submeshes[0][k + 1], grid.submeshes[0][k + 2]);
+    for (size_t k = 0; k + 2 < grid.submeshes[0].size(); k += 3)
+        std::swap(grid.submeshes[0][k + 1], grid.submeshes[0][k + 2]);
     splash::saveMesh(grid, dir / "flipped.mesh");
     for (const char* mesh : {"grid.mesh", "flipped.mesh"}) {
         splash::Scene s;
@@ -275,7 +283,8 @@ void testVertexPaintStroke() {
 
     // The ray from above the centre hits the grid there; the sample is the baked colour under it.
     std::optional<editor::PaintHit> hit = editor::paintHit(d, editor::paintTargets(d), {0, 5, 0}, {0, -1, 0});
-    CHECK(hit && hit->path == editor::ObjectPath({0}) && std::fabs(hit->world.y) < 1e-4f && std::fabs(hit->world.x) < 1e-4f);
+    CHECK(hit && hit->path == editor::ObjectPath({0}) && std::fabs(hit->world.y) < 1e-4f &&
+          std::fabs(hit->world.x) < 1e-4f);
     CHECK(hit && hit->color == baked[60]);  // vertex 60 is the centre
     CHECK(!editor::paintHit(d, editor::paintTargets(d), {20, 5, 0}, {0, -1, 0}));
 
@@ -300,8 +309,10 @@ void testVertexPaintStroke() {
         // Distance to the stroke's line from x -2 to 2 along z 0.
         const float dx = p.x < -2 ? -2 - p.x : p.x > 2 ? p.x - 2 : 0;
         const float dist = std::sqrt(dx * dx + p.z * p.z);
-        if (dist < 1.4f) red += mc.paint[i] == editor::Rgb{255, 0, 0}, wrong += mc.paint[i] != editor::Rgb{255, 0, 0};
-        else if (dist > 1.6f) kept += mc.paint[i] == baked[i], wrong += mc.paint[i] != baked[i];
+        if (dist < 1.4f)
+            red += mc.paint[i] == editor::Rgb{255, 0, 0}, wrong += mc.paint[i] != editor::Rgb{255, 0, 0};
+        else if (dist > 1.6f)
+            kept += mc.paint[i] == baked[i], wrong += mc.paint[i] != baked[i];
     }
     // 5 x 3 along the line and one past each end; the four diagonals 1.41 m
     // past the ends (red too) are in neither band.
@@ -326,7 +337,8 @@ void testVertexPaintStroke() {
     const size_t c = 8 * 11 + 8;  // the vertex at (3, 3)
     CHECK(now[c][2] >= 127 && now[c][2] <= 128 + was[c][2] / 2 + 1 && now[c][0] <= was[c][0] / 2 + 1);
     CHECK(now[c + 2] == was[c + 2]);  // two metres away: the rim, weight 0
-    CHECK(editor::paintWeight(brush, 0) == 0.5f && editor::paintWeight(brush, 2) == 0 && editor::paintWeight(brush, 1) == 0.25f);
+    CHECK(editor::paintWeight(brush, 0) == 0.5f && editor::paintWeight(brush, 2) == 0 &&
+          editor::paintWeight(brush, 1) == 0.25f);
     CHECK(d.undo() && d.object({0})->mesh->paint == was);
 
     // Ctrl+click samples what is painted.
@@ -454,7 +466,8 @@ std::vector<editor::AoTriangle> aoTriangles(const splash::Mesh& m, splash::Vec3 
     std::vector<editor::AoTriangle> out;
     for (const std::vector<int>& sub : m.submeshes)
         for (size_t k = 0; k + 2 < sub.size(); k += 3)
-            out.push_back({m.positions[size_t(sub[k])] + at, m.positions[size_t(sub[k + 1])] + at, m.positions[size_t(sub[k + 2])] + at});
+            out.push_back({m.positions[size_t(sub[k])] + at, m.positions[size_t(sub[k + 1])] + at,
+                           m.positions[size_t(sub[k + 2])] + at});
     return out;
 }
 
@@ -484,7 +497,8 @@ void testVertexAoKernel() {
     std::printf("vertex ao corner %.4f wall foot %.4f open floor %.4f\n", double(ao[0]), double(ao[1]), double(ao[2]));
     CHECK(ao.size() == 3);
     CHECK(ao[0] < ao[1] && ao[1] < ao[2]);
-    // Roughly what the walls' share of the cosine-weighted hemisphere is: a quarter open in the corner, half at one wall.
+    // Roughly what the walls' share of the cosine-weighted hemisphere is: a quarter open in the corner, half at one
+    // wall.
     CHECK(ao[0] > 0.15f && ao[0] < 0.45f);
     CHECK(ao[1] > 0.4f && ao[1] < 0.7f);
     CHECK(std::fabs(ao[2] - 1.f) <= 1e-6f);  // 3.5 m from both walls, past the 2 m reach
@@ -508,7 +522,7 @@ void testVertexAoBake() {
     const fs::path dir = g_outDir / "vertexao";
     fs::remove_all(dir);
     fs::create_directories(dir);
-    splash::saveMesh(paintGrid(11, 10), dir / "grid.mesh");      // x, z -5..5
+    splash::saveMesh(paintGrid(11, 10), dir / "grid.mesh");                // x, z -5..5
     splash::saveMesh(aoBox({-5, 0, 5}, {5, 2, 5.3f}), dir / "wall.mesh");  // along the far edge, z 5
     splash::Scene s;
     s.objects.push_back(paintObject("Grid", 0, splash::VertexColorMode::Flat));
@@ -544,15 +558,16 @@ void testVertexAoBake() {
     CHECK(baked.size() == 121);
     int darker = 0, brighter = 0;
     for (size_t i = 0; i < baked.size(); i++)
-        for (size_t ch = 0; ch < 3; ch++) darker += baked[i][ch] < before[i][ch], brighter += baked[i][ch] > before[i][ch];
+        for (size_t ch = 0; ch < 3; ch++) darker += baked[i][ch]<before[i][ch], brighter += baked[i][ch]> before[i][ch];
     CHECK(darker > 0 && brighter == 0);
     // The row at the wall's foot (z 5) loses about half its sky: 1 - 0.6 * 0.5 of blue 200 is about 140.
     const size_t foot = 10 * 11 + 5, open = 2 * 11 + 5;  // (0, 5) and (0, -3), 8 m from the wall
     if (baked.size() == 121)
-        std::printf("vertex ao bake foot %d %d %d open %d %d %d\n", baked[foot][0], baked[foot][1], baked[foot][2], baked[open][0],
-                    baked[open][1], baked[open][2]);
+        std::printf("vertex ao bake foot %d %d %d open %d %d %d\n", baked[foot][0], baked[foot][1], baked[foot][2],
+                    baked[open][0], baked[open][1], baked[open][2]);
     CHECK(baked.size() == 121 && baked[foot][2] < 170 && baked[foot][2] > 110);
-    CHECK(baked.size() == 121 && baked[open] == before[open]);  // nothing within 2 m: the skinned mesh above does not occlude
+    CHECK(baked.size() == 121 &&
+          baked[open] == before[open]);  // nothing within 2 m: the skinned mesh above does not occlude
     // Asked again it multiplies in again, its own step.
     CHECK(editor::bakeOcclusion(d, {{0}}, o) == 1 && d.historySize() == history + 2);
     CHECK(baked.size() == 121 && d.object({0})->mesh->paint[foot][2] < baked[foot][2]);
@@ -569,7 +584,8 @@ void testVertexAoBake() {
     strong.distance = 3;
     CHECK(editor::bakeOcclusion(d, {{0}}, strong) == 1 && d.historySize() == h2 + 1);
     CHECK(d.object({0})->mesh->paint[foot][2] < 150);
-    CHECK(d.undo() && d.object({0})->mesh->paint == filled && d.object({0})->mesh->vertexColors == splash::VertexColorMode::Painted);
+    CHECK(d.undo() && d.object({0})->mesh->paint == filled &&
+          d.object({0})->mesh->vertexColors == splash::VertexColorMode::Painted);
     // Strength 0 changes nothing.
     editor::OcclusionBake none;
     none.strength = 0;

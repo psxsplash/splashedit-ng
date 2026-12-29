@@ -28,7 +28,9 @@ static void testPlayerControlsHeader() {
             if (o.player) return &*o.player;
         return nullptr;
     };
-    auto headerSize = [](unsigned v) { return v >= 33 ? 176 : v >= 32 ? 172 : v >= 30 ? 168 : v >= 29 ? 164 : v >= 28 ? 160 : 156; };
+    auto headerSize = [](unsigned v) {
+        return v >= 33 ? 176 : v >= 32 ? 172 : v >= 30 ? 168 : v >= 29 ? 164 : v >= 28 ? 160 : 156;
+    };
     CHECK(player(const_cast<splash::Scene&>(base)) != nullptr);
 
     // Defaults: not v33, and the settings read back as the defaults.

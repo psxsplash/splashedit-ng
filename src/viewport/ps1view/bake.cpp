@@ -1,28 +1,27 @@
-#include "viewport/ps1view.h"
-#include "viewport/ps1view/internal.hh"
+#include <stb_image.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
-#include <filesystem>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <set>
 
-#include <stb_image.h>
-
+#include "decal.hh"
 #include "editor/document.hh"
 #include "editor/palette_edit.hh"
 #include "editor/pick.hh"
 #include "gl.h"
 #include "scene.hh"
-#include "decal.hh"
 #include "splashpack.hh"
 #include "terrain.hh"
 #include "unitymath.hh"
+#include "viewport/ps1view.h"
+#include "viewport/ps1view/internal.hh"
 
 namespace viewport {
 
@@ -31,14 +30,18 @@ using namespace detail;
 
 void Ps1View::setBlend(unsigned program, splash::Blend b) {
     using splash::Blend;
-    glUniform1f(glGetUniformLocation(program, "uAlpha"), b == Blend::Half ? 0.5f : b == Blend::AddQuarter ? 0.25f : 1.0f);
+    glUniform1f(glGetUniformLocation(program, "uAlpha"), b == Blend::Half         ? 0.5f
+                                                         : b == Blend::AddQuarter ? 0.25f
+                                                                                  : 1.0f);
     const GLenum equation = b == Blend::Subtract ? GL_FUNC_REVERSE_SUBTRACT : GL_FUNC_ADD;
     glBlendEquationSeparate_(equation, equation);
     // The picture's own alpha stays 1: the panel draws it over its background.
     const GLenum src = b == Blend::Half || b == Blend::AddQuarter ? GL_SRC_ALPHA : GL_ONE;
     glBlendFuncSeparate_(src, b == Blend::Half ? GL_ONE_MINUS_SRC_ALPHA : GL_ONE, GL_ZERO, GL_ONE);
-    if (b == Blend::Opaque) glDisable(GL_BLEND);
-    else glEnable(GL_BLEND);
+    if (b == Blend::Opaque)
+        glDisable(GL_BLEND);
+    else
+        glEnable(GL_BLEND);
 }
 
 void Ps1View::drawBlended(const std::function<float(const Vertex&)>& depth, const float fog[3]) {
@@ -61,7 +64,8 @@ void Ps1View::drawBlended(const std::function<float(const Vertex&)>& depth, cons
     glDepthMask(GL_FALSE);
     for (size_t i = 0; i < order.size();) {
         size_t end = i + 1;
-        while (end < order.size() && order[end].batch == order[i].batch && order[end].start == order[end - 1].start + 3) end++;
+        while (end < order.size() && order[end].batch == order[i].batch && order[end].start == order[end - 1].start + 3)
+            end++;
         const Batch& b = m_batches[size_t(order[i].batch)];
         const bool half = b.blend == splash::Blend::Half;
         glUniform3f(glGetUniformLocation(m_prog, "uFog"), half ? fog[0] : 0, half ? fog[1] : 0, half ? fog[2] : 0);
@@ -115,15 +119,18 @@ void Ps1View::drawShine(Vec3 right, Vec3 up, bool blended) {
 // triangle: two triangles sharing an edge then share its ends exactly, where
 // a per-triangle choice moved the shared edge on one side only and opened
 // cracks onto the floor's dark underside.
-void Ps1View::bakeClip(const splash::FlatObject& fo, const splash::Mesh& mesh, const std::vector<int>& tri, Vertex* out) const {
+void Ps1View::bakeClip(const splash::FlatObject& fo, const splash::Mesh& mesh, const std::vector<int>& tri,
+                       Vertex* out) const {
     const float gte = m_bakeCam->gte;
     const splash::BgFixedObject fixed = splash::bgFixedObject(fo, gte);
     const std::array<float, 16> m = splash::bgClipMatrix(*m_bakeCam, kBakeNear, kBakeFar);
-    const float a = (kBakeFar + kBakeNear) / (kBakeFar - kBakeNear), b = -2 * kBakeFar * kBakeNear / (kBakeFar - kBakeNear);
+    const float a = (kBakeFar + kBakeNear) / (kBakeFar - kBakeNear),
+                b = -2 * kBakeFar * kBakeNear / (kBakeFar - kBakeNear);
     for (size_t k = 0; k < tri.size(); ++k) {
         Vertex& v = out[k];
         splash::BgFixedPoint p;
-        if (splash::bgEngineProject(m_bakeEngine, fixed, splash::bgFixedVertex(mesh.positions[size_t(tri[k])], fo.lossyScale, gte), &p)) {
+        if (splash::bgEngineProject(m_bakeEngine, fixed,
+                                    splash::bgFixedVertex(mesh.positions[size_t(tri[k])], fo.lossyScale, gte), &p)) {
             const float w = float(p.sz) * gte / 4096.f;
             const float nx = (float(p.sx) + 0.5f - 0.0625f - splash::kBgCenterX) / splash::kBgCenterX;
             const float ny = (splash::kBgCenterY - float(p.sy) - 0.5f + 0.0625f) / splash::kBgCenterY;
@@ -138,7 +145,8 @@ void Ps1View::bakeClip(const splash::FlatObject& fo, const splash::Mesh& mesh, c
     }
 }
 
-bool Ps1View::bake(const splash::BgCamera& cam, const std::vector<bool>& include, BakeShot* out, splash::BakeQuality quality) {
+bool Ps1View::bake(const splash::BgCamera& cam, const std::vector<bool>& include, BakeShot* out,
+                   splash::BakeQuality quality) {
     if (!m_doc || !out) return false;
     const editor::Preview saved = m_preview;
     m_preview = {};

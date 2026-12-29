@@ -34,11 +34,29 @@ const editor::LicenceEntry* find(const std::string& name) {
 }  // namespace
 
 TEST(Licences, EveryExpectedEntryIsThere) {
-    const char* expected[] = {"splashedit-ng", "psxsplash (engine, shipped in release archives)",
-                              "PCSX-Redux (emulator, shipped in release archives)", "Dear ImGui", "SDL3", "FreeType", "stb",
-                              "JSON for Modern C++", "Recast Navigation", "psxlua (Lua 5.2)", "dr_libs", "cgltf", "ufbx",
-                              "meshoptimizer", "LZ4", "args", "GoogleTest (tests only)", "pcsx-redux/support", "zlib", "{fmt}",
-                              "iec-60908b", "Inter (font)", "Lucide (icon font)"};
+    const char* expected[] = {"splashedit-ng",
+                              "psxsplash (engine, shipped in release archives)",
+                              "PCSX-Redux (emulator, shipped in release archives)",
+                              "Dear ImGui",
+                              "SDL3",
+                              "FreeType",
+                              "stb",
+                              "JSON for Modern C++",
+                              "Recast Navigation",
+                              "psxlua (Lua 5.2)",
+                              "dr_libs",
+                              "cgltf",
+                              "ufbx",
+                              "meshoptimizer",
+                              "LZ4",
+                              "args",
+                              "GoogleTest (tests only)",
+                              "pcsx-redux/support",
+                              "zlib",
+                              "{fmt}",
+                              "iec-60908b",
+                              "Inter (font)",
+                              "Lucide (icon font)"};
     for (const char* n : expected) EXPECT_NE(find(n), nullptr) << "no licence entry for " << n;
     EXPECT_EQ(editor::licences().size(), sizeof(expected) / sizeof(expected[0])) << "an entry the test does not know";
 }

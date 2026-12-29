@@ -3,8 +3,8 @@
 #pragma once
 
 #include <algorithm>
-#include <cstdint>
 #include <array>
+#include <cstdint>
 #include <filesystem>
 #include <functional>
 #include <string>
@@ -33,7 +33,16 @@ struct ExportOptions {
 };
 
 // A world streaming problem, for the editor to show with its fix.
-enum class StreamProblem : uint8_t { NothingStreams, TooManyObjects, LargeRegion, UnevenRegions, TooManyNear, NoSaving, CdMusic, FarPopIn };
+enum class StreamProblem : uint8_t {
+    NothingStreams,
+    TooManyObjects,
+    LargeRegion,
+    UnevenRegions,
+    TooManyNear,
+    NoSaving,
+    CdMusic,
+    FarPopIn
+};
 struct StreamWarning {
     StreamProblem kind;
     std::string title, body;
@@ -186,11 +195,11 @@ struct ExportStats {
     // Nav bake (Player or Navigation object). psxsplash only hands the camera
     // to the player when the scene has nav regions; with none it is a free
     // camera that ignores the pad.
-    bool navWanted = false;            // the scene has a Player or Navigation object
+    bool navWanted = false;  // the scene has a Player or Navigation object
     int navRegions = 0;
-    int navPortals = 0;  // one per direction: a shared edge counts once for each side
+    int navPortals = 0;                           // one per direction: a shared edge counts once for each side
     float navCellSize = 0, navCellSizeAsked = 0;  // metres
-    float navMaxPlaneError = 0;  // the bake's Max plane error, metres
+    float navMaxPlaneError = 0;                   // the bake's Max plane error, metres
     float navExtentX = 0, navExtentZ = 0;         // walkable geometry, metres
 
     // World streaming (SceneSettings::streamWorld). All zero when the scene
@@ -207,7 +216,7 @@ struct ExportStats {
     uint64_t streamDrawTris = 0;  // most of them within the draw distance at once (render buffer sizing)
     size_t streamTableBytes = 0, geoFileBytes = 0;
     std::vector<std::array<int32_t, 4>> streamRegionBounds;  // minX, minZ, maxX, maxZ
-    std::vector<float> streamRegionFloor;  // per region, its lowest point in world units (Y up)
+    std::vector<float> streamRegionFloor;                    // per region, its lowest point in world units (Y up)
     // Each baked nav region's outline, in world metres (Y up), for the viewport.
     std::vector<std::vector<Vec3>> navOutlines;
     // Each baked nav region's facts for the inspector, in navOutlines order.
@@ -217,9 +226,9 @@ struct ExportStats {
         Vec3 a, b;              // the shared edge, world metres, Y on this region's floor plane
     };
     struct NavRegionInfo {
-        Vec3 centroid;  // XZ = vertex average, Y on the region's floor plane
+        Vec3 centroid;                             // XZ = vertex average, Y on the region's floor plane
         float planeA = 0, planeB = 0, planeD = 0;  // floor Y = A*X + B*Z + D, metres
-        float floorY = 0;  // centroid.y
+        float floorY = 0;                          // centroid.y
         // Index into rooms, -1 for none. When navIslands is set the scene has
         // no Room objects and this is the region's connectivity island.
         int room = -1;
@@ -235,7 +244,7 @@ struct ExportStats {
         std::vector<NavPortalInfo> portals;
     };
     std::vector<NavRegionInfo> navInfo;
-    int shadows = 0;  // shadow records written (v28 when not 0)
+    int shadows = 0;                   // shadow records written (v28 when not 0)
     int spawnPools = 0;                // spawn pool records written (v35 when not 0)
     uint32_t spawnPoolTableBytes = 0;  // the table and its names
     // Terrains the console draws from their grid: cells per side, their bytes
@@ -277,11 +286,11 @@ struct ExportStats {
     std::vector<WalkoffInfo> walkoffZones;
     // Agents on active objects, in flatten order (the agent record order).
     struct AgentInfo {
-        std::string object;   // the object's name
-        int flatIndex = 0;    // its index in flatten(scene)
-        int gameObject = 0;   // its game object index
-        int waypoints = 0;    // waypoints written (at most 8)
-        size_t bytes = 0;     // 28-byte record + 12 per waypoint
+        std::string object;  // the object's name
+        int flatIndex = 0;   // its index in flatten(scene)
+        int gameObject = 0;  // its game object index
+        int waypoints = 0;   // waypoints written (at most 8)
+        size_t bytes = 0;    // 28-byte record + 12 per waypoint
         // The skin clip index written per state (kAgentStateNames order), 0xFF = none.
         std::array<uint8_t, kAgentStates> clips{0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
     };
@@ -392,7 +401,8 @@ struct ExportResult {
 // The scene has a Player or Navigation object but the bake found nowhere to
 // stand, so psxsplash leaves the camera at the origin and ignores the pad.
 inline std::string navEmptyWarning() {
-    return "The player can't walk: the nav bake found no ground to stand on, so the game keeps the camera at the origin "
+    return "The player can't walk: the nav bake found no ground to stand on, so the game keeps the camera at the "
+           "origin "
            "and ignores the controller. Give the floor or terrain a Static collider, and make it flat enough and wider "
            "than the player.";
 }
@@ -402,7 +412,8 @@ inline std::string navEmptyWarning() {
 // agent's object when there is one, else empty.
 inline std::string agentNoNavWarning(const std::string& name) {
     return (name.empty() ? std::string("The agents") : "Agent '" + name + "'") +
-           " can't move: the scene has no nav regions and the game only runs agents on them. Add a Player or Navigation "
+           " can't move: the scene has no nav regions and the game only runs agents on them. Add a Player or "
+           "Navigation "
            "component and give the floor a Static collider.";
 }
 
@@ -435,8 +446,8 @@ struct SpriteTextureSize {
 // packed position and is export's alone). `sizeOf` gives each sheet's
 // texture size. Also used by the inspector to show them as they are typed.
 void checkSpriteSheets(const std::vector<SpriteSheet>& sheets,
-                       const std::function<SpriteTextureSize(const SpriteSheet&)>& sizeOf, std::vector<std::string>& errors,
-                       std::vector<std::string>& warnings);
+                       const std::function<SpriteTextureSize(const SpriteSheet&)>& sizeOf,
+                       std::vector<std::string>& errors, std::vector<std::string>& warnings);
 // Sprite.SetFacingFromYaw(sprite, "walk_n", n, yaw) plays the animation d
 // places after walk_n in the table for direction d, d = 0 centred on yaw 0 and
 // counting the way yaw increases. Measured on psxsplash with the default camera
@@ -479,8 +490,8 @@ FlatTilemap flattenTilemap(const Tilemap& t);
 // how to fix it. `sheetCells(i)` is scene sprite sheet i's cell count, or -1
 // when it is not known (its own problems are checkSpriteSheets'). Also used by
 // the inspector to show them as they are typed.
-void checkTilemap(const Tilemap& t, const std::vector<SpriteSheet>& sheets, const std::function<int(size_t)>& sheetCells,
-                  std::vector<std::string>& errors);
+void checkTilemap(const Tilemap& t, const std::vector<SpriteSheet>& sheets,
+                  const std::function<int(size_t)>& sheetCells, std::vector<std::string>& errors);
 // The scene sprite sheet a tilemap draws from, or -1.
 int tilesetIndex(const Tilemap& t, const std::vector<SpriteSheet>& sheets);
 
@@ -554,7 +565,8 @@ ExportResult exportSplashpack(const Scene& scene, const std::filesystem::path& p
 // (its stats' own* fields then say what it had alone); a single scene is
 // written as exportSplashpack writes it.
 std::vector<ExportResult> exportBuild(const std::vector<const Scene*>& scenes, const std::filesystem::path& projectRoot,
-                                      const std::function<std::filesystem::path(size_t)>& out, const ExportOptions& options = {});
+                                      const std::function<std::filesystem::path(size_t)>& out,
+                                      const ExportOptions& options = {});
 
 // The loader pack (psxsplash LoadingScreen, "LP" version 2): the canvas named
 // by scene.settings.loadingCanvas with its image atlases, CLUTs and font
@@ -570,13 +582,12 @@ ExportResult exportLoaderPack(const Scene& scene, const std::filesystem::path& p
 // every enabled light; on a runtime-lit mesh the console adds the runtime
 // lights itself, which this approximates by baking them too. `ambient` is
 // the scene's (SceneSettings::ambient), the start of every Baked sum.
-std::vector<Vec3> exportVertexColors(const std::vector<FlatObject>& flat, const FlatObject& object,
-                                     const Mesh& mesh, const std::array<float, 3>& ambient);
+std::vector<Vec3> exportVertexColors(const std::vector<FlatObject>& flat, const FlatObject& object, const Mesh& mesh,
+                                     const std::array<float, 3>& ambient);
 
 // The normals a mesh with smoothNormals on is lit with, in the bake or per vertex on the console: each averaged
 // over the vertices at exactly the same position.
 std::vector<Vec3> smoothNormals(const Mesh& m);
-
 
 // The scene's network id as the header stores it: FNV-1a over the low byte
 // of each UTF-16 unit of `id` (what Unity writes), 0 when `id` is empty, so

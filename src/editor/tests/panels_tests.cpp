@@ -27,7 +27,8 @@ static void testPanelWindows() {
     // Open while detached (testPanelWindowsOpen has each panel's).
     {
         editor::PanelWindow w;
-        CHECK(!editor::panelWindowOpen(DetachPanel::Game, w, true) && !editor::panelWindowOpen(DetachPanel::Console, w, true));
+        CHECK(!editor::panelWindowOpen(DetachPanel::Game, w, true) &&
+              !editor::panelWindowOpen(DetachPanel::Console, w, true));
         w.detached = true;
         CHECK(editor::panelWindowOpen(DetachPanel::Game, w, true));
         CHECK(editor::panelWindowOpen(DetachPanel::Console, w, false));
@@ -41,39 +42,48 @@ static void testPanelWindows() {
         const WindowRect g = editor::placePanelWindow(DetachPanel::Game, gone, displays);
         const WindowRect d = editor::defaultPanelRect(DetachPanel::Game);
         CHECK(g.w == d.w && g.h == d.h && g.x == (1920 - d.w) / 2 && g.y == (1040 - d.h) / 2);
-        CHECK(editor::placePanelWindow(DetachPanel::Console, WindowRect{}, displays).w == editor::defaultPanelRect(DetachPanel::Console).w);
+        CHECK(editor::placePanelWindow(DetachPanel::Console, WindowRect{}, displays).w ==
+              editor::defaultPanelRect(DetachPanel::Console).w);
         // A quarter of it on screen is enough; less is not.
-        CHECK((editor::placePanelWindow(DetachPanel::Game, WindowRect{-300, -200, 600, 400}, displays) == WindowRect{-300, -200, 600, 400}));
-        CHECK(!(editor::placePanelWindow(DetachPanel::Game, WindowRect{-301, -201, 600, 400}, displays) == WindowRect{-301, -201, 600, 400}));
+        CHECK((editor::placePanelWindow(DetachPanel::Game, WindowRect{-300, -200, 600, 400}, displays) ==
+               WindowRect{-300, -200, 600, 400}));
+        CHECK(!(editor::placePanelWindow(DetachPanel::Game, WindowRect{-301, -201, 600, 400}, displays) ==
+                WindowRect{-301, -201, 600, 400}));
         // Bigger than every display: the default, shrunk to the first.
         const std::vector<WindowRect> small{{0, 0, 500, 300}};
         const WindowRect s = editor::placePanelWindow(DetachPanel::Game, WindowRect{0, 0, 2000, 2000}, small);
         CHECK((s == WindowRect{0, 0, 500, 300}));
         // No displays known: where it was, or the default size.
         CHECK(editor::placePanelWindow(DetachPanel::Game, gone, {}) == gone);
-        CHECK(editor::placePanelWindow(DetachPanel::Game, WindowRect{}, {}) == editor::defaultPanelRect(DetachPanel::Game));
+        CHECK(editor::placePanelWindow(DetachPanel::Game, WindowRect{}, {}) ==
+              editor::defaultPanelRect(DetachPanel::Game));
     }
     // Saved with Play's tools: detached (off unless 1) and the window rects (written once placed).
     {
         const fs::path dir = g_outDir / "panelwindows";
         fs::create_directories(dir);
         editor::PlayTools t;
-        CHECK(!t.gameWindow.detached && !t.consoleWindow.detached && t.gameWindow.rect.empty() && t.consoleWindow.rect.empty());
+        CHECK(!t.gameWindow.detached && !t.consoleWindow.detached && t.gameWindow.rect.empty() &&
+              t.consoleWindow.rect.empty());
         {
             CHECK(editor::savePlayTools(dir / "fresh.cfg", t));
             std::ifstream in(dir / "fresh.cfg", std::ios::binary);
             const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-            CHECK(text.find("game_detached=0\n") != std::string::npos && text.find("console_detached=0\n") != std::string::npos);
+            CHECK(text.find("game_detached=0\n") != std::string::npos &&
+                  text.find("console_detached=0\n") != std::string::npos);
             CHECK(text.find("game_window=") == std::string::npos && text.find("console_window=") == std::string::npos);
         }
         for (int k = 0; k < 4; ++k) {
             t.gameWindow.detached = k & 1, t.consoleWindow.detached = k & 2;
             t.gameWindow.rect = {10 * k, -20, 640 + k, 480};
             t.consoleWindow.rect = {k, 30, 700, 300 + k};
-            const editor::PlayTools back = editor::savePlayTools(dir / "round.cfg", t) ? editor::loadPlayTools(dir / "round.cfg") : editor::PlayTools{};
+            const editor::PlayTools back = editor::savePlayTools(dir / "round.cfg", t)
+                                               ? editor::loadPlayTools(dir / "round.cfg")
+                                               : editor::PlayTools{};
             CHECK(back.gameWindow.detached == bool(k & 1) && back.consoleWindow.detached == bool(k & 2));
             CHECK(back.gameWindow.rect == t.gameWindow.rect && back.consoleWindow.rect == t.consoleWindow.rect);
-            CHECK(back.consoleDocked == t.consoleDocked && back.gameEveryTab == t.gameEveryTab);  // the dock's own keys untouched
+            CHECK(back.consoleDocked == t.consoleDocked &&
+                  back.gameEveryTab == t.gameEveryTab);  // the dock's own keys untouched
         }
         {
             std::ofstream odd(dir / "odd.cfg", std::ios::binary);
@@ -109,8 +119,10 @@ static void testPanelWindowsOpen() {
     }
     CHECK(editor::panelWindowOpen(DetachPanel::Game, editor::PanelWindow{true, {}}, false));  // between Plays
     // The side columns open tall, the bottom dock's panels wide.
-    const editor::WindowRect s = editor::defaultPanelRect(DetachPanel::Scene), i = editor::defaultPanelRect(DetachPanel::Inspector);
-    const editor::WindowRect p = editor::defaultPanelRect(DetachPanel::Project), t = editor::defaultPanelRect(DetachPanel::Timeline);
+    const editor::WindowRect s = editor::defaultPanelRect(DetachPanel::Scene),
+                             i = editor::defaultPanelRect(DetachPanel::Inspector);
+    const editor::WindowRect p = editor::defaultPanelRect(DetachPanel::Project),
+                             t = editor::defaultPanelRect(DetachPanel::Timeline);
     CHECK(s.h > s.w && i.h > i.w && p.w > p.h && t.w > t.h);
     // The Scene view (the 3D viewport) opens wide, and bigger than the panels.
     const editor::WindowRect v = editor::defaultPanelRect(DetachPanel::View);
@@ -133,7 +145,8 @@ static void testPanelWindowsSaved() {
     for (int bits = 0; bits < (1 << editor::kDetachPanels); bits += 5) {
         for (int k = 0; k < editor::kDetachPanels; ++k) {
             t.window(DetachPanel(k)).detached = bits & (1 << k);
-            t.window(DetachPanel(k)).rect = (bits >> k) & 1 ? WindowRect{k * 100 - 50, bits, 300 + k, 200 + bits} : WindowRect{};
+            t.window(DetachPanel(k)).rect =
+                (bits >> k) & 1 ? WindowRect{k * 100 - 50, bits, 300 + k, 200 + bits} : WindowRect{};
         }
         CHECK(editor::savePlayTools(dir / "panels.cfg", t));
         std::ifstream in(dir / "panels.cfg", std::ios::binary);
@@ -150,12 +163,14 @@ static void testPanelWindowsSaved() {
     }
     {
         std::ofstream odd(dir / "panels-odd.cfg", std::ios::binary);
-        odd << "scene_detached=1\ninspector_detached=yes\ntimeline_window=1,2,3,0\nproject_window=-10,20,900,360\nprojects_detached=1\n"
+        odd << "scene_detached=1\ninspector_detached=yes\ntimeline_window=1,2,3,0\nproject_window=-10,20,900,"
+               "360\nprojects_detached=1\n"
                "view_detached=1\nview_window=5,6,960,640\n";
     }
     const editor::PlayTools odd = editor::loadPlayTools(dir / "panels-odd.cfg");
     CHECK(odd.viewWindow.detached && (odd.viewWindow.rect == WindowRect{5, 6, 960, 640}));
-    CHECK(odd.sceneWindow.detached && !odd.inspectorWindow.detached && !odd.projectWindow.detached && !odd.timelineWindow.detached);
+    CHECK(odd.sceneWindow.detached && !odd.inspectorWindow.detached && !odd.projectWindow.detached &&
+          !odd.timelineWindow.detached);
     CHECK(odd.timelineWindow.rect.empty() && (odd.projectWindow.rect == WindowRect{-10, 20, 900, 360}));
 }
 

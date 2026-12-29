@@ -15,8 +15,10 @@ static bool insideConvex(const std::vector<Vec3>& poly, float x, float z) {
         const float c = (b.x - a.x) * (z - a.z) - (b.z - a.z) * (x - a.x);
         if (std::fabs(c) < 1e-6f) continue;
         const int s = c > 0 ? 1 : -1;
-        if (sign == 0) sign = s;
-        else if (s != sign) return false;
+        if (sign == 0)
+            sign = s;
+        else if (s != sign)
+            return false;
     }
     return true;
 }
@@ -74,8 +76,7 @@ std::vector<NavPoint> navPoints(const ExportStats& s, int maxPoints, float* spac
         const ExportStats::NavRegionInfo& info = s.navInfo[r];
         std::vector<std::pair<float, float>> xz = gridIn(s.navOutlines[r], step);
         if (xz.empty()) xz.push_back({info.centroid.x, info.centroid.z});
-        for (const auto& [x, z] : xz)
-            out.push_back({int(r), {x, info.planeA * x + info.planeB * z + info.planeD, z}});
+        for (const auto& [x, z] : xz) out.push_back({int(r), {x, info.planeA * x + info.planeB * z + info.planeD, z}});
     }
     if (spacing) *spacing = step;
     return out;

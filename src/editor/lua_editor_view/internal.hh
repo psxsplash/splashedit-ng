@@ -83,7 +83,7 @@ void saveTab(ScriptTabs& tabs, ScriptTabs::Tab& t, std::vector<std::filesystem::
 ImU32 tokColor(lua::Tok k);
 extern ImRect g_cardBounds;
 ImRect infoCard(ImVec2 at, bool above, const std::string& sig, const std::string& doc, int arg = -1,
-               const ImRect* beside = nullptr);
+                const ImRect* beside = nullptr);
 std::string signatureOf(const lua::Lookup& l);
 std::string docOf(const lua::Lookup& l);
 void squiggle(ImDrawList* dl, float x0, float x1, float y, ImU32 col);
@@ -93,8 +93,8 @@ void acceptCompletion(ScriptTabs::Tab& t);
 void gotoDefinition(ScriptTabs::Tab& t, lua::Pos p, double now);
 const char* kindBadge(lua::ItemKind k, ImU32* col);
 void drawFindBar(ImDrawList* dl, ImGuiIO& io, ScriptTabs::Tab& t, lua::Buffer& b, theme::Fonts& f, const ImRect& body,
-                 const ImRect& area, const std::vector<std::pair<lua::Pos, lua::Pos>>& found,
-                 std::string& notice, bool& noticeBad);
+                 const ImRect& area, const std::vector<std::pair<lua::Pos, lua::Pos>>& found, std::string& notice,
+                 bool& noticeBad);
 void drawStatusLine(ImDrawList* dl, theme::Fonts& f, ScriptTabs::Tab& t, lua::Buffer& b, const ImRect& status,
                     const lua::Diagnostic& diag, const lua::Pos& cur);
 

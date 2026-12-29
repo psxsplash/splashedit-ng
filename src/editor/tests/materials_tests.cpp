@@ -42,12 +42,12 @@ void testMaterials4bpp() {
         return o;
     };
     splash::Scene s;
-    s.objects.push_back(mesh({"two.png", "four.png"}));   // 0: both fit
-    s.objects.push_back(mesh({"two.png", "many.png"}));   // 1: the second has 64 colours
-    s.objects.push_back(mesh({"two.png", "gone.png"}));   // 2: the second is missing
-    s.objects.push_back(mesh({"two.png", ""}));           // 3: one textured, one plain
-    s.objects.push_back(mesh({"", ""}));                  // 4: none textured
-    s.objects.push_back(mesh({"many.png", "two.png"}));   // 5: the first fails
+    s.objects.push_back(mesh({"two.png", "four.png"}));  // 0: both fit
+    s.objects.push_back(mesh({"two.png", "many.png"}));  // 1: the second has 64 colours
+    s.objects.push_back(mesh({"two.png", "gone.png"}));  // 2: the second is missing
+    s.objects.push_back(mesh({"two.png", ""}));          // 3: one textured, one plain
+    s.objects.push_back(mesh({"", ""}));                 // 4: none textured
+    s.objects.push_back(mesh({"many.png", "two.png"}));  // 5: the first fails
     editor::Document d;
     d.reset(s, dir);
     const editor::MeshInfo* mi = d.mesh("quad.mesh");
@@ -111,10 +111,10 @@ void testMaterials4bppGroup() {
             for (size_t i = 0; i < img.pixels.size(); i += 7) img.pixels[i].a = 0;
         splash::savePng(img, dir / name);
     };
-    png("lo.png", 0, false);      // reds 0..9
-    png("hi.png", 20, false);     // reds 20..29, disjoint from lo
-    png("mid.png", 4, false);     // reds 4..13, shares 6 with lo
-    png("hiholes.png", 20, true); // reds 20..29 plus transparent
+    png("lo.png", 0, false);       // reds 0..9
+    png("hi.png", 20, false);      // reds 20..29, disjoint from lo
+    png("mid.png", 4, false);      // reds 4..13, shares 6 with lo
+    png("hiholes.png", 20, true);  // reds 20..29 plus transparent
     splash::Mesh quad;
     quad.positions = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {1, 1, 0}};
     quad.normals.assign(4, {0, 0, 1});
@@ -143,7 +143,8 @@ void testMaterials4bppGroup() {
         editor::Document d;
         d.reset(s, dir);
         for (const char* t : {"lo.png", "hi.png", "mid.png"})
-            CHECK(d.texture(t) && d.texture(t)->colors15 == 10 && d.texture(t)->colorSet.size() == 10 && !d.texture(t)->holes);
+            CHECK(d.texture(t) && d.texture(t)->colors15 == 10 && d.texture(t)->colorSet.size() == 10 &&
+                  !d.texture(t)->holes);
         CHECK(!d.couldBe4bpp(*d.object({0})->mesh));  // (a)
         CHECK(d.couldBe4bpp(*d.object({1})->mesh));   // (b)
         CHECK(d.couldBe4bpp(*d.object({2})->mesh));   // (c)
@@ -158,8 +159,8 @@ void testMaterials4bppGroup() {
         CHECK(d.texture("lo.png") && d.texture("lo.png")->colorSet.size() == 10);
         return d.couldBe4bpp(*d.object({1})->mesh);
     };
-    CHECK(!crossMesh("hi.png", "G"));  // (d)
-    CHECK(crossMesh("hi.png", "H"));   // (e)
+    CHECK(!crossMesh("hi.png", "G"));      // (d)
+    CHECK(crossMesh("hi.png", "H"));       // (e)
     CHECK(crossMesh("hiholes.png", "G"));  // (f): another cutout, another group
     {
         splash::Scene s;
@@ -222,7 +223,8 @@ void testMeshAlpha() {
         return splash::Image::Px{float(x) / 15.f, float(y) / 15.f, 0.5f, 1};
     });
     const splash::Image opaque = image(16, 16, [](int x, int y) {
-        return splash::Image::Px{float(x) / 15.f, float(y) / 15.f, 0.5f, x == 0 && y == 0 ? 0.5f : 1.f};  // 0.5 is not a hole
+        return splash::Image::Px{float(x) / 15.f, float(y) / 15.f, 0.5f,
+                                 x == 0 && y == 0 ? 0.5f : 1.f};  // 0.5 is not a hole
     });
     CHECK(splash::hasCutoutTexels(holed));
     CHECK(!splash::hasCutoutTexels(opaque));
@@ -238,7 +240,8 @@ void testMeshAlpha() {
     splash::savePng(holed, dir / "holed.png");
     splash::savePng(opaque, dir / "opaque.png");
 
-    auto exportOne = [&](const char* tex, splash::BitDepth depth, splash::ExportStats::TexturePlacement& t, std::vector<uint16_t>& vram) {
+    auto exportOne = [&](const char* tex, splash::BitDepth depth, splash::ExportStats::TexturePlacement& t,
+                         std::vector<uint16_t>& vram) {
         splash::Scene scene;
         splash::Object o = named("Quad");
         splash::MeshComponent m;
@@ -270,9 +273,9 @@ void testMeshAlpha() {
     }
     if (exportOne("holed.png", splash::BitDepth::Bpp8, t, vram)) {
         CHECK(t.cutout);
-        CHECK(at(t.clutX, t.clutY) == 0);           // CLUT entry 0 is the transparent word
-        CHECK((at(t.x, t.y) & 0xff) == 0);          // the hole's index
-        CHECK(((at(t.x, t.y) >> 8) & 0xff) != 0);   // black is a real colour
+        CHECK(at(t.clutX, t.clutY) == 0);          // CLUT entry 0 is the transparent word
+        CHECK((at(t.x, t.y) & 0xff) == 0);         // the hole's index
+        CHECK(((at(t.x, t.y) >> 8) & 0xff) != 0);  // black is a real colour
         CHECK(at(t.clutX + ((at(t.x, t.y) >> 8) & 0xff), t.clutY) == 0x8000);
     }
     // No hole: byte for byte what convertTexture(img, depth, false) makes.
@@ -342,7 +345,8 @@ void testMaterialDepth() {
     plain.objects[0].mesh->materials[0].bitDepth.reset();
     splash::saveScene(plain, dir / "plain.scene");
     const std::string p = readAll(dir / "plain.scene");
-    CHECK(p.find("\"bitDepth\"") != std::string::npos && p.find("\"bitDepth\"", p.find("\"bitDepth\"") + 1) == std::string::npos);
+    CHECK(p.find("\"bitDepth\"") != std::string::npos &&
+          p.find("\"bitDepth\"", p.find("\"bitDepth\"") + 1) == std::string::npos);
 
     // (ii) Export: two copies of img.png, 16 and 4 bpp, each part on its own.
     splash::ExportResult r = splash::exportSplashpack(s, dir, dir / "out" / "scene.splashpack");
@@ -360,7 +364,7 @@ void testMaterialDepth() {
         for (size_t i = 0; i < 2 && tris + 52 * (i + 1) <= b.size(); i++) {
             const size_t t = tris + 52 * i;
             const int mode = (rd16(b, t + 44) >> 7) & 3;  // 0 = 4 bpp, 2 = 16 bpp
-            const bool part0 = rdi16(b, t + 2) == 0;     // vertex 0's y
+            const bool part0 = rdi16(b, t + 2) == 0;      // vertex 0's y
             CHECK(mode == (part0 ? 2 : 0));
             seen |= part0 ? 1 : 2;
         }
@@ -434,7 +438,9 @@ void testPaletteSidecar() {
     put("nothdr.pal", "RIFF....");
     CHECK(throws([&] { splash::readPaletteFile(dir / "nothdr.pal"); }));
     // GIMP .gpl with its header lines, a comment and names.
-    put("p.gpl", "GIMP Palette\nName: test\nColumns: 4\n#\n255   0   0\tRed\n  0 255   0\tGreen\n  0   0 255\n  0   0   0 Black\n");
+    put("p.gpl",
+        "GIMP Palette\nName: test\nColumns: 4\n#\n255   0   0\tRed\n  0 255   0\tGreen\n  0   0 255\n  0   0   0 "
+        "Black\n");
     CHECK(splash::readPaletteFile(dir / "p.gpl") == four);
     put("bad.gpl", "GIMP Palette\n255 0\n");
     CHECK(throws([&] { splash::readPaletteFile(dir / "bad.gpl"); }));
@@ -472,16 +478,18 @@ void testPaletteSidecar() {
     CHECK(side.fromFile && side.file == dir / "p.gpl");
     CHECK(side.entries.size() == 2 && side.entries[2] == 0x7fff && side.entries[3] == (word(255, 0, 0) | 0x8000));
     CHECK(side.cycles.size() == 2 && side.cycles[0].direction == 1 && side.cycles[1].direction == -1);
-    for (const char* bad : {R"({"source":"quantize"})", R"({"version":2})", R"({"version":1,"source":"x"})",
-                            R"({"version":1,"source":"file"})", R"({"version":1,"entries":{"300":"#000000"}})",
-                            R"({"version":1,"entries":{"a":"#000000"}})", R"({"version":1,"entries":{"1":"#00000"}})",
-                            R"({"version":1,"entries":{"1":{"color":"#000000","stp":1}}})",
-                            R"({"version":1,"cycles":[{"first":0,"count":2}]})", R"({"version":1,"cycles":{}})", "[1]",
-                            "{not json"})
+    for (const char* bad :
+         {R"({"source":"quantize"})", R"({"version":2})", R"({"version":1,"source":"x"})",
+          R"({"version":1,"source":"file"})", R"({"version":1,"entries":{"300":"#000000"}})",
+          R"({"version":1,"entries":{"a":"#000000"}})", R"({"version":1,"entries":{"1":"#00000"}})",
+          R"({"version":1,"entries":{"1":{"color":"#000000","stp":1}}})",
+          R"({"version":1,"cycles":[{"first":0,"count":2}]})", R"({"version":1,"cycles":{}})", "[1]", "{not json"})
         CHECK(throws([&] { splash::parsePaletteSidecar(bad, sc); }));
 
     // Cycle resolution: 1/7680 s units, the engine's checks.
-    auto spec = [](int first, int count, double s, int dir = 1) { return splash::PaletteCycleSpec{first, count, s, dir}; };
+    auto spec = [](int first, int count, double s, int dir = 1) {
+        return splash::PaletteCycleSpec{first, count, s, dir};
+    };
     std::vector<splash::ClutCycle> cy = splash::resolveCycles({spec(0, 18, 0.25), spec(18, 2, 1.0 / 30, -1)}, 20);
     CHECK(cy.size() == 2 && cy[0].first == 0 && cy[0].count == 18 && cy[0].period == 1920 && cy[0].direction == 1);
     CHECK(cy[1].period == 256 && cy[1].direction == -1);
@@ -493,7 +501,7 @@ void testPaletteSidecar() {
     CHECK(throws([&] { splash::resolveCycles({spec(0, 1, 1)}, 4); }));
     CHECK(throws([&] { splash::resolveCycles({spec(0, 2, 1, 0)}, 4); }));
     CHECK(throws([&] { splash::resolveCycles({spec(0, 3, 1), spec(2, 2, 1)}, 8); }));  // overlap
-    CHECK(splash::resolveCycles({spec(0, 2, 1), spec(2, 2, 1)}, 4).size() == 2);      // touching is fine
+    CHECK(splash::resolveCycles({spec(0, 2, 1), spec(2, 2, 1)}, 4).size() == 2);       // touching is fine
     std::vector<splash::PaletteCycleSpec> nine;
     for (int i = 0; i < 9; i++) nine.push_back(spec(i * 2, 2, 1));
     CHECK(throws([&] { splash::resolveCycles(nine, 32); }));
@@ -633,8 +641,8 @@ void testPaletteEdit() {
     splash::PaletteSidecar back = splash::parsePaletteSidecar(splash::paletteSidecarJson(s), sc);
     CHECK(back.fromFile && back.fileText == s.fileText && back.file == dir / "../palettes/p.gpl");
     CHECK(back.entries == s.entries);
-    CHECK(back.cycles.size() == 2 && back.cycles[1].first == 8 && back.cycles[1].count == 4 && back.cycles[1].stepSeconds == 0.25 &&
-          back.cycles[1].direction == -1);
+    CHECK(back.cycles.size() == 2 && back.cycles[1].first == 8 && back.cycles[1].count == 4 &&
+          back.cycles[1].stepSeconds == 0.25 && back.cycles[1].direction == -1);
     bool levels = true;
     for (uint16_t v = 0; v < 32; v++) {
         splash::PaletteSidecar one;
@@ -672,19 +680,22 @@ void testPaletteEdit() {
     // Step readout: the stored period and what it plays at.
     editor::CycleTiming t = editor::cycleTiming(0.1);
     CHECK(t.period == 768 && std::abs(t.stepsPerSecond - 10.0) < 1e-9);
-    CHECK(editor::cycleTiming(1.0 / 60).period == 128 && std::abs(editor::cycleTiming(1.0 / 60).stepsPerSecond - 60.0) < 1e-9);
+    CHECK(editor::cycleTiming(1.0 / 60).period == 128 &&
+          std::abs(editor::cycleTiming(1.0 / 60).stepsPerSecond - 60.0) < 1e-9);
     CHECK(editor::cycleTiming(0.00001).period == 1);
-    CHECK(editor::cycleTiming(8.53).period == 65510 && editor::cycleTiming(8.6).period == 0 && editor::cycleTiming(0).period == 0);
+    CHECK(editor::cycleTiming(8.53).period == 65510 && editor::cycleTiming(8.6).period == 0 &&
+          editor::cycleTiming(0).period == 0);
 
     // The palette at time t: step = floor(t * 7680 / period) % count; +1 shows base[first + (i + s) % count].
     std::vector<uint16_t> base;
     for (uint16_t i = 0; i < 8; i++) base.push_back(uint16_t(0x100 + i));
     splash::ClutCycle fwd{2, 4, 768, 1}, rev{2, 4, 768, -1};
     CHECK(splash::clutCycleStepAt(fwd, 0) == 0 && splash::clutCycleStepAt(fwd, 0.0999) == 0);
-    CHECK(splash::clutCycleStepAt(fwd, 0.1001) == 1 && splash::clutCycleStepAt(fwd, 0.35) == 3 && splash::clutCycleStepAt(fwd, 0.41) == 0);
+    CHECK(splash::clutCycleStepAt(fwd, 0.1001) == 1 && splash::clutCycleStepAt(fwd, 0.35) == 3 &&
+          splash::clutCycleStepAt(fwd, 0.41) == 0);
     std::vector<uint16_t> p1 = splash::cycledPalette(base, {fwd}, 0.15);
-    CHECK(p1[0] == base[0] && p1[1] == base[1] && p1[2] == base[3] && p1[3] == base[4] && p1[4] == base[5] && p1[5] == base[2] &&
-          p1[6] == base[6]);
+    CHECK(p1[0] == base[0] && p1[1] == base[1] && p1[2] == base[3] && p1[3] == base[4] && p1[4] == base[5] &&
+          p1[5] == base[2] && p1[6] == base[6]);
     std::vector<uint16_t> r1 = splash::cycledPalette(base, {rev}, 0.15);
     CHECK(r1[2] == base[5] && r1[3] == base[2] && r1[4] == base[3] && r1[5] == base[4]);
     CHECK(splash::cycledPalette(base, {fwd}, 0.45) == base);
@@ -725,7 +736,8 @@ void testPaletteEdit() {
     CHECK(doc.undo() && !fs::exists(splash::paletteSidecarPath(image)));
     CHECK(doc.redo() && editor::loadPaletteSidecar(image).side.cycles[0].stepSeconds == 0.2);
     // Back to nothing: the file goes, as one more step.
-    CHECK(editor::setPaletteSidecar(doc, image, splash::PaletteSidecar()) && !fs::exists(splash::paletteSidecarPath(image)));
+    CHECK(editor::setPaletteSidecar(doc, image, splash::PaletteSidecar()) &&
+          !fs::exists(splash::paletteSidecarPath(image)));
     CHECK(doc.undo() && fs::exists(splash::paletteSidecarPath(image)));
     // A broken file says why and reads as no sidecar.
     {
@@ -733,7 +745,8 @@ void testPaletteEdit() {
         o << "{\"version\": 2}";
     }
     st = editor::loadPaletteSidecar(image);
-    CHECK(st.exists && st.error.find("version must be 1") != std::string::npos && editor::paletteSidecarIsDefault(st.side));
+    CHECK(st.exists && st.error.find("version must be 1") != std::string::npos &&
+          editor::paletteSidecarIsDefault(st.side));
 
     // The two halves the editor uses are the export's conversion.
     splash::Image img;
@@ -746,7 +759,8 @@ void testPaletteEdit() {
     }
     splash::PsxTexture whole = splash::convertTextureWithSidecar(img, splash::BitDepth::Bpp4, false, image);
     splash::PaletteSidecar side = editor::loadPaletteSidecar(image).side;
-    splash::PsxTexture halves = splash::convertTextureForSidecar(img, splash::BitDepth::Bpp4, false, side, splash::paletteSidecarPath(image));
+    splash::PsxTexture halves =
+        splash::convertTextureForSidecar(img, splash::BitDepth::Bpp4, false, side, splash::paletteSidecarPath(image));
     splash::applyPaletteSidecar(halves, side, splash::paletteSidecarPath(image));
     CHECK(halves.palette == whole.palette && halves.imageData == whole.imageData && halves.cycles.size() == 1 &&
           whole.cycles.size() == 1 && halves.cycles[0].period == whole.cycles[0].period);

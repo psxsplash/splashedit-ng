@@ -63,14 +63,17 @@ struct Painter {
                 const int index = (word >> ((u & 1) * 8)) & 0xff;
                 return gpu.at(clutX + index, clutY);
             }
-            default: return gpu.at(pageX + u, y);
+            default:
+                return gpu.at(pageX + u, y);
         }
     }
 
     // 8-bit channel to 5 bits, dithered by position when this primitive dithers.
     int to5(int c8, int x, int y) const {
-        if (dither) c8 = clamp8(c8 + kDither[y & 3][x & 3]);
-        else c8 = std::min(c8, 255);
+        if (dither)
+            c8 = clamp8(c8 + kDither[y & 3][x & 3]);
+        else
+            c8 = std::min(c8, 255);
         return c8 >> 3;
     }
 
@@ -80,10 +83,18 @@ struct Painter {
             const int b = (back >> shift) & 31, f = (front >> shift) & 31;
             int c = 0;
             switch (mode) {
-                case 0: c = (b + f) >> 1; break;
-                case 1: c = std::min(31, b + f); break;
-                case 2: c = std::max(0, b - f); break;
-                default: c = std::min(31, b + (f >> 2)); break;
+                case 0:
+                    c = (b + f) >> 1;
+                    break;
+                case 1:
+                    c = std::min(31, b + f);
+                    break;
+                case 2:
+                    c = std::max(0, b - f);
+                    break;
+                default:
+                    c = std::min(31, b + (f >> 2));
+                    break;
             }
             out |= uint16_t(c << shift);
         }
@@ -109,7 +120,8 @@ struct Painter {
             } else {
                 // Modulation: texel (as 8 bits) * colour / 128, i.e. texel5 * colour / 16.
                 const int tr = t & 31, tg = (t >> 5) & 31, tb = (t >> 10) & 31;
-                colour = uint16_t(to5((tr * r) >> 4, x, y) | to5((tg * g) >> 4, x, y) << 5 | to5((tb * b) >> 4, x, y) << 10);
+                colour =
+                    uint16_t(to5((tr * r) >> 4, x, y) | to5((tg * g) >> 4, x, y) << 5 | to5((tb * b) >> 4, x, y) << 10);
             }
         } else {
             colour = uint16_t(to5(r, x, y) | to5(g, x, y) << 5 | to5(b, x, y) << 10);
@@ -135,8 +147,8 @@ bool edgeTooLong(const Point& a, const Point& b) { return std::abs(a.x - b.x) > 
 // pcsx-redux does, measured on hand-built dumps).
 // The corners are where they land (offset applied); `pairs` is Options::reduxPairs.
 template <typename Plot>
-void walkTriangle(const Point& a, Point b, Point c, bool gouraud, bool textured, bool pairs, int minX, int minY, int maxX, int maxY,
-                  Plot&& plot) {
+void walkTriangle(const Point& a, Point b, Point c, bool gouraud, bool textured, bool pairs, int minX, int minY,
+                  int maxX, int maxY, Plot&& plot) {
     if (edgeTooLong(a, b) || edgeTooLong(b, c) || edgeTooLong(c, a)) return;
     long long area = (long long)(b.x - a.x) * (c.y - a.y) - (long long)(b.y - a.y) * (c.x - a.x);
     if (area == 0) return;
@@ -204,8 +216,8 @@ void walkTriangle(const Point& a, Point b, Point c, bool gouraud, bool textured,
 
 void triangle(Painter& p, Point a, Point b, Point c, bool gouraud) {
     for (Point* q : {&a, &b, &c}) q->x += p.st.offsetX, q->y += p.st.offsetY;
-    walkTriangle(a, b, c, gouraud, p.textured, p.gpu.options.reduxPairs, p.st.areaX1, p.st.areaY1, p.st.areaX2, p.st.areaY2,
-                 [&](int x, int y, int r, int g, int bl, int u, int v) { p.plot(x, y, r, g, bl, u, v); });
+    walkTriangle(a, b, c, gouraud, p.textured, p.gpu.options.reduxPairs, p.st.areaX1, p.st.areaY1, p.st.areaX2,
+                 p.st.areaY2, [&](int x, int y, int r, int g, int bl, int u, int v) { p.plot(x, y, r, g, bl, u, v); });
 }
 
 Point point(const gpudump::Vertex& v) { return Point{v.x, v.y, v.r, v.g, v.b, v.u, v.v}; }
@@ -264,7 +276,8 @@ void segment(Painter& p, Point a, Point b, bool gouraud) {
 
 void line(Gpu& gpu, const Command& c, int32_t id) {
     Painter p(gpu, c, id, true);  // lines dither, mono or shaded
-    for (size_t i = 0; i + 1 < c.vertices.size(); ++i) segment(p, point(c.vertices[i]), point(c.vertices[i + 1]), c.gouraud());
+    for (size_t i = 0; i + 1 < c.vertices.size(); ++i)
+        segment(p, point(c.vertices[i]), point(c.vertices[i + 1]), c.gouraud());
 }
 
 // GP0(02h): 24-bit colour to 15 bits by dropping the low bits, mask bit 0;
@@ -303,7 +316,8 @@ void copyIn(Gpu& gpu, const Command& c, int32_t id) {
 
 void copyVram(Gpu& gpu, const Command& c, int32_t id) {
     for (int j = 0; j < c.height; ++j)
-        for (int i = 0; i < c.width; ++i) store(gpu, c.state, c.dstX + i, c.dstY + j, gpu.at(c.srcX + i, c.srcY + j), id);
+        for (int i = 0; i < c.width; ++i)
+            store(gpu, c.state, c.dstX + i, c.dstY + j, gpu.at(c.srcX + i, c.srcY + j), id);
 }
 
 }  // namespace
@@ -321,13 +335,26 @@ void Gpu::clear() {
 
 void Gpu::execute(const Command& c, int32_t id) {
     switch (c.kind) {
-        case Kind::Polygon: polygon(*this, c, id); break;
-        case Kind::Rect: rect(*this, c, id); break;
-        case Kind::Line: line(*this, c, id); break;
-        case Kind::Fill: fill(*this, c, id); break;
-        case Kind::CopyIn: copyIn(*this, c, id); break;
-        case Kind::CopyVram: copyVram(*this, c, id); break;
-        default: break;  // state changes travel in Command::state
+        case Kind::Polygon:
+            polygon(*this, c, id);
+            break;
+        case Kind::Rect:
+            rect(*this, c, id);
+            break;
+        case Kind::Line:
+            line(*this, c, id);
+            break;
+        case Kind::Fill:
+            fill(*this, c, id);
+            break;
+        case Kind::CopyIn:
+            copyIn(*this, c, id);
+            break;
+        case Kind::CopyVram:
+            copyVram(*this, c, id);
+            break;
+        default:
+            break;  // state changes travel in Command::state
     }
 }
 
@@ -373,9 +400,13 @@ std::vector<std::pair<int, int>> outline(const Command& c) {
         case Kind::Fill:
         case Kind::CopyIn:
         case Kind::CopyVram:
-            pts = {{c.dstX, c.dstY}, {c.dstX + c.width, c.dstY}, {c.dstX + c.width, c.dstY + c.height}, {c.dstX, c.dstY + c.height}};
+            pts = {{c.dstX, c.dstY},
+                   {c.dstX + c.width, c.dstY},
+                   {c.dstX + c.width, c.dstY + c.height},
+                   {c.dstX, c.dstY + c.height}};
             break;
-        default: break;
+        default:
+            break;
     }
     return pts;
 }

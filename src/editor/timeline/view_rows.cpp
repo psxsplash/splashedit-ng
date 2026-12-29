@@ -1,5 +1,3 @@
-#include "editor/timeline_view.hh"
-
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -8,8 +6,9 @@
 #include <set>
 
 #include "editor/document.hh"
-#include "timelineevents.hh"
 #include "editor/timeline/view_internal.hh"
+#include "editor/timeline_view.hh"
+#include "timelineevents.hh"
 #include "ui/icons.h"
 #include "ui/theme.h"
 #include "ui/widgets.h"
@@ -46,11 +45,13 @@ void TimelinePanel::addEventPopups(editor::Document& doc) {
         for (const editor::SkinTarget& t : targets) {
             // (An open menu's Begin takes over the last item: its row is named while closed.)
             const bool open = ImGui::BeginMenu(t.object.c_str(), !t.clips.empty());
-            if (!open) nameRect("timeline.addskin/" + t.object, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+            if (!open)
+                nameRect("timeline.addskin/" + t.object, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
             if (open) {
                 for (const std::string& c : t.clips) {
                     const bool picked = ImGui::MenuItem(c.c_str());
-                    nameRect("timeline.addskin/" + t.object + "/" + c, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+                    nameRect("timeline.addskin/" + t.object + "/" + c,
+                             ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
                     if (picked) {
                         const int i = editor::addSkinEvent(doc, m_ref, m_addFrame, t.object, c);
                         if (i >= 0) m_sel = {{}, {}, {i}};
@@ -80,11 +81,13 @@ void TimelinePanel::addEventPopups(editor::Document& doc) {
             splash::SkinAnimEvent e = (*skin)[size_t(m_sel.skin[0])];
             for (const editor::SkinTarget& t : editor::skinTargets(doc)) {
                 const bool open = ImGui::BeginMenu(t.object.c_str(), !t.clips.empty());
-                if (!open) nameRect("timeline.evclip/" + t.object, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+                if (!open)
+                    nameRect("timeline.evclip/" + t.object, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
                 if (open) {
                     for (const std::string& c : t.clips) {
                         const bool picked = ImGui::MenuItem(c.c_str(), nullptr, t.object == e.object && c == e.clip);
-                        nameRect("timeline.evclip/" + t.object + "/" + c, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+                        nameRect("timeline.evclip/" + t.object + "/" + c,
+                                 ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
                         if (picked) {
                             e.object = t.object;
                             e.clip = c;
@@ -105,8 +108,11 @@ void TimelinePanel::addEventPopups(editor::Document& doc) {
         const std::vector<editor::KeyRef> keys = m_sel.keys;
         const int ti = editor::keysTrack(keys);
         const auto* tracks = editor::seqTracks(doc, m_ref);
-        const TrackType type = tracks && ti >= 0 && ti < int(tracks->size()) ? (*tracks)[size_t(ti)].type : TrackType::ObjectPosition;
-        auto pick = [&](int v) { editor::setKeysComponent(doc, m_ref, keys, 0, std::vector<float>(keys.size(), float(v))); };
+        const TrackType type =
+            tracks && ti >= 0 && ti < int(tracks->size()) ? (*tracks)[size_t(ti)].type : TrackType::ObjectPosition;
+        auto pick = [&](int v) {
+            editor::setKeysComponent(doc, m_ref, keys, 0, std::vector<float>(keys.size(), float(v)));
+        };
         if (type == TrackType::RoomVisible) {
             const std::vector<std::string> rooms = editor::roomNames(doc);
             if (rooms.empty()) ImGui::MenuItem("The scene has no Room objects", nullptr, false, false);
@@ -128,7 +134,8 @@ void TimelinePanel::addEventPopups(editor::Document& doc) {
 void TimelinePanel::eventPicker(editor::Document& doc, const std::function<void(int)>& pick) {
     const std::vector<splash::TimelineEvent> events = doc.scene().timelineEvents;
     auto taken = [&](const char* name, std::optional<int> but) {
-        return std::any_of(events.begin(), events.end(), [&](const splash::TimelineEvent& e) { return e.name == name && e.id != but; });
+        return std::any_of(events.begin(), events.end(),
+                           [&](const splash::TimelineEvent& e) { return e.name == name && e.id != but; });
     };
     if (ImGui::IsWindowAppearing()) m_renamingEvent.reset();
     const float rowW = 230, btn = ImGui::GetFrameHeight();
@@ -139,8 +146,9 @@ void TimelinePanel::eventPicker(editor::Document& doc, const std::function<void(
             ImGui::SetNextItemWidth(rowW);
             if (m_renameEventFocus) ImGui::SetKeyboardFocusHere();
             m_renameEventFocus = false;
-            const bool enter = ImGui::InputText("##rename", m_eventName, sizeof m_eventName,
-                                                ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
+            const bool enter =
+                ImGui::InputText("##rename", m_eventName, sizeof m_eventName,
+                                 ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_AutoSelectAll);
             nameRect("timeline.kpick.name", ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
             const bool ok = splash::isLuaName(m_eventName) && !taken(m_eventName, e.id);
             if (enter && ok) {
@@ -170,10 +178,12 @@ void TimelinePanel::eventPicker(editor::Document& doc, const std::function<void(
             std::snprintf(m_eventName, sizeof m_eventName, "%s", e.name.c_str());
         }
         nameRect("timeline.kpick.rename/" + e.name, pen);
-        const std::string why = uses ? std::to_string(uses) + (uses == 1 ? " key fires" : " keys fire") + " this event: delete " +
-                                           (uses == 1 ? "it" : "them") + " or give " + (uses == 1 ? "it" : "them") + " another event first"
+        const std::string why = uses ? std::to_string(uses) + (uses == 1 ? " key fires" : " keys fire") +
+                                           " this event: delete " + (uses == 1 ? "it" : "them") + " or give " +
+                                           (uses == 1 ? "it" : "them") + " another event first"
                                      : std::string("Remove this event from the scene");
-        if (iconButton("kpick.bin", bin, icon::trash, false, why.c_str(), color::textDim, uses == 0)) editor::removeTimelineEvent(doc, e.id);
+        if (iconButton("kpick.bin", bin, icon::trash, false, why.c_str(), color::textDim, uses == 0))
+            editor::removeTimelineEvent(doc, e.id);
         nameRect("timeline.kpick.remove/" + e.name, bin);
         ImGui::SetCursorScreenPos(after);
         ImGui::PopID();
@@ -198,7 +208,8 @@ void TimelinePanel::eventPicker(editor::Document& doc, const std::function<void(
 
 void TimelinePanel::keyRow(ImDrawList* dl, ImRect r, editor::Document& doc) {
     Fonts& f = fonts();
-    dl->AddRectFilled(r.Min + ImVec2(1, 0), r.Max - ImVec2(1, 1), rgb(0x1d2026), radius::window, ImDrawFlags_RoundCornersBottom);
+    dl->AddRectFilled(r.Min + ImVec2(1, 0), r.Max - ImVec2(1, 1), rgb(0x1d2026), radius::window,
+                      ImDrawFlags_RoundCornersBottom);
     dl->AddLine(ImVec2(r.Min.x, r.Min.y + 0.5f), ImVec2(r.Max.x, r.Min.y + 0.5f), color::border);
     const float cy = r.GetCenter().y;
     float x = r.Min.x + space::md;
@@ -218,7 +229,8 @@ void TimelinePanel::keyRow(ImDrawList* dl, ImRect r, editor::Document& doc) {
         else if (m_sel.keys.empty())
             std::snprintf(b, sizeof b, "%d events selected", ev);
         else
-            std::snprintf(b, sizeof b, "%d keys and %d event%s selected", int(m_sel.keys.size()), ev, ev == 1 ? "" : "s");
+            std::snprintf(b, sizeof b, "%d keys and %d event%s selected", int(m_sel.keys.size()), ev,
+                          ev == 1 ? "" : "s");
         text(dl, ImVec2(x, cy - 9), f.medium, type::label, color::text, b);
         x += measure(f.medium, type::label, b).x + space::lg;
         text(dl, ImVec2(x, cy - 9), f.regular, type::label, color::textFaint,
@@ -246,7 +258,8 @@ void TimelinePanel::keyRow(ImDrawList* dl, ImRect r, editor::Document& doc) {
     text(dl, ImVec2(x, cy - 9), f.medium, type::label, trackColor(t.type), label.c_str());
     ImGui::PopClipRect();
     if (multi && ImGui::IsMouseHoveringRect(ImVec2(x, r.Min.y), ImVec2(x + 150, r.Max.y)))
-        tooltip("Each field edits every selected key; a mixed one takes +n, *n, /n or a drag on each key from its own.");
+        tooltip(
+            "Each field edits every selected key; a mixed one takes +n, *n, /n or a drag on each key from its own.");
     x += 150 + space::sm;
 
     // A drag or a typed +n, *n, /n on a field works on each key from its own
@@ -271,7 +284,8 @@ void TimelinePanel::keyRow(ImDrawList* dl, ImRect r, editor::Document& doc) {
         char b[16];
         std::snprintf(b, sizeof b, "%d", shown->frame);
         const ImRect fr(ImVec2(x, cy - 12), ImVec2(x + 54, cy + 12));
-        FieldEdit fe = numberField("kframe", fr, shown->frameMixed ? "mixed" : b, nullptr, 0, nullptr, &v, true, shown->frameMixed);
+        FieldEdit fe = numberField("kframe", fr, shown->frameMixed ? "mixed" : b, nullptr, 0, nullptr, &v, true,
+                                   shown->frameMixed);
         nameRect("timeline.kframe", fr);
         if (fe.changed) {
             std::vector<int> to;
@@ -308,7 +322,8 @@ void TimelinePanel::keyRow(ImDrawList* dl, ImRect r, editor::Document& doc) {
             editor::setKeysComponent(doc, m_ref, keys, 0, std::vector<float>(keys.size(), on ? 0.0f : 1.0f));
         text(dl, ImVec2(x + 44, cy - 9), f.regular, type::label, color::textDim, mixed ? "mixed" : on ? "on" : "off");
         x += 80;
-        text(dl, ImVec2(x, cy - 9), f.regular, type::label, color::textFaint, "On/off tracks hold each key until the next.");
+        text(dl, ImVec2(x, cy - 9), f.regular, type::label, color::textFaint,
+             "On/off tracks hold each key until the next.");
     } else if (t.type == TrackType::RoomVisible || t.type == TrackType::LuaEvent) {
         // Room keys: the room, visible, force (Room.SetVisible). Lua event
         // keys: the event and its arg (onTimelineEvent). Each fires once.
@@ -322,7 +337,8 @@ void TimelinePanel::keyRow(ImDrawList* dl, ImRect r, editor::Document& doc) {
             label = "mixed";
         } else if (room) {
             const std::vector<std::string> rooms = editor::roomNames(doc);
-            label = std::to_string(idx) + "  " + (idx >= 0 && idx < int(rooms.size()) ? rooms[size_t(idx)] : std::string("(no such room)"));
+            label = std::to_string(idx) + "  " +
+                    (idx >= 0 && idx < int(rooms.size()) ? rooms[size_t(idx)] : std::string("(no such room)"));
         } else {
             const splash::TimelineEvent* e = splash::findTimelineEvent(doc.scene().timelineEvents, idx);
             label = e ? e->name + "  (" + std::to_string(idx) + ")" : std::string("(pick an event)");
@@ -336,8 +352,8 @@ void TimelinePanel::keyRow(ImDrawList* dl, ImRect r, editor::Document& doc) {
             ImGui::PushClipRect(dd.Min, ImVec2(dd.Max.x - 22, dd.Max.y), true);
             text(dl, ImVec2(dd.Min.x + space::sm, cy - 9), f.medium, type::label, color::text, label.c_str());
             ImGui::PopClipRect();
-            textCentered(dl, ImRect(ImVec2(dd.Max.x - 22, dd.Min.y), dd.Max), f.medium, type::caption + 1, color::textDim,
-                         icon::chevronDown);
+            textCentered(dl, ImRect(ImVec2(dd.Max.x - 22, dd.Min.y), dd.Max), f.medium, type::caption + 1,
+                         color::textDim, icon::chevronDown);
             if (h.hover > 0)
                 tooltip(room ? "The room, numbered as Room.SetVisible numbers them (the Room objects in scene order)."
                              : "The scene's named event; scripts see it as TimelineEvents.<name>.");
@@ -361,7 +377,8 @@ void TimelinePanel::keyRow(ImDrawList* dl, ImRect r, editor::Document& doc) {
                     editor::setKeysComponent(doc, m_ref, keys, c, std::vector<float>(keys.size(), on ? 0.0f : 1.0f));
                 if (ImGui::IsMouseHoveringRect(tr.Min, tr.Max))
                     tooltip(c == 1 ? "Shown or hidden from this frame on."
-                                   : "Force (with Visible): draw the room every frame, portals or not. A hidden room is hidden either way.");
+                                   : "Force (with Visible): draw the room every frame, portals or not. A hidden room "
+                                     "is hidden either way.");
                 x += 36 + space::md;
             }
             text(dl, ImVec2(x, cy - 9), f.regular, type::label, color::textFaint, "Fires once, as Room.SetVisible.");
@@ -377,19 +394,21 @@ void TimelinePanel::keyRow(ImDrawList* dl, ImRect r, editor::Document& doc) {
             nameRect("timeline.karg", vr);
             if (ImGui::IsItemHovered()) tooltip("The second argument onTimelineEvent gets, -32768..32767.");
             if (fe.changed)
-                editor::setKeysComponent(doc, m_ref, keys, 1,
-                                         std::vector<float>(keys.size(), std::clamp(std::round(v), -32768.0f, 32767.0f)),
-                                         "timeline.karg");
+                editor::setKeysComponent(
+                    doc, m_ref, keys, 1,
+                    std::vector<float>(keys.size(), std::clamp(std::round(v), -32768.0f, 32767.0f)), "timeline.karg");
             if (fe.done) doc.endMerge();
             x += 64 + space::md;
-            text(dl, ImVec2(x, cy - 9), f.regular, type::label, color::textFaint, "Fires once: onTimelineEvent(id, arg).");
+            text(dl, ImVec2(x, cy - 9), f.regular, type::label, color::textFaint,
+                 "Fires once: onTimelineEvent(id, arg).");
         }
     } else if (editor::isEventTrack(t.type)) {
         // Particle keys: the action, and the count a burst spawns. No curve:
         // each key fires once when playback reaches its frame.
         const int act = shown->valueMixed[0] ? -1 : int(std::lround(shown->value[0]));
         float segW = 0;
-        const int pick = segmented("timeline.kaction", ImVec2(x, cy - 13), {"Stop", "Play", "Burst", "Clear"}, act, &segW);
+        const int pick =
+            segmented("timeline.kaction", ImVec2(x, cy - 13), {"Stop", "Play", "Burst", "Clear"}, act, &segW);
         if (ImGui::IsMouseHoveringRect(ImVec2(x, cy - 13), ImVec2(x + segW, cy + 13)))
             tooltip(shown->valueMixed[0] ? "These keys do different things: pick one for them all."
                                          : "What the key does to the emitter when playback reaches its frame.");
@@ -414,7 +433,8 @@ void TimelinePanel::keyRow(ImDrawList* dl, ImRect r, editor::Document& doc) {
             if (fe.done) doc.endMerge();
             x += 64 + space::md;
         }
-        text(dl, ImVec2(x, cy - 9), f.regular, type::label, color::textFaint, "Fires once when playback reaches the frame.");
+        text(dl, ImVec2(x, cy - 9), f.regular, type::label, color::textFaint,
+             "Fires once when playback reaches the frame.");
     } else {
         const int nv = editor::valueCount(t.type);
         const bool rgbTrack =
@@ -439,8 +459,8 @@ void TimelinePanel::keyRow(ImDrawList* dl, ImRect r, editor::Document& doc) {
                 x += fw + space::xs;
                 continue;
             }
-            FieldEdit fe = numberField(id, vr, txt.c_str(), nullptr, nv == 1 ? 0 : axes[c], nv == 1 ? nullptr : (rgbTrack ? rgbl[c] : xyz[c]), &v,
-                                       false, mixed);
+            FieldEdit fe = numberField(id, vr, txt.c_str(), nullptr, nv == 1 ? 0 : axes[c],
+                                       nv == 1 ? nullptr : (rgbTrack ? rgbl[c] : xyz[c]), &v, false, mixed);
             nameRect(std::string("timeline.") + id, vr);
             if (fe.changed) {
                 std::vector<float> to;
@@ -448,7 +468,8 @@ void TimelinePanel::keyRow(ImDrawList* dl, ImRect r, editor::Document& doc) {
                     const bool drag = !fe.typed.on;
                     const KeyScrub& from = drag ? scrubStart(id) : KeyScrub{};
                     for (size_t j = 0; j < keys.size(); ++j) {
-                        const float own = drag ? from.values[j][size_t(c)] : editor::key(doc, m_ref, keys[j])->value[size_t(c)];
+                        const float own =
+                            drag ? from.values[j][size_t(c)] : editor::key(doc, m_ref, keys[j])->value[size_t(c)];
                         to.push_back(ui::eachValue(fe, own, v, -kNoLimit, kNoLimit, false));
                     }
                 } else {
@@ -493,7 +514,8 @@ void TimelinePanel::eventRow(ImDrawList* dl, ImRect r, float x, editor::Document
         a = (*audio)[size_t(index)];
     else
         e = skin[size_t(index)];
-    text(dl, ImVec2(x, cy - 9), f.medium, type::label, isAudio ? kAudioColor : kSkinColor, isAudio ? "Audio event" : "Skin clip event");
+    text(dl, ImVec2(x, cy - 9), f.medium, type::label, isAudio ? kAudioColor : kSkinColor,
+         isAudio ? "Audio event" : "Skin clip event");
     x += 150 + space::sm;
 
     auto number = [&](const char* label, const char* id, int value, float w, auto apply, const char* tip = nullptr) {
@@ -533,7 +555,8 @@ void TimelinePanel::eventRow(ImDrawList* dl, ImRect r, float x, editor::Document
         ImGui::PushClipRect(dd.Min, ImVec2(dd.Max.x - 22, dd.Max.y), true);
         text(dl, ImVec2(dd.Min.x + space::sm, cy - 9), f.medium, type::label, color::text, label.c_str());
         ImGui::PopClipRect();
-        textCentered(dl, ImRect(ImVec2(dd.Max.x - 22, dd.Min.y), dd.Max), f.medium, type::caption + 1, color::textDim, icon::chevronDown);
+        textCentered(dl, ImRect(ImVec2(dd.Max.x - 22, dd.Min.y), dd.Max), f.medium, type::caption + 1, color::textDim,
+                     icon::chevronDown);
         if (h.clicked) {
             ImGui::OpenPopup("##evclip");
             m_evClipAt = ImVec2(dd.Min.x, dd.Min.y - 4);
@@ -543,14 +566,20 @@ void TimelinePanel::eventRow(ImDrawList* dl, ImRect r, float x, editor::Document
     if (isAudio) {
         char tip[96];
         std::snprintf(tip, sizeof tip, "0..%d, as the runtime reads it", editor::kMaxEventVolume);
-        number("VOLUME", "evvol", a.volume, 54, [&](int v) {
-            a.volume = v;
-            editor::setAudioEvent(doc, m_ref, index, a, "timeline.evvol");
-        }, tip);
-        number("PAN", "evpan", a.pan, 54, [&](int v) {
-            a.pan = v;
-            editor::setAudioEvent(doc, m_ref, index, a, "timeline.evpan");
-        }, "0 left, 64 centre, 127 right");
+        number(
+            "VOLUME", "evvol", a.volume, 54,
+            [&](int v) {
+                a.volume = v;
+                editor::setAudioEvent(doc, m_ref, index, a, "timeline.evvol");
+            },
+            tip);
+        number(
+            "PAN", "evpan", a.pan, 54,
+            [&](int v) {
+                a.pan = v;
+                editor::setAudioEvent(doc, m_ref, index, a, "timeline.evpan");
+            },
+            "0 left, 64 centre, 127 right");
     } else {
         text(dl, ImVec2(x, cy - 8), f.medium, type::caption, color::textFaint, "LOOP");
         x += measure(f.medium, type::caption, "LOOP").x + space::sm;
@@ -562,7 +591,8 @@ void TimelinePanel::eventRow(ImDrawList* dl, ImRect r, float x, editor::Document
         }
     }
     nameRect("timeline.delev", ImRect(ImVec2(r.Max.x - 36, cy - 13), ImVec2(r.Max.x - 10, cy + 13)));
-    if (iconButton("delev", ImRect(ImVec2(r.Max.x - 36, cy - 13), ImVec2(r.Max.x - 10, cy + 13)), icon::x, false, "Delete this event (Del)")) {
+    if (iconButton("delev", ImRect(ImVec2(r.Max.x - 36, cy - 13), ImVec2(r.Max.x - 10, cy + 13)), icon::x, false,
+                   "Delete this event (Del)")) {
         editor::deleteSelection(doc, m_ref, m_sel);
         m_sel = {};
     }
@@ -581,19 +611,20 @@ float TimelinePanel::sequenceList(ImDrawList* dl, float x0, float x1, float y, e
     for (SeqRef ref : all) {
         ImGui::PushID(ref.kind == SeqKind::Cutscene ? ref.index : 1000 + ref.index);
         const bool cs = ref.kind == SeqKind::Cutscene;
-        textCentered(dl, ImRect(ImVec2(x0, y), ImVec2(x0 + 18, y + 34)), f.medium, type::icon, cs ? rgb(0x5ccfe0) : color::good,
-                     cs ? icon::camera : icon::play);
+        textCentered(dl, ImRect(ImVec2(x0, y), ImVec2(x0 + 18, y + 34)), f.medium, type::icon,
+                     cs ? rgb(0x5ccfe0) : color::good, cs ? icon::camera : icon::play);
         // Delete, left of Edit in timeline.
         const float delX = x1 - bw - space::xs - 26;
-        if (iconButton("del", ImRect(ImVec2(delX, y + 4), ImVec2(delX + 24, y + 28)), icon::x, false,
-                       cs ? "Delete this cutscene (Ctrl+Z brings it back)" : "Delete this animation (Ctrl+Z brings it back)"))
+        if (iconButton(
+                "del", ImRect(ImVec2(delX, y + 4), ImVec2(delX + 24, y + 28)), icon::x, false,
+                cs ? "Delete this cutscene (Ctrl+Z brings it back)" : "Delete this animation (Ctrl+Z brings it back)"))
             removing = ref;
         // The name: double-click to rename (Enter commits, Esc cancels).
         const std::string& name = *editor::seqName(doc, ref);
         const ImVec2 np(x0 + 26, y);
         std::string typed;
-        const TextEdit te = textEdit("seqname", ImRect(np - ImVec2(space::xs, 2), ImVec2(delX - space::xs, np.y + 17)), f.medium,
-                                     type::label, np.x, delX - space::sm, &typed, 96);
+        const TextEdit te = textEdit("seqname", ImRect(np - ImVec2(space::xs, 2), ImVec2(delX - space::xs, np.y + 17)),
+                                     f.medium, type::label, np.x, delX - space::sm, &typed, 96);
         if (te == TextEdit::Commit) rename(doc, ref, typed);
         ImGui::PushClipRect(ImVec2(x0, y), ImVec2(delX - space::xs, y + 34), true);
         if (te == TextEdit::Inactive) {
@@ -605,8 +636,8 @@ float TimelinePanel::sequenceList(ImDrawList* dl, float x0, float x1, float y, e
         }
         char meta[64];
         const int nt = int(editor::seqTracks(doc, ref)->size());
-        std::snprintf(meta, sizeof meta, "%s, %d frames, %d track%s", cs ? "cutscene" : "animation", editor::seqLength(doc, ref), nt,
-                      nt == 1 ? "" : "s");
+        std::snprintf(meta, sizeof meta, "%s, %d frames, %d track%s", cs ? "cutscene" : "animation",
+                      editor::seqLength(doc, ref), nt, nt == 1 ? "" : "s");
         text(dl, ImVec2(x0 + 26, y + 17), f.regular, type::caption, color::textFaint, meta);
         ImGui::PopClipRect();
         if (button("edit", ImVec2(x1 - bw, y + 2), nullptr, editLabel, ButtonKind::Secondary, nullptr,
@@ -630,6 +661,5 @@ float TimelinePanel::sequenceList(ImDrawList* dl, float x0, float x1, float y, e
         if (auto ref = editor::addSequence(doc, SeqKind::Animation, "animation")) show(doc, *ref);
     return y + space::xs + size::field + 6;
 }
-
 
 }  // namespace ui

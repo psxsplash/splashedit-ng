@@ -12,9 +12,9 @@
 namespace editor {
 
 struct LogView {
-    std::string filter;     // shown lines contain this, ASCII case-insensitive; empty shows all
-    uint64_t clearedAt = 0; // line number (from 0, since the run started) the first shown line may have
-    bool wrap = false;      // long lines wrap instead of scrolling sideways
+    std::string filter;      // shown lines contain this, ASCII case-insensitive; empty shows all
+    uint64_t clearedAt = 0;  // line number (from 0, since the run started) the first shown line may have
+    bool wrap = false;       // long lines wrap instead of scrolling sideways
 };
 
 // A new run started: lines count from 0 again, so the clear point goes. The

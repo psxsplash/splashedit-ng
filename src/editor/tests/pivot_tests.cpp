@@ -48,7 +48,8 @@ void testSetPivot() {
         std::vector<splash::FlatObject> flat = splash::flatten(doc.scene());
         for (const splash::FlatObject& fo : flat)
             if (fo.object == o && o->mesh)
-                for (const splash::Vec3& v : splash::loadMesh(proj / o->mesh->mesh).positions) out.push_back(fo.localToWorld.point(v));
+                for (const splash::Vec3& v : splash::loadMesh(proj / o->mesh->mesh).positions)
+                    out.push_back(fo.localToWorld.point(v));
         for (size_t c = 0; kids && c < o->children.size(); ++c)
             for (const splash::FlatObject& fo : flat)
                 if (fo.object == &o->children[c]) out.push_back(fo.worldPosition);
@@ -57,8 +58,8 @@ void testSetPivot() {
     auto same = [](const std::vector<splash::Vec3>& a, const std::vector<splash::Vec3>& b) { return samePoints(a, b); };
     auto bounds = [&](const std::string& mesh) { return splash::loadMesh(proj / mesh).bounds(); };
     auto sameTransform = [](const splash::Transform& a, const splash::Transform& b) {
-        return a.position == b.position && a.scale == b.scale && a.rotation.x == b.rotation.x && a.rotation.y == b.rotation.y &&
-               a.rotation.z == b.rotation.z && a.rotation.w == b.rotation.w;
+        return a.position == b.position && a.scale == b.scale && a.rotation.x == b.rotation.x &&
+               a.rotation.y == b.rotation.y && a.rotation.z == b.rotation.z && a.rotation.w == b.rotation.w;
     };
     auto pivotOf = [&](const fs::path& model, const std::string& mesh) -> std::optional<splash::Vec3> {
         splash::ImportSettings s = splash::loadImportSettings(model);
@@ -204,7 +205,8 @@ void testSetPivot() {
     CHECK(re.error.empty());
     CHECK(same(world(body, true), wb) && same(world(arm), wa));
     // The node transforms the import made are the ones setPivot left.
-    CHECK(re.model.nodes.size() == 2 && nearV(doc.object(body)->transform.position, re.model.nodes[0].transform.position) &&
+    CHECK(re.model.nodes.size() == 2 &&
+          nearV(doc.object(body)->transform.position, re.model.nodes[0].transform.position) &&
           nearV(doc.object(arm)->transform.position, re.model.nodes[1].transform.position));
     // A second copy placed now draws where the first does, offset by the drop point.
     CHECK(editor::placeModel(doc, robot, std::nullopt, {4}, {0, 0, -4}).error.empty());
@@ -243,7 +245,8 @@ void testSetPivot() {
         CHECK(!editor::pivotBlocker(doc, {5}).empty());
         CHECK(!editor::setPivot(doc, {5}, editor::PivotMode::Centre, {}, &err) && !err.empty());
         CHECK(doc.historySize() == now && bytes(proj / "meshes" / "hand.mesh") == handBytes &&
-              !fs::exists(proj / "meshes" / "hand.mesh.import.json") && !fs::exists(proj / "meshes" / "hand.import.json"));
+              !fs::exists(proj / "meshes" / "hand.mesh.import.json") &&
+              !fs::exists(proj / "meshes" / "hand.import.json"));
         // An object with no mesh at all.
         CHECK(!editor::setPivot(doc, {3}, editor::PivotMode::Centre, {}, &err) && doc.historySize() == now);
     }
@@ -287,8 +290,10 @@ std::vector<splash::Vec3> worldIn(const Project& p, const splash::Scene& s) {
 // The same for a scene or prefab file as it is on disk.
 std::vector<splash::Vec3> worldInFile(const Project& p, const std::string& rel) {
     splash::Scene s;
-    if (rel.ends_with(".prefab")) s.objects.push_back(splash::loadPrefab(p.proj / rel).root);
-    else s = splash::loadScene(p.proj / rel);
+    if (rel.ends_with(".prefab"))
+        s.objects.push_back(splash::loadPrefab(p.proj / rel).root);
+    else
+        s = splash::loadScene(p.proj / rel);
     splash::resolvePrefabs(s, p.proj);
     return worldIn(p, s);
 }
@@ -299,12 +304,14 @@ bool same(const std::vector<splash::Vec3>& a, const std::vector<splash::Vec3>& b
     if (!ok) {
         std::fprintf(stderr, "  %zu vs %zu points\n", a.size(), b.size());
         for (size_t i = 0; i < a.size() && i < b.size(); ++i)
-            std::fprintf(stderr, "  %zu: (%g %g %g) vs (%g %g %g)\n", i, a[i].x, a[i].y, a[i].z, b[i].x, b[i].y, b[i].z);
+            std::fprintf(stderr, "  %zu: (%g %g %g) vs (%g %g %g)\n", i, a[i].x, a[i].y, a[i].z, b[i].x, b[i].y,
+                         b[i].z);
     }
     return ok;
 }
 
-splash::Object drawing(const char* name, const std::string& mesh, splash::Vec3 at, splash::Quat rot, splash::Vec3 scale) {
+splash::Object drawing(const char* name, const std::string& mesh, splash::Vec3 at, splash::Quat rot,
+                       splash::Vec3 scale) {
     splash::Object o = named(name);
     o.mesh.emplace();
     o.mesh->mesh = mesh;
@@ -437,8 +444,8 @@ void testPivotOutline() {
         splash::Vec3 lo{}, hi{}, dlo{}, dhi{};
         const bool ok = boxes(&lo, &hi, &dlo, &dhi) && nearV(lo, dlo, 1e-4f) && nearV(hi, dhi, 1e-4f);
         if (!ok)
-            std::fprintf(stderr, "  %s: outline (%g %g %g)-(%g %g %g), mesh (%g %g %g)-(%g %g %g)\n", when, lo.x, lo.y, lo.z, hi.x,
-                         hi.y, hi.z, dlo.x, dlo.y, dlo.z, dhi.x, dhi.y, dhi.z);
+            std::fprintf(stderr, "  %s: outline (%g %g %g)-(%g %g %g), mesh (%g %g %g)-(%g %g %g)\n", when, lo.x, lo.y,
+                         lo.z, hi.x, hi.y, hi.z, dlo.x, dlo.y, dlo.z, dhi.x, dhi.y, dhi.z);
         return ok;
     };
     CHECK(onMesh("placed"));
@@ -458,8 +465,8 @@ void testSetPivotOtherFiles() {
     using namespace pivotfiles;
     editor::Document doc;
     const Project p = make("setpivotfiles", doc);
-    const std::vector<std::string> files = {"main.scene", "levels/second.scene", "prefabs/crate.prefab", "prefabs/lamppost.prefab",
-                                            "other.scene"};
+    const std::vector<std::string> files = {"main.scene", "levels/second.scene", "prefabs/crate.prefab",
+                                            "prefabs/lamppost.prefab", "other.scene"};
     const std::vector<std::string> drawn = {"levels/second.scene", "prefabs/crate.prefab", "prefabs/lamppost.prefab"};
     std::map<std::string, std::string> before;
     std::map<std::string, std::vector<splash::Vec3>> world;
@@ -491,7 +498,8 @@ void testSetPivotOtherFiles() {
     for (const std::string& f : drawn) CHECK(after[f] != before[f]);
     // The open scene's own file waits for its save; a file without the cube is never written.
     CHECK(after["main.scene"] == before["main.scene"]);
-    CHECK(after["other.scene"] == before["other.scene"] && std::filesystem::last_write_time(p.proj / "other.scene") == otherTime);
+    CHECK(after["other.scene"] == before["other.scene"] &&
+          std::filesystem::last_write_time(p.proj / "other.scene") == otherTime);
 
     // Undo: every file byte for byte, and still nothing moved.
     CHECK(doc.undo());
@@ -519,9 +527,14 @@ void testSetPivotBrokenFile() {
     const Project p = make("setpivotbroken", doc);
     std::ofstream(p.proj / "levels" / "broken.scene") << "{\"format\": \"splashedit-ng/scene\", \"objects\": [";
     const std::filesystem::path model = p.proj / "models" / "cube.gltf";
-    const std::vector<std::string> files = {"main.scene",          "levels/second.scene", "prefabs/crate.prefab",
-                                            "prefabs/lamppost.prefab", "other.scene",     "levels/broken.scene",
-                                            p.mesh,                splash::importSettingsPath(model).lexically_relative(p.proj).string()};
+    const std::vector<std::string> files = {"main.scene",
+                                            "levels/second.scene",
+                                            "prefabs/crate.prefab",
+                                            "prefabs/lamppost.prefab",
+                                            "other.scene",
+                                            "levels/broken.scene",
+                                            p.mesh,
+                                            splash::importSettingsPath(model).lexically_relative(p.proj).string()};
     std::map<std::string, std::string> before;
     for (const std::string& f : files) before[f] = bytes(p.proj / f);
     const std::vector<splash::Vec3> open = worldIn(p, doc.scene());

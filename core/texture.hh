@@ -54,7 +54,7 @@ struct PsxTexture {
     // from an empty CLUT the way the original's null/empty list did.
     bool hasPalette = false;
     std::vector<uint16_t> palette;
-    std::string paletteGroup;  // Material::paletteGroup it converted with; part of its identity
+    std::string paletteGroup;      // Material::paletteGroup it converted with; part of its identity
     bool semiTransparent = false;  // STP set by setSemiTransparent; part of its identity
     // Palette cycling ranges from the texture's sidecar, checked against palette.size().
     std::vector<ClutCycle> cycles;
@@ -86,9 +86,9 @@ struct PaletteCycleSpec {
 };
 struct PaletteSidecar {
     bool fromFile = false;
-    std::filesystem::path file;               // resolved against the sidecar's folder
-    std::string fileText;                     // "file" as written, for paletteSidecarJson
-    std::map<int, uint16_t> entries;          // index -> VRAM word
+    std::filesystem::path file;       // resolved against the sidecar's folder
+    std::string fileText;             // "file" as written, for paletteSidecarJson
+    std::map<int, uint16_t> entries;  // index -> VRAM word
     std::vector<PaletteCycleSpec> cycles;
 };
 std::filesystem::path paletteSidecarPath(const std::filesystem::path& image);
@@ -148,7 +148,8 @@ struct PaletteGroup {
     std::vector<uint16_t> palette;
 };
 using ImageSource = std::function<const Image&(const std::string&)>;
-PaletteGroup paletteGroup(const Scene& scene, const std::string& name, BitDepth depth, bool cutout, const ImageSource& image);
+PaletteGroup paletteGroup(const Scene& scene, const std::string& name, BitDepth depth, bool cutout,
+                          const ImageSource& image);
 
 // convertTextureWithSidecar in two halves, for an editor that re-applies entries and cycles without
 // converting again: the conversion onto the sidecar's palette source (quantized, or its file), then
@@ -165,7 +166,8 @@ std::string paletteWordHex(uint16_t word);
 // The step a range is at `seconds` after the scene loads, as PaletteCycler advances it, and the
 // palette at that moment (each range rotated as psxsplash palcycle::buildSpan does).
 int clutCycleStepAt(const ClutCycle& c, double seconds);
-std::vector<uint16_t> cycledPalette(const std::vector<uint16_t>& base, const std::vector<ClutCycle>& cycles, double seconds);
+std::vector<uint16_t> cycledPalette(const std::vector<uint16_t>& base, const std::vector<ClutCycle>& cycles,
+                                    double seconds);
 
 // True when any texel is below the cutout alpha threshold (half alpha): the
 // texture has holes, which convertTexture keeps only with cutout on.

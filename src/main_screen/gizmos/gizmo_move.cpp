@@ -43,7 +43,8 @@ void gizmoLabel(ImDrawList* dl, ImRect r, ImVec2 c, ImVec2 at, const char* tag, 
     dl->AddRectFilled(b.Min, b.Max, rgb(0x0e1014, 225), radius::button);
     dl->AddRect(b.Min, b.Max, rgb(0xffffff, 18), radius::button);
     text(dl, ImVec2(b.Min.x + padX, b.Min.y + (h - ts.y) * 0.5f), f.semibold, type::label, tagCol, tag);
-    text(dl, ImVec2(b.Min.x + padX + ts.x + gap, b.Min.y + (h - vs.y) * 0.5f), f.medium, type::label, color::text, value);
+    text(dl, ImVec2(b.Min.x + padX + ts.x + gap, b.Min.y + (h - vs.y) * 0.5f), f.medium, type::label, color::text,
+         value);
 }
 
 static const State::GizmoDrag::Item* gizmoItem(const GizmoItems& items, const editor::ObjectPath& p) {
@@ -65,7 +66,7 @@ static std::vector<editor::ObjectPath> itemPaths(const GizmoItems& items) {
 // Writes each item's new transform from `fn` (given the item and the
 // object's transform to set) as one merging edit `key`, when any changed.
 void editItems(editor::Document& doc, const GizmoItems& items, const std::string& key,
-                      const std::function<void(const State::GizmoDrag::Item&, splash::Transform&)>& fn) {
+               const std::function<void(const State::GizmoDrag::Item&, splash::Transform&)>& fn) {
     bool changed = false;
     for (const State::GizmoDrag::Item& it : items) {
         const splash::Object* o = doc.object(it.path);
@@ -73,14 +74,17 @@ void editItems(editor::Document& doc, const GizmoItems& items, const std::string
         splash::Transform t = o->transform;
         fn(it, t);
         const splash::Transform& c = o->transform;
-        if (!(t.position == c.position) || !(t.scale == c.scale) || t.rotation.x != c.rotation.x || t.rotation.y != c.rotation.y ||
-            t.rotation.z != c.rotation.z || t.rotation.w != c.rotation.w)
+        if (!(t.position == c.position) || !(t.scale == c.scale) || t.rotation.x != c.rotation.x ||
+            t.rotation.y != c.rotation.y || t.rotation.z != c.rotation.z || t.rotation.w != c.rotation.w)
             changed = true;
     }
     if (!changed) return;
-    doc.editEach(itemPaths(items), [&](const editor::ObjectPath& p, splash::Object& ob) {
-        if (const State::GizmoDrag::Item* it = gizmoItem(items, p)) fn(*it, ob.transform);
-    }, key);
+    doc.editEach(
+        itemPaths(items),
+        [&](const editor::ObjectPath& p, splash::Object& ob) {
+            if (const State::GizmoDrag::Item* it = gizmoItem(items, p)) fn(*it, ob.transform);
+        },
+        key);
 }
 
 // The move gizmo: three world-axis arrows and an XZ plane handle, a fixed
@@ -91,8 +95,9 @@ void editItems(editor::Document& doc, const GizmoItems& items, const std::string
 // every item moves by the same world delta. With `place`, a drag edits no
 // object: it is given each new world position (the pivot's handles, #526),
 // snapped only while Ctrl is held.
-void moveGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, editor::Document& doc, const splash::FlatObject& fo,
-                      const splash::Mat34* parentToWorld, const GizmoItems* group, const std::function<void(splash::Vec3)>* place) {
+void moveGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, editor::Document& doc,
+               const splash::FlatObject& fo, const splash::Mat34* parentToWorld, const GizmoItems* group,
+               const std::function<void(splash::Vec3)>* place) {
     ImGuiContext& g = *GImGui;
     ImGuiIO& io = ImGui::GetIO();
     const ImGuiID gid = ImGui::GetID("##gizmo");
@@ -194,7 +199,8 @@ void moveGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, edi
             if (moved && ((st.snap && !place) || io.KeyCtrl)) {
                 const float step = st.play.tools.snapSteps.move;
                 for (int i = 0; i < 3; ++i)
-                    if (drag.handle == i || (drag.handle == 3 && i != 1)) component(nw, i) = editor::snapTo(component(nw, i), step);
+                    if (drag.handle == i || (drag.handle == 3 && i != 1))
+                        component(nw, i) = editor::snapTo(component(nw, i), step);
             }
             if (place) {
                 if (moved) (*place)(nw);
@@ -202,11 +208,14 @@ void moveGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, edi
                 const splash::Vec3 d = nw - drag.startWorld;
                 if (moved)
                     editItems(doc, drag.group, "gizmo.move",
-                              [&](const State::GizmoDrag::Item& it, splash::Transform& t) { t.position = it.local.position + itemDelta(it, d); });
+                              [&](const State::GizmoDrag::Item& it, splash::Transform& t) {
+                                  t.position = it.local.position + itemDelta(it, d);
+                              });
             } else {
                 splash::Vec3 local = drag.startLocal + worldToParentDelta(parentToWorld, nw - drag.startWorld);
                 if (moved && doc.selection() && !(local == fo.object->transform.position))
-                    doc.edit(*doc.selection(), [&](splash::Object& ob) { ob.transform.position = local; }, "gizmo.move");
+                    doc.edit(
+                        *doc.selection(), [&](splash::Object& ob) { ob.transform.position = local; }, "gizmo.move");
             }
             ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
         } else {
@@ -224,7 +233,8 @@ void moveGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, edi
     if (quadOk) {
         ImU32 fill = lerpColor(rgb(0x7fcb55, 60), rgb(0x9be070, 110), t[3]);
         dl->AddConvexPolyFilled(quad, 4, fill);
-        dl->AddPolyline(quad, 4, lerpColor(rgb(0x7fcb55, 180), rgb(0xd4f5bf, 255), t[3]), ImDrawFlags_Closed, 1.2f + 1.0f * t[3]);
+        dl->AddPolyline(quad, 4, lerpColor(rgb(0x7fcb55, 180), rgb(0xd4f5bf, 255), t[3]), ImDrawFlags_Closed,
+                        1.2f + 1.0f * t[3]);
     }
     for (int i = 0; i < 3; ++i) {
         if (!tipOk[i]) continue;

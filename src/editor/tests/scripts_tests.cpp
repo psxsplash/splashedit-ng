@@ -40,21 +40,24 @@ void testNewScript() {
     CHECK(!editor::createScript({}, "x", false).error.empty());
     // A Trigger's script: its own file, the trigger callbacks.
     const std::string trig = editor::scriptTemplate("Door", editor::ScriptKind::Trigger);
-    CHECK(trig.find("function onTriggerEnter(index)") != std::string::npos && trig.find("function onTriggerExit(index)") != std::string::npos);
+    CHECK(trig.find("function onTriggerEnter(index)") != std::string::npos &&
+          trig.find("function onTriggerExit(index)") != std::string::npos);
     // The template and the editor's API agree, with the index psxsplash
     // passes a Trigger's script (Lua::OnTriggerEnterScript pushes it).
     for (const char* cb : {"onTriggerEnter", "onTriggerExit"}) {
         const editor::lua::ApiSymbol* api = editor::lua::findApi("", cb);
-        CHECK(api && api->kind == editor::lua::ApiKind::Callback && std::string(api->signature) == std::string("function ") + cb + "(index)");
+        CHECK(api && api->kind == editor::lua::ApiKind::Callback &&
+              std::string(api->signature) == std::string("function ") + cb + "(index)");
         CHECK(api && trig.find(api->signature) != std::string::npos);
     }
     CHECK(editor::lua::check(trig).ok());
     // psxsplash never calls onDestroy, so autocomplete does not offer it.
     CHECK(!editor::lua::findApi("", "onDestroy") && editor::lua::findApi("", "onDisable"));
-    editor::NewScript t =editor::createScript(proj, "Game Logic", editor::ScriptKind::Trigger);
+    editor::NewScript t = editor::createScript(proj, "Game Logic", editor::ScriptKind::Trigger);
     CHECK(t.error.empty() && t.path == "scripts/game_logic_trigger.lua");
     std::ifstream tin(proj / "scripts" / "game_logic_trigger.lua", std::ios::binary);
-    CHECK(std::string((std::istreambuf_iterator<char>(tin)), {}) == editor::scriptTemplate("Game Logic", editor::ScriptKind::Trigger));
+    CHECK(std::string((std::istreambuf_iterator<char>(tin)), {}) ==
+          editor::scriptTemplate("Game Logic", editor::ScriptKind::Trigger));
     // An Interactable object's script: the object starter plus onInteract,
     // which psxsplash calls (L.OnInteract(go)) when the player uses it.
     const std::string inter = editor::scriptTemplate("Lever", editor::ScriptKind::Interactable);
@@ -62,7 +65,8 @@ void testNewScript() {
     CHECK(inter.find("function onInteract(self)") != std::string::npos);
     CHECK(inter.find("-- The player pressed the interact button near this object.") != std::string::npos);
     CHECK(editor::lua::check(inter).ok());
-    CHECK(editor::scriptDefinesCallback(inter, false, "onInteract") && editor::scriptDefinesCallback(inter, false, "onCreate"));
+    CHECK(editor::scriptDefinesCallback(inter, false, "onInteract") &&
+          editor::scriptDefinesCallback(inter, false, "onCreate"));
     {
         const editor::lua::ApiSymbol* api = editor::lua::findApi("", "onInteract");
         CHECK(api && inter.find(api->signature) != std::string::npos);
@@ -108,8 +112,8 @@ void testHandKeptLuaDefinitions() {
     using editor::lua::ApiKind;  // the rows say ApiKind::Function
     static const editor::lua::ApiSymbol rows[] = {
 #include "editor/path_api.inc"
-#include "editor/strings_api.inc"
 #include "editor/scene_names_api.inc"
+#include "editor/strings_api.inc"
     };
     const std::string_view defs = editor::lua::luaDefinitions();
     int functions = 0;
@@ -119,7 +123,8 @@ void testHandKeptLuaDefinitions() {
         // The line ends in \r\n where git checks the file out with CRLF (Windows).
         const std::string cls = std::string("---@class ") + s.table;
         const std::string fn = std::string("function ") + s.table + "." + s.name + "(";
-        const bool hasClass = defs.find(cls + "\n") != std::string_view::npos || defs.find(cls + "\r\n") != std::string_view::npos;
+        const bool hasClass =
+            defs.find(cls + "\n") != std::string_view::npos || defs.find(cls + "\r\n") != std::string_view::npos;
         const bool ok = hasClass && defs.find(fn) != std::string_view::npos;
         if (!ok) std::fprintf(stderr, "  psxsplash.d.lua lacks %s.%s\n", s.table, s.name);
         CHECK(ok);
@@ -135,7 +140,8 @@ void testScriptDefinesCallback() {
     CHECK(scriptDefinesCallback("function onInteract(self)\nend\n", false, "onInteract"));
     CHECK(scriptDefinesCallback("-- x\n  \tfunction onInteract(self)\nend", false, "onInteract"));
     CHECK(scriptDefinesCallback("function  onInteract (self) end", false, "onInteract"));
-    CHECK(scriptDefinesCallback("function onCreate(self)\nend\r\nfunction onInteract(self)\r\nend\r\n", false, "onInteract"));
+    CHECK(scriptDefinesCallback("function onCreate(self)\nend\r\nfunction onInteract(self)\r\nend\r\n", false,
+                                "onInteract"));
     CHECK(!scriptDefinesCallback("", false, "onInteract"));
     CHECK(!scriptDefinesCallback("function onCreate(self)\nend\n", false, "onInteract"));
     CHECK(!scriptDefinesCallback("-- function onInteract(self)\n-- end\n", false, "onInteract"));
@@ -151,7 +157,8 @@ void testScriptDefinesCallback() {
     const std::string without = editor::blocksTemplate(editor::ScriptKind::Object);
     {
         const splash::BlockScript hats = splash::parseBlocks(withHat, "lever.blocks");
-        CHECK(hats.stacks.size() == 2 && hats.stacks[0].blocks[0].op == "on_create" && hats.stacks[1].blocks[0].op == "on_interact");
+        CHECK(hats.stacks.size() == 2 && hats.stacks[0].blocks[0].op == "on_create" &&
+              hats.stacks[1].blocks[0].op == "on_interact");
     }
     CHECK(scriptDefinesCallback(withHat, true, "onInteract"));
     CHECK(scriptDefinesCallback(withHat, true, "onCreate"));
@@ -164,7 +171,8 @@ void testScriptDefinesCallback() {
     {
         // A hat that is not the first block of its stack does not count.
         splash::BlockScript bs;
-        bs.stacks.push_back({40, 40, {splash::Block{"on_create", {}, {}, {}}, splash::Block{"on_interact", {}, {}, {}}}});
+        bs.stacks.push_back(
+            {40, 40, {splash::Block{"on_create", {}, {}, {}}, splash::Block{"on_interact", {}, {}, {}}}});
         CHECK(!scriptDefinesCallback(splash::saveBlocks(bs), true, "onInteract"));
     }
     CHECK(splash::hatCallback("on_interact") == "onInteract" && splash::hatCallback("say").empty());
@@ -173,7 +181,8 @@ void testScriptDefinesCallback() {
     const std::string obj = editor::scriptTemplate("Lever", editor::ScriptKind::Object);
     const std::string added = editor::addInteractCallback(obj, false);
     CHECK(added.starts_with(obj) && scriptDefinesCallback(added, false, "onInteract"));
-    CHECK(added.find("function onInteract(self)\nend\n") == added.size() - std::string("function onInteract(self)\nend\n").size());
+    CHECK(added.find("function onInteract(self)\nend\n") ==
+          added.size() - std::string("function onInteract(self)\nend\n").size());
     CHECK(editor::lua::check(added).ok());
     CHECK(editor::addInteractCallback("x = 1", false).starts_with("x = 1\n"));
     CHECK(scriptDefinesCallback(editor::addInteractCallback("", false), false, "onInteract"));
@@ -202,12 +211,15 @@ void testNewBlocksScript() {
         const char* path;
         std::vector<std::string> functions;
     };
-    for (const Want& w : {Want{editor::ScriptKind::Object, "scripts/game_logic.blocks", {"function onCreate(self)"}},
-                          Want{editor::ScriptKind::Scene, "scripts/game_logic.blocks", {"function onSceneCreationEnd()"}},
-                          Want{editor::ScriptKind::Trigger, "scripts/game_logic_trigger.blocks",
-                               {"function onTriggerEnter(index)", "function onTriggerExit(index)"}},
-                          Want{editor::ScriptKind::Interactable, "scripts/game_logic.blocks",
-                               {"function onCreate(self)", "function onInteract(self)"}}}) {
+    for (const Want& w :
+         {Want{editor::ScriptKind::Object, "scripts/game_logic.blocks", {"function onCreate(self)"}},
+          Want{editor::ScriptKind::Scene, "scripts/game_logic.blocks", {"function onSceneCreationEnd()"}},
+          Want{editor::ScriptKind::Trigger,
+               "scripts/game_logic_trigger.blocks",
+               {"function onTriggerEnter(index)", "function onTriggerExit(index)"}},
+          Want{editor::ScriptKind::Interactable,
+               "scripts/game_logic.blocks",
+               {"function onCreate(self)", "function onInteract(self)"}}}) {
         fs::remove_all(proj / "scripts", ec);
         editor::NewScript n = editor::createScript(proj, "Game Logic", w.kind, editor::ScriptLanguage::Blocks);
         CHECK(n.error.empty() && n.path == w.path);
@@ -233,9 +245,11 @@ void testNewBlocksScript() {
     fs::remove_all(proj / "scripts", ec);
     fs::create_directories(proj / "scripts", ec);
     std::ofstream(proj / "scripts" / "door.lua", std::ios::binary) << "mine";
-    CHECK(editor::createScript(proj, "Door", editor::ScriptKind::Object, editor::ScriptLanguage::Blocks).path == "scripts/door_2.blocks");
+    CHECK(editor::createScript(proj, "Door", editor::ScriptKind::Object, editor::ScriptLanguage::Blocks).path ==
+          "scripts/door_2.blocks");
     CHECK(!fs::exists(proj / "scripts" / "door.blocks"));
-    CHECK(editor::createScript(proj, "Door", editor::ScriptKind::Object, editor::ScriptLanguage::Lua).path == "scripts/door_3.lua");
+    CHECK(editor::createScript(proj, "Door", editor::ScriptKind::Object, editor::ScriptLanguage::Lua).path ==
+          "scripts/door_3.lua");
     std::ofstream(proj / "scripts" / "gate.blocks", std::ios::binary) << "mine";
     CHECK(editor::createScript(proj, "Gate", editor::ScriptKind::Object).path == "scripts/gate_2.lua");
     CHECK(read(proj / "scripts" / "door.lua") == "mine" && read(proj / "scripts" / "gate.blocks") == "mine");
@@ -244,7 +258,8 @@ void testNewBlocksScript() {
     CHECK(top.error.empty() && top.path == "new_script.blocks" && read(proj / "new_script.blocks") == "x");
     CHECK(editor::writeNewScript(proj, "", "new_script", editor::ScriptLanguage::Lua, "y").path == "new_script_2.lua");
     editor::NewScript deep = editor::writeNewScript(proj, "scripts/ai", "new_script", editor::ScriptLanguage::Lua, "z");
-    CHECK(deep.error.empty() && deep.path == "scripts/ai/new_script.lua" && read(proj / "scripts" / "ai" / "new_script.lua") == "z");
+    CHECK(deep.error.empty() && deep.path == "scripts/ai/new_script.lua" &&
+          read(proj / "scripts" / "ai" / "new_script.lua") == "z");
     CHECK(!editor::writeNewScript({}, "", "x", editor::ScriptLanguage::Blocks, "").error.empty());
     fs::remove_all(proj, ec);
 }
@@ -254,7 +269,8 @@ void testBlockHelp() {
     for (const splash::BlockSpec& s : splash::blockCatalogue()) {
         const std::string h(s.help);
         CHECK(!h.empty() && h.back() == '.' && h.find("%f") == std::string::npos);
-        if (h.empty() || h.back() != '.') std::printf("  block %s: help \"%s\"\n", std::string(s.op).c_str(), h.c_str());
+        if (h.empty() || h.back() != '.')
+            std::printf("  block %s: help \"%s\"\n", std::string(s.op).c_str(), h.c_str());
     }
 }
 

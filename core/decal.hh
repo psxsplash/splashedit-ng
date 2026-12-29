@@ -23,10 +23,10 @@ namespace splash {
 // so cross(b - a, c - a) is the face's outward normal, and the colour at each
 // corner (the exporter's baked lighting; empty = white).
 struct DecalSurface {
-    int object = -1;                // the caller's index
-    std::vector<Vec3> positions;    // 3 per triangle
-    std::vector<Vec3> colors;       // 3 per triangle, or empty
-    std::string excluded;           // why it is never decalled ("skinned", "dynamic"); empty = a target
+    int object = -1;              // the caller's index
+    std::vector<Vec3> positions;  // 3 per triangle
+    std::vector<Vec3> colors;     // 3 per triangle, or empty
+    std::string excluded;         // why it is never decalled ("skinned", "dynamic"); empty = a target
 };
 
 struct DecalCorner {
@@ -88,6 +88,7 @@ bool mirrors(const Mat34& m);
 // Adds a triangle in world space, of an object whose transform mirrors or not.
 void addDecalTriangle(DecalSurface& s, const DecalTriangle& t, bool mirrored);
 // The surface for one mesh object, from its triangles in mesh space.
-DecalSurface decalSurface(int object, const std::vector<DecalTriangle>& triangles, const Mat34& localToWorld, std::string excluded);
+DecalSurface decalSurface(int object, const std::vector<DecalTriangle>& triangles, const Mat34& localToWorld,
+                          std::string excluded);
 
 }  // namespace splash

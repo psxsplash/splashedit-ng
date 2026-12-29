@@ -1,11 +1,11 @@
 #include "editor/live_export.hh"
 
-#include "editor/project.hh"
-
 #include <chrono>
 #include <cstdlib>
 #include <exception>
 #include <thread>
+
+#include "editor/project.hh"
 
 namespace editor {
 

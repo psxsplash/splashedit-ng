@@ -48,7 +48,8 @@ void setPlayers(State& st, int players) {
     State::Play& p = st.play;
     p.tools.players = std::clamp(players, 1, editor::kMaxPlayers);
     if (!p.settingsFile.empty()) editor::savePlayTools(p.settingsFile, p.tools);
-    scriptLine(nullptr, "play: players " + std::to_string(p.tools.players) + (editor::usesRelay(p.tools) ? " relay" : ""));
+    scriptLine(nullptr,
+               "play: players " + std::to_string(p.tools.players) + (editor::usesRelay(p.tools) ? " relay" : ""));
 }
 
 // The Scene panel's Controllers: what Play plugs in. Saved with the tools.
@@ -62,7 +63,8 @@ void setRelay(State& st, bool on) {
     State::Play& p = st.play;
     p.tools.relay = on;
     if (!p.settingsFile.empty()) editor::savePlayTools(p.settingsFile, p.tools);
-    scriptLine(nullptr, "play: players " + std::to_string(p.tools.players) + (editor::usesRelay(p.tools) ? " relay" : ""));
+    scriptLine(nullptr,
+               "play: players " + std::to_string(p.tools.players) + (editor::usesRelay(p.tools) ? " relay" : ""));
 }
 
 // Build > Performance / Room Debug Overlay: which psxsplash build Play and
@@ -90,23 +92,28 @@ static std::vector<MenuEntry> menuEntries(int which, State& st, editor::Document
         case 0:  // File
             // A project is a folder of scenes sharing disc, VRAM, strings and
             // the build list; a scene is one level in the open project.
-            m.push_back(item("New Project (New Folder)...", "Ctrl+N", true, [&] { request(st, doc, State::Pending::New); }));
+            m.push_back(
+                item("New Project (New Folder)...", "Ctrl+N", true, [&] { request(st, doc, State::Pending::New); }));
             {
                 MenuEntry e = item("New Scene in Project...", "", !doc.projectRoot().empty(),
                                    [&] { request(st, doc, State::Pending::NewScene); });
-                e.tip = doc.projectRoot().empty() ? "Open or create a project first" : "An empty scene in " + utf8(doc.projectRoot().filename());
+                e.tip = doc.projectRoot().empty() ? "Open or create a project first"
+                                                  : "An empty scene in " + utf8(doc.projectRoot().filename());
                 m.push_back(std::move(e));
             }
-            m.push_back(item("Open Project...", "Ctrl+Shift+O", true, [&] { request(st, doc, State::Pending::OpenProject); }));
+            m.push_back(
+                item("Open Project...", "Ctrl+Shift+O", true, [&] { request(st, doc, State::Pending::OpenProject); }));
             m.push_back(item("Open Scene...", "Ctrl+O", true, [&] { request(st, doc, State::Pending::Open); }));
-            m.push_back(item("Import Unity Project...", "", true, [&] { request(st, doc, State::Pending::ImportUnity); }));
+            m.push_back(
+                item("Import Unity Project...", "", true, [&] { request(st, doc, State::Pending::ImportUnity); }));
             m.push_back(separator());
             m.push_back(heading("Recent projects"));
             if (st.recentProjects.items().empty()) m.push_back(item("No recent projects", "", false, nullptr));
             for (const std::filesystem::path& p : st.recentProjects.items()) {
                 std::filesystem::path dir = p;
                 // The folder it is in, faint on the right, tells two of one name apart.
-                m.push_back(item(utf8(p.filename()), "in " + utf8(p.parent_path().filename()), true, [&st, &doc, dir] { request(st, doc, State::Pending::RecentProject, dir); }));
+                m.push_back(item(utf8(p.filename()), "in " + utf8(p.parent_path().filename()), true,
+                                 [&st, &doc, dir] { request(st, doc, State::Pending::RecentProject, dir); }));
             }
             m.push_back(heading("Recent scenes"));
             if (st.recent.items().empty()) m.push_back(item("No recent scenes", "", false, nullptr));
@@ -127,7 +134,8 @@ static std::vector<MenuEntry> menuEntries(int which, State& st, editor::Document
             m.push_back(separator());
             if (st.scripts.uiShown()) {
                 // The UI tab renames its element, not the scene object that happens to be selected.
-                m.push_back(item("Rename", "F2", st.canvasView.canRename(doc), [&st, &doc] { st.canvasView.rename(doc); }));
+                m.push_back(
+                    item("Rename", "F2", st.canvasView.canRename(doc), [&st, &doc] { st.canvasView.rename(doc); }));
             } else {
                 m.push_back(item("Rename", "F2", hasSel, [&st, sel] {
                     st.renaming = true;
@@ -161,54 +169,66 @@ static std::vector<MenuEntry> menuEntries(int which, State& st, editor::Document
             m.push_back(item("Align with View", "Ctrl+Shift+F", hasSel, [&] { st.alignRequest = true; }));
             break;
         case 3:  // Build
-            m.push_back(item(st.play.cons[0].emu.running() ? "Stop" : "Play", "F5", !st.play.build.valid(), [&] { togglePlay(st, doc); }));
+            m.push_back(item(st.play.cons[0].emu.running() ? "Stop" : "Play", "F5", !st.play.build.valid(),
+                             [&] { togglePlay(st, doc); }));
             m.push_back(item("Restart", "Ctrl+Shift+F5", st.play.cons[0].emu.running(), [&] { restartPlay(st, doc); }));
             m.push_back(item("Capture Frame", "", canCaptureFrame(st), [&] { captureFrame(st); }));
-            m.push_back(item(st.play.hw.active() ? "Stop Hardware Run" : "Run on Hardware", "Ctrl+F5", !st.play.hwBuild.valid(),
-                             [&] { toggleRun(st, doc); }));
+            m.push_back(item(st.play.hw.active() ? "Stop Hardware Run" : "Run on Hardware", "Ctrl+F5",
+                             !st.play.hwBuild.valid(), [&] { toggleRun(st, doc); }));
             m.push_back(item("Export Disc Image...", "Ctrl+B", !st.play.disc.valid(), [&] { startExport(st, doc); }));
             {
                 const std::string off = playerExportOff(st);
                 m.push_back(item("Export Standalone Player...", "", off.empty() && !st.play.player.valid(),
                                  [&] { startPlayerExport(st, doc); }));
-                m.back().tip = off.empty() ? "A folder to zip and hand out: the disc, a copy of pcsx-redux and a launcher. "
-                                             "It runs on this system only (the pcsx-redux Play uses)."
-                                           : off;
+                m.back().tip = off.empty()
+                                   ? "A folder to zip and hand out: the disc, a copy of pcsx-redux and a launcher. "
+                                     "It runs on this system only (the pcsx-redux Play uses)."
+                                   : off;
                 const std::string webOff = webExportOff(st);
                 m.push_back(item("Export for the Web...", "", webOff.empty() && !st.play.player.valid(),
                                  [&] { startPlayerExport(st, doc, true); }));
-                m.back().tip = webOff.empty() ? "A folder to put on a web host: the disc, the pcsx-redux web build and a page "
-                                                "that plays the game in the browser."
-                                              : webOff;
-                m.push_back(item("Export Web Link...", "", !st.play.player.valid(), [&] { startPlayerExport(st, doc, true, true); }));
-                m.back().tip = "A folder to put on a web host: the disc and a page that opens it in the latest pcsx-redux "
-                               "at tools.psx.dev. The host has to send Access-Control-Allow-Origin (GitHub Pages does).";
+                m.back().tip = webOff.empty()
+                                   ? "A folder to put on a web host: the disc, the pcsx-redux web build and a page "
+                                     "that plays the game in the browser."
+                                   : webOff;
+                m.push_back(item("Export Web Link...", "", !st.play.player.valid(),
+                                 [&] { startPlayerExport(st, doc, true, true); }));
+                m.back().tip =
+                    "A folder to put on a web host: the disc and a page that opens it in the latest pcsx-redux "
+                    "at tools.psx.dev. The host has to send Access-Control-Allow-Origin (GitHub Pages does).";
             }
             {
                 std::error_code ec;
-                const bool written = !st.play.discWritten.empty() && std::filesystem::is_regular_file(st.play.discWritten, ec);
-                m.push_back(item("Show Disc Image in Folder", "", written, [&] { revealInFolder(st.play.discWritten); }));
+                const bool written =
+                    !st.play.discWritten.empty() && std::filesystem::is_regular_file(st.play.discWritten, ec);
+                m.push_back(
+                    item("Show Disc Image in Folder", "", written, [&] { revealInFolder(st.play.discWritten); }));
             }
             m.push_back(separator());
-            m.push_back(item("Performance Overlay", "", true,
-                             [&] { setOverlays(st, !st.play.tools.overlayPerf, st.play.tools.overlayRooms); },
-                             st.play.tools.overlayPerf));
-            m.push_back(item("Room Debug Overlay", "", true,
-                             [&] { setOverlays(st, st.play.tools.overlayPerf, !st.play.tools.overlayRooms); },
-                             st.play.tools.overlayRooms));
-            m.push_back(item("Boot Logo in Test Runs", "", true, [&] { setBootLogo(st, !st.play.tools.bootLogo); },
-                             st.play.tools.bootLogo));
+            m.push_back(item(
+                "Performance Overlay", "", true,
+                [&] { setOverlays(st, !st.play.tools.overlayPerf, st.play.tools.overlayRooms); },
+                st.play.tools.overlayPerf));
+            m.push_back(item(
+                "Room Debug Overlay", "", true,
+                [&] { setOverlays(st, st.play.tools.overlayPerf, !st.play.tools.overlayRooms); },
+                st.play.tools.overlayRooms));
+            m.push_back(item(
+                "Boot Logo in Test Runs", "", true, [&] { setBootLogo(st, !st.play.tools.bootLogo); },
+                st.play.tools.bootLogo));
             m.push_back(separator());
             // Build > Performance Map (play/perf_map.cpp): Play with the
             // profiler engine walking the nav mesh; the Scene view paints it.
             m.push_back(item("Performance Map", "", !st.play.build.valid() && st.play.tools.players < 2,
                              [&] { startPerfMap(st, doc); }));
-            m.back().tip = st.play.tools.players < 2
-                               ? "Plays the scene with psxsplash-profiler, which stands the player at points over the nav "
-                                 "mesh and measures render time facing four ways; the Scene view paints the result."
-                               : "Runs on one console: set Players to 1 Console first";
-            m.push_back(item("Show Performance Map", "", !st.perfMap.result.empty(), [&] { st.perfMap.show = !st.perfMap.show; },
-                             st.perfMap.show && !st.perfMap.result.empty()));
+            m.back().tip =
+                st.play.tools.players < 2
+                    ? "Plays the scene with psxsplash-profiler, which stands the player at points over the nav "
+                      "mesh and measures render time facing four ways; the Scene view paints the result."
+                    : "Runs on one console: set Players to 1 Console first";
+            m.push_back(item(
+                "Show Performance Map", "", !st.perfMap.result.empty(), [&] { st.perfMap.show = !st.perfMap.show; },
+                st.perfMap.show && !st.perfMap.result.empty()));
             m.push_back(separator());
             m.push_back(item("Tools...", "", true, [&] {
                 st.play.setupFor = 3;
@@ -219,10 +239,15 @@ static std::vector<MenuEntry> menuEntries(int which, State& st, editor::Document
         case 6:  // the Players button's list
             m.push_back(heading("Consoles Play boots"));
             for (int n = 1; n <= editor::kMaxPlayers; ++n)
-                m.push_back(choice(n == 1 ? std::string("1 Console") : n == 2 ? std::string("2 Linked Consoles") : std::to_string(n) + " Consoles",
-                                   "", [&st, n] { setPlayers(st, n); }, st.play.tools.players == n));
+                m.push_back(choice(
+                    n == 1   ? std::string("1 Console")
+                    : n == 2 ? std::string("2 Linked Consoles")
+                             : std::to_string(n) + " Consoles",
+                    "", [&st, n] { setPlayers(st, n); }, st.play.tools.players == n));
             m.push_back(separator());
-            m.push_back(item("Use the Relay for 2 Consoles", "", true, [&] { setRelay(st, !st.play.tools.relay); }, st.play.tools.relay));
+            m.push_back(item(
+                "Use the Relay for 2 Consoles", "", true, [&] { setRelay(st, !st.play.tools.relay); },
+                st.play.tools.relay));
             break;
         case 4:  // View
             m.push_back(choice("Hand", "Q", [&] { st.tool = 0; }, st.tool == 0));
@@ -253,7 +278,8 @@ static std::vector<MenuEntry> menuEntries(int which, State& st, editor::Document
                 m.push_back(separator());
                 m.push_back(heading("Scripts"));
                 if (luas.empty()) m.push_back(item("No scripts in this scene", "", false, nullptr));
-                for (const std::string& p : luas) m.push_back(item(p, "", true, [&st, &doc, p] { openScript(st, doc, p); }));
+                for (const std::string& p : luas)
+                    m.push_back(item(p, "", true, [&st, &doc, p] { openScript(st, doc, p); }));
                 m.push_back(separator());  // an action, not one more script
                 m.push_back(item("Set up external editor (VS Code)", "", !doc.projectRoot().empty(),
                                  [&st, &doc] { setUpExternalEditor(st, doc); }));
@@ -261,59 +287,83 @@ static std::vector<MenuEntry> menuEntries(int which, State& st, editor::Document
             m.push_back(separator());
             {
                 std::vector<MenuEntry> panels;
-                panels.push_back(item("Project", "", true, [&] {
-                    if (projectOut(st)) st.raisePanel[size_t(editor::DetachPanel::Project)] = true;
-                    else toggleProjectTab(st);
-                }, st.assets.open && projectInFront(st)));
-                panels.push_back(item("Console", "", true, [&] {
-                    if (consoleInFront(st)) setConsoleDocked(st, false);
-                    else {
-                        if (st.play.tools.consoleWindow.detached) setPanelDetached(st, editor::DetachPanel::Console, false);
-                        setConsoleDocked(st, true);
-                    }
-                }, consoleInFront(st)));
-                panels.push_back(item("Console in Own Window", "", true, [&] {
-                    setPanelDetached(st, editor::DetachPanel::Console, !st.play.tools.consoleWindow.detached);
-                }, st.play.tools.consoleWindow.detached));
-                panels.push_back(item("Game View in Own Window", "", true, [&] {
-                    setPanelDetached(st, editor::DetachPanel::Game, !st.play.tools.gameWindow.detached);
-                }, st.play.tools.gameWindow.detached));
-                for (const editor::DetachPanel panel : {editor::DetachPanel::View, editor::DetachPanel::Scene, editor::DetachPanel::Inspector,
-                                                        editor::DetachPanel::Project, editor::DetachPanel::Timeline}) {
+                panels.push_back(item(
+                    "Project", "", true,
+                    [&] {
+                        if (projectOut(st))
+                            st.raisePanel[size_t(editor::DetachPanel::Project)] = true;
+                        else
+                            toggleProjectTab(st);
+                    },
+                    st.assets.open && projectInFront(st)));
+                panels.push_back(item(
+                    "Console", "", true,
+                    [&] {
+                        if (consoleInFront(st))
+                            setConsoleDocked(st, false);
+                        else {
+                            if (st.play.tools.consoleWindow.detached)
+                                setPanelDetached(st, editor::DetachPanel::Console, false);
+                            setConsoleDocked(st, true);
+                        }
+                    },
+                    consoleInFront(st)));
+                panels.push_back(item(
+                    "Console in Own Window", "", true,
+                    [&] { setPanelDetached(st, editor::DetachPanel::Console, !st.play.tools.consoleWindow.detached); },
+                    st.play.tools.consoleWindow.detached));
+                panels.push_back(item(
+                    "Game View in Own Window", "", true,
+                    [&] { setPanelDetached(st, editor::DetachPanel::Game, !st.play.tools.gameWindow.detached); },
+                    st.play.tools.gameWindow.detached));
+                for (const editor::DetachPanel panel :
+                     {editor::DetachPanel::View, editor::DetachPanel::Scene, editor::DetachPanel::Inspector,
+                      editor::DetachPanel::Project, editor::DetachPanel::Timeline}) {
                     const bool out = st.play.tools.window(panel).detached;
-                    panels.push_back(item(std::string(editor::detachPanelTitle(panel)) + " in Own Window", "", true,
-                                     [&st, panel, out] { setPanelDetached(st, panel, !out); }, out));
+                    panels.push_back(item(
+                        std::string(editor::detachPanelTitle(panel)) + " in Own Window", "", true,
+                        [&st, panel, out] { setPanelDetached(st, panel, !out); }, out));
                 }
-                panels.push_back(item("Game View on Every Tab", "", true, [&] {
-                    st.play.tools.gameEveryTab = !st.play.tools.gameEveryTab;
-                    if (!st.play.settingsFile.empty()) editor::savePlayTools(st.play.settingsFile, st.play.tools);
-                }, st.play.tools.gameEveryTab));
+                panels.push_back(item(
+                    "Game View on Every Tab", "", true,
+                    [&] {
+                        st.play.tools.gameEveryTab = !st.play.tools.gameEveryTab;
+                        if (!st.play.settingsFile.empty()) editor::savePlayTools(st.play.settingsFile, st.play.tools);
+                    },
+                    st.play.tools.gameEveryTab));
                 panels.push_back(item("Strings", "", !doc.projectRoot().empty(), [&] { st.strings.open = true; }));
-                panels.push_back(item("Frame Debugger", "", true, [&] {
-                    if (frameInFront(st)) {
-                        st.frame.open = false;
-                    } else {
-                        st.frame.open = true;
-                        st.bottomTab = State::BottomTab::Frame;
-                    }
-                }, frameInFront(st)));
+                panels.push_back(item(
+                    "Frame Debugger", "", true,
+                    [&] {
+                        if (frameInFront(st)) {
+                            st.frame.open = false;
+                        } else {
+                            st.frame.open = true;
+                            st.bottomTab = State::BottomTab::Frame;
+                        }
+                    },
+                    frameInFront(st)));
                 m.push_back(submenu("Panels", std::move(panels)));
             }
             {
                 std::vector<MenuEntry> timeline;
-                timeline.push_back(item("Timeline", "", true, [&] { st.timeline.open = !st.timeline.open; }, st.timeline.open));
+                timeline.push_back(
+                    item("Timeline", "", true, [&] { st.timeline.open = !st.timeline.open; }, st.timeline.open));
                 const std::vector<editor::SeqRef> seqs = editor::allSequences(doc);
                 if (!seqs.empty()) timeline.push_back(separator());
                 for (const editor::SeqRef ref : seqs) {
                     const char* kindName = ref.kind == editor::SeqKind::Cutscene ? "Cutscene: " : "Animation: ";
-                    timeline.push_back(item(kindName + *editor::seqName(doc, ref), "", true, [&st, &doc, ref] { st.timeline.show(doc, ref); }));
+                    timeline.push_back(item(kindName + *editor::seqName(doc, ref), "", true,
+                                            [&st, &doc, ref] { st.timeline.show(doc, ref); }));
                 }
                 m.push_back(submenu("Timeline", std::move(timeline)));
             }
             break;
         case 5:  // Help
-            m.push_back(item("Documentation", "", true, [] { SDL_OpenURL("https://github.com/psxsplash/splashedit-ng#readme"); }));
-            m.push_back(item("Report a Problem", "", true, [] { SDL_OpenURL("https://github.com/psxsplash/splashedit-ng/issues/new"); }));
+            m.push_back(item("Documentation", "", true,
+                             [] { SDL_OpenURL("https://github.com/psxsplash/splashedit-ng#readme"); }));
+            m.push_back(item("Report a Problem", "", true,
+                             [] { SDL_OpenURL("https://github.com/psxsplash/splashedit-ng/issues/new"); }));
             m.push_back(separator());
             m.push_back(item("About SplashEdit", "", true, [&] { st.about.open = true; }));
             m.push_back(item("Third-Party Licences", "", true, [&] { st.about.licencesOpen = true; }));
@@ -328,13 +378,16 @@ void menuSize(const std::vector<MenuEntry>& entries, float* outW, float* outH) {
     const float pad = space::xs, rowH = size::field + 4, sepH = 9, headH = 24;
     float w = 220, h = pad * 2;
     for (const MenuEntry& e : entries) {
-        if (e.kind == MenuEntry::Separator) h += sepH;
-        else if (e.kind == MenuEntry::Heading) h += headH;
+        if (e.kind == MenuEntry::Separator)
+            h += sepH;
+        else if (e.kind == MenuEntry::Heading)
+            h += headH;
         else {
             h += rowH;
             const char* right = e.kind == MenuEntry::Submenu ? icon::chevronRight : e.shortcut.c_str();
             w = std::max(w, 36 + measure(f.regular, type::body, e.label.c_str()).x + space::xl +
-                                measure(e.kind == MenuEntry::Submenu ? f.medium : f.regular, type::label, right).x + space::md);
+                                measure(e.kind == MenuEntry::Submenu ? f.medium : f.regular, type::label, right).x +
+                                space::md);
         }
     }
     *outW = w;
@@ -374,7 +427,8 @@ std::function<void()> menuRows(const std::vector<MenuEntry>& entries, float w, f
     // check: another row still takes over from the submenu (#464). A move
     // towards the submenu (inside the triangle from last frame's mouse to its
     // near edge) keeps it open across the rows on the way.
-    const ImGuiID subRectKey[4] = {ImGui::GetID("##subx0"), ImGui::GetID("##suby0"), ImGui::GetID("##subx1"), ImGui::GetID("##suby1")};
+    const ImGuiID subRectKey[4] = {ImGui::GetID("##subx0"), ImGui::GetID("##suby0"), ImGui::GetID("##subx1"),
+                                   ImGui::GetID("##suby1")};
     const int rowFlags = openSub >= 0 ? ImGuiItemFlags_NoWindowHoverableCheck : 0;
     bool towardSub = false;
     if (openSub >= 0) {
@@ -394,11 +448,12 @@ std::function<void()> menuRows(const std::vector<MenuEntry>& entries, float w, f
         const int index = i;
         ImGui::PushID(i++);
         if (e.kind == MenuEntry::Separator) {
-            dl->AddLine(ImVec2(box.Min.x + space::sm, y + sepH * 0.5f), ImVec2(box.Max.x - space::sm, y + sepH * 0.5f), color::border);
+            dl->AddLine(ImVec2(box.Min.x + space::sm, y + sepH * 0.5f), ImVec2(box.Max.x - space::sm, y + sepH * 0.5f),
+                        color::border);
             y += sepH;
         } else if (e.kind == MenuEntry::Heading) {
-            text(dl, ImVec2(box.Min.x + space::md, centerY(f.medium, type::label, y, y + headH)), f.medium, type::label, color::textFaint,
-                 e.label.c_str());
+            text(dl, ImVec2(box.Min.x + space::md, centerY(f.medium, type::label, y, y + headH)), f.medium, type::label,
+                 color::textFaint, e.label.c_str());
             y += headH;
         } else {
             ImRect ir(ImVec2(box.Min.x + pad, y), ImVec2(box.Max.x - pad, y + rowH));
@@ -407,8 +462,10 @@ std::function<void()> menuRows(const std::vector<MenuEntry>& entries, float w, f
             if (named) nameRect(menu + "/" + e.label, ir);
             const bool isSub = e.kind == MenuEntry::Submenu;
             const bool takes = hit.hovered && !(towardSub && openSub != index);
-            if (isSub && e.enabled && (takes || hit.clicked)) openSub = index;
-            else if (!isSub && takes) openSub = -1;  // another row takes over from an open submenu
+            if (isSub && e.enabled && (takes || hit.clicked))
+                openSub = index;
+            else if (!isSub && takes)
+                openSub = -1;  // another row takes over from an open submenu
             if (isSub && openSub == index) subRow = ir;
             const float hover = isSub && openSub == index ? 1.0f : hit.hover;
             const bool on = e.enabled && hover > 0;
@@ -427,15 +484,16 @@ std::function<void()> menuRows(const std::vector<MenuEntry>& entries, float w, f
                 }
             }
             const ImU32 tc = !e.enabled ? color::textFaint : on && hover > 0.5f ? color::text : color::textDim;
-            text(dl, ImVec2(ir.Min.x + 28, centerY(f.regular, type::body, ir.Min.y, ir.Max.y)), f.regular, type::body, tc, e.label.c_str());
+            text(dl, ImVec2(ir.Min.x + 28, centerY(f.regular, type::body, ir.Min.y, ir.Max.y)), f.regular, type::body,
+                 tc, e.label.c_str());
             if (isSub) {
                 const ImVec2 cs = measure(f.medium, type::label, icon::chevronRight);
-                text(dl, ImVec2(ir.Max.x - space::sm - cs.x, centerY(f.medium, type::label, ir.Min.y, ir.Max.y)), f.medium, type::label,
-                     e.enabled ? color::textDim : color::textFaint, icon::chevronRight);
+                text(dl, ImVec2(ir.Max.x - space::sm - cs.x, centerY(f.medium, type::label, ir.Min.y, ir.Max.y)),
+                     f.medium, type::label, e.enabled ? color::textDim : color::textFaint, icon::chevronRight);
             } else if (!e.shortcut.empty()) {
                 ImVec2 ss = measure(f.regular, type::label, e.shortcut.c_str());
-                text(dl, ImVec2(ir.Max.x - space::sm - ss.x, centerY(f.regular, type::label, ir.Min.y, ir.Max.y)), f.regular, type::label,
-                     color::textFaint, e.shortcut.c_str());
+                text(dl, ImVec2(ir.Max.x - space::sm - ss.x, centerY(f.regular, type::label, ir.Min.y, ir.Max.y)),
+                     f.regular, type::label, color::textFaint, e.shortcut.c_str());
             }
             if (!e.tip.empty() && hit.hover > 0.5f) tooltip(e.tip.c_str());
             if (hit.clicked && e.enabled && e.run) run = e.run;
@@ -459,8 +517,8 @@ std::function<void()> menuRows(const std::vector<MenuEntry>& entries, float w, f
         menuSize(se.sub, &sw, &sh);
         const ImVec2 d = ImGui::GetIO().DisplaySize;
         sh = std::min(sh, std::max(rowH, d.y - space::xs * 2));
-        const ui::PopupPos at = ui::popupBeside({box.Min.x, subRow.Min.y - pad, box.Max.x, subRow.Max.y}, sw, sh, {0, 0, d.x, d.y}, 2,
-                                                space::xs);
+        const ui::PopupPos at = ui::popupBeside({box.Min.x, subRow.Min.y - pad, box.Max.x, subRow.Max.y}, sw, sh,
+                                                {0, 0, d.x, d.y}, 2, space::xs);
         store->SetFloat(subRectKey[0], at.x);
         store->SetFloat(subRectKey[1], at.y);
         store->SetFloat(subRectKey[2], at.x + sw);
@@ -476,7 +534,9 @@ std::function<void()> menuRows(const std::vector<MenuEntry>& entries, float w, f
         const bool open = ImGui::BeginPopup(subId, kMenuPopupFlags);
         ImGui::PopStyleVar(2);
         if (open) {
-            if (std::function<void()> r = menuRows(se.sub, sw, sh, menu.empty() ? std::string() : menu + "/" + se.label)) run = r;
+            if (std::function<void()> r =
+                    menuRows(se.sub, sw, sh, menu.empty() ? std::string() : menu + "/" + se.label))
+                run = r;
             ImGui::EndPopup();
         }
         ImGui::PopID();
@@ -485,7 +545,8 @@ std::function<void()> menuRows(const std::vector<MenuEntry>& entries, float w, f
 }
 
 void menus(State& st, editor::Document& doc, viewport::Ps1View& view) {
-    static const char* ids[7] = {"##m_file", "##m_edit", "##m_object", "##m_build", "##m_view", "##m_help", "##m_players"};
+    static const char* ids[7] = {"##m_file", "##m_edit", "##m_object", "##m_build",
+                                 "##m_view", "##m_help", "##m_players"};
     static int shown = -1;  // the menu whose popup was open last frame
     if (shown >= 0 && !ImGui::IsPopupOpen(ids[shown])) {
         // Closed by a press elsewhere: that press must not reopen it from its own label.
@@ -518,7 +579,8 @@ void menus(State& st, editor::Document& doc, viewport::Ps1View& view) {
     const bool open = ImGui::BeginPopup(ids[shown], kMenuPopupFlags);
     ImGui::PopStyleVar(2);
     if (!open) return;
-    static const char* names[7] = {"menu.file", "menu.edit", "menu.object", "menu.build", "menu.view", "menu.help", "menu.players"};
+    static const char* names[7] = {"menu.file", "menu.edit", "menu.object", "menu.build",
+                                   "menu.view", "menu.help", "menu.players"};
     std::function<void()> run = menuRows(entries, w, h, names[shown]);
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) st.menuOpen = -1;
     if (run) st.menuOpen = -1;

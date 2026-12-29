@@ -1,8 +1,3 @@
-#include "disc_internal.h"
-#include "settings_json.hh"
-
-#include <nlohmann/json.hpp>
-
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -11,8 +6,12 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <system_error>
+
+#include "disc_internal.h"
+#include "settings_json.hh"
 
 namespace fs = std::filesystem;
 
@@ -38,7 +37,9 @@ bool writeSettingsJson(const fs::path& file, const nlohmann::json& j) {
 }
 
 DiscSettings readDiscSettings(const fs::path& file) { return discSettingsFromJson(readSettingsJson(file)); }
-bool writeDiscSettings(const fs::path& file, const DiscSettings& s) { return writeSettingsJson(file, discSettingsToJson(s)); }
+bool writeDiscSettings(const fs::path& file, const DiscSettings& s) {
+    return writeSettingsJson(file, discSettingsToJson(s));
+}
 
 DiscSettings discSettingsFromJson(const nlohmann::json& j) {
     DiscSettings s;
@@ -105,7 +106,7 @@ nlohmann::json discSettingsToJson(const DiscSettings& s) {
     j["licence"] = s.licence;
     if (!s.tracks.empty()) j["tracks"] = s.tracks;  // written only when there is music
     if (!s.movies.empty()) j["movies"] = s.movies;  // and when there are movies
-    if (!s.banks.empty()) {  // and banks
+    if (!s.banks.empty()) {                         // and banks
         nlohmann::json banks = nlohmann::json::array();
         for (const SoundBank& b : s.banks) {
             nlohmann::json clips = nlohmann::json::array();
@@ -121,7 +122,7 @@ nlohmann::json discSettingsToJson(const DiscSettings& s) {
         j["banks"] = std::move(banks);
     }
     if (!s.songs.empty()) j["songs"] = s.songs;  // and when there are songs
-    if (!s.bootLogo) j["bootLogo"] = false;  // written only when it is off
+    if (!s.bootLogo) j["bootLogo"] = false;      // written only when it is off
     if (s.singleSpeed) j["singleSpeed"] = true;  // and this only when it is on
     return j;
 }

@@ -1,0 +1,29 @@
+name: chores
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Red when main is not formatted. The psxsplash organization does not let a
+  # workflow open pull requests, so the fix is a run by hand.
+  code-format:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+      - name: Format code
+        run: ./tools/code-format/format.sh
+      - name: Check that nothing changed
+        run: |
+          if ! git diff --exit-code; then
+            echo "::error::Run tools/code-format/format.sh (it needs Docker) and commit the result."
+            exit 1
+          fi

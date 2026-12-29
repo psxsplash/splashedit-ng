@@ -27,16 +27,31 @@ static void writeGridGlb(const std::filesystem::path& path, int n) {
         }
     const size_t idxBytes = bin.size() - posBytes - norBytes;
     const int nv = (n + 1) * (n + 1);
-    std::string js = "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"name\":\"Grid\",\"mesh\":0}],"
-                     "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1},\"indices\":2}]}],"
-                     "\"buffers\":[{\"byteLength\":" + std::to_string(bin.size()) + "}],\"bufferViews\":["
-                     "{\"buffer\":0,\"byteOffset\":0,\"byteLength\":" + std::to_string(posBytes) + "},"
-                     "{\"buffer\":0,\"byteOffset\":" + std::to_string(posBytes) + ",\"byteLength\":" + std::to_string(norBytes) + "},"
-                     "{\"buffer\":0,\"byteOffset\":" + std::to_string(posBytes + norBytes) + ",\"byteLength\":" + std::to_string(idxBytes) + "}],"
-                     "\"accessors\":["
-                     "{\"bufferView\":0,\"componentType\":5126,\"count\":" + std::to_string(nv) + ",\"type\":\"VEC3\",\"min\":[-2,-0.2,-2],\"max\":[2,0.2,2]},"
-                     "{\"bufferView\":1,\"componentType\":5126,\"count\":" + std::to_string(nv) + ",\"type\":\"VEC3\"},"
-                     "{\"bufferView\":2,\"componentType\":5125,\"count\":" + std::to_string(n * n * 6) + ",\"type\":\"SCALAR\"}]}";
+    std::string js =
+        "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"name\":\"Grid\","
+        "\"mesh\":0}],"
+        "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1},\"indices\":2}]}],"
+        "\"buffers\":[{\"byteLength\":" +
+        std::to_string(bin.size()) +
+        "}],\"bufferViews\":["
+        "{\"buffer\":0,\"byteOffset\":0,\"byteLength\":" +
+        std::to_string(posBytes) +
+        "},"
+        "{\"buffer\":0,\"byteOffset\":" +
+        std::to_string(posBytes) + ",\"byteLength\":" + std::to_string(norBytes) +
+        "},"
+        "{\"buffer\":0,\"byteOffset\":" +
+        std::to_string(posBytes + norBytes) + ",\"byteLength\":" + std::to_string(idxBytes) +
+        "}],"
+        "\"accessors\":["
+        "{\"bufferView\":0,\"componentType\":5126,\"count\":" +
+        std::to_string(nv) +
+        ",\"type\":\"VEC3\",\"min\":[-2,-0.2,-2],\"max\":[2,0.2,2]},"
+        "{\"bufferView\":1,\"componentType\":5126,\"count\":" +
+        std::to_string(nv) +
+        ",\"type\":\"VEC3\"},"
+        "{\"bufferView\":2,\"componentType\":5125,\"count\":" +
+        std::to_string(n * n * 6) + ",\"type\":\"SCALAR\"}]}";
     while (js.size() % 4) js += ' ';
     while (bin.size() % 4) bin += '\0';
     std::ofstream out(path, std::ios::binary);
@@ -97,7 +112,8 @@ void testModelImportsGaps() {
         editor::discardStaged(s);
     }
     const auto full = std::chrono::duration_cast<ms>(clock::now() - t0);
-    std::printf("  terrain.glb builds in %lld ms, looking for a cancel %u times\n", (long long)full.count(), fullChecks);
+    std::printf("  terrain.glb builds in %lld ms, looking for a cancel %u times\n", (long long)full.count(),
+                fullChecks);
     CHECK(seenMid > 0 && seenMid < 1);
     // Often enough that stopping at the next one is stopping soon.
     CHECK(fullChecks >= 16);
@@ -168,7 +184,8 @@ void testModelImportsGaps() {
         return editor::applyPlace(doc, s, std::nullopt, at, splash::Vec3{});
     };
     fs::create_directories(proj / "models", ec);
-    editor::PlacedModel p = placeWith(outside / "tri.obj", [&] { std::ofstream(proj / "models" / "tri.obj", std::ios::binary) << "# mine\n"; });
+    editor::PlacedModel p = placeWith(
+        outside / "tri.obj", [&] { std::ofstream(proj / "models" / "tri.obj", std::ios::binary) << "# mine\n"; });
     CHECK(p.error.empty() && p.renamed == "models/tri_2.obj");
     CHECK(fileBytes(proj / "models" / "tri.obj") == "# mine\n" && !fs::exists(proj / "models" / "tri.obj.import.json"));
     CHECK(fs::exists(proj / "models" / "tri_2.obj") && fs::exists(proj / "models" / "tri_2.mesh"));
@@ -254,7 +271,8 @@ void testBlendCancel() {
         std::set<std::string> s;
         std::error_code e;
         for (fs::directory_iterator d(fs::temp_directory_path(e), e), end; !e && d != end; d.increment(e))
-            if (d->path().filename().string().rfind("splashedit-blend-", 0) == 0) s.insert(d->path().filename().string());
+            if (d->path().filename().string().rfind("splashedit-blend-", 0) == 0)
+                s.insert(d->path().filename().string());
         return s;
     };
     // Gone, or dead and waiting to be reaped: the state after the command is Z
@@ -266,7 +284,8 @@ void testBlendCancel() {
         std::string line;
         if (!std::getline(st, line)) return false;
         const size_t p = line.rfind(") ");
-        return p != std::string::npos && p + 2 < line.size() && std::string("ZXx").find(line[p + 2]) == std::string::npos;
+        return p != std::string::npos && p + 2 < line.size() &&
+               std::string("ZXx").find(line[p + 2]) == std::string::npos;
     };
     auto waitFor = [](auto cond, std::chrono::milliseconds limit) {
         const auto t = clock::now();

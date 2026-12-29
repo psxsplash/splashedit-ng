@@ -1,14 +1,14 @@
-#include "blocks.hh"
-#include "blocks/internal.hh"
-#include "timelineevents.hh"
-#include "triggernames.hh"
-
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <numeric>
 #include <set>
 #include <stdexcept>
+
+#include "blocks.hh"
+#include "blocks/internal.hh"
+#include "timelineevents.hh"
+#include "triggernames.hh"
 
 namespace splash {
 
@@ -20,14 +20,26 @@ std::string luaString(const std::string& s) {
     std::string o = "\"";
     for (unsigned char c : s) {
         switch (c) {
-            case '\\': o += "\\\\"; break;
-            case '"': o += "\\\""; break;
-            case '\n': o += "\\n"; break;
-            case '\t': o += "\\t"; break;
-            case '\r': o += "\\r"; break;
+            case '\\':
+                o += "\\\\";
+                break;
+            case '"':
+                o += "\\\"";
+                break;
+            case '\n':
+                o += "\\n";
+                break;
+            case '\t':
+                o += "\\t";
+                break;
+            case '\r':
+                o += "\\r";
+                break;
             default:
-                if (c < 0x20 || c == 0x7f) o += "\\" + std::to_string(int(c));
-                else o += char(c);
+                if (c < 0x20 || c == 0x7f)
+                    o += "\\" + std::to_string(int(c));
+                else
+                    o += char(c);
         }
     }
     return o + "\"";
@@ -184,10 +196,12 @@ struct Gen {
     }
 
     std::string button(const Block& b, const std::string& at) {
-        if (b.field.empty()) error(at, "no button chosen");
+        if (b.field.empty())
+            error(at, "no button chosen");
         else if (std::find(kButtons.begin(), kButtons.end(), b.field) == kButtons.end())
             error(at, "unknown button \"" + b.field + "\"");
-        else return "Input." + b.field;
+        else
+            return "Input." + b.field;
         return "nil";
     }
 
@@ -202,8 +216,10 @@ struct Gen {
     // A Persist key as a Lua string. The engine keeps 31 bytes of a key and
     // compares the whole one, so a longer key could be set but never read.
     std::string key(const Block& b, const std::string& at) {
-        if (b.field.empty()) error(at, "no name to remember it by");
-        else if (b.field.size() > 31) error(at, "the name is longer than 31 bytes, more than the game keeps");
+        if (b.field.empty())
+            error(at, "no name to remember it by");
+        else if (b.field.size() > 31)
+            error(at, "the name is longer than 31 bytes, more than the game keeps");
         return luaString(b.field);
     }
 
@@ -221,7 +237,8 @@ struct Gen {
 
     std::string colour(const Block& b, const std::string& at) {
         int r = 0, g = 0, bl = 0;
-        if (!parseBlockColor(b.field, r, g, bl)) error(at, b.field.empty() ? "no colour chosen" : "not a colour: " + b.field);
+        if (!parseBlockColor(b.field, r, g, bl))
+            error(at, b.field.empty() ? "no colour chosen" : "not a colour: " + b.field);
         return std::to_string(r) + ", " + std::to_string(g) + ", " + std::to_string(bl);
     }
 
@@ -231,8 +248,10 @@ struct Gen {
     }
 
     std::string variable(const Block& b, const std::string& at) {
-        if (b.field.empty()) error(at, "no variable chosen");
-        else if (!vars.count(b.field)) error(at, "undeclared variable \"" + b.field + "\"");
+        if (b.field.empty())
+            error(at, "no variable chosen");
+        else if (!vars.count(b.field))
+            error(at, "undeclared variable \"" + b.field + "\"");
         return b.field.empty() ? "nil" : b.field;
     }
 
@@ -244,9 +263,12 @@ struct Gen {
         if (op == "number") {
             Expr e;
             std::string err;
-            if (!numberLiteral(b.field, e, err)) error(at, b.field.empty() ? "no number" : "\"" + b.field + "\" is not a number");
-            else if (!err.empty()) error(at, err);
-            else return e;
+            if (!numberLiteral(b.field, e, err))
+                error(at, b.field.empty() ? "no number" : "\"" + b.field + "\" is not a number");
+            else if (!err.empty())
+                error(at, err);
+            else
+                return e;
             return nil();
         }
         if (op == "text") return {luaString(b.field), Atom};
@@ -281,7 +303,8 @@ struct Gen {
             // A mouse button has R1's or L1's bit: true only when the player has a mouse.
             const bool mouse = b.field == "MOUSE_LEFT" || b.field == "MOUSE_RIGHT";
             // Player 1 holding a pad button keeps the Lua it always made.
-            if (op == "button_held" && b.player.empty() && !mouse) return {"Input.IsHeldPlayer1(" + button(b, at) + ")", Atom};
+            if (op == "button_held" && b.player.empty() && !mouse)
+                return {"Input.IsHeldPlayer1(" + button(b, at) + ")", Atom};
             const char* fn = op == "button_held" ? "IsHeld" : op == "button_pressed" ? "IsPressed" : "IsReleased";
             const std::string p = player(b, at);
             const std::string call = std::string("Input.") + fn + "(" + p + ", " + button(b, at) + ")";
@@ -349,7 +372,8 @@ struct Gen {
     }
 
     // Blocks numbered from `first` under `prefix` ("stack 2, " or "..., body 1, ").
-    void statements(const std::vector<Block>& list, int depth, const std::string& prefix, size_t first, std::string& out) {
+    void statements(const std::vector<Block>& list, int depth, const std::string& prefix, size_t first,
+                    std::string& out) {
         for (size_t i = 0; i < list.size(); i++) {
             const Block& b = list[i];
             std::string at = where(prefix, "block ", first + i, b);
@@ -357,7 +381,8 @@ struct Gen {
             if (!s) continue;
             const std::string& op = b.op;
             auto body = [&](size_t n, int d) {
-                if (n < b.bodies.size()) statements(b.bodies[n], d, at + ", body " + std::to_string(n + 1) + ", ", 1, out);
+                if (n < b.bodies.size())
+                    statements(b.bodies[n], d, at + ", body " + std::to_string(n + 1) + ", ", 1, out);
             };
             if (op == "set_var") {
                 std::string v = variable(b, at);
@@ -398,7 +423,8 @@ struct Gen {
                 body(0, depth + 1);
                 line(out, depth, "end");
             } else if (op == "wait" || op == "wait_until") {
-                if (!hat->self) error(at, "wait only works in object scripts: the scene and trigger events get no frames");
+                if (!hat->self)
+                    error(at, "wait only works in object scripts: the scene and trigger events get no frames");
                 if (op == "wait") {
                     usesWait = true;
                     line(out, depth, "wait(" + input(b, 0, at).s + ")");
@@ -417,14 +443,19 @@ struct Gen {
             } else if (op == "light_on" || op == "light_off") {
                 line(out, depth, "Light.SetEnabled(" + light(b, at) + (op == "light_on" ? ", true)" : ", false)"));
             } else if (op == "particles_play" || op == "particles_stop") {
-                line(out, depth, std::string(op == "particles_play" ? "Particles.Play(" : "Particles.Stop(") + emitter(b, at) + ")");
+                line(
+                    out, depth,
+                    std::string(op == "particles_play" ? "Particles.Play(" : "Particles.Stop(") + emitter(b, at) + ")");
             } else if (op == "trigger_on" || op == "trigger_off") {
-                line(out, depth, "Trigger.SetEnabled(" + trigger(b, at) + (op == "trigger_on" ? ", true)" : ", false)"));
+                line(out, depth,
+                     "Trigger.SetEnabled(" + trigger(b, at) + (op == "trigger_on" ? ", true)" : ", false)"));
             } else if (op == "particles_burst") {
                 const std::string e = emitter(b, at);
                 line(out, depth, "Particles.Burst(" + e + ", " + input(b, 0, at).s + ")");
             } else if (op == "path_start" || op == "path_stop" || op == "camera_ride") {
-                const char* fn = op == "path_start" ? "Path.Start(" : op == "path_stop" ? "Path.Stop(" : "Path.RideCamera(";
+                const char* fn = op == "path_start"  ? "Path.Start("
+                                 : op == "path_stop" ? "Path.Stop("
+                                                     : "Path.RideCamera(";
                 line(out, depth, fn + object(b, at).s + ")");
             } else if (op == "path_set_progress") {
                 const std::string o = object(b, at).s;
@@ -439,8 +470,8 @@ struct Gen {
                 std::string k = key(b, at);
                 Expr e = input(b, 0, at);
                 const bool notWhole = v && vs &&
-                                      (vs->kind == K::Boolean || v->op == "text" || v->op == "join" || v->op == "my_name" ||
-                                       v->op.rfind("position_", 0) == 0 ||
+                                      (vs->kind == K::Boolean || v->op == "text" || v->op == "join" ||
+                                       v->op == "my_name" || v->op.rfind("position_", 0) == 0 ||
                                        (v->op == "number" && e.s.find("FixedPoint") != std::string::npos));
                 if (notWhole) error(at, "only whole numbers can be remembered");
                 line(out, depth, "Persist.Set(" + k + ", " + e.s + ")");
@@ -469,19 +500,23 @@ struct Gen {
                 line(out, depth, "Strings.Save()");
             } else if (op == "set_ui_text") {
                 const size_t slash = b.field.find('/');
-                if (slash == std::string::npos || slash == 0 || slash + 1 == b.field.size()) error(at, "no UI text chosen");
+                if (slash == std::string::npos || slash == 0 || slash + 1 == b.field.size())
+                    error(at, "no UI text chosen");
                 const std::string cv = slash == std::string::npos ? b.field : b.field.substr(0, slash);
                 const std::string el = slash == std::string::npos ? std::string() : b.field.substr(slash + 1);
-                line(out, depth, "UI.SetText(UI.FindElement(UI.FindCanvas(" + luaString(cv) + "), " + luaString(el) + "), tostring(" +
-                                     input(b, 0, at).s + "))");
+                line(out, depth,
+                     "UI.SetText(UI.FindElement(UI.FindCanvas(" + luaString(cv) + "), " + luaString(el) +
+                         "), tostring(" + input(b, 0, at).s + "))");
             } else if (op == "fade_out" || op == "flash") {
-                line(out, depth, std::string(op == "fade_out" ? "Screen.FadeOut(" : "Screen.Flash(") + colour(b, at) + ", " +
-                                     input(b, 0, at).s + ")");
+                line(out, depth,
+                     std::string(op == "fade_out" ? "Screen.FadeOut(" : "Screen.Flash(") + colour(b, at) + ", " +
+                         input(b, 0, at).s + ")");
             } else if (op == "fade_in") {
                 line(out, depth, "Screen.FadeIn(" + input(b, 0, at).s + ")");
             } else if (op == "shake" || op == "letterbox") {
-                line(out, depth, std::string(op == "shake" ? "Screen.Shake(" : "Screen.Letterbox(") + input(b, 0, at).s +
-                                     ", " + input(b, 1, at).s + ")");
+                line(out, depth,
+                     std::string(op == "shake" ? "Screen.Shake(" : "Screen.Letterbox(") + input(b, 0, at).s + ", " +
+                         input(b, 1, at).s + ")");
             } else if (op == "trail_on" || op == "trail_off") {
                 line(out, depth, op == "trail_on" ? "Screen.Trail(1)" : "Screen.Trail(0)");
             } else {
@@ -505,8 +540,8 @@ std::string mergeParts(const std::vector<Part>& parts, Gen& g) {
     std::string out;
     for (size_t i = 0; i < parts.size(); i++) {
         if (!parts[i].stopAt.empty() && i + 1 < parts.size())
-            g.error(parts[i].stopAt, "stop would also skip stack " + std::to_string(parts[i + 1].stack) +
-                                         ", which has the same hat");
+            g.error(parts[i].stopAt,
+                    "stop would also skip stack " + std::to_string(parts[i + 1].stack) + ", which has the same hat");
         if (parts[i].code.empty()) continue;
         if (!out.empty()) out += "\n";
         out += parts[i].code;
@@ -523,8 +558,10 @@ LuaGen blocksToLua(const BlockScript& script) {
         const BlockVariable& v = script.variables[i];
         std::string at = "variable " + std::to_string(i + 1) + " (" + v.name + ")";
         std::string bad = blockNameError(v.name);
-        if (!bad.empty()) g.error(at, bad);
-        else if (g.vars.count(v.name)) g.error(at, "declared twice");
+        if (!bad.empty())
+            g.error(at, bad);
+        else if (g.vars.count(v.name))
+            g.error(at, "declared twice");
         std::string err;
         Expr e = literal(v.value, err);
         if (!err.empty()) g.error(at, err);
@@ -584,7 +621,8 @@ LuaGen blocksToLua(const BlockScript& script) {
             } else if (events) {
                 const std::string at = Gen::where(prefix, "block ", 1, blocks[0]);
                 if (!isLuaName(blocks[0].field)) {
-                    g.error(at, blocks[0].field.empty() ? "no event chosen" : "\"" + blocks[0].field + "\" is not an event's name");
+                    g.error(at, blocks[0].field.empty() ? "no event chosen"
+                                                        : "\"" + blocks[0].field + "\" is not an event's name");
                     continue;
                 }
                 arm = size_t(std::find(eventNames.begin(), eventNames.end(), blocks[0].field) - eventNames.begin());
@@ -625,7 +663,8 @@ LuaGen blocksToLua(const BlockScript& script) {
                     p.stopAt.clear();
                 }
                 if (p.player)
-                    p.code = pad(depth) + "if byPlayer == " + std::to_string(p.player) + " then\n" + p.code + pad(depth) + "end\n";
+                    p.code = pad(depth) + "if byPlayer == " + std::to_string(p.player) + " then\n" + p.code +
+                             pad(depth) + "end\n";
             }
             return mergeParts(arms[a], g);
         };
@@ -652,12 +691,14 @@ LuaGen blocksToLua(const BlockScript& script) {
             }
         } else if (events) {
             for (size_t e = 0; e < arms.size(); e++)
-                f += pad(1) + (e ? "elseif" : "if") + " eventId == TimelineEvents." + eventNames[e] + " then\n" + armBody(e, 2);
+                f += pad(1) + (e ? "elseif" : "if") + " eventId == TimelineEvents." + eventNames[e] + " then\n" +
+                     armBody(e, 2);
             f += pad(1) + "end\n";
         } else {
             f += armBody(0, 1);
         }
-        functions.push_back({std::string(hat.name), std::string(hat.params) + (byPlayer ? ", byPlayer" : ""), f, false});
+        functions.push_back(
+            {std::string(hat.name), std::string(hat.params) + (byPlayer ? ", byPlayer" : ""), f, false});
     }
 
     std::string helpers;
@@ -704,7 +745,8 @@ LuaGen blocksToLua(const BlockScript& script) {
         if (fn.name == "onUpdate") {
             std::string resumes;
             for (const std::string& t : tasks)
-                resumes += pad(1) + "if tasks." + t + " then\n" + pad(2) + "resumeTask(\"" + t + "\", dt)\n" + pad(1) + "end\n";
+                resumes += pad(1) + "if tasks." + t + " then\n" + pad(2) + "resumeTask(\"" + t + "\", dt)\n" + pad(1) +
+                           "end\n";
             if (!resumes.empty() && !fn.body.empty()) resumes += "\n";
             fn.body = resumes + fn.body;
             if (fn.onlyForTasks && tasks.empty()) continue;

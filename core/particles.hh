@@ -20,13 +20,13 @@
 
 namespace splash::particles {
 
-constexpr int kMaxEmitters = 32;          // psxsplash MAX_PARTICLE_EMITTERS
-constexpr int kMaxPerEmitter = 256;       // psxsplash MAX_PARTICLES_PER_EMITTER
+constexpr int kMaxEmitters = 32;     // psxsplash MAX_PARTICLE_EMITTERS
+constexpr int kMaxPerEmitter = 256;  // psxsplash MAX_PARTICLES_PER_EMITTER
 constexpr int kTicksPerSecond = 60;
-constexpr size_t kRecordBytes = 76;       // ParticleEmitterRecord
-constexpr uint32_t kStateBytes = 36;      // ParticleEmitterState on the PS1
-constexpr uint32_t kParticleBytes = 28;   // Particle
-constexpr uint32_t kBumpBytes = 40;       // one TexturedQuad fragment per drawn particle
+constexpr size_t kRecordBytes = 76;      // ParticleEmitterRecord
+constexpr uint32_t kStateBytes = 36;     // ParticleEmitterState on the PS1
+constexpr uint32_t kParticleBytes = 28;  // Particle
+constexpr uint32_t kBumpBytes = 40;      // one TexturedQuad fragment per drawn particle
 constexpr uint16_t kNoObject = 0xFFFF;
 constexpr uint8_t kNoAnim = 0xFF;
 constexpr uint8_t kFlagLoop = 1, kFlagAutoplay = 2;
@@ -105,7 +105,7 @@ State simulate(const Record& r, int ticks);
 
 // A command of a cutscene or animation particle track.
 struct Command {
-    int frame = 0;  // 30 a second
+    int frame = 0;   // 30 a second
     int action = 0;  // ParticleAction
     int count = 0;   // a burst's
     bool operator==(const Command&) const = default;

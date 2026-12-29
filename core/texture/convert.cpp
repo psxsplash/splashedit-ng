@@ -7,7 +7,6 @@
 
 #include "stb_image.h"
 #include "stb_image_write.h"
-
 #include "texture/internal.hh"
 
 namespace splash {
@@ -109,9 +108,9 @@ PsxTexture convertTexture(const Image& img, BitDepth depth, bool cutout, const s
     const int maxColors = depth == BitDepth::Bpp4 ? 16 : 256;
     if (fixedPalette->empty()) throw std::runtime_error("fixed palette is empty");
     if (int(fixedPalette->size()) > maxColors)
-        throw std::runtime_error("fixed palette has " + std::to_string(fixedPalette->size()) + " colours, more than the " +
-                                 std::to_string(maxColors) + " a " + std::to_string(depth == BitDepth::Bpp4 ? 4 : 8) +
-                                 " bpp texture holds");
+        throw std::runtime_error("fixed palette has " + std::to_string(fixedPalette->size()) +
+                                 " colours, more than the " + std::to_string(maxColors) + " a " +
+                                 std::to_string(depth == BitDepth::Bpp4 ? 4 : 8) + " bpp texture holds");
     t.hasPalette = true;
     t.palette = *fixedPalette;
     if (cutout) t.palette[0] = 0;
@@ -199,7 +198,8 @@ std::vector<std::string> paletteGroupMembers(const Scene& scene, const std::stri
     for (const FlatObject& fo : flatten(scene)) {
         if (!fo.activeInHierarchy || !fo.object->mesh) continue;
         for (const Material& mat : fo.object->mesh->materials) {
-            if (mat.texture.empty() || mat.paletteGroup != name || materialDepth(*fo.object->mesh, mat) != depth) continue;
+            if (mat.texture.empty() || mat.paletteGroup != name || materialDepth(*fo.object->mesh, mat) != depth)
+                continue;
             if (std::find(members.begin(), members.end(), mat.texture) != members.end()) continue;
             if (cutoutOf(mat.texture) == cutout) members.push_back(mat.texture);
         }
@@ -207,7 +207,8 @@ std::vector<std::string> paletteGroupMembers(const Scene& scene, const std::stri
     return members;
 }
 
-PaletteGroup paletteGroup(const Scene& scene, const std::string& name, BitDepth depth, bool cutout, const ImageSource& image) {
+PaletteGroup paletteGroup(const Scene& scene, const std::string& name, BitDepth depth, bool cutout,
+                          const ImageSource& image) {
     PaletteGroup g;
     g.members = paletteGroupMembers(scene, name, depth, cutout, [&](const std::string& p) -> std::optional<bool> {
         try {
@@ -262,7 +263,8 @@ TextureError measureTexture(const Image& source, const PsxTexture& t) {
         return oklab(r / n, g / n, b / n);
     };
     auto dist = [](Lab p, Lab q) {
-        return std::sqrt(double(p.l - q.l) * (p.l - q.l) + double(p.a - q.a) * (p.a - q.a) + double(p.b - q.b) * (p.b - q.b));
+        return std::sqrt(double(p.l - q.l) * (p.l - q.l) + double(p.a - q.a) * (p.a - q.a) +
+                         double(p.b - q.b) * (p.b - q.b));
     };
     TextureError e;
     double se = 0, de = 0, deb = 0;

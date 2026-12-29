@@ -22,7 +22,8 @@ namespace editor {
 // Header offsets and sizes (ShmDisplayHeader).
 namespace shm {
 inline constexpr size_t kVersion = 4, kHeaderSize = 8, kHostInput = 48, kHostPads = 52;
-inline constexpr size_t kMultitap = 60, kSlotPads = 68, kDevice = 100, kMouseDX = 108, kMouseDY = 116, kMouseButtons = 124;
+inline constexpr size_t kMultitap = 60, kSlotPads = 68, kDevice = 100, kMouseDX = 108, kMouseDY = 116,
+                        kMouseButtons = 124;
 inline constexpr size_t kV2Size = 132;
 inline constexpr uint32_t kSlotEmpty = 0xffffffff;
 // hostDevice: 0 keeps redux's port setting, 1 + n makes it device type n.
@@ -56,7 +57,8 @@ ControllerMap mapControllers(const PlayInput& in, int gamepads, bool v2);
 // setting)"; for the Play readout. A port player nothing drives is left to
 // redux's port setting, as shmInput leaves it.
 // `mouseCaptured`: what the mouse player's line says about the capture.
-std::vector<std::string> describeControllers(const PlayInput& in, const ControllerMap& m, bool v2, bool mouseCaptured = false);
+std::vector<std::string> describeControllers(const PlayInput& in, const ControllerMap& m, bool v2,
+                                             bool mouseCaptured = false);
 
 // The host's state this frame. Pads are active-low masks (bit clear =
 // pressed). Mouse motion is in host pixels since the last frame, buttons
@@ -79,7 +81,7 @@ struct ShmInput {
     std::array<uint32_t, 2> multitap{};
     std::array<std::array<uint32_t, 4>, 2> slots;  // [port][slot], 1-3 used
     std::array<uint32_t, 2> device{};
-    std::array<int32_t, 2> mouseDX{}, mouseDY{};   // to add
+    std::array<int32_t, 2> mouseDX{}, mouseDY{};  // to add
     std::array<uint32_t, 2> mouseButtons{};
     ShmInput() {
         for (auto& p : slots) p.fill(shm::kSlotEmpty);

@@ -37,9 +37,7 @@
 #define LUAI_UACNUMBER int32_t
 
 /* luaA_strtol works in a host long; keep the low 32 bits like the PS1. */
-static inline int32_t psxlua_str2number(const char *s, char **p, int base) {
-  return (int32_t)luaA_strtol(s, p, base);
-}
+static inline int32_t psxlua_str2number(const char *s, char **p, int base) { return (int32_t)luaA_strtol(s, p, base); }
 #undef lua_str2number
 #define lua_str2number(s, p) psxlua_str2number((s), (p), 10)
 #undef lua_strx2number
@@ -48,30 +46,30 @@ static inline int32_t psxlua_str2number(const char *s, char **p, int base) {
 #define PSXLUA_I32(x) ((int32_t)(uint32_t)(x))
 
 static inline int32_t psxlua_div(int32_t a, int32_t b) {
-  if (b == 0) return 0; /* never folded by lcode.c; the PS1 would trap */
-  if (b == -1) return PSXLUA_I32(0u - (uint32_t)a);
-  return a / b;
+    if (b == 0) return 0; /* never folded by lcode.c; the PS1 would trap */
+    if (b == -1) return PSXLUA_I32(0u - (uint32_t)a);
+    return a / b;
 }
 
 static inline int32_t psxlua_mod(int32_t a, int32_t b) {
-  if (b == 0 || b == -1) return 0;
-  return a % b;
+    if (b == 0 || b == -1) return 0;
+    return a % b;
 }
 
 /* psxlua's luai_numpowimpl in 32 bits: a negative exponent gives 0 unless |a| is 1. */
 static inline int32_t psxlua_pow(int32_t a, int32_t b) {
-  uint32_t base = (uint32_t)a, r = 1;
-  if (b < 0) {
-    if (a == 1) return 1;
-    if (a == -1) return (b & 1) ? -1 : 1;
-    return 0;
-  }
-  while (b) {
-    if (b & 1) r *= base;
-    base *= base;
-    b >>= 1;
-  }
-  return PSXLUA_I32(r);
+    uint32_t base = (uint32_t)a, r = 1;
+    if (b < 0) {
+        if (a == 1) return 1;
+        if (a == -1) return (b & 1) ? -1 : 1;
+        return 0;
+    }
+    while (b) {
+        if (b & 1) r *= base;
+        base *= base;
+        b >>= 1;
+    }
+    return PSXLUA_I32(r);
 }
 
 #undef luai_numadd

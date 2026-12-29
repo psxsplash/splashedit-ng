@@ -1,5 +1,3 @@
-#include "unity_import_internal.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -10,6 +8,7 @@
 
 #include "audio.hh"
 #include "disc.hh"
+#include "unity_import_internal.h"
 
 namespace splash::unity {
 
@@ -57,7 +56,9 @@ fs::path Importer::textureFile(const Ref& r, const std::string& path, bool quiet
     }
     const std::string ext = lower(f.extension().string());
     if (ext != ".png" && ext != ".jpg" && ext != ".jpeg") {
-        if (!quiet) item(ReportItem::LeftOut, path, "texture " + m_index.path(r.guid) + " is a " + ext + " file; save it as PNG to use it");
+        if (!quiet)
+            item(ReportItem::LeftOut, path,
+                 "texture " + m_index.path(r.guid) + " is a " + ext + " file; save it as PNG to use it");
         return {};
     }
     return f;
@@ -126,7 +127,8 @@ Material Importer::materialOf(const Ref& r, const std::string& path) {
         if (m_bakeDetail) {
             for (const YNode& e : props["m_TexEnvs"].seq) {
                 if (const YNode* t = e.find("_BumpMap")) detail.normal = textureFile(refOf((*t)["m_Texture"]), path);
-                if (const YNode* t = e.find("_OcclusionMap")) detail.occlusion = textureFile(refOf((*t)["m_Texture"]), path);
+                if (const YNode* t = e.find("_OcclusionMap"))
+                    detail.occlusion = textureFile(refOf((*t)["m_Texture"]), path);
             }
             for (const YNode& e : props["m_Floats"].seq) {
                 if (const YNode* v = e.find("_BumpScale")) detail.normalScale = float(v->num(1));
@@ -200,7 +202,9 @@ std::string Importer::primitive(long long fileId, const std::string& path) {
         item(ReportItem::LeftOut, path, "built-in mesh #" + std::to_string(fileId) + " is not one this import knows");
         return {};
     }
-    if (!p->exact) item(ReportItem::Changed, path, "Unity's " + p->name + " is replaced by a lower-polygon " + p->name + " of the same size");
+    if (!p->exact)
+        item(ReportItem::Changed, path,
+             "Unity's " + p->name + " is replaced by a lower-polygon " + p->name + " of the same size");
     auto it = m_primitives.find(p->name);
     if (it != m_primitives.end()) return it->second;
     std::error_code ec;
@@ -212,7 +216,8 @@ std::string Importer::primitive(long long fileId, const std::string& path) {
     return m_primitives[p->name] = rel;
 }
 
-std::optional<MeshComponent> Importer::meshOf(const UObj& o, const UComp* mf, const UComp* mr, const std::string& path) {
+std::optional<MeshComponent> Importer::meshOf(const UObj& o, const UComp* mf, const UComp* mr,
+                                              const std::string& path) {
     MeshComponent mc;
     std::vector<Material> modelMats;
     if (mf) {
@@ -227,7 +232,8 @@ std::optional<MeshComponent> Importer::meshOf(const UObj& o, const UComp* mf, co
                 return std::nullopt;
             }
             if (!canImportModel(f)) {
-                item(ReportItem::LeftOut, path, "mesh " + m_index.path(r.guid) + " is not a model file (glTF, FBX, OBJ, .blend); not imported");
+                item(ReportItem::LeftOut, path,
+                     "mesh " + m_index.path(r.guid) + " is not a model file (glTF, FBX, OBJ, .blend); not imported");
                 return std::nullopt;
             }
             ModelAsset* ma = model(r.guid, path);
@@ -250,7 +256,9 @@ std::optional<MeshComponent> Importer::meshOf(const UObj& o, const UComp* mf, co
                 mc.mesh = im.mesh;
                 modelMats = im.materials;
                 if (withMesh > 1)
-                    item(ReportItem::Changed, path, "the whole of " + m_index.path(r.guid) + " is drawn; the one mesh it uses could not be told apart");
+                    item(ReportItem::Changed, path,
+                         "the whole of " + m_index.path(r.guid) +
+                             " is drawn; the one mesh it uses could not be told apart");
             }
         }
     } else if (!o.modelMesh.empty()) {
@@ -275,8 +283,10 @@ std::optional<MeshComponent> Importer::meshOf(const UObj& o, const UComp* mf, co
         const bool overridden = ov != o.matOverrides.end();
         if (overridden) r = ov->second;
         const bool embedded = !r.guid.empty() && extOf(m_index.path(r.guid)) != ".mat";
-        if ((!mr && !overridden && k < modelMats.size()) || (embedded && k < modelMats.size())) mc.materials.push_back(modelMats[k]);
-        else mc.materials.push_back(materialOf(r, path));
+        if ((!mr && !overridden && k < modelMats.size()) || (embedded && k < modelMats.size()))
+            mc.materials.push_back(modelMats[k]);
+        else
+            mc.materials.push_back(materialOf(r, path));
     }
     return mc;
 }
@@ -323,8 +333,9 @@ std::string Importer::clipOf(const Ref& r, const std::string& path) {
         return {};
     }
     if (!canImportModel(f)) {
-        item(ReportItem::LeftOut, path, "animation clip " + m_index.path(r.guid) +
-                                            " is a Unity animation asset; only clips inside a model file (glTF, FBX, .blend) are imported");
+        item(ReportItem::LeftOut, path,
+             "animation clip " + m_index.path(r.guid) +
+                 " is a Unity animation asset; only clips inside a model file (glTF, FBX, .blend) are imported");
         return {};
     }
     ModelAsset* ma = model(r.guid, path);
@@ -352,17 +363,21 @@ std::string Importer::clipOf(const Ref& r, const std::string& path) {
     }
     const std::string model = m_index.path(r.guid);
     if (!found) {
-        item(ReportItem::Missing, path, "animation clip #" + std::to_string(r.fileId) + " is not one of the clips of " + model);
+        item(ReportItem::Missing, path,
+             "animation clip #" + std::to_string(r.fileId) + " is not one of the clips of " + model);
         return {};
     }
     const auto& takes = ma->model.clipTakes;
     const size_t i = size_t(std::find(takes.begin(), takes.end(), take) - takes.begin());
     if (i >= takes.size() || i >= ma->model.clips.size()) {
-        item(ReportItem::LeftOut, path, "animation clip '" + name + "' of " + model + " has no skeleton animation this import could bring over");
+        item(ReportItem::LeftOut, path,
+             "animation clip '" + name + "' of " + model + " has no skeleton animation this import could bring over");
         return {};
     }
     if (cut)
-        item(ReportItem::Changed, path, "animation clip '" + name + "' is a part of take '" + take + "' of " + model + "; it plays the whole take");
+        item(
+            ReportItem::Changed, path,
+            "animation clip '" + name + "' is a part of take '" + take + "' of " + model + "; it plays the whole take");
     const std::string& orig = ma->model.clips[i];
     AnimClip a;
     try {
@@ -419,7 +434,9 @@ void Importer::skinnedObject(int idx, const UComp& exp, const std::string& path,
     };
     find(idx);
     if (at < 0) {
-        item(ReportItem::LeftOut, path, "PSXSkinnedObjectExporter with no SkinnedMeshRenderer on or under it: Unity exports nothing for it either");
+        item(
+            ReportItem::LeftOut, path,
+            "PSXSkinnedObjectExporter with no SkinnedMeshRenderer on or under it: Unity exports nothing for it either");
         return;
     }
     const UObj& su = m_objs[size_t(at)];
@@ -432,7 +449,8 @@ void Importer::skinnedObject(int idx, const UComp& exp, const std::string& path,
         const YNode& fc = b["FlatVertexColor"];
         if (!fc.isNull()) {
             const auto c = colorOf(fc, {128 / 255.f, 128 / 255.f, 128 / 255.f, 1});
-            mc->flatColor = {uint8_t(std::lround(c[0] * 255)), uint8_t(std::lround(c[1] * 255)), uint8_t(std::lround(c[2] * 255))};
+            mc->flatColor = {uint8_t(std::lround(c[0] * 255)), uint8_t(std::lround(c[1] * 255)),
+                             uint8_t(std::lround(c[2] * 255))};
         }
         mc->smoothNormals = b["SmoothNormals"].flag(true);
         o.mesh = std::move(mc);
@@ -450,8 +468,9 @@ void Importer::skinnedObject(int idx, const UComp& exp, const std::string& path,
         if (!a.empty() && std::find(sk.clips.begin(), sk.clips.end(), a) == sk.clips.end()) sk.clips.push_back(a);
     }
     if (sk.clips.size() > size_t(kSkinMaxClips)) {
-        item(ReportItem::Changed, path, std::to_string(sk.clips.size()) + " animation clips, a skin plays at most " +
-                                            std::to_string(kSkinMaxClips) + ": the first " + std::to_string(kSkinMaxClips) + " are kept");
+        item(ReportItem::Changed, path,
+             std::to_string(sk.clips.size()) + " animation clips, a skin plays at most " +
+                 std::to_string(kSkinMaxClips) + ": the first " + std::to_string(kSkinMaxClips) + " are kept");
         sk.clips.resize(size_t(kSkinMaxClips));
     }
     if (sk.clips.empty()) {
@@ -459,12 +478,18 @@ void Importer::skinnedObject(int idx, const UComp& exp, const std::string& path,
         const std::string guid = smr ? refOf((*smr->body)["m_Mesh"]).guid : su.modelGuid;
         ModelAsset* ma = guid.empty() ? nullptr : model(guid, path);
         if (ma && ma->error.empty())
-            for (size_t k = 0; k < ma->model.clips.size() && k < size_t(kSkinMaxClips); ++k) sk.clips.push_back(ma->model.clips[k]);
+            for (size_t k = 0; k < ma->model.clips.size() && k < size_t(kSkinMaxClips); ++k)
+                sk.clips.push_back(ma->model.clips[k]);
         if (sk.clips.empty())
-            item(ReportItem::LeftOut, path, "no animation clip, and its model has none: psxsplash draws no skinned mesh without one, so it gets no skin");
+            item(ReportItem::LeftOut, path,
+                 "no animation clip, and its model has none: psxsplash draws no skinned mesh without one, so it gets "
+                 "no skin");
         else
-            item(ReportItem::Changed, path, "PSXSkinnedObjectExporter lists no animation clip this import could bring over; the skin plays its model's " +
-                                                std::to_string(sk.clips.size()) + " clips instead, as psxsplash draws no skinned mesh without one");
+            item(ReportItem::Changed, path,
+                 "PSXSkinnedObjectExporter lists no animation clip this import could bring over; the skin plays its "
+                 "model's " +
+                     std::to_string(sk.clips.size()) +
+                     " clips instead, as psxsplash draws no skinned mesh without one");
     }
     if (!sk.clips.empty()) o.skin = std::move(sk);
 }
@@ -484,8 +509,10 @@ void Importer::reportAssetsIn(const YNode& body) {
                             break;
                         }
                     if (cls.starts_with("PSX")) {
-                        const std::string what = cls == "PSXFontAsset" ? "font" : cls == "PSXSpriteSheet" ? "sprite sheet"
-                                               : cls == "PSXTilemap" ? "tilemap" : cls;
+                        const std::string what = cls == "PSXFontAsset"     ? "font"
+                                                 : cls == "PSXSpriteSheet" ? "sprite sheet"
+                                                 : cls == "PSXTilemap"     ? "tilemap"
+                                                                           : cls;
                         item(ReportItem::Later, "", what + " " + p + " not imported yet");
                     }
                 }

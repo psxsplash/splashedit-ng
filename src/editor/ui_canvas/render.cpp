@@ -1,8 +1,6 @@
-#include "editor/ui_canvas.hh"
-
 #include <algorithm>
-#include <climits>
 #include <cctype>
+#include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -10,6 +8,7 @@
 #include <system_error>
 
 #include "editor/document.hh"
+#include "editor/ui_canvas.hh"
 #include "editor/ui_canvas/internal.hh"
 #include "font.hh"
 #include "gpu_raster.hh"
@@ -23,7 +22,6 @@ using namespace detail;
 using splash::UICanvas;
 using splash::UIElement;
 using splash::UIElementType;
-
 
 #include "editor/ui_sysfont.inc"
 
@@ -59,9 +57,12 @@ const Assets::Texture& Assets::texture(const std::string& path, splash::BitDepth
         for (int y = 0; y < p.height; y++)
             for (int x = 0; x < p.width; x++) {
                 uint16_t w;
-                if (p.bitDepth == splash::BitDepth::Bpp16) w = p.word(x, y);
-                else if (p.bitDepth == splash::BitDepth::Bpp8) w = p.palette[(p.word(x / 2, y) >> ((x & 1) * 8)) & 0xff];
-                else w = p.palette[(p.word(x / 4, y) >> ((x & 3) * 4)) & 0xf];
+                if (p.bitDepth == splash::BitDepth::Bpp16)
+                    w = p.word(x, y);
+                else if (p.bitDepth == splash::BitDepth::Bpp8)
+                    w = p.palette[(p.word(x / 2, y) >> ((x & 1) * 8)) & 0xff];
+                else
+                    w = p.palette[(p.word(x / 4, y) >> ((x & 3) * 4)) & 0xf];
                 t.words[size_t(y) * size_t(p.width) + size_t(x)] = w;
             }
     } catch (const std::exception& ex) {
@@ -82,9 +83,9 @@ const splash::FontSheet* Assets::font(const splash::Scene& scene, const std::str
         if (error) *error = "no font named '" + name + "'";
         return nullptr;
     }
-    std::string key = def->source + "|" + std::to_string(def->size) + "|" + def->bitmap + "|" + std::to_string(def->glyphWidth) +
-                      "x" + std::to_string(def->glyphHeight) + (def->monospace ? "|m" : "|g" + std::to_string(def->gap)) +
-                      (def->greyLevels ? "|grey" : "");
+    std::string key = def->source + "|" + std::to_string(def->size) + "|" + def->bitmap + "|" +
+                      std::to_string(def->glyphWidth) + "x" + std::to_string(def->glyphHeight) +
+                      (def->monospace ? "|m" : "|g" + std::to_string(def->gap)) + (def->greyLevels ? "|grey" : "");
     for (int a : def->advances) key += "," + std::to_string(a);
     std::unique_ptr<Font>& slot = m_fonts[name];
     if (!slot || slot->key != key) {
@@ -114,11 +115,21 @@ uint8_t glyphChar(unsigned char c) { return (c < 32 || c > 127) ? uint8_t('?') :
 int blendChannel(splash::UIBlend b, int back, int front, int max) {
     int r = front;
     switch (b) {
-        case splash::UIBlend::Opaque: r = front; break;
-        case splash::UIBlend::Half: r = (back + front) / 2; break;
-        case splash::UIBlend::Add: r = back + front; break;
-        case splash::UIBlend::Subtract: r = back - front; break;
-        case splash::UIBlend::AddQuarter: r = back + front / 4; break;
+        case splash::UIBlend::Opaque:
+            r = front;
+            break;
+        case splash::UIBlend::Half:
+            r = (back + front) / 2;
+            break;
+        case splash::UIBlend::Add:
+            r = back + front;
+            break;
+        case splash::UIBlend::Subtract:
+            r = back - front;
+            break;
+        case splash::UIBlend::AddQuarter:
+            r = back + front / 4;
+            break;
     }
     return std::clamp(r, 0, max);
 }
@@ -157,7 +168,8 @@ struct Frame {
             const uint32_t b = cov[i] == 2 ? over[i] : backdrop && i < backdrop->size() ? (*backdrop)[i] : background;
             uint32_t out = 0xff000000u;
             for (int k = 0; k < 3; k++)
-                out |= uint32_t(blendChannel(blend, int((b >> (8 * k)) & 0xff), int(widen5((c >> (5 * k)) & 31)), 255)) << (8 * k);
+                out |= uint32_t(blendChannel(blend, int((b >> (8 * k)) & 0xff), int(widen5((c >> (5 * k)) & 31)), 255))
+                       << (8 * k);
             over[i] = out;
             cov[i] = 2;
         }
@@ -206,7 +218,8 @@ void drawSystemText(Frame& f, int x, int y, const std::string& text, uint16_t co
 }
 
 // Each texel is its palette entry tinted by the text colour, as the GPU draws it.
-void drawFontText(Frame& f, int x, int y, const std::string& text, const splash::FontSheet& sh, const std::array<float, 3>& color) {
+void drawFontText(Frame& f, int x, int y, const std::string& text, const splash::FontSheet& sh,
+                  const std::array<float, 3>& color) {
     const int perRow = 256 / std::max(1, sh.glyphWidth);
     for (unsigned char raw : truncateBytes(text, kTextMax)) {
         const uint8_t ch = glyphChar(raw);
@@ -236,8 +249,10 @@ void drawTriangle(Frame& f, const splash::Scene& scene, Assets& assets, const UI
         if (q[0] < -1024 || q[0] > 1023 || q[1] < -1024 || q[1] > 1023) return;
     const splash::SpriteSheet* sh = imageSheet(scene, e);
     const Assets::Texture* t = nullptr;
-    if (sh && !sh->texture.empty() && sh->cellW > 0 && sh->cellH > 0) t = &assets.texture(sh->texture, sh->bitDepth, true);
-    else if (e.sheet.empty() && !e.texture.empty()) t = &assets.texture(e.texture, e.bitDepth, e.cutout);
+    if (sh && !sh->texture.empty() && sh->cellW > 0 && sh->cellH > 0)
+        t = &assets.texture(sh->texture, sh->bitDepth, true);
+    else if (e.sheet.empty() && !e.texture.empty())
+        t = &assets.texture(e.texture, e.bitDepth, e.cutout);
     if (t && (!t->error.empty() || t->width <= 0 || t->height <= 0)) t = nullptr;
     int u0 = 0, v0 = 0, tw = t ? t->width : 1, th = t ? t->height : 1;
     if (t && sh) {
@@ -255,20 +270,23 @@ void drawTriangle(Frame& f, const splash::Scene& scene, Assets& assets, const UI
         for (size_t k = 0; k < 3; k++) c[k] = splash::uiVertexColor(byteOf(e.color[k]), byteOf(e.vertexColors[i][k]));
         q[i] = {p[i][0], p[i][1], c[0], c[1], c[2], uv[i][0], uv[i][1]};
     }
-    gpuraster::triangle(q[0], q[1], q[2], true, t != nullptr, f.s.w, f.s.h, [&](int x, int y, int cr, int cg, int cb, int u, int v) {
-        if (!t) {
-            f.put(x, y, pack5(cr >> 3, cg >> 3, cb >> 3));
-            return;
-        }
-        u += u0, v += v0;
-        if (u >= t->width || v >= t->height) {
-            f.put(x, y, pack5(31, 0, 31));  // the atlas neighbour, not known here
-            return;
-        }
-        const uint16_t w = t->words[size_t(v) * size_t(t->width) + size_t(u)];
-        if (w) f.put(x, y, pack5(std::min(31, ((w & 31) * cr) >> 7), std::min(31, (((w >> 5) & 31) * cg) >> 7),
-                                 std::min(31, (((w >> 10) & 31) * cb) >> 7)));
-    });
+    gpuraster::triangle(
+        q[0], q[1], q[2], true, t != nullptr, f.s.w, f.s.h, [&](int x, int y, int cr, int cg, int cb, int u, int v) {
+            if (!t) {
+                f.put(x, y, pack5(cr >> 3, cg >> 3, cb >> 3));
+                return;
+            }
+            u += u0, v += v0;
+            if (u >= t->width || v >= t->height) {
+                f.put(x, y, pack5(31, 0, 31));  // the atlas neighbour, not known here
+                return;
+            }
+            const uint16_t w = t->words[size_t(v) * size_t(t->width) + size_t(u)];
+            if (w)
+                f.put(x, y,
+                      pack5(std::min(31, ((w & 31) * cr) >> 7), std::min(31, (((w >> 5) & 31) * cg) >> 7),
+                            std::min(31, (((w >> 10) & 31) * cb) >> 7)));
+        });
 }
 
 // The tilemap layer (see render()); the tiles drawn, -1 for none.
@@ -316,8 +334,8 @@ int textWidth(const splash::Scene& scene, Assets& assets, const std::string& fon
     return w;
 }
 
-std::vector<uint32_t> renderSample(const splash::Scene& scene, Assets& assets, const std::string& font, const std::string& text,
-                                   uint32_t background, Screen* size) {
+std::vector<uint32_t> renderSample(const splash::Scene& scene, Assets& assets, const std::string& font,
+                                   const std::string& text, uint32_t background, Screen* size) {
     // One text element on a canvas of its own, drawn the way render() draws the scene.
     splash::Scene one;
     one.fonts = scene.fonts;
@@ -343,7 +361,8 @@ std::vector<uint32_t> renderSample(const splash::Scene& scene, Assets& assets, c
 std::vector<uint32_t> render(const splash::Scene& scene, const std::vector<bool>& show, Screen s, Assets& assets,
                              uint32_t background, std::vector<uint8_t>* covered, int* tilemapTiles,
                              const std::vector<uint32_t>* backdrop) {
-    Frame f{s, std::vector<uint16_t>(size_t(s.w) * size_t(s.h), 0), std::vector<uint8_t>(size_t(s.w) * size_t(s.h), 0), {}};
+    Frame f{
+        s, std::vector<uint16_t>(size_t(s.w) * size_t(s.h), 0), std::vector<uint8_t>(size_t(s.w) * size_t(s.h), 0), {}};
     f.backdrop = backdrop;
     f.background = background;
     // The renderer draws the tiles, then sprites, then the UI: the map is under every canvas.
@@ -351,8 +370,9 @@ std::vector<uint32_t> render(const splash::Scene& scene, const std::vector<bool>
     std::vector<int> order;
     for (int c = 0; c < int(scene.canvases.size()); c++)
         if (c < int(show.size()) && show[size_t(c)]) order.push_back(c);
-    std::stable_sort(order.begin(), order.end(),
-                     [&](int a, int b) { return scene.canvases[size_t(a)].sortOrder < scene.canvases[size_t(b)].sortOrder; });
+    std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+        return scene.canvases[size_t(a)].sortOrder < scene.canvases[size_t(b)].sortOrder;
+    });
     struct Pending {
         int x, y;
         uint16_t col;
@@ -368,7 +388,9 @@ std::vector<uint32_t> render(const splash::Scene& scene, const std::vector<bool>
             // export sets its STP, which it does on every drawn one.
             f.blend = splash::blendable(scene.canvases[size_t(c)], e) ? e.blend : splash::UIBlend::Opaque;
             switch (e.type) {
-                case UIElementType::Box: f.fill(r.x, r.y, r.w, r.h, flat(e.color)); break;
+                case UIElementType::Box:
+                    f.fill(r.x, r.y, r.w, r.h, flat(e.color));
+                    break;
                 case UIElementType::Progress: {
                     f.fill(r.x, r.y, r.w, r.h, flat(e.background));
                     const int fillW = clampi(int(uint8_t(e.value)) * r.w / 100, 0, r.w);
@@ -376,7 +398,8 @@ std::vector<uint32_t> render(const splash::Scene& scene, const std::vector<bool>
                     break;
                 }
                 case UIElementType::Line:
-                    drawLine(f, int16_t(e.from[0]), int16_t(e.from[1]), int16_t(e.to[0]), int16_t(e.to[1]), flat(e.color));
+                    drawLine(f, int16_t(e.from[0]), int16_t(e.from[1]), int16_t(e.to[0]), int16_t(e.to[1]),
+                             flat(e.color));
                     break;
                 case UIElementType::Image: {
                     // A sheet-backed image shows one cell of its sheet's texture
@@ -407,7 +430,8 @@ std::vector<uint32_t> render(const splash::Scene& scene, const std::vector<bool>
                     auto texels = [](int size, int n) {
                         std::vector<int> out(size_t(n), 0);
                         const int64_t span = n < 2 * size ? size : size - 1;
-                        for (int i = 0; i < n; i++) out[size_t(i)] = std::min(size - 1, int((2 * i * span + n) / (2 * n)));
+                        for (int i = 0; i < n; i++)
+                            out[size_t(i)] = std::min(size - 1, int((2 * i * span + n) / (2 * n)));
                         return out;
                     };
                     const std::vector<int> us = texels(tw, r.w), vs = texels(th, r.h);
@@ -419,7 +443,9 @@ std::vector<uint32_t> render(const splash::Scene& scene, const std::vector<bool>
                         }
                     break;
                 }
-                case UIElementType::Triangle: drawTriangle(f, scene, assets, e, r); break;
+                case UIElementType::Triangle:
+                    drawTriangle(f, scene, assets, e, r);
+                    break;
                 case UIElementType::Text: {
                     const std::string& font = splash::effectiveFont(scene.canvases[size_t(c)], e);
                     const int x = textLeft(e, s, textWidth(scene, assets, font, e.text));
@@ -435,7 +461,8 @@ std::vector<uint32_t> render(const splash::Scene& scene, const std::vector<bool>
     // System-font text goes out after the ordering table, queued from the
     // front-most element back, so the back-most one ends up on top.
     f.blend = splash::UIBlend::Opaque;
-    for (auto it = systemText.rbegin(); it != systemText.rend(); ++it) drawSystemText(f, it->x, it->y, *it->text, it->col);
+    for (auto it = systemText.rbegin(); it != systemText.rend(); ++it)
+        drawSystemText(f, it->x, it->y, *it->text, it->col);
 
     std::vector<uint32_t> out(f.px.size(), background);
     for (size_t i = 0; i < f.px.size(); i++) {
@@ -451,6 +478,5 @@ std::vector<uint32_t> render(const splash::Scene& scene, const std::vector<bool>
     if (covered) *covered = std::move(f.cov);
     return out;
 }
-
 
 }  // namespace editor::uic

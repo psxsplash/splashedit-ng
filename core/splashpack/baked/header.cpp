@@ -65,8 +65,8 @@ void writeHeader(BakedExport& bk) {
     // with particle emitters, which also covers a skin's 17..32 clips). A
     // scene with none of them exports exactly as before shadows existed.
     hasLights = !runtimeLights.empty();
-    const bool manySkinClips = std::any_of(skins.begin(), skins.end(),
-                                           [](const SkinOut& so) { return so.clips.size() > size_t(kSkinMaxClipsV28); });
+    const bool manySkinClips = std::any_of(
+        skins.begin(), skins.end(), [](const SkinOut& so) { return so.clips.size() > size_t(kSkinMaxClipsV28); });
     // v30's header (the shadow, background and shine words) is under v31 and v32 too.
     // v33 adds turn speed, sprint mode and the stick threshold (4 bytes at 172);
     // written only when one is not the engine default, so a default scene packs as before.
@@ -88,7 +88,17 @@ void writeHeader(BakedExport& bk) {
     const bool v30Header = hasShine || manySkinClips || hasParticles || v33;
     w.u8('S');
     w.u8('P');
-    w.u16(v37 ? kCompactMeshVersion : v36 ? 36 : v35 ? 35 : v34 ? 34 : v33 ? 33 : hasParticles ? particles::kSplashpackVersion : manySkinClips ? 31 : hasShine ? 30 : !backgrounds.empty() ? 29 : hasShadows ? 28 : 27);
+    w.u16(v37                    ? kCompactMeshVersion
+          : v36                  ? 36
+          : v35                  ? 35
+          : v34                  ? 34
+          : v33                  ? 33
+          : hasParticles         ? particles::kSplashpackVersion
+          : manySkinClips        ? 31
+          : hasShine             ? 30
+          : !backgrounds.empty() ? 29
+          : hasShadows           ? 28
+                                 : 27);
     w.u16(uint16_t(luaFiles.size()));
     w.u16(uint16_t(exporters.size()));
     res.stats.gameObjects = int(exporters.size());
@@ -144,7 +154,7 @@ void writeHeader(BakedExport& bk) {
     w.u8(uint8_t((scene.settings.edgeFade ? kRenderFlagEdgeFade : 0) |
                  ((scene.settings.reverb << kRenderFlagReverbShift) & kRenderFlagReverbMask) |
                  (scene.settings.cdReverb ? kRenderFlagCdReverb : 0)));  // render flags, was padding
-    w.u16(uint16_t(rooms.rooms.size()));  // real rooms + the catch-all, or 0
+    w.u16(uint16_t(rooms.rooms.size()));                                 // real rooms + the catch-all, or 0
     w.u16(uint16_t(rooms.portals.size()));
     w.u16(uint16_t(rooms.refs.size()));
     w.u16(uint16_t(scene.cutscenes.size()));
@@ -251,8 +261,8 @@ void writeGameObjects(BakedExport& bk) {
         // A streamed object draws nothing until the stream table attaches its region.
         w.u16(streamed[oi] ? 0 : uint16_t(e.tris.size()));
         w.i16(e.obj->script ? luaIndex(e.obj->script->lua) : int16_t(-1));
-        w.u32((e.obj->loadsActive() ? 1u : 0u) | (e.obj->skin ? 0x10u : 0u) | (e.obj->mesh && e.obj->mesh->hidden ? 0x40u : 0u) |
-              (hasLights && e.dynamicLit ? 0x10000u : 0u) |
+        w.u32((e.obj->loadsActive() ? 1u : 0u) | (e.obj->skin ? 0x10u : 0u) |
+              (e.obj->mesh && e.obj->mesh->hidden ? 0x40u : 0u) | (hasLights && e.dynamicLit ? 0x10000u : 0u) |
               (hasLights && e.dynamicLitSmooth ? 0x20000u : 0u) | (uint32_t(facingOf(*e.obj)) << 18) |
               (bk.compact[oi] ? kCompactMeshFlag : 0u));
         {
@@ -260,8 +270,8 @@ void writeGameObjects(BakedExport& bk) {
                                    [&](const FlatObject* fo) { return fo->object == e.obj; });
             w.u16(it == interactables.end() ? 0xFFFF : uint16_t(it - interactables.begin()));
         }
-        w.u16(0);       // uv offset (legacy)
-        w.u32(0);       // event mask
+        w.u16(0);  // uv offset (legacy)
+        w.u32(0);  // event mask
         const auto [toWorld, bounds] = drawnBounds(e);
         writeWorldAabb(w, toWorld, bounds, gte);
     }
@@ -317,8 +327,8 @@ void writeTriggerBoxes(BakedExport& bk) {
         // The game object the box moves with, index + 1; 0 = fixed in the world
         // (no game object, as with a bare trigger, or a streamed one, which
         // never moves). The bounds stay in world space.
-        auto ex = std::find_if(exporters.begin(), exporters.end(),
-                               [&](const ExpObject& e) { return e.obj == fo->object; });
+        auto ex =
+            std::find_if(exporters.begin(), exporters.end(), [&](const ExpObject& e) { return e.obj == fo->object; });
         const bool follows = ex != exporters.end() && !streamed[size_t(ex - exporters.begin())];
         w.u16(follows ? uint16_t(ex - exporters.begin() + 1) : 0);
         w.u16(0);
@@ -361,11 +371,12 @@ void writeInteractables(BakedExport& bk) {
         const InteractableComponent& it = *fo->object->interactable;
         // 2.4.0 needs a PSXObjectExporter on the same object; without a mesh
         // here the index is 0xFFFF.
-        auto ex = std::find_if(exporters.begin(), exporters.end(),
-                               [&](const ExpObject& e) { return e.obj == fo->object; });
+        auto ex =
+            std::find_if(exporters.begin(), exporters.end(), [&](const ExpObject& e) { return e.obj == fo->object; });
         w.i32(toWorldFixed12(it.radius * it.radius / (gte * gte)));
         w.u8(uint8_t(it.button));
-        w.u8(uint8_t((it.repeatable ? 1 : 0) | (it.showPrompt ? 2 : 0) | (it.lineOfSight ? 4 : 0) | (it.box ? 0x40 : 0)));
+        w.u8(uint8_t((it.repeatable ? 1 : 0) | (it.showPrompt ? 2 : 0) | (it.lineOfSight ? 4 : 0) |
+                     (it.box ? 0x40 : 0)));
         w.u16(it.cooldownFrames);
         w.u16(0);  // current cooldown (runtime)
         w.u16(ex == exporters.end() ? 0xFFFF : uint16_t(ex - exporters.begin()));
@@ -392,7 +403,8 @@ void writeAgents(BakedExport& bk) {
     {
         std::vector<AgentRecord> recs;
         for (const FlatObject* fo : agents) {
-            auto ex = std::find_if(exporters.begin(), exporters.end(), [&](const ExpObject& e) { return e.obj == fo->object; });
+            auto ex = std::find_if(exporters.begin(), exporters.end(),
+                                   [&](const ExpObject& e) { return e.obj == fo->object; });
             const uint16_t go = uint16_t(ex - exporters.begin());
             const int clips = fo->object->skin ? int(fo->object->skin->clips.size()) : 0;
             recs.push_back(agentRecord(*fo->object->agent, go, clips, gte));

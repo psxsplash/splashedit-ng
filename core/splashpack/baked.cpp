@@ -1,12 +1,12 @@
-#include "splashpack/internal.hh"
 #include "splashpack/baked/stages.hh"
+#include "splashpack/internal.hh"
 
 namespace splash {
 
 namespace splashpack_detail {
 
 ExportResult exportSplashpackBaked(const Scene& scene, const fs::path& root, const fs::path& out,
-                                          const ExportOptions& projectOptions, const GeneratedLua* gen) {
+                                   const ExportOptions& projectOptions, const GeneratedLua* gen) {
     using namespace baked_export;
     BakedExport bk(scene, root, out, projectOptions, gen);
     if (auto r = beginExport(bk)) return std::move(*r);

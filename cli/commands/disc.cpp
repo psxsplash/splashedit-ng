@@ -1,6 +1,8 @@
+#include "disc.hh"
+
 #include <bit>
-#include <cmath>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -10,44 +12,43 @@
 #include <iterator>
 #include <random>
 #include <stdexcept>
-#include <vector>
 #include <string>
+#include <vector>
 
-#include "luacompile.hh"
+#include "../common.h"
+#include "../parser.h"
 #include "audio.hh"
 #include "blocks.hh"
 #include "budget.hh"
-#include "disc.hh"
+#include "commands.h"
 #include "font.hh"
 #include "gpu_raster.hh"
 #include "gpudump.hh"
 #include "import.hh"
 #include "licencesim.hh"
 #include "licencetmd.hh"
+#include "luacompile.hh"
 #include "player.hh"
 #include "project_file.hh"
-#include "webexport.hh"
 #include "splashpack.hh"
 #include "texture.hh"
 #include "unity_import.hh"
-
-#include "../common.h"
-#include "../parser.h"
-#include "commands.h"
+#include "webexport.hh"
 
 namespace fs = std::filesystem;
 
 namespace cli {
 
 int cmdDisc(int argc, char** argv) {
-    Parser p("disc", "Builds a bootable disc image (.bin + .cue) of the scenes, numbered in the order given (the game "
-                     "starts in the first). With --project, the volume, licence and music tracks come from "
-                     "its project file, or its disc.json; the options override it.");
+    Parser p("disc",
+             "Builds a bootable disc image (.bin + .cue) of the scenes, numbered in the order given (the game "
+             "starts in the first). With --project, the volume, licence and music tracks come from "
+             "its project file, or its disc.json; the options override it.");
     args::PositionalList<std::string> scenesArg(p.args, "scene", "the scenes, the first one first");
     args::ValueFlag<std::string> engineArg(p.args, "psxsplash.ps-exe", "the engine, a LOADER=cdrom build", {"engine"});
     args::ValueFlag<std::string> outArg(p.args, "out.bin", "the image to write", {'o'});
-    args::ValueFlag<std::string> projectArg(p.args, "dir", "the project (default: the directory holding the first scene)",
-                                            {"project"});
+    args::ValueFlag<std::string> projectArg(
+        p.args, "dir", "the project (default: the directory holding the first scene)", {"project"});
     args::ValueFlag<std::string> licenceArg(p.args, "file|psxsplash|none",
                                             "sectors 0-15: a licence file, the built-in psxsplash one (the default), "
                                             "or none",
@@ -66,8 +67,8 @@ int cmdDisc(int argc, char** argv) {
                                              "adds a song (.xm or .mod) as MUSIC/<NAME>.XMP and .SMP; any --song "
                                              "replaces the project's list",
                                              {"song"});
-    args::Flag singleSpeedArg(p.args, "single-speed", "has the engine read the whole disc at single speed, for burned discs",
-                              {"single-speed"});
+    args::Flag singleSpeedArg(p.args, "single-speed",
+                              "has the engine read the whole disc at single speed, for burned discs", {"single-speed"});
     args::Flag archiveArg(p.args, "archive",
                           "writes the scenes' files into one LZ4 archive at LBA 23, for a LOADER=archive engine",
                           {"archive"});
@@ -112,9 +113,9 @@ int cmdDisc(int argc, char** argv) {
         if (!songs.empty()) disc.songs = songs;
         if (singleSpeed) disc.singleSpeed = true;
         const splash::VramSettings vram = splash::readProjectVram(root);
-        splash::DiscResult r = archive ? splash::exportArchiveDisc(ptrs, root, engine, outPath, names.front(), names,
-                                                                   vram, disc)
-                                       : splash::exportDisc(ptrs, root, engine, outPath, names.front(), names, vram, disc);
+        splash::DiscResult r =
+            archive ? splash::exportArchiveDisc(ptrs, root, engine, outPath, names.front(), names, vram, disc)
+                    : splash::exportDisc(ptrs, root, engine, outPath, names.front(), names, vram, disc);
         for (auto& m : r.exported.warnings) std::fprintf(stderr, "warning: %s\n", m.c_str());
         for (auto& m : r.exported.errors) std::fprintf(stderr, "error: %s\n", m.c_str());
         if (!r.exported.ok()) return 1;

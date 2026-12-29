@@ -1,11 +1,12 @@
 #include "main_screen/main_screen.h"
+
 #include "main_screen/main_screen_internal.h"
 
 namespace mainscreen {
 
 // Updates the scene for `model` imported again on the worker thread (see editor::applyReimport).
-static void reimportNow(State& st, editor::Document& doc, const std::filesystem::path& model, std::optional<bool> wasMerged,
-                        editor::StagedModel& staged) {
+static void reimportNow(State& st, editor::Document& doc, const std::filesystem::path& model,
+                        std::optional<bool> wasMerged, editor::StagedModel& staged) {
     editor::Reimported re = editor::applyReimport(doc, staged, wasMerged);
     if (!re.error.empty()) {
         notify(st, "Reimport failed: " + re.error, true);
@@ -50,8 +51,8 @@ static void updateModels(State& st, editor::Document& doc) {
         if (editor::isClipSource(doc, r.model)) {
             std::vector<std::string> problems;
             const int n = editor::refreshClipSources(doc, r.model, &problems);
-            scriptLine(nullptr, "skinclips: refreshed " + utf8(r.model.filename()) + " objects " + std::to_string(n) + " problems " +
-                                    std::to_string(problems.size()));
+            scriptLine(nullptr, "skinclips: refreshed " + utf8(r.model.filename()) + " objects " + std::to_string(n) +
+                                    " problems " + std::to_string(problems.size()));
             for (const std::string& p : problems) notify(st, "Clips not imported again: " + p, true);
             if (problems.empty()) notify(st, "Imported the clips from " + utf8(r.model.filename()) + " again", false);
             std::error_code ec;
@@ -76,19 +77,21 @@ void updateImports(State& st, editor::Document& doc, const viewport::Ps1View& vi
         const bool re = !rq.reimport.empty();
         const std::string name = utf8((re ? rq.reimport : rq.file).filename());
         switch (o.kind) {
-        case editor::ModelImports::Outcome::Dropped:
-            notify(st, "Import of " + name + " dropped: another scene was opened", false);
-            break;
-        case editor::ModelImports::Outcome::Cancelled:
-            notify(st, (re ? "Reimport of " : "Import of ") + name + " cancelled", false);
-            break;
-        case editor::ModelImports::Outcome::Failed:
-            notify(st, (re ? "Reimport failed: " : "Import failed: ") + o.error, true);
-            break;
-        case editor::ModelImports::Outcome::Ready:
-            if (re) reimportNow(st, doc, rq.reimport, rq.wasMerged, o.staged);
-            else placeModelFile(st, doc, view, rq.file, rq.to, o.staged);
-            break;
+            case editor::ModelImports::Outcome::Dropped:
+                notify(st, "Import of " + name + " dropped: another scene was opened", false);
+                break;
+            case editor::ModelImports::Outcome::Cancelled:
+                notify(st, (re ? "Reimport of " : "Import of ") + name + " cancelled", false);
+                break;
+            case editor::ModelImports::Outcome::Failed:
+                notify(st, (re ? "Reimport failed: " : "Import failed: ") + o.error, true);
+                break;
+            case editor::ModelImports::Outcome::Ready:
+                if (re)
+                    reimportNow(st, doc, rq.reimport, rq.wasMerged, o.staged);
+                else
+                    placeModelFile(st, doc, view, rq.file, rq.to, o.staged);
+                break;
         }
     }
 }
@@ -112,12 +115,14 @@ void setPanelDetached(State& st, editor::DetachPanel panel, bool detached) {
     // The game's window takes the keyboard as it opens; back beside the tab
     // it keeps it until a click elsewhere.
     if (panel == editor::DetachPanel::Game && detached && p.cons[0].game.attached()) p.gameFocus = true;
-    if (panel == editor::DetachPanel::Console && !detached && consoleTabShown(st)) st.bottomTab = State::BottomTab::Console;
+    if (panel == editor::DetachPanel::Console && !detached && consoleTabShown(st))
+        st.bottomTab = State::BottomTab::Console;
     if (panel == editor::DetachPanel::Project && !detached) {
         st.bottomTab = State::BottomTab::Project;
         st.assets.open = true;
     }
-    if (panel == editor::DetachPanel::Timeline && !detached && st.timeline.open) st.bottomTab = State::BottomTab::Timeline;
+    if (panel == editor::DetachPanel::Timeline && !detached && st.timeline.open)
+        st.bottomTab = State::BottomTab::Timeline;
     if (panel == editor::DetachPanel::Timeline) st.timeline.refit();
     // The Scene view back: its tab in front, so it shows where it was.
     if (panel == editor::DetachPanel::View && !detached) st.scripts.showScene();
@@ -173,7 +178,8 @@ static void viewAway(State& st, ImDrawList* dl, ImRect r) {
 // Project panel, the Timeline or the Scene view (rendered in the main GL
 // context, its texture drawn here). The last five take the editor's keyboard
 // shortcuts while their window has the focus, as the main window does.
-void drawPanelWindow(State& st, editor::Document& doc, viewport::Ps1View& view, editor::DetachPanel panel, ImVec2 size) {
+void drawPanelWindow(State& st, editor::Document& doc, viewport::Ps1View& view, editor::DetachPanel panel,
+                     ImVec2 size) {
     using editor::DetachPanel;
     State::Play& p = st.play;
     Fonts& f = fonts();
@@ -189,8 +195,8 @@ void drawPanelWindow(State& st, editor::Document& doc, viewport::Ps1View& view, 
     const float g = size::gutter, headH = size::field + 12;
     const ImRect head(ImVec2(g, g), ImVec2(size.x - g, g + headH));
     const char* title = editor::detachPanelTitle(panel);
-    text(dl, ImVec2(head.Min.x + space::sm, head.GetCenter().y - measure(f.semibold, type::body, title).y * 0.5f), f.semibold, type::body,
-         color::text, title);
+    text(dl, ImVec2(head.Min.x + space::sm, head.GetCenter().y - measure(f.semibold, type::body, title).y * 0.5f),
+         f.semibold, type::body, color::text, title);
     const float aw = buttonWidth(icon::panelTop, "Attach");
     const ImVec2 ap(head.Max.x - aw, head.GetCenter().y - (size::field + 6) * 0.5f);
     static const char* const tips[editor::kDetachPanels] = {
@@ -201,7 +207,8 @@ void drawPanelWindow(State& st, editor::Document& doc, viewport::Ps1View& view, 
         "Put the Project panel back in the editor's bottom dock",
         "Put the Timeline back in the editor's bottom dock",
         "Put the Scene view back in the middle of the editor's window"};
-    const bool attach = button((name + ".attach").c_str(), ap, icon::panelTop, "Attach", ButtonKind::Ghost, nullptr, tips[size_t(panel)]);
+    const bool attach = button((name + ".attach").c_str(), ap, icon::panelTop, "Attach", ButtonKind::Ghost, nullptr,
+                               tips[size_t(panel)]);
     nameRect(name + ".attach", ImRect(ap, ap + ImVec2(aw, size::field + 6)));
     const ImRect body(ImVec2(g, head.Max.y + g), ImVec2(size.x - g, size.y - g));
     std::string drawn;
@@ -214,8 +221,9 @@ void drawPanelWindow(State& st, editor::Document& doc, viewport::Ps1View& view, 
         nameRect("console.window", body);
         const float pad = 10;
         ImGui::SetCursorScreenPos(body.Min + ImVec2(pad, pad));
-        ImGui::BeginChild("##consolewindow", body.GetSize() - ImVec2(pad * 2, pad * 2), ImGuiChildFlags_None,
-                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground);
+        ImGui::BeginChild(
+            "##consolewindow", body.GetSize() - ImVec2(pad * 2, pad * 2), ImGuiChildFlags_None,
+            ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground);
         consoleStack(st, doc, true);
         ImGui::EndChild();
         drawn = !p.cons[0].emu.output().empty() ? " output" : " empty";
@@ -273,7 +281,8 @@ void drawPanelWindow(State& st, editor::Document& doc, viewport::Ps1View& view, 
 // sent to a game that has the debugger on.
 static void breakpointsChanged(State& st, const editor::Document& doc) {
     std::string err;
-    if (!editor::saveBreakpoints(doc.projectRoot(), st.breakpoints, &err)) notify(st, "Breakpoints not saved: " + err, true);
+    if (!editor::saveBreakpoints(doc.projectRoot(), st.breakpoints, &err))
+        notify(st, "Breakpoints not saved: " + err, true);
     State::Play& p = st.play;
     if (!p.debugOn || !p.cons[0].emu.running()) return;
     editor::writeBreakpointsFile(playDir(), st.breakpoints, ++p.bpGeneration);
@@ -292,7 +301,8 @@ void debuggerAction(State& st, const editor::Document& doc, ui::DebuggerPanel::A
     const editor::DebugStop& s = p.debug.stop();
     if (a == ui::DebuggerPanel::Action::Show) {
         std::string err;
-        const std::filesystem::path file = doc.projectRoot() / std::filesystem::path(std::u8string(s.chunk.begin(), s.chunk.end()));
+        const std::filesystem::path file =
+            doc.projectRoot() / std::filesystem::path(std::u8string(s.chunk.begin(), s.chunk.end()));
         if (!st.scripts.showLine(file, s.line, &err)) notify(st, err, true);
         return;
     }
@@ -330,7 +340,9 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
     st.debugger.open = st.play.debugOn && st.play.cons[0].emu.running() && st.play.debug.on();
     if (st.debugger.open && st.debugger.shows != st.debuggerShows) st.bottomTab = State::BottomTab::Debugger;
     if (!st.debugger.open && st.bottomTab == State::BottomTab::Debugger)
-        st.bottomTab = st.frame.open ? State::BottomTab::Frame : timelineDocked(st) ? State::BottomTab::Timeline : State::BottomTab::Project;
+        st.bottomTab = st.frame.open        ? State::BottomTab::Frame
+                       : timelineDocked(st) ? State::BottomTab::Timeline
+                                            : State::BottomTab::Project;
     st.debuggerWasOpen = st.debugger.open;
     st.debuggerShows = st.debugger.shows;
     // The project's breakpoints come with it.
@@ -340,7 +352,8 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
     }
     // A new Play brings the docked console to the front.
     if (!consoleTabShown(st) && st.bottomTab == State::BottomTab::Console) st.bottomTab = State::BottomTab::Project;
-    if (consoleTabShown(st) && st.play.cons[0].emu.running() && !st.consoleWasRunning) st.bottomTab = State::BottomTab::Console;
+    if (consoleTabShown(st) && st.play.cons[0].emu.running() && !st.consoleWasRunning)
+        st.bottomTab = State::BottomTab::Console;
     st.consoleWasRunning = st.play.cons[0].emu.running();
     // The Project panel out in its own window (#345): another tab in front,
     // or with none the dock goes and the middle panel takes its height.
@@ -363,7 +376,8 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
     if (!doc.inPrefabMode()) st.live.update(doc, ImGui::GetTime());
     if (namedRectsOn()) {
         // Scripted tests: where the document is, and every instance with how many objects it holds.
-        std::string line = "prefabs: " + (doc.inPrefabMode() ? "editing " + doc.prefabFile() : std::string("scene ") + doc.sceneStem());
+        std::string line = "prefabs: " + (doc.inPrefabMode() ? "editing " + doc.prefabFile()
+                                                             : std::string("scene ") + doc.sceneStem());
         std::function<int(const splash::Object&)> count = [&](const splash::Object& o) {
             int n = 0;
             for (const splash::Object& c : o.children) n += 1 + count(c);
@@ -371,8 +385,8 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
         };
         for (const splash::FlatObject& fo : splash::flatten(doc.scene()))
             if (!fo.object->prefab.empty())
-                line += " | " + fo.object->name + "=" + fo.object->prefab + (fo.object->prefabResolved ? "" : "!") + ":" +
-                        std::to_string(count(*fo.object));
+                line += " | " + fo.object->name + "=" + fo.object->prefab + (fo.object->prefabResolved ? "" : "!") +
+                        ":" + std::to_string(count(*fo.object));
         scriptLine("prefabs", line);
     }
     updatePlay(st, doc);
@@ -408,7 +422,9 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
         std::vector<std::filesystem::path> files;
         for (const std::string& p : editor::sceneScripts(doc)) files.push_back(doc.resolve(p));
         const int tabs = st.scripts.rewriteUnsaved(files, r->lua) + st.scripts.rewriteUnsavedBlocks(files, r->blocks);
-        notify(st, r->summary + (tabs ? "; also in " + std::to_string(tabs) + " unsaved script tab" + (tabs == 1 ? "" : "s") : ""),
+        notify(st,
+               r->summary +
+                   (tabs ? "; also in " + std::to_string(tabs) + " unsaved script tab" + (tabs == 1 ? "" : "s") : ""),
                false);
     }
     // Rewritten on disk (the rename, its undo or redo): clean tabs reload.
@@ -453,11 +469,16 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
         if (st.scripts.sceneShown() && !st.sceneTabWas) st.raisePanel[size_t(editor::DetachPanel::View)] = true;
         const bool gameThere = st.play.cons[0].game.attached() && !st.play.tools.gameWindow.detached;
         if (st.scripts.sceneShown() && !gameThere && (tl || fr || co || db || (pr && st.assets.open))) {
-            if (tl) st.timeline.fill(body);
-            else if (fr) st.frame.fill(body);
-            else if (co) st.consoleRect = body;
-            else if (db) st.debugger.fill(body);
-            else st.assets.fill(body);
+            if (tl)
+                st.timeline.fill(body);
+            else if (fr)
+                st.frame.fill(body);
+            else if (co)
+                st.consoleRect = body;
+            else if (db)
+                st.debugger.fill(body);
+            else
+                st.assets.fill(body);
             roomTaken = true;
         } else {
             body = tl   ? st.timeline.dock(body, dockH)
@@ -507,7 +528,8 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
         editor::Preview pv = tl || (timelineOut(st) && st.timeline.open) ? st.timeline.preview(doc) : editor::Preview{};
         // The Skinned animation section's pose, while the section is on screen.
         const State::SkinPreview& sp = st.skinPreview;
-        if (sp.on && !sp.object.empty() && sp.drawnFrame >= ImGui::GetFrameCount() - 1) pv.objects[sp.object].skin = sp.pose;
+        if (sp.on && !sp.object.empty() && sp.drawnFrame >= ImGui::GetFrameCount() - 1)
+            pv.objects[sp.object].skin = sp.pose;
         view.setPreview(pv);
     }
     {
@@ -544,10 +566,11 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
     } else {
         st.scripts.setBlockContext(blockContext(doc));
         st.scripts.setBreakpoints(&st.breakpoints, doc.projectRoot());
-        st.scripts.setStopLine(st.play.debug.stopped() ? st.play.debug.stop().chunk : std::string(), st.play.debug.stop().line);
-        scriptLine("debug.stopline", st.play.debug.stopped() ? "luaeditor: stop line " + st.play.debug.stop().chunk + ":" +
-                                                                    std::to_string(st.play.debug.stop().line)
-                                                              : std::string("luaeditor: stop line none"));
+        st.scripts.setStopLine(st.play.debug.stopped() ? st.play.debug.stop().chunk : std::string(),
+                               st.play.debug.stop().line);
+        scriptLine("debug.stopline", st.play.debug.stopped() ? "luaeditor: stop line " + st.play.debug.stop().chunk +
+                                                                   ":" + std::to_string(st.play.debug.stop().line)
+                                                             : std::string("luaeditor: stop line none"));
         st.scripts.draw(dl, body);
         if (st.scripts.takeBreakpointsChanged()) breakpointsChanged(st, doc);
         st.viewportRect = ImRect();
@@ -579,8 +602,10 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
         const std::filesystem::path rel = std::filesystem::relative(*conv, doc.projectRoot(), ec);
         const std::string from = ec ? utf8(conv->generic_u8string()) : utf8(rel.generic_u8string());
         const editor::AssetOp op = st.assets.convertBlocks(doc, from);
-        if (op.error.empty()) scriptLine(nullptr, "blocks: converted " + from + " -> " + op.path);
-        else scriptLine(nullptr, "blocks: convert refused: " + op.error);
+        if (op.error.empty())
+            scriptLine(nullptr, "blocks: converted " + from + " -> " + op.path);
+        else
+            scriptLine(nullptr, "blocks: convert refused: " + op.error);
     }
     for (const auto& [from, to] : editor::takeAssetMoves()) st.scripts.moved(from, to);
     if (std::string why = editor::takeAssetHistoryError(); !why.empty()) notify(st, why, true);
@@ -601,7 +626,8 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
                 }
         if (under.empty()) dl->AddRect(mid.Min, mid.Max, color::accent, radius::card, 0, 2.0f);
         Fonts& f = fonts();
-        const std::string hintText = under.empty() ? std::string("Drop to add the model to the scene") : "Drop to add the model under " + under;
+        const std::string hintText =
+            under.empty() ? std::string("Drop to add the model to the scene") : "Drop to add the model under " + under;
         const char* hint = hintText.c_str();
         ImVec2 hs = measure(f.medium, type::body, hint);
         ImRect pill(ImVec2((mid.Min.x + mid.Max.x - hs.x) * 0.5f - space::md, mid.Max.y - 56),

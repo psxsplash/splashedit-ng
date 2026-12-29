@@ -1,8 +1,6 @@
 // Internals shared by the disc image writers (core/disc/*.cpp); not part of the public disc.hh API.
 #pragma once
 
-#include "disc.hh"
-
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -11,6 +9,8 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+#include "disc.hh"
 
 namespace splash::disc_detail {
 
@@ -73,7 +73,6 @@ void checkTrackCount(size_t tracks);
 // movie.cpp
 std::string lowerExtension(const fs::path& file);
 std::string numbers(const std::vector<uint32_t>& v);
-
 
 // Raw sectors in order into a .bin, then its .cue.
 class ImageWriter {

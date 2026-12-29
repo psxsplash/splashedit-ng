@@ -21,13 +21,14 @@
 #endif
 #include <windows.h>
 #else
-#include <cerrno>
-#include <csignal>
-#include <ctime>
 #include <fcntl.h>
 #include <spawn.h>
 #include <sys/wait.h>
 #include <unistd.h>
+
+#include <cerrno>
+#include <csignal>
+#include <ctime>
 extern char** environ;
 #endif
 
@@ -109,8 +110,10 @@ std::wstring quoteArg(const std::wstring& a) {
             r.append(slashes * 2, L'\\');
             break;
         }
-        if (*it == L'"') r.append(slashes * 2 + 1, L'\\');
-        else r.append(slashes, L'\\');
+        if (*it == L'"')
+            r.append(slashes * 2 + 1, L'\\');
+        else
+            r.append(slashes, L'\\');
         r += *it;
     }
     return r + L"\"";
@@ -143,9 +146,11 @@ Ran run(const std::vector<fs::path>& args, const fs::path& out, const fs::path& 
     std::wstring cmd;
     for (const fs::path& a : args) cmd += (cmd.empty() ? L"" : L" ") + quoteArg(a.wstring());
     SECURITY_ATTRIBUTES sa{sizeof sa, nullptr, TRUE};
-    Handle o(CreateFileW(out.c_str(), GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
+    Handle o(
+        CreateFileW(out.c_str(), GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
     if (!o.h) throw std::runtime_error("could not write " + u8(out) + ": " + winError(GetLastError()));
-    Handle e(CreateFileW(err.c_str(), GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
+    Handle e(
+        CreateFileW(err.c_str(), GENERIC_WRITE, FILE_SHARE_READ, &sa, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr));
     if (!e.h) throw std::runtime_error("could not write " + u8(err) + ": " + winError(GetLastError()));
     Handle in(CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, nullptr));
     if (!in.h) throw std::runtime_error("could not open NUL: " + winError(GetLastError()));
@@ -164,7 +169,8 @@ Ran run(const std::vector<fs::path>& args, const fs::path& out, const fs::path& 
         LPPROC_THREAD_ATTRIBUTE_LIST a;
         ~Attrs() { DeleteProcThreadAttributeList(a); }
     } attrsGuard{attrs};
-    if (!UpdateProcThreadAttribute(attrs, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherit, sizeof inherit, nullptr, nullptr))
+    if (!UpdateProcThreadAttribute(attrs, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherit, sizeof inherit, nullptr,
+                                   nullptr))
         throw std::runtime_error("could not run Blender: " + winError(GetLastError()));
 
     STARTUPINFOEXW si{};
@@ -195,8 +201,10 @@ Ran run(const std::vector<fs::path>& args, const fs::path& out, const fs::path& 
     const bool inJob = job.h && AssignProcessToJobObject(job.h, pi.hProcess);
     ResumeThread(pi.hThread);
     auto kill = [&] {
-        if (inJob) TerminateJobObject(job.h, 1);
-        else TerminateProcess(pi.hProcess, 1);
+        if (inJob)
+            TerminateJobObject(job.h, 1);
+        else
+            TerminateProcess(pi.hProcess, 1);
         WaitForSingleObject(pi.hProcess, INFINITE);
     };
     const ULONGLONG start = GetTickCount64();
@@ -358,22 +366,25 @@ void exportBlend(const fs::path& blend, const fs::path& glb, const std::atomic<b
                                  "blender on PATH");
     // One line: a newline in an argument is one more thing to go wrong in a
     // Windows command line.
-    const std::string expr = "import bpy; bpy.ops.export_scene.gltf(filepath=" + pyString(u8(fs::path(glb.generic_u8string()))) +
-                             ", export_format='GLB', export_apply=True, export_animations=True, export_skins=True)";
+    const std::string expr =
+        "import bpy; bpy.ops.export_scene.gltf(filepath=" + pyString(u8(fs::path(glb.generic_u8string()))) +
+        ", export_format='GLB', export_apply=True, export_animations=True, export_skins=True)";
     const fs::path out = glb.parent_path() / "blender-stdout.txt";
     const fs::path err = glb.parent_path() / "blender-stderr.txt";
     std::error_code ec;
     fs::remove(glb, ec);
     if (cancel && cancel->load()) throw BlendCancelled(what + ": import cancelled");
     const Ran ran =
-        run({blender, "--background", fs::absolute(blend), "--python-exit-code", "1", "--python-expr", expr}, out, err, cancel);
+        run({blender, "--background", fs::absolute(blend), "--python-exit-code", "1", "--python-expr", expr}, out, err,
+            cancel);
     if (ran.how != Ran::Exited) fs::remove(glb, ec);  // half written
     if (ran.how == Ran::Cancelled) throw BlendCancelled(what + ": import cancelled");
     // Blender prints most of its own errors to stdout, Python's to stderr.
     std::string said = tail(err);
     if (said.empty()) said = tail(out);
     if (ran.how == Ran::TimedOut)
-        throw std::runtime_error(what + ": Blender did not finish exporting it within " + std::to_string(kTimeoutSeconds) +
+        throw std::runtime_error(what + ": Blender did not finish exporting it within " +
+                                 std::to_string(kTimeoutSeconds) +
                                  " s. Export it from Blender as glTF (.glb) and import that instead" +
                                  (said.empty() ? std::string() : ". Blender said:" + said));
     if (ran.code != 0)
@@ -382,8 +393,8 @@ void exportBlend(const fs::path& blend, const fs::path& glb, const std::atomic<b
                                  "), or export it from Blender as glTF (.glb) and import that instead" +
                                  (said.empty() ? std::string() : ". Blender said:" + said));
     if (!isFile(glb))
-        throw std::runtime_error(what + ": Blender finished without writing the glTF export. Check that " + u8(blender) +
-                                 " is Blender 2.8 or later with the glTF exporter enabled" +
+        throw std::runtime_error(what + ": Blender finished without writing the glTF export. Check that " +
+                                 u8(blender) + " is Blender 2.8 or later with the glTF exporter enabled" +
                                  (said.empty() ? std::string() : ". Blender said:" + said));
 }
 

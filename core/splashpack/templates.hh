@@ -72,7 +72,8 @@ void addDecals(std::vector<ExpObject>& exporters, std::deque<PsxTexture>& textur
             texIndex = int(e.textures.size());
             e.textures.push_back(tex);
         }
-        const Quat inv{-e.flat->worldRotation.x, -e.flat->worldRotation.y, -e.flat->worldRotation.z, e.flat->worldRotation.w};
+        const Quat inv{-e.flat->worldRotation.x, -e.flat->worldRotation.y, -e.flat->worldRotation.z,
+                       e.flat->worldRotation.w};
         for (const DecalPiece& p : b.pieces) {
             const Vec3 n = rotate(inv, p.worldNormal);
             PsxTri t{};
@@ -92,16 +93,16 @@ void addDecals(std::vector<ExpObject>& exporters, std::deque<PsxTexture>& textur
             for (const DecalCorner& c : p.c) bb.encapsulate(c.local);
         e.pieceBounds = bb;
         if (e.tris.size() > 65535)
-            res.errors.push_back(e.obj->name + ": " + std::to_string(e.tris.size()) + " triangles with its decal, more than 65535");
+            res.errors.push_back(e.obj->name + ": " + std::to_string(e.tris.size()) +
+                                 " triangles with its decal, more than 65535");
     }
 }
 
 template <typename ImageFor>
-void prepareUi(const Scene& scene, const std::vector<UICanvas>& canvases, const fs::path& root, const VramSettings& vs, ImageFor& imageFor,
-               std::deque<PsxTexture>& store, std::vector<std::vector<PsxTexture*>>& uiTextures,
-               std::vector<std::vector<int>>& uiSheets, bool shareSheets,
-               std::vector<FontSheet>& sheets, std::vector<std::array<int, 2>>& fontVram,
-               std::map<std::string, int>& fontIndex, ExportResult& res) {
+void prepareUi(const Scene& scene, const std::vector<UICanvas>& canvases, const fs::path& root, const VramSettings& vs,
+               ImageFor& imageFor, std::deque<PsxTexture>& store, std::vector<std::vector<PsxTexture*>>& uiTextures,
+               std::vector<std::vector<int>>& uiSheets, bool shareSheets, std::vector<FontSheet>& sheets,
+               std::vector<std::array<int, 2>>& fontVram, std::map<std::string, int>& fontIndex, ExportResult& res) {
     if (canvases.size() > size_t(kUiMaxCanvases))
         res.errors.push_back(std::to_string(canvases.size()) + " UI canvases, psxsplash loads at most " +
                              std::to_string(kUiMaxCanvases));
@@ -119,7 +120,9 @@ void prepareUi(const Scene& scene, const std::vector<UICanvas>& canvases, const 
         int y, end;
     } bins[2] = {{0, 256}, {256, kScreenFxMaskY}};
     auto clash = [&](int x, int y, int w, int h) {
-        auto hit = [&](int ax, int ay, int aw, int ah) { return ax < x + w && x < ax + aw && ay < y + h && y < ay + ah; };
+        auto hit = [&](int ax, int ay, int aw, int ah) {
+            return ax < x + w && x < ax + aw && ay < y + h && y < ay + ah;
+        };
         for (const auto& a : vs.prohibited)
             if (hit(a.x, a.y, a.w, a.h)) return true;
         if (hit(0, 0, vs.resolutionX, vs.resolutionY)) return true;
@@ -144,7 +147,8 @@ void prepareUi(const Scene& scene, const std::vector<UICanvas>& canvases, const 
         const int rows = sh.vramRows();
         for (Bin& b : bins) {
             const int end = sh.grey && &b == &bins[0] && bins[1].y == bins[0].end ? b.end + 1 : b.end;
-            if (b.y + rows <= end && !clash(960, b.y, 64, sh.height) && !(sh.grey && clash(960, b.y + sh.height, 16, 1))) {
+            if (b.y + rows <= end && !clash(960, b.y, 64, sh.height) &&
+                !(sh.grey && clash(960, b.y + sh.height, 16, 1))) {
                 fontVram.push_back({960, b.y});
                 b.y += rows;
                 if (b.y > bins[1].y) bins[1].y = b.y;
@@ -172,7 +176,8 @@ void prepareUi(const Scene& scene, const std::vector<UICanvas>& canvases, const 
         uiTextures[ci].assign(cv.elements.size(), nullptr);
         uiSheets[ci].assign(cv.elements.size(), -1);
         if (!cv.defaultFont.empty() && !fontIndex.count(cv.defaultFont))
-            res.errors.push_back("canvas '" + cv.name + "': no UI font named '" + cv.defaultFont + "' (its default font)");
+            res.errors.push_back("canvas '" + cv.name + "': no UI font named '" + cv.defaultFont +
+                                 "' (its default font)");
         for (size_t ei = 0; ei < cv.elements.size(); ei++) {
             const UIElement& e = cv.elements[ei];
             std::string where = "canvas '" + cv.name + "', element '" + e.name + "'";
@@ -204,7 +209,8 @@ void prepareUi(const Scene& scene, const std::vector<UICanvas>& canvases, const 
                 // sprite table); a loader pack has no sprite table, so there it
                 // gets a copy of the sheet's texture of its own.
                 const auto& ss = scene.spriteSheets;
-                const auto it = std::find_if(ss.begin(), ss.end(), [&](const SpriteSheet& s) { return s.name == e.sheet; });
+                const auto it =
+                    std::find_if(ss.begin(), ss.end(), [&](const SpriteSheet& s) { return s.name == e.sheet; });
                 if (it == ss.end()) {
                     res.errors.push_back(where + ": no sprite sheet named '" + e.sheet + "'");
                     continue;
@@ -221,8 +227,8 @@ void prepareUi(const Scene& scene, const std::vector<UICanvas>& canvases, const 
                 if (sh.cellW > 0 && sh.cellH > 0) {
                     const int cols = img->width / sh.cellW, rows = img->height / sh.cellH;
                     if (e.cell < 0 || e.cell >= cols * rows) {
-                        res.errors.push_back(where + ": cell " + std::to_string(e.cell) + " is outside sprite sheet '" + sh.name +
-                                             "', which has " + std::to_string(cols * rows) + " cells (0.." +
+                        res.errors.push_back(where + ": cell " + std::to_string(e.cell) + " is outside sprite sheet '" +
+                                             sh.name + "', which has " + std::to_string(cols * rows) + " cells (0.." +
                                              std::to_string(cols * rows - 1) + ")");
                         continue;
                     }

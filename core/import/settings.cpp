@@ -7,12 +7,15 @@ using namespace importimpl;
 namespace {
 
 // Same float handling as the scene files.
-using json = nlohmann::basic_json<nlohmann::ordered_map, std::vector, std::string, bool, std::int64_t, std::uint64_t, float>;
+using json =
+    nlohmann::basic_json<nlohmann::ordered_map, std::vector, std::string, bool, std::int64_t, std::uint64_t, float>;
 
 const std::pair<const char*, UpAxis> kUpAxes[] = {{"file", UpAxis::File}, {"y", UpAxis::YUp}, {"z", UpAxis::ZUp}};
 const std::pair<const char*, Normals> kNormals[] = {{"import", Normals::Import}, {"recompute", Normals::Recompute}};
-const std::pair<const char*, DynamicLighting> kLighting[] = {
-    {"auto", DynamicLighting::Auto}, {"on", DynamicLighting::On}, {"off", DynamicLighting::Off}, {"smooth", DynamicLighting::Smooth}};
+const std::pair<const char*, DynamicLighting> kLighting[] = {{"auto", DynamicLighting::Auto},
+                                                             {"on", DynamicLighting::On},
+                                                             {"off", DynamicLighting::Off},
+                                                             {"smooth", DynamicLighting::Smooth}};
 
 template <typename E, size_t N>
 E enumFrom(const json& j, const std::pair<const char*, E> (&table)[N], const std::string& key) {

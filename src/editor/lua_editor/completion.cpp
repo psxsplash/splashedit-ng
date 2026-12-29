@@ -1,5 +1,3 @@
-#include "editor/lua_editor.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -14,9 +12,10 @@
 #include <system_error>
 #include <unordered_map>
 
+#include "editor/lua_editor.hh"
+#include "editor/lua_editor/internal.hh"
 #include "luacompile.hh"
 #include "timelineevents.hh"
-#include "editor/lua_editor/internal.hh"
 
 namespace editor::lua {
 
@@ -45,24 +44,36 @@ static int matchScore(std::string_view label, std::string_view prefix) {
 
 static ItemKind kindOf(const ApiSymbol& s) {
     switch (s.kind) {
-        case ApiKind::Table: return ItemKind::ApiTable;
-        case ApiKind::Function: return ItemKind::ApiFunction;
-        case ApiKind::Constant: return ItemKind::ApiConstant;
-        case ApiKind::Callback: return ItemKind::Callback;
+        case ApiKind::Table:
+            return ItemKind::ApiTable;
+        case ApiKind::Function:
+            return ItemKind::ApiFunction;
+        case ApiKind::Constant:
+            return ItemKind::ApiConstant;
+        case ApiKind::Callback:
+            return ItemKind::Callback;
     }
     return ItemKind::ApiFunction;
 }
 
 static int kindRank(ItemKind k) {
     switch (k) {
-        case ItemKind::Local: return 0;
-        case ItemKind::Function: return 0;
-        case ItemKind::Field: return 1;
-        case ItemKind::Callback: return 1;
-        case ItemKind::ApiFunction: return 1;
-        case ItemKind::ApiConstant: return 1;
-        case ItemKind::ApiTable: return 2;
-        case ItemKind::Keyword: return 3;
+        case ItemKind::Local:
+            return 0;
+        case ItemKind::Function:
+            return 0;
+        case ItemKind::Field:
+            return 1;
+        case ItemKind::Callback:
+            return 1;
+        case ItemKind::ApiFunction:
+            return 1;
+        case ItemKind::ApiConstant:
+            return 1;
+        case ItemKind::ApiTable:
+            return 2;
+        case ItemKind::Keyword:
+            return 3;
     }
     return 3;
 }
@@ -75,7 +86,8 @@ Completions complete(const std::vector<std::string>& lines, Pos p, bool force, c
 
     // Nothing inside comments and strings.
     {
-        std::vector<std::vector<Token>> toks = tokenize(std::vector<std::string>(lines.begin(), lines.begin() + p.line + 1));
+        std::vector<std::vector<Token>> toks =
+            tokenize(std::vector<std::string>(lines.begin(), lines.begin() + p.line + 1));
         for (const Token& t : toks.back())
             if ((t.kind == Tok::Comment || t.kind == Tok::String || t.kind == Tok::Error) && t.col < p.col &&
                 (p.col < t.col + t.len || (p.col == t.col + t.len && (t.kind != Tok::String || t.len < 2))))
@@ -106,7 +118,8 @@ Completions complete(const std::vector<std::string>& lines, Pos p, bool force, c
     auto add = [&](const std::string& label, ItemKind kind, const std::string& detail, const ApiSymbol* sym) {
         if (label.empty() || matchScore(label, out.prefix) < 0) return;
         auto it = found.find(label);
-        if (it == found.end() || kindRank(kind) < kindRank(it->second.kind)) found[label] = Completion{label, kind, detail, sym};
+        if (it == found.end() || kindRank(kind) < kindRank(it->second.kind))
+            found[label] = Completion{label, kind, detail, sym};
     };
     std::vector<Lex> toks = lexAll(lines);
     // The word being typed is not a candidate for itself.
@@ -124,12 +137,15 @@ Completions complete(const std::vector<std::string>& lines, Pos p, bool force, c
             // Fields the file uses or defines on that name.
             for (const Definition& d : definitions(lines)) {
                 std::string pre = q + (method ? ":" : ".");
-                if (d.name.compare(0, pre.size(), pre) == 0) add(d.name.substr(pre.size()), ItemKind::Function, d.signature, nullptr);
+                if (d.name.compare(0, pre.size(), pre) == 0)
+                    add(d.name.substr(pre.size()), ItemKind::Function, d.signature, nullptr);
                 std::string pre2 = q + (method ? "." : ":");
-                if (d.name.compare(0, pre2.size(), pre2) == 0) add(d.name.substr(pre2.size()), ItemKind::Function, d.signature, nullptr);
+                if (d.name.compare(0, pre2.size(), pre2) == 0)
+                    add(d.name.substr(pre2.size()), ItemKind::Function, d.signature, nullptr);
             }
             for (size_t k = 2; k < toks.size(); ++k)
-                if (isName(toks[k]) && !typing(toks[k]) && (isOp(toks[k - 1], ".") || isOp(toks[k - 1], ":")) && toks[k - 2].text == q)
+                if (isName(toks[k]) && !typing(toks[k]) && (isOp(toks[k - 1], ".") || isOp(toks[k - 1], ":")) &&
+                    toks[k - 2].text == q)
                     add(toks[k].text, ItemKind::Field, "", nullptr);
         }
     } else {
@@ -144,7 +160,9 @@ Completions complete(const std::vector<std::string>& lines, Pos p, bool force, c
         const Pos at{p.line, a};
         for (const Definition& d : defs)
             if (d.name.find_first_of(".:") == std::string::npos && d.pos != at && d.visibleAt(at))
-                add(d.name, d.kind == DefKind::Function || d.kind == DefKind::LocalFunction ? ItemKind::Function : ItemKind::Local,
+                add(d.name,
+                    d.kind == DefKind::Function || d.kind == DefKind::LocalFunction ? ItemKind::Function
+                                                                                    : ItemKind::Local,
                     d.signature, nullptr);
         // Other words in the file, but not the locals out of scope here.
         auto outOfScope = [&](const Lex& t) {
@@ -185,4 +203,3 @@ Completions complete(const std::vector<std::string>& lines, Pos p, bool force, c
 }
 
 }  // namespace editor::lua
-

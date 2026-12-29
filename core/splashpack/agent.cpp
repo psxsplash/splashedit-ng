@@ -12,8 +12,8 @@ AgentRecord agentRecord(const AgentComponent& a, uint16_t gameObjectIndex, int s
     auto fpU16 = [&](float units) { return clampv(roundToInt(units / gte * 4096.f), 0, 65535); };
     const size_t n = std::min<size_t>(a.waypoints.size(), size_t(kAgentMaxWaypoints));
     u16(0, gameObjectIndex);
-    b[2] = uint8_t((a.startEnabled ? 0x01 : 0) | (a.vision && a.visionRange > 0 ? 0x02 : 0) | (a.hearingRange > 0 ? 0x04 : 0) |
-                   (n > 0 ? 0x08 : 0));
+    b[2] = uint8_t((a.startEnabled ? 0x01 : 0) | (a.vision && a.visionRange > 0 ? 0x02 : 0) |
+                   (a.hearingRange > 0 ? 0x04 : 0) | (n > 0 ? 0x08 : 0));
     b[3] = uint8_t(n);
     u16(4, clampv(roundToInt(a.moveSpeed / 30.f / gte * 4096.f), 0, 65535));
     u16(6, fpU16(a.stopDistance));
@@ -41,7 +41,8 @@ std::vector<std::string> agentWarnings(const Object& o, const std::vector<AgentC
     const AgentComponent& a = *o.agent;
     const std::string where = o.name + ": agent ";
     if (a.waypoints.size() > size_t(kAgentMaxWaypoints))
-        out.push_back(where + "has " + std::to_string(a.waypoints.size()) + " waypoints and the PS1 keeps 8; the rest are left out");
+        out.push_back(where + "has " + std::to_string(a.waypoints.size()) +
+                      " waypoints and the PS1 keeps 8; the rest are left out");
     if (!(a.fov > 0 && a.fov <= 360))
         out.push_back(where + "field of view must be more than 0 and at most 360 degrees; it is written as " +
                       std::to_string(int(std::lround(clampv(a.fov, 0.f, 360.f)))));
@@ -50,10 +51,11 @@ std::vector<std::string> agentWarnings(const Object& o, const std::vector<AgentC
         const int c = a.stateClips[size_t(s)];
         if (c < 0) continue;
         if (!o.skin)
-            out.push_back(where + "plays a clip in state " + kAgentStateNames[s] + " but the object has no skin; it plays nothing");
+            out.push_back(where + "plays a clip in state " + kAgentStateNames[s] +
+                          " but the object has no skin; it plays nothing");
         else if (c >= clips)
-            out.push_back(where + "state " + kAgentStateNames[s] + " plays clip " + std::to_string(c + 1) + " of a skin with " +
-                          std::to_string(clips) + "; it plays nothing");
+            out.push_back(where + "state " + kAgentStateNames[s] + " plays clip " + std::to_string(c + 1) +
+                          " of a skin with " + std::to_string(clips) + "; it plays nothing");
         else if (agentStateHolds(s) && c < int(loaded.size()) && !loaded[size_t(c)].loop)
             out.push_back(where + "state " + kAgentStateNames[s] + " plays clip " + loaded[size_t(c)].name +
                           ", which plays once; it stops on its last frame");

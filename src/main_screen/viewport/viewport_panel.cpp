@@ -14,11 +14,12 @@ void snapStepsPopup(State& st, ImRect anchor) {
     if (ImGui::BeginPopup(id)) {
         struct Row {
             const char *id, *label, *tip, *unit;
-            float editor::SnapSteps::* step;
+            float editor::SnapSteps::*step;
             int decimals;
         };
         static const Row rows[3] = {
-            {"snap.move", "Move", "Grid moved objects, waypoints and path points snap to, in metres.", "m", &editor::SnapSteps::move, 3},
+            {"snap.move", "Move", "Grid moved objects, waypoints and path points snap to, in metres.", "m",
+             &editor::SnapSteps::move, 3},
             {"snap.turn", "Rotate", "Steps the Rotate tool turns by.", "deg", &editor::SnapSteps::turn, 2},
             {"snap.scale", "Scale", "Steps the Scale tool scales by.", "", &editor::SnapSteps::scale, 3},
         };
@@ -29,10 +30,12 @@ void snapStepsPopup(State& st, ImRect anchor) {
         for (int i = 0; i < 3; ++i) {
             const Row& row = rows[i];
             const ImVec2 min = at + ImVec2(0, float(i) * rowH);
-            const ImRect field = property(row.id, ImRect(min, min + ImVec2(labelW + fieldW, size::field)), labelW, row.label, row.tip);
+            const ImRect field =
+                property(row.id, ImRect(min, min + ImVec2(labelW + fieldW, size::field)), labelW, row.label, row.tip);
             nameRect(row.id, field);
             float v = steps.*row.step;
-            const FieldEdit fe = numberField((std::string(row.id) + ".field").c_str(), field, fmtShort(v, row.decimals).c_str(), row.unit, 0, nullptr, &v);
+            const FieldEdit fe = numberField((std::string(row.id) + ".field").c_str(), field,
+                                             fmtShort(v, row.decimals).c_str(), row.unit, 0, nullptr, &v);
             if (fe.changed) {
                 steps.*row.step = v;
                 steps = editor::clampSnapSteps(steps);
@@ -76,8 +79,8 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
     view.clean = st.viewMode == 1;
     view.cullBack = st.cullBack;
     view.wireframe = st.wireframe;
-    scriptLine("view.faces", std::string("scene view: cull back faces ") + (st.cullBack ? "on" : "off") + ", wireframe " +
-                                 (st.wireframe ? "on" : "off"));
+    scriptLine("view.faces", std::string("scene view: cull back faces ") + (st.cullBack ? "on" : "off") +
+                                 ", wireframe " + (st.wireframe ? "on" : "off"));
     // In pixels, so the clean view stays sharp at any UI scale or pixel density.
     const ImVec2 fb = ImGui::GetIO().DisplayFramebufferScale;
     // While the timeline previews a pose, outlines and markers follow the
@@ -112,7 +115,8 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
             vs.darkness = ss.shadow.darkness;
             for (const editor::TriangleRange& r : tris.ranges)
                 if (r.object == int(ss.index))
-                    for (size_t k = r.first * 3; k < (r.first + r.count) * 3; k++) vs.corners.push_back(toGl(ss.shadow.flatten(tris.positions[k])));
+                    for (size_t k = r.first * 3; k < (r.first + r.count) * 3; k++)
+                        vs.corners.push_back(toGl(ss.shadow.flatten(tris.positions[k])));
             drawnSilhouettes.push_back(std::move(vs));
         }
         view.setSilhouettes(std::move(drawnSilhouettes));
@@ -124,8 +128,9 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
     if (!st.projHLoaded || st.projHProject != doc.projectRoot()) {
         st.projHProject = doc.projectRoot();
         st.projHLoaded = true;
-        st.projH = st.play.prefDir.empty() ? editor::kDefaultProjectionH
-                                           : editor::loadProjectionH(st.play.prefDir / "player-view.cfg", st.projHProject);
+        st.projH = st.play.prefDir.empty()
+                       ? editor::kDefaultProjectionH
+                       : editor::loadProjectionH(st.play.prefDir / "player-view.cfg", st.projHProject);
     }
     if (st.playerView && view.ortho()) {
         st.playerView = false;
@@ -139,17 +144,20 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
         const splash::Vec3 eye = st.lookFrom->eye;
         const float yaw = st.lookFrom->yaw, pitch = st.lookFrom->pitch;
         const splash::Vec3 ahead{std::sin(yaw) * std::cos(pitch), -std::sin(pitch), std::cos(yaw) * std::cos(pitch)};
-        view.setPose({toGl(eye), toGl(eye + ahead * 5.0f), false,
-                      editor::playerFrame(editor::kDefaultProjectionH, r.GetWidth() / std::max(r.GetHeight(), 1.0f)).fovY});
+        view.setPose(
+            {toGl(eye), toGl(eye + ahead * 5.0f), false,
+             editor::playerFrame(editor::kDefaultProjectionH, r.GetWidth() / std::max(r.GetHeight(), 1.0f)).fovY});
         st.lookFrom.reset();
         char line[96];
-        std::snprintf(line, sizeof line, "viewport: look from %.2f %.2f %.2f", double(eye.x), double(eye.y), double(eye.z));
+        std::snprintf(line, sizeof line, "viewport: look from %.2f %.2f %.2f", double(eye.x), double(eye.y),
+                      double(eye.z));
         scriptLine(nullptr, line);
     }
     const splash::FlatObject* viewPlayer = st.playerView ? editor::scenePlayer(flats) : nullptr;
     // A cutscene open in the timeline with camera tracks (#375): the Player
     // view looks through its camera at the scrub head, as the game would.
-    const editor::PlayerEye startEye = viewPlayer ? editor::playerEye(*viewPlayer) : editor::PlayerEye{{0, 0, 0}, {0, 0, 1}, 0};
+    const editor::PlayerEye startEye =
+        viewPlayer ? editor::playerEye(*viewPlayer) : editor::PlayerEye{{0, 0, 0}, {0, 0, 1}, 0};
     const std::optional<editor::PreviewEye> cutEye =
         st.playerView ? editor::previewEye(view.preview(), startEye.eye, startEye.forward, st.projH) : std::nullopt;
     const editor::PlayerFrame playerFrame =
@@ -164,13 +172,16 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
     if (namedRectsOn()) {
         // Which textures the view cycles (their steps change too often to print).
         std::string cyc;
-        for (const std::string& l : view.cyclingTextures()) cyc += (cyc.empty() ? "" : ", ") + l.substr(0, l.find(" step "));
+        for (const std::string& l : view.cyclingTextures())
+            cyc += (cyc.empty() ? "" : ", ") + l.substr(0, l.find(" step "));
         scriptLine("vpcycling", "viewport: cycling " + (cyc.empty() ? std::string("none") : cyc));
     }
-    ui::addTextureImageRounded(dl, (ImTextureID)(intptr_t)tex, r.Min, r.Max, ImVec2(0, 1), ImVec2(1, 0), IM_COL32_WHITE, radius::window);
+    ui::addTextureImageRounded(dl, (ImTextureID)(intptr_t)tex, r.Min, r.Max, ImVec2(0, 1), ImVec2(1, 0), IM_COL32_WHITE,
+                               radius::window);
     if ((viewPlayer || cutEye) && (playerFrame.fracW < 0.999f || playerFrame.fracH < 0.999f)) {
         // Outside the engine's 4:3 frame the game shows nothing: shade it.
-        const ImVec2 c = r.GetCenter(), half(r.GetWidth() * playerFrame.fracW * 0.5f, r.GetHeight() * playerFrame.fracH * 0.5f);
+        const ImVec2 c = r.GetCenter(),
+                     half(r.GetWidth() * playerFrame.fracW * 0.5f, r.GetHeight() * playerFrame.fracH * 0.5f);
         const ImRect game(c - half, c + half);
         const ImU32 shade = rgb(0x0e1014, 200);
         if (game.Min.x > r.Min.x) dl->AddRectFilled(r.Min, ImVec2(game.Min.x, r.Max.y), shade);
@@ -201,8 +212,9 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
     dl->AddRectFilled(tools.Min, tools.Max, rgb(0x0e1014, 210), radius::button + 2);
     dl->AddRect(tools.Min, tools.Max, rgb(0xffffff, 14), radius::button + 2);
     const char* tIcons[5] = {icon::hand, icon::move, icon::rotate, icon::scale, icon::brush};
-    const char* tTips[5] = {"Hand (Q)", "Move (W)", "Rotate (E)", "Scale (R)",
-                            "Paint vertex colours on the selected meshes (B). Ctrl+click picks the colour under the cursor."};
+    const char* tTips[5] = {
+        "Hand (Q)", "Move (W)", "Rotate (E)", "Scale (R)",
+        "Paint vertex colours on the selected meshes (B). Ctrl+click picks the colour under the cursor."};
     static const char* const kToolRects[5] = {"tool.hand", "tool.move", "tool.rotate", "tool.scale", "tool.paint"};
     for (int i = 0; i < 5; ++i) {
         ImGui::PushID(i);
@@ -218,13 +230,15 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
     const ImRect magnetR(snap.Min + ImVec2(2, 2), ImVec2(snap.Min.x + 32, snap.Max.y - 2));
     const ImRect stepsR(ImVec2(magnetR.Max.x, magnetR.Min.y), snap.Max - ImVec2(2, 2));
     const editor::SnapSteps& steps = st.play.tools.snapSteps;
-    const std::string stepsNow = fmtShort(steps.move) + " m, " + fmtShort(steps.turn, 1) + " degrees, scale " + fmtShort(steps.scale);
+    const std::string stepsNow =
+        fmtShort(steps.move) + " m, " + fmtShort(steps.turn, 1) + " degrees, scale " + fmtShort(steps.scale);
     nameRect("vp.snap", magnetR);
     nameRect("vp.snapsteps", stepsR);
     if (iconButton("snap", magnetR, icon::magnet, st.snap,
                    ((st.snap ? "Snap: on. " : "Snap: off, hold Ctrl to snap. ") + stepsNow).c_str()))
         st.snap = !st.snap;
-    if (iconButton("snapsteps", stepsR, icon::chevronDown, false, "How far moving, rotating and scaling snap")) ImGui::OpenPopup("##snapsteps");
+    if (iconButton("snapsteps", stepsR, icon::chevronDown, false, "How far moving, rotating and scaling snap"))
+        ImGui::OpenPopup("##snapsteps");
     snapStepsPopup(st, snap);
     ImRect giz(ImVec2(snap.Max.x + space::sm, p.y), ImVec2(snap.Max.x + space::sm + 2 * 30 + 4, p.y + 32));
     dl->AddRectFilled(giz.Min, giz.Max, rgb(0x0e1014, 210), radius::button + 2);
@@ -234,7 +248,8 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
     nameRect("vp.gizmos", boxesR);
     nameRect("vp.particles", particlesR);
     if (iconButton("gizmos", boxesR, icon::box, st.gizmos,
-                   st.gizmos ? "Trigger boxes, interaction radii and nav regions: shown" : "Trigger boxes, interaction radii and nav regions: hidden"))
+                   st.gizmos ? "Trigger boxes, interaction radii and nav regions: shown"
+                             : "Trigger boxes, interaction radii and nav regions: hidden"))
         st.gizmos = !st.gizmos;
     if (iconButton("particles", particlesR, icon::zap, st.particles,
                    st.particles ? "Particle emitters: playing"
@@ -249,8 +264,9 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
     nameRect("vp.cull", cullR);
     nameRect("vp.wire", wireR);
     if (iconButton("cull", cullR, icon::square, st.cullBack,
-                   st.cullBack ? "Cull back faces: on. Meshes show only the side the console draws."
-                               : "Cull back faces: off. Both sides of every triangle show, though the console draws one."))
+                   st.cullBack
+                       ? "Cull back faces: on. Meshes show only the side the console draws."
+                       : "Cull back faces: off. Both sides of every triangle show, though the console draws one."))
         st.cullBack = !st.cullBack;
     if (iconButton("wire", wireR, icon::squareDashed, st.wireframe, st.wireframe ? "Wireframe: on" : "Wireframe: off"))
         st.wireframe = !st.wireframe;
@@ -293,10 +309,12 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
         const float lw = measure(f.medium, type::label, "H 1024  \xc2\xb7  000.0\xc2\xb0").x;
         const float pw = 150 + space::md + lw + space::md * 2;
         // Bottom right, clear of the axis widget and the bottom-left chip.
-        const ImRect pill(ImVec2(r.Max.x - space::md - pw, r.Max.y - space::md - 30), ImVec2(r.Max.x - space::md, r.Max.y - space::md));
+        const ImRect pill(ImVec2(r.Max.x - space::md - pw, r.Max.y - space::md - 30),
+                          ImVec2(r.Max.x - space::md, r.Max.y - space::md));
         dl->AddRectFilled(pill.Min, pill.Max, rgb(0x0e1014, 210), radius::button + 2);
         dl->AddRect(pill.Min, pill.Max, rgb(0xffffff, 14), radius::button + 2);
-        const ImRect track(ImVec2(pill.Min.x + space::md, pill.Min.y + 4), ImVec2(pill.Min.x + space::md + 150, pill.Max.y - 4));
+        const ImRect track(ImVec2(pill.Min.x + space::md, pill.Min.y + 4),
+                           ImVec2(pill.Min.x + space::md + 150, pill.Max.y - 4));
         nameRect("vp.projh", track);
         Hit hh = interact("vp.projh", track);
         const float ty = track.GetCenter().y;
@@ -310,13 +328,14 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
             st.projH = editor::sliderToProjectionH(u);
         }
         if (hh.hovered && !hh.held)
-            ImGui::SetTooltip("Projection H (Camera.SetH): the distance to the screen in pixels. "
-                              "The engine starts at %d. Kept for this project in the editor, not in the scene.",
-                              editor::kDefaultProjectionH);
+            ImGui::SetTooltip(
+                "Projection H (Camera.SetH): the distance to the screen in pixels. "
+                "The engine starts at %d. Kept for this project in the editor, not in the scene.",
+                editor::kDefaultProjectionH);
         if (ImGui::IsItemDeactivated() && !st.play.prefDir.empty() && !doc.projectRoot().empty())
             editor::saveProjectionH(st.play.prefDir / "player-view.cfg", doc.projectRoot(), st.projH);
-        text(dl, ImVec2(track.Max.x + space::md, centerY(f.medium, type::label, pill.Min.y, pill.Max.y)), f.medium, type::label,
-             color::text, hl.c_str());
+        text(dl, ImVec2(track.Max.x + space::md, centerY(f.medium, type::label, pill.Min.y, pill.Max.y)), f.medium,
+             type::label, color::text, hl.c_str());
         nameRect("vp.projh.label", ImRect(ImVec2(track.Max.x + space::md, pill.Min.y), pill.Max));
         if (namedRectsOn()) {
             static std::string reported;
@@ -338,13 +357,15 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
     const char* info = st.viewMode == 0 ? ps1Info.c_str() : "Clean view";
     std::string playerInfo;
     if (st.playerView) {
-        playerInfo = cutEye       ? "Player view  ·  the cutscene's camera  ·  " + editor::projectionHLabel(cutEye->h)
-                     : viewPlayer ? "Player view  ·  " + viewPlayer->object->name + "  ·  " + editor::projectionHLabel(st.projH)
-                                  : std::string("Player view  ·  no active PSXPlayer in the scene");
+        playerInfo = cutEye ? "Player view  ·  the cutscene's camera  ·  " + editor::projectionHLabel(cutEye->h)
+                     : viewPlayer
+                         ? "Player view  ·  " + viewPlayer->object->name + "  ·  " + editor::projectionHLabel(st.projH)
+                         : std::string("Player view  ·  no active PSXPlayer in the scene");
         info = playerInfo.c_str();
     }
     ImVec2 is = measure(f.regular, type::caption, info);
-    ImRect chip(ImVec2(r.Min.x + space::md, r.Max.y - space::md - 24), ImVec2(r.Min.x + space::md + is.x + 20, r.Max.y - space::md));
+    ImRect chip(ImVec2(r.Min.x + space::md, r.Max.y - space::md - 24),
+                ImVec2(r.Min.x + space::md + is.x + 20, r.Max.y - space::md));
     dl->AddRectFilled(chip.Min, chip.Max, rgb(0x0e1014, 190), radius::pill);
     textCentered(dl, chip, f.regular, type::caption, color::textDim, info);
 
@@ -406,7 +427,9 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
             for (size_t si = 0; ob && si < flats.size(); ++si)
                 if (flats[si].object == ob) {
                     viewport::Vec3 lo, hi;
-                    selectedBoxGl(doc, splash::facedObject(si < shown.size() ? shown[si] : flats[si], view.cameraRotation()), &lo, &hi);
+                    selectedBoxGl(doc,
+                                  splash::facedObject(si < shown.size() ? shown[si] : flats[si], view.cameraRotation()),
+                                  &lo, &hi);
                     selectionOutline(dl, view, mn, sz, lo, hi, rgb(0xb3a8ff, 170), 1.2f);
                     break;
                 }
@@ -476,7 +499,8 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
                             if (flats[k].object == ob) {
                                 it.world = flats[k].localToWorld.position();
                                 found = true;
-                                if (previewing && k < shown.size() && !samePose(flats[k], shown[k], doc.scene().settings.gteScaling))
+                                if (previewing && k < shown.size() &&
+                                    !samePose(flats[k], shown[k], doc.scene().settings.gteScaling))
                                     anyPosed = true;
                             }
                             if (par && flats[k].object == par) it.parentToWorld = flats[k].localToWorld;
@@ -496,10 +520,12 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
                         // The primary's frame (its axes for the scale handles), moved to the centre.
                         splash::FlatObject at = fo;
                         at.worldPosition = centre;
-                        at.localToWorld.m[0][3] = centre.x, at.localToWorld.m[1][3] = centre.y, at.localToWorld.m[2][3] = centre.z;
+                        at.localToWorld.m[0][3] = centre.x, at.localToWorld.m[1][3] = centre.y,
+                        at.localToWorld.m[2][3] = centre.z;
                         if (namedRectsOn()) {
                             ImVec2 cp;
-                            if (view.project(toGl(centre), mn, sz, &cp)) nameRect("vp.selcentre", ImRect(cp - ImVec2(3, 3), cp + ImVec2(3, 3)));
+                            if (view.project(toGl(centre), mn, sz, &cp))
+                                nameRect("vp.selcentre", ImRect(cp - ImVec2(3, 3), cp + ImVec2(3, 3)));
                         }
                         if (st.tool == 1) moveGizmo(st, dl, view, r, doc, at, nullptr, &items);
                         if (st.tool == 2) rotateGizmo(st, dl, view, r, doc, at, nullptr, &items);
@@ -514,7 +540,8 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
                     if (st.tool == 2) rotateGizmo(st, dl, view, r, doc, fo, parentToWorld);
                     if (st.tool == 3) scaleGizmo(st, dl, view, r, doc, fo);
                 }
-                if (fo.object->agent && st.gizmos) agentMarkers(dl, view, mn, sz, *drawnFo.object->agent, st.agentWpHot);
+                if (fo.object->agent && st.gizmos)
+                    agentMarkers(dl, view, mn, sz, *drawnFo.object->agent, st.agentWpHot);
                 if (fo.object->path && st.gizmos) pathMarkers(dl, view, mn, sz, drawnFo, st.pathPtHot);
                 break;
             }
@@ -531,14 +558,17 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
             for (size_t i = 0; i < s.streamRegionBounds.size(); i++) {
                 const auto& b = s.streamRegionBounds[i];
                 const float y = i < s.streamRegionFloor.size() ? s.streamRegionFloor[i] : 0.f;
-                const float x0 = b[0] * gte / 4096.f, z0 = b[1] * gte / 4096.f, x1 = b[2] * gte / 4096.f, z1 = b[3] * gte / 4096.f;
+                const float x0 = b[0] * gte / 4096.f, z0 = b[1] * gte / 4096.f, x1 = b[2] * gte / 4096.f,
+                            z1 = b[3] * gte / 4096.f;
                 const splash::Vec3 c[4] = {{x0, y, z0}, {x1, y, z0}, {x1, y, z1}, {x0, y, z1}};
                 ImVec2 p[4];
                 bool ok = true;
                 for (int k = 0; k < 4 && ok; k++) ok = view.project(toGl(c[k]), mn, sz, &p[k]);
                 if (!ok) continue;
-                dl->AddQuadFilled(p[0], p[1], p[2], p[3], (color::accentHover & 0x00ffffffu) | (18u << IM_COL32_A_SHIFT));
-                dl->AddQuad(p[0], p[1], p[2], p[3], (color::accentHover & 0x00ffffffu) | (150u << IM_COL32_A_SHIFT), 1.2f);
+                dl->AddQuadFilled(p[0], p[1], p[2], p[3],
+                                  (color::accentHover & 0x00ffffffu) | (18u << IM_COL32_A_SHIFT));
+                dl->AddQuad(p[0], p[1], p[2], p[3], (color::accentHover & 0x00ffffffu) | (150u << IM_COL32_A_SHIFT),
+                            1.2f);
             }
         }
     }
@@ -563,7 +593,8 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
                 std::printf("%s\n", now2.c_str());
                 std::fflush(stdout);
             };
-            report(reportedCounts, "nav: regions " + std::to_string(ns->navRegions) + " portals " + std::to_string(ns->navPortals));
+            report(reportedCounts,
+                   "nav: regions " + std::to_string(ns->navRegions) + " portals " + std::to_string(ns->navPortals));
             std::string line = "nav: region none";
             if (st.navRegion >= 0 && size_t(st.navRegion) < ns->navInfo.size()) {
                 const splash::ExportStats::NavRegionInfo& info = ns->navInfo[size_t(st.navRegion)];
@@ -599,10 +630,11 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
             if (bs) {
                 int leaves = 0;
                 for (const auto& b : bs->bvhBoxes) leaves += b.leaf ? 1 : 0;
-                report(reportedTree, "bvh: nodes " + std::to_string(bs->bvhBoxes.size()) + " leaves " + std::to_string(leaves) +
-                                         " depth " + std::to_string(bs->bvhDepth));
-                report(reportedShow, drawn >= 0 ? "bvh: showing depth " + std::to_string(depth) + " boxes " + std::to_string(drawn)
-                                                : std::string("bvh: hidden"));
+                report(reportedTree, "bvh: nodes " + std::to_string(bs->bvhBoxes.size()) + " leaves " +
+                                         std::to_string(leaves) + " depth " + std::to_string(bs->bvhDepth));
+                report(reportedShow,
+                       drawn >= 0 ? "bvh: showing depth " + std::to_string(depth) + " boxes " + std::to_string(drawn)
+                                  : std::string("bvh: hidden"));
             }
         }
     }
@@ -633,11 +665,13 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
             dl->AddLine(sa, sb, col, thick);
         }
         ImVec2 hc, ht;
-        if (view.project(toGl(fig.head), mn, sz, &hc) && view.project(toGl(fig.head + splash::Vec3{0, fig.headRadius, 0}), mn, sz, &ht)) {
+        if (view.project(toGl(fig.head), mn, sz, &hc) &&
+            view.project(toGl(fig.head + splash::Vec3{0, fig.headRadius, 0}), mn, sz, &ht)) {
             const float hr = std::max(2.0f, std::fabs(hc.y - ht.y));
             dl->AddCircle(hc, hr, edge, 20, thick + 2.0f);
             dl->AddCircle(hc, hr, col, 20, thick);
-            if (namedRectsOn()) nameRect("vp.figure." + flats[i].object->name, ImRect(hc - ImVec2(hr, hr), hc + ImVec2(hr, hr)));
+            if (namedRectsOn())
+                nameRect("vp.figure." + flats[i].object->name, ImRect(hc - ImVec2(hr, hr), hc + ImVec2(hr, hr)));
         }
     }
     for (size_t i = 0; i < shown.size() && i < flats.size(); ++i) {
@@ -664,7 +698,8 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
             const ImU32 edge = rgb(0x0e1014, int(a * 0.55f));
             dl->AddLine(s0, s1 - d * head * 0.8f, edge, thick + 2.0f);
             dl->AddLine(s0, s1 - d * head * 0.8f, col, thick);
-            dl->AddTriangleFilled(s1 + d * 1.5f, s1 - d * (head + 1.5f) + n * (head * 0.5f + 1.5f), s1 - d * (head + 1.5f) - n * (head * 0.5f + 1.5f), edge);
+            dl->AddTriangleFilled(s1 + d * 1.5f, s1 - d * (head + 1.5f) + n * (head * 0.5f + 1.5f),
+                                  s1 - d * (head + 1.5f) - n * (head * 0.5f + 1.5f), edge);
             dl->AddTriangleFilled(s1, s1 - d * head + n * head * 0.5f, s1 - d * head - n * head * 0.5f, col);
         } else {
             dl->AddCircleFilled(s1, thick * 2, col, 12);  // seen end-on
@@ -688,15 +723,17 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
             // Tinted with the light's own colour (#355).
             const std::array<uint8_t, 3> t = editor::lightMarkerTint(fo.object->light->color);
             ic = icon::lightbulb, col = IM_COL32(t[0], t[1], t[2], 255);
-        }
-        else if (!fo.object->mesh && fo.object->children.empty() && !fo.object->script) ic = icon::square, col = kind::folder;
+        } else if (!fo.object->mesh && fo.object->children.empty() && !fo.object->script)
+            ic = icon::square, col = kind::folder;
         if (!ic) continue;
         ImGui::PushID((int)i);
         const bool picked = multi && i < paths.size() && doc.isSelected(paths[i]);
         if (sceneIcon(dl, view, mn, sz, pos, ic, col, fo.object->name, picked) && i < paths.size()) {
             const ImGuiIO& io = ImGui::GetIO();
-            if (io.KeyCtrl || io.KeyShift) doc.toggleSelected(pickTarget(doc, paths[i]));
-            else doc.select(pickTarget(doc, paths[i]));
+            if (io.KeyCtrl || io.KeyShift)
+                doc.toggleSelected(pickTarget(doc, paths[i]));
+            else
+                doc.select(pickTarget(doc, paths[i]));
         }
         ImGui::PopID();
     }

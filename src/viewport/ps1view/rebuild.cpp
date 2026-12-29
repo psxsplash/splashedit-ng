@@ -1,30 +1,29 @@
-#include "viewport/ps1view.h"
-#include "viewport/ps1view/internal.hh"
+#include <stb_image.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
-#include <filesystem>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <set>
 
-#include <stb_image.h>
-
+#include "decal.hh"
 #include "editor/document.hh"
 #include "editor/palette_edit.hh"
 #include "editor/pick.hh"
+#include "facing.hh"
 #include "gl.h"
 #include "scene.hh"
-#include "decal.hh"
-#include "facing.hh"
 #include "splashpack.hh"
 #include "terrain.hh"
-#include "uvtile.hh"
 #include "unitymath.hh"
+#include "uvtile.hh"
+#include "viewport/ps1view.h"
+#include "viewport/ps1view/internal.hh"
 
 namespace viewport {
 
@@ -114,13 +113,16 @@ void Ps1View::rebuild() {
     };
     std::vector<FacedPart> facedParts;
     std::vector<splash::DecalSurface> decalSurfaces;  // every drawn mesh, for the decals below
-    const bool prefabUnlit = m_doc->inPrefabMode() && std::none_of(flats.begin(), flats.end(), [](const splash::FlatObject& fo) {
-        return fo.activeInHierarchy && fo.object->light && fo.object->light->enabled;
-    });
+    const bool prefabUnlit =
+        m_doc->inPrefabMode() && std::none_of(flats.begin(), flats.end(), [](const splash::FlatObject& fo) {
+            return fo.activeInHierarchy && fo.object->light && fo.object->light->enabled;
+        });
     for (size_t fi = 0; fi < flats.size(); ++fi) {
         // A bake has its one camera: a mesh that faces it is drawn turned from the start.
         const splash::FlatObject fo =
-            m_bakeCam ? splash::facedObject(flats[fi], splash::axesRotation(m_bakeCam->right, m_bakeCam->up, m_bakeCam->forward)) : flats[fi];
+            m_bakeCam ? splash::facedObject(flats[fi],
+                                            splash::axesRotation(m_bakeCam->right, m_bakeCam->up, m_bakeCam->forward))
+                      : flats[fi];
         const bool faces = !m_bakeCam && splash::facingOf(*fo.object) != splash::Facing::None;
         // Inactive objects ship switched off and the runtime skips them until a
         // script turns them on; their lights still bake, so only meshes drop out.
@@ -186,8 +188,8 @@ void Ps1View::rebuild() {
         // A UV offset track: texels added to the triangles the exporter flags,
         // those whose texture index (splash::uvTextureSlot) is uvOffsetMaterial.
         std::optional<std::array<float, 2>> uvOff;
-        if (auto pit = m_preview.objects.find(fo.object->name); pit != m_preview.objects.end() && pit->second.uvOffset &&
-                                                              uvPosed.insert(fo.object->name).second)
+        if (auto pit = m_preview.objects.find(fo.object->name);
+            pit != m_preview.objects.end() && pit->second.uvOffset && uvPosed.insert(fo.object->name).second)
             uvOff = pit->second.uvOffset;
         std::vector<splash::Vec3> colors = splash::exportVertexColors(flats, flats[fi], *mesh, scene.settings.ambient);
         // A prefab edited on its own seldom carries a light, and baked
@@ -205,8 +207,9 @@ void Ps1View::rebuild() {
         bool lit = false;
         if (m_bakeWantAttrs) {
             // One that faces the camera keeps its vertex colours, an average over its headings.
-            lit = !colors.empty() && splash::facingOf(*fo.object) == splash::Facing::None && (mc.vertexColors == splash::VertexColorMode::Baked ||
-                                      (mc.vertexColors == splash::VertexColorMode::Painted && mc.paint.size() != mesh->positions.size()));
+            lit = !colors.empty() && splash::facingOf(*fo.object) == splash::Facing::None &&
+                  (mc.vertexColors == splash::VertexColorMode::Baked ||
+                   (mc.vertexColors == splash::VertexColorMode::Painted && mc.paint.size() != mesh->positions.size()));
             lightNormals = mc.smoothNormals ? splash::smoothNormals(*mesh) : mesh->normals;
             for (splash::Vec3& n : lightNormals) n = splash::normalized(splash::rotate(fo.worldRotation, n));
         }
@@ -216,12 +219,14 @@ void Ps1View::rebuild() {
             bool textured = !mat.texture.empty();
             // The export ignores a sidecar on a texture in a palette group (they share one CLUT).
             const splash::BitDepth matDepth = splash::materialDepth(mc, mat);
-            unsigned tex = textured && matDepth != splash::BitDepth::Bpp16 && splash::materialPaletteGroup(mc, mat).empty()
-                               ? cyclingTextureFor(mat.texture, matDepth)
-                               : 0;
+            unsigned tex =
+                textured && matDepth != splash::BitDepth::Bpp16 && splash::materialPaletteGroup(mc, mat).empty()
+                    ? cyclingTextureFor(mat.texture, matDepth)
+                    : 0;
             if (!tex) tex = textureFor(mat.texture);
             splash::Vec2 duv{0, 0};
-            if (uvOff && textured && splash::uvTextureSlot(mc, std::min(sub, mc.materials.size() - 1)) == mc.uvOffsetMaterial) {
+            if (uvOff && textured &&
+                splash::uvTextureSlot(mc, std::min(sub, mc.materials.size() - 1)) == mc.uvOffsetMaterial) {
                 // PSX u = uv.x * (w - 1), v = (1 - uv.y) * (h - 1).
                 auto ts = m_texSize.find(tex);
                 if (ts != m_texSize.end() && ts->second.first > 1 && ts->second.second > 1)
@@ -243,7 +248,8 @@ void Ps1View::rebuild() {
             const float grey = std::clamp(mat.shine.strength, 0.0f, 1.0f) * 0.5f;
             std::optional<std::tuple<unsigned, bool, bool>> shineKey;
             if (!m_bakeCam && !mat.shine.texture.empty()) {
-                shineKey = {textureFor(mat.shine.texture), mat.shine.blend == splash::ShineBlend::Half, mat.blend != splash::Blend::Opaque};
+                shineKey = {textureFor(mat.shine.texture), mat.shine.blend == splash::ShineBlend::Half,
+                            mat.blend != splash::Blend::Opaque};
                 shine = &shineBuckets[*shineKey];
             }
             const size_t firstShine = shine ? shine->size() : 0;
@@ -269,14 +275,16 @@ void Ps1View::rebuild() {
                 return k;
             };
             auto emit = [&](const TileCorner& k) {
-                bucket.push_back({k.pos.x, k.pos.y, -k.pos.z, k.uv.x + duv.x, k.uv.y + duv.y, k.col.x, k.col.y, k.col.z});
+                bucket.push_back(
+                    {k.pos.x, k.pos.y, -k.pos.z, k.uv.x + duv.x, k.uv.y + duv.y, k.col.x, k.col.y, k.col.z});
                 if (!shine) return;
                 const Vec3 n = normalize(k.n);
                 shine->push_back({k.pos.x, k.pos.y, -k.pos.z, n.x, n.y, n.z, grey});
             };
             auto emitTriangle = [&](const std::array<TileCorner, 3>& t) {
                 for (const TileCorner& c : t) emit(c);
-                splash::addDecalTriangle(decalOn, {{t[0].pos, t[1].pos, t[2].pos}, {t[0].baked, t[1].baked, t[2].baked}}, mirrored);
+                splash::addDecalTriangle(
+                    decalOn, {{t[0].pos, t[1].pos, t[2].pos}, {t[0].baked, t[1].baked, t[2].baked}}, mirrored);
             };
             // A texture repeating across a face is cut into the pieces the
             // exporter makes, each drawn affine on its own as the console
@@ -295,7 +303,13 @@ void Ps1View::rebuild() {
             }
             if (m_bakeCam) bakeClip(fo, *mesh, tri, &bucket[firstVertex]);
             if (faces)
-                facedParts.push_back({fo, {mat.blend, tex}, firstVertex, bucket.size() - firstVertex, shineKey, firstShine, firstTri * 3,
+                facedParts.push_back({fo,
+                                      {mat.blend, tex},
+                                      firstVertex,
+                                      bucket.size() - firstVertex,
+                                      shineKey,
+                                      firstShine,
+                                      firstTri * 3,
                                       m_pick.positions.size() - firstTri * 3});
             if (m_bakeWantAttrs) {
                 std::vector<BakeAttr>& ab = attrBuckets[{mat.blend, tex}];
@@ -320,10 +334,12 @@ void Ps1View::rebuild() {
         const splash::FlatObject& fo = flats[fi];
         if (!fo.activeInHierarchy || !fo.object->active || !fo.object->decal) continue;
         const splash::DecalComponent& d = *fo.object->decal;
-        const splash::DecalBuild b = splash::buildDecal(d, fo.worldPosition, fo.worldRotation, fo.lossyScale, decalSurfaces);
+        const splash::DecalBuild b =
+            splash::buildDecal(d, fo.worldPosition, fo.worldRotation, fo.lossyScale, decalSurfaces);
         DecalInfo& info = m_decalInfo[fo.object];
         info.triangles = b.coveredTriangles();
-        for (const splash::DecalCoverage& c : b.covered) info.covered.push_back({flats[size_t(c.object)].object->name, c.triangles});
+        for (const splash::DecalCoverage& c : b.covered)
+            info.covered.push_back({flats[size_t(c.object)].object->name, c.triangles});
         for (int x : b.excludedHit)
             info.excluded.push_back({flats[size_t(x)].object->name, splash::decalExclusion(*flats[size_t(x)].object)});
         if (d.texture.empty() || fo.object->skin) continue;
@@ -353,7 +369,8 @@ void Ps1View::rebuild() {
             int start = (int)m_verts.size();
             bucketAt[key] = m_verts.size();
             m_verts.insert(m_verts.end(), verts.begin(), verts.end());
-            if (m_bakeWantAttrs) m_bakeAttrs.insert(m_bakeAttrs.end(), attrBuckets[key].begin(), attrBuckets[key].end());
+            if (m_bakeWantAttrs)
+                m_bakeAttrs.insert(m_bakeAttrs.end(), attrBuckets[key].begin(), attrBuckets[key].end());
             m_batches.push_back({key.second, start, (int)verts.size(), false, key.first});
         }
     };
@@ -442,7 +459,9 @@ void Ps1View::rebuild() {
 void Ps1View::turnFacing() {
     if (m_facing.empty()) return;
     const splash::Quat cam = cameraRotation();
-    if (m_facingFor && m_facingFor->x == cam.x && m_facingFor->y == cam.y && m_facingFor->z == cam.z && m_facingFor->w == cam.w) return;
+    if (m_facingFor && m_facingFor->x == cam.x && m_facingFor->y == cam.y && m_facingFor->z == cam.z &&
+        m_facingFor->w == cam.w)
+        return;
     m_facingFor = cam;
     for (const FacingRun& run : m_facing) {
         const splash::Quat to = splash::facedObject(run.placed, cam).worldRotation, was = run.placed.worldRotation;

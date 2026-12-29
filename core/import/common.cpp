@@ -99,16 +99,16 @@ void bakeMaterialDetail(Pixels& px, const SourceMaterial& mat, std::vector<std::
         return img;
     };
     std::optional<RgbaImage> normal = read(mat.loadNormal, "normal"), occlusion = read(mat.loadOcclusion, "occlusion");
-    bakeSurfaceDetail(px, {normal ? &*normal : nullptr, mat.normalScale, occlusion ? &*occlusion : nullptr, mat.occlusionChannel,
-                           mat.occlusionStrength});
+    bakeSurfaceDetail(px, {normal ? &*normal : nullptr, mat.normalScale, occlusion ? &*occlusion : nullptr,
+                           mat.occlusionChannel, mat.occlusionStrength});
 }
-
 
 Aff mul(const Aff& a, const Aff& b) {
     Aff r;
     for (int i = 0; i < 3; i++)
         for (int j = 0; j < 4; j++)
-            r.m[i][j] = a.m[i][0] * b.m[0][j] + a.m[i][1] * b.m[1][j] + a.m[i][2] * b.m[2][j] + (j == 3 ? a.m[i][3] : 0.0);
+            r.m[i][j] =
+                a.m[i][0] * b.m[0][j] + a.m[i][1] * b.m[1][j] + a.m[i][2] * b.m[2][j] + (j == 3 ? a.m[i][3] : 0.0);
     return r;
 }
 
@@ -121,9 +121,10 @@ Aff inverse(const Aff& a) {
     Aff out;
     if (std::fabs(det) < 1e-300) return out;
     double id = 1.0 / det;
-    double r[3][3] = {{c00 * id, (m[0][2] * m[2][1] - m[0][1] * m[2][2]) * id, (m[0][1] * m[1][2] - m[0][2] * m[1][1]) * id},
-                      {c01 * id, (m[0][0] * m[2][2] - m[0][2] * m[2][0]) * id, (m[0][2] * m[1][0] - m[0][0] * m[1][2]) * id},
-                      {c02 * id, (m[0][1] * m[2][0] - m[0][0] * m[2][1]) * id, (m[0][0] * m[1][1] - m[0][1] * m[1][0]) * id}};
+    double r[3][3] = {
+        {c00 * id, (m[0][2] * m[2][1] - m[0][1] * m[2][2]) * id, (m[0][1] * m[1][2] - m[0][2] * m[1][1]) * id},
+        {c01 * id, (m[0][0] * m[2][2] - m[0][2] * m[2][0]) * id, (m[0][2] * m[1][0] - m[0][0] * m[1][2]) * id},
+        {c02 * id, (m[0][1] * m[2][0] - m[0][0] * m[2][1]) * id, (m[0][0] * m[1][1] - m[0][1] * m[1][0]) * id}};
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j < 3; j++) out.m[i][j] = r[i][j];
         out.m[i][3] = -(r[i][0] * m[0][3] + r[i][1] * m[1][3] + r[i][2] * m[2][3]);
@@ -256,8 +257,9 @@ std::string uniqueClipName(const std::string& want, std::set<std::string>& taken
 // (in any case) among the clips; the name is the one settings.clipNames
 // gives "<prefix><stem>", else the stem numbered away from those names and
 // from `taken`, so two clips never share a name.
-std::vector<std::pair<std::string, std::string>> nameClips(const std::vector<AnimClip>& clips, const ImportSettings& settings,
-                                                           const std::string& prefix, std::set<std::string> taken) {
+std::vector<std::pair<std::string, std::string>> nameClips(const std::vector<AnimClip>& clips,
+                                                           const ImportSettings& settings, const std::string& prefix,
+                                                           std::set<std::string> taken) {
     std::vector<std::pair<std::string, std::string>> out;
     std::set<std::string> stems;
     for (const AnimClip& c : clips) out.push_back({uniqueClipName(safeName(c.name), stems), {}});
@@ -280,7 +282,6 @@ Quat mulQuat(Quat a, Quat b) {
     return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
             a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
 }
-
 
 // Applies the settings, counts triangles, then writes the textures, the baked
 // .mesh and one .mesh per node with geometry, all named after `stem`.

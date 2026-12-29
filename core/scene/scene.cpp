@@ -1,11 +1,12 @@
-#include "scene/internal.hh"
 #include "project_file.hh"
+#include "scene/internal.hh"
 
 namespace splash {
 
 using namespace sceneimpl;
 
-const char* const kAgentStateNames[kAgentStates] = {"Idle", "Patrol", "Seek", "Flee", "Attack", "Wander", "Investigate", "Custom"};
+const char* const kAgentStateNames[kAgentStates] = {"Idle",   "Patrol", "Seek",        "Flee",
+                                                    "Attack", "Wander", "Investigate", "Custom"};
 
 namespace {
 
@@ -40,10 +41,9 @@ void applyNavPreset(NavBakeSettings& n, NavPreset p) {
         NavPartition part;
         float detDist, detErr, plane;
     };
-    static const V kPresets[3] = {
-        {0.05f, 0.025f, 8, 20, 1.3f, 12.f, NavPartition::Watershed, 6.f, 0.025f, 0.15f},
-        {0.08f, 0.04f, 4, 6, 0.4f, 5.f, NavPartition::Monotone, 4.f, 0.02f, 0.1f},
-        {0.05f, 0.02f, 6, 12, 0.8f, 8.f, NavPartition::Layer, 5.f, 0.02f, 0.12f}};
+    static const V kPresets[3] = {{0.05f, 0.025f, 8, 20, 1.3f, 12.f, NavPartition::Watershed, 6.f, 0.025f, 0.15f},
+                                  {0.08f, 0.04f, 4, 6, 0.4f, 5.f, NavPartition::Monotone, 4.f, 0.02f, 0.1f},
+                                  {0.05f, 0.02f, 6, 12, 0.8f, 8.f, NavPartition::Layer, 5.f, 0.02f, 0.12f}};
     const V& v = kPresets[int(p)];
     n.cellSize = v.cs;
     n.cellHeight = v.ch;
@@ -62,11 +62,11 @@ int matchingNavPreset(const NavBakeSettings& n) {
     for (int i = 0; i < 3; i++) {
         NavBakeSettings p = n;
         applyNavPreset(p, NavPreset(i));
-        if (near(n.cellSize, p.cellSize) && near(n.cellHeight, p.cellHeight) &&
-            n.minRegionArea == p.minRegionArea && n.mergeRegionArea == p.mergeRegionArea &&
-            near(n.maxSimplifyError, p.maxSimplifyError) && near(n.maxEdgeLength, p.maxEdgeLength) &&
-            n.partition == p.partition && near(n.detailSampleDist, p.detailSampleDist) &&
-            near(n.detailMaxError, p.detailMaxError) && near(n.maxPlaneError, p.maxPlaneError))
+        if (near(n.cellSize, p.cellSize) && near(n.cellHeight, p.cellHeight) && n.minRegionArea == p.minRegionArea &&
+            n.mergeRegionArea == p.mergeRegionArea && near(n.maxSimplifyError, p.maxSimplifyError) &&
+            near(n.maxEdgeLength, p.maxEdgeLength) && n.partition == p.partition &&
+            near(n.detailSampleDist, p.detailSampleDist) && near(n.detailMaxError, p.detailMaxError) &&
+            near(n.maxPlaneError, p.maxPlaneError))
             return i;
     }
     return -1;
@@ -192,11 +192,20 @@ Scene loadScene(const fs::path& file) {
     for (const json& cj : j.value("cutscenes", json::array())) s.cutscenes.push_back(readCutscene(cj));
     for (const json& aj : j.value("animations", json::array())) s.animations.push_back(readAnimation(aj));
     for (const json& ej : j.value("timelineEvents", json::array())) s.timelineEvents.push_back(readTimelineEvent(ej));
-    s.extra = extrasOf(j, json{{"format", 0}, {"version", 0}, {"settings", 0}, {"objects", 0}, {"fonts", 0},
-                               {"spriteSheets", 0}, {"tilemap", 0}, {"canvases", 0}, {"cutscenes", 0}, {"animations", 0},
+    s.extra = extrasOf(j, json{{"format", 0},
+                               {"version", 0},
+                               {"settings", 0},
+                               {"objects", 0},
+                               {"fonts", 0},
+                               {"spriteSheets", 0},
+                               {"tilemap", 0},
+                               {"canvases", 0},
+                               {"cutscenes", 0},
+                               {"animations", 0},
                                {"timelineEvents", 0}});
     // Fonts shared with the project: its definitions, not the copies here.
-    if (std::any_of(s.fonts.begin(), s.fonts.end(), [](const UIFont& fo) { return fo.shared; })) useProjectFonts(s, projectRootOf(file));
+    if (std::any_of(s.fonts.begin(), s.fonts.end(), [](const UIFont& fo) { return fo.shared; }))
+        useProjectFonts(s, projectRootOf(file));
     return s;
 }
 
@@ -243,7 +252,6 @@ void saveScene(const Scene& s, const fs::path& file) {
     writeJson(j, file);
 }
 
-
 namespace {
 constexpr const char* kObjectsMarker = "splashedit-objects";
 constexpr int kObjectsVersion = 1;
@@ -262,7 +270,8 @@ std::optional<std::vector<Object>> readObjectsText(const std::string& text) {
     json j = json::parse(text, nullptr, false);
     if (j.is_discarded() || !j.is_object()) return std::nullopt;
     auto marker = j.find(kObjectsMarker);
-    if (marker == j.end() || !marker->is_number_integer() || marker->get<std::int64_t>() != kObjectsVersion) return std::nullopt;
+    if (marker == j.end() || !marker->is_number_integer() || marker->get<std::int64_t>() != kObjectsVersion)
+        return std::nullopt;
     auto objs = j.find("objects");
     if (objs == j.end() || !objs->is_array() || objs->empty()) return std::nullopt;
     std::vector<Object> out;
@@ -273,7 +282,6 @@ std::optional<std::vector<Object>> readObjectsText(const std::string& text) {
     }
     return out;
 }
-
 
 // --- prefabs ---
 }  // namespace splash

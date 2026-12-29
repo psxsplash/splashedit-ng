@@ -25,8 +25,10 @@ bool moveItem(std::vector<T>& v, int from, int to) {
     const int n = int(v.size());
     if (from < 0 || from >= n || to < 0 || to >= n || from == to) return false;
     const auto f = v.begin() + from, t = v.begin() + to;
-    if (from < to) std::rotate(f, f + 1, t + 1);
-    else std::rotate(t, f, f + 1);
+    if (from < to)
+        std::rotate(f, f + 1, t + 1);
+    else
+        std::rotate(t, f, f + 1);
     return true;
 }
 

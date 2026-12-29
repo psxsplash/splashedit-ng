@@ -1,13 +1,13 @@
 #pragma once
 
-#include "main_screen/main_screen.h"
+#include <SDL3/SDL.h>
+#include <SDL3/SDL_dialog.h>
 
 #include <algorithm>
 #include <array>
-#include <chrono>
-#include <iterator>
 #include <cctype>
 #include <cfloat>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -15,6 +15,7 @@
 #include <fstream>
 #include <functional>
 #include <future>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <optional>
@@ -26,36 +27,34 @@
 #include "blocks.hh"
 #include "budget.hh"
 #include "disc.hh"
-#include "licencesim.hh"
-#include "licencetmd.hh"
-#include "rooms.hh"
-#include "splashpack.hh"
-#include "particles.hh"
-#include "path.hh"
-#include "shadow.hh"
-#include "import.hh"
 #include "editor/asset_fields.hh"
 #include "editor/catalog.hh"
 #include "editor/document.hh"
 #include "editor/file_cache.hh"
-#include "editor/mesh_bounds.hh"
 #include "editor/gizmo.hh"
-#include "editor/player_view.hh"
 #include "editor/lua_editor.hh"
 #include "editor/memcard.hh"
+#include "editor/mesh_bounds.hh"
 #include "editor/pivot.hh"
+#include "editor/player_view.hh"
 #include "editor/skin_clips.hh"
 #include "editor/sprites.hh"
 #include "editor/strings_edit.hh"
-#include "editor/tilemap.hh"
 #include "editor/texture_preview.hh"
+#include "editor/tilemap.hh"
+#include "facing.hh"
+#include "gl.h"
+#include "import.hh"
+#include "licencesim.hh"
+#include "licencetmd.hh"
+#include "main_screen/main_screen.h"
+#include "particles.hh"
+#include "path.hh"
+#include "rooms.hh"
+#include "shadow.hh"
+#include "splashpack.hh"
 #include "terrain.hh"
 #include "texture.hh"
-#include "webexport.hh"
-#include <SDL3/SDL.h>
-#include <SDL3/SDL_dialog.h>
-
-#include "gl.h"
 #include "ui/brand.h"
 #include "ui/colour_hex.hh"
 #include "ui/file_dialog.h"
@@ -68,9 +67,10 @@
 #include "ui/texture_image.h"
 #include "ui/widgets.h"
 #include "viewport/ps1view.h"
-#include "facing.hh"
+#include "webexport.hh"
 // The implementation comes from splashcore (core/stb_impl.cpp).
 #include <stb_image_write.h>
+
 #include "decal.hh"
 
 using namespace theme;
@@ -141,8 +141,8 @@ void renameFromUi(editor::Document& doc, const editor::ObjectPath& path, const s
 std::filesystem::path openSceneFile(const editor::Document& doc);
 
 splash::ExportResult exportBuild(const std::vector<std::filesystem::path>& files, const std::filesystem::path& open,
-                                        const splash::Scene& scene, const std::filesystem::path& root,
-                                        const std::filesystem::path& dir, const std::filesystem::path& reporter = {});
+                                 const splash::Scene& scene, const std::filesystem::path& root,
+                                 const std::filesystem::path& dir, const std::filesystem::path& reporter = {});
 
 State::Play::Launch launchOf(const std::vector<std::filesystem::path>& files, const std::filesystem::path& open);
 
@@ -155,9 +155,10 @@ void startPerfMap(State& st, const editor::Document& doc);
 editor::PlayTools perfMapTools(editor::PlayTools eff);
 // At the build's end: writes perfmap.pos; false (p.message says why) when the map cannot run.
 bool beginPerfMap(State& st, const editor::Document& doc, const splash::ExportResult& r, const editor::PlayTools& eff);
-void perfMapLine(State& st);      // after each perf line console 1 printed
-void perfMapPlayEnded(State& st); // Play stopped
-void perfMapOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, State& st, const editor::Document& doc);
+void perfMapLine(State& st);       // after each perf line console 1 printed
+void perfMapPlayEnded(State& st);  // Play stopped
+void perfMapOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, State& st,
+                    const editor::Document& doc);
 
 void restartPlay(State& st, const editor::Document& doc);
 
@@ -167,8 +168,8 @@ void toggleRun(State& st, const editor::Document& doc);
 
 void sendEdits(State& st, const editor::Document& doc);
 
-void simulateLicencePreview(State::Play::LicencePreview& lp, const std::filesystem::path& root, const std::string& licence,
-                                   bool noBios);
+void simulateLicencePreview(State::Play::LicencePreview& lp, const std::filesystem::path& root,
+                            const std::string& licence, bool noBios);
 
 void startLicencePreview(State& st, const std::filesystem::path& root, const std::string& licence);
 
@@ -264,11 +265,11 @@ struct TreeCtx {
     ImRect list{};  // the visible part of the rows: a row outside it takes no drop
     // The selected object's row, in px from the top of the scrolled rows, when drawn.
     std::optional<float> selTop{};
-    float contentTop = 0;  // where the rows' top is drawn this frame (scrolled up past list.Min.y)
+    float contentTop = 0;       // where the rows' top is drawn this frame (scrolled up past list.Min.y)
     bool selectedHere = false;  // a row was clicked to select it this frame
     bool renameShown = false;
     std::string filter{};  // lower case; empty = every object
-    int shown = 0;       // object rows drawn
+    int shown = 0;         // object rows drawn
     // Where a dragged row would land: as child `dropIndex` of `dropParent`,
     // shown as a box around a row (into it) or a line between rows.
     bool hasDrop = false;
@@ -288,7 +289,7 @@ std::string lower(std::string s);
 bool chevronClicked(ImRect rr, int depth);
 
 void treeObjects(TreeCtx& c, const std::vector<splash::Object>& objs, editor::ObjectPath& path,
-                        bool ancestorOff = false);
+                 bool ancestorOff = false);
 
 void placeNewTerrain(const editor::Document& doc, splash::Object& o);
 
@@ -329,38 +330,50 @@ void pasteClipboard(State& st, editor::Document& doc, const std::optional<editor
 // UiFont: a Scene fonts Source; `index` is the font.
 // SpriteTexture: a sprite sheet's Texture; the sheet is the index.
 enum class AssetSlot {
-    Texture, Lua, TriggerLua, Clip, SkinClips, SceneLua, MemCardIcon, UiTexture, ClipModels, UiFont, SpriteTexture, ShineTexture,
+    Texture,
+    Lua,
+    TriggerLua,
+    Clip,
+    SkinClips,
+    SceneLua,
+    MemCardIcon,
+    UiTexture,
+    ClipModels,
+    UiFont,
+    SpriteTexture,
+    ShineTexture,
     DecalTexture
 };
 
 void pickAsset(AssetSlot slot, const editor::ObjectPath& target, int index = 0,
-                      const std::vector<editor::ObjectPath>& many = {});
+               const std::vector<editor::ObjectPath>& many = {});
 
-void addClipModels(State& st, editor::Document& doc, const editor::ObjectPath& target, const std::vector<std::string>& files);
+void addClipModels(State& st, editor::Document& doc, const editor::ObjectPath& target,
+                   const std::vector<std::string>& files);
 
 void applyAssetFiles(State& st, editor::Document& doc, AssetSlot slot, const editor::ObjectPath& target,
-                            const std::vector<std::string>& files, bool append = false, int index = -1,
-                            const std::vector<editor::ObjectPath>& many = {});
+                     const std::vector<std::string>& files, bool append = false, int index = -1,
+                     const std::vector<editor::ObjectPath>& many = {});
 
 void applyPickedAssets(State& st, editor::Document& doc);
 
 bool slotTakes(int slot, editor::AssetType t, const std::string& path = {});
 
 void slotTarget(State& st, int slot, const editor::ObjectPath& path, ImRect r, ImRect shown, int index = -1,
-                       const std::vector<editor::ObjectPath>& many = {});
+                const std::vector<editor::ObjectPath>& many = {});
 
 bool assetAction(State& st, editor::Document& doc, ui::AssetAction a, const char* name, int slot,
-                        const editor::ObjectPath& path, int index, const std::vector<editor::ObjectPath>& many = {});
+                 const editor::ObjectPath& path, int index, const std::vector<editor::ObjectPath>& many = {});
 
-bool slotField(State& st, editor::Document& doc, int slot, const editor::ObjectPath& path, const char* id, const char* name,
-                      ImRect r, const char* ic, ImU32 iconColor, const char* shownName, const char* meta, int index = -1,
-                      const std::vector<editor::ObjectPath>& many = {});
+bool slotField(State& st, editor::Document& doc, int slot, const editor::ObjectPath& path, const char* id,
+               const char* name, ImRect r, const char* ic, ImU32 iconColor, const char* shownName, const char* meta,
+               int index = -1, const std::vector<editor::ObjectPath>& many = {});
 
 void newScript(State& st, editor::Document& doc, const editor::ObjectPath* object, editor::ScriptLanguage lang,
-                      bool trigger = false, bool addScript = false);
+               bool trigger = false, bool addScript = false);
 
 std::optional<editor::ScriptLanguage> newScriptButtons(const char* blocksId, const char* luaId, ImVec2 at, float right,
-                                                               const char* blocksTip, const char* luaTip);
+                                                       const char* blocksTip, const char* luaTip);
 
 bool interactDefined(State& st, const editor::Document& doc, const std::string& lua, bool* exists);
 
@@ -493,7 +506,7 @@ struct MenuEntry {
     std::string label, shortcut;
     std::vector<MenuEntry> sub;  // a Submenu's entries, shown beside it while it is hovered
     bool enabled = true, checked = false;
-    std::string tip;  // shown on hover, as why a disabled item is off
+    std::string tip;      // shown on hover, as why a disabled item is off
     bool choice = false;  // one of a group: the picked one shows a dot, an on/off item a check mark
     std::function<void()> run;
 };
@@ -512,8 +525,9 @@ void setRelay(State& st, bool on);
 
 // The open title-bar menu, under its label.
 // A menu popup's flags: drawn by menuRows, which scrolls its rows itself.
-constexpr ImGuiWindowFlags kMenuPopupFlags = ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                                             ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoScrollWithMouse;
+constexpr ImGuiWindowFlags kMenuPopupFlags = ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoDecoration |
+                                             ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                                             ImGuiWindowFlags_NoScrollWithMouse;
 
 void menuSize(const std::vector<MenuEntry>& entries, float* outW, float* outH);
 
@@ -526,7 +540,7 @@ std::optional<editor::ObjectPath> treeRowAt(const State& st, ImVec2 pos);
 std::string importNote(const std::vector<std::string>& warnings);
 
 void placeModelFile(State& st, editor::Document& doc, const viewport::Ps1View& view, const std::filesystem::path& src,
-                           const ModelTarget& to, editor::StagedModel& staged);
+                    const ModelTarget& to, editor::StagedModel& staged);
 
 void importPending(State& st, editor::Document& doc, const viewport::Ps1View& view);
 
@@ -549,10 +563,10 @@ void treeMenu(State& st, editor::Document& doc);
 void sceneTree(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const viewport::Ps1View& view);
 
 void selectionOutline(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, viewport::Vec3 a, viewport::Vec3 b,
-                             ImU32 col = rgb(0xb3a8ff, 230), float thick = 1.5f);
+                      ImU32 col = rgb(0xb3a8ff, 230), float thick = 1.5f);
 
-bool sceneIcon(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, viewport::Vec3 p, const char* ic, ImU32 col,
-                      const std::string& name = {}, bool picked = false);
+bool sceneIcon(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, viewport::Vec3 p, const char* ic,
+               ImU32 col, const std::string& name = {}, bool picked = false);
 
 void axisWidget(ImDrawList* dl, ImVec2 c, viewport::Ps1View& view);
 
@@ -569,7 +583,7 @@ bool inQuad(ImVec2 p, const ImVec2 q[4]);
 splash::Vec3 worldToParentDelta(const splash::Mat34* parentToWorld, splash::Vec3 d);
 
 splash::Vec3 spawnPoint(const viewport::Ps1View& view, const editor::Document& doc,
-                               const editor::ObjectPath& parentPath);
+                        const editor::ObjectPath& parentPath);
 
 float& component(splash::Vec3& v, int i);
 
@@ -579,9 +593,9 @@ bool mouseOnPlaneY(const viewport::Ps1View& view, ImRect r, float y, splash::Vec
 // length that spans ~76 px on screen at its depth, so every gizmo keeps one
 // screen size however far away the object is.
 struct GizmoFrame {
-    splash::Vec3 wpos;   // object origin, Unity world space
-    ImVec2 c;            // its projection
-    float len = 0;       // world length of a 76 px arm
+    splash::Vec3 wpos;  // object origin, Unity world space
+    ImVec2 c;           // its projection
+    float len = 0;      // world length of a 76 px arm
     bool visible = false;
 };
 
@@ -609,11 +623,11 @@ using GizmoItems = std::vector<State::GizmoDrag::Item>;
 splash::Vec3 itemDelta(const State::GizmoDrag::Item& it, splash::Vec3 worldDelta);
 
 void editItems(editor::Document& doc, const GizmoItems& items, const std::string& key,
-                      const std::function<void(const State::GizmoDrag::Item&, splash::Transform&)>& fn);
+               const std::function<void(const State::GizmoDrag::Item&, splash::Transform&)>& fn);
 
-void moveGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, editor::Document& doc, const splash::FlatObject& fo,
-                      const splash::Mat34* parentToWorld, const GizmoItems* group = nullptr,
-                      const std::function<void(splash::Vec3)>* place = nullptr);
+void moveGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, editor::Document& doc,
+               const splash::FlatObject& fo, const splash::Mat34* parentToWorld, const GizmoItems* group = nullptr,
+               const std::function<void(splash::Vec3)>* place = nullptr);
 
 extern const splash::Vec3 kAxis[3];
 
@@ -623,21 +637,20 @@ extern const splash::Vec3 kRingV[3];
 
 splash::Vec3 eyeUnity(const viewport::Ps1View& view);
 
-void rotateGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, editor::Document& doc, const splash::FlatObject& fo,
-                        const splash::Mat34* parentToWorld, const GizmoItems* group = nullptr);
+void rotateGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, editor::Document& doc,
+                 const splash::FlatObject& fo, const splash::Mat34* parentToWorld, const GizmoItems* group = nullptr);
 
-void scaleGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, editor::Document& doc, const splash::FlatObject& fo,
-                       const GizmoItems* group = nullptr);
+void scaleGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, editor::Document& doc,
+                const splash::FlatObject& fo, const GizmoItems* group = nullptr);
 
 const std::optional<splash::Bounds>& localBounds(const editor::Document& doc, const std::string& path);
 // Sets the object's Hit box to its mesh's bounds; nothing without a usable mesh.
 void fitHitBox(const editor::Document& doc, splash::Object& o);
 
-void selectedBoxGl(const editor::Document& doc, const splash::FlatObject& fo, viewport::Vec3* lo,
-                          viewport::Vec3* hi);
+void selectedBoxGl(const editor::Document& doc, const splash::FlatObject& fo, viewport::Vec3* lo, viewport::Vec3* hi);
 
 void viewportInput(State& st, ImRect r, editor::Document& doc, viewport::Ps1View& view,
-                          const std::vector<splash::FlatObject>& flats);
+                   const std::vector<splash::FlatObject>& flats);
 
 uint16_t hostPad(bool keyboard);
 
@@ -711,7 +724,8 @@ std::string navRoomName(const splash::ExportStats& s, const splash::ExportStats:
 
 void pathMarkers(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const splash::FlatObject& fo, int hot);
 
-void agentMarkers(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const splash::AgentComponent& ag, int hot);
+void agentMarkers(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const splash::AgentComponent& ag,
+                  int hot);
 
 // Particle emitters, live: core/particles.hh's simulation (the console's
 // integer steps, from the emitter's seed) at 60 ticks a second since the
@@ -741,8 +755,8 @@ struct ParticlePreview {
     std::vector<splash::particles::Command> posedBy;
 };
 
-void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const editor::Document& doc,
-                            const std::vector<splash::FlatObject>& shown);
+void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz,
+                     const editor::Document& doc, const std::vector<splash::FlatObject>& shown);
 
 struct SceneBlob {
     const splash::Object* object;
@@ -759,16 +773,16 @@ struct SceneShadows {
 };
 
 SceneShadows sceneShadows(const editor::Document& doc, const std::vector<splash::FlatObject>& shown,
-                                         const std::optional<splash::ExportResult>& res);
+                          const std::optional<splash::ExportResult>& res);
 
 void shadowReport(viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const SceneShadows& shadows);
 
-void sceneOverlays(const editor::Document& doc, ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const std::vector<splash::FlatObject>& flats,
-                          const std::vector<splash::FlatObject>& shown, const splash::Object* sel,
-                          const std::optional<splash::ExportResult>& res, State& st);
+void sceneOverlays(const editor::Document& doc, ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz,
+                   const std::vector<splash::FlatObject>& flats, const std::vector<splash::FlatObject>& shown,
+                   const splash::Object* sel, const std::optional<splash::ExportResult>& res, State& st);
 
-void paintTool(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ImVec2 at, editor::Document& doc, int chrome,
-                      int scene);
+void paintTool(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ImVec2 at, editor::Document& doc,
+               int chrome, int scene);
 
 void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, viewport::Ps1View& view);
 
@@ -804,7 +818,8 @@ const char* lightingLabel(splash::VertexColorMode m);
 const char* colliderLabel(splash::ColliderKind k);
 // The Platform switch of a static collider, one object or several.
 inline constexpr const char* kPlatformTip =
-    "The player can jump onto it and walk off its edges. For raised blocks whose top is wider than twice the player's Radius.";
+    "The player can jump onto it and walk off its edges. For raised blocks whose top is wider than twice the player's "
+    "Radius.";
 
 const char* lightKindLabel(splash::LightKind k);
 
@@ -882,7 +897,7 @@ BlocksView::Context blockContext(const editor::Document& doc);
 void scriptLine(const char* tag, const std::string& line);
 
 void outputLog(State& st, const char* who, const std::deque<std::string>& lines, uint64_t total, editor::LogView& v,
-                      float linesH = 360);
+               float linesH = 360);
 
 std::string cutTo(ImFont* font, float size, const std::string& s, float room);
 

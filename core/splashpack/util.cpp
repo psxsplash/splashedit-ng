@@ -97,10 +97,11 @@ std::string hiresVramProblem(const std::vector<PsxTexture*>& textures) {
         all.insert(t->source);
         if (t->bitDepth == BitDepth::Bpp16) deep.insert(t->source);
     }
-    std::string msg = "this scene runs at 640x480 and its textures do not fit in VRAM: the 640x480 frame buffer takes x 0 "
-                      "to 639, which leaves the strip from x 640 to 959 for textures (" +
-                      std::to_string(all.size()) + (all.size() == 1 ? " texture" : " textures") +
-                      " here). Cut what the scene loads: fewer or smaller textures";
+    std::string msg =
+        "this scene runs at 640x480 and its textures do not fit in VRAM: the 640x480 frame buffer takes x 0 "
+        "to 639, which leaves the strip from x 640 to 959 for textures (" +
+        std::to_string(all.size()) + (all.size() == 1 ? " texture" : " textures") +
+        " here). Cut what the scene loads: fewer or smaller textures";
     if (!deep.empty())
         msg += ", or 8 or 4 bpp instead of 16 bpp (" + std::to_string(deep.size()) + " of them are 16 bpp)";
     return msg + "; or set the scene's Video mode back to 320x240.";

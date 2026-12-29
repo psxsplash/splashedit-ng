@@ -34,8 +34,9 @@ BakedAxis bakeAxis(float amin, float amax, int pos, int size, int res) {
 void writeUi(BinWriter& w, size_t tableOffsetPos, const std::vector<UICanvas>& canvases,
              const std::vector<std::vector<PsxTexture*>>& uiTextures, const std::vector<FontSheet>& sheets,
              const std::vector<std::array<int, 2>>& fontVram, const std::map<std::string, int>& fontIndex,
-             const VramSettings& vs, const std::vector<std::vector<int>>& uiSheets, const std::vector<SpriteSheet>& spriteSheets,
-             const std::vector<PsxTexture*>& spriteTextures, const std::vector<uint32_t>* fontDataOffsets) {
+             const VramSettings& vs, const std::vector<std::vector<int>>& uiSheets,
+             const std::vector<SpriteSheet>& spriteSheets, const std::vector<PsxTexture*>& spriteTextures,
+             const std::vector<uint32_t>* fontDataOffsets) {
     w.align4();
     w.patchU32(tableOffsetPos, uint32_t(w.pos()));
     // Font descriptors (112 bytes). In a splashpack the pixels are in the
@@ -114,63 +115,65 @@ void writeUi(BinWriter& w, size_t tableOffsetPos, const std::vector<UICanvas>& c
             w.u8(0);
             size_t typeStart = w.pos();
             switch (e.type) {
-            case UIElementType::Image: {
-                const int si = uiSheets[ci][ei];
-                if (const PsxTexture* t = textureOf(ei)) {
-                    int expander = 16 / int(t->bitDepth);
-                    const int baseU = t->packingX * expander, baseV = t->packingY;
-                    int u0 = baseU, v0 = baseV, u1 = baseU + t->width - 1, v1 = baseV + t->height - 1;
-                    const SpriteSheet* sh = si >= 0 ? &spriteSheets[size_t(si)] : nullptr;
-                    const int cols = sh ? t->width / sh->cellW : 0;
-                    if (sh) {
-                        // One cell of the sheet, its last texel inclusive; the grid
-                        // after it lets UI.SetFrame/GetFrame step through the cells
-                        // (uisystem.cpp recovers the cell from u0/v0).
-                        u0 = baseU + (e.cell % cols) * sh->cellW;
-                        v0 = baseV + (e.cell / cols) * sh->cellH;
-                        u1 = u0 + sh->cellW - 1;
-                        v1 = v0 + sh->cellH - 1;
+                case UIElementType::Image: {
+                    const int si = uiSheets[ci][ei];
+                    if (const PsxTexture* t = textureOf(ei)) {
+                        int expander = 16 / int(t->bitDepth);
+                        const int baseU = t->packingX * expander, baseV = t->packingY;
+                        int u0 = baseU, v0 = baseV, u1 = baseU + t->width - 1, v1 = baseV + t->height - 1;
+                        const SpriteSheet* sh = si >= 0 ? &spriteSheets[size_t(si)] : nullptr;
+                        const int cols = sh ? t->width / sh->cellW : 0;
+                        if (sh) {
+                            // One cell of the sheet, its last texel inclusive; the grid
+                            // after it lets UI.SetFrame/GetFrame step through the cells
+                            // (uisystem.cpp recovers the cell from u0/v0).
+                            u0 = baseU + (e.cell % cols) * sh->cellW;
+                            v0 = baseV + (e.cell / cols) * sh->cellH;
+                            u1 = u0 + sh->cellW - 1;
+                            v1 = v0 + sh->cellH - 1;
+                        }
+                        w.u8(t->texpageX);
+                        w.u8(t->texpageY);
+                        w.u16(t->clutPackingX);
+                        w.u16(t->clutPackingY);
+                        w.u8(uint8_t(u0));
+                        w.u8(uint8_t(v0));
+                        w.u8(uint8_t(u1));
+                        w.u8(uint8_t(v1));
+                        w.u8(t->bitDepth == BitDepth::Bpp4 ? 0 : t->bitDepth == BitDepth::Bpp8 ? 1 : 2);
+                        if (sh) {
+                            w.u8(uint8_t(sh->cellW));
+                            w.u8(uint8_t(sh->cellH));
+                            w.u8(uint8_t(cols));
+                            w.u8(uint8_t(baseU));
+                            w.u8(uint8_t(baseV));
+                        }
                     }
-                    w.u8(t->texpageX);
-                    w.u8(t->texpageY);
-                    w.u16(t->clutPackingX);
-                    w.u16(t->clutPackingY);
-                    w.u8(uint8_t(u0));
-                    w.u8(uint8_t(v0));
-                    w.u8(uint8_t(u1));
-                    w.u8(uint8_t(v1));
-                    w.u8(t->bitDepth == BitDepth::Bpp4 ? 0 : t->bitDepth == BitDepth::Bpp8 ? 1 : 2);
-                    if (sh) {
-                        w.u8(uint8_t(sh->cellW));
-                        w.u8(uint8_t(sh->cellH));
-                        w.u8(uint8_t(cols));
-                        w.u8(uint8_t(baseU));
-                        w.u8(uint8_t(baseV));
-                    }
+                    break;
                 }
-                break;
-            }
-            case UIElementType::Progress:
-                for (float c : e.background) w.u8(rgbByte(c));
-                w.u8(uint8_t(e.value));
-                break;
-            case UIElementType::Text:
-                if (const std::string& font = effectiveFont(cv, e); !font.empty()) w.u8(uint8_t(fontIndex.at(font)));
-                else w.u8(0);
-                w.u8(uint8_t(e.align));
-                break;
-            case UIElementType::Line:
-                w.i16(int16_t(e.from[0]));
-                w.i16(int16_t(e.from[1]));
-                w.i16(int16_t(e.to[0]));
-                w.i16(int16_t(e.to[1]));
-                break;
-            case UIElementType::Triangle:
-                triangles.push_back({w.pos(), ei});
-                w.u32(0);
-                break;
-            default:
-                break;
+                case UIElementType::Progress:
+                    for (float c : e.background) w.u8(rgbByte(c));
+                    w.u8(uint8_t(e.value));
+                    break;
+                case UIElementType::Text:
+                    if (const std::string& font = effectiveFont(cv, e); !font.empty())
+                        w.u8(uint8_t(fontIndex.at(font)));
+                    else
+                        w.u8(0);
+                    w.u8(uint8_t(e.align));
+                    break;
+                case UIElementType::Line:
+                    w.i16(int16_t(e.from[0]));
+                    w.i16(int16_t(e.from[1]));
+                    w.i16(int16_t(e.to[0]));
+                    w.i16(int16_t(e.to[1]));
+                    break;
+                case UIElementType::Triangle:
+                    triangles.push_back({w.pos(), ei});
+                    w.u32(0);
+                    break;
+                default:
+                    break;
             }
             while (w.pos() < typeStart + 16) w.u8(0);
             std::string text = e.type == UIElementType::Text ? truncateBytes(e.text, kUiTextMax) : "";

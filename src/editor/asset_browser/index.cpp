@@ -1,5 +1,3 @@
-#include "editor/asset_browser.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -10,8 +8,9 @@
 
 #include "audio.hh"
 #include "blocks.hh"
-#include "editor/document.hh"
+#include "editor/asset_browser.hh"
 #include "editor/asset_browser/internal.hh"
+#include "editor/document.hh"
 #include "import.hh"
 
 namespace editor {
@@ -54,7 +53,8 @@ bool AssetIndex::scan(const fs::path& project) {
         const std::string base = "models/" + stem;
         for (AssetEntry& e : found) {
             if (&e == &m || !e.madeBy.empty()) continue;
-            bool made = e.path == base + ".mesh" || e.path == base + ".png" || e.path == base || startsWith(e.path, base + "/");
+            bool made =
+                e.path == base + ".mesh" || e.path == base + ".png" || e.path == base || startsWith(e.path, base + "/");
             if (!made && e.folder == "models" && startsWith(e.path, base + "_") && endsWith(e.path, ".png")) {
                 const std::string n = e.path.substr(base.size() + 1, e.path.size() - base.size() - 5);
                 made = !n.empty() && std::all_of(n.begin(), n.end(), [](char c) { return c >= '0' && c <= '9'; });

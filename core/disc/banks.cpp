@@ -4,12 +4,12 @@
 //   clipCount x { sizeBytes(u32) sampleRate(u16) loop(u8) flags(u8) ADPCM, align 4 }
 // flags bit 0 is the reverb send, as in the scene .spu.
 
+#include <stdexcept>
+
 #include "../audio.hh"
 #include "../budget.hh"
 #include "../splashpack.hh"
 #include "disc_internal.h"
-
-#include <stdexcept>
 
 namespace fs = std::filesystem;
 
@@ -113,7 +113,8 @@ std::vector<uint8_t> buildBankFile(const SoundBank& bank, const fs::path& projec
 }
 
 std::map<std::string, std::vector<uint8_t>> buildBankFiles(const std::vector<SoundBank>& banks,
-                                                           const fs::path& projectRoot, std::vector<std::string>& errors) {
+                                                           const fs::path& projectRoot,
+                                                           std::vector<std::string>& errors) {
     std::map<std::string, std::vector<uint8_t>> files;
     for (const SoundBank& b : banks) {
         const std::string file = bankFileName(b.name);
@@ -144,9 +145,11 @@ void checkPreloads(const std::vector<std::string>& preload, const std::map<std::
         }
         used += bankSpuBytes(it->second);
         if (used > kSpuRamCapacity)
-            warnings.push_back("Sound bank " + name + " does not fit in sound RAM after the scene's clips, reverb and the "
-                               "banks before it (" + std::to_string(used / 1024) + " of " +
-                               std::to_string(kSpuRamCapacity / 1024) + " KB); psxsplash will not load it");
+            warnings.push_back("Sound bank " + name +
+                               " does not fit in sound RAM after the scene's clips, reverb and the "
+                               "banks before it (" +
+                               std::to_string(used / 1024) + " of " + std::to_string(kSpuRamCapacity / 1024) +
+                               " KB); psxsplash will not load it");
     }
 }
 

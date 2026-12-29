@@ -49,7 +49,7 @@ struct NavInputObject {
 };
 
 struct NavRegion {
-    std::vector<Vec2> verts;  // XZ, counter-clockwise
+    std::vector<Vec2> verts;                   // XZ, counter-clockwise
     float planeA = 0, planeB = 0, planeD = 0;  // Y = A*X + B*Z + D
     int portalStart = 0, portalCount = 0;
     uint8_t surfaceType = 0;  // 0 flat, 1 ramp, 2 stairs

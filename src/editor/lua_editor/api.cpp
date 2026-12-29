@@ -1,5 +1,3 @@
-#include "editor/lua_editor.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -14,8 +12,9 @@
 #include <system_error>
 #include <unordered_map>
 
-#include "luacompile.hh"
+#include "editor/lua_editor.hh"
 #include "editor/lua_editor/internal.hh"
+#include "luacompile.hh"
 
 namespace editor::lua {
 
@@ -27,8 +26,8 @@ const std::vector<ApiSymbol>& api() {
     static const std::vector<ApiSymbol> v = {
 #include "editor/lua_api.inc"
 #include "editor/path_api.inc"
-#include "editor/strings_api.inc"
 #include "editor/scene_names_api.inc"
+#include "editor/strings_api.inc"
     };
     return v;
 }
@@ -47,7 +46,9 @@ static const std::unordered_map<std::string, const ApiSymbol*>& apiIndex() {
 }
 
 const ApiSymbol* findApi(std::string_view table, std::string_view name) {
-    std::string key = table.empty() ? std::string(name) : name.empty() ? std::string(table) : std::string(table) + "." + std::string(name);
+    std::string key = table.empty()  ? std::string(name)
+                      : name.empty() ? std::string(table)
+                                     : std::string(table) + "." + std::string(name);
     auto it = apiIndex().find(key);
     return it == apiIndex().end() ? nullptr : it->second;
 }
@@ -130,4 +131,3 @@ bool refreshLuaDefinitions(const std::filesystem::path& project, std::string* er
 }
 
 }  // namespace editor::lua
-

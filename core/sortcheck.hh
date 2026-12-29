@@ -17,8 +17,8 @@ namespace splash::sortcheck {
 // (metres * 4096 / gteScaling), Y up, wound so cross(b - a, c - a) points out.
 struct Tri {
     Vec3 v[3];
-    uint32_t object = 0;    // the caller's index
-    bool decal = false;     // drawn kDecalDepthBias buckets nearer (psxsplash otdepth.hh)
+    uint32_t object = 0;  // the caller's index
+    bool decal = false;   // drawn kDecalDepthBias buckets nearer (psxsplash otdepth.hh)
 };
 
 // A camera: position in GTE units, yaw 0 looks along +Z and turns towards +X,
@@ -30,8 +30,8 @@ struct View {
 };
 
 struct Options {
-    uint32_t otSize = 65536;      // the ordering table: a triangle wholly past it is not drawn
-    float farZ = 0;               // fog wall in GTE units, 0 = none
+    uint32_t otSize = 65536;  // the ordering table: a triangle wholly past it is not drawn
+    float farZ = 0;           // fog wall in GTE units, 0 = none
     // A pixel counts as wrong when the surface drawn there is farther than the
     // one that should be by more than this share of the nearer one's depth, so
     // touching and near-coplanar surfaces (a crate's foot on the floor) do not.
@@ -44,8 +44,8 @@ constexpr float kPixelShare = 1.f / (kWidth * kHeight);
 
 struct Pixels {
     static constexpr uint32_t kNone = 0xffffffff;
-    std::vector<uint32_t> console, truth;       // the triangle on top, by index into the input
-    std::vector<float> consoleZ, truthZ;        // its depth there, GTE units
+    std::vector<uint32_t> console, truth;  // the triangle on top, by index into the input
+    std::vector<float> consoleZ, truthZ;   // its depth there, GTE units
 };
 
 // `behind` is drawn over `front`, which is nearer to the camera there.
@@ -60,7 +60,8 @@ struct Pair {
 
 // Both images from one pose. `tris` are the triangles that can be visible from
 // it, by index into `all` (null = every one).
-void draw(const std::vector<Tri>& all, const std::vector<uint32_t>* tris, const View& view, const Options& o, Pixels& out);
+void draw(const std::vector<Tri>& all, const std::vector<uint32_t>* tris, const View& view, const Options& o,
+          Pixels& out);
 
 // Whether a pixel of `p` is wrong under `o`.
 bool wrong(const Pixels& p, size_t pixel, const Options& o);

@@ -1,8 +1,8 @@
-#include "disc.hh"
-
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+
+#include "disc.hh"
 
 namespace splash {
 

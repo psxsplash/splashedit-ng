@@ -22,7 +22,7 @@ class Document;
 namespace ui {
 
 class CanvasView {
-public:
+  public:
     CanvasView();
     ~CanvasView();
     CanvasView(const CanvasView&) = delete;
@@ -88,7 +88,7 @@ public:
     // only the selection and the element under the pointer have one.
     bool borders = true;
 
-private:
+  private:
     void list(ImDrawList* dl, ImRect r, editor::Document& doc);
     void canvas(ImDrawList* dl, ImRect r, editor::Document& doc);
     void keys(editor::Document& doc);
@@ -133,7 +133,7 @@ private:
         ImVec2 start, now;
         std::vector<int> base;
     } m_band;
-    int m_anchor = -1;       // the row a Shift+click range starts from
+    int m_anchor = -1;  // the row a Shift+click range starts from
     // The element inspector's problem cards as they were when a colour picker
     // opened: they stay so while it is open (it was last frame), so a Tinted
     // warning coming or going does not move the picker under the pointer.
@@ -172,9 +172,9 @@ private:
 
     // The Image inspector's Source vs PS1 preview, and what it last reported.
     TexturePreviewView m_texPreview;
-    std::string m_keyQuery;  // the text key picker's search
+    std::string m_keyQuery;      // the text key picker's search
     std::string m_langReported;  // the last "strings: preview" line printed
-    unsigned m_texStrings = 0;  // projectStrings().revision() the canvas texture was drawn with
+    unsigned m_texStrings = 0;   // projectStrings().revision() the canvas texture was drawn with
     std::string m_texPreviewReported;
     // The Image inspector's cell picker: the sheet texture as the PS1 shows
     // it (path|bit depth|assets), and the last "image sheet" line reported.

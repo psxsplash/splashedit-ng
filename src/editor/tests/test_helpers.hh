@@ -10,121 +10,121 @@
 #include <atomic>
 #include <bit>
 #include <chrono>
+#include <cmath>
 #include <condition_variable>
+#include <cstdio>
 #include <cstring>
 #include <deque>
-#include <map>
-#include <mutex>
-#include <thread>
-#include <unordered_set>
-#include <cmath>
-#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <functional>
 #include <iterator>
-#include <vector>
+#include <map>
+#include <mutex>
 #include <set>
 #include <string>
 #include <system_error>
+#include <thread>
+#include <unordered_set>
+#include <vector>
 #ifndef _WIN32
-#include <csignal>
-#include <cstdlib>
 #include <netinet/in.h>
 #include <poll.h>
 #include <sys/socket.h>
 #include <sys/types.h>
 #include <unistd.h>
+
+#include <csignal>
+#include <cstdlib>
 #endif
 
-#include "editor/asset_browser.hh"
-#include "editor/blocks_edit.hh"
-#include "editor/asset_fields.hh"
-#include "editor/catalog.hh"
-#include "editor/document.hh"
-#include "editor/file_cache.hh"
-#include "editor/hardware.hh"
-#include "editor/gizmo.hh"
-#include "editor/live_export.hh"
-#include "editor/song_sizes.hh"
-#include "editor/luadebug.hh"
-#include "editor/meter_fixes.hh"
-#include "editor/log_view.hh"
-#include "editor/lua_editor.hh"
-#include "editor/memcard.hh"
-#include "editor/sprites.hh"
-#include "editor/terrain_edit.hh"
-#include "editor/tilemap.hh"
-#include "editor/model_import.hh"
-#include "editor/pick.hh"
-#include "editor/panel_window.hh"
-#include "editor/play.hh"
-#include "editor/host_input.hh"
-#include "editor/linkplay.hh"
-#include "editor/relay.hh"
-#include "editor/jumplist.hh"
-#include "editor/project.hh"
-#include "editor/psxmon.hh"
-#include "editor/serial.hh"
-#include "editor/skin_clips.hh"
-#include "editor/palette_edit.hh"
-#include "editor/texture_preview.hh"
-#include "editor/strings_edit.hh"
-#include "editor/timeline.hh"
-#include "editor/frame_rate.hh"
-#include "editor/tv_preview.hh"
-#include "editor/unirom.hh"
-#include "editor/vertex_ao.hh"
-#include "editor/vertex_paint.hh"
+#include <gtest/gtest.h>
+
+#include <nlohmann/json.hpp>
+
 #include "audio.hh"
 #include "background.hh"
 #include "blend.hh"
 #include "blocks.hh"
-#include "luacompile.hh"
-#include "luascan.hh"
-#include "path.hh"
-#include "strings.hh"
-#include "simplify.hh"
-#include "editor/mesh_bounds.hh"
-#include "editor/pivot.hh"
-#include "editor/player_view.hh"
-#include "editor/ui_canvas.hh"
-#include "ui/dialog_gate.hh"
-#include "ui/window_chrome.hh"
-#include "ui/ui_scale.hh"
-#include "ui/list_reorder.hh"
-#include "ui/list_scroll.hh"
-#include "ui/about_supporters.hh"
-#include "ui/popup_place.hh"
-#include "ui/scrub.hh"
-#include "ui/number_expr.hh"
-#include "ui/colour_hex.hh"
-#include "ui/icons.h"
 #include "budget.hh"
 #include "decal.hh"
 #include "disc.hh"
-#include "player.hh"
-#include "webexport.hh"
-#include "licencesim.hh"
-#include "licencetmd.hh"
+#include "editor/asset_browser.hh"
+#include "editor/asset_fields.hh"
+#include "editor/blocks_edit.hh"
+#include "editor/catalog.hh"
+#include "editor/document.hh"
+#include "editor/file_cache.hh"
+#include "editor/frame_rate.hh"
+#include "editor/gizmo.hh"
+#include "editor/hardware.hh"
+#include "editor/host_input.hh"
+#include "editor/jumplist.hh"
+#include "editor/linkplay.hh"
+#include "editor/live_export.hh"
+#include "editor/log_view.hh"
+#include "editor/lua_editor.hh"
+#include "editor/luadebug.hh"
+#include "editor/memcard.hh"
+#include "editor/mesh_bounds.hh"
+#include "editor/meter_fixes.hh"
+#include "editor/model_import.hh"
+#include "editor/palette_edit.hh"
+#include "editor/panel_window.hh"
+#include "editor/pick.hh"
+#include "editor/pivot.hh"
+#include "editor/play.hh"
+#include "editor/player_view.hh"
+#include "editor/project.hh"
+#include "editor/psxmon.hh"
+#include "editor/relay.hh"
+#include "editor/serial.hh"
+#include "editor/skin_clips.hh"
+#include "editor/song_sizes.hh"
+#include "editor/sprites.hh"
+#include "editor/strings_edit.hh"
+#include "editor/terrain_edit.hh"
+#include "editor/texture_preview.hh"
+#include "editor/tilemap.hh"
+#include "editor/timeline.hh"
+#include "editor/tv_preview.hh"
+#include "editor/ui_canvas.hh"
+#include "editor/unirom.hh"
+#include "editor/vertex_ao.hh"
+#include "editor/vertex_paint.hh"
 #include "font.hh"
-#include "navregion.hh"
-#include "walkin.hh"
-#include "rooms.hh"
-#include "splashpack.hh"
-#include "particles.hh"
-#include "shadow.hh"
-#include "texture.hh"
-#include "vrampacker.hh"
-#include "unity_import.hh"
-#include "vrampacker.hh"
-#include "worldstream.hh"
 #include "gpu_raster.hh"
 #include "gpudump.hh"
-
-#include <nlohmann/json.hpp>
-
-#include <gtest/gtest.h>
+#include "licencesim.hh"
+#include "licencetmd.hh"
+#include "luacompile.hh"
+#include "luascan.hh"
+#include "navregion.hh"
+#include "particles.hh"
+#include "path.hh"
+#include "player.hh"
+#include "rooms.hh"
+#include "shadow.hh"
+#include "simplify.hh"
+#include "splashpack.hh"
+#include "strings.hh"
+#include "texture.hh"
+#include "ui/about_supporters.hh"
+#include "ui/colour_hex.hh"
+#include "ui/dialog_gate.hh"
+#include "ui/icons.h"
+#include "ui/list_reorder.hh"
+#include "ui/list_scroll.hh"
+#include "ui/number_expr.hh"
+#include "ui/popup_place.hh"
+#include "ui/scrub.hh"
+#include "ui/ui_scale.hh"
+#include "ui/window_chrome.hh"
+#include "unity_import.hh"
+#include "vrampacker.hh"
+#include "walkin.hh"
+#include "webexport.hh"
+#include "worldstream.hh"
 
 namespace edtest {
 
@@ -132,13 +132,13 @@ extern int g_failures;
 extern int g_checks;
 extern std::filesystem::path g_outDir;  // next to the executable, inside the build tree
 
-#define CHECK(cond)                                                                \
-    do {                                                                           \
-        ++::edtest::g_checks;                                                      \
-        if (!(cond)) {                                                             \
-            ++::edtest::g_failures;                                                \
-            ADD_FAILURE_AT(__FILE__, __LINE__) << "CHECK failed: " #cond;          \
-        }                                                                          \
+#define CHECK(cond)                                                       \
+    do {                                                                  \
+        ++::edtest::g_checks;                                             \
+        if (!(cond)) {                                                    \
+            ++::edtest::g_failures;                                       \
+            ADD_FAILURE_AT(__FILE__, __LINE__) << "CHECK failed: " #cond; \
+        }                                                                 \
     } while (0)
 
 splash::Object named(const char* name, float x = 0);
@@ -164,7 +164,8 @@ void wireIn(rl::Hub& h, int conn, rl::WireCodec& codec, const std::vector<uint8_
 splash::Block blk(const char* op, const char* field = "", std::vector<splash::Block> args = {},
                   std::vector<std::vector<splash::Block>> bodies = {});
 splash::Block bnum(const char* v);
-splash::BlockScript blockScript(std::vector<splash::BlockVariable> vars, std::vector<std::vector<splash::Block>> stacks);
+splash::BlockScript blockScript(std::vector<splash::BlockVariable> vars,
+                                std::vector<std::vector<splash::Block>> stacks);
 // The block editor's model: where blocks sit, what a point hits, the edits
 // and the kind rules they keep, undo, new blocks' defaults. Text is 7 px a
 // character here.
@@ -210,8 +211,10 @@ struct ScopedTmpdir {
 #ifdef _WIN32
         _putenv_s(kVar, v ? v : "");
 #else
-        if (v) setenv(kVar, v, 1);
-        else unsetenv(kVar);
+        if (v)
+            setenv(kVar, v, 1);
+        else
+            unsetenv(kVar);
 #endif
     }
 };

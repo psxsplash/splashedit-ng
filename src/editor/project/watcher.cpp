@@ -1,22 +1,20 @@
-#include "editor/project.hh"
-
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <exception>
 #include <fstream>
 #include <iterator>
 #include <mutex>
+#include <nlohmann/json.hpp>
 #include <set>
 #include <system_error>
 
-#include <nlohmann/json.hpp>
-
 #include "blocks.hh"
 #include "editor/catalog.hh"
+#include "editor/project.hh"
 #include "editor/project/internal.hh"
 #include "editor/skin_clips.hh"
 #include "scene.hh"
@@ -37,7 +35,8 @@ ImportWarning explainImportWarning(const std::string& warning) {
     };
     static const Rule rules[] = {
         {" joints, psxsplash draws at most ", ": ",
-         "Delete helper bones (IK targets, poles, twist bones) in the modelling tool so the skeleton has at most 64 joints, then "
+         "Delete helper bones (IK targets, poles, twist bones) in the modelling tool so the skeleton has at most 64 "
+         "joints, then "
          "export again"},
         {"mixes skinned and unskinned parts", ": ", nullptr},
         {" but no skin moves it", ": ", nullptr},
@@ -46,25 +45,30 @@ ImportWarning explainImportWarning(const std::string& warning) {
         {"a non-uniform scale", ": ", nullptr},
         {"cubic-spline keys", ": ", nullptr},
         {" animations, a skin plays at most ", ": ",
-         "Keep at most 32 animations in the file (delete unused actions before exporting); the first 32 are on the Skin component, "
+         "Keep at most 32 animations in the file (delete unused actions before exporting); the first 32 are on the "
+         "Skin component, "
          "swap others in by hand"},
         {"' moves no joint and was left out", nullptr,
          "Key the armature's bones instead of the object, or delete the animation in the modelling tool"},
         {"has no skeleton animation", nullptr,
          "Add an animation (action) to the armature in the modelling tool and export it with the model"},
         {"' could not be read: ", nullptr, "Bake the animation in the exporter (Bake Animation) and export again"},
-        {"a texture was scaled down to ", nullptr, "Resize the texture to at most 256 x 256 in an image editor to choose how it is scaled"},
+        {"a texture was scaled down to ", nullptr,
+         "Resize the texture to at most 256 x 256 in an image editor to choose how it is scaled"},
         {" was not found, the material is left untextured", nullptr,
          "Put the texture beside the model or in a textures/ folder next to it, then reimport"},
         {"a skin whose joints are not all in the scene", nullptr, "Export the whole armature together with the mesh"},
-        {"points and lines were left out", nullptr, "Turn them into faces in the modelling tool if they should be drawn"},
+        {"points and lines were left out", nullptr,
+         "Turn them into faces in the modelling tool if they should be drawn"},
         {"morph target (shape key) animation", nullptr, "Drive the motion with bones instead of shape keys"},
-        {"the import settings were not saved", nullptr, "Make the models/ folder writable, then change a setting to save it again"},
+        {"the import settings were not saved", nullptr,
+         "Make the models/ folder writable, then change a setting to save it again"},
         {" triangles, not the target ", nullptr,
          "Raise the Triangles target, or join UV islands and materials in the modelling tool so fewer seams hold it"},
         {"removed whole by simplifying", ": ", nullptr},
         {"have recomputed normals", nullptr,
-         "Change the smoothing angle to choose which edges stay hard, or set Triangles to All to keep the file's normals"},
+         "Change the smoothing angle to choose which edges stay hard, or set Triangles to All to keep the file's "
+         "normals"},
     };
     ImportWarning w{warning, {}};
     for (const Rule& r : rules) {
@@ -131,7 +135,8 @@ std::vector<fs::path> ModelWatcher::poll(const fs::path& project) {
         }
         if (report) changed.push_back(p);
     }
-    for (auto it = m_seen.begin(); it != m_seen.end();) it = present.count(it->first) ? std::next(it) : m_seen.erase(it);
+    for (auto it = m_seen.begin(); it != m_seen.end();)
+        it = present.count(it->first) ? std::next(it) : m_seen.erase(it);
     return changed;
 }
 

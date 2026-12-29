@@ -171,7 +171,8 @@ std::vector<float> ambientOcclusion(const std::vector<AoTriangle>& occluders, co
     // 1e-3 of the diagonal of everything involved.
     Vec3 lo = occluders[0].a, hi = lo;
     for (const AoTriangle& t : occluders)
-        lo = splash::vmin(lo, splash::vmin(t.a, splash::vmin(t.b, t.c))), hi = splash::vmax(hi, splash::vmax(t.a, splash::vmax(t.b, t.c)));
+        lo = splash::vmin(lo, splash::vmin(t.a, splash::vmin(t.b, t.c))),
+        hi = splash::vmax(hi, splash::vmax(t.a, splash::vmax(t.b, t.c)));
     for (const Vec3& p : positions) lo = splash::vmin(lo, p), hi = splash::vmax(hi, p);
     const float eps = std::max(1e-3f * splash::magnitude(hi - lo), 1e-6f);
     const Bvh bvh = buildBvh(occluders);

@@ -1,12 +1,11 @@
-#include "disc_internal.h"
-
-#include "budget.hh"
-#include "support/file.h"
-#include "supportpsx/xm-convert.h"
-
 #include <algorithm>
 #include <stdexcept>
 #include <utility>
+
+#include "budget.hh"
+#include "disc_internal.h"
+#include "support/file.h"
+#include "supportpsx/xm-convert.h"
 
 namespace splash {
 
@@ -47,8 +46,8 @@ Song loadSong(const fs::path& file) {
         return v;
     };
     if (samples->size() > kSongRam)
-        throw std::runtime_error("its samples take " + std::to_string(samples->size() / 1024) + " KB of sound RAM, and a song has " +
-                                 std::to_string(kSongRam / 1024));
+        throw std::runtime_error("its samples take " + std::to_string(samples->size() / 1024) +
+                                 " KB of sound RAM, and a song has " + std::to_string(kSongRam / 1024));
     Song song;
     song.patterns = {"MUSIC/" + stem + ".XMP", content(patterns)};
     song.samples = {"MUSIC/" + stem + ".SMP", content(samples)};

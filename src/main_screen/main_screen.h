@@ -16,36 +16,36 @@
 
 #include "blend.hh"
 #include "disc.hh"
-#include "player.hh"
-#include "unitymath.hh"
-#include "unity_import.hh"
+#include "editor/about_view.hh"
 #include "editor/asset_browser_view.hh"
-#include "editor/hardware.hh"
-#include "editor/live_export.hh"
-#include "editor/song_sizes.hh"
-#include "editor/livestate.hh"
-#include "editor/meter_fixes.hh"
-#include "editor/log_view.hh"
-#include "editor/model_import.hh"
-#include "editor/texture_preview_view.hh"
-#include "editor/lua_editor_view.hh"
-#include "editor/terrain_edit.hh"
-#include "editor/tilemap_view.hh"
-#include "editor/vertex_paint.hh"
-#include "editor/ui_canvas_view.hh"
-#include "editor/linkplay.hh"
-#include "editor/play.hh"
-#include "editor/relay.hh"
-#include "editor/project.hh"
 #include "editor/debugger_view.hh"
 #include "editor/frame_view.hh"
-#include "editor/luadebug.hh"
-#include "editor/perfmap.hh"
-#include "editor/timeline_view.hh"
-#include "editor/about_view.hh"
+#include "editor/hardware.hh"
 #include "editor/licences_view.hh"
+#include "editor/linkplay.hh"
+#include "editor/live_export.hh"
+#include "editor/livestate.hh"
+#include "editor/log_view.hh"
+#include "editor/lua_editor_view.hh"
+#include "editor/luadebug.hh"
+#include "editor/meter_fixes.hh"
+#include "editor/model_import.hh"
+#include "editor/perfmap.hh"
+#include "editor/play.hh"
+#include "editor/project.hh"
+#include "editor/relay.hh"
+#include "editor/song_sizes.hh"
+#include "editor/terrain_edit.hh"
+#include "editor/texture_preview_view.hh"
+#include "editor/tilemap_view.hh"
+#include "editor/timeline_view.hh"
+#include "editor/ui_canvas_view.hh"
+#include "editor/vertex_paint.hh"
 #include "emulator.h"
 #include "game_view.h"
+#include "player.hh"
+#include "unity_import.hh"
+#include "unitymath.hh"
 #include "viewport/ps1view.h"
 
 namespace viewport {
@@ -67,8 +67,8 @@ struct LookFrom {
 };
 
 struct State {
-    int tool = 1;        // 0 hand, 1 move, 2 rotate, 3 scale, 4 paint (vertex colours)
-    int viewMode = 0;    // 0 PS1, 1 clean
+    int tool = 1;      // 0 hand, 1 move, 2 rotate, 3 scale, 4 paint (vertex colours)
+    int viewMode = 0;  // 0 PS1, 1 clean
     // Prefab mode, one entry a level deep: the camera and look to put back on leaving it.
     struct PrefabView {
         viewport::Ps1View::Pose pose;
@@ -86,9 +86,9 @@ struct State {
     std::filesystem::path projHProject;
     bool projHLoaded = false;
     bool framePrefab = false;  // frame the whole prefab once it is drawn
-    bool maximized = false;  // set by the main loop each frame; picks the maximize or restore button
-    bool quit = false;   // the close button was pressed
-    std::string saveError;  // last Ctrl+S failure, shown in the status bar; empty after a good save
+    bool maximized = false;    // set by the main loop each frame; picks the maximize or restore button
+    bool quit = false;         // the close button was pressed
+    std::string saveError;     // last Ctrl+S failure, shown in the status bar; empty after a good save
     // A file dragged over the window: where the pointer is while it hovers,
     // and files released but not imported yet, each with where it landed.
     struct Drop {
@@ -180,8 +180,8 @@ struct State {
         float spacing = 0;
         editor::PerfMapResult result;
         bool show = true;
-        std::string status;  // the legend's last line: progress, or why it failed
-        int reported = -1;   // poses last printed in scripted runs
+        std::string status;    // the legend's last line: progress, or why it failed
+        int reported = -1;     // poses last printed in scripted runs
         unsigned sceneId = 0;  // Document::loadId of the scene it maps
         int yaws = 1;
     } perfMap;
@@ -200,8 +200,8 @@ struct State {
         // each project's memory cards (editor::cardsDir); a screenshot run's
         // --prefs-dir. Empty: the cards stay in the Play directory.
         std::filesystem::path prefDir;
-        editor::PlayTools tools;             // as set by the user; withDefaults() fills the rest
-        std::filesystem::path bundleDir;     // where the editor lives; redux/ and engine/ ship there
+        editor::PlayTools tools;              // as set by the user; withDefaults() fills the rest
+        std::filesystem::path bundleDir;      // where the editor lives; redux/ and engine/ ship there
         std::filesystem::path captureScript;  // assets/framecapture.lua, passed to redux for Capture frame
         // The Disc section's Preview boot screen: the pcsx-redux booting the
         // licence alone (editor::licencePreviewCommand) and since when (SDL
@@ -225,7 +225,7 @@ struct State {
             std::vector<uint8_t> simSectors;
             double simAt = -1;
         } licencePreview;
-        bool capturing = false;              // a capture.flag is out, waiting for capture.gpd
+        bool capturing = false;  // a capture.flag is out, waiting for capture.gpd
         // Pause (the Game view): every console's pause.flag is out
         // (editor::requestPause), since when (SDL ticks), and the vblank
         // count then, to tell a redux that did not pause. vramView: the VRAM
@@ -235,7 +235,7 @@ struct State {
         bool pauseChecked = false;
         bool vramOpen = false, vramShown = false;
         bool screenshot = false;  // Screenshot was clicked; updatePlay saves it
-        uint64_t captureAt = 0;               // SDL ticks when it was written
+        uint64_t captureAt = 0;   // SDL ticks when it was written
         std::future<splash::ExportResult> build;
         // The session's consoles, cons[0] being console 1 (the only one with
         // 1 player): its pcsx-redux, what it shows once it has published a
@@ -249,7 +249,7 @@ struct State {
             editor::LogView log;
         };
         std::array<Console, editor::kMaxPlayers> cons;
-        bool gameFocus = false;   // the Game view has the keyboard (a click in either view moves it)
+        bool gameFocus = false;  // the Game view has the keyboard (a click in either view moves it)
         // The Game view's own window (#345) has the OS keyboard focus (the shell's).
         bool gameWindowFocused = false;
         // The host mouse as a player's mouse (tools.input): captured by a
@@ -290,9 +290,9 @@ struct State {
         editor::relay::PacketFilter netFilter;
         bool netPaused = false;
         std::vector<editor::relay::Packet> netFrozen;
-        float split = 0.5f;       // share of the viewport the Scene view keeps while the game runs
-        uint64_t startedAt = 0;   // SDL ticks when redux started, to notice it never publishing
-        std::string message;  // why the last Play did not start, for the status bar
+        float split = 0.5f;      // share of the viewport the Scene view keeps while the game runs
+        uint64_t startedAt = 0;  // SDL ticks when redux started, to notice it never publishing
+        std::string message;     // why the last Play did not start, for the status bar
         // The last finished Play, Run on hardware or Export build's problems the
         // open scene's live export does not already list (the Problems popup's
         // second part), and, per build in flight, the open scene's tag in it
@@ -359,17 +359,17 @@ struct State {
         };
         std::future<PlayerExport> player;
         std::filesystem::path playerOut;
-        bool playerWeb = false;  // the export running or last run is Export for the Web
+        bool playerWeb = false;   // the export running or last run is Export for the Web
         bool playerLink = false;  // ... or Export Web Link (playerWeb too)
-        int setupFor = 0;  // which action the setup popup is for: 0 Play, 1 Export, 2 Run on hardware
+        int setupFor = 0;         // which action the setup popup is for: 0 Play, 1 Export, 2 Run on hardware
         // Run on hardware (Ctrl+F5): the export it uploads, then the serial session.
         std::future<splash::ExportResult> hwBuild;
         editor::HardwareRun hw;
-        std::string hwPort;              // the port the session was started on
-        std::vector<std::string> ports;  // serial ports found when the setup popup opened
-        std::filesystem::path exportTo;  // screenshot mode: write here instead of asking
-        std::filesystem::path playerTo;  // the same for Export Standalone Player (a folder)
-        std::filesystem::path webTo;     // and for Export for the Web
+        std::string hwPort;               // the port the session was started on
+        std::vector<std::string> ports;   // serial ports found when the setup popup opened
+        std::filesystem::path exportTo;   // screenshot mode: write here instead of asking
+        std::filesystem::path playerTo;   // the same for Export Standalone Player (a folder)
+        std::filesystem::path webTo;      // and for Export for the Web
         std::filesystem::path webLinkTo;  // and for Export Web Link
         // What the engine reported using in the last Play of scene `peakScene`
         // (Document::loadId), kept after it stops.
@@ -482,7 +482,7 @@ struct State {
         std::vector<editor::TemplateInfo> templates;  // listed when the modal opens
         int selected = 0;
         std::string name, location;
-        std::string error;  // why the last Create failed, shown in the modal
+        std::string error;   // why the last Create failed, shown in the modal
         bool open = false;   // open the modal next frame
         bool shown = false;  // the modal is up; document shortcuts wait
     } newProject;
@@ -511,28 +511,28 @@ struct State {
             bool on = true;          // imported
             bool exporter = true;    // holds a PSXSceneExporter
         };
-        std::vector<Row> scenes;       // in the order they are imported (scenes.list)
+        std::vector<Row> scenes;  // in the order they are imported (scenes.list)
         // CD music files as typed or picked: [0] is disc track 2. Unity keeps
         // this list in its editor preferences, not in the project.
         std::vector<std::string> cdTracks;
-        bool bakeDetail = false;       // normal and occlusion maps baked into textures
-        std::string listedFor;        // the source `scenes` was read for
+        bool bakeDetail = false;  // normal and occlusion maps baked into textures
+        std::string listedFor;    // the source `scenes` was read for
         std::future<splash::unity::ImportReport> running;
         std::filesystem::path runningDest;
         std::optional<splash::unity::ImportReport> result;  // set: the report page
         std::filesystem::path resultDest;
-        std::string error;    // why the last import failed, shown in the modal
-        bool open = false;    // open the modal next frame
-        bool shown = false;   // the modal is up; document shortcuts wait
+        std::string error;   // why the last import failed, shown in the modal
+        bool open = false;   // open the modal next frame
+        bool shown = false;  // the modal is up; document shortcuts wait
     } unityImport;
     // View > Strings: the project's string table (editor::projectStrings()).
     struct StringsWindow {
-        bool open = false;   // open the modal next frame
-        bool shown = false;  // the modal is up; document shortcuts wait
-        std::string query;   // the search
+        bool open = false;    // open the modal next frame
+        bool shown = false;   // the modal is up; document shortcuts wait
+        std::string query;    // the search
         std::string message;  // the last refusal or import/export result
         bool messageBad = false;
-        float scroll = 0;    // rows scrolled, in pixels
+        float scroll = 0;       // rows scrolled, in pixels
         unsigned reported = 0;  // projectStrings().revision() last printed as "strings:" lines
     } strings;
 
@@ -603,7 +603,8 @@ struct State {
     // on the UI thread, as one undo step.
     editor::ModelImports imports;
     ImRect importCancel;  // the status bar's Cancel button this frame; empty when not shown
-    float importProgress = -1;  // the share of the running build done, as the status bar shows it this frame; below 0: not shown
+    float importProgress =
+        -1;  // the share of the running build done, as the status bar shows it this frame; below 0: not shown
     bool importBusy() const { return imports.busy(); }
     int importFrames() const { return imports.frames(); }
 
@@ -615,7 +616,7 @@ struct State {
         int tool = -1;
         ImVec2 startMouse;
         splash::Vec3 startWorld, startLocal, startHit;
-        ImVec2 axisDir;     // unit screen direction of the dragged arrow / scale handle
+        ImVec2 axisDir;       // unit screen direction of the dragged arrow / scale handle
         float pxPerUnit = 1;  // move: screen pixels per world metre along it, at the object's depth
         // Rotate: the local rotation before the drag, the axis in parent
         // space, the last mouse angle around the centre, the summed angle,
@@ -633,7 +634,7 @@ struct State {
         // (startWorld) and each object moves from where it was.
         struct Item {
             std::vector<int> path;
-            splash::Vec3 world;     // its origin, world space
+            splash::Vec3 world;       // its origin, world space
             splash::Transform local;  // its transform
             std::optional<splash::Mat34> parentToWorld;
             splash::Vec3 parentAxis;  // rotate: the turn axis in its parent's space
@@ -689,7 +690,7 @@ struct State {
         bool on = false;
         editor::ObjectPose::Skin pose;
         bool playing = false;
-        float carry = 0;  // seconds toward the next 30 fps frame while playing
+        float carry = 0;       // seconds toward the next 30 fps frame while playing
         int drawnFrame = -10;  // ImGui frame the section last drew: the pose shows while it is on screen
     } skinPreview;
 
@@ -700,9 +701,9 @@ struct State {
     // Triangles): clicking it opens them. Measured off the UI thread.
     struct MeterFixes {
         editor::MeterFixFinder finder;
-        int open = -1;        // FixMeter whose list shows, -1 none
-        bool openNow = false; // open the popup this frame
-        int selected = 0;     // row whose before/after shows
+        int open = -1;                                    // FixMeter whose list shows, -1 none
+        bool openNow = false;                             // open the popup this frame
+        int selected = 0;                                 // row whose before/after shows
         std::array<ImRect, editor::kFixMeters> meters{};  // status bar rects
         // Before/after thumbnails of the selected texture fix.
         editor::TexturePreviewer before, after;
@@ -741,7 +742,7 @@ struct State {
         ImRect rect;
         int slot;  // main_screen's AssetSlot, or -1 for the Model field
         std::vector<int> path;
-        int index = -1;  // the material a Texture field sets, -1 when the slot has one
+        int index = -1;                      // the material a Texture field sets, -1 when the slot has one
         std::vector<std::vector<int>> many;  // the multi-object inspector's: every selected object
     };
     std::vector<AssetSlotTarget> assetSlots;
@@ -766,6 +767,7 @@ ImRect drawMainScreen(State& state, editor::Document& doc, viewport::Ps1View& vi
 editor::PanelWindow& panelWindow(State& state, editor::DetachPanel panel);
 bool panelWindowWanted(const State& state, editor::DetachPanel panel);
 void setPanelDetached(State& state, editor::DetachPanel panel, bool detached);
-void drawPanelWindow(State& state, editor::Document& doc, viewport::Ps1View& view, editor::DetachPanel panel, ImVec2 size);
+void drawPanelWindow(State& state, editor::Document& doc, viewport::Ps1View& view, editor::DetachPanel panel,
+                     ImVec2 size);
 
 }  // namespace mainscreen

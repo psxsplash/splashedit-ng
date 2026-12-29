@@ -1,6 +1,3 @@
-#include "editor/play.hh"
-#include "editor/play/internal.hh"
-
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -15,6 +12,8 @@
 
 #include "disc.hh"
 #include "editor/luadebug.hh"
+#include "editor/play.hh"
+#include "editor/play/internal.hh"
 #include "editor/project.hh"
 #include "editor/tv_preview.hh"
 #include "scene.hh"
@@ -37,13 +36,16 @@ fs::path fromUtf8(const std::string& s) { return fs::path(std::u8string(s.begin(
 using play_detail::fromUtf8;
 using play_detail::utf8;
 
-
 const char* playDeviceName(PlayDevice d) {
     switch (d) {
-        case PlayDevice::Analog: return "analog";
-        case PlayDevice::Mouse: return "mouse";
-        case PlayDevice::None: return "none";
-        default: return "pad";
+        case PlayDevice::Analog:
+            return "analog";
+        case PlayDevice::Mouse:
+            return "mouse";
+        case PlayDevice::None:
+            return "none";
+        default:
+            return "pad";
     }
 }
 
@@ -69,31 +71,52 @@ PlayTools loadPlayTools(const fs::path& file) {
         if (eq == std::string::npos) continue;
         std::string key = line.substr(0, eq), value = line.substr(eq + 1);
         fs::path p = fromUtf8(value);
-        if (key == "redux") t.redux = p;
-        else if (key == "reduxweb") t.reduxWeb = p;
-        else if (key == "psxsplash") t.psxsplash = p;
-        else if (key == "bios") t.bios = p;
-        else if (key == "disc") t.disc = p;
-        else if (key == "port") t.port = value;
-        else if (key == "overlay_perf") t.overlayPerf = value == "1";
-        else if (key == "overlay_rooms") t.overlayRooms = value == "1";
-        else if (key == "boot_logo") t.bootLogo = value != "0";
+        if (key == "redux")
+            t.redux = p;
+        else if (key == "reduxweb")
+            t.reduxWeb = p;
+        else if (key == "psxsplash")
+            t.psxsplash = p;
+        else if (key == "bios")
+            t.bios = p;
+        else if (key == "disc")
+            t.disc = p;
+        else if (key == "port")
+            t.port = value;
+        else if (key == "overlay_perf")
+            t.overlayPerf = value == "1";
+        else if (key == "overlay_rooms")
+            t.overlayRooms = value == "1";
+        else if (key == "boot_logo")
+            t.bootLogo = value != "0";
         else if (key == "players") {
             char* end = nullptr;
             const long n = std::strtol(value.c_str(), &end, 10);
             t.players = value.empty() || *end ? 1 : int(std::clamp<long>(n, 1, kMaxPlayers));
-        } else if (key == "relay") t.relay = value == "1";
-        else if (key == "game_safe_area") t.safeArea = value == "1";
-        else if (key == "game_aspect") t.tvAspect = value != "integer" && value != "square";  // square: before integer
-        else if (key == "game_dither") t.dither = value != "0";
-        else if (key == "game_wireframe") t.wireframe = value == "1";
-        else if (key == "game_look") t.look = int(tv::lookFromName(value.c_str()));
-        else if (key == "game_overlay") t.gameOverlay = std::max(0, gameOverlayFromName(value));
-        else if (key == "game_crop") t.gameCrop = std::max(0, gameCropFromName(value));
-        else if (key == "game_fps") t.gameFps = value == "1";
-        else if (key == "ui_safe_area") t.uiSafeArea = value == "1";
-        else if (key == "ui_borders") t.uiBorders = value != "0";
-        else if (key == "scale_lock") t.scaleLock = value == "1";
+        } else if (key == "relay")
+            t.relay = value == "1";
+        else if (key == "game_safe_area")
+            t.safeArea = value == "1";
+        else if (key == "game_aspect")
+            t.tvAspect = value != "integer" && value != "square";  // square: before integer
+        else if (key == "game_dither")
+            t.dither = value != "0";
+        else if (key == "game_wireframe")
+            t.wireframe = value == "1";
+        else if (key == "game_look")
+            t.look = int(tv::lookFromName(value.c_str()));
+        else if (key == "game_overlay")
+            t.gameOverlay = std::max(0, gameOverlayFromName(value));
+        else if (key == "game_crop")
+            t.gameCrop = std::max(0, gameCropFromName(value));
+        else if (key == "game_fps")
+            t.gameFps = value == "1";
+        else if (key == "ui_safe_area")
+            t.uiSafeArea = value == "1";
+        else if (key == "ui_borders")
+            t.uiBorders = value != "0";
+        else if (key == "scale_lock")
+            t.scaleLock = value == "1";
         else if (key == "snap_steps") {
             // move,turn,scale
             SnapSteps s;
@@ -104,13 +127,14 @@ PlayTools loadPlayTools(const fs::path& file) {
                 if (float v; number >> v) *to[i] = v;
             }
             t.snapSteps = clampSnapSteps(s);
-        } else if (key == "game_every_tab") t.gameEveryTab = value != "0";
-        else if (key == "console_docked") t.consoleDocked = value == "1";
+        } else if (key == "game_every_tab")
+            t.gameEveryTab = value != "0";
+        else if (key == "console_docked")
+            t.consoleDocked = value == "1";
         else if (key == "dock_height") {
             std::istringstream number(value);
             if (float v; number >> v && v > 0) t.dockHeight = v;
-        }
-        else if (key == "play_devices") {
+        } else if (key == "play_devices") {
             const std::vector<std::string> names = commaList(value);
             for (size_t i = 0; i < names.size() && i < t.input.device.size(); ++i)
                 for (PlayDevice d : {PlayDevice::Pad, PlayDevice::Analog, PlayDevice::Mouse, PlayDevice::None})
@@ -121,8 +145,10 @@ PlayTools loadPlayTools(const fs::path& file) {
         } else
             for (int k = 0; k < kDetachPanels; ++k) {
                 const std::string name = detachPanelName(DetachPanel(k));
-                if (key == name + "_detached") t.window(DetachPanel(k)).detached = value == "1";
-                else if (key == name + "_window") parseWindowRect(value, t.window(DetachPanel(k)).rect);
+                if (key == name + "_detached")
+                    t.window(DetachPanel(k)).detached = value == "1";
+                else if (key == name + "_window")
+                    parseWindowRect(value, t.window(DetachPanel(k)).rect);
             }
     }
     return t;

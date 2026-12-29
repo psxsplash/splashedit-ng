@@ -25,7 +25,8 @@ static size_t partsSum(const splash::ExportStats& s) {
 // CollisionData 52; TriggerBoxData 28 and TriggerPair 8; the 16 KB buffer.
 static void testRamPartSizes() {
     CHECK(splash::kUiCanvasBytes == 16 && splash::kUiElementBytes == 120);
-    CHECK(splash::kEngineUiCanvases * splash::kUiCanvasBytes + splash::kEngineUiElements * splash::kUiElementBytes == 31104);
+    CHECK(splash::kEngineUiCanvases * splash::kUiCanvasBytes + splash::kEngineUiElements * splash::kUiElementBytes ==
+          31104);
     CHECK(splash::kCollisionGridBytes == 19072 && splash::kColliderBytes == 52 && splash::kTriggerBoxBytes == 36);
     CHECK(splash::kMemCardBufferBytes == 16384);
     CHECK(splash::kEngineTriggerBoxes == 32 && splash::kEngineColliders == 64);
@@ -141,14 +142,18 @@ static void testRamPartsExport() {
     const fs::path project = g_outDir / "ram-parts";
     fs::remove_all(project);
     fs::copy(fs::path(SPLASHEDIT_SOURCE_DIR) / "examples" / "courtyard", project, fs::copy_options::recursive);
-    makeTextFile(project / "scripts" / "save.lua", "function onCreate(self)\n  MemCard.Save(0, \"slot\", {score = 1})\nend\n");
-    makeTextFile(project / "scripts" / "probe.lua", "function onCreate(self)\n  if MemCard.IsPresent(0) then end\nend\n");
+    makeTextFile(project / "scripts" / "save.lua",
+                 "function onCreate(self)\n  MemCard.Save(0, \"slot\", {score = 1})\nend\n");
+    makeTextFile(project / "scripts" / "probe.lua",
+                 "function onCreate(self)\n  if MemCard.IsPresent(0) then end\nend\n");
     makeTextFile(project / "scripts" / "lang.blocks",
                  splash::saveBlocks(blockScript({}, {{blk("on_create"), blk("save_language")}})));
     const splash::Scene base = splash::loadScene(project / "courtyard.scene");
     splash::ExportOptions dry;
     dry.dryRun = true;
-    auto run = [&](const splash::Scene& sc) { return splash::exportSplashpack(sc, project, project / "out.splashpack", dry); };
+    auto run = [&](const splash::Scene& sc) {
+        return splash::exportSplashpack(sc, project, project / "out.splashpack", dry);
+    };
     auto edit = [](splash::Scene sc, const char* name, const std::function<void(splash::Object&)>& f) {
         splash::Object* o = findNamed(sc, name);
         CHECK(o != nullptr);
@@ -160,7 +165,8 @@ static void testRamPartsExport() {
     const splash::ExportResult r0 = run(base);
     CHECK(r0.ok());
     const splash::ExportStats& s0 = r0.stats;
-    CHECK(s0.colliders == 0 && s0.triggerBoxes == 0 && s0.uiCanvases == 0 && s0.uiElements == 0 && s0.memCardUse.empty());
+    CHECK(s0.colliders == 0 && s0.triggerBoxes == 0 && s0.uiCanvases == 0 && s0.uiElements == 0 &&
+          s0.memCardUse.empty());
     CHECK(part(s0, "UI") == 0 && part(s0, "Collision") == 0 && part(s0, "Memory card") == 0);
     CHECK(splash::ramBudget(s0).used == partsSum(s0));
 
@@ -175,7 +181,8 @@ static void testRamPartsExport() {
     }
     // Collision: a Dynamic collider brings the grid; a trigger box alone does not.
     {
-        const splash::Scene dyn = edit(base, "Crate", [](splash::Object& o) { o.collider->kind = splash::ColliderKind::Dynamic; });
+        const splash::Scene dyn =
+            edit(base, "Crate", [](splash::Object& o) { o.collider->kind = splash::ColliderKind::Dynamic; });
         const splash::ExportResult r = run(dyn);
         CHECK(r.ok() && r.stats.colliders == 1 && r.stats.triggerBoxes == 0);
         CHECK(part(r.stats, "Collision") == 19072 + 52);
@@ -189,15 +196,18 @@ static void testRamPartsExport() {
     // The memory card: a script that saves, a blocks script that saves the
     // language; one that only asks whether a card is there does not count.
     {
-        const splash::ExportResult r = run(edit(base, "Crate", [](splash::Object& o) { o.script = splash::ScriptComponent{"scripts/save.lua", {}}; }));
+        const splash::ExportResult r = run(
+            edit(base, "Crate", [](splash::Object& o) { o.script = splash::ScriptComponent{"scripts/save.lua", {}}; }));
         CHECK(r.ok() && r.stats.memCardUse == "scripts/save.lua line 2: MemCard.Save");
         CHECK(part(r.stats, "Memory card") == 16384);
         CHECK(splash::ramBudget(r.stats).used == partsSum(r.stats));
-        const splash::ExportResult rb = run(edit(base, "Crate", [](splash::Object& o) { o.script = splash::ScriptComponent{"scripts/lang.blocks", {}}; }));
+        const splash::ExportResult rb = run(edit(
+            base, "Crate", [](splash::Object& o) { o.script = splash::ScriptComponent{"scripts/lang.blocks", {}}; }));
         CHECK(rb.ok() && rb.stats.memCardUse.find("scripts/lang.blocks line ") == 0 &&
               rb.stats.memCardUse.find(": Strings.Save") != std::string::npos);
         CHECK(part(rb.stats, "Memory card") == 16384);
-        const splash::ExportResult rp = run(edit(base, "Crate", [](splash::Object& o) { o.script = splash::ScriptComponent{"scripts/probe.lua", {}}; }));
+        const splash::ExportResult rp = run(edit(
+            base, "Crate", [](splash::Object& o) { o.script = splash::ScriptComponent{"scripts/probe.lua", {}}; }));
         CHECK(rp.ok() && rp.stats.memCardUse.empty() && part(rp.stats, "Memory card") == 0);
     }
 }

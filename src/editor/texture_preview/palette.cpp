@@ -1,29 +1,26 @@
-#include "editor/texture_preview_view.hh"
-
+#include <SDL3/SDL_video.h>
 #include <imgui_internal.h>
 
 #include <algorithm>
-#include <cstdint>
-#include <cstdio>
-#include <memory>
-#include <vector>
-
-#include <SDL3/SDL_video.h>
-
 #include <array>
 #include <cmath>
+#include <cstdint>
+#include <cstdio>
 #include <fstream>
+#include <memory>
 #include <mutex>
 #include <system_error>
+#include <vector>
 
 #include "editor/document.hh"
+#include "editor/texture_preview/internal.hh"
+#include "editor/texture_preview_view.hh"
 #include "gl.h"
 #include "ui/file_dialog.h"
 #include "ui/icons.h"
 #include "ui/texture_image.h"
 #include "ui/theme.h"
 #include "ui/widgets.h"
-#include "editor/texture_preview/internal.hh"
 
 namespace ui {
 
@@ -56,7 +53,8 @@ uint16_t pickedWord(const float c[3], bool stp) {
     return (w & 0x7fff) ? w : uint16_t(0x8000);
 }
 
-const ImU32 kRangeColours[] = {rgb(0x5ccfe0), rgb(0xf0a46a), rgb(0x9fd77f), rgb(0xef5a6f), rgb(0xb4a6ff), rgb(0xf0d45a)};
+const ImU32 kRangeColours[] = {rgb(0x5ccfe0), rgb(0xf0a46a), rgb(0x9fd77f),
+                               rgb(0xef5a6f), rgb(0xb4a6ff), rgb(0xf0d45a)};
 
 // The height of a PNG from its header; -1 when it is not one.
 int pngHeight(const fs::path& f) {
@@ -125,7 +123,9 @@ void pushPaletteStyle() {
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(space::sm, space::sm));
 }
 
-std::string rangeText(int first, int count) { return std::to_string(first) + "\xe2\x80\x93" + std::to_string(first + count - 1); }
+std::string rangeText(int first, int count) {
+    return std::to_string(first) + "\xe2\x80\x93" + std::to_string(first + count - 1);
+}
 
 }  // namespace
 
@@ -165,11 +165,14 @@ float texturePalette(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
 
     syncPalette(tp, doc, image);
     if (depth == splash::BitDepth::Bpp16) {
-        note("No palette at 16 bpp: each texel holds its own colour. Set the mesh to 4 or 8 bpp to edit or cycle a palette.",
-             color::textFaint, "pal.no16");
+        note(
+            "No palette at 16 bpp: each texel holds its own colour. Set the mesh to 4 or 8 bpp to edit or cycle a "
+            "palette.",
+            color::textFaint, "pal.no16");
         if (tp.pal.exists)
-            note("This image has a palette sidecar (" + toUtf8(scPath.filename()) + "), which fails the export at 16 bpp.", color::warn,
-                 "pal.no16sidecar");
+            note("This image has a palette sidecar (" + toUtf8(scPath.filename()) +
+                     "), which fails the export at 16 bpp.",
+                 color::warn, "pal.no16sidecar");
         ImGui::PopID();
         ImGui::PopID();
         return y - top;
@@ -203,13 +206,18 @@ float texturePalette(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
         const int n = int((words.size() + 3) / 4 * 4);
         int dropped = 0;
         for (auto it = next.entries.begin(); it != next.entries.end();)
-            if (it->first >= n) it = next.entries.erase(it), dropped++;
-            else ++it;
+            if (it->first >= n)
+                it = next.entries.erase(it), dropped++;
+            else
+                ++it;
         for (auto it = next.cycles.begin(); it != next.cycles.end();)
-            if (it->first + it->count > n) it = next.cycles.erase(it), dropped++;
-            else ++it;
+            if (it->first + it->count > n)
+                it = next.cycles.erase(it), dropped++;
+            else
+                ++it;
         write(next, {});
-        if (dropped) say("Dropped " + std::to_string(dropped) + " edits past the " + std::to_string(n) + "-entry palette");
+        if (dropped)
+            say("Dropped " + std::to_string(dropped) + " edits past the " + std::to_string(n) + "-entry palette");
     };
 
     // Dialog answers.
@@ -231,10 +239,13 @@ float texturePalette(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
                 fs::create_directories(root / "palettes", ec);
                 fs::path to = root / "palettes" / picked.filename();
                 for (int i = 2; fs::exists(to, ec) && i < 100; i++)
-                    to = root / "palettes" / fromUtf8(toUtf8(picked.stem()) + "-" + std::to_string(i) + toUtf8(picked.extension()));
+                    to = root / "palettes" /
+                         fromUtf8(toUtf8(picked.stem()) + "-" + std::to_string(i) + toUtf8(picked.extension()));
                 fs::copy_file(picked, to, ec);
-                if (ec) say("Could not copy " + toUtf8(picked.filename()) + " into the project: " + ec.message());
-                else useFile(to);
+                if (ec)
+                    say("Could not copy " + toUtf8(picked.filename()) + " into the project: " + ec.message());
+                else
+                    useFile(to);
             } else {
                 useFile(picked);
             }
@@ -256,7 +267,8 @@ float texturePalette(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
                  " this image at 16 bpp, which has no palette: its export fails while the sidecar is there.",
              color::warn, "pal.shared16");
     if (cutout)
-        note("Entry 0 is the see-through word of this cutout texture and stays as it is.", color::textFaint, "pal.cutout");
+        note("Entry 0 is the see-through word of this cutout texture and stays as it is.", color::textFaint,
+             "pal.cutout");
 
     if (!tp.pal.error.empty()) {
         note(toUtf8(scPath.filename()) + ": " + bare(tp.pal.error), color::warn, "pal.error");
@@ -310,8 +322,11 @@ float texturePalette(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
             dl->AddRectFilled(fr.Min, fr.Max, h.hovered ? color::hover : color::field, radius::field);
             dl->AddRect(fr.Min, fr.Max, color::border, radius::field);
             text(dl, ImVec2(x0, y + 4), f.regular, type::label, color::textDim, "File");
-            text(dl, ImVec2(fr.Min.x + space::sm, fr.Min.y + 5), f.regular, type::caption, color::text, side.fileText.c_str());
-            tooltip("The palette file the texture is mapped onto (each texel to its nearest colour, no dithering). Click to pick another.");
+            text(dl, ImVec2(fr.Min.x + space::sm, fr.Min.y + 5), f.regular, type::caption, color::text,
+                 side.fileText.c_str());
+            tooltip(
+                "The palette file the texture is mapped onto (each texel to its nearest colour, no dithering). Click "
+                "to pick another.");
             if (h.clicked) openPicker = true;
             y = fr.Max.y + space::sm;
         }
@@ -329,9 +344,12 @@ float texturePalette(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
             if (q.empty() || l.find(q) != std::string::npos) shown.push_back(file);
         }
         std::vector<PickerItem> items;
-        for (const std::string& file : shown) items.push_back({icon::grid, color::textDim, file.c_str(), "Palette file in the project", nullptr});
-        items.push_back({icon::folderOpen, color::textDim, "Other file...", ".act, .pal, .gpl, .bin or a 1-pixel-high .png; copied into palettes/", nullptr});
-        const int pick = picker("pal.files", ImVec2(x0 + lw, y), std::max(240.f, x1 - x0 - lw), "Palette file", &tp.fileQuery, items);
+        for (const std::string& file : shown)
+            items.push_back({icon::grid, color::textDim, file.c_str(), "Palette file in the project", nullptr});
+        items.push_back({icon::folderOpen, color::textDim, "Other file...",
+                         ".act, .pal, .gpl, .bin or a 1-pixel-high .png; copied into palettes/", nullptr});
+        const int pick = picker("pal.files", ImVec2(x0 + lw, y), std::max(240.f, x1 - x0 - lw), "Palette file",
+                                &tp.fileQuery, items);
         if (pick >= 0 && size_t(pick) < shown.size()) {
             useFile(doc.projectRoot() / fromUtf8(shown[size_t(pick)]));
         } else if (pick >= 0) {
@@ -440,9 +458,11 @@ float texturePalette(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
             // Edited: a corner mark, dark or light to stand out.
             const unsigned lum = (w & 31) * 3 + ((w >> 5) & 31) * 6 + ((w >> 10) & 31);
             const ImU32 mc = lum > 160 ? rgb(0x101010) : rgb(0xffffff);
-            dl->AddTriangleFilled(ImVec2(r.Max.x - 6, r.Min.y), ImVec2(r.Max.x, r.Min.y), ImVec2(r.Max.x, r.Min.y + 6), mc);
+            dl->AddTriangleFilled(ImVec2(r.Max.x - 6, r.Min.y), ImVec2(r.Max.x, r.Min.y), ImVec2(r.Max.x, r.Min.y + 6),
+                                  mc);
         }
-        if (i >= selA && i <= selB && selA >= 0) dl->AddRect(r.Min - ImVec2(1, 1), r.Max + ImVec2(1, 1), color::accent, 0.0f, ImDrawFlags_None, 2.0f);
+        if (i >= selA && i <= selB && selA >= 0)
+            dl->AddRect(r.Min - ImVec2(1, 1), r.Max + ImVec2(1, 1), color::accent, 0.0f, ImDrawFlags_None, 2.0f);
         if (namedRectsOn()) nameRect("pal.swatch." + std::to_string(i), r);
     }
     if (hoverIdx >= 0) {
@@ -499,11 +519,13 @@ float texturePalette(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
             }
             // STP: the semi-transparency bit. Black always carries it (0x0000 is see-through).
             const bool black = (w & 0x7fff) == 0;
-            const ImRect sw(ImVec2(well.Max.x + space::md, well.GetCenter().y - 8), ImVec2(well.Max.x + space::md + 30, well.GetCenter().y + 8));
+            const ImRect sw(ImVec2(well.Max.x + space::md, well.GetCenter().y - 8),
+                            ImVec2(well.Max.x + space::md + 30, well.GetCenter().y + 8));
             nameRect("pal.stp", sw);
             if (toggle("pal.stp", sw, (w & 0x8000) != 0) && !black && w != 0) setWord(uint16_t(w ^ 0x8000), {});
-            tooltip(black ? "Opaque black is stored with STP set: the word 0x0000 is see-through on the PS1"
-                          : "STP: drawn semi-transparent when the primitive is (its blend mode); also keeps black opaque");
+            tooltip(
+                black ? "Opaque black is stored with STP set: the word 0x0000 is see-through on the PS1"
+                      : "STP: drawn semi-transparent when the primitive is (its blend mode); also keeps black opaque");
             text(dl, ImVec2(sw.Max.x + space::xs, sw.Min.y), f.regular, type::caption, color::textDim, "STP");
         } else {
             text(dl, ImVec2(x0 + lw, y + 6), f.regular, type::caption, color::textFaint, "see-through (cutout)");
@@ -520,10 +542,11 @@ float texturePalette(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
         }
         y += 30;
         char five[120];
-        std::snprintf(five, sizeof five, "Stored as 5-bit R %d G %d B %d, word 0x%04X%s", w & 31, (w >> 5) & 31, (w >> 10) & 31, w,
-                      edited ? "  \xc2\xb7  edited" : "");
+        std::snprintf(five, sizeof five, "Stored as 5-bit R %d G %d B %d, word 0x%04X%s", w & 31, (w >> 5) & 31,
+                      (w >> 10) & 31, w, edited ? "  \xc2\xb7  edited" : "");
         text(dl, ImVec2(x0 + lw, y - 2), f.regular, type::caption, color::textFaint, five);
-        nameRect("pal.entryinfo", ImRect(ImVec2(x0 + lw, y - 2), ImVec2(x0 + lw + measure(f.regular, type::caption, five).x, y + 12)));
+        nameRect("pal.entryinfo",
+                 ImRect(ImVec2(x0 + lw, y - 2), ImVec2(x0 + lw + measure(f.regular, type::caption, five).x, y + 12)));
         y += 18;
 
         ImGui::SetNextWindowPos(ImVec2(well.Min.x, well.Max.y + space::xs), ImGuiCond_Appearing);
@@ -531,8 +554,9 @@ float texturePalette(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
         if (ImGui::BeginPopup(entryPopup)) {
             float c[3] = {c3[0], c3[1], c3[2]};
             ImGui::SetNextItemWidth(220);
-            if (ImGui::ColorPicker3("##palentrywheel", c,
-                                    ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_DisplayHex | ImGuiColorEditFlags_NoAlpha) &&
+            if (ImGui::ColorPicker3(
+                    "##palentrywheel", c,
+                    ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_DisplayHex | ImGuiColorEditFlags_NoAlpha) &&
                 !locked)
                 setWord(pickedWord(c, (w & 0x8000) && (w & 0x7fff)), "pal.entry." + std::to_string(idx));
             nameRect("pal.entrypick", ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
@@ -560,7 +584,8 @@ float texturePalette(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
             } else {
                 const splash::PaletteCycleSpec c = editor::cycleFromDrag(tp.selFirst, tp.selLast, 0.1);
                 const std::string why = editor::cycleProblem(side.cycles, c, size_t(n));
-                if (!why.empty()) say(why);
+                if (!why.empty())
+                    say(why);
                 else {
                     splash::PaletteSidecar next = side;
                     next.cycles.push_back(c);
@@ -570,8 +595,10 @@ float texturePalette(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
         }
         y += size::field + 6 + space::xs;
         if (side.cycles.empty()) {
-            note("None. Drag across the swatches to make one: its colours then turn one entry a step, in the editor and on the console.",
-                 color::textFaint, "pal.nocycles");
+            note(
+                "None. Drag across the swatches to make one: its colours then turn one entry a step, in the editor and "
+                "on the console.",
+                color::textFaint, "pal.nocycles");
         }
         const splash::PaletteSidecar sideNow = side;  // writes below re-read tp.pal; the rows draw this one
         for (size_t k = 0; k < sideNow.cycles.size(); k++) {
@@ -600,7 +627,8 @@ float texturePalette(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
                 float v = float(c.first);
                 const ImRect r(ImVec2(fx, y + 2), ImVec2(fx + 44, y + 2 + size::field));
                 nameRect(base + ".first", r);
-                FieldEdit fe = numberField((base + ".first").c_str(), r, std::to_string(c.first).c_str(), nullptr, 0, nullptr, &v, true);
+                FieldEdit fe = numberField((base + ".first").c_str(), r, std::to_string(c.first).c_str(), nullptr, 0,
+                                           nullptr, &v, true);
                 splash::PaletteCycleSpec nc = c;
                 nc.first = int(std::lround(v));
                 change(nc, "first", fe);
@@ -612,7 +640,8 @@ float texturePalette(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
                 float v = float(c.count);
                 const ImRect r(ImVec2(fx, y + 2), ImVec2(fx + 44, y + 2 + size::field));
                 nameRect(base + ".count", r);
-                FieldEdit fe = numberField((base + ".count").c_str(), r, std::to_string(c.count).c_str(), nullptr, 0, nullptr, &v, true);
+                FieldEdit fe = numberField((base + ".count").c_str(), r, std::to_string(c.count).c_str(), nullptr, 0,
+                                           nullptr, &v, true);
                 splash::PaletteCycleSpec nc = c;
                 nc.count = int(std::lround(v));
                 change(nc, "count", fe);
@@ -622,13 +651,16 @@ float texturePalette(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
                 const char* dirText = c.direction < 0 ? "Back" : "Forward";
                 const float dw = measure(f.medium, type::caption, "Forward").x + 12;
                 const float del = 24;
-                const ImRect dr(ImVec2(x1 - del - space::xs - dw, y + 2), ImVec2(x1 - del - space::xs, y + 2 + size::field));
+                const ImRect dr(ImVec2(x1 - del - space::xs - dw, y + 2),
+                                ImVec2(x1 - del - space::xs, y + 2 + size::field));
                 Hit h = interact((base + ".dir").c_str(), dr);
                 nameRect(base + ".dir", dr);
                 dl->AddRectFilled(dr.Min, dr.Max, h.hovered ? color::hover : color::raised, radius::button);
                 textCentered(dl, dr, f.medium, type::caption, color::textDim, dirText);
-                tooltip(c.direction < 0 ? "Back: colours move one entry towards the end of the range each step. Click for Forward."
-                                        : "Forward: colours move one entry towards the start of the range each step. Click for Back.");
+                tooltip(
+                    c.direction < 0
+                        ? "Back: colours move one entry towards the end of the range each step. Click for Forward."
+                        : "Forward: colours move one entry towards the start of the range each step. Click for Back.");
                 if (h.clicked) {
                     splash::PaletteSidecar next = sideNow;
                     next.cycles[k].direction = c.direction < 0 ? 1 : -1;
@@ -658,25 +690,30 @@ float texturePalette(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
                 change(nc, "step", fe);
                 const editor::CycleTiming t = editor::cycleTiming(c.stepSeconds);
                 char ro[96];
-                if (t.period) std::snprintf(ro, sizeof ro, "%.2f steps per second", t.stepsPerSecond);
-                else std::snprintf(ro, sizeof ro, "out of range");
-                text(dl, ImVec2(r.Max.x + space::sm, y + 6), f.regular, type::caption, t.period ? color::textDim : color::warn, ro);
-                nameRect(base + ".rate", ImRect(ImVec2(r.Max.x + space::sm, y + 6),
-                                                ImVec2(r.Max.x + space::sm + measure(f.regular, type::caption, ro).x, y + 20)));
+                if (t.period)
+                    std::snprintf(ro, sizeof ro, "%.2f steps per second", t.stepsPerSecond);
+                else
+                    std::snprintf(ro, sizeof ro, "out of range");
+                text(dl, ImVec2(r.Max.x + space::sm, y + 6), f.regular, type::caption,
+                     t.period ? color::textDim : color::warn, ro);
+                nameRect(base + ".rate",
+                         ImRect(ImVec2(r.Max.x + space::sm, y + 6),
+                                ImVec2(r.Max.x + space::sm + measure(f.regular, type::caption, ro).x, y + 20)));
             }
             y += 32;
             ImGui::PopID();
         }
     }
 
-
     // For scripted checks.
     {
         std::string l = "palette: " + texPath + (depth == splash::BitDepth::Bpp4 ? " 4bpp" : " 8bpp") + " source " +
-                        (side.fromFile ? "file " + side.fileText : std::string("quantize")) + " entries " + std::to_string(n) +
-                        " edited ";
+                        (side.fromFile ? "file " + side.fileText : std::string("quantize")) + " entries " +
+                        std::to_string(n) + " edited ";
         std::string ed;
-        for (const auto& [i, w] : side.entries) ed += (ed.empty() ? "" : ",") + std::to_string(i) + "=" + splash::paletteWordHex(w) + ((w & 0x8000) && (w & 0x7fff) ? "s" : "");
+        for (const auto& [i, w] : side.entries)
+            ed += (ed.empty() ? "" : ",") + std::to_string(i) + "=" + splash::paletteWordHex(w) +
+                  ((w & 0x8000) && (w & 0x7fff) ? "s" : "");
         l += ed.empty() ? "none" : ed;
         l += " cycles ";
         std::string cy;

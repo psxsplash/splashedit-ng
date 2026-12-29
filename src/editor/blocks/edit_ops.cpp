@@ -1,9 +1,9 @@
-#include "editor/blocks_edit.hh"
-#include "editor/blocks/edit_internal.hh"
-
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+
+#include "editor/blocks/edit_internal.hh"
+#include "editor/blocks_edit.hh"
 
 namespace editor::blk {
 
@@ -26,7 +26,8 @@ std::optional<Taken> takeStack(const BlockScript& s, const Path& p) {
     }
     std::vector<Block>* list = listOf(t.rest, p);
     const size_t i = size_t(p.steps.back().index);
-    t.fragment.blocks.assign(std::make_move_iterator(list->begin() + std::ptrdiff_t(i)), std::make_move_iterator(list->end()));
+    t.fragment.blocks.assign(std::make_move_iterator(list->begin() + std::ptrdiff_t(i)),
+                             std::make_move_iterator(list->end()));
     list->erase(list->begin() + std::ptrdiff_t(i), list->end());
     if (p.steps.size() == 1 && i == 0) t.rest.stacks.erase(t.rest.stacks.begin() + p.stack);
     return t;
@@ -78,7 +79,8 @@ bool canDrop(const BlockScript& s, const BlockStack& f, const Target& t) {
         case BlockKind::CBlock: {
             for (size_t i = 1; i < f.blocks.size(); i++)
                 if (!statementKind(kindOf(f.blocks[i]))) return false;
-            if (t.kind == Target::StackTop) return t.path.steps.empty() && looseStatementStack(t.path.stack) && !endsStop;
+            if (t.kind == Target::StackTop)
+                return t.path.steps.empty() && looseStatementStack(t.path.stack) && !endsStop;
             if (t.kind == Target::After) {
                 const Block* b = blockAt(s, t.path);
                 if (!b || !t.path.inList() || b->op == "stop") return false;
@@ -105,7 +107,8 @@ bool canDrop(const BlockScript& s, const BlockStack& f, const Target& t) {
     return false;
 }
 
-std::optional<BlockScript> dropReporter(const BlockScript& s, const Block& reporter, const Path& p, int arg, float x, float y) {
+std::optional<BlockScript> dropReporter(const BlockScript& s, const Block& reporter, const Path& p, int arg, float x,
+                                        float y) {
     if (!slotTakes(s, p, arg, reporter)) return std::nullopt;
     BlockScript r = s;
     Block* b = blockAt(r, p);
@@ -160,7 +163,8 @@ std::optional<BlockScript> dropStack(const BlockScript& s, const BlockStack& f, 
             at = t.path.then('a', t.index);
             break;
         }
-        case Target::None: return std::nullopt;
+        case Target::None:
+            return std::nullopt;
     }
     if (placed) *placed = at;
     return r;

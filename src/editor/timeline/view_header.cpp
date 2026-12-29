@@ -1,5 +1,3 @@
-#include "editor/timeline_view.hh"
-
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -9,6 +7,7 @@
 
 #include "editor/document.hh"
 #include "editor/timeline/view_internal.hh"
+#include "editor/timeline_view.hh"
 #include "ui/icons.h"
 #include "ui/theme.h"
 #include "ui/widgets.h"
@@ -26,7 +25,8 @@ void TimelinePanel::header(ImDrawList* dl, ImRect r, editor::Document& doc) {
         tabs(dl, ImRect(r.Min, ImVec2(r.Min.x + tabsWidth, r.Max.y)));
         x = r.Min.x + tabsWidth + space::md;
     } else {
-        textCentered(dl, ImRect(ImVec2(x, r.Min.y), ImVec2(x + 18, r.Max.y)), f.medium, type::icon, color::accentHover, icon::layers);
+        textCentered(dl, ImRect(ImVec2(x, r.Min.y), ImVec2(x + 18, r.Max.y)), f.medium, type::icon, color::accentHover,
+                     icon::layers);
         x += 18 + space::sm;
         text(dl, ImVec2(x, cy - 9), f.semibold, type::title, color::text, "Timeline");
         x += measure(f.semibold, type::title, "Timeline").x + space::lg;
@@ -42,8 +42,8 @@ void TimelinePanel::header(ImDrawList* dl, ImRect r, editor::Document& doc) {
         const float tx = dd.Min.x + space::sm + kw + (have ? space::sm : 0);
         // Renaming: the name field takes the dropdown's place (Enter commits, Esc cancels).
         std::string typed;
-        const TextEdit te = have ? textEdit("seqname", ImRect(ImVec2(tx - space::xs, dd.Min.y), dd.Max), f.medium, type::label, tx,
-                                            dd.Max.x - space::sm, &typed, 96)
+        const TextEdit te = have ? textEdit("seqname", ImRect(ImVec2(tx - space::xs, dd.Min.y), dd.Max), f.medium,
+                                            type::label, tx, dd.Max.x - space::sm, &typed, 96)
                                  : TextEdit::Inactive;
         if (te == TextEdit::Commit) rename(doc, m_ref, typed);
         if (te == TextEdit::Inactive) {
@@ -53,12 +53,12 @@ void TimelinePanel::header(ImDrawList* dl, ImRect r, editor::Document& doc) {
             ImGui::PushClipRect(dd.Min, ImVec2(dd.Max.x - 22, dd.Max.y), true);
             text(dl, ImVec2(tx, cy - 9), f.medium, type::label, have ? color::text : color::textFaint, label.c_str());
             ImGui::PopClipRect();
-            textCentered(dl, ImRect(ImVec2(dd.Max.x - 22, dd.Min.y), dd.Max), f.medium, type::caption + 1, color::textDim,
-                         icon::chevronDown);
+            textCentered(dl, ImRect(ImVec2(dd.Max.x - 22, dd.Min.y), dd.Max), f.medium, type::caption + 1,
+                         color::textDim, icon::chevronDown);
             if (h.clicked) ImGui::OpenPopup("##seqpick");
         }
-        text(dl, ImVec2(dd.Min.x + space::sm, cy - 8), f.medium, type::caption, m_ref.kind == SeqKind::Cutscene ? rgb(0x5ccfe0) : color::good,
-             kindLabel);
+        text(dl, ImVec2(dd.Min.x + space::sm, cy - 8), f.medium, type::caption,
+             m_ref.kind == SeqKind::Cutscene ? rgb(0x5ccfe0) : color::good, kindLabel);
         // The panel sits at the bottom of the window: its popups open upwards.
         ImGui::SetNextWindowPos(ImVec2(dd.Min.x, dd.Min.y - 4), ImGuiCond_Always, ImVec2(0, 1));
         sequencePopup(doc);
@@ -70,7 +70,8 @@ void TimelinePanel::header(ImDrawList* dl, ImRect r, editor::Document& doc) {
     have = editor::valid(doc, m_ref);
 
     // Close, at the right.
-    if (iconButton("close", ImRect(ImVec2(r.Max.x - 34, cy - 13), ImVec2(r.Max.x - 8, cy + 13)), icon::x, false, "Close the timeline"))
+    if (iconButton("close", ImRect(ImVec2(r.Max.x - 34, cy - 13), ImVec2(r.Max.x - 8, cy + 13)), icon::x, false,
+                   "Close the timeline"))
         open = false;
     if (!have) {
         float w = 0;
@@ -89,8 +90,8 @@ void TimelinePanel::header(ImDrawList* dl, ImRect r, editor::Document& doc) {
         m_playing = false;
     }
     x += 30;
-    if (transport("play", ImRect(ImVec2(x, cy - 13), ImVec2(x + 28, cy + 13)), m_playing ? 1 : 0, m_playing ? "Pause (Space)" : "Play (Space)",
-                  m_playing)) {
+    if (transport("play", ImRect(ImVec2(x, cy - 13), ImVec2(x + 28, cy + 13)), m_playing ? 1 : 0,
+                  m_playing ? "Pause (Space)" : "Play (Space)", m_playing)) {
         if (!m_playing && m_frame >= float(len)) m_frame = 0;
         m_playing = !m_playing;
     }
@@ -107,7 +108,8 @@ void TimelinePanel::header(ImDrawList* dl, ImRect r, editor::Document& doc) {
         float v = std::round(m_frame);
         char b[16];
         std::snprintf(b, sizeof b, "%d", int(v));
-        FieldEdit fe = numberField("frame", ImRect(ImVec2(x, cy - 12), ImVec2(x + 58, cy + 12)), b, nullptr, 0, nullptr, &v, true);
+        FieldEdit fe =
+            numberField("frame", ImRect(ImVec2(x, cy - 12), ImVec2(x + 58, cy + 12)), b, nullptr, 0, nullptr, &v, true);
         if (fe.changed) {
             m_frame = std::clamp(std::round(v), 0.0f, float(len));
             m_playing = false;
@@ -120,7 +122,8 @@ void TimelinePanel::header(ImDrawList* dl, ImRect r, editor::Document& doc) {
         float v = float(len);
         char b[16];
         std::snprintf(b, sizeof b, "%d", len);
-        FieldEdit fe = numberField("length", ImRect(ImVec2(x, cy - 12), ImVec2(x + 58, cy + 12)), b, nullptr, 0, nullptr, &v, true);
+        FieldEdit fe = numberField("length", ImRect(ImVec2(x, cy - 12), ImVec2(x + 58, cy + 12)), b, nullptr, 0,
+                                   nullptr, &v, true);
         if (fe.changed) editor::setLength(doc, m_ref, int(std::lround(v)), "timeline.length");
         if (fe.done) {
             doc.endMerge();
@@ -150,7 +153,8 @@ void TimelinePanel::header(ImDrawList* dl, ImRect r, editor::Document& doc) {
         setView(editor::zoomView(view(), 1 / (kZoomStep * kZoomStep), zoomAt, m_bodyX0, kPad));
     rx -= 28 + space::sm;
     const char* addLabel = "Add track";
-    const float aw = space::md * 2 + measure(f.medium, type::icon, icon::plus).x + space::sm - 2 + measure(f.medium, type::body, addLabel).x;
+    const float aw = space::md * 2 + measure(f.medium, type::icon, icon::plus).x + space::sm - 2 +
+                     measure(f.medium, type::body, addLabel).x;
     const int cap = editor::maxTracks(m_ref.kind);
     const bool full = int(editor::seqTracks(doc, m_ref)->size()) >= cap;
     char fullTip[64];
@@ -163,7 +167,8 @@ void TimelinePanel::header(ImDrawList* dl, ImRect r, editor::Document& doc) {
     // take room on a narrow window): scrub and length, else the scrub alone.
     if (tmX + measure(f.regular, type::label, tm).x > rx - aw - space::md)
         std::snprintf(tm, sizeof tm, "%.2f s", m_frame / editor::kTimelineFps);  // the scrub's time alone
-    if (tmX + measure(f.regular, type::label, tm).x <= rx - aw - space::md) text(dl, ImVec2(tmX, cy - 9), f.regular, type::label, color::textDim, tm);
+    if (tmX + measure(f.regular, type::label, tm).x <= rx - aw - space::md)
+        text(dl, ImVec2(tmX, cy - 9), f.regular, type::label, color::textDim, tm);
     ImGui::SetNextWindowPos(ImVec2(rx - aw, cy - 19), ImGuiCond_Always, ImVec2(0, 1));
     addTrackPopup(doc);
 }
@@ -216,9 +221,11 @@ void TimelinePanel::trackMenu(editor::Document& doc) {
                 const std::vector<std::string> targets = editor::targetsFor(doc, t.type);
                 if (ImGui::BeginMenu("Drive instead", !targets.empty())) {
                     for (const std::string& name : targets) {
-                        const bool taken = std::any_of(tracks.begin(), tracks.end(),
-                                                       [&](const auto& o) { return o.type == t.type && o.target == name; });
-                        if (ImGui::MenuItem(name.c_str(), nullptr, name == t.target, !taken)) editor::setTrackTarget(doc, m_ref, ti, name);
+                        const bool taken = std::any_of(tracks.begin(), tracks.end(), [&](const auto& o) {
+                            return o.type == t.type && o.target == name;
+                        });
+                        if (ImGui::MenuItem(name.c_str(), nullptr, name == t.target, !taken))
+                            editor::setTrackTarget(doc, m_ref, ti, name);
                     }
                     ImGui::EndMenu();
                 }
@@ -226,8 +233,9 @@ void TimelinePanel::trackMenu(editor::Document& doc) {
                 // A target that already has this kind of track is greyed, as above.
                 if (ImGui::BeginMenu("Duplicate to", !targets.empty())) {
                     for (const std::string& name : targets) {
-                        const bool taken = std::any_of(tracks.begin(), tracks.end(),
-                                                       [&](const auto& o) { return o.type == t.type && o.target == name; });
+                        const bool taken = std::any_of(tracks.begin(), tracks.end(), [&](const auto& o) {
+                            return o.type == t.type && o.target == name;
+                        });
                         if (ImGui::MenuItem(name.c_str(), nullptr, false, !taken)) {
                             const int added = editor::duplicateTrack(doc, m_ref, ti, name);
                             if (added >= 0) m_scrollY = std::max(0.0f, (added + 1) * kLaneH - 4 * kLaneH);
@@ -239,12 +247,14 @@ void TimelinePanel::trackMenu(editor::Document& doc) {
                 const std::vector<std::string> paths = editor::pathNames(doc);
                 if (ImGui::BeginMenu("Follow instead", !paths.empty())) {
                     for (const std::string& pn : paths)
-                        if (ImGui::MenuItem(pn.c_str(), nullptr, pn == t.path)) editor::setTrackPath(doc, m_ref, ti, pn);
+                        if (ImGui::MenuItem(pn.c_str(), nullptr, pn == t.path))
+                            editor::setTrackPath(doc, m_ref, ti, pn);
                     ImGui::EndMenu();
                 }
             } else {
                 ImGui::MenuItem("Drive instead", nullptr, false, false);
-                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Camera and rumble tracks have no target");
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+                    ImGui::SetTooltip("Camera and rumble tracks have no target");
             }
             if (splash::hasAxes(t.type)) {
                 ImGui::Separator();
@@ -254,12 +264,14 @@ void TimelinePanel::trackMenu(editor::Document& doc) {
                     const bool on = !(t.keepAxes & (1 << i));
                     const std::string item = std::string("Animate ") + "XYZ"[i];
                     const uint8_t keep = uint8_t(t.keepAxes ^ (1 << i));
-                    if (ImGui::MenuItem(item.c_str(), nullptr, on, keep != 7)) editor::setTrackAxes(doc, m_ref, ti, keep, t.relative);
+                    if (ImGui::MenuItem(item.c_str(), nullptr, on, keep != 7))
+                        editor::setTrackAxes(doc, m_ref, ti, keep, t.relative);
                     nameRect("timeline.trackmenu/" + item, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
                     if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
-                        ImGui::SetTooltip(keep == 7                                 ? "A track needs one axis"
-                                          : t.type == TrackType::ObjectRotation ? "Off: the %s keeps the angle it has in the scene"
-                                                                                : "Off: the %s keeps its own value on this axis",
+                        ImGui::SetTooltip(keep == 7 ? "A track needs one axis"
+                                          : t.type == TrackType::ObjectRotation
+                                              ? "Off: the %s keeps the angle it has in the scene"
+                                              : "Off: the %s keeps its own value on this axis",
                                           who);
                 }
                 if (ImGui::MenuItem("Offset keys", nullptr, t.relative))
@@ -267,8 +279,10 @@ void TimelinePanel::trackMenu(editor::Document& doc) {
                 nameRect("timeline.trackmenu/offset", ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
                 if (ImGui::IsItemHovered())
                     ImGui::SetTooltip(t.type == TrackType::ObjectRotation
-                                          ? "The keys turn the %s from the rotation it has in the scene.\nThe keys are converted, the motion stays the same."
-                                          : "The keys move the %s from where it is when playback starts.\nThe keys are converted, the motion stays the same.",
+                                          ? "The keys turn the %s from the rotation it has in the scene.\nThe keys are "
+                                            "converted, the motion stays the same."
+                                          : "The keys move the %s from where it is when playback starts.\nThe keys are "
+                                            "converted, the motion stays the same.",
                                       who);
                 ImGui::Separator();
             }
@@ -276,7 +290,8 @@ void TimelinePanel::trackMenu(editor::Document& doc) {
                 const char* item = by < 0 ? "Move up" : "Move down";
                 if (ImGui::MenuItem(item, nullptr, false, ti + by >= 0 && ti + by < int(tracks.size())))
                     editor::moveTrack(doc, m_ref, ti, ti + by);
-                nameRect(std::string("timeline.trackmenu/") + item, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+                nameRect(std::string("timeline.trackmenu/") + item,
+                         ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
             }
             ImGui::Separator();
             if (ImGui::MenuItem("Remove track")) {
@@ -296,7 +311,8 @@ void TimelinePanel::addTrackPopup(editor::Document& doc) {
     if (ImGui::BeginPopup("##addtrack")) {
         const std::vector<splash::CutsceneTrack>& tracks = *editor::seqTracks(doc, m_ref);
         auto has = [&](TrackType t, const std::string& target) {
-            return std::any_of(tracks.begin(), tracks.end(), [&](const auto& tr) { return tr.type == t && tr.target == target; });
+            return std::any_of(tracks.begin(), tracks.end(),
+                               [&](const auto& tr) { return tr.type == t && tr.target == target; });
         };
         auto add = [&](TrackType t, const std::string& target) {
             const int i = editor::addTrack(doc, m_ref, t, target);
@@ -306,10 +322,12 @@ void TimelinePanel::addTrackPopup(editor::Document& doc) {
         for (int ti = 0; ti <= int(TrackType::LuaEvent); ++ti) {
             const TrackType t = TrackType(ti);
             if (!editor::allowedIn(m_ref.kind, t)) continue;
-            const int group = splash::isCommandTrack(t) ? 6
+            const int group = splash::isCommandTrack(t)  ? 6
                               : splash::isScreenTrack(t) ? 5
-                              : !editor::needsTarget(t) ? (ti >= 11 ? 4 : 0)
-                              : ti >= 14 ? 3 : (ti >= 5 && ti <= 9) ? 2 : 1;
+                              : !editor::needsTarget(t)  ? (ti >= 11 ? 4 : 0)
+                              : ti >= 14                 ? 3
+                              : (ti >= 5 && ti <= 9)     ? 2
+                                                         : 1;
             if (lastGroup >= 0 && group != lastGroup) ImGui::Separator();
             lastGroup = group;
             if (!editor::needsTarget(t)) {
@@ -354,6 +372,5 @@ void TimelinePanel::addTrackPopup(editor::Document& doc) {
     }
     popPopupStyle();
 }
-
 
 }  // namespace ui

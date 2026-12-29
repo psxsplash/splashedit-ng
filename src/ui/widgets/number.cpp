@@ -1,5 +1,5 @@
-#include "ui/widgets.h"
-#include "ui/widgets/internal.hh"
+#include <SDL3/SDL_clipboard.h>
+#include <SDL3/SDL_stdinc.h>
 
 #include <algorithm>
 #include <cfloat>
@@ -12,9 +12,6 @@
 #include <string>
 #include <unordered_map>
 
-#include <SDL3/SDL_clipboard.h>
-#include <SDL3/SDL_stdinc.h>
-
 #include "budget.hh"
 #include "editor/tv_preview.hh"
 #include "ui/colour_hex.hh"
@@ -22,6 +19,8 @@
 #include "ui/list_scroll.hh"
 #include "ui/popup_place.hh"
 #include "ui/scrub.hh"
+#include "ui/widgets.h"
+#include "ui/widgets/internal.hh"
 
 using namespace theme;
 
@@ -41,8 +40,8 @@ static ScrubState& scrubState() {
     return s;
 }
 
-FieldEdit numberField(const char* id, ImRect r, const char* value, const char* unit, ImU32 axis, const char* axisLabel, float* edit,
-                      bool integer, bool mixed) {
+FieldEdit numberField(const char* id, ImRect r, const char* value, const char* unit, ImU32 axis, const char* axisLabel,
+                      float* edit, bool integer, bool mixed) {
     FieldEdit out;
     Fonts& f = fonts();
     ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -58,15 +57,16 @@ FieldEdit numberField(const char* id, ImRect r, const char* value, const char* u
             textCentered(dl, tag, f.semibold, type::caption, axis, axisLabel);
         }
         if (unit)
-            text(dl, ImVec2(r.Max.x - space::sm - unitW, centerY(f.regular, type::label, r.Min.y, r.Max.y)), f.regular, type::label,
-                 color::textFaint, unit);
+            text(dl, ImVec2(r.Max.x - space::sm - unitW, centerY(f.regular, type::label, r.Min.y, r.Max.y)), f.regular,
+                 type::label, color::textFaint, unit);
     };
 
     // Typing.
     if (edit && textEditing(id)) {
         std::string typed;
         // Up and Down step what is typed, by keyStep (#158).
-        float (*step)(bool) = integer ? +[](bool) { return keyStep(true, false); } : +[](bool fine) { return keyStep(false, fine); };
+        float (*step)(bool) =
+            integer ? +[](bool) { return keyStep(true, false); } : +[](bool fine) { return keyStep(false, fine); };
         TextEdit res = textEdit(id, r, f.regular, type::body, x, right, &typed, 255, nullptr, step);
         decorations();
         if (res == TextEdit::Commit) {
@@ -117,13 +117,13 @@ FieldEdit numberField(const char* id, ImRect r, const char* value, const char* u
     well(dl, r, scrubbing ? 1.0f : h.hover);
     if (scrubbing) dl->AddRect(r.Min, r.Max, rgb(0x8b7bff, 150), radius::field);
     decorations();
-    text(dl, ImVec2(x, centerY(f.regular, type::body, r.Min.y, r.Max.y)), f.regular, type::body, mixed ? color::textFaint : color::text,
-         value);
+    text(dl, ImVec2(x, centerY(f.regular, type::body, r.Min.y, r.Max.y)), f.regular, type::body,
+         mixed ? color::textFaint : color::text, value);
     return out;
 }
 
-FieldEdit vec3Field(const char* id, ImRect r, const char* x, const char* y, const char* z, const char* unit, float* edit,
-                    const bool* mixed) {
+FieldEdit vec3Field(const char* id, ImRect r, const char* x, const char* y, const char* z, const char* unit,
+                    float* edit, const bool* mixed) {
     FieldEdit out;
     float gap = space::xs;
     float w = (r.GetWidth() - gap * 2) / 3;
@@ -133,7 +133,8 @@ FieldEdit vec3Field(const char* id, ImRect r, const char* x, const char* y, cons
     for (int i = 0; i < 3; ++i) {
         ImRect c(ImVec2(r.Min.x + i * (w + gap), r.Min.y), ImVec2(r.Min.x + i * (w + gap) + w, r.Max.y));
         ImGui::PushID(i);
-        FieldEdit e = numberField(id, c, vals[i], unit, cols[i], labels[i], edit ? edit + i : nullptr, false, mixed && mixed[i]);
+        FieldEdit e =
+            numberField(id, c, vals[i], unit, cols[i], labels[i], edit ? edit + i : nullptr, false, mixed && mixed[i]);
         ImGui::PopID();
         if (e.changed || e.done) {
             out = e;

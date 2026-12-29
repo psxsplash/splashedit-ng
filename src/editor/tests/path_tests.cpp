@@ -165,16 +165,19 @@ static void testPathBake() {
     CHECK(dist(k0, splash::curvePoint(c, 0.4f)) < 1e-3f);
     const splash::CutsceneTrack& r2rot = b.scene.animations[0].tracks[5];
     bool smooth = r2rot.type == splash::TrackType::ObjectRotation;
-    for (size_t i = 1; i < r2rot.keyframes.size(); i++) smooth = smooth && std::fabs(r2rot.keyframes[i].value[1] - r2rot.keyframes[i - 1].value[1]) < 90;
+    for (size_t i = 1; i < r2rot.keyframes.size(); i++)
+        smooth = smooth && std::fabs(r2rot.keyframes[i].value[1] - r2rot.keyframes[i - 1].value[1]) < 90;
     CHECK(smooth && std::fabs(r2rot.keyframes.back().value[1] - r2rot.keyframes.front().value[1]) > 300);
     // Between keys the curve stays within 5 cm of the real one.
     CHECK(b.groups[0].maxError < 0.05f);
     // The lost follower is named in a warning; the path object hosts the tick.
-    CHECK(std::any_of(b.warnings.begin(), b.warnings.end(), [](const std::string& w) { return w.find("'Lost'") != std::string::npos; }));
+    CHECK(std::any_of(b.warnings.begin(), b.warnings.end(),
+                      [](const std::string& w) { return w.find("'Lost'") != std::string::npos; }));
     CHECK(b.scene.objects[0].script && b.scene.objects[0].script->lua == b.hostPath && b.hostUserScript.empty());
     const std::string& lib = b.files[b.libraryPath];
     CHECK(lib.find("_G.Path = P") != std::string::npos && lib.find("def({ name = \"Loop\"") != std::string::npos);
-    CHECK(lib.find("{ \"Guard\",") != std::string::npos && lib.find("n = 64") != std::string::npos);  // the agent's samples
+    CHECK(lib.find("{ \"Guard\",") != std::string::npos &&
+          lib.find("n = 64") != std::string::npos);  // the agent's samples
     CHECK(lib.find("\"~path1\"") != std::string::npos && lib.find("\"~path2\"") != std::string::npos);
     CHECK(b.files[b.hostPath].find("Path._tick(dt)") != std::string::npos);
     // The library compiles for the PS1 (no float literals, nothing psxlua rejects).
@@ -232,7 +235,8 @@ static void testPathBake() {
     cam.objects.back().script = splash::ScriptComponent{"scripts/director.lua", {}};
     splash::PathBake bn = splash::bakePaths(cam);
     CHECK(bn.files[bn.libraryPath].find("n = 0 })") != std::string::npos);
-    splash::PathBake bc = splash::bakePaths(cam, [](const std::string&) { return std::string("Path.RideCamera(\"Dolly\")"); });
+    splash::PathBake bc =
+        splash::bakePaths(cam, [](const std::string&) { return std::string("Path.RideCamera(\"Dolly\")"); });
     CHECK(bc.files[bc.libraryPath].find("n = 64, inc = ") != std::string::npos);
 }
 
@@ -281,9 +285,11 @@ static void testPathTrackBake() {
     sc.animations.push_back(an);
     sc.objects[1].followPath.reset();
     splash::PathBake pb = splash::bakePaths(sc);
-    CHECK(pb.scene.cutscenes[0].tracks.size() == 1 && pb.scene.cutscenes[0].tracks[0].type == splash::TrackType::ObjectPosition);
+    CHECK(pb.scene.cutscenes[0].tracks.size() == 1 &&
+          pb.scene.cutscenes[0].tracks[0].type == splash::TrackType::ObjectPosition);
     CHECK(pb.scene.animations[0].tracks.empty());
-    CHECK(std::any_of(pb.warnings.begin(), pb.warnings.end(), [](const std::string& w) { return w.find("no camera") != std::string::npos; }));
+    CHECK(std::any_of(pb.warnings.begin(), pb.warnings.end(),
+                      [](const std::string& w) { return w.find("no camera") != std::string::npos; }));
 }
 
 static void testPathExport() {
@@ -312,8 +318,9 @@ static void testPathExport() {
                                 [](const std::string& s) { return s.find("'Elsewhere'") != std::string::npos; }));
     // An agent on a path far off the courtyard's floor: the nav check names it; one on it is quiet.
     auto navWarned = [&](const splash::ExportResult& e) {
-        return std::any_of(e.warnings.begin(), e.warnings.end(),
-                           [](const std::string& s) { return s.find("'Path Guard' follows a path that leaves the nav") != std::string::npos; });
+        return std::any_of(e.warnings.begin(), e.warnings.end(), [](const std::string& s) {
+            return s.find("'Path Guard' follows a path that leaves the nav") != std::string::npos;
+        });
     };
     scene.objects.back().followPath->path = "Patrol";
     scene.objects.push_back(pathObject("Far", {{200, 0, 200}, {210, 0, 200}}, false, splash::PathMode::Loop));
@@ -329,11 +336,11 @@ static void testPathExport() {
 }
 
 static void testPathBlocks() {
-    splash::LuaGen g = splash::blocksToLua(blockScript(
-        {}, {{blk("on_scene_start"), blk("path_start", "Patrol"), blk("path_stop", "Patrol"),
-              blk("path_set_progress", "Guard", {bnum("50")}), blk("camera_ride", "Dolly"), blk("camera_stop_ride"),
-              blk("log", "", {blk("path_progress", "Patrol")}),
-              blk("if", "", {blk("path_running", "Patrol")}, {{blk("log", "", {blk("text", "on")})}})}}));
+    splash::LuaGen g = splash::blocksToLua(
+        blockScript({}, {{blk("on_scene_start"), blk("path_start", "Patrol"), blk("path_stop", "Patrol"),
+                          blk("path_set_progress", "Guard", {bnum("50")}), blk("camera_ride", "Dolly"),
+                          blk("camera_stop_ride"), blk("log", "", {blk("path_progress", "Patrol")}),
+                          blk("if", "", {blk("path_running", "Patrol")}, {{blk("log", "", {blk("text", "on")})}})}}));
     CHECK(g.errors.empty());
     for (const char* want : {"Path.Start(Entity.Find(\"Patrol\"))", "Path.Stop(Entity.Find(\"Patrol\"))",
                              "Path.SetProgress(Entity.Find(\"Guard\"), 50)", "Path.RideCamera(Entity.Find(\"Dolly\"))",
@@ -368,10 +375,12 @@ static void testPathTimeline() {
     CHECK(editor::addFollowPathTrack(d, ref, "", "Rail") == 1);  // the camera
     CHECK(editor::addFollowPathTrack(d, {editor::SeqKind::Animation, 0}, "", "Rail") == -1);
     CHECK(editor::trackLabel(d.scene().cutscenes[0].tracks[1]) == "Camera: Follow Rail");
-    CHECK(editor::addKey(d, ref, 0, 0, editor::KeyValue{0, 0, 0}) && editor::addKey(d, ref, 0, 60, editor::KeyValue{1, 0, 0}));
+    CHECK(editor::addKey(d, ref, 0, 0, editor::KeyValue{0, 0, 0}) &&
+          editor::addKey(d, ref, 0, 60, editor::KeyValue{1, 0, 0}));
     CHECK(std::fabs(editor::sampleAt(d, ref, 0, 30)[0] - 0.5f) < 1e-4f);  // the lane shows progress
     const editor::Preview p = editor::samplePreview(d, ref, 30);
-    CHECK(p.objects.count("Cart") && p.objects.at("Cart").position && std::fabs(p.objects.at("Cart").position->x - 5) < 0.01f);
+    CHECK(p.objects.count("Cart") && p.objects.at("Cart").position &&
+          std::fabs(p.objects.at("Cart").position->x - 5) < 0.01f);
     CHECK(!p.cameraPosition);  // the camera track has no keys yet
     CHECK(editor::setTrackPath(d, ref, 0, "Other") && d.scene().cutscenes[0].tracks[0].path == "Other");
     CHECK(editor::samplePreview(d, ref, 30).objects.empty());  // no such path: nothing posed

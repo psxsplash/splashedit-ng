@@ -21,9 +21,9 @@ namespace splash {
 // the sheet (an engine without font palettes draws only its white).
 struct FontSheet {
     int glyphWidth = 0, glyphHeight = 0;
-    int height = 0;                       // rows of glyphs * glyphHeight
-    std::vector<uint8_t> texels;          // 256 x height, palette index 0..15, top row first
-    std::array<uint8_t, 96> advances{};  // 0x20..0x7F
+    int height = 0;                              // rows of glyphs * glyphHeight
+    std::vector<uint8_t> texels;                 // 256 x height, palette index 0..15, top row first
+    std::array<uint8_t, 96> advances{};          // 0x20..0x7F
     std::array<uint16_t, 16> clut = greyClut();  // BGR555
     bool grey = false;                           // greyLevels: the palette goes to VRAM with the sheet
     std::vector<std::string> warnings;

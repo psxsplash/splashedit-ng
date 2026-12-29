@@ -43,7 +43,9 @@ void projectFileProblem(ProjectSettings& cx) {
     lastOf = s.root;
     if (s.error.empty()) return;
     const float top = cx.y;
-    paragraph(cx, (s.error + ". The settings below are the defaults, and Play and Export stop, until the file is repaired.").c_str(),
+    paragraph(cx,
+              (s.error + ". The settings below are the defaults, and Play and Export stop, until the file is repaired.")
+                  .c_str(),
               color::bad);
     nameRect("project.file.error", ImRect(ImVec2(cx.x0, top), ImVec2(cx.x1, cx.y)));
     cx.y += space::sm;
@@ -57,8 +59,8 @@ void projectFontsSection(ProjectSettings& cx) {
     if (!s.has || !s.error.empty()) return;
     auto& y = cx.y;
     const float top = y;
-    const bool open = section("s_projectfonts", ImRect(ImVec2(cx.x0, y), ImVec2(cx.x1, y + 34)), icon::type, color::textDim, "Fonts", true,
-                              true, false);
+    const bool open = section("s_projectfonts", ImRect(ImVec2(cx.x0, y), ImVec2(cx.x1, y + 34)), icon::type,
+                              color::textDim, "Fonts", true, true, false);
     if (!open) ImGui::PushClipRect(ImVec2(0, 0), ImVec2(0, 0), false);
     y += 34 + space::xs;
     int remove = -1;
@@ -70,7 +72,8 @@ void projectFontsSection(ProjectSettings& cx) {
         text(cx.dl, ImVec2(rr.Min.x + space::xs, ty), cx.f.medium, type::body, color::text, p.name.c_str());
         const float nameW = measure(cx.f.medium, type::body, p.name.c_str()).x;
         cx.dl->PushClipRect(rr.Min, ImVec2(rr.Max.x - bw - space::xs, rr.Max.y), true);
-        text(cx.dl, ImVec2(rr.Min.x + space::xs + nameW + space::md, ty + 1), cx.f.regular, type::caption, color::textFaint, file.c_str());
+        text(cx.dl, ImVec2(rr.Min.x + space::xs + nameW + space::md, ty + 1), cx.f.regular, type::caption,
+             color::textFaint, file.c_str());
         cx.dl->PopClipRect();
         const ImRect del(ImVec2(rr.Max.x - bw, rr.Min.y + 3), ImVec2(rr.Max.x, rr.Max.y - 3));
         nameRect("project.font." + std::to_string(i) + ".delete", del);
@@ -81,13 +84,17 @@ void projectFontsSection(ProjectSettings& cx) {
         ImGui::PopID();
         y += 28;
     }
-    paragraph(cx, s.fonts.empty() ? "None yet. A scene shares one of its fonts with the link button in the UI tab, under Scene fonts."
-                                  : "Any scene can add these in the UI tab, under Scene fonts. A change made in one scene reaches them all.",
-              color::textFaint);
+    paragraph(
+        cx,
+        s.fonts.empty()
+            ? "None yet. A scene shares one of its fonts with the link button in the UI tab, under Scene fonts."
+            : "Any scene can add these in the UI tab, under Scene fonts. A change made in one scene reaches them all.",
+        color::textFaint);
     endSectionCard(cx.dl, open, cx.x0, cx.x1, top, y);
     if (remove >= 0) {
         const std::string name = s.fonts[size_t(remove)].name;
-        if (!splash::removeProjectFont(root, name)) notify(cx.st, "Cannot write " + utf8(splash::projectSettingsFile(root, "")), true);
+        if (!splash::removeProjectFont(root, name))
+            notify(cx.st, "Cannot write " + utf8(splash::projectSettingsFile(root, "")), true);
         // The open scene's too, as opening it again would.
         const std::vector<splash::UIFont>& own = cx.doc.scene().fonts;
         for (size_t i = 0; i < own.size(); ++i)
@@ -102,17 +109,21 @@ void projectFontsSection(ProjectSettings& cx) {
 void makeProjectFile(ProjectSettings& cx) {
     const std::filesystem::path root = cx.doc.projectRoot();
     if (root.empty() || fileState(root).has) return;
-    if (button("project.makefile", ImVec2(cx.x0 + space::sm, cx.y), icon::folderOpen, "Make a project file", ButtonKind::Secondary)) {
+    if (button("project.makefile", ImVec2(cx.x0 + space::sm, cx.y), icon::folderOpen, "Make a project file",
+               ButtonKind::Secondary)) {
         const std::string error = splash::createProjectFile(root);
         const FileState& s = fileState(root, true);
         const std::string name = utf8(splash::findProjectFile(root).filename());
         scriptLine(nullptr, error.empty() ? "projectfile: made " + name : "projectfile: failed " + error);
-        if (!s.has) notify(cx.st, "No project file made: " + error, true);
-        else notify(cx.st, "Made " + name + ": it opens the project, and holds its settings from now on", false);
+        if (!s.has)
+            notify(cx.st, "No project file made: " + error, true);
+        else
+            notify(cx.st, "Made " + name + ": it opens the project, and holds its settings from now on", false);
     }
     cx.y += size::field + 6 + space::xs;
     paragraph(cx,
-              "One file that opens the project and holds its settings, in place of scenes.list, disc.json, vram.json and player.json, and "
+              "One file that opens the project and holds its settings, in place of scenes.list, disc.json, vram.json "
+              "and player.json, and "
               "fonts that scenes share. SplashEdit from before December 2026 does not read it.",
               color::textFaint);
     cx.y += space::md;

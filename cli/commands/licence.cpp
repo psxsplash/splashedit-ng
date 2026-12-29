@@ -1,6 +1,6 @@
 #include <bit>
-#include <cmath>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -10,13 +10,15 @@
 #include <iterator>
 #include <random>
 #include <stdexcept>
-#include <vector>
 #include <string>
+#include <vector>
 
-#include "luacompile.hh"
+#include "../common.h"
+#include "../parser.h"
 #include "audio.hh"
 #include "blocks.hh"
 #include "budget.hh"
+#include "commands.h"
 #include "disc.hh"
 #include "font.hh"
 #include "gpu_raster.hh"
@@ -24,31 +26,30 @@
 #include "import.hh"
 #include "licencesim.hh"
 #include "licencetmd.hh"
+#include "luacompile.hh"
 #include "player.hh"
-#include "webexport.hh"
 #include "splashpack.hh"
 #include "texture.hh"
 #include "unity_import.hh"
-
-#include "../common.h"
-#include "../parser.h"
-#include "commands.h"
+#include "webexport.hh"
 
 namespace fs = std::filesystem;
 
 namespace cli {
 
 int cmdLicence(int argc, char** argv) {
-    Parser p("licence", "Builds a 12-sector licence file (28032 bytes, for disc --licence) from a TMD logo and two text "
-                        "lines; what is not given comes from the --from licence.");
+    Parser p("licence",
+             "Builds a 12-sector licence file (28032 bytes, for disc --licence) from a TMD logo and two text "
+             "lines; what is not given comes from the --from licence.");
     args::ValueFlag<std::string> outArg(p.args, "file", "the licence file to write", {"out"});
-    args::ValueFlag<std::string> tmdArg(p.args, "file", "the logo: a TMD (flat triangles, at most 14336 bytes)", {"tmd"});
-    args::ValueFlag<std::string> topArg(p.args, "text", "the top text line (at most 32 printable ASCII bytes)", {"top"});
-    args::ValueFlag<std::string> bottomArg(p.args, "text",
-                                           "the bottom text line (at most 32 bytes, 38 for america and europe)",
-                                           {"bottom"});
-    args::ValueFlag<std::string> fromArg(p.args, "file|psxsplash", "the licence the rest comes from (default psxsplash)",
-                                         {"from"}, "psxsplash");
+    args::ValueFlag<std::string> tmdArg(p.args, "file", "the logo: a TMD (flat triangles, at most 14336 bytes)",
+                                        {"tmd"});
+    args::ValueFlag<std::string> topArg(p.args, "text", "the top text line (at most 32 printable ASCII bytes)",
+                                        {"top"});
+    args::ValueFlag<std::string> bottomArg(
+        p.args, "text", "the bottom text line (at most 32 bytes, 38 for america and europe)", {"bottom"});
+    args::ValueFlag<std::string> fromArg(p.args, "file|psxsplash",
+                                         "the licence the rest comes from (default psxsplash)", {"from"}, "psxsplash");
     args::ValueFlag<std::string> regionArg(p.args, "japan|america|europe", "the sector layout (default japan)",
                                            {"region"}, "japan");
     args::ValueFlag<std::string> modelArg(p.args, "file",
@@ -58,10 +59,10 @@ int cmdLicence(int argc, char** argv) {
     args::ValueFlag<std::string> logoSizeArg(p.args, "percent", "scales the --model logo (10..200, default 100)",
                                              {"logo-size"});
     args::ValueFlag<std::string> tmdOutArg(p.args, "file", "writes the logo TMD used", {"tmd-out"});
-    args::ValueFlag<std::string> simOutArg(p.args, "out.png",
-                                           "instead renders the --from licence's boot screen in software (640x480)",
-                                           {"preview-sim"});
-    args::ValueFlag<std::string> fontsArg(p.args, "dir", "for --preview-sim: Inter's directory, else no text", {"fonts"});
+    args::ValueFlag<std::string> simOutArg(
+        p.args, "out.png", "instead renders the --from licence's boot screen in software (640x480)", {"preview-sim"});
+    args::ValueFlag<std::string> fontsArg(p.args, "dir", "for --preview-sim: Inter's directory, else no text",
+                                          {"fonts"});
     if (const int rc = p.parse(argc, argv); rc >= 0) return rc;
     const std::string out = args::get(outArg), tmdPath = args::get(tmdArg), from = args::get(fromArg),
                       regionName = args::get(regionArg), simOut = args::get(simOutArg), fonts = args::get(fontsArg),
@@ -96,8 +97,8 @@ int cmdLicence(int argc, char** argv) {
                 img.pixels.push_back({q[0] / 255.f, q[1] / 255.f, q[2] / 255.f, 1.f});
             }
         splash::savePng(img, simOut);
-        std::printf("licence preview %dx%d simulated, %d of %d triangles, box x %d..%d y %d..%d\n", img.width, img.height,
-                    st.trianglesDrawn, st.trianglesTotal, st.x0, st.x1, st.y0, st.y1);
+        std::printf("licence preview %dx%d simulated, %d of %d triangles, box x %d..%d y %d..%d\n", img.width,
+                    img.height, st.trianglesDrawn, st.trianglesTotal, st.x0, st.x1, st.y0, st.y1);
         return 0;
     }
     auto read = [](const std::string& path, std::vector<uint8_t>& bytes) {
@@ -137,8 +138,8 @@ int cmdLicence(int argc, char** argv) {
             return 1;
         }
         for (const std::string& w : rep.warnings) std::fprintf(stderr, "warning: %s\n", w.c_str());
-        converted = ", from " + std::to_string(rep.trianglesIn) + " model triangles, " + std::to_string(rep.bytes) + " TMD bytes" +
-                    (rep.simplified ? " (simplified)" : "");
+        converted = ", from " + std::to_string(rep.trianglesIn) + " model triangles, " + std::to_string(rep.bytes) +
+                    " TMD bytes" + (rep.simplified ? " (simplified)" : "");
     }
     if ((tmdPath.empty() && model.empty()) || !hasTop || !hasBottom) {
         // What is not given comes from the --from licence.
@@ -180,8 +181,8 @@ int cmdLicence(int argc, char** argv) {
         }
     }
     std::printf("licence %zu bytes, %d triangles%s, %s: \"%s\" / \"%s\"\n", bytes.size(),
-                splash::checkLicenceTmd(tmd).triangles, converted.c_str(), splash::licenceRegionName(region), top.c_str(),
-                bottom.c_str());
+                splash::checkLicenceTmd(tmd).triangles, converted.c_str(), splash::licenceRegionName(region),
+                top.c_str(), bottom.c_str());
     return 0;
 }
 

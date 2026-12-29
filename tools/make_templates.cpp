@@ -12,10 +12,9 @@
 #include <exception>
 #include <filesystem>
 #include <fstream>
+#include <nlohmann/json.hpp>
 #include <string>
 #include <vector>
-
-#include <nlohmann/json.hpp>
 
 #include "blocks.hh"
 #include "content_kit.hh"
@@ -35,18 +34,19 @@ void writeText(const fs::path& p, const std::string& text) {
 
 // The Lua lever. lever_blocks.blocks is the same logic as blocks.
 std::string leverLua(const char* lamp) {
-    return std::string("-- Lever, written in Lua. Walk up to the lever and press Square: each pull\n"
-                       "-- switches the lamp next to it on or off and counts the pulls.\n"
-                       "-- The other lever runs scripts/lever_blocks.blocks, the same thing as blocks.\n"
-                       "\n"
-                       "local lit = true\n"
-                       "local pulls = 0\n"
-                       "\n"
-                       "-- Called when the player presses the Interactable's button near this object.\n"
-                       "function onInteract(self)\n"
-                       "    lit = not lit\n"
-                       "    pulls = pulls + 1\n"
-                       "    Entity.SetActive(Entity.Find(\"") +
+    return std::string(
+               "-- Lever, written in Lua. Walk up to the lever and press Square: each pull\n"
+               "-- switches the lamp next to it on or off and counts the pulls.\n"
+               "-- The other lever runs scripts/lever_blocks.blocks, the same thing as blocks.\n"
+               "\n"
+               "local lit = true\n"
+               "local pulls = 0\n"
+               "\n"
+               "-- Called when the player presses the Interactable's button near this object.\n"
+               "function onInteract(self)\n"
+               "    lit = not lit\n"
+               "    pulls = pulls + 1\n"
+               "    Entity.SetActive(Entity.Find(\"") +
            lamp +
            "\"), lit)\n"
            "    Debug.Log(\"Lua lever pulled \" .. pulls .. \" times\")\n"
@@ -70,7 +70,10 @@ std::string leverBlocks(const char* lamp) {
         blk("set_var", "lit", {blk("not", {}, {blk("var", "lit")})}),
         blk("change_var", "pulls", {blk("number", "1")}),
         blk("if_else", {}, {blk("var", "lit")}, {{blk("show", lamp)}, {blk("hide", lamp)}}),
-        blk("log", {}, {blk("join", {}, {blk("text", "Blocks lever pulled "), blk("join", {}, {blk("var", "pulls"), blk("text", " times")})})}),
+        blk("log", {},
+            {blk(
+                "join", {},
+                {blk("text", "Blocks lever pulled "), blk("join", {}, {blk("var", "pulls"), blk("text", " times")})})}),
     };
     s.stacks.push_back(st);
     std::string text = splash::saveBlocks(s);

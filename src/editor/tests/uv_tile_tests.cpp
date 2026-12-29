@@ -1,5 +1,4 @@
 #include "test_helpers.hh"
-
 #include "uvtile.hh"
 
 using namespace edtest;
@@ -68,7 +67,8 @@ void testUvTileQuad() {
         fits &= mxx <= lo + (cx + 1) * cell + 1 && mxz <= lo + (cz + 1) * cell + 1;
         cells.insert({cx, cz});
         area += 0.5 * std::fabs(double(v[3] - v[0]) * (v[8] - v[2]) - double(v[5] - v[2]) * (v[6] - v[0]));
-        for (int k = 0; k < 3; k++) uvIn &= pack[at + t * 52 + 36 + size_t(k) * 2] <= 15 && pack[at + t * 52 + 37 + size_t(k) * 2] <= 15;
+        for (int k = 0; k < 3; k++)
+            uvIn &= pack[at + t * 52 + 36 + size_t(k) * 2] <= 15 && pack[at + t * 52 + 37 + size_t(k) * 2] <= 15;
     }
     CHECK(fits);
     CHECK(uvIn);

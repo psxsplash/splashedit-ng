@@ -1,29 +1,26 @@
-#include "editor/texture_preview_view.hh"
-
+#include <SDL3/SDL_video.h>
 #include <imgui_internal.h>
 
 #include <algorithm>
-#include <cstdint>
-#include <cstdio>
-#include <memory>
-#include <vector>
-
-#include <SDL3/SDL_video.h>
-
 #include <array>
 #include <cmath>
+#include <cstdint>
+#include <cstdio>
 #include <fstream>
+#include <memory>
 #include <mutex>
 #include <system_error>
+#include <vector>
 
 #include "editor/document.hh"
+#include "editor/texture_preview/internal.hh"
+#include "editor/texture_preview_view.hh"
 #include "gl.h"
 #include "ui/file_dialog.h"
 #include "ui/icons.h"
 #include "ui/texture_image.h"
 #include "ui/theme.h"
 #include "ui/widgets.h"
-#include "editor/texture_preview/internal.hh"
 
 namespace ui {
 
@@ -33,9 +30,12 @@ namespace {
 
 const char* bppLabel(splash::BitDepth d) {
     switch (d) {
-        case splash::BitDepth::Bpp4: return "4 bpp";
-        case splash::BitDepth::Bpp8: return "8 bpp";
-        case splash::BitDepth::Bpp16: return "16 bpp";
+        case splash::BitDepth::Bpp4:
+            return "4 bpp";
+        case splash::BitDepth::Bpp8:
+            return "8 bpp";
+        case splash::BitDepth::Bpp16:
+            return "16 bpp";
     }
     return "";
 }
@@ -57,7 +57,6 @@ void syncPalette(TexturePreviewView& tp, const editor::Document& doc, const std:
 
 using namespace texpreview::detail;
 
-
 // Only while a GL context is current: at exit the app state outlives the
 // context, and the textures go with it.
 TexturePreviewView::~TexturePreviewView() {
@@ -68,8 +67,8 @@ TexturePreviewView::~TexturePreviewView() {
 }
 
 float texturePreview(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1, float y, editor::Document& doc,
-                     const std::string& texPath, splash::BitDepth depth, bool cutout, const std::vector<uint16_t>& sharedPalette,
-                     bool sidecar) {
+                     const std::string& texPath, splash::BitDepth depth, bool cutout,
+                     const std::vector<uint16_t>& sharedPalette, bool sidecar) {
     Fonts& f = fonts();
     const float top = y;
     editor::TexturePreviewKey key{doc.resolve(texPath), depth, cutout, sharedPalette};
@@ -152,7 +151,8 @@ float texturePreview(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
         ImRect box(ImVec2(x0, stripY), ImVec2(x0 + drawW, stripY + drawH));
         Hit h = interact("texcompare", box);
         bool showSrc = h.held;
-        pane(x0, showSrc ? tp.srcTex : tp.ps1Tex, showSrc ? "SOURCE" : "PS1", showSrc ? color::textFaint : color::accent);
+        pane(x0, showSrc ? tp.srcTex : tp.ps1Tex, showSrc ? "SOURCE" : "PS1",
+             showSrc ? color::textFaint : color::accent);
         tooltip("Hold to show the source; release for the PS1 image");
         panesBottom = box.Max.y;
     } else {
@@ -169,10 +169,14 @@ float texturePreview(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
     // Numbers: bit depth, palette size and used, colours, mean OKLab error.
     char line[160];
     if (depth == splash::BitDepth::Bpp16)
-        std::snprintf(line, sizeof line, "%s  \xc2\xb7  %d colours  \xc2\xb7  \xce\x94" "E %.2f", bppLabel(depth), p->ps1Colors,
-                      p->deltaE);
+        std::snprintf(line, sizeof line,
+                      "%s  \xc2\xb7  %d colours  \xc2\xb7  \xce\x94"
+                      "E %.2f",
+                      bppLabel(depth), p->ps1Colors, p->deltaE);
     else
-        std::snprintf(line, sizeof line, "%s  \xc2\xb7  palette %d (%d used)  \xc2\xb7  %d colours  \xc2\xb7  \xce\x94" "E %.2f",
+        std::snprintf(line, sizeof line,
+                      "%s  \xc2\xb7  palette %d (%d used)  \xc2\xb7  %d colours  \xc2\xb7  \xce\x94"
+                      "E %.2f",
                       bppLabel(depth), p->paletteSize, p->paletteUsed, p->ps1Colors, p->deltaE);
     text(dl, ImVec2(x0, y), f.regular, type::caption, color::textDim, line);
     y += 16;
@@ -191,14 +195,15 @@ float texturePreview(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
     if (hc.clicked) tp.compare = !tp.compare;
     tooltip(tp.compare ? "Show Source and PS1 side by side" : "Flick between Source and PS1 in one pane");
 
-    if (tp.previewer.busy()) text(dl, ImVec2(x0, y + 16), f.regular, type::caption, color::textFaint, "re-quantizing...");
+    if (tp.previewer.busy())
+        text(dl, ImVec2(x0, y + 16), f.regular, type::caption, color::textFaint, "re-quantizing...");
     y += 16;
     ImGui::PopID();
 
     char shown[160];
-    std::snprintf(shown, sizeof shown, "%dx%d %s cutout %d ps1 %d dE %.2f source %.0f,%.0f ps1 %.0f size %.0fx%.0f", p->width,
-                  p->height, bppLabel(depth), cutout ? 1 : 0, p->ps1Colors, p->deltaE, x0, stripY, tp.compare ? x0 : x0 + paneW + gap,
-                  drawW, drawH);
+    std::snprintf(shown, sizeof shown, "%dx%d %s cutout %d ps1 %d dE %.2f source %.0f,%.0f ps1 %.0f size %.0fx%.0f",
+                  p->width, p->height, bppLabel(depth), cutout ? 1 : 0, p->ps1Colors, p->deltaE, x0, stripY,
+                  tp.compare ? x0 : x0 + paneW + gap, drawW, drawH);
     tp.shown = shown;
     return y - top;
 }

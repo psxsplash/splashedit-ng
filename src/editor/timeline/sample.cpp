@@ -1,5 +1,3 @@
-#include "editor/timeline.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -13,13 +11,14 @@
 #include <span>
 
 #include "blocks.hh"
-#include "path.hh"
 #include "editor/document.hh"
 #include "editor/gizmo.hh"
 #include "editor/lua_editor.hh"
 #include "editor/player_view.hh"
-#include "splashpack.hh"
+#include "editor/timeline.hh"
 #include "editor/timeline/internal.hh"
+#include "path.hh"
+#include "splashpack.hh"
 
 namespace editor {
 
@@ -71,11 +70,16 @@ std::optional<PreviewEye> previewEye(const Preview& p, splash::Vec3 eye, splash:
 
 float applyCurve(float t, Interp mode) {
     switch (mode) {
-        case Interp::Linear: return t;
-        case Interp::Step: return 0;
-        case Interp::EaseIn: return t * t;
-        case Interp::EaseOut: return t * (2 - t);
-        case Interp::EaseInOut: return t * t * (3 - 2 * t);
+        case Interp::Linear:
+            return t;
+        case Interp::Step:
+            return 0;
+        case Interp::EaseIn:
+            return t * t;
+        case Interp::EaseOut:
+            return t * (2 - t);
+        case Interp::EaseInOut:
+            return t * t * (3 - 2 * t);
     }
     return t;
 }
@@ -142,10 +146,14 @@ int16_t sat16(int v) { return int16_t(std::clamp(v, -32768, 32767)); }
 
 int32_t applyCurveFixed(int32_t t, Interp mode) {
     switch (mode) {
-        case Interp::Linear: return t;
-        case Interp::Step: return 0;
-        case Interp::EaseIn: return int32_t(int64_t(t) * t >> 12);
-        case Interp::EaseOut: return int32_t((int64_t(t) * (8192 - t)) >> 12);
+        case Interp::Linear:
+            return t;
+        case Interp::Step:
+            return 0;
+        case Interp::EaseIn:
+            return int32_t(int64_t(t) * t >> 12);
+        case Interp::EaseOut:
+            return int32_t((int64_t(t) * (8192 - t)) >> 12);
         case Interp::EaseInOut: {
             const int64_t t2 = int64_t(t) * t;
             const int64_t t3 = t2 * t;
@@ -165,43 +173,75 @@ FixedValue encodeValue(TrackType t, const KeyValue& v, float gte) {
     switch (t) {
         case TrackType::CameraPosition:
         case TrackType::ObjectPosition:
-        case TrackType::LightPosition: o = {coord(v[0]), coord(-v[1]), coord(v[2])}; break;
+        case TrackType::LightPosition:
+            o = {coord(v[0]), coord(-v[1]), coord(v[2])};
+            break;
         case TrackType::CameraRotation:
-        case TrackType::ObjectRotation: o = {angle(-v[0]), angle(v[1]), angle(-v[2])}; break;
+        case TrackType::ObjectRotation:
+            o = {angle(-v[0]), angle(v[1]), angle(-v[2])};
+            break;
         case TrackType::ObjectActive:
         case TrackType::UICanvasVisible:
         case TrackType::UIElementVisible:
         case TrackType::RumbleSmall:
-        case TrackType::LightEnabled: o[0] = v[0] > 0.5f ? 1 : 0; break;
-        case TrackType::UIProgress: o[0] = byteOf(v[0], 0, 100); break;
+        case TrackType::LightEnabled:
+            o[0] = v[0] > 0.5f ? 1 : 0;
+            break;
+        case TrackType::UIProgress:
+            o[0] = byteOf(v[0], 0, 100);
+            break;
         // The exporter adds the anchor's rounding correction to every key;
         // initialValue() is already less it, and a blend carries a shared
         // offset through unchanged, so it is left out here.
-        case TrackType::UIPosition: o = {sat16(roundInt(v[0])), sat16(roundInt(v[1])), 0}; break;
+        case TrackType::UIPosition:
+            o = {sat16(roundInt(v[0])), sat16(roundInt(v[1])), 0};
+            break;
         case TrackType::UIColor:
         case TrackType::LightColor:
             for (int i = 0; i < 3; ++i) o[size_t(i)] = byteOf(v[size_t(i)] * 255.f, 0, 255);
             break;
-        case TrackType::CameraH: o[0] = byteOf(v[0], 1, 1024); break;
-        case TrackType::RumbleLarge: o[0] = byteOf(v[0], 0, 255); break;
-        case TrackType::ObjectUVOffset: o = {byteOf(v[0], 0, 255), byteOf(v[1], 0, 255), 0}; break;
-        case TrackType::LightIntensity: o[0] = byteOf(v[0] * 4096.f, 0, 32767); break;
-        case TrackType::LightRadius: o[0] = std::max<int16_t>(0, coord(v[0])); break;
-        case TrackType::ScreenFade: o[0] = byteOf(v[0] * 255.f, 0, 255); break;
+        case TrackType::CameraH:
+            o[0] = byteOf(v[0], 1, 1024);
+            break;
+        case TrackType::RumbleLarge:
+            o[0] = byteOf(v[0], 0, 255);
+            break;
+        case TrackType::ObjectUVOffset:
+            o = {byteOf(v[0], 0, 255), byteOf(v[1], 0, 255), 0};
+            break;
+        case TrackType::LightIntensity:
+            o[0] = byteOf(v[0] * 4096.f, 0, 32767);
+            break;
+        case TrackType::LightRadius:
+            o[0] = std::max<int16_t>(0, coord(v[0]));
+            break;
+        case TrackType::ScreenFade:
+            o[0] = byteOf(v[0] * 255.f, 0, 255);
+            break;
         case TrackType::ScreenFadeColor:
             for (int i = 0; i < 3; ++i) o[size_t(i)] = byteOf(v[size_t(i)] * 255.f, 0, 255);
             break;
-        case TrackType::Letterbox: o[0] = byteOf(v[0], 0, 120); break;  // half the 240-line screen
-        case TrackType::Shake: o[0] = byteOf(v[0], 0, 64); break;
-        case TrackType::Trail: o[0] = v[0] > 0.5f ? 1 : 0; break;
+        case TrackType::Letterbox:
+            o[0] = byteOf(v[0], 0, 120);
+            break;  // half the 240-line screen
+        case TrackType::Shake:
+            o[0] = byteOf(v[0], 0, 64);
+            break;
+        case TrackType::Trail:
+            o[0] = v[0] > 0.5f ? 1 : 0;
+            break;
         // The action and a burst's count, as the export writes them.
         case TrackType::ParticleEvent:
             o[0] = sat16(roundInt(v[0]));
             o[1] = roundInt(v[0]) == int(splash::ParticleAction::Burst) ? byteOf(v[1], 0, 32767) : 0;
             break;
         // The room, visible, force; the event id and arg.
-        case TrackType::RoomVisible: o = {sat16(roundInt(v[0])), int16_t(v[1] > 0.5f ? 1 : 0), int16_t(v[2] > 0.5f ? 1 : 0)}; break;
-        case TrackType::LuaEvent: o = {sat16(roundInt(v[0])), sat16(roundInt(v[1])), 0}; break;
+        case TrackType::RoomVisible:
+            o = {sat16(roundInt(v[0])), int16_t(v[1] > 0.5f ? 1 : 0), int16_t(v[2] > 0.5f ? 1 : 0)};
+            break;
+        case TrackType::LuaEvent:
+            o = {sat16(roundInt(v[0])), sat16(roundInt(v[1])), 0};
+            break;
     }
     return o;
 }
@@ -211,16 +251,23 @@ KeyValue decodeValue(TrackType t, const FixedValue& o, float gte) {
     switch (t) {
         case TrackType::CameraPosition:
         case TrackType::ObjectPosition:
-        case TrackType::LightPosition: return {o[0] * c, -o[1] * c, o[2] * c};
+        case TrackType::LightPosition:
+            return {o[0] * c, -o[1] * c, o[2] * c};
         case TrackType::CameraRotation:
-        case TrackType::ObjectRotation: return {-o[0] * a, o[1] * a, -o[2] * a};
+        case TrackType::ObjectRotation:
+            return {-o[0] * a, o[1] * a, -o[2] * a};
         case TrackType::UIColor:
         case TrackType::LightColor:
-        case TrackType::ScreenFadeColor: return {o[0] / 255.f, o[1] / 255.f, o[2] / 255.f};
-        case TrackType::ScreenFade: return {o[0] / 255.f, 0, 0};
-        case TrackType::LightIntensity: return {o[0] / 4096.f, 0, 0};
-        case TrackType::LightRadius: return {o[0] * c, 0, 0};
-        default: return {float(o[0]), float(o[1]), float(o[2])};
+        case TrackType::ScreenFadeColor:
+            return {o[0] / 255.f, o[1] / 255.f, o[2] / 255.f};
+        case TrackType::ScreenFade:
+            return {o[0] / 255.f, 0, 0};
+        case TrackType::LightIntensity:
+            return {o[0] / 4096.f, 0, 0};
+        case TrackType::LightRadius:
+            return {o[0] * c, 0, 0};
+        default:
+            return {float(o[0]), float(o[1]), float(o[2])};
     }
 }
 
@@ -287,13 +334,18 @@ FixedValue sampleFixedRaw(const CutsceneTrack& track, float frame, const KeyValu
     }
     // What the apply step clamps (cutscene.cpp).
     switch (ty) {
-        case TrackType::CameraH: out[0] = int16_t(std::clamp<int>(out[0], 1, 1024)); break;
+        case TrackType::CameraH:
+            out[0] = int16_t(std::clamp<int>(out[0], 1, 1024));
+            break;
         case TrackType::LightColor:
             for (int16_t& c : out) c = int16_t(std::clamp<int>(c, 0, 255));
             break;
         case TrackType::LightIntensity:
-        case TrackType::LightRadius: out[0] = std::max<int16_t>(out[0], 0); break;
-        default: break;
+        case TrackType::LightRadius:
+            out[0] = std::max<int16_t>(out[0], 0);
+            break;
+        default:
+            break;
     }
     return out;
 }
@@ -310,17 +362,23 @@ KeyValue initialValue(const Document& doc, const CutsceneTrack& track) {
             if (fo.object->name == track.target && fo.object->light) {
                 const splash::LightComponent& l = *fo.object->light;
                 switch (track.type) {
-                    case TrackType::LightPosition: return {fo.worldPosition.x, fo.worldPosition.y, fo.worldPosition.z};
-                    case TrackType::LightColor: return {l.color[0], l.color[1], l.color[2]};
-                    case TrackType::LightIntensity: return {l.intensity, 0, 0};
-                    case TrackType::LightRadius: return {l.range, 0, 0};
-                    default: break;
+                    case TrackType::LightPosition:
+                        return {fo.worldPosition.x, fo.worldPosition.y, fo.worldPosition.z};
+                    case TrackType::LightColor:
+                        return {l.color[0], l.color[1], l.color[2]};
+                    case TrackType::LightIntensity:
+                        return {l.intensity, 0, 0};
+                    case TrackType::LightRadius:
+                        return {l.range, 0, 0};
+                    default:
+                        break;
                 }
             }
         return {0, 0, 0};
     }
     switch (track.type) {
-        case TrackType::CameraH: return {120, 0, 0};  // psxsplash Camera's m_projH
+        case TrackType::CameraH:
+            return {120, 0, 0};  // psxsplash Camera's m_projH
         // With a PSXPlayer the camera follows it until the cutscene starts:
         // its eye, and its start rotation as the export writes it (Unity's
         // 0..360 Euler, unflipped, where a camera key flips x and z).
@@ -338,11 +396,13 @@ KeyValue initialValue(const Document& doc, const CutsceneTrack& track) {
         }
         case TrackType::LightEnabled:
             for (const splash::FlatObject& fo : splash::flatten(doc.scene()))
-                if (fo.object->name == track.target && fo.object->light) return {fo.object->light->enabled ? 1.0f : 0.0f, 0, 0};
+                if (fo.object->name == track.target && fo.object->light)
+                    return {fo.object->light->enabled ? 1.0f : 0.0f, 0, 0};
             break;
         case TrackType::ObjectPosition:
             for (const splash::FlatObject& fo : splash::flatten(doc.scene()))
-                if (fo.object->name == track.target) return {fo.worldPosition.x, fo.worldPosition.y, fo.worldPosition.z};
+                if (fo.object->name == track.target)
+                    return {fo.worldPosition.x, fo.worldPosition.y, fo.worldPosition.z};
             break;
         case TrackType::ObjectActive:
             for (const splash::FlatObject& fo : splash::flatten(doc.scene()))
@@ -364,11 +424,13 @@ KeyValue initialValue(const Document& doc, const CutsceneTrack& track) {
                     for (const splash::UIElement& e : c.elements)
                         if (e.name == track.target.substr(slash + 1)) {
                             switch (track.type) {
-                                case TrackType::UIElementVisible: return {e.visible ? 1.0f : 0.0f, 0, 0};
+                                case TrackType::UIElementVisible:
+                                    return {e.visible ? 1.0f : 0.0f, 0, 0};
                                 // UISystem::getProgress: a progress bar's value, 0 for any other element.
                                 case TrackType::UIProgress:
                                     return {e.type == splash::UIElementType::Progress ? float(e.value) : 0.0f, 0, 0};
-                                case TrackType::UIColor: return {e.color[0], e.color[1], e.color[2]};
+                                case TrackType::UIColor:
+                                    return {e.color[0], e.color[1], e.color[2]};
                                 default: {
                                     // Where it sits on screen (its anchor's pixel plus its
                                     // offset), in the units the exporter packs keys from.
@@ -380,7 +442,8 @@ KeyValue initialValue(const Document& doc, const CutsceneTrack& track) {
                         }
             break;
         }
-        default: break;
+        default:
+            break;
     }
     return {0, 0, 0};
 }
@@ -407,15 +470,19 @@ KeyValue sampleAt(const Document& doc, SeqRef ref, int track, float frame) {
     const CutsceneTrack& t = (*tracks)[size_t(track)];
     if (t.type == TrackType::FollowPath) return sample(t, frame);  // progress along the path, 0..1
     const float gte = doc.scene().settings.gteScaling;
-    if (!splash::hasAxes(t.type) || (!t.keepAxes && !t.relative)) return sampleFixed(t, frame, initialValue(doc, t), gte);
+    if (!splash::hasAxes(t.type) || (!t.keepAxes && !t.relative))
+        return sampleFixed(t, frame, initialValue(doc, t), gte);
     const KeyValue start = axesStart(doc, t);
     if (t.keyframes.empty()) return start;
-    if (t.type == TrackType::ObjectRotation) return sampleFixed(splash::bakeRotationAxes(t, start), frame, {0, 0, 0}, gte);
+    if (t.type == TrackType::ObjectRotation)
+        return sampleFixed(splash::bakeRotationAxes(t, start), frame, {0, 0, 0}, gte);
     // psxsplash's transformTrackSub.
     KeyValue v = sampleFixed(t, frame, t.relative ? KeyValue{0, 0, 0} : start, gte);
     for (size_t i = 0; i < 3; ++i) {
-        if (t.keepAxes & (1 << i)) v[i] = start[i];
-        else if (t.relative) v[i] += start[i];
+        if (t.keepAxes & (1 << i))
+            v[i] = start[i];
+        else if (t.relative)
+            v[i] += start[i];
     }
     return v;
 }
@@ -425,7 +492,8 @@ bool setTrackAxes(Document& doc, SeqRef ref, int track, uint8_t keepAxes, bool r
     if (!now || track < 0 || track >= int(now->size())) return false;
     const CutsceneTrack& cur = (*now)[size_t(track)];
     keepAxes &= 7;
-    if (!splash::hasAxes(cur.type) || keepAxes == 7 || (cur.keepAxes == keepAxes && cur.relative == relative)) return false;
+    if (!splash::hasAxes(cur.type) || keepAxes == 7 || (cur.keepAxes == keepAxes && cur.relative == relative))
+        return false;
     // The motion stays as it is: the keys take on or lose the start.
     KeyValue shift{0, 0, 0};
     if (relative != cur.relative) {
@@ -448,8 +516,10 @@ Preview samplePreview(const Document& doc, SeqRef ref, float frame) {
             if (baked.keyframes.empty()) continue;
             const KeyValue v = sampleFixed(baked, frame, initialValue(doc, baked), doc.scene().settings.gteScaling);
             const splash::Vec3 v3{v[0], v[1], v[2]};
-            if (t.target.empty()) p.cameraPosition = v3;
-            else p.objects[t.target].position = v3;
+            if (t.target.empty())
+                p.cameraPosition = v3;
+            else
+                p.objects[t.target].position = v3;
             continue;
         }
         KeyValue v = sampleAt(doc, ref, i, frame);
@@ -467,32 +537,69 @@ Preview samplePreview(const Document& doc, SeqRef ref, float frame) {
         }
         const splash::Vec3 v3{v[0], v[1], v[2]};
         switch (t.type) {
-            case TrackType::ObjectPosition: p.objects[t.target].position = v3; break;
-            case TrackType::ObjectRotation: p.objects[t.target].rotation = v3; break;
-            case TrackType::ObjectActive: p.objects[t.target].active = v[0] > 0.5f; break;
-            case TrackType::ObjectUVOffset: p.objects[t.target].uvOffset = std::array<float, 2>{v[0], v[1]}; break;
-            case TrackType::CameraPosition: p.cameraPosition = v3; break;
-            case TrackType::CameraRotation: p.cameraRotation = v3; break;
-            case TrackType::CameraH: p.cameraH = v[0]; break;
-            case TrackType::LightPosition: p.lights[t.target].position = v3; break;
-            case TrackType::LightColor: p.lights[t.target].color = v; break;
-            case TrackType::LightIntensity: p.lights[t.target].intensity = v[0]; break;
-            case TrackType::LightRadius: p.lights[t.target].radius = v[0]; break;
-            case TrackType::LightEnabled: p.lights[t.target].enabled = v[0] > 0.5f; break;
-            case TrackType::ScreenFade: p.screen.fade = v[0]; break;
-            case TrackType::ScreenFadeColor: p.screen.fadeColor = v; break;
-            case TrackType::Letterbox: p.screen.letterbox = v[0]; break;
-            case TrackType::Shake: p.screen.shake = v[0]; break;
-            case TrackType::Trail: p.screen.trail = v[0] > 0.5f; break;
+            case TrackType::ObjectPosition:
+                p.objects[t.target].position = v3;
+                break;
+            case TrackType::ObjectRotation:
+                p.objects[t.target].rotation = v3;
+                break;
+            case TrackType::ObjectActive:
+                p.objects[t.target].active = v[0] > 0.5f;
+                break;
+            case TrackType::ObjectUVOffset:
+                p.objects[t.target].uvOffset = std::array<float, 2>{v[0], v[1]};
+                break;
+            case TrackType::CameraPosition:
+                p.cameraPosition = v3;
+                break;
+            case TrackType::CameraRotation:
+                p.cameraRotation = v3;
+                break;
+            case TrackType::CameraH:
+                p.cameraH = v[0];
+                break;
+            case TrackType::LightPosition:
+                p.lights[t.target].position = v3;
+                break;
+            case TrackType::LightColor:
+                p.lights[t.target].color = v;
+                break;
+            case TrackType::LightIntensity:
+                p.lights[t.target].intensity = v[0];
+                break;
+            case TrackType::LightRadius:
+                p.lights[t.target].radius = v[0];
+                break;
+            case TrackType::LightEnabled:
+                p.lights[t.target].enabled = v[0] > 0.5f;
+                break;
+            case TrackType::ScreenFade:
+                p.screen.fade = v[0];
+                break;
+            case TrackType::ScreenFadeColor:
+                p.screen.fadeColor = v;
+                break;
+            case TrackType::Letterbox:
+                p.screen.letterbox = v[0];
+                break;
+            case TrackType::Shake:
+                p.screen.shake = v[0];
+                break;
+            case TrackType::Trail:
+                p.screen.trail = v[0] > 0.5f;
+                break;
             case TrackType::ParticleEvent: {
                 std::vector<splash::particles::Command>& commands = p.particles[t.target];
-                for (const Keyframe& k : t.keyframes) commands.push_back({k.frame, int(std::lround(k.value[0])), int(std::lround(k.value[1]))});
-                std::stable_sort(commands.begin(), commands.end(), [](const auto& a, const auto& b) { return a.frame < b.frame; });
+                for (const Keyframe& k : t.keyframes)
+                    commands.push_back({k.frame, int(std::lround(k.value[0])), int(std::lround(k.value[1]))});
+                std::stable_sort(commands.begin(), commands.end(),
+                                 [](const auto& a, const auto& b) { return a.frame < b.frame; });
                 p.frame = int(frame);
                 break;
             }
             // UI and rumble: nothing in the Scene view to pose.
-            default: break;
+            default:
+                break;
         }
     }
     return p;
@@ -583,6 +690,5 @@ void applyPreview(splash::Scene& scene, const Preview& preview) {
         }
     }
 }
-
 
 }  // namespace editor
