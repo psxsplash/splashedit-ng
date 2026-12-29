@@ -1,16 +1,14 @@
-#include "editor/document.hh"
-
-#include <optional>
-
 #include <algorithm>
 #include <cmath>
 #include <exception>
 #include <functional>
+#include <optional>
 #include <system_error>
 #include <unordered_set>
 
 #include "audio.hh"
 #include "editor/catalog.hh"
+#include "editor/document.hh"
 #include "editor/document/internal.hh"
 #include "terrain.hh"
 #include "texture.hh"
@@ -60,7 +58,8 @@ std::vector<std::string> namesOf(const std::vector<splash::Object>& objs) {
 }  // namespace
 
 namespace {
-const splash::TerrainComponent* loadedTerrainWithData(const std::vector<splash::Object>& objs, const std::string& data) {
+const splash::TerrainComponent* loadedTerrainWithData(const std::vector<splash::Object>& objs,
+                                                      const std::string& data) {
     for (const splash::Object& o : objs) {
         if (o.terrain && o.terrain->data == data && splash::terrainLoaded(*o.terrain)) return &*o.terrain;
         if (const splash::TerrainComponent* t = loadedTerrainWithData(o.children, data)) return t;
@@ -77,8 +76,8 @@ bool terrainUses(const std::vector<splash::Object>& objs, const std::string& dat
 void Document::giveTerrainsOwnFiles(splash::Object& o, std::vector<std::string>& taken) const {
     if (o.terrain) {
         splash::TerrainComponent& t = *o.terrain;
-        const bool shared = terrainUses(m_scene.objects, t.data) ||
-                            std::find(taken.begin(), taken.end(), t.data) != taken.end();
+        const bool shared =
+            terrainUses(m_scene.objects, t.data) || std::find(taken.begin(), taken.end(), t.data) != taken.end();
         if (!splash::terrainLoaded(t)) {
             if (const splash::TerrainComponent* src = loadedTerrainWithData(m_scene.objects, t.data)) {
                 t.resolution = src->resolution;
@@ -134,9 +133,7 @@ std::string Document::cutObject(const ObjectPath& path) {
     return text;
 }
 
-void Document::batchRestoreSelection() {
-    execute(std::make_unique<SelectionCommand>(m_selection, m_more, true));
-}
+void Document::batchRestoreSelection() { execute(std::make_unique<SelectionCommand>(m_selection, m_more, true)); }
 
 void Document::batchSetSelection(std::optional<ObjectPath> primary, std::vector<ObjectPath> more) {
     execute(std::make_unique<SelectionCommand>(std::move(primary), std::move(more), false));
@@ -216,7 +213,8 @@ std::string Document::cutObjects(const std::vector<ObjectPath>& paths) {
     return text;
 }
 
-std::optional<ObjectPath> Document::pasteObjects(const std::string& text, const std::optional<ObjectPath>& after, float step) {
+std::optional<ObjectPath> Document::pasteObjects(const std::string& text, const std::optional<ObjectPath>& after,
+                                                 float step) {
     std::optional<std::vector<splash::Object>> objs = splash::readObjectsText(text);
     if (!objs) return std::nullopt;
     ObjectPath parentPath;
@@ -299,7 +297,8 @@ std::optional<ObjectPath> Document::moveObject(const ObjectPath& from, const Obj
     if (!o || index < 0) return std::nullopt;
     if (!toParent.empty() && !object(toParent)) return std::nullopt;
     // An instance's content stays where its prefab has it, and nothing goes in.
-    if (inInstance(from) || prefabRootLevel(ObjectPath(from.begin(), from.end() - 1)) || prefabRootLevel(toParent)) return std::nullopt;
+    if (inInstance(from) || prefabRootLevel(ObjectPath(from.begin(), from.end() - 1)) || prefabRootLevel(toParent))
+        return std::nullopt;
     if (!toParent.empty() && (inInstance(toParent) || !object(toParent)->prefab.empty())) return std::nullopt;
     // Into itself or its own subtree.
     if (toParent.size() >= from.size() && std::equal(from.begin(), from.end(), toParent.begin())) return std::nullopt;
@@ -340,8 +339,8 @@ ObjectPath movedPath(const ObjectPath& p, const ObjectPath& from, const ObjectPa
 
 }  // namespace
 
-std::optional<std::vector<ObjectPath>> Document::moveObjects(const std::vector<ObjectPath>& from, const ObjectPath& toParent,
-                                                             int index) {
+std::optional<std::vector<ObjectPath>> Document::moveObjects(const std::vector<ObjectPath>& from,
+                                                             const ObjectPath& toParent, int index) {
     std::vector<ObjectPath> go = topLevel(from);
     if (go.empty() || index < 0) return std::nullopt;
     if (!toParent.empty() && !object(toParent)) return std::nullopt;

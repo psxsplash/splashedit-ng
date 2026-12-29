@@ -1,9 +1,10 @@
 #include "walkin.hh"
-#include "unitymath.hh"
 
 #include <algorithm>
 #include <cmath>
 #include <limits>
+
+#include "unitymath.hh"
 
 namespace splash {
 
@@ -15,10 +16,12 @@ constexpr float kFurnitureRadii = 10;
 constexpr float kCovers = 0.75f;
 
 Bounds worldBounds(const NavInputObject& o) {
-    Vec3 lo{std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()}, hi = lo * -1.f;
+    Vec3 lo{std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()},
+        hi = lo * -1.f;
     for (int i = 0; i < 8; i++) {
         const Vec3 e = o.localBounds.extents;
-        const Vec3 p = o.localToWorld.point(o.localBounds.center + Vec3{i & 1 ? e.x : -e.x, i & 2 ? e.y : -e.y, i & 4 ? e.z : -e.z});
+        const Vec3 p = o.localToWorld.point(o.localBounds.center +
+                                            Vec3{i & 1 ? e.x : -e.x, i & 2 ? e.y : -e.y, i & 4 ? e.z : -e.z});
         lo = vmin(lo, p), hi = vmax(hi, p);
     }
     Bounds b;
@@ -51,7 +54,8 @@ bool touches(const Tri& t, Vec3 lo, Vec3 hi) {
 std::pair<float, float> extent(const std::vector<Tri>& tris, Vec3 dir) {
     float lo = std::numeric_limits<float>::max(), hi = -lo;
     for (const Tri& t : tris)
-        for (const Vec3& p : {t.a, t.a + t.e1, t.a + t.e2}) lo = std::min(lo, dot(p, dir)), hi = std::max(hi, dot(p, dir));
+        for (const Vec3& p : {t.a, t.a + t.e1, t.a + t.e2})
+            lo = std::min(lo, dot(p, dir)), hi = std::max(hi, dot(p, dir));
     return {lo, hi};
 }
 // Whether the segment from `from` along `dir` meets one of them, from either side.
@@ -77,8 +81,9 @@ bool inside(const NavRegion& r, Vec2 p) {
 
 }  // namespace
 
-std::vector<WalkIn> walkInFurniture(const std::vector<NavInputObject>& objects, const std::vector<bool>& cover, const NavMesh& nav,
-                                    const std::function<std::vector<bool>()>& reached, const Mover& by) {
+std::vector<WalkIn> walkInFurniture(const std::vector<NavInputObject>& objects, const std::vector<bool>& cover,
+                                    const NavMesh& nav, const std::function<std::vector<bool>()>& reached,
+                                    const Mover& by) {
     std::vector<WalkIn> out;
     std::vector<bool> walked;
     std::vector<Bounds> bounds;

@@ -1,8 +1,7 @@
-#include "editor/lua_editor/internal.hh"
-
 #include <cctype>
 
 #include "editor/lua_editor.hh"
+#include "editor/lua_editor/internal.hh"
 
 namespace editor::lua {
 
@@ -13,8 +12,10 @@ namespace detail {
 std::vector<std::string> splitLines(std::string_view s) {
     std::vector<std::string> out(1);
     for (char c : s) {
-        if (c == '\n') out.emplace_back();
-        else if (c != '\r') out.back() += c;
+        if (c == '\n')
+            out.emplace_back();
+        else if (c != '\r')
+            out.back() += c;
     }
     return out;
 }
@@ -24,8 +25,10 @@ std::vector<std::string> splitLines(std::string_view s) {
 int columnOf(const std::string& line, int col) {
     int c = 0;
     for (int i = 0; i < col && i < (int)line.size(); ++i) {
-        if (line[i] == '\t') c = (c / Buffer::kTab + 1) * Buffer::kTab;
-        else if (!isCont(line[i])) ++c;
+        if (line[i] == '\t')
+            c = (c / Buffer::kTab + 1) * Buffer::kTab;
+        else if (!isCont(line[i]))
+            ++c;
     }
     return c;
 }

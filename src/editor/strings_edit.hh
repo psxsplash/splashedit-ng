@@ -13,7 +13,7 @@
 namespace editor {
 
 class StringsDoc {
-public:
+  public:
     // Reads `project`/strings.json when the project differs or the file
     // changed on disk since (its history then starts over).
     void sync(const std::filesystem::path& project);
@@ -52,7 +52,7 @@ public:
     // A free key "<base>", "<base>_2", ...
     std::string freeKey(const std::string& base) const;
 
-private:
+  private:
     bool commit(splash::StringTable next, std::string* error);
     std::filesystem::path m_project;
     std::filesystem::file_time_type m_stamp{};

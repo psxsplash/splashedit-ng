@@ -23,7 +23,8 @@ struct AoTriangle {
 // metres. A zero normal or no rays gives 1. The directions are a fixed
 // Hammersley set turned about the normal by an angle hashed from the
 // position, so vertices at one place agree and nothing bands in step.
-std::vector<float> ambientOcclusion(const std::vector<AoTriangle>& occluders, const std::vector<splash::Vec3>& positions,
+std::vector<float> ambientOcclusion(const std::vector<AoTriangle>& occluders,
+                                    const std::vector<splash::Vec3>& positions,
                                     const std::vector<splash::Vec3>& normals, float distance, int rays = 128);
 
 }  // namespace editor

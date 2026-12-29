@@ -13,8 +13,8 @@ namespace splashpack_detail {
 // psxsplash keeps the camera playerHeight over the floor), and cutscene camera
 // keys (the camera moves along the lines between keys). A camera a script
 // moves elsewhere is not known here. Fog culls past 20000 / density.
-uint32_t orderingTableNeed(const Scene& scene, const std::vector<ExpObject>& objs, float gte, const std::vector<Vec3>& eyes,
-                                  float eyeAbove) {
+uint32_t orderingTableNeed(const Scene& scene, const std::vector<ExpObject>& objs, float gte,
+                           const std::vector<Vec3>& eyes, float eyeAbove) {
     bool any = false;
     Vec3 mn{}, mx{};
     auto add = [&](const Vec3& p) {
@@ -109,7 +109,8 @@ BumpNeed bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& obj
                 if (t.textureIndex >= 0) streamFog = std::max(streamFog, fogBytes(objs[i], t));
                 continue;
             }
-            n += (t.textureIndex < 0 ? kFragGouraudTri : kFragTexturedTri + fogBytes(objs[i], t)) + shineBytes(objs[i], t) + blendBytes(t);
+            n += (t.textureIndex < 0 ? kFragGouraudTri : kFragTexturedTri + fogBytes(objs[i], t)) +
+                 shineBytes(objs[i], t) + blendBytes(t);
         }
     }
     if (anyShine || streamShine) n += kFragTPage;
@@ -122,10 +123,18 @@ BumpNeed bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& obj
     // TPage (28) are less than its two triangles (80), so it counts as those.
     for (const UICanvas& cv : canvases)
         for (const UIElement& el : cv.elements) switch (el.type) {
-                case UIElementType::Box: n += kFragRect + (el.blend != UIBlend::Opaque ? kFragTPage : 0); break;
-                case UIElementType::Progress: n += 2 * (kFragRect + (el.blend != UIBlend::Opaque ? kFragTPage : 0)); break;
-                case UIElementType::Line: n += kFragLine + (el.blend != UIBlend::Opaque ? kFragTPage : 0); break;
-                case UIElementType::Image: n += 2 * kFragTexturedTri; break;
+                case UIElementType::Box:
+                    n += kFragRect + (el.blend != UIBlend::Opaque ? kFragTPage : 0);
+                    break;
+                case UIElementType::Progress:
+                    n += 2 * (kFragRect + (el.blend != UIBlend::Opaque ? kFragTPage : 0));
+                    break;
+                case UIElementType::Line:
+                    n += kFragLine + (el.blend != UIBlend::Opaque ? kFragTPage : 0);
+                    break;
+                case UIElementType::Image:
+                    n += 2 * kFragTexturedTri;
+                    break;
                 // Its draw mode goes in a TPage before it; gouraud or not can change from Lua.
                 case UIElementType::Triangle:
                     n += (el.texture.empty() && el.sheet.empty() ? kFragGouraudTri : kFragTexturedTri) + kFragTPage;
@@ -151,7 +160,8 @@ uint32_t screenLayersBumpBytes(const Scene& scene, bool lua, bool screenTracks) 
     constexpr uint64_t kSpriteMax = 128, kSpriteLayers = 12;
     uint64_t n = 0;
     if (lua && !scene.spriteSheets.empty())
-        n += kSpriteMax * kFragTexturedQuad + std::min(kSpriteMax, kSpriteLayers * scene.spriteSheets.size()) * kFragTPage;
+        n += kSpriteMax * kFragTexturedQuad +
+             std::min(kSpriteMax, kSpriteLayers * scene.spriteSheets.size()) * kFragTPage;
     if (scene.tilemap) {
         const Tilemap& tm = *scene.tilemap;
         const int ts = tilesetIndex(tm, scene.spriteSheets);

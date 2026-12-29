@@ -71,9 +71,7 @@ void collectGeometry(const std::vector<NavInputObject>& objects, std::vector<flo
     }
 }
 
-float evalY(const NavRegion& r, Vec2 xz) {
-    return float(double(r.planeA) * xz.x + double(r.planeB) * xz.y + r.planeD);
-}
+float evalY(const NavRegion& r, Vec2 xz) { return float(double(r.planeA) * xz.x + double(r.planeB) * xz.y + r.planeD); }
 
 Vec3 centroid(const NavRegion& r) {
     float cx = 0, cz = 0;
@@ -130,12 +128,12 @@ void fitPlane(NavRegion& r, const std::vector<Vec3>& pts) {
             r.planeD = float(sY / dn);
         } else {
             double inv = 1.0 / det;
-            r.planeA = float(
-                (sXY * (sZZ * dn - sZ * sZ) - sXZ * (sZY * dn - sZ * sY) + sX * (sZY * sZ - sZZ * sY)) * inv);
-            r.planeB = float(
-                (sXX * (sZY * dn - sZ * sY) - sXY * (sXZ * dn - sZ * sX) + sX * (sXZ * sY - sZY * sX)) * inv);
-            r.planeD = float(
-                (sXX * (sZZ * sY - sZ * sZY) - sXZ * (sXZ * sY - sZY * sX) + sXY * (sXZ * sZ - sZZ * sX)) * inv);
+            r.planeA =
+                float((sXY * (sZZ * dn - sZ * sZ) - sXZ * (sZY * dn - sZ * sY) + sX * (sZY * sZ - sZZ * sY)) * inv);
+            r.planeB =
+                float((sXX * (sZY * dn - sZ * sY) - sXY * (sXZ * dn - sZ * sX) + sX * (sXZ * sY - sZY * sX)) * inv);
+            r.planeD =
+                float((sXX * (sZZ * sY - sZ * sZY) - sXZ * (sXZ * sY - sZY * sX) + sXY * (sXZ * sZ - sZZ * sX)) * inv);
         }
     }
     float maxDev = 0;
@@ -214,8 +212,7 @@ void applyPlatformFlags(NavMesh& nav, const std::vector<NavInputObject>& objects
         Vec3 mx{std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest(),
                 std::numeric_limits<float>::lowest()};
         for (int i = 0; i < 8; i++) {
-            Vec3 corner =
-                center + Vec3{(i & 1) ? ext.x : -ext.x, (i & 2) ? ext.y : -ext.y, (i & 4) ? ext.z : -ext.z};
+            Vec3 corner = center + Vec3{(i & 1) ? ext.x : -ext.x, (i & 2) ? ext.y : -ext.y, (i & 4) ? ext.z : -ext.z};
             Vec3 world = o.localToWorld.point(corner);
             mn = vmin(mn, world);
             mx = vmax(mx, world);
@@ -243,7 +240,8 @@ void applyPlatformFlags(NavMesh& nav, const std::vector<NavInputObject>& objects
                     const Vec2 mid{(p.x + q.x) * 0.5f, (p.y + q.y) * 0.5f};
                     const Vec3 from{mid.x, evalY(r, mid) + params.maxStepHeight + 0.05f, mid.y};
                     const float out = 3 * params.agentRadius / len;
-                    if (!crossesStatic(objects, from, from + Vec3{ez * out, 0, -ex * out})) r.walkoffEdgeMask |= uint8_t(1u << j);
+                    if (!crossesStatic(objects, from, from + Vec3{ez * out, 0, -ex * out}))
+                        r.walkoffEdgeMask |= uint8_t(1u << j);
                 }
                 break;
             }
@@ -398,7 +396,8 @@ NavMesh buildNavRegions(const std::vector<NavInputObject>& objects, const NavBui
         int gh = int((double(bmax[2]) - bmin[2]) / cs + 0.5);
 
         solid.reset(rcAllocHeightfield());
-        if (!solid || !rcCreateHeightfield(&ctx, *solid, gw, gh, bmin, bmax, cs, ch)) return failed("rcCreateHeightfield");
+        if (!solid || !rcCreateHeightfield(&ctx, *solid, gw, gh, bmin, bmax, cs, ch))
+            return failed("rcCreateHeightfield");
         if (!rcRasterizeTriangles(&ctx, verts.data(), nverts, tris.data(), areas.data(), ntris, *solid, walkableClimb))
             return failed("rcRasterizeTriangles");
         rcFilterLowHangingWalkableObstacles(&ctx, walkableClimb, *solid);
@@ -539,7 +538,8 @@ NavMesh buildNavRegions(const std::vector<NavInputObject>& objects, const NavBui
         for (const NavRegion& r : nav.regions) {
             if (r.maxPlaneDeviation <= limit || r.verts.empty()) continue;
             float x0 = r.verts[0].x, x1 = x0, z0 = r.verts[0].y, z1 = z0;
-            for (const Vec2& v : r.verts) x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), z0 = std::min(z0, v.y), z1 = std::max(z1, v.y);
+            for (const Vec2& v : r.verts)
+                x0 = std::min(x0, v.x), x1 = std::max(x1, v.x), z0 = std::min(z0, v.y), z1 = std::max(z1, v.y);
             want = std::min(want, std::max(x1 - x0, z1 - z0) * std::sqrt(limit / r.maxPlaneDeviation));
         }
         if (want >= extent) break;
@@ -639,7 +639,8 @@ float regionGap(const NavRegion& a, const NavRegion& b) {
     auto side = [](Vec2 p, Vec2 q, Vec2 r) { return (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x); };
     for (size_t i = 0; i < a.verts.size() && best > 0; i++)
         for (size_t k = 0; k < b.verts.size(); k++) {
-            const Vec2 p = a.verts[i], q = a.verts[(i + 1) % a.verts.size()], r = b.verts[k], s = b.verts[(k + 1) % b.verts.size()];
+            const Vec2 p = a.verts[i], q = a.verts[(i + 1) % a.verts.size()], r = b.verts[k],
+                       s = b.verts[(k + 1) % b.verts.size()];
             if (side(p, q, r) * side(p, q, s) < 0 && side(r, s, p) * side(r, s, q) < 0) best = 0;
         }
     return best;
@@ -663,14 +664,16 @@ std::vector<RegionBox> regionBoxes(const NavMesh& nav) {
     for (const NavRegion& r : nav.regions) {
         RegionBox b{r.verts.empty() ? Vec2{} : r.verts[0], r.verts.empty() ? Vec2{} : r.verts[0], centroid(r).y};
         for (const Vec2& v : r.verts)
-            b.lo = {std::min(b.lo.x, v.x), std::min(b.lo.y, v.y)}, b.hi = {std::max(b.hi.x, v.x), std::max(b.hi.y, v.y)};
+            b.lo = {std::min(b.lo.x, v.x), std::min(b.lo.y, v.y)},
+            b.hi = {std::max(b.hi.x, v.x), std::max(b.hi.y, v.y)};
         boxes.push_back(b);
     }
     return boxes;
 }
 bool regionsWithin(const NavMesh& nav, const std::vector<RegionBox>& boxes, size_t a, size_t b, float reach) {
     const RegionBox &p = boxes[a], &q = boxes[b];
-    const float dx = std::max({p.lo.x - q.hi.x, q.lo.x - p.hi.x, 0.f}), dy = std::max({p.lo.y - q.hi.y, q.lo.y - p.hi.y, 0.f});
+    const float dx = std::max({p.lo.x - q.hi.x, q.lo.x - p.hi.x, 0.f}),
+                dy = std::max({p.lo.y - q.hi.y, q.lo.y - p.hi.y, 0.f});
     return dx <= reach && dy <= reach && regionGap(nav.regions[a], nav.regions[b]) <= reach;
 }
 
@@ -705,11 +708,14 @@ std::vector<bool> reachedRegions(const NavMesh& nav, const std::vector<Vec3>& fr
         const size_t at = next.front();
         const NavRegion& r = nav.regions[at];
         next.pop_front();
-        for (int p = r.portalStart; p < r.portalStart + r.portalCount; p++) reach(size_t(nav.portals[size_t(p)].neighborRegion));
+        for (int p = r.portalStart; p < r.portalStart + r.portalCount; p++)
+            reach(size_t(nav.portals[size_t(p)].neighborRegion));
         if (!r.walkoffEdgeMask) continue;
         for (size_t i = 0; i < count; i++) {
             const float drop = boxes[at].y + by.jumpHeight - boxes[i].y;
-            if (!out[i] && drop >= 0 && regionsWithin(nav, boxes, at, i, by.speed * (up + std::sqrt(2 * drop / g)) + 3 * by.radius)) reach(i);
+            if (!out[i] && drop >= 0 &&
+                regionsWithin(nav, boxes, at, i, by.speed * (up + std::sqrt(2 * drop / g)) + 3 * by.radius))
+                reach(i);
         }
     }
     return out;
@@ -742,7 +748,8 @@ std::vector<bool> standableRegions(const NavMesh& nav, const std::vector<Vec3>& 
         for (size_t k = 0; k < island.size() && area <= small; k++)
             for (size_t i = 0; i < count; i++) {
                 const float over = boxes[island[k]].y - boxes[i].y;
-                if (!walked[i] || over <= 0 || over > 2 * by.height || !regionsWithin(nav, boxes, island[k], i, beside)) continue;
+                if (!walked[i] || over <= 0 || over > 2 * by.height || !regionsWithin(nav, boxes, island[k], i, beside))
+                    continue;
                 const Vec3 c = centroid(nav.regions[island[k]]);
                 const float rise = c.y - nearestFloor(nav.regions[i], {c.x, c.z});
                 if (rise <= by.stepHeight) continue;

@@ -1,5 +1,3 @@
-#include "editor/asset_browser.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -10,8 +8,9 @@
 
 #include "audio.hh"
 #include "blocks.hh"
-#include "editor/document.hh"
+#include "editor/asset_browser.hh"
 #include "editor/asset_browser/internal.hh"
+#include "editor/document.hh"
 #include "import.hh"
 
 namespace editor {
@@ -26,8 +25,8 @@ namespace {
 // rename or move only when a reference to it could not be updated: it is
 // (or holds) the open scene, whose file the document keeps, or a scene that
 // could not be read names it.
-std::string refusal(const AssetIndex& index, const AssetReferences& refs, const AssetEntry& e, const std::string& openScene,
-                    bool deleting) {
+std::string refusal(const AssetIndex& index, const AssetReferences& refs, const AssetEntry& e,
+                    const std::string& openScene, bool deleting) {
     const std::string os = normal(openScene);
     if (!os.empty() && (e.path == os || (e.type == AssetType::Folder && inside(os, e.path))))
         return std::string(e.type == AssetType::Folder ? "it holds" : "it is") + " the open scene" +
@@ -44,9 +43,10 @@ std::string refusal(const AssetIndex& index, const AssetReferences& refs, const 
         if (e.type == AssetType::Model)
             for (const std::string& o : modelOutputs(index, e.path)) names.push_back(o);
         for (const std::string& n : names)
-            if (text.find("\"" + n + "\"") != std::string::npos || (e.type == AssetType::Folder && text.find("\"" + n + "/") != std::string::npos))
-                return scene + " names it but could not be read (" + why + "), so its reference could not be updated. Fix or remove " +
-                       scene + " first";
+            if (text.find("\"" + n + "\"") != std::string::npos ||
+                (e.type == AssetType::Folder && text.find("\"" + n + "/") != std::string::npos))
+                return scene + " names it but could not be read (" + why +
+                       "), so its reference could not be updated. Fix or remove " + scene + " first";
     }
     if (!deleting) return {};
     const std::vector<AssetRef> used = refs.to(index, e.path);
@@ -60,8 +60,8 @@ std::string refusal(const AssetIndex& index, const AssetReferences& refs, const 
         where += (where.empty() ? "" : ", ") + one;
     }
     if (listed.size() > 3) where += " and " + std::to_string(listed.size() - 3) + " more";
-    return std::string("it is used by ") + where + "; deleting it would break " + (used.size() == 1 ? "that reference" : "those references") +
-           ". Point them at another file first";
+    return std::string("it is used by ") + where + "; deleting it would break " +
+           (used.size() == 1 ? "that reference" : "those references") + ". Point them at another file first";
 }
 
 // Checks a name typed for `e`: trimmed, no separators, not hidden; a file
@@ -85,7 +85,8 @@ std::string checkName(const AssetEntry& e, const std::string& rawName, std::stri
     if (e.type != AssetType::Folder) {
         const std::string ext = utf8(fromUtf8(e.name).extension());
         const std::string got = utf8(fromUtf8(name).extension());
-        if (got.empty()) name += ext;
+        if (got.empty())
+            name += ext;
         else if (lower(got) != lower(ext)) {
             *error = "keep the " + ext + " extension: the file would change type";
             return {};
@@ -106,13 +107,15 @@ AssetPlan planTo(const AssetIndex& index, const AssetReferences& refs, const Ass
     if (to == e.path) return r;
     const fs::path root = index.project();
     std::error_code ec;
-    const bool sameFile = fs::exists(root / fromUtf8(to), ec) && fs::equivalent(root / fromUtf8(to), root / fromUtf8(e.path), ec);
+    const bool sameFile =
+        fs::exists(root / fromUtf8(to), ec) && fs::equivalent(root / fromUtf8(to), root / fromUtf8(e.path), ec);
     if (!sameFile && fs::exists(root / fromUtf8(to), ec)) {
         r.error = to + " already exists";
         return r;
     }
     if (!e.madeBy.empty()) {
-        r.error = "the import of " + e.madeBy + " wrote it and writes it again on the next import; rename the model instead";
+        r.error =
+            "the import of " + e.madeBy + " wrote it and writes it again on the next import; rename the model instead";
         return r;
     }
     if (e.type == AssetType::Folder && inside(to, e.path)) {
@@ -138,7 +141,8 @@ AssetPlan planTo(const AssetIndex& index, const AssetReferences& refs, const Ass
         const std::string dest = "models/" + splash::importName(fromUtf8(to).filename());
         if (from != dest)
             for (const std::string& o : outputs) {
-                if (index.find(parentOf(o)) && index.find(parentOf(o))->madeBy == e.path) continue;  // moves with its folder
+                if (index.find(parentOf(o)) && index.find(parentOf(o))->madeBy == e.path)
+                    continue;  // moves with its folder
                 const std::string moved = dest + o.substr(from.size());
                 if (fs::exists(root / fromUtf8(moved), ec)) {
                     r.error = moved + " already exists";
@@ -153,8 +157,8 @@ AssetPlan planTo(const AssetIndex& index, const AssetReferences& refs, const Ass
 
 }  // namespace assets::detail
 
-AssetPlan planRename(const AssetIndex& index, const AssetReferences& refs, const std::string& asset, const std::string& rawName,
-                     const std::string& openScene) {
+AssetPlan planRename(const AssetIndex& index, const AssetReferences& refs, const std::string& asset,
+                     const std::string& rawName, const std::string& openScene) {
     AssetPlan r;
     const AssetEntry* e = index.find(asset);
     if (!e) {
@@ -166,8 +170,8 @@ AssetPlan planRename(const AssetIndex& index, const AssetReferences& refs, const
     return planTo(index, refs, *e, join(e->folder, name), openScene);
 }
 
-AssetPlan planMove(const AssetIndex& index, const AssetReferences& refs, const std::string& asset, const std::string& folder,
-                   const std::string& openScene) {
+AssetPlan planMove(const AssetIndex& index, const AssetReferences& refs, const std::string& asset,
+                   const std::string& folder, const std::string& openScene) {
     AssetPlan r;
     const AssetEntry* e = index.find(asset);
     if (!e) {
@@ -202,7 +206,8 @@ std::vector<std::string> deletionSet(const AssetIndex& index, const std::string&
     return out;
 }
 
-AssetPlan planDelete(const AssetIndex& index, const AssetReferences& refs, const std::string& asset, const std::string& openScene) {
+AssetPlan planDelete(const AssetIndex& index, const AssetReferences& refs, const std::string& asset,
+                     const std::string& openScene) {
     AssetPlan r;
     const AssetEntry* e = index.find(asset);
     if (!e) {
@@ -239,7 +244,8 @@ int emptyOldTrash(const fs::path& project, fs::file_time_type now, std::chrono::
     std::vector<fs::path> old;
     for (fs::directory_iterator it(trash, ec), end; !ec && it != end; it.increment(ec)) {
         const std::string name = it->path().filename().string();
-        if (name.empty() || !std::all_of(name.begin(), name.end(), [](unsigned char c) { return std::isdigit(c); })) continue;
+        if (name.empty() || !std::all_of(name.begin(), name.end(), [](unsigned char c) { return std::isdigit(c); }))
+            continue;
         std::error_code tec;
         const fs::file_time_type t = fs::last_write_time(it->path(), tec);
         if (!tec && t + maxAge < now) old.push_back(it->path());

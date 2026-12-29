@@ -128,8 +128,9 @@ std::unique_ptr<Node> build(const std::vector<Tri>& tris, int depth) {
         }
         for (int s = 0; s < kBins - 1; s++) {
             if (leftCount[s] == 0 || rightCount[s] == 0) continue;
-            double cost = double(kTraversalCost) + (double(leftCount[s]) * leftArea[s] + double(rightCount[s]) * rightArea[s]) *
-                                              kIntersectCost / parentArea;
+            double cost =
+                double(kTraversalCost) + (double(leftCount[s]) * leftArea[s] + double(rightCount[s]) * rightArea[s]) *
+                                             kIntersectCost / parentArea;
             if (cost < bestCost) {
                 bestCost = cost;
                 bestAxis = axis;

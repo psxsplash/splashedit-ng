@@ -35,7 +35,9 @@ void packMeshes(BakedExport& bk) {
         if (t.shine && e.shineTexture) flags |= 4;
         if (t.blend != Blend::Opaque) flags |= uint16_t(0x10 | (int(t.blend) - 1) << 5);
         // 0x80: some of its texels do not blend (a palette sidecar's choice), so it fogs as an opaque one.
-        if (t.blend != Blend::Opaque && t.textureIndex >= 0 && !e.finalTextures[size_t(t.textureIndex)]->semiTransparent) flags |= 0x80;
+        if (t.blend != Blend::Opaque && t.textureIndex >= 0 &&
+            !e.finalTextures[size_t(t.textureIndex)]->semiTransparent)
+            flags |= 0x80;
         if (t.textureIndex < 0) {
             for (int i = 0; i < 6; i++) w.u8(0);
             w.u16(uint16_t(normals12 >> 24));
@@ -213,11 +215,13 @@ std::optional<ExportResult> writeSequenceTables(BakedExport& bk) {
         for (const Animation& a : scene.animations)
             as.push_back({a.name, a.durationFrames, tracksOf(a.tracks), nullptr, a.skinEvents});
         if (!cs.empty())
-            writeSequences(w, cutsceneTableOffsetPos, cs, false, objectNames, offObjectNames, clipNames, skinTargets, canvases,
-                           lightNames, particleNames, roomCount, scene.timelineEvents, options.vram, gte, res);
+            writeSequences(w, cutsceneTableOffsetPos, cs, false, objectNames, offObjectNames, clipNames, skinTargets,
+                           canvases, lightNames, particleNames, roomCount, scene.timelineEvents, options.vram, gte,
+                           res);
         if (res.ok() && !as.empty())
-            writeSequences(w, animationTableOffsetPos, as, true, objectNames, offObjectNames, clipNames, skinTargets, canvases,
-                           lightNames, particleNames, roomCount, scene.timelineEvents, options.vram, gte, res);
+            writeSequences(w, animationTableOffsetPos, as, true, objectNames, offObjectNames, clipNames, skinTargets,
+                           canvases, lightNames, particleNames, roomCount, scene.timelineEvents, options.vram, gte,
+                           res);
         if (!res.ok()) return res;
     }
     return std::nullopt;
@@ -315,8 +319,8 @@ void writeUiAndSprites(BakedExport& bk) {
         for (size_t i = 0; i < scene.spriteSheets.size(); i++) {
             const SpriteSheet& s = scene.spriteSheets[i];
             const PsxTexture& t = *spriteTextures[i];
-            res.stats.spriteSheets.push_back(
-                {s.name, int(s.bitDepth), s.cellW, s.cellH, t.width / s.cellW, t.height / s.cellH, int(s.anims.size())});
+            res.stats.spriteSheets.push_back({s.name, int(s.bitDepth), s.cellW, s.cellH, t.width / s.cellW,
+                                              t.height / s.cellH, int(s.anims.size())});
         }
     }
 }

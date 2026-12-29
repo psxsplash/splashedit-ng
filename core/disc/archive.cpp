@@ -1,5 +1,3 @@
-#include "disc_internal.h"
-
 #include <lz4.h>
 #include <lz4hc.h>
 
@@ -13,6 +11,8 @@
 #include <map>
 #include <stdexcept>
 #include <system_error>
+
+#include "disc_internal.h"
 
 namespace fs = std::filesystem;
 
@@ -81,7 +81,8 @@ DiscInfo writeArchiveImage(const std::vector<ArchiveFile>& files, const std::vec
         Packed p;
         p.hash = archiveHash(f.name);
         auto [it, fresh] = names.emplace(p.hash, f.name);
-        if (!fresh) throw std::runtime_error("Two archive files named " + f.name + " (or with the hash of " + it->second + ")");
+        if (!fresh)
+            throw std::runtime_error("Two archive files named " + f.name + " (or with the hash of " + it->second + ")");
         if (f.stream) {
             // Raw sectors, each written with its own subheader; the entry's
             // first word is the sector count (psyqo-paths' STREAM method).
@@ -101,8 +102,9 @@ DiscInfo writeArchiveImage(const std::vector<ArchiveFile>& files, const std::vec
         const uint32_t plain = std::max<uint32_t>(1, uint32_t((f.data.size() + kSector - 1) / kSector));
         if (!f.stored && !f.data.empty()) {
             std::vector<uint8_t> out(size_t(LZ4_compressBound(int(f.data.size()))));
-            const int n = LZ4_compress_HC(reinterpret_cast<const char*>(f.data.data()), reinterpret_cast<char*>(out.data()),
-                                          int(f.data.size()), int(out.size()), LZ4HC_CLEVEL_MAX);
+            const int n =
+                LZ4_compress_HC(reinterpret_cast<const char*>(f.data.data()), reinterpret_cast<char*>(out.data()),
+                                int(f.data.size()), int(out.size()), LZ4HC_CLEVEL_MAX);
             const uint32_t sectors = n > 0 ? uint32_t((size_t(n) + kSector - 1) / kSector) : plain;
             // Compressed only when it saves a sector; padded at the front so the
             // data ends on the sector the in-place decompression reads last.
@@ -207,8 +209,8 @@ DiscInfo writeArchiveImage(const std::vector<ArchiveFile>& files, const std::vec
     while (w.lba() < total) w.emit(nullptr, 0);
     DiscInfo info = w.finish(tracks);
     for (const Packed& p : packed)
-        info.entries.push_back({names[p.hash], p.lba, p.sectors, p.size, p.method == kMethodLz4,
-                                p.method == kMethodStream, p.sequences});
+        info.entries.push_back(
+            {names[p.hash], p.lba, p.sectors, p.size, p.method == kMethodLz4, p.method == kMethodStream, p.sequences});
     return info;
 }
 

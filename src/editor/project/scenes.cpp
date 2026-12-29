@@ -1,22 +1,20 @@
-#include "editor/project.hh"
-
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <exception>
 #include <fstream>
 #include <iterator>
 #include <mutex>
+#include <nlohmann/json.hpp>
 #include <set>
 #include <system_error>
 
-#include <nlohmann/json.hpp>
-
 #include "blocks.hh"
 #include "editor/catalog.hh"
+#include "editor/project.hh"
 #include "editor/project/internal.hh"
 #include "editor/skin_clips.hh"
 #include "project_file.hh"
@@ -72,8 +70,7 @@ NewProject createProject(const fs::path& dir, const TemplateInfo* tmpl) {
         return r;
     }
     if (fs::path existing = firstScene(dir); !existing.empty()) {
-        r.error = utf8(dir.filename()) + " already holds a project (" + utf8(existing) +
-                  "): use File > Open Project";
+        r.error = utf8(dir.filename()) + " already holds a project (" + utf8(existing) + "): use File > Open Project";
         return r;
     }
     std::string stem = utf8(dir.filename());
@@ -119,8 +116,7 @@ NewProject createProject(const fs::path& dir, const TemplateInfo* tmpl) {
         }
         for (const auto& [from, to] : files)
             if (fs::exists(dir / to, ec)) {
-                r.error = utf8(fs::path(to.generic_u8string())) + " already exists in " +
-                          utf8(dir.filename());
+                r.error = utf8(fs::path(to.generic_u8string())) + " already exists in " + utf8(dir.filename());
                 r.scene.clear();
                 return r;
             }
@@ -228,7 +224,8 @@ std::string safeFileStem(const std::string& name) {
     static const char* kReserved[] = {"CON", "PRN", "AUX", "NUL"};
     bool reserved = false;
     for (const char* n : kReserved) reserved |= upper == n;
-    if (upper.size() == 4 && (upper.rfind("COM", 0) == 0 || upper.rfind("LPT", 0) == 0) && upper[3] >= '1' && upper[3] <= '9')
+    if (upper.size() == 4 && (upper.rfind("COM", 0) == 0 || upper.rfind("LPT", 0) == 0) && upper[3] >= '1' &&
+        upper[3] <= '9')
         reserved = true;
     if (reserved) out += '_';
     return out;

@@ -52,11 +52,11 @@ bool save(const std::filesystem::path& file, const Dump& dump, std::string* erro
 
 // The draw state GP0(E1h..E6h) sets, and the display state from GP1(05h..08h).
 struct GpuState {
-    uint32_t texpage = 0;  // E1 bits 0-13: page x/y, blend mode, depth, dither, draw to display, flips
+    uint32_t texpage = 0;    // E1 bits 0-13: page x/y, blend mode, depth, dither, draw to display, flips
     uint32_t texWindow = 0;  // E2 bits 0-19
-    int areaX1 = 0, areaY1 = 0, areaX2 = 0, areaY2 = 0;  // E3 / E4, inclusive
-    int offsetX = 0, offsetY = 0;                         // E5, signed
-    bool setMask = false, checkMask = false;              // E6
+    int areaX1 = 0, areaY1 = 0, areaX2 = 0, areaY2 = 0;                  // E3 / E4, inclusive
+    int offsetX = 0, offsetY = 0;                                        // E5, signed
+    bool setMask = false, checkMask = false;                             // E6
     uint32_t displayStart = 0, hRange = 0, vRange = 0, displayMode = 0;  // GP1 05 / 06 / 07 / 08
 
     int pageX() const { return int(texpage & 0xf) * 64; }
@@ -73,15 +73,15 @@ struct GpuState {
 
 enum class Kind : uint8_t {
     Nop,
-    Fill,       // GP0(02h)
-    Polygon,    // GP0(20h..3Fh)
-    Line,       // GP0(40h..5Fh), single or poly
-    Rect,       // GP0(60h..7Fh)
-    CopyVram,   // GP0(80h..9Fh) VRAM to VRAM
-    CopyIn,     // GP0(A0h..BFh) CPU to VRAM
-    CopyOut,    // GP0(C0h..DFh) VRAM to CPU
-    DrawMode,   // E1
-    TexWindow,  // E2
+    Fill,             // GP0(02h)
+    Polygon,          // GP0(20h..3Fh)
+    Line,             // GP0(40h..5Fh), single or poly
+    Rect,             // GP0(60h..7Fh)
+    CopyVram,         // GP0(80h..9Fh) VRAM to VRAM
+    CopyIn,           // GP0(A0h..BFh) CPU to VRAM
+    CopyOut,          // GP0(C0h..DFh) VRAM to CPU
+    DrawMode,         // E1
+    TexWindow,        // E2
     AreaTopLeft,      // E3
     AreaBottomRight,  // E4
     DrawOffset,       // E5
@@ -125,16 +125,16 @@ inline PrimTag tagOf(uint32_t w1, uint32_t w2) {
 
 struct Command {
     Kind kind = Kind::Nop;
-    uint32_t op = 0;               // the first word (for Gp1, the GP1 word)
-    std::vector<uint32_t> words;   // every word of the command, data included
+    uint32_t op = 0;                       // the first word (for Gp1, the GP1 word)
+    std::vector<uint32_t> words;           // every word of the command, data included
     uint32_t firstWord = 0, lastWord = 0;  // where its first and last words sit in Dump::words
-    bool live = false;             // after TraceBegin: part of the captured traffic
-    int frame = 0;                 // VSync packets before it (after TraceBegin)
-    GpuState state;               // in effect when it runs (a textured polygon's page applied)
+    bool live = false;                     // after TraceBegin: part of the captured traffic
+    int frame = 0;                         // VSync packets before it (after TraceBegin)
+    GpuState state;                        // in effect when it runs (a textured polygon's page applied)
     // Drawing commands, decoded.
     std::vector<Vertex> vertices;
-    uint16_t clut = 0;              // textured: CLUT attribute
-    int width = 0, height = 0;      // rects, fills, copies (masked as the GPU masks them)
+    uint16_t clut = 0;                           // textured: CLUT attribute
+    int width = 0, height = 0;                   // rects, fills, copies (masked as the GPU masks them)
     int srcX = 0, srcY = 0, dstX = 0, dstY = 0;  // fills and copies (dst only for fills and CopyIn)
     // Polygons: the capture tag that followed it in the stream (its two words
     // are not commands of their own).
@@ -142,13 +142,15 @@ struct Command {
 
     bool textured() const { return (kind == Kind::Polygon || kind == Kind::Rect) && (op >> 26 & 1); }
     bool raw() const { return textured() && (op >> 24 & 1); }
-    bool semiTransparent() const { return (kind == Kind::Polygon || kind == Kind::Rect || kind == Kind::Line) && (op >> 25 & 1); }
+    bool semiTransparent() const {
+        return (kind == Kind::Polygon || kind == Kind::Rect || kind == Kind::Line) && (op >> 25 & 1);
+    }
     bool gouraud() const { return (kind == Kind::Polygon || kind == Kind::Line) && (op >> 28 & 1); }
     bool quad() const { return kind == Kind::Polygon && (op >> 27 & 1); }
     // Writes pixels: polygons, lines, rects, fills and the copies into VRAM.
     bool draws() const {
-        return kind == Kind::Fill || kind == Kind::Polygon || kind == Kind::Line || kind == Kind::Rect || kind == Kind::CopyVram ||
-               kind == Kind::CopyIn;
+        return kind == Kind::Fill || kind == Kind::Polygon || kind == Kind::Line || kind == Kind::Rect ||
+               kind == Kind::CopyVram || kind == Kind::CopyIn;
     }
     int clutX() const { return (clut & 0x3f) * 16; }
     int clutY() const { return (clut >> 6) & 0x1ff; }
@@ -159,10 +161,10 @@ std::string typeName(const Command& c);
 
 struct CommandList {
     std::vector<Command> commands;
-    std::vector<int> drawn;  // indices of the live commands that draw, in order: the primitives stepped through
-    int frames = 0;          // VSync packets after TraceBegin
-    bool incomplete = false; // the dump ends inside a GP0 command (dropped)
-    int tagged = 0;          // polygons carrying a capture tag
+    std::vector<int> drawn;   // indices of the live commands that draw, in order: the primitives stepped through
+    int frames = 0;           // VSync packets after TraceBegin
+    bool incomplete = false;  // the dump ends inside a GP0 command (dropped)
+    int tagged = 0;           // polygons carrying a capture tag
 };
 
 // Decodes the GP0 and GP1 traffic of `dump` in order.

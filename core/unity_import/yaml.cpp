@@ -1,8 +1,8 @@
-#include "unity_import_internal.h"
-
 #include <cmath>
 #include <cstdlib>
 #include <cstring>
+
+#include "unity_import_internal.h"
 
 namespace splash::unity {
 
@@ -139,7 +139,8 @@ std::string unquote(std::string_view raw, char q) {
                 v = v * 16 + unsigned(h >= 'a' ? h - 'a' + 10 : h >= 'A' ? h - 'A' + 10 : h - '0');
             }
             // UTF-8
-            if (v < 0x80) out += char(v);
+            if (v < 0x80)
+                out += char(v);
             else if (v < 0x800) {
                 out += char(0xC0 | (v >> 6));
                 out += char(0x80 | (v & 0x3F));
@@ -155,17 +156,33 @@ std::string unquote(std::string_view raw, char q) {
             }
         };
         switch (e) {
-            case 'n': out += '\n'; break;
-            case 't': out += '\t'; break;
-            case 'r': out += '\r'; break;
-            case '0': out += '\0'; break;
-            case 'x': hex(2); break;
-            case 'u': hex(4); break;
-            case 'U': hex(8); break;
+            case 'n':
+                out += '\n';
+                break;
+            case 't':
+                out += '\t';
+                break;
+            case 'r':
+                out += '\r';
+                break;
+            case '0':
+                out += '\0';
+                break;
+            case 'x':
+                hex(2);
+                break;
+            case 'u':
+                hex(4);
+                break;
+            case 'U':
+                hex(8);
+                break;
             case '\n':  // an escaped line break joins the lines
                 while (i + 1 < raw.size() && (raw[i + 1] == ' ' || raw[i + 1] == '\t')) ++i;
                 break;
-            default: out += e; break;
+            default:
+                out += e;
+                break;
         }
     }
     return out;
@@ -239,7 +256,8 @@ struct FlowParser {
                 continue;
             }
             std::string key;
-            if (s[p] == '"' || s[p] == '\'') key = quoted();
+            if (s[p] == '"' || s[p] == '\'')
+                key = quoted();
             else {
                 const size_t a = p;
                 while (p < s.size() && s[p] != ',' && s[p] != '}' &&
@@ -288,8 +306,10 @@ bool flowBalanced(std::string_view s) {
             const size_t e = closingQuote(s.substr(i));
             if (e == std::string_view::npos) return false;
             i += e;
-        } else if (c == '{' || c == '[') ++depth;
-        else if (c == '}' || c == ']') --depth;
+        } else if (c == '{' || c == '[')
+            ++depth;
+        else if (c == '}' || c == ']')
+            --depth;
     }
     return depth <= 0;
 }
@@ -309,7 +329,8 @@ std::optional<std::pair<std::string, std::string_view>> keyOf(std::string_view t
         return std::make_pair(unquote(t.substr(1, e - 1), t[0]), trim(t.substr(e + 2)));
     }
     for (size_t i = 0; i < t.size(); ++i) {
-        if (t[i] == ':' && (i + 1 == t.size() || t[i + 1] == ' ')) return std::make_pair(std::string(trim(t.substr(0, i))), trim(t.substr(i + 1)));
+        if (t[i] == ':' && (i + 1 == t.size() || t[i + 1] == ' '))
+            return std::make_pair(std::string(trim(t.substr(0, i))), trim(t.substr(i + 1)));
     }
     return std::nullopt;
 }
@@ -382,8 +403,10 @@ struct BlockParser {
             if (rest.empty()) {
                 ++i;
                 skipBlank();
-                if (i < L.size() && L[i].indent > indent) out.seq.push_back(node());
-                else out.seq.emplace_back();
+                if (i < L.size() && L[i].indent > indent)
+                    out.seq.push_back(node());
+                else
+                    out.seq.emplace_back();
                 continue;
             }
             if (isSeqItem(rest) || keyOf(rest)) {
@@ -417,8 +440,10 @@ struct BlockParser {
             YNode v;
             if (kv->second.empty()) {
                 skipBlank();
-                if (i < L.size() && L[i].indent > indent) v = node();
-                else if (i < L.size() && L[i].indent == indent && isSeqItem(L[i].text)) v = seq(indent);
+                if (i < L.size() && L[i].indent > indent)
+                    v = node();
+                else if (i < L.size() && L[i].indent == indent && isSeqItem(L[i].text))
+                    v = seq(indent);
             } else {
                 v = value(kv->second, indent);
             }
@@ -462,7 +487,8 @@ std::vector<YDoc> parseYaml(std::string_view text) {
             any = true;
             YDoc d;
             std::string_view h = l.text.substr(3);
-            if (size_t u = h.find("!u!"); u != std::string_view::npos) d.classId = std::atoi(std::string(h.substr(u + 3)).c_str());
+            if (size_t u = h.find("!u!"); u != std::string_view::npos)
+                d.classId = std::atoi(std::string(h.substr(u + 3)).c_str());
             if (size_t a = h.find('&'); a != std::string_view::npos) {
                 size_t e = a + 1;
                 while (e < h.size() && h[e] != ' ') ++e;

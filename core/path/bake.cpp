@@ -1,10 +1,9 @@
-#include "path.hh"
-
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <set>
 
+#include "path.hh"
 #include "path/internal.hh"
 
 namespace splash {
@@ -16,12 +15,14 @@ namespace {
 std::string luaStr(const std::string& s) {
     std::string o = "\"";
     for (unsigned char ch : s) {
-        if (ch == '"' || ch == '\\') o += '\\', o += char(ch);
+        if (ch == '"' || ch == '\\')
+            o += '\\', o += char(ch);
         else if (ch < 32 || ch == 127) {
             char b[8];
             std::snprintf(b, sizeof b, "\\%03d", ch);
             o += b;
-        } else o += char(ch);
+        } else
+            o += char(ch);
     }
     return o + "\"";
 }
@@ -30,7 +31,7 @@ std::string luaStr(const std::string& s) {
 struct PathInfo {
     const FlatObject* fo;
     PathCurve curve;
-    int lapFrames = 0;  // at the path's own speed
+    int lapFrames = 0;        // at the path's own speed
     std::vector<int> groups;  // indices into PathBake::groups
     struct Plain {
         std::string name;
@@ -49,9 +50,7 @@ struct PathInfo {
 constexpr int kLuaSamples = 64;
 constexpr int kLuaOne = 1 << 22;  // progress units along a path in the Lua driver
 
-int lapFramesFor(float length, float speed) {
-    return std::max(1, roundToInt(length / speed * 30.f));
-}
+int lapFramesFor(float length, float speed) { return std::max(1, roundToInt(length / speed * 30.f)); }
 
 std::string followerLabel(const FlatObject& fo) { return "'" + fo.object->name + "'"; }
 
@@ -83,7 +82,8 @@ PathBake bakePaths(const Scene& in, const std::function<std::string(const std::s
             for (const CutsceneTrack& o : tracks)
                 if (o.type == baked.type && o.target == baked.target)
                     b.warnings.push_back(label + " and a position track drive the same " +
-                                         (t.target.empty() ? std::string("camera") : "object") + "; the later one wins");
+                                         (t.target.empty() ? std::string("camera") : "object") +
+                                         "; the later one wins");
             if (!baked.keyframes.empty()) keep.push_back(std::move(baked));
         }
         tracks = std::move(keep);
@@ -134,7 +134,9 @@ PathBake bakePaths(const Scene& in, const std::function<std::string(const std::s
         const std::string who = followerLabel(fo);
         const int pi = pathIndex(f.path);
         if (pi < 0) {
-            b.warnings.push_back(who + " follows " + (f.path.empty() ? std::string("no path") : "path '" + f.path + "', which is not in the scene"));
+            b.warnings.push_back(
+                who + " follows " +
+                (f.path.empty() ? std::string("no path") : "path '" + f.path + "', which is not in the scene"));
             continue;
         }
         if (!followerNames.insert(fo.object->name).second)
@@ -143,7 +145,8 @@ PathBake bakePaths(const Scene& in, const std::function<std::string(const std::s
         const float speed = f.speed > 0 ? f.speed : p.fo->object->path->speed;
         if (fo.object->agent) {
             if (!fo.object->agent->waypoints.empty())
-                b.warnings.push_back(who + " follows path '" + f.path + "' and has patrol waypoints: they fight over where it walks");
+                b.warnings.push_back(who + " follows path '" + f.path +
+                                     "' and has patrol waypoints: they fight over where it walks");
             const float spacing = p.curve.length / float(kLuaSamples - 1);
             const float want = std::max(1.0f, fo.object->agent->stopDistance * 3.f);
             PathInfo::Agent a;
@@ -156,13 +159,16 @@ PathBake bakePaths(const Scene& in, const std::function<std::string(const std::s
             continue;
         }
         if (!fo.object->mesh)
-            b.warnings.push_back(who + " follows path '" + f.path + "' but has no mesh: the console has nothing to move");
+            b.warnings.push_back(who + " follows path '" + f.path +
+                                 "' but has no mesh: the console has nothing to move");
         if (!fo.object->children.empty())
-            b.warnings.push_back(who + " follows path '" + f.path + "': its children stay where they are on the console");
+            b.warnings.push_back(who + " follows path '" + f.path +
+                                 "': its children stay where they are on the console");
         if (animated.count(fo.object->name))
             b.warnings.push_back(who + " follows path '" + f.path + "' and an animation or cutscene also moves it");
         if (!(speed > 0) || p.curve.length <= 0) {
-            b.warnings.push_back(who + " follows path '" + f.path + "' at speed 0 or along no length: it does not move");
+            b.warnings.push_back(who + " follows path '" + f.path +
+                                 "' at speed 0 or along no length: it does not move");
             continue;
         }
         plain.push_back({&fo, pi, speed});
@@ -189,14 +195,16 @@ PathBake bakePaths(const Scene& in, const std::function<std::string(const std::s
         const int cycleMul = pc.mode == PathMode::PingPong ? 2 : 1;
         if (lap * cycleMul > kPathMaxFrames) {
             b.warnings.push_back("path '" + g.path + "': a lap at that speed is longer than " +
-                                 std::to_string(kPathMaxFrames) + " frames, the longest an animation plays; it rides faster");
+                                 std::to_string(kPathMaxFrames) +
+                                 " frames, the longest an animation plays; it rides faster");
             lap = kPathMaxFrames / cycleMul;
         }
         g.lapFrames = lap;
         int tracks = 0, duration = 0;
         const int gi = int(b.groups.size());
         for (size_t j = i; j < plain.size(); j++) {
-            if (done[j] || plain[j].path != plain[i].path || std::fabs(plain[j].speed - plain[i].speed) > 1e-4f) continue;
+            if (done[j] || plain[j].path != plain[i].path || std::fabs(plain[j].speed - plain[i].speed) > 1e-4f)
+                continue;
             const FollowPathComponent& f = *plain[j].fo->object->followPath;
             const int need = f.faceAlong ? 2 : 1;
             if (tracks + need > kPathMaxAnimTracks) continue;
@@ -206,7 +214,8 @@ PathBake bakePaths(const Scene& in, const std::function<std::string(const std::s
             g.followers.push_back(name);
             // Frames of this follower's keys.
             const float off = f.startOffset;
-            const int frames = pc.mode == PathMode::Once ? std::max(1, roundToInt((1.f - off) * float(lap))) : lap * cycleMul;
+            const int frames =
+                pc.mode == PathMode::Once ? std::max(1, roundToInt((1.f - off) * float(lap))) : lap * cycleMul;
             duration = std::max(duration, frames);
             std::vector<std::vector<float>> per;
             std::vector<Vec3> pos;
@@ -257,12 +266,17 @@ PathBake bakePaths(const Scene& in, const std::function<std::string(const std::s
             anim.tracks.push_back(std::move(tp));
             if (f.faceAlong) anim.tracks.push_back(std::move(tr));
             if (outOfRange)
-                b.warnings.push_back("'" + name + "' rides path '" + g.path + "' further than " + std::to_string(int(32767.f / 4096.f * gte)) +
-                                     " m from the origin, more than an animation key holds (16 bits at this GTE scaling)");
-            if (spun) b.warnings.push_back("'" + name + "' turns more than 16 times a lap on path '" + g.path + "'; its turning is cut");
+                b.warnings.push_back(
+                    "'" + name + "' rides path '" + g.path + "' further than " +
+                    std::to_string(int(32767.f / 4096.f * gte)) +
+                    " m from the origin, more than an animation key holds (16 bits at this GTE scaling)");
+            if (spun)
+                b.warnings.push_back("'" + name + "' turns more than 16 times a lap on path '" + g.path +
+                                     "'; its turning is cut");
             if (err > 0.05f)
                 b.warnings.push_back("'" + name + "' on path '" + g.path + "': " + std::to_string(kPathMaxKeys) +
-                                     " keys a lap cut corners by up to " + cm(err) + "; shorten the path or use more paths");
+                                     " keys a lap cut corners by up to " + cm(err) +
+                                     "; shorten the path or use more paths");
             paths[size_t(plain[j].path)].plain.push_back({name, gi, roundToInt(off * float(lap))});
         }
         anim.durationFrames = duration;
@@ -271,7 +285,8 @@ PathBake bakePaths(const Scene& in, const std::function<std::string(const std::s
         generated.push_back(std::move(anim));
     }
     // psxsplash loads at most 16 animations: the user's come first.
-    const size_t room = sc.animations.size() < size_t(kPathMaxAnimations) ? kPathMaxAnimations - sc.animations.size() : 0;
+    const size_t room =
+        sc.animations.size() < size_t(kPathMaxAnimations) ? kPathMaxAnimations - sc.animations.size() : 0;
     if (generated.size() > room) {
         std::string left;
         for (size_t k = room; k < generated.size(); k++)
@@ -280,19 +295,23 @@ PathBake bakePaths(const Scene& in, const std::function<std::string(const std::s
                              std::to_string(sc.animations.size()) + " of its own; psxsplash holds " +
                              std::to_string(kPathMaxAnimations) + ", so these do not ride: " + left);
         for (PathInfo& p : paths) {
-            p.plain.erase(std::remove_if(p.plain.begin(), p.plain.end(), [&](const PathInfo::Plain& x) { return x.group >= int(room); }),
+            p.plain.erase(std::remove_if(p.plain.begin(), p.plain.end(),
+                                         [&](const PathInfo::Plain& x) { return x.group >= int(room); }),
                           p.plain.end());
-            p.groups.erase(std::remove_if(p.groups.begin(), p.groups.end(), [&](int x) { return x >= int(room); }), p.groups.end());
+            p.groups.erase(std::remove_if(p.groups.begin(), p.groups.end(), [&](int x) { return x >= int(room); }),
+                           p.groups.end());
         }
         generated.resize(room);
         b.groups.resize(room);
     }
     if (generated.size() > size_t(kPathMaxPlaying))
         b.warnings.push_back("paths make " + std::to_string(generated.size()) + " animations; psxsplash plays " +
-                             std::to_string(kPathMaxPlaying) + " at once (yours included), so not all of them can run together");
+                             std::to_string(kPathMaxPlaying) +
+                             " at once (yours included), so not all of them can run together");
     else if (!generated.empty() && generated.size() + sc.animations.size() > size_t(kPathMaxPlaying))
         b.warnings.push_back("paths make " + std::to_string(generated.size()) + " animations and the scene has " +
-                             std::to_string(sc.animations.size()) + ": psxsplash plays " + std::to_string(kPathMaxPlaying) +
+                             std::to_string(sc.animations.size()) + ": psxsplash plays " +
+                             std::to_string(kPathMaxPlaying) +
                              " at once, and Animation.Play does nothing when all are busy");
     for (Animation& a : generated) sc.animations.push_back(std::move(a));
 
@@ -314,7 +333,8 @@ PathBake bakePaths(const Scene& in, const std::function<std::string(const std::s
             if (f.empty()) continue;
             try {
                 const std::string src = readSource(f);
-                if (src.find("RideCamera") != std::string::npos || src.find("camera_ride") != std::string::npos) camera = true;
+                if (src.find("RideCamera") != std::string::npos || src.find("camera_ride") != std::string::npos)
+                    camera = true;
             } catch (...) {
             }
         }
@@ -337,7 +357,8 @@ PathBake bakePaths(const Scene& in, const std::function<std::string(const std::s
                 break;
             }
     if (!host) {
-        b.warnings.push_back("every path starts hidden: the Path table has no object to run on, so agents and the camera do not ride");
+        b.warnings.push_back(
+            "every path starts hidden: the Path table has no object to run on, so agents and the camera do not ride");
         host = &paths[0];
     }
 
@@ -353,7 +374,8 @@ PathBake bakePaths(const Scene& in, const std::function<std::string(const std::s
              ", auto = " + (pc.autostart ? "true" : "false") + ", closed = " + (p.curve.closed ? "true" : "false") +
              ", lap = " + std::to_string(p.lapFrames) + ",\n  groups = {";
         for (int g : p.groups)
-            L += " { " + luaStr(b.groups[size_t(g)].animation) + ", " + std::to_string(b.groups[size_t(g)].lapFrames) + " },";
+            L += " { " + luaStr(b.groups[size_t(g)].animation) + ", " + std::to_string(b.groups[size_t(g)].lapFrames) +
+                 " },";
         L += " },\n  plain = {";
         for (const PathInfo::Plain& f : p.plain) {
             int gl = 0;
@@ -369,25 +391,27 @@ PathBake bakePaths(const Scene& in, const std::function<std::string(const std::s
         if (p.table && p.curve.length > 0) {
             const float sp = pc.speed > 0 ? pc.speed : 1.f;
             const double inc = double(kLuaOne) * double(sp) / double(p.curve.length) / 30.0;
-            L += "  n = " + std::to_string(kLuaSamples) + ", inc = " + std::to_string(std::clamp(int(std::lround(inc)), 1, 8000000)) +
-                 ",\n  pos = {";
+            L += "  n = " + std::to_string(kLuaSamples) +
+                 ", inc = " + std::to_string(std::clamp(int(std::lround(inc)), 1, 8000000)) + ",\n  pos = {";
             std::string rot;
             float prevYaw = 0, prevPitch = 0;
             for (int i = 0; i < kLuaSamples; i++) {
                 const float t = float(i) / float(kLuaSamples - 1);
                 const Vec3 q = curvePoint(p.curve, t);
-                L += std::to_string(roundToInt(q.x / gte * 4096.f)) + "," + std::to_string(roundToInt(-q.y / gte * 4096.f)) + "," +
+                L += std::to_string(roundToInt(q.x / gte * 4096.f)) + "," +
+                     std::to_string(roundToInt(-q.y / gte * 4096.f)) + "," +
                      std::to_string(roundToInt(q.z / gte * 4096.f)) + (i + 1 < kLuaSamples ? "," : "");
                 const Vec3 d = curveDirection(p.curve, t);
-                float y = sqrMagnitude(d) > 0 ? yawDegrees(d) : prevYaw, x = sqrMagnitude(d) > 0 ? pitchDegrees(d) : prevPitch;
+                float y = sqrMagnitude(d) > 0 ? yawDegrees(d) : prevYaw,
+                      x = sqrMagnitude(d) > 0 ? pitchDegrees(d) : prevPitch;
                 if (i > 0) {
                     while (y - prevYaw > 180.f) y -= 360.f;
                     while (y - prevYaw < -180.f) y += 360.f;
                 }
                 prevYaw = y, prevPitch = x;
                 // Camera.SetRotation: pi units in 4.12, X negated as the exporter's camera keys.
-                rot += std::to_string(roundToInt(-x / 180.f * 4096.f)) + "," + std::to_string(roundToInt(y / 180.f * 4096.f)) +
-                       (i + 1 < kLuaSamples ? "," : "");
+                rot += std::to_string(roundToInt(-x / 180.f * 4096.f)) + "," +
+                       std::to_string(roundToInt(y / 180.f * 4096.f)) + (i + 1 < kLuaSamples ? "," : "");
             }
             L += "},\n  rot = {" + rot + "} })\n";
         } else {
@@ -639,7 +663,8 @@ end
     for (const PathInfo& p : paths)
         for (const PathInfo::Agent& a : p.agents) {
             std::vector<Vec3> route;
-            for (int i = 0; i < kLuaSamples; i++) route.push_back(curvePoint(p.curve, float(i) / float(kLuaSamples - 1)));
+            for (int i = 0; i < kLuaSamples; i++)
+                route.push_back(curvePoint(p.curve, float(i) / float(kLuaSamples - 1)));
             b.agentRoutes.push_back({a.name, std::move(route)});
         }
     b.libraryPath = "<paths>/library.lua";

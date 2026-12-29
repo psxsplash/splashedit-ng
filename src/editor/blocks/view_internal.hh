@@ -2,12 +2,12 @@
 
 // Helpers shared by the block editor's view files. Not part of the public API.
 
+#include <imgui.h>
+#include <imgui_internal.h>
+
 #include <functional>
 #include <string>
 #include <string_view>
-
-#include <imgui.h>
-#include <imgui_internal.h>
 
 #include "editor/blocks_edit.hh"
 #include "editor/blocks_view.hh"
@@ -32,8 +32,8 @@ const char* const kNoEvents = "No Timeline events";
 
 struct DrawOpts {
     Path selected;
-    Path hovered;       // the block under the pointer
-    Path hoveredField;  // whose field is under it
+    Path hovered;                // the block under the pointer
+    Path hoveredField;           // whose field is under it
     bool hoveredPlayer = false;  // its player's well, not its field
     bool names = false;
     // A field value the script or the scene does not have: drawn in the warning colour.

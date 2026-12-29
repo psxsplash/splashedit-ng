@@ -1,4 +1,7 @@
-#include "editor/ui_canvas_view.hh"
+#include <SDL3/SDL_clipboard.h>
+#include <SDL3/SDL_dialog.h>
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_stdinc.h>
 
 #include <algorithm>
 #include <cctype>
@@ -8,26 +11,21 @@
 #include <cstdio>
 #include <functional>
 #include <map>
-
-#include <SDL3/SDL_clipboard.h>
-#include <SDL3/SDL_dialog.h>
-#include <SDL3/SDL_error.h>
-#include <SDL3/SDL_stdinc.h>
-
 #include <mutex>
 
 #include "editor/document.hh"
 #include "editor/project.hh"
 #include "editor/strings_edit.hh"
 #include "editor/ui_canvas/view_internal.hh"
+#include "editor/ui_canvas_view.hh"
 #include "font.hh"
 #include "gl.h"
-#include "ui/file_dialog.h"
 #include "ui/colour_hex.hh"
+#include "ui/file_dialog.h"
 #include "ui/icons.h"
+#include "ui/scrub.hh"
 #include "ui/texture_image.h"
 #include "ui/theme.h"
-#include "ui/scrub.hh"
 #include "ui/widgets.h"
 
 namespace ui {
@@ -39,7 +37,6 @@ using splash::UICanvas;
 using splash::UIElement;
 using splash::UIElementType;
 
-
 namespace canvas_detail {
 
 // That checkerboard as an image of `s` (0xAABBGGRR, as uic::render takes it).
@@ -47,7 +44,8 @@ std::vector<uint32_t> checkerboard(uic::Screen s) {
     std::vector<uint32_t> px(size_t(std::max(0, s.w)) * size_t(std::max(0, s.h)));
     for (int y = 0; y < s.h; y++)
         for (int x = 0; x < s.w; x++)
-            px[size_t(y) * size_t(s.w) + size_t(x)] = ((x / kChecker + y / kChecker) & 1) ? kCheckerDark : kCheckerLight;
+            px[size_t(y) * size_t(s.w) + size_t(x)] =
+                ((x / kChecker + y / kChecker) & 1) ? kCheckerDark : kCheckerLight;
     return px;
 }
 
@@ -67,24 +65,36 @@ float centerY(ImFont* font, float size, float y0, float y1) {
 
 const char* typeIcon(UIElementType t) {
     switch (t) {
-        case UIElementType::Image: return icon::image;
-        case UIElementType::Box: return icon::square;
-        case UIElementType::Text: return icon::type;
-        case UIElementType::Progress: return icon::gauge;
-        case UIElementType::Line: return icon::slash;
-        case UIElementType::Triangle: return icon::triangle;
+        case UIElementType::Image:
+            return icon::image;
+        case UIElementType::Box:
+            return icon::square;
+        case UIElementType::Text:
+            return icon::type;
+        case UIElementType::Progress:
+            return icon::gauge;
+        case UIElementType::Line:
+            return icon::slash;
+        case UIElementType::Triangle:
+            return icon::triangle;
     }
     return icon::square;
 }
 
 ImU32 typeColor(UIElementType t) {
     switch (t) {
-        case UIElementType::Image: return rgb(0x7aa7ff);
-        case UIElementType::Box: return rgb(0x9fd36b);
-        case UIElementType::Text: return rgb(0xf2c25c);
-        case UIElementType::Progress: return rgb(0x46c98a);
-        case UIElementType::Line: return rgb(0xb49dff);
-        case UIElementType::Triangle: return rgb(0xff9f6b);
+        case UIElementType::Image:
+            return rgb(0x7aa7ff);
+        case UIElementType::Box:
+            return rgb(0x9fd36b);
+        case UIElementType::Text:
+            return rgb(0xf2c25c);
+        case UIElementType::Progress:
+            return rgb(0x46c98a);
+        case UIElementType::Line:
+            return rgb(0xb49dff);
+        case UIElementType::Triangle:
+            return rgb(0xff9f6b);
     }
     return color::textDim;
 }
@@ -111,16 +121,20 @@ bool menuItem(const char* ic, ImU32 icol, const char* label, const char* meta, b
     ImGui::PushID(label);
     const ImVec2 p = ImGui::GetCursorScreenPos();
     // Wide enough for the label and its meta side by side.
-    const float need = 26 + measure(f.regular, type::body, label).x + (meta ? measure(f.regular, type::caption, meta).x + 16 : 0);
+    const float need =
+        26 + measure(f.regular, type::body, label).x + (meta ? measure(f.regular, type::caption, meta).x + 16 : 0);
     const float w = std::max({200.0f, ImGui::GetContentRegionAvail().x, need});
     const bool picked = ImGui::Selectable("##item", false, enabled ? 0 : ImGuiSelectableFlags_Disabled, ImVec2(w, 22));
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImU32 tc = enabled ? color::text : color::textFaint;
-    if (ic) dl->AddText(f.medium, type::icon, ImVec2(p.x + 2, p.y + 11 - type::icon * 0.5f - 1), enabled ? icol : color::textFaint, ic);
+    if (ic)
+        dl->AddText(f.medium, type::icon, ImVec2(p.x + 2, p.y + 11 - type::icon * 0.5f - 1),
+                    enabled ? icol : color::textFaint, ic);
     dl->AddText(f.regular, type::body, ImVec2(p.x + 26, p.y + 11 - type::body * 0.5f - 1), tc, label);
     if (meta) {
         const float mw = measure(f.regular, type::caption, meta).x;
-        dl->AddText(f.regular, type::caption, ImVec2(p.x + w - mw - 4, p.y + 11 - type::caption * 0.5f), color::textFaint, meta);
+        dl->AddText(f.regular, type::caption, ImVec2(p.x + w - mw - 4, p.y + 11 - type::caption * 0.5f),
+                    color::textFaint, meta);
     }
     ImGui::PopID();
     return picked && enabled;
@@ -135,18 +149,20 @@ editor::Document::UiSelection validSelection(const editor::Document& doc) {
     if (sel.canvas < 0 || sel.canvas >= int(cvs.size())) sel = {0, -1};
     const int n = int(cvs[size_t(sel.canvas)].elements.size());
     if (sel.element >= n) sel.element = -1;
-    sel.more.erase(std::remove_if(sel.more.begin(), sel.more.end(), [&](int i) { return i < 0 || i >= n || i == sel.element; }),
-                   sel.more.end());
+    sel.more.erase(
+        std::remove_if(sel.more.begin(), sel.more.end(), [&](int i) { return i < 0 || i >= n || i == sel.element; }),
+        sel.more.end());
     return sel;
 }
 
-
 std::string anchorLabel(const UIElement& e) {
     for (const AnchorPreset& a : kAnchors)
-        if (e.anchorMin[0] == a.minX && e.anchorMin[1] == a.minY && e.anchorMax[0] == a.maxX && e.anchorMax[1] == a.maxY)
+        if (e.anchorMin[0] == a.minX && e.anchorMin[1] == a.minY && e.anchorMax[0] == a.maxX &&
+            e.anchorMax[1] == a.maxY)
             return a.label;
     char buf[64];
-    std::snprintf(buf, sizeof buf, "Custom (%.2f, %.2f)-(%.2f, %.2f)", e.anchorMin[0], e.anchorMin[1], e.anchorMax[0], e.anchorMax[1]);
+    std::snprintf(buf, sizeof buf, "Custom (%.2f, %.2f)-(%.2f, %.2f)", e.anchorMin[0], e.anchorMin[1], e.anchorMax[0],
+                  e.anchorMax[1]);
     return buf;
 }
 
@@ -166,13 +182,15 @@ bool pickField(const char* id, ImRect r, const char* ic, ImU32 icol, const char*
     ImGui::PushClipRect(r.Min, ImVec2(r.Max.x - 20, r.Max.y), true);
     dl->AddText(f.regular, type::body, ImVec2(x, cy - type::body * 0.5f - 1), color::text, value);
     ImGui::PopClipRect();
-    dl->AddText(f.medium, type::caption, ImVec2(r.Max.x - 18, cy - type::caption * 0.5f), color::textDim, icon::chevronDown);
+    dl->AddText(f.medium, type::caption, ImVec2(r.Max.x - 18, cy - type::caption * 0.5f), color::textDim,
+                icon::chevronDown);
     return h.clicked;
 }
 
 // A card for a problem; with a fix, its button. Returns its height.
 float problem(ImDrawList* dl, const char* id, ImVec2 pos, float width, const uic::Problem& p, bool* fixed) {
-    if (p.fix != uic::Fix::None) return problemCard(id, pos, width, p.title.c_str(), p.body.c_str(), uic::fixLabel(p.fix), fixed);
+    if (p.fix != uic::Fix::None)
+        return problemCard(id, pos, width, p.title.c_str(), p.body.c_str(), uic::fixLabel(p.fix), fixed);
     Fonts& f = fonts();
     const float pad = space::md, textW = width - pad * 2 - 24;
     const ImVec2 bs = f.regular->CalcTextSizeA(type::label, FLT_MAX, textW, p.body.c_str());
@@ -182,8 +200,8 @@ float problem(ImDrawList* dl, const char* id, ImVec2 pos, float width, const uic
     dl->AddRect(r.Min, r.Max, rgb(0xf0a43a, 70), radius::card);
     text(dl, r.Min + ImVec2(pad, pad), f.medium, type::icon, color::warn, icon::warning);
     text(dl, ImVec2(r.Min.x + pad + 24, r.Min.y + pad), f.semibold, type::body, color::text, p.title.c_str());
-    dl->AddText(f.regular, type::label, ImVec2(r.Min.x + pad + 24, r.Min.y + pad + 18 + space::xs), color::textDim, p.body.c_str(),
-                nullptr, textW);
+    dl->AddText(f.regular, type::label, ImVec2(r.Min.x + pad + 24, r.Min.y + pad + 18 + space::xs), color::textDim,
+                p.body.c_str(), nullptr, textW);
     return h;
 }
 
@@ -232,7 +250,8 @@ bool textField(const char* id, ImRect field, const std::string& value, const cha
 // A Commit for element `e` of canvas `c`: `apply` runs only while that is
 // still the same kind of element in the same project, so a commit that comes
 // late (the edit's field was not drawn) never lands on another one.
-Commit forElement(editor::Document& doc, int c, int e, std::function<void(editor::Document&, const std::string&)> apply) {
+Commit forElement(editor::Document& doc, int c, int e,
+                  std::function<void(editor::Document&, const std::string&)> apply) {
     const splash::UIElementType type = doc.scene().canvases[size_t(c)].elements[size_t(e)].type;
     return [&doc, c, e, type, root = doc.projectRoot(), apply = std::move(apply)](const std::string& typed) {
         if (doc.projectRoot() != root) return;
@@ -248,9 +267,9 @@ Commit forElement(editor::Document& doc, int c, int e, std::function<void(editor
 // sets it on all). Edits merge under `key` until the picker lets go.
 // Returns whether the picker is open. Scripted tests: the well is ui.<id>, the picker ui.<id>pick,
 // its right-click menu's rows ui.<id>.menu/Copy and ui.<id>.menu/Paste.
-bool colourRow(editor::Document& doc, Rows& rows, const char* id, const char* label, const char* tip, std::array<float, 3> value,
-               const std::function<void(UIElement&, const std::array<float, 3>&)>& set, int c, const std::vector<int>& idx,
-               bool mixed) {
+bool colourRow(editor::Document& doc, Rows& rows, const char* id, const char* label, const char* tip,
+               std::array<float, 3> value, const std::function<void(UIElement&, const std::array<float, 3>&)>& set,
+               int c, const std::vector<int>& idx, bool mixed) {
     ImRect field = rows.row((std::string("l") + id).c_str(), label, tip);
     nameRect(std::string("ui.") + id, field);
     std::string popup = std::string("##pick") + id;
@@ -265,8 +284,11 @@ bool colourRow(editor::Document& doc, Rows& rows, const char* id, const char* la
         open = true;
         float v[3] = {value[0], value[1], value[2]};
         ImGui::SetNextItemWidth(220);
-        if (ImGui::ColorPicker3("##wheel", v, ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_DisplayHex | ImGuiColorEditFlags_NoAlpha))
-            uic::editElements(doc, c, idx, [&](UIElement& el, size_t) { set(el, {v[0], v[1], v[2]}); }, std::string("uicol") + id);
+        if (ImGui::ColorPicker3(
+                "##wheel", v,
+                ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_DisplayHex | ImGuiColorEditFlags_NoAlpha))
+            uic::editElements(
+                doc, c, idx, [&](UIElement& el, size_t) { set(el, {v[0], v[1], v[2]}); }, std::string("uicol") + id);
         if (ImGui::IsItemDeactivated()) doc.endMerge();
         nameRect(std::string("ui.") + id + "pick", ImGui::GetCurrentWindow()->Rect());
         ImGui::EndPopup();
@@ -281,25 +303,30 @@ bool colourRow(editor::Document& doc, Rows& rows, const char* id, const char* la
 // canvas `c` (`can`: they can blend), showing `blend` or, `mixed`, "mixed".
 // Scripted tests: the field is ui.blend, its menu rows ui.blend/<label>.
 // nullopt: the elements differ.
-void alignRow(Rows& rows, editor::Document& doc, int c, const std::vector<int>& idx, std::optional<splash::UITextAlign> align) {
+void alignRow(Rows& rows, editor::Document& doc, int c, const std::vector<int>& idx,
+              std::optional<splash::UITextAlign> align) {
     static const char* const kLabels[] = {"Left", "Centre", "Right"};
-    ImRect field = rows.row("lalign", "Align",
-                            "Where the text sits between the left and right of its rect. The PS1 measures the text when it "
-                            "draws it, so one that Lua's UI.SetText changes stays aligned.");
+    ImRect field =
+        rows.row("lalign", "Align",
+                 "Where the text sits between the left and right of its rect. The PS1 measures the text when it "
+                 "draws it, so one that Lua's UI.SetText changes stays aligned.");
     nameRect("ui.align", field);
     const int cur = align ? int(*align) : -1;
-    const int picked = dropdownMenu("ui.align", field, nullptr, align ? kLabels[cur] : "mixed", {kLabels[0], kLabels[1], kLabels[2]}, cur);
+    const int picked = dropdownMenu("ui.align", field, nullptr, align ? kLabels[cur] : "mixed",
+                                    {kLabels[0], kLabels[1], kLabels[2]}, cur);
     if (picked >= 0 && picked != cur)
         uic::editElements(doc, c, idx, [picked](UIElement& el, size_t) { el.align = splash::UITextAlign(picked); });
 }
 
-void blendRow(Rows& rows, editor::Document& doc, int c, const std::vector<int>& idx, bool can, splash::UIBlend blend, bool mixed) {
+void blendRow(Rows& rows, editor::Document& doc, int c, const std::vector<int>& idx, bool can, splash::UIBlend blend,
+              bool mixed) {
     static const char* const kLabels[] = {"Opaque", "50% (half)", "Add", "Subtract", "Add 25%"};
-    const char* tip = can ? "How it mixes with what is behind it. Opaque covers it. 50% (half) averages the two. "
-                            "Add brightens what is behind it by the colour. Subtract darkens what is behind it by the colour. "
-                            "Add 25% brightens what is behind it by a quarter of the colour."
-                          : "Text in the system font always draws opaque on the PS1. Pick a font (here or as the "
-                            "canvas's default font) to blend it.";
+    const char* tip =
+        can ? "How it mixes with what is behind it. Opaque covers it. 50% (half) averages the two. "
+              "Add brightens what is behind it by the colour. Subtract darkens what is behind it by the colour. "
+              "Add 25% brightens what is behind it by a quarter of the colour."
+            : "Text in the system font always draws opaque on the PS1. Pick a font (here or as the "
+              "canvas's default font) to blend it.";
     ImRect field = rows.row("lblend", "Blend", tip);
     nameRect("ui.blend", field);
     if (!can) {
@@ -308,8 +335,8 @@ void blendRow(Rows& rows, editor::Document& doc, int c, const std::vector<int>& 
         tooltip(tip);
         rows.dl->AddRectFilled(field.Min, field.Max, color::field, radius::field);
         rows.dl->AddRect(field.Min, field.Max, color::border, radius::field);
-        text(rows.dl, ImVec2(field.Min.x + space::sm, centerY(f.regular, type::body, field.Min.y, field.Max.y)), f.regular, type::body,
-             color::textFaint, kLabels[0]);
+        text(rows.dl, ImVec2(field.Min.x + space::sm, centerY(f.regular, type::body, field.Min.y, field.Max.y)),
+             f.regular, type::body, color::textFaint, kLabels[0]);
         return;
     }
     const int cur = int(blend) <= 4 ? int(blend) : 0;

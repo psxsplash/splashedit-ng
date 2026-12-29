@@ -1,8 +1,6 @@
-#include "editor/ui_canvas.hh"
-
 #include <algorithm>
-#include <climits>
 #include <cctype>
+#include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -10,6 +8,7 @@
 #include <system_error>
 
 #include "editor/document.hh"
+#include "editor/ui_canvas.hh"
 #include "editor/ui_canvas/internal.hh"
 #include "font.hh"
 #include "splashpack.hh"
@@ -23,7 +22,6 @@ using splash::UICanvas;
 using splash::UIElement;
 using splash::UIElementType;
 
-
 Screen screenOf(const splash::VramSettings& vram) { return Screen{vram.resolutionX, vram.resolutionY}; }
 
 Screen screenOf(const splash::Scene& scene, int canvas) {
@@ -36,12 +34,18 @@ Screen screenOf(const splash::Scene& scene, int canvas) {
 
 const char* typeName(UIElementType t) {
     switch (t) {
-        case UIElementType::Image: return "Image";
-        case UIElementType::Box: return "Box";
-        case UIElementType::Text: return "Text";
-        case UIElementType::Progress: return "Progress bar";
-        case UIElementType::Line: return "Line";
-        case UIElementType::Triangle: return "Triangle";
+        case UIElementType::Image:
+            return "Image";
+        case UIElementType::Box:
+            return "Box";
+        case UIElementType::Text:
+            return "Text";
+        case UIElementType::Progress:
+            return "Progress bar";
+        case UIElementType::Line:
+            return "Line";
+        case UIElementType::Triangle:
+            return "Triangle";
     }
     return "Element";
 }
@@ -60,7 +64,8 @@ Rect layout(const UIElement& e, Screen s) {
     for (int a = 0; a < 2; a++) {
         const int amin = anchorPx(e.anchorMin[size_t(a)], res[a]);
         pos[a] = amin + e.rect[size_t(a)];
-        size[a] = stretched(e, a) ? anchorPx(e.anchorMax[size_t(a)], res[a]) - amin + e.rect[size_t(a) + 2] : e.rect[size_t(a) + 2];
+        size[a] = stretched(e, a) ? anchorPx(e.anchorMax[size_t(a)], res[a]) - amin + e.rect[size_t(a) + 2]
+                                  : e.rect[size_t(a) + 2];
     }
     r.x = pos[0];
     r.y = pos[1];
@@ -137,7 +142,8 @@ static float triangleDistance(const UIElement& e, Rect r, float x, float y) {
     float best = 1e9f;
     int positive = 0, negative = 0;
     for (size_t i = 0; i < 3; i++) {
-        const float ax = float(p[i][0]), ay = float(p[i][1]), bx = float(p[(i + 1) % 3][0]), by = float(p[(i + 1) % 3][1]);
+        const float ax = float(p[i][0]), ay = float(p[i][1]), bx = float(p[(i + 1) % 3][0]),
+                    by = float(p[(i + 1) % 3][1]);
         const float side = (bx - ax) * (y - ay) - (by - ay) * (x - ax);
         positive += side > 0, negative += side < 0;
         best = std::min(best, segmentDistance(x, y, ax, ay, bx, by));
@@ -209,9 +215,12 @@ Handle hitPointHandle(const UIElement& e, Rect r, float x, float y, float inset,
 
 bool pointHandlesFit(Rect r, float room) { return float(r.w) >= room && float(r.h) >= room; }
 
-Handle hitTriangleHandle(const UIElement& e, Rect r, float x, float y, float slop, float inset, float knob, float room) {
+Handle hitTriangleHandle(const UIElement& e, Rect r, float x, float y, float slop, float inset, float knob,
+                         float room) {
     const Handle rect = hitHandle(r, x, y, slop);
-    if (rect == Handle::TopLeft || rect == Handle::TopRight || rect == Handle::BottomLeft || rect == Handle::BottomRight) return rect;
+    if (rect == Handle::TopLeft || rect == Handle::TopRight || rect == Handle::BottomLeft ||
+        rect == Handle::BottomRight)
+        return rect;
     if (pointHandlesFit(r, room))
         if (const Handle p = hitPointHandle(e, r, x, y, inset, knob); p != Handle::None) return p;
     return rect;
@@ -296,7 +305,8 @@ int bestShift(const std::vector<int>& cands, const std::vector<Target>& ts, int 
 
 // Guides for every target one of `cands` lands on; `lo`..`hi` is the
 // snapped thing's span along the other axis.
-void addGuides(std::vector<Guide>& out, bool vertical, const std::vector<int>& cands, const std::vector<Target>& ts, int lo, int hi) {
+void addGuides(std::vector<Guide>& out, bool vertical, const std::vector<int>& cands, const std::vector<Target>& ts,
+               int lo, int hi) {
     for (const Target& t : ts)
         if (std::find(cands.begin(), cands.end(), t.pos) != cands.end()) {
             Guide g{vertical, t.pos, t.screen ? t.from : std::min(t.from, lo), t.screen ? t.to : std::max(t.to, hi)};
@@ -329,15 +339,21 @@ Snapped snapResize(const UICanvas& cv, int self, Rect r, Handle h, Screen s, int
     Rect& q = out.rect;
     if (left || right) {
         const int d = bestShift({left ? r.x : r.right()}, tx, threshold, &fx);
-        if (fx && left && d < r.w) q.x += d, q.w -= d;
-        else if (fx && right && r.w + d >= 1) q.w += d;
-        else fx = false;
+        if (fx && left && d < r.w)
+            q.x += d, q.w -= d;
+        else if (fx && right && r.w + d >= 1)
+            q.w += d;
+        else
+            fx = false;
     }
     if (top || bottom) {
         const int d = bestShift({top ? r.y : r.bottom()}, ty, threshold, &fy);
-        if (fy && top && d < r.h) q.y += d, q.h -= d;
-        else if (fy && bottom && r.h + d >= 1) q.h += d;
-        else fy = false;
+        if (fy && top && d < r.h)
+            q.y += d, q.h -= d;
+        else if (fy && bottom && r.h + d >= 1)
+            q.h += d;
+        else
+            fy = false;
     }
     if (fx) addGuides(out.guides, true, {left ? q.x : q.right()}, tx, q.y, q.bottom());
     if (fy) addGuides(out.guides, false, {top ? q.y : q.bottom()}, ty, q.x, q.right());
@@ -354,6 +370,5 @@ std::vector<Guide> snapPoint(const UICanvas& cv, int self, int* x, int* y, Scree
     if (fy) addGuides(guides, false, {*y}, ty, *x, *x + 1);
     return guides;
 }
-
 
 }  // namespace editor::uic

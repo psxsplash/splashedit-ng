@@ -1,22 +1,20 @@
-#include "editor/project.hh"
-
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <exception>
 #include <fstream>
 #include <iterator>
 #include <mutex>
+#include <nlohmann/json.hpp>
 #include <set>
 #include <system_error>
 
-#include <nlohmann/json.hpp>
-
 #include "blocks.hh"
 #include "editor/catalog.hh"
+#include "editor/project.hh"
 #include "editor/project/internal.hh"
 #include "editor/skin_clips.hh"
 #include "scene.hh"
@@ -34,8 +32,8 @@ static bool sameMaterials(const std::vector<splash::Material>& a, const std::vec
     return true;
 }
 static bool sameTransform(const splash::Transform& a, const splash::Transform& b) {
-    return a.position == b.position && a.scale == b.scale && a.rotation.x == b.rotation.x && a.rotation.y == b.rotation.y &&
-           a.rotation.z == b.rotation.z && a.rotation.w == b.rotation.w;
+    return a.position == b.position && a.scale == b.scale && a.rotation.x == b.rotation.x &&
+           a.rotation.y == b.rotation.y && a.rotation.z == b.rotation.z && a.rotation.w == b.rotation.w;
 }
 
 namespace {
@@ -119,7 +117,9 @@ struct Resync {
         next.clips = fresh->clips;
         const std::string sourced = nodePrefix + "clips/";
         for (const std::string& c : o.skin->clips)
-            if ((c.rfind(nodePrefix, 0) != 0 || c.rfind(sourced, 0) == 0) && next.clips.size() < size_t(splash::kSkinMaxClips)) next.clips.push_back(c);
+            if ((c.rfind(nodePrefix, 0) != 0 || c.rfind(sourced, 0) == 0) &&
+                next.clips.size() < size_t(splash::kSkinMaxClips))
+                next.clips.push_back(c);
         if (!project.empty() && o.mesh) refreshSkinSources(project, o.mesh->mesh, next, &problems);
         if (next.clips == o.skin->clips) return false;
         o.skin->clips = std::move(next.clips);
@@ -184,7 +184,8 @@ struct Resync {
         std::vector<bool> handled(o.children.size());
         if (auto top = instanceTop(o)) {
             if (toMerged) {
-                for (auto k = top->rbegin(); k != top->rend(); ++k) o.children.erase(o.children.begin() + static_cast<std::ptrdiff_t>(*k));
+                for (auto k = top->rbegin(); k != top->rend(); ++k)
+                    o.children.erase(o.children.begin() + static_cast<std::ptrdiff_t>(*k));
                 o.mesh = modelMesh(model.mesh, model.materials, settings);
                 if (model.skinned && !o.skin) o.skin = modelSkin(model);
                 handled.assign(o.children.size(), false);
@@ -195,14 +196,16 @@ struct Resync {
                     handled[(*top)[i]] = true;
                 }
             }
-        } else if (o.mesh && o.mesh->mesh == model.mesh && toTree && soleNode(model) && repivot(o, *soleNode(model), true)) {
+        } else if (o.mesh && o.mesh->mesh == model.mesh && toTree && soleNode(model) &&
+                   repivot(o, *soleNode(model), true)) {
             changed = true;
         } else if (o.mesh && o.mesh->mesh == model.mesh) {
             if (toTree && model.nodes.size() > 1) {
                 o.mesh.reset();
                 o.skin.reset();  // a skin cannot exist without its mesh
                 std::vector<splash::Object> made = nodeObjects(model, settings);
-                o.children.insert(o.children.begin(), std::make_move_iterator(made.begin()), std::make_move_iterator(made.end()));
+                o.children.insert(o.children.begin(), std::make_move_iterator(made.begin()),
+                                  std::make_move_iterator(made.end()));
                 handled.assign(o.children.size(), false);
                 for (size_t i = 0; i < made.size(); ++i) handled[i] = true;
                 changed = true;
@@ -210,7 +213,8 @@ struct Resync {
                 changed |= setMaterials(*o.mesh, model.materials);
                 changed |= syncSkin(o, model.skinned);
             }
-        } else if (o.mesh && toMerged && soleNode(model) && o.mesh->mesh == soleNode(model)->mesh && repivot(o, *soleNode(model), false)) {
+        } else if (o.mesh && toMerged && soleNode(model) && o.mesh->mesh == soleNode(model)->mesh &&
+                   repivot(o, *soleNode(model), false)) {
             changed = true;
         } else if (o.mesh) {
             auto it = nodeOfMesh.find(o.mesh->mesh);
@@ -232,7 +236,8 @@ fs::path modelSource(const Document& doc, const fs::path& model) {
     std::error_code ec;
     try {
         const splash::ImportSettings settings = splash::loadImportSettings(file);
-        if (!settings.source.empty() && fs::is_regular_file(fromUtf8(settings.source), ec)) return fromUtf8(settings.source);
+        if (!settings.source.empty() && fs::is_regular_file(fromUtf8(settings.source), ec))
+            return fromUtf8(settings.source);
     } catch (const std::exception&) {
     }
     return file;
@@ -277,7 +282,8 @@ Reimported applyReimport(Document& doc, StagedModel& s, std::optional<bool> wasM
         if (sync.walk(copy)) trees.push_back({ObjectPath{int(i)}, std::move(copy)});
     }
     r.objects = doc.replaceTrees(std::move(trees));
-    for (const std::string& p : sync.problems) r.model.warnings.push_back("clips from another file were not imported again: " + p);
+    for (const std::string& p : sync.problems)
+        r.model.warnings.push_back("clips from another file were not imported again: " + p);
     // Clip sources' clips rewritten in place: what shows them reads them again.
     std::vector<std::string> clips;
     for (const splash::FlatObject& fo : splash::flatten(doc.scene()))
@@ -288,7 +294,8 @@ Reimported applyReimport(Document& doc, StagedModel& s, std::optional<bool> wasM
     return r;
 }
 
-Reimported reimportModel(Document& doc, const fs::path& model, std::optional<bool> wasMerged, const fs::path& converted) {
+Reimported reimportModel(Document& doc, const fs::path& model, std::optional<bool> wasMerged,
+                         const fs::path& converted) {
     StagedModel s = stageReimport(doc, model, converted);
     buildStaged(s);
     return applyReimport(doc, s, wasMerged);

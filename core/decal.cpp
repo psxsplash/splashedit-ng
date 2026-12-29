@@ -1,8 +1,9 @@
 #include "decal.hh"
-#include "facing.hh"
 
 #include <algorithm>
 #include <cmath>
+
+#include "facing.hh"
 
 namespace splash {
 
@@ -161,7 +162,8 @@ std::string decalExclusion(const Object& o) {
 }
 
 bool mirrors(const Mat34& m) {
-    const Vec3 x{m.m[0][0], m.m[1][0], m.m[2][0]}, y{m.m[0][1], m.m[1][1], m.m[2][1]}, z{m.m[0][2], m.m[1][2], m.m[2][2]};
+    const Vec3 x{m.m[0][0], m.m[1][0], m.m[2][0]}, y{m.m[0][1], m.m[1][1], m.m[2][1]},
+        z{m.m[0][2], m.m[1][2], m.m[2][2]};
     return dot(cross(x, y), z) < 0;
 }
 
@@ -172,13 +174,15 @@ void addDecalTriangle(DecalSurface& s, const DecalTriangle& t, bool mirrored) {
     }
 }
 
-DecalSurface decalSurface(int object, const std::vector<DecalTriangle>& triangles, const Mat34& m, std::string excluded) {
+DecalSurface decalSurface(int object, const std::vector<DecalTriangle>& triangles, const Mat34& m,
+                          std::string excluded) {
     DecalSurface s;
     s.object = object;
     s.excluded = std::move(excluded);
     const bool mirrored = mirrors(m);
     for (const DecalTriangle& t : triangles)
-        addDecalTriangle(s, {{m.point(t.p[0]), m.point(t.p[1]), m.point(t.p[2])}, {t.color[0], t.color[1], t.color[2]}}, mirrored);
+        addDecalTriangle(s, {{m.point(t.p[0]), m.point(t.p[1]), m.point(t.p[2])}, {t.color[0], t.color[1], t.color[2]}},
+                         mirrored);
     return s;
 }
 

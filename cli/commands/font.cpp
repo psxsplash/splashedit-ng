@@ -1,6 +1,8 @@
+#include "font.hh"
+
 #include <bit>
-#include <cmath>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -10,29 +12,27 @@
 #include <iterator>
 #include <random>
 #include <stdexcept>
-#include <vector>
 #include <string>
+#include <vector>
 
-#include "luacompile.hh"
+#include "../common.h"
+#include "../parser.h"
 #include "audio.hh"
 #include "blocks.hh"
 #include "budget.hh"
+#include "commands.h"
 #include "disc.hh"
-#include "font.hh"
 #include "gpu_raster.hh"
 #include "gpudump.hh"
 #include "import.hh"
 #include "licencesim.hh"
 #include "licencetmd.hh"
+#include "luacompile.hh"
 #include "player.hh"
-#include "webexport.hh"
 #include "splashpack.hh"
 #include "texture.hh"
 #include "unity_import.hh"
-
-#include "../common.h"
-#include "../parser.h"
-#include "commands.h"
+#include "webexport.hh"
 
 namespace fs = std::filesystem;
 
@@ -42,7 +42,8 @@ int cmdFont(int argc, char** argv) {
     splash::UIFont f;
     f.name = "font";
     Parser p("font", "Builds one UI font sheet the way export does and prints its cell size and height.");
-    args::Positional<std::string> inArg(p.args, "font", "a TrueType font (with --size) or a bitmap font PNG (with --cell)");
+    args::Positional<std::string> inArg(p.args, "font",
+                                        "a TrueType font (with --size) or a bitmap font PNG (with --cell)");
     args::ValueFlag<std::string> outArg(p.args, "sheet.png", "the sheet to write", {'o'});
     args::ValueFlag<std::string> sizeArg(p.args, "px", "the pixel size of a TrueType font", {"size"});
     args::ValueFlag<std::string> cellArg(p.args, "WxH", "the cell size of a bitmap font", {"cell"});
@@ -64,7 +65,8 @@ int cmdFont(int argc, char** argv) {
         for (int y = 0; y < s.height; y++)
             for (int x = 0; x < 256; x++) {
                 const uint16_t c = s.texels[size_t(y) * 256 + x] ? s.clut[s.texels[size_t(y) * 256 + x] & 15] : 0;
-                img.pixels[size_t(s.height - 1 - y) * 256 + x] = {(c & 31) / 31.f, (c >> 5 & 31) / 31.f, (c >> 10 & 31) / 31.f, 1};
+                img.pixels[size_t(s.height - 1 - y) * 256 + x] = {(c & 31) / 31.f, (c >> 5 & 31) / 31.f,
+                                                                  (c >> 10 & 31) / 31.f, 1};
             }
         splash::savePng(img, out);
         int ink = 0;

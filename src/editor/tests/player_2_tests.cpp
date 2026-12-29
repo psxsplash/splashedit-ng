@@ -59,8 +59,9 @@ void testPlayerExeIcon() {
             VS_FIXEDFILEINFO* f = nullptr;
             UINT len = 0;
             if (!VerQueryValueW(buf.data(), L"\\", reinterpret_cast<void**>(&f), &len) || !f) return L"<none>";
-            return std::to_wstring(f->dwFileVersionMS >> 16) + L"." + std::to_wstring(f->dwFileVersionMS & 0xffff) + L"." +
-                   std::to_wstring(f->dwFileVersionLS >> 16) + L"." + std::to_wstring(f->dwFileVersionLS & 0xffff);
+            return std::to_wstring(f->dwFileVersionMS >> 16) + L"." + std::to_wstring(f->dwFileVersionMS & 0xffff) +
+                   L"." + std::to_wstring(f->dwFileVersionLS >> 16) + L"." +
+                   std::to_wstring(f->dwFileVersionLS & 0xffff);
         }
         void* v = nullptr;
         UINT len = 0;
@@ -75,7 +76,8 @@ void testPlayerExeIcon() {
     // Details alone: the icons stay, the old details go.
     const splash::ExeDetails other{"Second", "", "", "", ""};
     CHECK(splash::setExeResources(exe, nullptr, &other, error));
-    CHECK(exeIcons(exe.c_str()).icons == 4 && versionString(L"FileDescription") == L"Second" && versionString(L"CompanyName") == L"<none>");
+    CHECK(exeIcons(exe.c_str()).icons == 4 && versionString(L"FileDescription") == L"Second" &&
+          versionString(L"CompanyName") == L"<none>");
 }
 #endif
 

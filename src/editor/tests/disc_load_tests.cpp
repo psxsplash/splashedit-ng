@@ -1,6 +1,6 @@
-#include "test_helpers.hh"
-
 #include <cmath>
+
+#include "test_helpers.hh"
 
 using namespace edtest;
 
@@ -34,11 +34,10 @@ void testArchiveEntryInfo() {
     std::vector<uint8_t> noise(5000);
     uint32_t x = 1;
     for (uint8_t& b : noise) b = uint8_t((x = x * 1103515245u + 12345u) >> 24);
-    std::vector<splash::ArchiveFile> files = {{"scene_0.vram", zeros},
-                                              {"scene_0.splashpack", text},
-                                              {"scene_0.geo", zeros, true},
-                                              {"scene_0.spu", noise}};
-    const splash::DiscInfo info = splash::writeArchiveImage(files, std::vector<uint8_t>(2048, 0), "T", dir / "a.bin", {}, {}, 0);
+    std::vector<splash::ArchiveFile> files = {
+        {"scene_0.vram", zeros}, {"scene_0.splashpack", text}, {"scene_0.geo", zeros, true}, {"scene_0.spu", noise}};
+    const splash::DiscInfo info =
+        splash::writeArchiveImage(files, std::vector<uint8_t>(2048, 0), "T", dir / "a.bin", {}, {}, 0);
     CHECK(info.entries.size() == 4);
     if (info.entries.size() != 4) return;
     const splash::ArchiveEntryInfo &v = info.entries[0], &s = info.entries[1], &g = info.entries[2],
@@ -82,12 +81,9 @@ void testArchiveLoadModel() {
 
     // Per scene: by name, the .geo and movies left out, a scene with no files skipped.
     std::vector<splash::ArchiveEntryInfo> entries = {
-        {"scene_0.vram", 24, 4, 8192, true, false, 10},
-        {"scene_0.splashpack", 28, 2, 4096, false, false, 0},
-        {"scene_2.loading", 30, 1, 2048, false, false, 0},
-        {"scene_2.spu", 31, 3, 6000, false, false, 0},
-        {"scene_2.geo", 34, 64, 131072, false, false, 0},
-        movie,
+        {"scene_0.vram", 24, 4, 8192, true, false, 10},    {"scene_0.splashpack", 28, 2, 4096, false, false, 0},
+        {"scene_2.loading", 30, 1, 2048, false, false, 0}, {"scene_2.spu", 31, 3, 6000, false, false, 0},
+        {"scene_2.geo", 34, 64, 131072, false, false, 0},  movie,
         {"scene_x.vram", 40, 1, 10, false, false, 0},
     };
     std::vector<splash::SceneLoadEstimate> loads = splash::estimateArchiveLoads(entries, false, m);
@@ -102,10 +98,9 @@ void testArchiveLoadModel() {
     CHECK(loads[1].scene == 2 && loads[1].files == 2 && loads[1].reads == 2 && loads[1].sectors == 4);
     CHECK(std::fabs(loads[1].uploadMs - 6000 / 1000.0) < 1e-9);
     // Spin-up behind CD music is the speed's, and stays out of the total.
-    CHECK(loads[1].spinUpMs == 2000 && std::fabs(loads[1].totalMs - (loads[1].readMs + loads[1].decompressMs +
-                                                                      loads[1].uploadMs)) < 1e-9);
-    CHECK(splash::sceneLoadLine(loads[1], false, true).find("0 KB LZ4; +2.00 s after CD music)") !=
-          std::string::npos);
+    CHECK(loads[1].spinUpMs == 2000 &&
+          std::fabs(loads[1].totalMs - (loads[1].readMs + loads[1].decompressMs + loads[1].uploadMs)) < 1e-9);
+    CHECK(splash::sceneLoadLine(loads[1], false, true).find("0 KB LZ4; +2.00 s after CD music)") != std::string::npos);
     CHECK(splash::sceneLoadLine(loads[1], true).rfind("scene 2 load ~", 0) == 0);
     CHECK(splash::sceneLoadLine(loads[1], true).find("at single speed (2 reads, 4 sectors, 0 KB LZ4)") !=
           std::string::npos);

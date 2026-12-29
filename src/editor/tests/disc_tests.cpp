@@ -53,7 +53,8 @@ void testDiscLicenceParse() {
     std::string none;
     CHECK(splash::parseLicence({}, none).empty() && none.find(" 0 bytes") != std::string::npos);
     std::string big;
-    CHECK(splash::parseLicence(std::vector<uint8_t>(28032 + 1, 0), big).empty() && big.find("28033") != std::string::npos);
+    CHECK(splash::parseLicence(std::vector<uint8_t>(28032 + 1, 0), big).empty() &&
+          big.find("28033") != std::string::npos);
 }
 
 // The America/Europe licence layout: zeros in sectors 0-3 and after the
@@ -85,9 +86,11 @@ void testDiscLicenceRegion() {
         std::vector<uint8_t> b, w, jp;
         CHECK(splash::buildLicence(tmd, "HELLO", usBottom, b, error, r) && westLayout(b, usBottom));
         // A short bottom line is space-padded to 32, then zeros.
-        CHECK(splash::buildLicence(tmd, "HELLO", "WORLD", w, error, r) && westLayout(w, "WORLD                           "));
+        CHECK(splash::buildLicence(tmd, "HELLO", "WORLD", w, error, r) &&
+              westLayout(w, "WORLD                           "));
         std::vector<splash::LicenceSector> back = splash::parseLicence(b, error);
-        CHECK(splash::licenceText(back) == std::make_pair(std::string("HELLO"), std::string("Sony Computer Entertainment Amer  ica")));
+        CHECK(splash::licenceText(back) ==
+              std::make_pair(std::string("HELLO"), std::string("Sony Computer Entertainment Amer  ica")));
         CHECK(back.size() == 12 && splash::licenceRegionOf(back) == splash::LicenceRegion::America);
         std::vector<splash::LicenceSector> wback = splash::parseLicence(w, error);
         CHECK(splash::licenceText(wback) == std::make_pair(std::string("HELLO"), std::string("WORLD")));
@@ -107,12 +110,14 @@ void testDiscLicenceRegion() {
           out[4 * 2336 + 8 + 64] == '\n');
     std::vector<uint8_t> jpSame;
     CHECK(splash::buildLicence(tmd, splash::licenceText(ps).first, splash::licenceText(ps).second, jpSame, error,
-                               splash::LicenceRegion::Japan) && jpSame == splash::psxsplashLicence());
+                               splash::LicenceRegion::Japan) &&
+          jpSame == splash::psxsplashLicence());
     splash::LicenceRegion r = splash::LicenceRegion::Japan;
     CHECK(splash::parseLicenceRegion("america", r) && r == splash::LicenceRegion::America);
     CHECK(splash::parseLicenceRegion("europe", r) && r == splash::LicenceRegion::Europe);
     CHECK(splash::parseLicenceRegion("japan", r) && r == splash::LicenceRegion::Japan);
-    CHECK(!splash::parseLicenceRegion("usa", r) && !splash::parseLicenceRegion("America", r) && r == splash::LicenceRegion::Japan);
+    CHECK(!splash::parseLicenceRegion("usa", r) && !splash::parseLicenceRegion("America", r) &&
+          r == splash::LicenceRegion::Japan);
     CHECK(std::string(splash::licenceRegionName(splash::LicenceRegion::Europe)) == "europe");
 }
 
@@ -238,7 +243,8 @@ void testDiscSettings() {
     CHECK(splash::resolveLicence("lic/short.dat", dir, error).empty());
     CHECK(error.find("short.dat") != std::string::npos && error.find("1000") != std::string::npos);
     error.clear();
-    CHECK(splash::resolveLicence("lic/missing.dat", dir, error).empty() && error.find("missing.dat") != std::string::npos);
+    CHECK(splash::resolveLicence("lic/missing.dat", dir, error).empty() &&
+          error.find("missing.dat") != std::string::npos);
 
     // The volume name rule the editor's Disc section shows and types by.
     CHECK(splash::volumeName("my game-1_x") == "MYGAME1_X");
@@ -300,11 +306,14 @@ void testLicenceSim() {
     CHECK(st.trianglesTotal == 256);
     CHECK(st.trianglesDrawn == 173);  // NCLIP drops the back faces
     CHECK(st.x0 == 248 && st.x1 == 396 && st.y0 == 26 && st.y1 == 245);
-    auto px = [&](int x, int y) { return std::array<int, 3>{rgb[(size_t(y) * 640 + x) * 3], rgb[(size_t(y) * 640 + x) * 3 + 1], rgb[(size_t(y) * 640 + x) * 3 + 2]}; };
+    auto px = [&](int x, int y) {
+        return std::array<int, 3>{rgb[(size_t(y) * 640 + x) * 3], rgb[(size_t(y) * 640 + x) * 3 + 1],
+                                  rgb[(size_t(y) * 640 + x) * 3 + 2]};
+    };
     auto black = [&](int x, int y) { return px(x, y) == std::array<int, 3>{0, 0, 0}; };
     CHECK(black(5, 5) && black(630, 470) && black(214, 20));
     CHECK(px(320, 150)[0] > 100 && px(320, 150)[1] < 40 && px(320, 150)[2] < 40);  // the S's face, dark red
-    CHECK(px(320, 60)[0] > 200 && px(320, 60)[1] > 200 && px(320, 60)[2] > 200);    // the word PSX, white
+    CHECK(px(320, 60)[0] > 200 && px(320, 60)[1] > 200 && px(320, 60)[2] > 200);   // the word PSX, white
     // No fonts: the logo alone; the text band stays black.
     bool textBand = false;
     for (int y = 330; y < 410 && !textBand; y++)
@@ -340,8 +349,8 @@ void testLicenceSim() {
     // A western layout's chars 64+ ("  ica ", 6) drawn around (530, 360); the
     // drive line follows the region asked for.
     std::vector<uint8_t> us;
-    CHECK(splash::buildLicence(splash::licenceTmd(ps), "          Licensed  by", "Sony Computer Entertainment Amer  ica ", us, error,
-                               splash::LicenceRegion::America));
+    CHECK(splash::buildLicence(splash::licenceTmd(ps), "          Licensed  by",
+                               "Sony Computer Entertainment Amer  ica ", us, error, splash::LicenceRegion::America));
     const std::vector<splash::LicenceSector> usSectors = splash::parseLicence(us, error);
     std::vector<uint8_t> usImg, euImg;
     CHECK(splash::simulateLicence(usSectors, usImg, error, opt));
@@ -375,7 +384,8 @@ void addBox(splash::Mesh& m, splash::Vec3 lo, splash::Vec3 hi) {
     for (const auto& q : quads)
         for (const auto& t : {std::array<int, 3>{q[0], q[1], q[2]}, std::array<int, 3>{q[0], q[2], q[3]}}) {
             std::array<int, 3> v = {base + t[0], base + t[1], base + t[2]};
-            const splash::Vec3 a = m.positions[size_t(v[0])], b = m.positions[size_t(v[1])], c = m.positions[size_t(v[2])];
+            const splash::Vec3 a = m.positions[size_t(v[0])], b = m.positions[size_t(v[1])],
+                               c = m.positions[size_t(v[2])];
             if (splash::dot(splash::cross(b - a, c - a), (a + b + c) / 3 - mid) < 0) std::swap(v[1], v[2]);
             m.submeshes[0].insert(m.submeshes[0].end(), v.begin(), v.end());
         }
@@ -434,7 +444,8 @@ void testLicenceTmd() {
     CHECK(r.st.trianglesDrawn <= 6);  // at most three faces of a cube face a point outside it; reversed winding draws 8
     CHECK(r.st.x0 >= 214 && r.st.x1 <= 422 && r.st.y0 >= 65 && r.st.y1 <= 263);
     CHECK(r.st.x1 - r.st.x0 >= 0.6 * 208 || r.st.y1 - r.st.y0 >= 0.6 * 198);
-    std::printf("licencetmd cube: %d of 12 drawn, box x %d..%d y %d..%d\n", r.st.trianglesDrawn, r.st.x0, r.st.x1, r.st.y0, r.st.y1);
+    std::printf("licencetmd cube: %d of 12 drawn, box x %d..%d y %d..%d\n", r.st.trianglesDrawn, r.st.x0, r.st.x1,
+                r.st.y0, r.st.y1);
     // Half the size: half the box, still centred on it.
     splash::LicenceTmdOptions half;
     half.size = 0.5f;
@@ -475,7 +486,8 @@ void testLicenceTmd() {
     const int south = int(sphere.positions.size()) - 1;
     auto ring = [&](int i, int j) { return 1 + (i - 1) * slices + (j % slices); };
     auto tri = [&](int a, int b, int c2) {
-        const splash::Vec3 pa = sphere.positions[size_t(a)], pb = sphere.positions[size_t(b)], pc = sphere.positions[size_t(c2)];
+        const splash::Vec3 pa = sphere.positions[size_t(a)], pb = sphere.positions[size_t(b)],
+                           pc = sphere.positions[size_t(c2)];
         if (splash::dot(splash::cross(pb - pa, pc - pa), pa + pb + pc) < 0) std::swap(b, c2);
         sphere.submeshes[0].insert(sphere.submeshes[0].end(), {a, b, c2});
     };
@@ -491,7 +503,8 @@ void testLicenceTmd() {
     const auto t0 = std::chrono::steady_clock::now();
     CHECK(splash::meshToLicenceTmd(sphere, white, {}, {}, tmd, rep, error));
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
-    std::printf("licencetmd sphere: %d -> %d triangles, %zu bytes, %.1f ms\n", rep.trianglesIn, rep.trianglesOut, rep.bytes, ms);
+    std::printf("licencetmd sphere: %d -> %d triangles, %zu bytes, %.1f ms\n", rep.trianglesIn, rep.trianglesOut,
+                rep.bytes, ms);
     CHECK(rep.trianglesIn == 4998 && rep.simplified && tmd.size() <= 14336 && splash::checkLicenceTmd(tmd).ok);
     CHECK(rep.trianglesOut == splash::checkLicenceTmd(tmd).triangles && rep.trianglesOut > 100);
     // Still the whole sphere: about as wide as tall, centred on the box.
@@ -648,11 +661,13 @@ void testDiscExportSettings() {
     splash::Scene scene = splash::loadScene(project / "courtyard.scene");
 
     auto volumeOf = [](const std::vector<uint8_t>& b) {
-        return b.size() < 17 * 2352 ? std::string() : std::string(reinterpret_cast<const char*>(rawSector(b, 16) + 24 + 40), 32);
+        return b.size() < 17 * 2352 ? std::string()
+                                    : std::string(reinterpret_cast<const char*>(rawSector(b, 16) + 24 + 40), 32);
     };
     splash::DiscSettings none;
     none.licence = "none";
-    splash::DiscResult plain = splash::exportDisc(scene, project, dir / "cd.ps-exe", dir / "plain.bin", "courtyard", {}, none);
+    splash::DiscResult plain =
+        splash::exportDisc(scene, project, dir / "cd.ps-exe", dir / "plain.bin", "courtyard", {}, none);
     CHECK(plain.exported.ok());
     // The engine it read rides on the stats: the meter's capacity is its own.
     CHECK(plain.exported.stats.engine.kind == splash::EngineKind::Cdrom);
@@ -666,7 +681,8 @@ void testDiscExportSettings() {
     CHECK(def.exported.ok());
     std::vector<uint8_t> db = bytesOf(dir / "default.bin");
     CHECK(db.size() == pb.size() && db.size() >= 16 * 2352 &&
-          std::string(reinterpret_cast<const char*>(rawSector(db, 4) + 24), 64).find("Created wit") != std::string::npos);
+          std::string(reinterpret_cast<const char*>(rawSector(db, 4) + 24), 64).find("Created wit") !=
+              std::string::npos);
 
     splash::DiscSettings ds;
     ds.volume = "my game!";
@@ -677,7 +693,8 @@ void testDiscExportSettings() {
     CHECK(volumeOf(b) == "MYGAME" + std::string(26, ' '));
     CHECK(b.size() == pb.size());
     if (b.size() >= 16 * 2352) {
-        CHECK(std::string(reinterpret_cast<const char*>(rawSector(b, 4) + 24), 64).find("Created wit") != std::string::npos);
+        CHECK(std::string(reinterpret_cast<const char*>(rawSector(b, 4) + 24), 64).find("Created wit") !=
+              std::string::npos);
         CHECK(rawSector(b, 12)[16 + 2] == 0x20 && rawSector(b, 15)[16 + 2] == 0x20);
     }
     // A volume with nothing usable in it falls back to the title.
@@ -688,7 +705,8 @@ void testDiscExportSettings() {
     // A bad licence is an error and writes no image.
     writeBytes(dir / "short.dat", std::vector<uint8_t>(1000, 0));
     ds.licence = (dir / "short.dat").string();
-    splash::DiscResult bad = splash::exportDisc(scene, project, dir / "cd.ps-exe", dir / "bad.bin", "courtyard", {}, ds);
+    splash::DiscResult bad =
+        splash::exportDisc(scene, project, dir / "cd.ps-exe", dir / "bad.bin", "courtyard", {}, ds);
     CHECK(!bad.exported.ok() && !fs::exists(dir / "bad.bin"));
     CHECK(!bad.exported.errors.empty() && bad.exported.errors[0].find("1000") != std::string::npos);
 }
@@ -708,8 +726,10 @@ void testEngineKind() {
     CHECK(splash::engineInfo(exe("SCENE%d/SCENE_%d.SPK;1")).kind == EngineKind::Cdrom);
     CHECK(splash::engineInfo(exe("scene_%d.splashpack")).kind == EngineKind::Pcdrv);
     CHECK(splash::engineInfo(exe("FileLoader: archive of")).kind == EngineKind::Archive);
-    CHECK(splash::engineInfo(exe(std::string("scene_%d.splashpack\0FileLoader: archive of", 42))).kind == EngineKind::Archive);
-    CHECK(splash::engineInfo(exe(std::string("FileLoader: archive of\0scene_%d.splashpack", 42))).kind == EngineKind::Archive);
+    CHECK(splash::engineInfo(exe(std::string("scene_%d.splashpack\0FileLoader: archive of", 42))).kind ==
+          EngineKind::Archive);
+    CHECK(splash::engineInfo(exe(std::string("FileLoader: archive of\0scene_%d.splashpack", 42))).kind ==
+          EngineKind::Archive);
     // A needle cut short, or spelled differently, is no match.
     CHECK(splash::engineInfo(exe("scene_%d.splashpac")).kind == EngineKind::Cdrom);
     CHECK(splash::engineInfo(exe("Scene_%d.splashpack")).kind == EngineKind::Cdrom);
@@ -729,7 +749,10 @@ void testEngineKind() {
     CHECK(splash::engineInfo(exe("", 2047)).kind == EngineKind::NotExe);
     CHECK(splash::engineInfo(std::vector<uint8_t>{}).kind == EngineKind::NotExe);
     std::vector<uint8_t> elf = exe("scene_%d.splashpack");
-    std::memcpy(elf.data(), "\x7f" "ELF", 4);
+    std::memcpy(elf.data(),
+                "\x7f"
+                "ELF",
+                4);
     CHECK(splash::engineInfo(elf).kind == EngineKind::NotExe);
     std::vector<uint8_t> lower = exe("FileLoader: archive of");
     lower[0] = 'p';
@@ -756,8 +779,9 @@ void testEngineInfo() {
     CHECK(EngineInfo{}.ramCapacity() == splash::kEngineRamCapacity && EngineInfo{}.kind == splash::EngineKind::NotExe);
 
     const std::string nul(1, '\0');
-    const std::string body = "CDRomDevice" + nul + "probe:net" + nul + "Scene is newer than this engine (splashpack v31 newest)" +
-                             nul + "psxsplash disc read speed 2";
+    const std::string body = "CDRomDevice" + nul + "probe:net" + nul +
+                             "Scene is newer than this engine (splashpack v31 newest)" + nul +
+                             "psxsplash disc read speed 2";
     const EngineInfo all = splash::engineInfo(exe(body));
     CHECK(all.pcdrvNet && all.kind == splash::EngineKind::Cdrom);
     CHECK(all.newestSplashpack == 31);
@@ -772,11 +796,13 @@ void testEngineInfo() {
     fs::remove_all(dir, ec);
     fs::create_directories(dir, ec);
     const std::vector<uint8_t> bytes = exe(body);
-    std::ofstream(dir / "e.ps-exe", std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
+    std::ofstream(dir / "e.ps-exe", std::ios::binary)
+        .write(reinterpret_cast<const char*>(bytes.data()), std::streamsize(bytes.size()));
     const EngineInfo fromFile = splash::engineInfo(dir / "e.ps-exe");
     CHECK(fromFile.kind == splash::EngineKind::Cdrom && fromFile.pcdrvNet && fromFile.newestSplashpack == 31);
     const EngineInfo missing = splash::engineInfo(dir / "missing.ps-exe");
-    CHECK(missing.kind == splash::EngineKind::NotExe && !missing.pcdrvNet && missing.ramCapacity() == splash::kEngineRamCapacity);
+    CHECK(missing.kind == splash::EngineKind::NotExe && !missing.pcdrvNet &&
+          missing.ramCapacity() == splash::kEngineRamCapacity);
 
     // The RAM meter's capacity is the engine's on the stats.
     splash::ExportStats s;

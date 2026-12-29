@@ -1,6 +1,6 @@
-#include "test_helpers.hh"
-
 #include <algorithm>
+
+#include "test_helpers.hh"
 
 using namespace edtest;
 
@@ -60,7 +60,8 @@ void testDiscMusic() {
     // The pregap before each track is 150 zero sectors.
     bool pregapZero = true;
     for (uint32_t lba = info.dataSectors; lba < info.tracks[0].start; lba++)
-        pregapZero = pregapZero && std::all_of(rawSector(bin, lba), rawSector(bin, lba) + 2352, [](uint8_t v) { return v == 0; });
+        pregapZero = pregapZero &&
+                     std::all_of(rawSector(bin, lba), rawSector(bin, lba) + 2352, [](uint8_t v) { return v == 0; });
     CHECK(pregapZero);
 
     // The PCM, little-endian, starts at INDEX 01.
@@ -152,7 +153,8 @@ void testDiscSongs() {
 
     std::vector<std::string> errors;
     const std::vector<splash::DiscFile> files = splash::songFiles(
-        dir, {"music/gone.xm", "music/tune.xm", "music/again/TUNE.XM", "music/averylongname.xm", "music/junk.xm"}, errors);
+        dir, {"music/gone.xm", "music/tune.xm", "music/again/TUNE.XM", "music/averylongname.xm", "music/junk.xm"},
+        errors);
     CHECK(files.size() == 2 && files[0].path == "MUSIC/TUNE.XMP" && files[1].path == "MUSIC/TUNE.SMP");
     CHECK(errors.size() == 4);
     if (errors.size() == 4) {
@@ -165,7 +167,8 @@ void testDiscSongs() {
     // The meters' sizes, read again only when the list or a file changes.
     const std::vector<splash::SongSize> sizes = splash::songSizes(dir, {"music/junk.xm", "music/tune.xm"});
     CHECK(sizes.size() == 1 && sizes[0].name == "TUNE");
-    CHECK(sizes.size() == 1 && sizes[0].patterns == song.patterns.data.size() && sizes[0].samples == song.samples.data.size());
+    CHECK(sizes.size() == 1 && sizes[0].patterns == song.patterns.data.size() &&
+          sizes[0].samples == song.samples.data.size());
     editor::SongSizes read;
     auto settle = [&](const fs::path& root) {
         bool changed = read.update(root);

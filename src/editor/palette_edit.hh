@@ -17,9 +17,9 @@ class Document;
 
 // A texture's sidecar as the inspector sees it.
 struct PaletteSidecarState {
-    bool exists = false;            // the file is there
-    splash::PaletteSidecar side;    // parsed (default when absent or broken)
-    std::string error;              // why the file does not parse; side is default then
+    bool exists = false;          // the file is there
+    splash::PaletteSidecar side;  // parsed (default when absent or broken)
+    std::string error;            // why the file does not parse; side is default then
 };
 PaletteSidecarState loadPaletteSidecar(const std::filesystem::path& image);
 

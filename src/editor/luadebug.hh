@@ -59,13 +59,13 @@ struct DebugStop {
     int id = 0;
     int line = 0;
     std::string chunk;
-    std::vector<DebugVar> locals;   // locals, then upvalues
+    std::vector<DebugVar> locals;  // locals, then upvalues
     std::vector<DebugVar> globals;
 };
 
 // What the game's TTY says about the debugger, line by line.
 class DebugSession {
-public:
+  public:
     // One output line; true when it was a debugger line.
     bool feed(const std::string& line);
     // The game is stopped: a whole stop report arrived and no resume yet.
@@ -79,7 +79,7 @@ public:
     void resumed() { m_stopped = false; }
     void reset() { *this = DebugSession(); }
 
-private:
+  private:
     DebugStop m_stop, m_building;
     bool m_inReport = false, m_stopped = false, m_on = false;
     int m_stops = 0;

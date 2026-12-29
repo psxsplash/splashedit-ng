@@ -30,9 +30,9 @@ void testStandalonePlayer() {
     // editor draws them, no BIOS shell, a 2x (640 x 480) window.
     auto seeded = [&](const fs::path& out) {
         const nlohmann::json j = nlohmann::json::parse(read(out / "config" / "pcsx.json"), nullptr, false);
-        return j.is_object() && j["emulator"]["ShownAutoUpdateConfig"] == true && j["emulator"]["AutoUpdate"] == false &&
-               j["emulator"]["LinearFiltering"] == false && j["emulator"]["FastBoot"] == true && j["gui"]["WindowSizeX"] == 640 &&
-               j["gui"]["WindowSizeY"] == 480;
+        return j.is_object() && j["emulator"]["ShownAutoUpdateConfig"] == true &&
+               j["emulator"]["AutoUpdate"] == false && j["emulator"]["LinearFiltering"] == false &&
+               j["emulator"]["FastBoot"] == true && j["gui"]["WindowSizeX"] == 640 && j["gui"]["WindowSizeY"] == 480;
     };
     auto gameCopied = [&](const fs::path& out) {
         return read(out / "game" / "My Game.bin") == "raw sectors" &&
@@ -42,7 +42,8 @@ void testStandalonePlayer() {
     CHECK(splash::playerFileName("My: Game?") == "My Game");
     CHECK(splash::playerFileName(" ..\"$`%!*") == "Game");
     CHECK(splash::playerFileName("nul") == "nul Game" && splash::playerFileName("Con.txt") == "Con.txt Game");
-    CHECK(splash::playerFileName("Caf\xc3\xa9 ok.") == "Caf\xc3\xa9 ok" && splash::playerFileName("Caf\xc3\xa9", true) == "Caf");
+    CHECK(splash::playerFileName("Caf\xc3\xa9 ok.") == "Caf\xc3\xa9 ok" &&
+          splash::playerFileName("Caf\xc3\xa9", true) == "Caf");
 
     // Windows: Play runs pcsx-redux.main (editor::withDefaults); the whole folder goes, the .exe is started.
     {
@@ -64,8 +65,9 @@ void testStandalonePlayer() {
         CHECK(gameCopied(out) && seeded(out));
         const std::string bat = read(p.launcher);
         CHECK(bat.rfind("@echo off\r\n", 0) == 0);
-        CHECK(bat.find("start \"\" \"%~dp0redux\\pcsx-redux.exe\" -kiosk -run -iso \"%~dp0game\\My Game.cue\" -portable "
-                       "\"%~dp0config\"\r\n") != std::string::npos);
+        CHECK(
+            bat.find("start \"\" \"%~dp0redux\\pcsx-redux.exe\" -kiosk -run -iso \"%~dp0game\\My Game.cue\" -portable "
+                     "\"%~dp0config\"\r\n") != std::string::npos);
         CHECK(fs::is_regular_file(out / splash::kPlayerMarker));
         // The player folder inside the folder it copies would copy itself.
         splash::PlayerResult in = splash::writePlayer(bin, r / "pcsx-redux.exe", r / "player", "My Game");
@@ -85,18 +87,23 @@ void testStandalonePlayer() {
         CHECK(read(p.launcher) == read(stub) && read(p.launcher).size() == 16);
         CHECK(read(out / "config" / "launch.txt") == "redux/pcsx-redux.exe\ngame/My Game.cue\nconfig\n");
         CHECK(read(out / splash::kPlayerMarker) == "game\nredux\nconfig\nMy Game.exe\n");
-        CHECK(!fs::exists(out / "My Game.bat") && gameCopied(out) && seeded(out) && read(out / "redux" / "pcsx-redux.exe") == "exe");
+        CHECK(!fs::exists(out / "My Game.bat") && gameCopied(out) && seeded(out) &&
+              read(out / "redux" / "pcsx-redux.exe") == "exe");
         // Over it with the stub gone: the .bat, with a warning; the .exe goes.
-        splash::PlayerResult bat = splash::writePlayer(bin, r / "pcsx-redux.main", out, "My Game", dir / "stub" / "gone.exe");
+        splash::PlayerResult bat =
+            splash::writePlayer(bin, r / "pcsx-redux.main", out, "My Game", dir / "stub" / "gone.exe");
         CHECK(bat.error.empty() && bat.launcher == out / "My Game.bat" && fs::is_regular_file(bat.launcher));
-        CHECK(bat.warnings.size() == 1 && bat.warnings[0].find("gone.exe is missing: the player starts from a .bat") != std::string::npos);
+        CHECK(bat.warnings.size() == 1 &&
+              bat.warnings[0].find("gone.exe is missing: the player starts from a .bat") != std::string::npos);
         CHECK(!fs::exists(out / "My Game.exe") && !fs::exists(out / "config" / "launch.txt"));
         CHECK(read(out / splash::kPlayerMarker) == "game\nredux\nconfig\nMy Game.bat\n");
 #ifndef _WIN32
         // An icon off Windows: the .exe all the same, the stub's icon kept, saying so.
         const std::vector<uint32_t> icon(256, 0xff0000ffu);
-        splash::PlayerResult ic = splash::writePlayer(bin, r / "pcsx-redux.main", dir / "out-exe-icon", "My Game", stub, &icon);
-        CHECK(ic.error.empty() && ic.launcher == dir / "out-exe-icon" / "My Game.exe" && read(ic.launcher) == read(stub));
+        splash::PlayerResult ic =
+            splash::writePlayer(bin, r / "pcsx-redux.main", dir / "out-exe-icon", "My Game", stub, &icon);
+        CHECK(ic.error.empty() && ic.launcher == dir / "out-exe-icon" / "My Game.exe" &&
+              read(ic.launcher) == read(stub));
         CHECK(ic.warnings.size() == 1 && ic.warnings[0].find("keeps the default icon") != std::string::npos);
         std::string error;
         CHECK(!splash::setExeIcon(ic.launcher, icon, error) && error.find("Windows only") != std::string::npos);
@@ -117,7 +124,8 @@ void testStandalonePlayer() {
               read(copied / "Frameworks" / "libSDL3.dylib") == "dylib");
         CHECK(gameCopied(out) && seeded(out) && executable(p.launcher) && executable(copied / "MacOS" / "PCSX-Redux"));
         const std::string sh = read(p.launcher);
-        CHECK(sh.rfind("#!/bin/sh\n", 0) == 0 && sh.find("here=$(cd \"$(dirname \"$0\")\" && pwd)\n") != std::string::npos);
+        CHECK(sh.rfind("#!/bin/sh\n", 0) == 0 &&
+              sh.find("here=$(cd \"$(dirname \"$0\")\" && pwd)\n") != std::string::npos);
         CHECK(sh.find("exec \"$here\"/\"redux/PCSX-Redux.app/Contents/MacOS/PCSX-Redux\" -kiosk -run -iso "
                       "\"$here\"/\"game/My Game.cue\" -portable \"$here\"/\"config\"\n") != std::string::npos);
     }
@@ -131,7 +139,8 @@ void testStandalonePlayer() {
         fs::create_symlink("usr/bin/pcsx-redux", r / "pcsx-redux.AppDir" / "AppRun", ec);
         if (!ec) fs::create_symlink("pcsx-redux.AppDir/AppRun", r / "pcsx-redux", ec);
         if (ec) {
-            std::fprintf(stderr, "testStandalonePlayer: no symlinks here (%s), AppDir case skipped\n", ec.message().c_str());
+            std::fprintf(stderr, "testStandalonePlayer: no symlinks here (%s), AppDir case skipped\n",
+                         ec.message().c_str());
         } else {
             splash::ReduxInstall ri;
             std::string error;
@@ -142,15 +151,16 @@ void testStandalonePlayer() {
                   ri.kind == splash::ReduxKind::AppDir && ri.root.filename() == "pcsx-redux.AppDir");
             const fs::path out = dir / "out-lin";
             splash::PlayerResult p = splash::writePlayer(bin, r / "pcsx-redux", out, "My Game");
-            CHECK(p.error.empty() && p.warnings.empty() && p.os == splash::PlayerOs::Linux && p.launcher == out / "My Game.sh");
+            CHECK(p.error.empty() && p.warnings.empty() && p.os == splash::PlayerOs::Linux &&
+                  p.launcher == out / "My Game.sh");
             const fs::path appdir = out / "redux" / "pcsx-redux.AppDir";
             CHECK(fs::is_symlink(appdir / "AppRun") && fs::read_symlink(appdir / "AppRun") == "usr/bin/pcsx-redux");
             CHECK(read(appdir / "AppRun") == "elf" && read(appdir / "usr" / "lib" / "libfoo.so") == "so");
             CHECK(!fs::exists(out / "redux" / "pcsx-redux"));  // the AppDir, not the bundle's folder
             CHECK(gameCopied(out) && seeded(out) && executable(p.launcher));
-            CHECK(read(p.launcher).find("exec \"$here\"/\"redux/pcsx-redux.AppDir/AppRun\" -kiosk -run -iso "
-                                        "\"$here\"/\"game/My Game.cue\" -portable \"$here\"/\"config\"\n") !=
-                  std::string::npos);
+            CHECK(read(p.launcher)
+                      .find("exec \"$here\"/\"redux/pcsx-redux.AppDir/AppRun\" -kiosk -run -iso "
+                            "\"$here\"/\"game/My Game.cue\" -portable \"$here\"/\"config\"\n") != std::string::npos);
 
             // Written again under another title: what the first export wrote
             // is replaced, a file someone added stays.
@@ -166,20 +176,28 @@ void testStandalonePlayer() {
     // Anything else (an AppImage) is copied on its own.
     {
         const fs::path img = dir / "img" / "pcsx-redux-x86_64.AppImage";
-        write(img, std::string("\x7f" "ELF\x02\x01\x01\0AI\x02", 11) + "rest");
+        write(img, std::string("\x7f"
+                               "ELF\x02\x01\x01\0AI\x02",
+                               11) +
+                       "rest");
         const fs::path out = dir / "out-img";
         splash::PlayerResult p = splash::writePlayer(bin, img, out, "My Game");
         CHECK(p.error.empty());
-        CHECK(read(out / "redux" / "pcsx-redux-x86_64.AppImage").size() == 15 && executable(out / "redux" / "pcsx-redux-x86_64.AppImage"));
+        CHECK(read(out / "redux" / "pcsx-redux-x86_64.AppImage").size() == 15 &&
+              executable(out / "redux" / "pcsx-redux-x86_64.AppImage"));
         CHECK(gameCopied(out) && seeded(out) && executable(p.launcher));
 #if !defined(_WIN32) && !defined(__APPLE__)
-        CHECK(p.launcher == out / "My Game.sh" && p.warnings.size() == 1 && p.warnings[0].find("FUSE") != std::string::npos);
-        CHECK(read(p.launcher).find("exec \"$here\"/\"redux/pcsx-redux-x86_64.AppImage\" -kiosk -run -iso ") != std::string::npos);
+        CHECK(p.launcher == out / "My Game.sh" && p.warnings.size() == 1 &&
+              p.warnings[0].find("FUSE") != std::string::npos);
+        CHECK(read(p.launcher).find("exec \"$here\"/\"redux/pcsx-redux-x86_64.AppImage\" -kiosk -run -iso ") !=
+              std::string::npos);
 #endif
         // Not an AppImage: the libraries it needs are not copied with it, so it says so.
         write(dir / "plain" / "pcsx-redux", "elf");
-        splash::PlayerResult lone = splash::writePlayer(bin, dir / "plain" / "pcsx-redux", dir / "out-plain", "My Game");
-        CHECK(lone.error.empty() && lone.warnings.size() == 1 && lone.warnings[0].find("libraries") != std::string::npos);
+        splash::PlayerResult lone =
+            splash::writePlayer(bin, dir / "plain" / "pcsx-redux", dir / "out-plain", "My Game");
+        CHECK(lone.error.empty() && lone.warnings.size() == 1 &&
+              lone.warnings[0].find("libraries") != std::string::npos);
     }
 
     // A folder holding anything but a player export is refused, and left as it was.
@@ -200,8 +218,8 @@ void testStandalonePlayer() {
     // No pcsx-redux, or no disc.
     splash::PlayerResult none = splash::writePlayer(bin, dir / "nothing" / "pcsx-redux", dir / "out-none", "My Game");
     CHECK(none.error.find("pcsx-redux not found") != std::string::npos && !fs::exists(dir / "out-none"));
-    splash::PlayerResult nodisc =
-        splash::writePlayer(dir / "disc" / "gone.bin", dir / "img" / "pcsx-redux-x86_64.AppImage", dir / "out-nodisc", "My Game");
+    splash::PlayerResult nodisc = splash::writePlayer(
+        dir / "disc" / "gone.bin", dir / "img" / "pcsx-redux-x86_64.AppImage", dir / "out-nodisc", "My Game");
     CHECK(nodisc.error.find("disc image not found") != std::string::npos && !fs::exists(dir / "out-nodisc"));
 }
 
@@ -235,12 +253,14 @@ void testPlayerOptions() {
         CHECK(parse(splash::reduxConfig(o, error))["gui"]["WindowSizeX"] == 640);
         // The project's own: its keys win, the rest stays, null removes one.
         o = splash::PlayerOptions();
-        o.reduxConfig = R"({"emulator":{"FastBoot":false,"Dither":0,"AutoUpdate":null},"gui":{"WindowSizeX":1000},"extra":[1]})";
+        o.reduxConfig =
+            R"({"emulator":{"FastBoot":false,"Dither":0,"AutoUpdate":null},"gui":{"WindowSizeX":1000},"extra":[1]})";
         nlohmann::json m = parse(splash::reduxConfig(o, error));
         CHECK(error.empty() && m["emulator"]["FastBoot"] == false && m["emulator"]["Dither"] == 0);
         CHECK(!m["emulator"].contains("AutoUpdate") && m["emulator"]["ShownAutoUpdateConfig"] == true &&
               m["emulator"]["LinearFiltering"] == false);
-        CHECK(m["gui"]["WindowSizeX"] == 1000 && m["gui"]["WindowSizeY"] == 480 && m["extra"] == nlohmann::json::array({1}));
+        CHECK(m["gui"]["WindowSizeX"] == 1000 && m["gui"]["WindowSizeY"] == 480 &&
+              m["extra"] == nlohmann::json::array({1}));
         o.reduxConfig = "{not json";
         CHECK(splash::reduxConfig(o, error).empty() && error == "it is not valid JSON");
         o.reduxConfig = "[1, 2]";
@@ -260,11 +280,15 @@ void testPlayerOptions() {
         o.reduxConfig = R"({"emulator":{"Dither":0}})";
         const fs::path out = dir / "out";
         splash::PlayerResult p = splash::writePlayer(bin, redux, out, "My Game", {}, o);
-        const std::string ext = p.os == splash::PlayerOs::Windows ? ".bat" : p.os == splash::PlayerOs::Mac ? ".command" : ".sh";
+        const std::string ext = p.os == splash::PlayerOs::Windows ? ".bat"
+                                : p.os == splash::PlayerOs::Mac   ? ".command"
+                                                                  : ".sh";
         CHECK(p.error.empty() && p.launcher == out / ("start here" + ext) && fs::is_regular_file(p.launcher));
-        CHECK(!fs::exists(out / ("My Game" + ext)) && read(out / splash::kPlayerMarker) == "game\nredux\nconfig\nstart here" + ext + "\n");
+        CHECK(!fs::exists(out / ("My Game" + ext)) &&
+              read(out / splash::kPlayerMarker) == "game\nredux\nconfig\nstart here" + ext + "\n");
         nlohmann::json c = parse(read(out / "config" / "pcsx.json"));
-        CHECK(c["emulator"]["FastBoot"] == false && c["emulator"]["Dither"] == 0 && c["emulator"]["LinearFiltering"] == false);
+        CHECK(c["emulator"]["FastBoot"] == false && c["emulator"]["Dither"] == 0 &&
+              c["emulator"]["LinearFiltering"] == false);
         // Bad project JSON: refused before anything is written.
         o.reduxConfig = "nope";
         splash::PlayerResult bad = splash::writePlayer(bin, redux, dir / "out-bad", "My Game", {}, o);
@@ -275,12 +299,15 @@ void testPlayerOptions() {
         write(stub, "MZ stub");
         o = splash::PlayerOptions();
         o.exeName = "Launch Me";
-        splash::PlayerResult w = splash::writePlayer(bin, dir / "win" / "pcsx-redux.exe", dir / "out-win", "My Game", stub, o);
-        CHECK(w.error.empty() && w.warnings.empty() && w.launcher == dir / "out-win" / "Launch Me.exe" && read(w.launcher) == "MZ stub");
+        splash::PlayerResult w =
+            splash::writePlayer(bin, dir / "win" / "pcsx-redux.exe", dir / "out-win", "My Game", stub, o);
+        CHECK(w.error.empty() && w.warnings.empty() && w.launcher == dir / "out-win" / "Launch Me.exe" &&
+              read(w.launcher) == "MZ stub");
 #ifndef _WIN32
         // Details off Windows: the stub as it is, saying so.
         o.details.product = "My Game";
-        splash::PlayerResult wd = splash::writePlayer(bin, dir / "win" / "pcsx-redux.exe", dir / "out-win", "My Game", stub, o);
+        splash::PlayerResult wd =
+            splash::writePlayer(bin, dir / "win" / "pcsx-redux.exe", dir / "out-win", "My Game", stub, o);
         CHECK(wd.error.empty() && read(wd.launcher) == "MZ stub" && wd.warnings.size() == 1 &&
               wd.warnings[0].find("keeps the default details") != std::string::npos);
 #endif
@@ -306,12 +333,12 @@ void testPlayerOptions() {
         s.windowScale = 3;
         CHECK(splash::writePlayerSettings(f, s));
         nlohmann::json j = parse(read(f));
-        CHECK(j["name"] == "Caf\xc3\xa9" && j["exe"] == "cafe" && j["linearFiltering"] == true && j["fastBoot"] == false &&
-              j["windowScale"] == 3 && j["pcsxJson"] == "player/pcsx.json");
+        CHECK(j["name"] == "Caf\xc3\xa9" && j["exe"] == "cafe" && j["linearFiltering"] == true &&
+              j["fastBoot"] == false && j["windowScale"] == 3 && j["pcsxJson"] == "player/pcsx.json");
         const splash::PlayerSettings back = splash::readPlayerSettings(f);
         CHECK(back.name == s.name && back.exe == s.exe && back.icon == s.icon && back.company == s.company &&
-              back.version == s.version && back.copyright == s.copyright && back.pcsxJson == s.pcsxJson && back.linearFiltering &&
-              !back.fastBoot && back.windowScale == 3);
+              back.version == s.version && back.copyright == s.copyright && back.pcsxJson == s.pcsxJson &&
+              back.linearFiltering && !back.fastBoot && back.windowScale == 3);
         CHECK(editor::loadPlayerSettings(f.parent_path()).exe == "cafe");
         write(f, R"({"name": 3, "fastBoot": "no", "windowScale": 7, "exe": "ok"})");
         const splash::PlayerSettings wrong = splash::readPlayerSettings(f);
@@ -338,19 +365,22 @@ void testPlayerOptions() {
         s.fastBoot = false;
         splash::PlayerOptions o;
         CHECK(splash::playerOptions(s, root, "The Game", o).empty());
-        CHECK(o.exeName == "go" && !o.fastBoot && o.details.product == "The Game" && o.details.description == "The Game" &&
-              o.details.company == "Co" && o.details.version == "1.2");
+        CHECK(o.exeName == "go" && !o.fastBoot && o.details.product == "The Game" &&
+              o.details.description == "The Game" && o.details.company == "Co" && o.details.version == "1.2");
         CHECK(o.icon.size == 4 && o.icon.rgba.size() == 16);
         // Centred: row 0 and 3 clear, row 1 red, row 2 blue.
-        CHECK(o.icon.rgba[0] == 0 && o.icon.rgba[12] == 0 && o.icon.rgba[4] == 0xff0000ffu && o.icon.rgba[8] == 0xffff0000u);
+        CHECK(o.icon.rgba[0] == 0 && o.icon.rgba[12] == 0 && o.icon.rgba[4] == 0xff0000ffu &&
+              o.icon.rgba[8] == 0xffff0000u);
         CHECK(parse(o.reduxConfig) == parse(R"({"emulator":{"Dither":0}})"));
         s.icon = "textures/gone.png";
         s.pcsxJson = "player/gone.json";
         const std::string e = splash::playerOptions(s, root, "The Game", o);
         CHECK(e.find("the player's icon textures/gone.png cannot be read") == 0 &&
-              e.find("the player's pcsx.json player/gone.json is not used: it cannot be read or is empty") != std::string::npos);
+              e.find("the player's pcsx.json player/gone.json is not used: it cannot be read or is empty") !=
+                  std::string::npos);
         CHECK(o.icon.size == 0 && o.reduxConfig.empty() && o.exeName == "go");
-        CHECK(splash::squareIcon({1, 2}, 1, 2).size == 2 && splash::squareIcon({1, 2}, 1, 2).rgba == std::vector<uint32_t>({1, 0, 2, 0}));
+        CHECK(splash::squareIcon({1, 2}, 1, 2).size == 2 &&
+              splash::squareIcon({1, 2}, 1, 2).rgba == std::vector<uint32_t>({1, 0, 2, 0}));
         CHECK(splash::squareIcon({1, 2}, 3, 3).size == 0);
     }
 
@@ -384,9 +414,12 @@ void testPlayerOptions() {
             }
             return out;
         };
-        CHECK(value("ProductName") == "My Game" && value("FileDescription") == "My Caf?" && value("CompanyName") == "Co");
-        CHECK(value("FileVersion") == "1.2.3" && value("OriginalFilename") == "go.exe" && value("LegalCopyright") == "<none>");
-        CHECK(bytes.find(wide("Translation")) != std::string::npos && bytes.find(wide("040904b0")) != std::string::npos);
+        CHECK(value("ProductName") == "My Game" && value("FileDescription") == "My Caf?" &&
+              value("CompanyName") == "Co");
+        CHECK(value("FileVersion") == "1.2.3" && value("OriginalFilename") == "go.exe" &&
+              value("LegalCopyright") == "<none>");
+        CHECK(bytes.find(wide("Translation")) != std::string::npos &&
+              bytes.find(wide("040904b0")) != std::string::npos);
         // A version that is not up to four numbers: 0.0.0.0, the text as it is.
         d.version = "1.2.x";
         const std::vector<uint8_t> z = splash::versionResource(d, "go.exe");
@@ -438,7 +471,8 @@ void testPlayerWindow() {
         uint32_t a = 1, b = 0;
         for (unsigned char c : raw) a = (a + c) % 65521, b = (b + a) % 65521;
         z += be32(b << 16 | a);
-        return std::string("\x89PNG\r\n\x1a\n", 8) + chunk("IHDR", be32(uint32_t(w)) + be32(uint32_t(h)) + std::string("\x08\x02\x00\x00\x00", 5)) +
+        return std::string("\x89PNG\r\n\x1a\n", 8) +
+               chunk("IHDR", be32(uint32_t(w)) + be32(uint32_t(h)) + std::string("\x08\x02\x00\x00\x00", 5)) +
                chunk("IDAT", z) + chunk("IEND", "");
     };
     auto byteAt = [](const std::string& s, size_t i) { return i < s.size() ? int(uint8_t(s[i])) : -1; };
@@ -488,7 +522,8 @@ void testPlayerWindow() {
 
     // The project's pcsx.json wins over both.
     {
-        write(root / "player" / "own-pcsx.json", R"({"gui":{"WindowTitle":"Custom Title","WindowIcon":"own-icon.png"}})");
+        write(root / "player" / "own-pcsx.json",
+              R"({"gui":{"WindowTitle":"Custom Title","WindowIcon":"own-icon.png"}})");
         splash::PlayerSettings s;
         s.name = "Night Drive";
         s.icon = "art/badge-rgb.png";
@@ -497,7 +532,8 @@ void testPlayerWindow() {
         CHECK(splash::playerOptions(s, root, s.name, o).empty());
         CHECK(splash::writePlayer(bin, redux, dir / "out-own", s.name, {}, o).error.empty());
         nlohmann::json c = parse(read(dir / "out-own" / "config" / "pcsx.json"));
-        CHECK(c["gui"]["WindowTitle"] == "Custom Title" && c["gui"]["WindowIcon"] == "own-icon.png" && c["gui"]["WindowSizeY"] == 480);
+        CHECK(c["gui"]["WindowTitle"] == "Custom Title" && c["gui"]["WindowIcon"] == "own-icon.png" &&
+              c["gui"]["WindowSizeY"] == 480);
         // null removes them: pcsx-redux's own.
         o.reduxConfig = R"({"gui":{"WindowTitle":null,"WindowIcon":null}})";
         std::string error;
@@ -590,7 +626,8 @@ void testWebExport() {
         CHECK(!fs::exists(out / "game" / "My Game.bin") && read(out / "game" / "Other.bin") == "other sectors");
         CHECK(read(out / "keep.txt") == "mine");
         const std::string page = read(out / "index.html");
-        CHECK(page.find("<title>Second</title>") != std::string::npos && page.find("var cue = \"Other.cue\";") != std::string::npos);
+        CHECK(page.find("<title>Second</title>") != std::string::npos &&
+              page.find("var cue = \"Other.cue\";") != std::string::npos);
     }
 }
 
@@ -625,14 +662,17 @@ void testWebLinkExport() {
         CHECK(has(page, "<title>Tom &amp; &lt;Game&gt;</title>"));
         // The redirect: the base, ?cue= and the cue's address made absolute against the page's.
         CHECK(has(page, "var redux = \"https://tools.psx.dev/redux/\";"));
-        CHECK(has(page, "var to = redux + '?cue=' + encodeURIComponent(new URL(\"game/My%20Game.cue\", location.href).href);"));
+        CHECK(
+            has(page,
+                "var to = redux + '?cue=' + encodeURIComponent(new URL(\"game/My%20Game.cue\", location.href).href);"));
         CHECK(has(page, "location.replace(to);") && has(page, "go.href = to;"));
         CHECK(has(page, "<a id=\"go\" href=\"https://tools.psx.dev/redux/\">"));
         CHECK(has(page, "Access-Control-Allow-Origin"));
         CHECK(has(page, "location.protocol === 'file:'"));
         // Served from this computer or its network, or over http: a note, no redirect, the link kept.
         CHECK(has(page, "function isLocalHost(h) {") && has(page, "} else if (isLocalHost(location.hostname)) {"));
-        CHECK(has(page, "h === 'localhost'") && has(page, "a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31)") &&
+        CHECK(has(page, "h === 'localhost'") &&
+              has(page, "a === 127 || a === 10 || (a === 172 && b >= 16 && b <= 31)") &&
               has(page, "(a === 192 && b === 168) || (a === 169 && b === 254)") && has(page, "/\\.local$/"));
         CHECK(has(page, "This game has to be on a public web host: the browser blocks the public pcsx-redux site"));
         CHECK(has(page, "} else if (location.protocol === 'http:') {") &&
@@ -650,7 +690,8 @@ void testWebLinkExport() {
         write(dir / "disc3" / "Level #2.cue", "FILE \"Level #2.bin\" BINARY\r\n");
         const fs::path out = dir / "out-hash";
         CHECK(splash::writeWebLink(hash, out, "Level #2").empty());
-        CHECK(read(out / "game" / "Level 2.bin") == "level two" && read(out / "game" / "Level 2.cue") == "FILE \"Level 2.bin\" BINARY\r\n");
+        CHECK(read(out / "game" / "Level 2.bin") == "level two" &&
+              read(out / "game" / "Level 2.cue") == "FILE \"Level 2.bin\" BINARY\r\n");
         CHECK(has(read(out / "index.html"), "new URL(\"game/Level%202.cue\", location.href)"));
     }
     // The cue's name cannot end the script.
@@ -660,7 +701,8 @@ void testWebLinkExport() {
         CHECK(has(splash::writeWebLink(dir / "disc" / "gone.bin", dir / "out-nodisc", "x"), "disc image not found") &&
               !fs::exists(dir / "out-nodisc"));
         write(dir / "busy" / "notes.txt", "x");
-        CHECK(has(splash::writeWebLink(bin, dir / "busy", "x"), "holds no web export") && !fs::exists(dir / "busy" / "index.html"));
+        CHECK(has(splash::writeWebLink(bin, dir / "busy", "x"), "holds no web export") &&
+              !fs::exists(dir / "busy" / "index.html"));
         CHECK(!splash::writeWebLink(bin, dir / "disc", "x").empty() && !fs::exists(dir / "disc" / "index.html"));
     }
     // Over an Export for the Web: the emulator it copied goes, anything else stays.
@@ -670,7 +712,8 @@ void testWebLinkExport() {
         CHECK(splash::writeWeb(bin, redux, out, "Full").empty() && fs::exists(out / "pcsx-redux.wasm"));
         write(out / "keep.txt", "mine");
         CHECK(splash::writeWebLink(bin, out, "Link").empty());
-        CHECK(!fs::exists(out / "pcsx-redux.wasm") && !fs::exists(out / "enable-threads.js") && read(out / "keep.txt") == "mine");
+        CHECK(!fs::exists(out / "pcsx-redux.wasm") && !fs::exists(out / "enable-threads.js") &&
+              read(out / "keep.txt") == "mine");
         CHECK(has(read(out / "index.html"), "<title>Link</title>") && fs::exists(out / "game" / "My Game.bin"));
     }
 }
@@ -693,19 +736,24 @@ void testPlayerArgs() {
     write(stub, "MZ stub");
     const std::string args = "-dofile \"redux/patch.lua\"";
 
-    CHECK(splash::emulatorArgsLine("  -a\r\n-b\t\"c d\"  ") == "-a  -b \"c d\"" && splash::emulatorArgsLine(" \n ").empty());
+    CHECK(splash::emulatorArgsLine("  -a\r\n-b\t\"c d\"  ") == "-a  -b \"c d\"" &&
+          splash::emulatorArgsLine(" \n ").empty());
     // No arguments: launch.txt and the launchers exactly as before.
-    CHECK(splash::launchConfig("pcsx-redux.exe", "game/g.cue", "config") == "redux/pcsx-redux.exe\ngame/g.cue\nconfig\n");
-    CHECK(splash::launchConfig("pcsx-redux.exe", "game/g.cue", "config", " \n") == "redux/pcsx-redux.exe\ngame/g.cue\nconfig\n");
+    CHECK(splash::launchConfig("pcsx-redux.exe", "game/g.cue", "config") ==
+          "redux/pcsx-redux.exe\ngame/g.cue\nconfig\n");
+    CHECK(splash::launchConfig("pcsx-redux.exe", "game/g.cue", "config", " \n") ==
+          "redux/pcsx-redux.exe\ngame/g.cue\nconfig\n");
     CHECK(splash::launchConfig("pcsx-redux.exe", "game/g.cue", "config", args + "\n") ==
           "redux/pcsx-redux.exe\ngame/g.cue\nconfig\n-dofile \"redux/patch.lua\"\n");
-    CHECK(has(splash::launcherText(splash::PlayerOs::Windows, "pcsx-redux.exe", "game/g.cue", "config"),
-              "cd /d \"%~dp0\"\r\nstart \"\" \"%~dp0redux\\pcsx-redux.exe\" -kiosk -run -iso \"%~dp0game\\g.cue\" -portable "
-              "\"%~dp0config\"\r\n"));
+    CHECK(has(
+        splash::launcherText(splash::PlayerOs::Windows, "pcsx-redux.exe", "game/g.cue", "config"),
+        "cd /d \"%~dp0\"\r\nstart \"\" \"%~dp0redux\\pcsx-redux.exe\" -kiosk -run -iso \"%~dp0game\\g.cue\" -portable "
+        "\"%~dp0config\"\r\n"));
     CHECK(has(splash::launcherText(splash::PlayerOs::Windows, "pcsx-redux.exe", "game/g.cue", "config", args),
               "-portable \"%~dp0config\" -dofile \"redux/patch.lua\"\r\n"));
     CHECK(has(splash::launcherText(splash::PlayerOs::Mac, "R.app/Contents/MacOS/R", "game/g.cue", "config", args),
-              "cd \"$here\" || exit 1\nexec \"$here\"/\"redux/R.app/Contents/MacOS/R\" -kiosk -run -iso \"$here\"/\"game/g.cue\" "
+              "cd \"$here\" || exit 1\nexec \"$here\"/\"redux/R.app/Contents/MacOS/R\" -kiosk -run -iso "
+              "\"$here\"/\"game/g.cue\" "
               "-portable \"$here\"/\"config\" -dofile \"redux/patch.lua\"\n"));
 
     // The extra files: a redux folder merged into the player's, a file of its own.
@@ -719,12 +767,14 @@ void testPlayerArgs() {
         const fs::path out = dir / "out-exe";
         splash::PlayerResult p = splash::writePlayer(bin, win / "pcsx-redux.exe", out, "My Game", stub, o);
         CHECK(p.error.empty() && p.launcher == out / "My Game.exe");
-        CHECK(read(out / "config" / "launch.txt") == "redux/pcsx-redux.exe\ngame/My Game.cue\nconfig\n-dofile \"redux/patch.lua\"\n");
+        CHECK(read(out / "config" / "launch.txt") ==
+              "redux/pcsx-redux.exe\ngame/My Game.cue\nconfig\n-dofile \"redux/patch.lua\"\n");
         CHECK(read(out / "redux" / "patch.lua") == "-- keys" && read(out / "redux" / "pcsx-redux.exe") == "exe" &&
               read(out / "manual.txt") == "read me");
         CHECK(read(out / splash::kPlayerMarker) == "game\nredux\nconfig\nMy Game.exe\nmanual.txt\n");
         // Again without them: what they put there goes, launch.txt is three lines.
-        splash::PlayerResult plain = splash::writePlayer(bin, win / "pcsx-redux.exe", out, "My Game", stub, splash::PlayerOptions());
+        splash::PlayerResult plain =
+            splash::writePlayer(bin, win / "pcsx-redux.exe", out, "My Game", stub, splash::PlayerOptions());
         CHECK(plain.error.empty() && !fs::exists(out / "manual.txt") && !fs::exists(out / "redux" / "patch.lua"));
         CHECK(read(out / "config" / "launch.txt") == "redux/pcsx-redux.exe\ngame/My Game.cue\nconfig\n");
         // A file of someone's where an extra file goes: refused, theirs kept.
@@ -738,31 +788,39 @@ void testPlayerArgs() {
         CHECK(has(over.error, "would replace") && has(over.error, "pcsx.json"));
         fs::remove_all(extra / "config");
         write(extra / "config", "a file, not a folder");
-        CHECK(has(splash::writePlayer(bin, win / "pcsx-redux.exe", out, "My Game", stub, o).error, "the extra file config would replace"));
+        CHECK(has(splash::writePlayer(bin, win / "pcsx-redux.exe", out, "My Game", stub, o).error,
+                  "the extra file config would replace"));
         fs::remove(extra / "config");
-        CHECK(splash::writePlayer(bin, win / "pcsx-redux.exe", out, "My Game", stub, o).error.empty() && read(out / "manual.txt") == "read me");
+        CHECK(splash::writePlayer(bin, win / "pcsx-redux.exe", out, "My Game", stub, o).error.empty() &&
+              read(out / "manual.txt") == "read me");
         // The two folders inside one another.
         splash::PlayerOptions inside = o;
         inside.extraFiles = out / "files";
         fs::create_directories(inside.extraFiles);
-        CHECK(has(splash::writePlayer(bin, win / "pcsx-redux.exe", out, "My Game", stub, inside).error, "inside one another"));
-        CHECK(has(splash::writePlayer(bin, win / "pcsx-redux.exe", extra / "out", "My Game", stub, o).error, "inside one another"));
+        CHECK(has(splash::writePlayer(bin, win / "pcsx-redux.exe", out, "My Game", stub, inside).error,
+                  "inside one another"));
+        CHECK(has(splash::writePlayer(bin, win / "pcsx-redux.exe", extra / "out", "My Game", stub, o).error,
+                  "inside one another"));
         inside.extraFiles = dir / "gone";
-        CHECK(has(splash::writePlayer(bin, win / "pcsx-redux.exe", dir / "out-gone", "My Game", stub, inside).error, "is not a folder"));
+        CHECK(has(splash::writePlayer(bin, win / "pcsx-redux.exe", dir / "out-gone", "My Game", stub, inside).error,
+                  "is not a folder"));
     }
     // The .bat: the arguments at the end of its command.
     {
         const fs::path out = dir / "out-bat";
         splash::PlayerResult p = splash::writePlayer(bin, win / "pcsx-redux.exe", out, "My Game", {}, o);
         CHECK(p.error.empty() && p.launcher == out / "My Game.bat");
-        CHECK(has(read(p.launcher), "-portable \"%~dp0config\" -dofile \"redux/patch.lua\"\r\n") && !fs::exists(out / "config" / "launch.txt"));
+        CHECK(has(read(p.launcher), "-portable \"%~dp0config\" -dofile \"redux/patch.lua\"\r\n") &&
+              !fs::exists(out / "config" / "launch.txt"));
     }
 #ifndef _WIN32
     // The .sh, run from another folder: it starts pcsx-redux in the player
     // folder, so the relative path in the arguments finds the copied file.
     {
         const fs::path fake = dir / "fake" / "pcsx-redux";
-        write(fake, "#!/bin/sh\npwd > \"$FAKE_LOG\"\nfor a in \"$@\"; do echo \"$a\"; done >> \"$FAKE_LOG\"\ntest -f redux/patch.lua && echo found >> \"$FAKE_LOG\"\n");
+        write(fake,
+              "#!/bin/sh\npwd > \"$FAKE_LOG\"\nfor a in \"$@\"; do echo \"$a\"; done >> \"$FAKE_LOG\"\ntest -f "
+              "redux/patch.lua && echo found >> \"$FAKE_LOG\"\n");
         const fs::path out = dir / "out-sh";
         splash::PlayerResult p = splash::writePlayer(bin, fake, out, "My Game", {}, o);
         CHECK(p.error.empty() && p.launcher.extension() != ".exe");
@@ -791,9 +849,11 @@ void testPlayerArgs() {
         const splash::PlayerSettings back = splash::readPlayerSettings(f);
         CHECK(back.emulatorArgs == args && back.extraFiles == "player/files");
         splash::PlayerOptions po;
-        CHECK(splash::playerOptions(back, root, "G", po).empty() && po.emulatorArgs == args && po.extraFiles == root / "player" / "files");
+        CHECK(splash::playerOptions(back, root, "G", po).empty() && po.emulatorArgs == args &&
+              po.extraFiles == root / "player" / "files");
         s.extraFiles = "player/nothing";
-        CHECK(splash::playerOptions(s, root, "G", po) == "the player's extra files player/nothing are not copied: it is not a folder" &&
+        CHECK(splash::playerOptions(s, root, "G", po) ==
+                  "the player's extra files player/nothing are not copied: it is not a folder" &&
               po.extraFiles.empty());
     }
 }

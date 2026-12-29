@@ -30,7 +30,8 @@ bool SongSizes::update(const fs::path& projectRoot) {
     if (stamps == m_stamps) return false;
     m_stamps = std::move(stamps);
     m_job = std::async(std::launch::async, [projectRoot] {
-        return projectRoot.empty() ? std::vector<splash::SongSize>{} : splash::songSizes(projectRoot, loadDiscSettings(projectRoot).songs);
+        return projectRoot.empty() ? std::vector<splash::SongSize>{}
+                                   : splash::songSizes(projectRoot, loadDiscSettings(projectRoot).songs);
     });
     return false;
 }

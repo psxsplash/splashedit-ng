@@ -6,10 +6,9 @@
 namespace splash {
 
 bool isLuaName(const std::string& s) {
-    static const std::set<std::string> kKeywords = {"and",  "break", "do",     "else",   "elseif", "end",
-                                                    "false", "for",  "function", "goto", "if",     "in",
-                                                    "local", "nil",  "not",    "or",     "repeat", "return",
-                                                    "then",  "true", "until",  "while"};
+    static const std::set<std::string> kKeywords = {
+        "and", "break", "do",  "else", "elseif", "end",    "false",  "for",  "function", "goto",  "if",
+        "in",  "local", "nil", "not",  "or",     "repeat", "return", "then", "true",     "until", "while"};
     if (s.empty()) return false;
     auto alpha = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_'; };
     if (!alpha(s[0])) return false;
@@ -33,8 +32,7 @@ std::vector<std::string> timelineEventProblems(const std::vector<TimelineEvent>&
             out.push_back("timeline event '" + e.name + "': id " + std::to_string(e.id) +
                           " is outside -32768..32767 (the key holds an int16)");
         else if (!ids.insert(e.id).second)
-            out.push_back("timeline event '" + e.name + "': id " + std::to_string(e.id) +
-                          " is used by another event");
+            out.push_back("timeline event '" + e.name + "': id " + std::to_string(e.id) + " is used by another event");
     }
     return out;
 }
@@ -55,9 +53,10 @@ std::vector<std::string> timelineEventRefWarnings(const std::string& script, con
     std::set<std::string> said;
     for (const TableRef& r : refs) {
         if (r.name.empty() || !said.insert(r.name).second) continue;
-        if (std::any_of(events.begin(), events.end(), [&](const TimelineEvent& e) { return e.name == r.name; })) continue;
-        out.push_back(script + " line " + std::to_string(r.line) + ": TimelineEvents." + r.name + ": the scene has no Timeline event named '" +
-                      r.name + "', so this is nil");
+        if (std::any_of(events.begin(), events.end(), [&](const TimelineEvent& e) { return e.name == r.name; }))
+            continue;
+        out.push_back(script + " line " + std::to_string(r.line) + ": TimelineEvents." + r.name +
+                      ": the scene has no Timeline event named '" + r.name + "', so this is nil");
     }
     return out;
 }

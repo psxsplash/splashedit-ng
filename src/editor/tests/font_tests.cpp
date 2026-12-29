@@ -31,7 +31,9 @@ void testFontGreyLevels() {
     splash::Image img;
     img.width = 256, img.height = 48;
     img.pixels.assign(size_t(256) * 48, splash::Image::Px{0, 0, 0, 0});
-    auto put = [&](int x, int y, splash::Image::Px p) { img.pixels[size_t(47 - y) * 256 + size_t(x)] = p; };  // bottom-up
+    auto put = [&](int x, int y, splash::Image::Px p) {
+        img.pixels[size_t(47 - y) * 256 + size_t(x)] = p;
+    };  // bottom-up
     put(8, 2, {1, 1, 1, 1});
     put(9, 2, {0.5f, 0.5f, 0.5f, 1});
     put(10, 2, {1, 1, 1, 0.2f});
@@ -70,8 +72,8 @@ void testFontGreyLevels() {
     CHECK(packed.size() == size_t(48) * 128 + 32);
     CHECK(packed[2 * 128 + 4] == uint8_t(1 | 8 << 4) && packed[2 * 128 + 5] == uint8_t(0 | 15 << 4));
     const size_t pa = size_t(48) * 128;  // the palette after the sheet
-    CHECK(packed.size() == pa + 32 && packed[pa] == 0 && packed[pa + 1] == 0 && packed[pa + 2] == 0xFF && packed[pa + 3] == 0x7F &&
-          packed[pa + 16] == uint8_t(pal[8]) && packed[pa + 17] == uint8_t(pal[8] >> 8));
+    CHECK(packed.size() == pa + 32 && packed[pa] == 0 && packed[pa + 1] == 0 && packed[pa + 2] == 0xFF &&
+          packed[pa + 3] == 0x7F && packed[pa + 16] == uint8_t(pal[8]) && packed[pa + 17] == uint8_t(pal[8] >> 8));
 
     // The canvas preview draws each texel's palette entry tinted by the text
     // colour (0.5: tint 128, the entry as it is), as psxsplash does.
@@ -105,8 +107,10 @@ void testFontGreyLevels() {
     const splash::FontSheet b1 = splash::buildFont(bf, project);
     bool binary = true;
     for (int y = 0; y < 48; y++)
-        for (int x = 0; x < 256; x++) binary = binary && at(b1, x, y) == int(stored.pixels[size_t(47 - y) * 256 + size_t(x)].a > 0.5f);
-    CHECK(binary && b1.advances == g.advances && b1.clut == pal && !b1.grey && b1.vramRows() == 48 && g.grey && g.vramRows() == 49);
+        for (int x = 0; x < 256; x++)
+            binary = binary && at(b1, x, y) == int(stored.pixels[size_t(47 - y) * 256 + size_t(x)].a > 0.5f);
+    CHECK(binary && b1.advances == g.advances && b1.clut == pal && !b1.grey && b1.vramRows() == 48 && g.grey &&
+          g.vramRows() == 49);
     // The top-row ink still warns for a binary font (psxsplash#56), not a grey one.
     CHECK(b1.warnings.size() == 1 && b1.warnings[0].find("psxsplash#56") != std::string::npos);
     std::vector<uint8_t> oldPacked(b1.texels.size() / 2);
@@ -124,7 +128,8 @@ void testFontGreyLevels() {
     const splash::FontSheet tg = splash::buildFont(tf, project);
     std::set<int> t1v(t1.texels.begin(), t1.texels.end()), tgv(tg.texels.begin(), tg.texels.end());
     CHECK(t1v == std::set<int>({0, 1}) && tgv.size() > 8 && *tgv.rbegin() <= 15);
-    CHECK(t1.height == tg.height && t1.glyphWidth == tg.glyphWidth && t1.glyphHeight == tg.glyphHeight && t1.advances == tg.advances);
+    CHECK(t1.height == tg.height && t1.glyphWidth == tg.glyphWidth && t1.glyphHeight == tg.glyphHeight &&
+          t1.advances == tg.advances);
     bool covered = t1.texels.size() == tg.texels.size();
     for (size_t i = 0; covered && i < t1.texels.size(); i++)
         covered = !t1.texels[i] || tg.texels[i] == 1 || (tg.texels[i] >= 2 && tg.texels[i] <= 10);
@@ -164,26 +169,31 @@ void testFontGreyLevels() {
         const size_t d = table + 112 * i;
         descY[i] = rd16(p, d + 4), descH[i] = rd16(p, d + 6);
         CHECK(rd16(p, d + 2) == 960 && rd32(p, d + 8) == 0 &&
-              size_t(rd32(p, d + 12)) == size_t(descH[i]) * 128 + (i == 0 ? 32 : 0) && size_t(rd32(p, d + 12)) == want[i].size());
+              size_t(rd32(p, d + 12)) == size_t(descH[i]) * 128 + (i == 0 ? 32 : 0) &&
+              size_t(rd32(p, d + 12)) == want[i].size());
     }
     // The grey sheet's palette row, then the binary sheets back to back as before.
     CHECK(descY[0] == 0 && descH[0] == 48 && descY[1] == 49 && descY[2] == descY[1] + descH[1] && descH[2] == 48);
     size_t q = 8;
-    for (size_t i = 0, n = rd16(v, 2); i < n; i++) q = (q + 8 + size_t(rd16(v, q + 4)) * rd16(v, q + 6) * 2 + 3) & ~size_t(3);
+    for (size_t i = 0, n = rd16(v, 2); i < n; i++)
+        q = (q + 8 + size_t(rd16(v, q + 4)) * rd16(v, q + 6) * 2 + 3) & ~size_t(3);
     for (size_t i = 0, n = rd16(v, 4); i < n; i++) q = (q + 8 + size_t(rd16(v, q + 4)) * 2 + 3) & ~size_t(3);
     for (size_t i = 0; i < 3 && q + 12 <= v.size(); i++) {
         const size_t size = size_t(rd32(v, q + 8));
-        CHECK(rd16(v, q + 2) == 960 && rd16(v, q + 4) == descY[i] && rd16(v, q + 6) == descH[i] && size == want[i].size() &&
-              q + 12 + size <= v.size() && std::memcmp(v.data() + q + 12, want[i].data(), want[i].size()) == 0);
+        CHECK(rd16(v, q + 2) == 960 && rd16(v, q + 4) == descY[i] && rd16(v, q + 6) == descH[i] &&
+              size == want[i].size() && q + 12 + size <= v.size() &&
+              std::memcmp(v.data() + q + 12, want[i].data(), want[i].size()) == 0);
         if (i == 0)
-            CHECK(q + 12 + size <= v.size() && rd16(v, q + 12 + size - 32 + 2) == 0x7FFF && rd16(v, q + 12 + size - 32 + 2 * 8) == pal[8]);
+            CHECK(q + 12 + size <= v.size() && rd16(v, q + 12 + size - 32 + 2) == 0x7FFF &&
+                  rd16(v, q + 12 + size - 32 + 2 * 8) == pal[8]);
         q = (q + 12 + size + 3) & ~size_t(3);
     }
     CHECK(q == v.size());
     int palettes = 0;
     for (const auto& m : r.stats.vramMap)
         if (m.kind == K::Clut && m.x == 960) palettes++;
-    CHECK(palettes == 1 && std::any_of(r.stats.vramMap.begin(), r.stats.vramMap.end(), [&](const splash::ExportStats::VramRect& m) {
+    CHECK(palettes == 1 &&
+          std::any_of(r.stats.vramMap.begin(), r.stats.vramMap.end(), [&](const splash::ExportStats::VramRect& m) {
               return m.kind == K::Clut && m.x == 960 && m.y == 48 && m.w == 16 && m.h == 1;
           }));
     CHECK(r.stats.fontBytes == want[0].size() + want[1].size() + want[2].size());
@@ -197,8 +207,8 @@ void testFontGreyLevels() {
     if (lp.size() > 16) {
         const size_t lt = size_t(rd32(lp, 12));
         const size_t off = size_t(rd32(lp, lt + 8)), size = size_t(rd32(lp, lt + 12));
-        CHECK(rd16(lp, lt + 4) == 0 && rd16(lp, lt + 6) == 48 && size == want[0].size() && off != 0 && off + size <= lp.size() &&
-              std::memcmp(lp.data() + off, want[0].data(), size) == 0);
+        CHECK(rd16(lp, lt + 4) == 0 && rd16(lp, lt + 6) == 48 && size == want[0].size() && off != 0 &&
+              off + size <= lp.size() && std::memcmp(lp.data() + off, want[0].data(), size) == 0);
     }
     scene.settings.loadingCanvas.clear();
 
@@ -219,10 +229,12 @@ void testFontGreyLevels() {
         return pt.size() > 100 ? int(rd16(pt, size_t(rd32(pt, 96)) + 112 + 4)) : -1;
     };
     scene.fonts = {tl, bf};
-    CHECK(splash::exportSplashpack(scene, project, project / "tall.splashpack").ok() && secondY("tall.splashpack") == 256);
+    CHECK(splash::exportSplashpack(scene, project, project / "tall.splashpack").ok() &&
+          secondY("tall.splashpack") == 256);
     tl.greyLevels = true;
     scene.fonts = {tl, bf};
-    CHECK(splash::exportSplashpack(scene, project, project / "tallg.splashpack").ok() && secondY("tallg.splashpack") == 257);
+    CHECK(splash::exportSplashpack(scene, project, project / "tallg.splashpack").ok() &&
+          secondY("tallg.splashpack") == 257);
     scene.fonts = {bf, tl};  // the small font first: rows 0-48 and 256-..., no room left for the tall one
     r = splash::exportSplashpack(scene, project, project / "tall2.splashpack");
     CHECK(!r.ok() && hasError(r, "'tall' (256 rows and one more for its grey palette) does not fit"));
@@ -242,8 +254,8 @@ void testFontGreyLevels() {
     CHECK(readAll(project / "grey2.scene") == js);
     editor::Document d;
     d.reset(sv);
-    CHECK(editor::uic::editFont(d, 1, [](splash::UIFont& x) { x.greyLevels = !x.greyLevels; }) && d.scene().fonts[1].greyLevels &&
-          d.historySize() == 1);
+    CHECK(editor::uic::editFont(d, 1, [](splash::UIFont& x) { x.greyLevels = !x.greyLevels; }) &&
+          d.scene().fonts[1].greyLevels && d.historySize() == 1);
     CHECK(d.undo() && !d.scene().fonts[1].greyLevels);
 }
 

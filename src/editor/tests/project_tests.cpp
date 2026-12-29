@@ -50,7 +50,8 @@ void testProjectScenes() {
     CHECK(editor::exportFileStem({}, "lvl:1") == "lvl1");
     CHECK(editor::exportFileStem({}, "??") == "disc");
     CHECK(editor::safeFileStem(" a<b>c|d. ") == "abcd");
-    CHECK(editor::safeFileStem("CON") == "CON_" && editor::safeFileStem("com3") == "com3_" && editor::safeFileStem("COM10") == "COM10");
+    CHECK(editor::safeFileStem("CON") == "CON_" && editor::safeFileStem("com3") == "com3_" &&
+          editor::safeFileStem("COM10") == "COM10");
 }
 
 void testProject() {
@@ -63,7 +64,8 @@ void testProject() {
     editor::NewProject made = editor::createProject(proj);
     CHECK(made.error.empty());
     CHECK(made.scene == fs::path("My Game.scene"));
-    CHECK(fs::is_directory(proj / "meshes") && fs::is_directory(proj / "textures") && fs::is_directory(proj / "scripts"));
+    CHECK(fs::is_directory(proj / "meshes") && fs::is_directory(proj / "textures") &&
+          fs::is_directory(proj / "scripts"));
     CHECK(fs::is_regular_file(proj / made.scene));
     CHECK(editor::firstScene(proj) == made.scene);
 
@@ -226,7 +228,8 @@ void testProjectTemplates() {
         CHECK(fs::is_regular_file(proj / made.scene) && editor::firstScene(proj) == made.scene);
         CHECK(fs::is_regular_file(proj / "scripts" / "lever_lua.lua"));
         CHECK(fs::is_regular_file(proj / "scripts" / "lever_blocks.blocks"));
-        CHECK(fs::is_regular_file(proj / "meshes" / "floor.mesh") && fs::is_regular_file(proj / "textures" / "stone.png"));
+        CHECK(fs::is_regular_file(proj / "meshes" / "floor.mesh") &&
+              fs::is_regular_file(proj / "textures" / "stone.png"));
         CHECK(!fs::exists(proj / "template.json"));
         CHECK(fs::is_regular_file(proj / "scripts" / "third_person_camera.lua") == (real[i].id == "third-person"));
         editor::Document doc;
@@ -280,7 +283,8 @@ void testProjectTemplates() {
         const fs::path proj = root / "Clash";
         write(proj / "scripts" / "lever_lua.lua", "-- mine\n");
         editor::NewProject made = editor::createProject(proj, &real[1]);
-        CHECK(!made.error.empty() && made.scene.empty() && made.error.find("scripts/lever_lua.lua") != std::string::npos);
+        CHECK(!made.error.empty() && made.scene.empty() &&
+              made.error.find("scripts/lever_lua.lua") != std::string::npos);
         CHECK(editor::firstScene(proj).empty() && !fs::exists(proj / "meshes" / "floor.mesh"));
         std::ifstream in(proj / "scripts" / "lever_lua.lua", std::ios::binary);
         std::string kept((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());

@@ -38,13 +38,17 @@ extern int g_rowDragEscaped;
 bool rowDragging();
 
 class RowDrag {
-public:
+  public:
     // `count` rows; `clip` is the list's visible part (a row outside it takes
     // no press or drop), by default the window's clip rectangle as it is now.
     // Disabled, it neither starts nor takes a drag.
     RowDrag(const char* id, int count, bool enabled = true, std::optional<ImRect> clip = std::nullopt)
-        : m_id(ImGui::GetID(id)), m_count(count), m_enabled(enabled),
-          m_clip(clip ? *clip : ImRect(ImGui::GetWindowDrawList()->GetClipRectMin(), ImGui::GetWindowDrawList()->GetClipRectMax())) {
+        : m_id(ImGui::GetID(id)),
+          m_count(count),
+          m_enabled(enabled),
+          m_clip(clip ? *clip
+                      : ImRect(ImGui::GetWindowDrawList()->GetClipRectMin(),
+                               ImGui::GetWindowDrawList()->GetClipRectMax())) {
         RowDragState& s = rowDragState();
         // A list that was not drawn last frame (closed, scrolled away) lets go.
         if (s.list == m_id && s.frame < ImGui::GetFrameCount() - 1) reset();
@@ -57,8 +61,8 @@ public:
         grip.ClipWith(m_clip);
         if (!m_enabled || shown.GetWidth() <= 0 || shown.GetHeight() <= 0) return;
         const ImVec2 m = ImGui::GetIO().MousePos;
-        if (!s.dragging && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && grip.Contains(m) && !ImGui::GetIO().WantTextInput &&
-            ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem)) {
+        if (!s.dragging && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && grip.Contains(m) &&
+            !ImGui::GetIO().WantTextInput && ImGui::IsWindowHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem)) {
             s.list = m_id;
             s.pressed = index;
             s.label = label;
@@ -76,7 +80,9 @@ public:
     void tail(ImRect r) {
         const RowDragState& s = rowDragState();
         r.ClipWith(m_clip);
-        if (!m_enabled || !s.dragging || s.list != m_id || r.GetWidth() <= 0 || r.GetHeight() <= 0 || !r.Contains(ImGui::GetIO().MousePos)) return;
+        if (!m_enabled || !s.dragging || s.list != m_id || r.GetWidth() <= 0 || r.GetHeight() <= 0 ||
+            !r.Contains(ImGui::GetIO().MousePos))
+            return;
         m_hasDrop = ui::dropIndex(s.from, m_count, m_count) >= 0;
         m_slot = m_count;
         m_mark = ImRect(ImVec2(r.Min.x, r.Min.y - 1), ImVec2(r.Max.x, r.Min.y + 1));
@@ -113,8 +119,10 @@ public:
         const ImVec2 ts = measure(theme::fonts().regular, theme::type::body, s.label.c_str());
         const ImRect tag(at, at + ts + ImVec2(theme::space::md * 2, theme::space::xs * 2));
         fg->AddRectFilled(tag.Min, tag.Max, theme::color::raised, theme::radius::field);
-        fg->AddRect(tag.Min, tag.Max, m_hasDrop ? theme::color::accent : theme::color::borderStrong, theme::radius::field);
-        text(fg, tag.Min + ImVec2(theme::space::md, theme::space::xs), theme::fonts().regular, theme::type::body, theme::color::text, s.label.c_str());
+        fg->AddRect(tag.Min, tag.Max, m_hasDrop ? theme::color::accent : theme::color::borderStrong,
+                    theme::radius::field);
+        text(fg, tag.Min + ImVec2(theme::space::md, theme::space::xs), theme::fonts().regular, theme::type::body,
+             theme::color::text, s.label.c_str());
         std::optional<std::pair<int, int>> moved;
         if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || !m_enabled || s.from >= m_count) {
             if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) g_rowDragEscaped = ImGui::GetFrameCount();
@@ -127,7 +135,7 @@ public:
         return moved;
     }
 
-private:
+  private:
     void reset() {
         RowDragState& s = rowDragState();
         if (ImGui::GetActiveID() == s.list && s.dragging) ImGui::ClearActiveID();

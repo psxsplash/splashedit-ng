@@ -72,8 +72,8 @@ void testAssetBrowser() {
                 auto show = [](const char* tag, const editor::AssetEntry* e) {
                     if (!e) return std::fprintf(stderr, "  %s (none)\n", tag), void();
                     std::fprintf(stderr, "  %s %s size %llu mtime %lld type %d madeBy %s\n", tag, e->path.c_str(),
-                                 (unsigned long long)e->size, (long long)e->mtime.time_since_epoch().count(), int(e->type),
-                                 e->madeBy.c_str());
+                                 (unsigned long long)e->size, (long long)e->mtime.time_since_epoch().count(),
+                                 int(e->type), e->madeBy.c_str());
                 };
                 show("before", x);
                 show("after ", y);
@@ -85,7 +85,8 @@ void testAssetBrowser() {
     using T = editor::AssetType;
     auto type = [&](const char* p) { return index.find(p) ? index.find(p)->type : T::Other; };
     CHECK(index.find("textures") && type("textures") == T::Folder);
-    CHECK(type("textures/brick.png") == T::Texture && type("scripts/logic.lua") == T::Script && type("meshes/crate.mesh") == T::Mesh);
+    CHECK(type("textures/brick.png") == T::Texture && type("scripts/logic.lua") == T::Script &&
+          type("meshes/crate.mesh") == T::Mesh);
     CHECK(type("music.wav") == T::Audio && type("game.scene") == T::Scene && type("models/robot.gltf") == T::Model);
     CHECK(type("models/robot/walk.anim") == T::Animation && type("notes.txt") == T::Other);
     CHECK(editor::classifyAsset("A.PNG") == T::Texture && editor::classifyAsset("x.GLB") == T::Model);
@@ -101,8 +102,8 @@ void testAssetBrowser() {
     {
         std::vector<std::string> names;
         for (const editor::AssetEntry* e : index.children("")) names.push_back(e->name);
-        CHECK((names == std::vector<std::string>{"meshes", "models", "scripts", "textures", "game.scene", "music.wav", "notes.txt",
-                                                 "other.scene"}));
+        CHECK((names == std::vector<std::string>{"meshes", "models", "scripts", "textures", "game.scene", "music.wav",
+                                                 "notes.txt", "other.scene"}));
         std::vector<std::string> folders = index.folders();
         CHECK(folders.size() == 6 && folders[0].empty() && folders[1] == "meshes" && folders[3] == "models/robot");
     }
@@ -146,7 +147,8 @@ void testAssetBrowser() {
     CHECK(wavRefs.size() == 1 && wavRefs[0].scene == "other.scene" && wavRefs[0].field == "Audio clip");
     auto armRefs = refs.to(index, "models/robot.gltf");  // through its outputs
     CHECK(armRefs.size() == 1 && armRefs[0].object == "Robot/Arm" && (armRefs[0].path == editor::ObjectPath{2, 0}));
-    CHECK(refs.to(index, "textures").size() == 1 && refs.to(index, "scripts").size() == 1 && refs.to(index, "notes.txt").empty());
+    CHECK(refs.to(index, "textures").size() == 1 && refs.to(index, "scripts").size() == 1 &&
+          refs.to(index, "notes.txt").empty());
     // An unsaved edit counts at once.
     doc.edit({1}, [](splash::Object& o) { o.script->lua = "scripts/unused.lua"; });
     refs.update(index, doc.scene(), "game.scene", doc.revision());
@@ -189,9 +191,12 @@ void testAssetBrowser() {
     CHECK(std::find(op.touched.begin(), op.touched.end(), "textures/spare.png") != op.touched.end());
     CHECK(index.find("textures/spare.png") && !index.find("textures/Spare Brick.png"));
     // Names: another extension, separators, a taken name, a hidden name.
-    CHECK(editor::planRename(index, refs, "textures/spare.png", "spare.jpg", "game.scene").error.find("extension") != std::string::npos);
+    CHECK(editor::planRename(index, refs, "textures/spare.png", "spare.jpg", "game.scene").error.find("extension") !=
+          std::string::npos);
     CHECK(!editor::planRename(index, refs, "textures/spare.png", "../spare", "game.scene").error.empty());
-    CHECK(editor::planRename(index, refs, "textures/spare.png", "wall.png", "game.scene").error.find("already exists") != std::string::npos);
+    CHECK(
+        editor::planRename(index, refs, "textures/spare.png", "wall.png", "game.scene").error.find("already exists") !=
+        std::string::npos);
     CHECK(!editor::planRename(index, refs, "textures/spare.png", ".spare", "game.scene").error.empty());
     CHECK(!editor::planRename(index, refs, "textures/spare.png", "  ", "game.scene").error.empty());
     {
@@ -200,13 +205,17 @@ void testAssetBrowser() {
     }
     // Still refused, saying why: the open scene (the document keeps its name)
     // and a model's output (the next import writes it again).
-    CHECK(editor::planRename(index, refs, "game.scene", "level", "game.scene").error.find("Save As") != std::string::npos);
-    CHECK(editor::planRename(index, refs, "models/robot.mesh", "bot", "game.scene").error.find("rename the model") != std::string::npos);
+    CHECK(editor::planRename(index, refs, "game.scene", "level", "game.scene").error.find("Save As") !=
+          std::string::npos);
+    CHECK(editor::planRename(index, refs, "models/robot.mesh", "bot", "game.scene").error.find("rename the model") !=
+          std::string::npos);
 
     // A folder holding a used file: the references under it follow.
     op = run(editor::planRename(index, refs, "textures", "images", "game.scene"));
-    CHECK(op.error.empty() && wallTexture() == "images/wall.png" && fs::exists(proj / "images" / "wall.png") && !fs::exists(proj / "textures"));
-    CHECK(doc.undo() && wallTexture() == "textures/wall.png" && fs::exists(proj / "textures" / "wall.png") && !fs::exists(proj / "images"));
+    CHECK(op.error.empty() && wallTexture() == "images/wall.png" && fs::exists(proj / "images" / "wall.png") &&
+          !fs::exists(proj / "textures"));
+    CHECK(doc.undo() && wallTexture() == "textures/wall.png" && fs::exists(proj / "textures" / "wall.png") &&
+          !fs::exists(proj / "images"));
     rescan();
 
     // A file another scene uses on disk: that scene file is rewritten, and
@@ -214,8 +223,10 @@ void testAssetBrowser() {
     const std::string otherBefore = slurp(proj / "other.scene");
     op = run(editor::planRename(index, refs, "music.wav", "theme", "game.scene"));
     CHECK(op.error.empty() && op.references == 1 && op.scenes == std::vector<std::string>{"other.scene"});
-    CHECK(splash::loadScene(proj / "other.scene").objects[0].audio->clip == "theme.wav" && fs::exists(proj / "theme.wav"));
-    CHECK(doc.undo() && slurp(proj / "other.scene") == otherBefore && fs::exists(proj / "music.wav") && !fs::exists(proj / "theme.wav"));
+    CHECK(splash::loadScene(proj / "other.scene").objects[0].audio->clip == "theme.wav" &&
+          fs::exists(proj / "theme.wav"));
+    CHECK(doc.undo() && slurp(proj / "other.scene") == otherBefore && fs::exists(proj / "music.wav") &&
+          !fs::exists(proj / "theme.wav"));
     CHECK(doc.redo() && splash::loadScene(proj / "other.scene").objects[0].audio->clip == "theme.wav");
     rescan();
     CHECK(refs.to(index, "theme.wav").size() == 1 && refs.to(index, "music.wav").empty());
@@ -259,21 +270,29 @@ void testAssetBrowser() {
         CHECK(lua.settings.script == "scripts/brain.lua" && lua.objects[0].trigger->lua == "scripts/brain.lua");
         // Open script tabs hear of the move (done, then undone).
         auto moved = editor::takeAssetMoves();
-        CHECK(moved.size() == 1 && moved[0].first == proj / "scripts/logic.lua" && moved[0].second == proj / "scripts/brain.lua");
+        CHECK(moved.size() == 1 && moved[0].first == proj / "scripts/logic.lua" &&
+              moved[0].second == proj / "scripts/brain.lua");
     }
 
     // Move: drag into another folder, the same reference update.
     op = run(editor::planMove(index, refs, "textures/wall.png", "meshes", "game.scene"));
-    CHECK(op.error.empty() && op.path == "meshes/wall.png" && wallTexture() == "meshes/wall.png" && fs::exists(proj / "meshes" / "wall.png"));
+    CHECK(op.error.empty() && op.path == "meshes/wall.png" && wallTexture() == "meshes/wall.png" &&
+          fs::exists(proj / "meshes" / "wall.png"));
     CHECK(doc.undo() && wallTexture() == "textures/wall.png" && fs::exists(proj / "textures" / "wall.png"));
     rescan();
-    op = run(editor::planMove(index, refs, "textures/spare.png", "", "game.scene"));  // to the project root, the icon follows
-    CHECK(op.error.empty() && op.path == "spare.png" && splash::loadScene(proj / "lua.scene").settings.memCard.icons[0] == "spare.png");
-    CHECK(editor::planMove(index, refs, "textures", "textures", "game.scene").error.find("inside itself") != std::string::npos);
-    CHECK(editor::planMove(index, refs, "notes.txt", "nowhere", "game.scene").error.find("not a folder") != std::string::npos);
+    op = run(editor::planMove(index, refs, "textures/spare.png", "",
+                              "game.scene"));  // to the project root, the icon follows
+    CHECK(op.error.empty() && op.path == "spare.png" &&
+          splash::loadScene(proj / "lua.scene").settings.memCard.icons[0] == "spare.png");
+    CHECK(editor::planMove(index, refs, "textures", "textures", "game.scene").error.find("inside itself") !=
+          std::string::npos);
+    CHECK(editor::planMove(index, refs, "notes.txt", "nowhere", "game.scene").error.find("not a folder") !=
+          std::string::npos);
     CHECK(editor::planMove(index, refs, "notes.txt", "", "game.scene").moves.empty());  // already there
-    CHECK(editor::planMove(index, refs, "models/robot.gltf", "meshes", "game.scene").error.find("in place") != std::string::npos);
-    CHECK(editor::planMove(index, refs, "game.scene", "meshes", "game.scene").error.find("open scene") != std::string::npos);
+    CHECK(editor::planMove(index, refs, "models/robot.gltf", "meshes", "game.scene").error.find("in place") !=
+          std::string::npos);
+    CHECK(editor::planMove(index, refs, "game.scene", "meshes", "game.scene").error.find("open scene") !=
+          std::string::npos);
 
     // A scene that cannot be read: a file it names cannot be renamed (its
     // reference could not be updated); one it does not name can.
@@ -299,7 +318,8 @@ void testAssetBrowser() {
     CHECK(index.find("models/bot/walk.anim") && index.find("models/bot/walk.anim")->madeBy == "models/bot.gltf");
 
     // Delete: refused while used, listing the users, and for the open scene.
-    CHECK(editor::planDelete(index, refs, "scripts/brain.lua", "game.scene").error.find("Logic in game.scene") != std::string::npos);
+    CHECK(editor::planDelete(index, refs, "scripts/brain.lua", "game.scene").error.find("Logic in game.scene") !=
+          std::string::npos);
     CHECK(!editor::planDelete(index, refs, "game.scene", "game.scene").error.empty());
     // Unused: into .trash/<n>/ with its paths, sidecar and outputs along;
     // undo brings it all back and leaves no empty trash folder.
@@ -310,15 +330,19 @@ void testAssetBrowser() {
     op = run(editor::planDelete(index, refs, "models/bot.gltf", "game.scene"));
     CHECK(op.error.empty() && op.path == ".trash/1/models/bot.gltf");
     CHECK(!fs::exists(proj / "models" / "bot.gltf") && !fs::exists(proj / "models" / "bot.gltf.import.json"));
-    CHECK(!fs::exists(proj / "models" / "bot") && !fs::exists(proj / "models" / "bot.mesh") && fs::exists(proj / "models" / "loose.obj"));
-    CHECK(fs::exists(proj / ".trash" / "1" / "models" / "bot" / "walk.anim") && fs::exists(proj / ".trash" / "1" / "models" / "bot.gltf.import.json"));
+    CHECK(!fs::exists(proj / "models" / "bot") && !fs::exists(proj / "models" / "bot.mesh") &&
+          fs::exists(proj / "models" / "loose.obj"));
+    CHECK(fs::exists(proj / ".trash" / "1" / "models" / "bot" / "walk.anim") &&
+          fs::exists(proj / ".trash" / "1" / "models" / "bot.gltf.import.json"));
     CHECK(!index.find(".trash") && !index.find("models/bot.gltf"));  // the trash is hidden
     CHECK(doc.undo() && fs::exists(proj / "models" / "bot.gltf") && fs::exists(proj / "models" / "bot" / "walk.anim"));
     CHECK(fs::exists(proj / "models" / "bot.gltf.import.json") && !fs::exists(proj / ".trash" / "1"));
-    CHECK(doc.redo() && !fs::exists(proj / "models" / "bot.gltf") && fs::exists(proj / ".trash" / "1" / "models" / "bot.gltf"));
+    CHECK(doc.redo() && !fs::exists(proj / "models" / "bot.gltf") &&
+          fs::exists(proj / ".trash" / "1" / "models" / "bot.gltf"));
     rescan();
     op = run(editor::planDelete(index, refs, "scripts/unused.lua", "game.scene"));
-    CHECK(op.error.empty() && !fs::exists(proj / "scripts" / "unused.lua") && fs::exists(proj / ".trash" / "2" / "scripts" / "unused.lua"));
+    CHECK(op.error.empty() && !fs::exists(proj / "scripts" / "unused.lua") &&
+          fs::exists(proj / ".trash" / "2" / "scripts" / "unused.lua"));
     CHECK((op.touched == std::vector<std::string>{"scripts/unused.lua", ".trash/2/scripts/unused.lua"}));
     CHECK(editor::takeAssetHistoryError().empty());
     // A project opened later empties what has lain in .trash/ past the
@@ -344,7 +368,8 @@ void testAssetBrowser() {
     // file:// URLs for the file manager.
     CHECK(editor::fileUrl("/tmp/a b/c#.png") == "file:///tmp/a%20b/c%23.png");
     CHECK(editor::fileUrl("C:/x") == "file:///C:/x");
-    CHECK(editor::sizeLabel(10) == "10 B" && editor::sizeLabel(2048) == "2 KB" && editor::sizeLabel(3 * 1024 * 1024) == "3.0 MB");
+    CHECK(editor::sizeLabel(10) == "10 B" && editor::sizeLabel(2048) == "2 KB" &&
+          editor::sizeLabel(3 * 1024 * 1024) == "3.0 MB");
 }
 
 TEST(AssetBrowser, testAssetBrowser) { testAssetBrowser(); }

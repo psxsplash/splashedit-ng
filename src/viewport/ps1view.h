@@ -2,19 +2,19 @@
 
 #include <imgui.h>
 
-#include "editor/pick.hh"
-#include "editor/timeline.hh"
-#include "background.hh"
-#include "scene.hh"
-#include "skin.hh"
-#include "texture.hh"
-
 #include <algorithm>
 #include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
 #include <vector>
+
+#include "background.hh"
+#include "editor/pick.hh"
+#include "editor/timeline.hh"
+#include "scene.hh"
+#include "skin.hh"
+#include "texture.hh"
 
 // Edit-view renderer that approximates what the PS1 draws: low internal
 // resolution, 15-bit colour with the GPU's 4x4 dither, affine texture
@@ -134,8 +134,8 @@ class Ps1View {
     // drawn scene (core/decal.hh), or null (no decal, or not drawn).
     struct DecalInfo {
         int pieces = 0;
-        int triangles = 0;                               // surface triangles covered
-        std::vector<std::pair<std::string, int>> covered;  // object name, triangles
+        int triangles = 0;                                          // surface triangles covered
+        std::vector<std::pair<std::string, int>> covered;           // object name, triangles
         std::vector<std::pair<std::string, std::string>> excluded;  // object name, why
     };
     const DecalInfo* decalInfo(const splash::Object* o) const {
@@ -242,7 +242,8 @@ class Ps1View {
     const splash::BgCamera* m_bakeCam = nullptr;
     splash::BgEngineCamera m_bakeEngine;
     static constexpr float kBakeNear = 0.05f, kBakeFar = 2000.0f;
-    void bakeClip(const splash::FlatObject& fo, const splash::Mesh& mesh, const std::vector<int>& tri, Vertex* out) const;
+    void bakeClip(const splash::FlatObject& fo, const splash::Mesh& mesh, const std::vector<int>& tri,
+                  Vertex* out) const;
     // A Full bake's per-vertex extras, one per m_verts entry: the Unity world
     // position and lighting normal, the colour the light sum multiplies
     // (mat.color untextured, 1 textured) and whether the exporter lights it
@@ -277,10 +278,10 @@ class Ps1View {
     std::optional<splash::Quat> m_facingFor;  // the camera rotation the buffers show
     void turnFacing();
     std::map<std::string, unsigned> m_texCache;
-    std::map<unsigned, std::pair<int, int>> m_texSize;  // by GL id, for the preview's UV offsets (texels)
-    editor::PickMesh m_pick;  // drawn triangles in Unity world space, by object
+    std::map<unsigned, std::pair<int, int>> m_texSize;       // by GL id, for the preview's UV offsets (texels)
+    editor::PickMesh m_pick;                                 // drawn triangles in Unity world space, by object
     std::map<const splash::Object*, DecalInfo> m_decalInfo;  // by object of drawnScene()
-    std::map<std::string, splash::Mesh> m_meshCache;  // by project path, for the current load
+    std::map<std::string, splash::Mesh> m_meshCache;         // by project path, for the current load
     // A skinned object's clips baked as the exporter bakes them, for the
     // preview's skin pose; by object name, rebaked when `key` changes.
     struct SkinBake {

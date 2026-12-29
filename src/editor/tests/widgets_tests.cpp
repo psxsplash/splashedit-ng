@@ -7,7 +7,7 @@ void testListScroll() {
     CHECK(ui::maxScroll(2000, 800) == 1200);
     CHECK(ui::clampScroll(-10, 2000, 800) == 0);
     CHECK(ui::clampScroll(5000, 2000, 800) == 1200);
-    CHECK(ui::clampScroll(300, 500, 800) == 0);  // rows collapsed shorter than the view: back to the top
+    CHECK(ui::clampScroll(300, 500, 800) == 0);           // rows collapsed shorter than the view: back to the top
     CHECK(ui::scrollToShow(100, 300, 326, 800) == 100);   // in view: left alone
     CHECK(ui::scrollToShow(400, 300, 326, 800) == 300);   // above: its top at the view's top
     CHECK(ui::scrollToShow(0, 1900, 1926, 800) == 1126);  // below: its bottom at the view's bottom
@@ -104,7 +104,8 @@ void testPopupAt() {
     CHECK(p.x == 300 && p.y == 200 && p.h == 166);
     p = ui::popupAt(900, 500, 900, 470, 200, 166, screen, 4);  // no room right or below: left of x, bottom on flipY
     CHECK(p.x == 700 && p.y == 304 && p.h == 166);
-    p = ui::popupAt(300, 500, 300, 80, 200, 166, screen, 4);  // no room above flipY either: moved down inside the screen
+    p = ui::popupAt(300, 500, 300, 80, 200, 166, screen,
+                    4);  // no room above flipY either: moved down inside the screen
     CHECK(p.y == 4 && p.h == 166);
     p = ui::popupAt(300, 100, 300, 80, 200, 900, screen, 4);  // taller than the screen: cut to it, top on the margin
     CHECK(p.y == 4 && p.h == 592);
@@ -160,9 +161,7 @@ void testNumberScrub() {
 // one for whole numbers, a tenth otherwise (a hundredth with Shift); what is
 // no number is left alone.
 void testNumberKeyStep() {
-    auto step = [](std::string t, int dir, float by) {
-        return ui::stepTyped(t, dir, by) ? t : "(none) " + t;
-    };
+    auto step = [](std::string t, int dir, float by) { return ui::stepTyped(t, dir, by) ? t : "(none) " + t; };
     CHECK(ui::keyStep(true, false) == 1 && ui::keyStep(true, true) == 1);
     CHECK(ui::keyStep(false, false) == 0.1f && ui::keyStep(false, true) == 0.01f);
     CHECK(step("8", 1, 1) == "9");
@@ -239,7 +238,7 @@ void testNumberExpr() {
     CHECK(eval("/2", 90) == 45);
     CHECK(eval("/3", 90) == 30);
     CHECK(eval(" + 15", 90) == 105);
-    CHECK(eval("+-5", 90) == 85);  // subtracting from it
+    CHECK(eval("+-5", 90) == 85);    // subtracting from it
     CHECK(eval("*2+1", 90) == 181);  // as if the value were typed first
     CHECK(eval("+2*3", 90) == 96);
     CHECK(eval("/(1+1)", 90) == 45);
@@ -301,9 +300,9 @@ void testMixedTyped() {
     CHECK(ui::relativeTo(0.2f, rel("+0.1"), lo, hi, false) == 0.3f);
     CHECK(ui::relativeTo(95, add, 0, 100, false) == 100);  // clamped on its own
     CHECK(ui::relativeTo(20, add, 0, 100, false) == 35);
-    CHECK(ui::relativeTo(5, div, 0, 65535, true) == 1);  // whole numbers: rounded (1.25)
+    CHECK(ui::relativeTo(5, div, 0, 65535, true) == 1);        // whole numbers: rounded (1.25)
     CHECK(ui::relativeTo(7, rel("/2"), 0, 65535, true) == 4);  // 3.5 rounds up
-    CHECK(ui::relativeTo(7, plain, lo, hi, false) == 7);  // not relative: its own
+    CHECK(ui::relativeTo(7, plain, lo, hi, false) == 7);       // not relative: its own
 }
 
 // A colour field's Copy / Paste text (#176): Copy writes what the field
@@ -324,7 +323,8 @@ void testColourHex() {
     CHECK(is("  #a1B2c3\n", 0xA1B2C3));
     CHECK(is("#F80", 0xFF8800));
     CHECK(is("#000", 0x000000));
-    for (const char* bad : {"", "#", "F80", "#FF80", "#FF80000", "FF800G", "#GG0000", "red", "# FF8000", "0xFF8000", "#FF 8000"})
+    for (const char* bad :
+         {"", "#", "F80", "#FF80", "#FF80000", "FF800G", "#GG0000", "red", "# FF8000", "0xFF8000", "#FF 8000"})
         CHECK(!ui::parseColourHex(bad));
     // Round trip: what Copy writes, Paste reads back to the same field text.
     for (unsigned rgb : {0x000000u, 0x123456u, 0xFFFFFFu, 0x7F807Fu}) {
@@ -423,7 +423,8 @@ void testUiScale() {
     // button's rectangle doubles, and the resize band is 12 pixels deep.
     const ui::ChromeRect bar{0, 0, 800, 40};
     const std::vector<ui::ChromeRect> buttons{{740, 0, 800, 40}};
-    CHECK(ui::resizeEdge(1) == ui::kResizeEdge && ui::resizeEdge(2) == 2 * ui::kResizeEdge && ui::resizeEdge(0.1f) == 1);
+    CHECK(ui::resizeEdge(1) == ui::kResizeEdge && ui::resizeEdge(2) == 2 * ui::kResizeEdge &&
+          ui::resizeEdge(0.1f) == 1);
     CHECK(ui::scaledChromeHitTest(1600, 960, false, 800, 60, 2, bar, buttons) == ChromeHit::Draggable);
     CHECK(ui::scaledChromeHitTest(1600, 960, false, 800, 85, 2, bar, buttons) == ChromeHit::Normal);
     CHECK(ui::scaledChromeHitTest(1600, 960, false, 1550, 40, 2, bar, buttons) == ChromeHit::Normal);

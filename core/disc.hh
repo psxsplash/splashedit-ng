@@ -114,12 +114,10 @@ std::pair<std::string, std::string> licenceText(const std::vector<LicenceSector>
 // written only when false. `movies` are STR files (loadMovie) in the same form
 // as tracks, written only when there are any: Movie.Play("INTRO") plays
 // intro.str. `songs` are tracker modules (loadSong) in the same form, written
-// only when there are any: Music.Play("NIGHT") plays night.xm. "singleSpeed": true = psxsplash reads the whole disc at single
-// speed, for burned discs (a console's laser can read a CD-R perfectly at single
-// and badly at double); written only when true. writeDiscSettings returns false
-// when the file cannot be written.
-// A sound bank: clips psxsplash loads and unloads together, from a scene's
-// preload list (SceneSettings::preloadBanks) or Lua (Audio.LoadBank), into
+// only when there are any: Music.Play("NIGHT") plays night.xm. "singleSpeed": true = psxsplash reads the whole disc at
+// single speed, for burned discs (a console's laser can read a CD-R perfectly at single and badly at double); written
+// only when true. writeDiscSettings returns false when the file cannot be written. A sound bank: clips psxsplash loads
+// and unloads together, from a scene's preload list (SceneSettings::preloadBanks) or Lua (Audio.LoadBank), into
 // BANKS/<NAME>.SPB on the disc (bankFileName). Each clip is encoded as an
 // AudioComponent's is.
 struct BankClip {
@@ -143,8 +141,7 @@ bool validBankName(const std::string& name);
 std::string bankFileName(const std::string& bank);
 // The .SPB psxsplash reads (its src/soundbank.hh): every clip encoded. Sets
 // `error` and returns nothing when a clip cannot be read or a name is invalid.
-std::vector<uint8_t> buildBankFile(const SoundBank& bank, const std::filesystem::path& projectRoot,
-                                   std::string& error);
+std::vector<uint8_t> buildBankFile(const SoundBank& bank, const std::filesystem::path& projectRoot, std::string& error);
 // Sound RAM a clip will take (16-byte blocks), from its file's header without
 // encoding it; nothing when the file cannot be read.
 std::optional<size_t> bankClipSpuBytes(const BankClip& clip, const std::filesystem::path& projectRoot);
@@ -276,9 +273,9 @@ struct ArchiveEntryInfo {
 };
 
 struct DiscInfo {
-    uint32_t sectors = 0;      // every sector in the .bin: data, trailing gap, pregaps and audio
-    uint32_t dataSectors = 0;  // the data track (track 1), trailing gap included
-    std::vector<DiscTrack> tracks;  // disc tracks 2, 3, ...
+    uint32_t sectors = 0;                   // every sector in the .bin: data, trailing gap, pregaps and audio
+    uint32_t dataSectors = 0;               // the data track (track 1), trailing gap included
+    std::vector<DiscTrack> tracks;          // disc tracks 2, 3, ...
     std::vector<ArchiveEntryInfo> entries;  // an archive disc's entries in disc order; none for an ISO disc
 };
 

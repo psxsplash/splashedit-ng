@@ -17,7 +17,8 @@ inline constexpr const char* kTerrainStrokeKey = "terrain.stroke";
 // Where a world-space ray (Unity space) first meets the terrain of the
 // object at `path`, in world space; nullopt when it misses or the object has
 // no loaded terrain.
-std::optional<splash::Vec3> terrainHit(const Document& doc, const ObjectPath& path, splash::Vec3 origin, splash::Vec3 dir);
+std::optional<splash::Vec3> terrainHit(const Document& doc, const ObjectPath& path, splash::Vec3 origin,
+                                       splash::Vec3 dir);
 
 // A stroke: begin at the first hit (Flatten takes its target height there),
 // step once per frame while the button is held, end on release.

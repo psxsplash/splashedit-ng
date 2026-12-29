@@ -1,9 +1,9 @@
-#include "editor/blocks_edit.hh"
-#include "editor/blocks/edit_internal.hh"
-
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+
+#include "editor/blocks/edit_internal.hh"
+#include "editor/blocks_edit.hh"
 
 namespace editor::blk {
 

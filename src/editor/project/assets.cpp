@@ -1,22 +1,20 @@
-#include "editor/project.hh"
-
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <exception>
 #include <fstream>
 #include <iterator>
 #include <mutex>
+#include <nlohmann/json.hpp>
 #include <set>
 #include <system_error>
 
-#include <nlohmann/json.hpp>
-
 #include "blocks.hh"
 #include "editor/catalog.hh"
+#include "editor/project.hh"
 #include "editor/project/internal.hh"
 #include "editor/skin_clips.hh"
 #include "scene.hh"
@@ -73,7 +71,8 @@ AdoptedAsset adopt(const fs::path& project, const fs::path& file, const std::str
     }
     const std::string stem = utf8(src.stem()), ext = utf8(src.extension());
     fs::path dest = dir / src.filename();
-    for (int n = 2; fs::exists(dest, ec) && !sameBytes(src, dest); ++n) dest = dir / fromUtf8(stem + "_" + std::to_string(n) + ext);
+    for (int n = 2; fs::exists(dest, ec) && !sameBytes(src, dest); ++n)
+        dest = dir / fromUtf8(stem + "_" + std::to_string(n) + ext);
     if (!fs::exists(dest, ec)) {
         if (!dryRun) fs::copy_file(src, dest, ec);
         if (ec) {

@@ -106,9 +106,9 @@ std::vector<Tok> tokens(const std::string& s) {
 }
 
 bool isKeyword(const std::string& w) {
-    static const std::set<std::string> k = {"and",   "break", "do",  "else", "elseif", "end",    "false",
-                                            "for",   "function", "goto", "if", "in",   "local",  "nil",
-                                            "not",   "or",    "repeat", "return", "then", "true", "until", "while"};
+    static const std::set<std::string> k = {"and",      "break",  "do",   "else", "elseif", "end",  "false", "for",
+                                            "function", "goto",   "if",   "in",   "local",  "nil",  "not",   "or",
+                                            "repeat",   "return", "then", "true", "until",  "while"};
     return k.count(w) != 0;
 }
 
@@ -123,7 +123,8 @@ bool isWord(const std::vector<Tok>& t, long k, const char* text) { return is(t, 
 bool declared(const std::vector<Tok>& t, long k) {
     if (isWord(t, k - 1, "local") || isWord(t, k - 1, "function") || isWord(t, k - 1, "for")) return true;
     long j = k - 1;
-    while (isPunct(t, j, ",") && j >= 1 && t[size_t(j - 1)].kind == Tok::Name && !isKeyword(t[size_t(j - 1)].text)) j -= 2;
+    while (isPunct(t, j, ",") && j >= 1 && t[size_t(j - 1)].kind == Tok::Name && !isKeyword(t[size_t(j - 1)].text))
+        j -= 2;
     if (j == k - 1) {
         // The first parameter: `function f(x`.
         if (!isPunct(t, j, "(")) return false;
@@ -150,7 +151,8 @@ std::vector<RuntimeLuaUse> runtimeLuaUses(const std::string& source) {
     std::vector<char> brackets;  // open ( [ { at each token
     for (long k = 0; k < long(t.size()); k++) {
         const Tok& tk = t[size_t(k)];
-        if (tk.kind == Tok::Punct && (tk.text == "(" || tk.text == "[" || tk.text == "{")) brackets.push_back(tk.text[0]);
+        if (tk.kind == Tok::Punct && (tk.text == "(" || tk.text == "[" || tk.text == "{"))
+            brackets.push_back(tk.text[0]);
         if (tk.kind == Tok::Punct && (tk.text == ")" || tk.text == "]" || tk.text == "}") && !brackets.empty())
             brackets.pop_back();
         if (tk.kind != Tok::Name) continue;
@@ -222,8 +224,10 @@ std::vector<TableRef> tableRefs(const std::string& source, const char* table) {
         // A field of another table is not it, except _G's.
         if (isPunct(t, k - 1, ".") && !isWord(t, k - 2, "_G")) continue;
         std::string name;
-        if (isPunct(t, k + 1, ".") && k + 2 < long(t.size()) && t[size_t(k + 2)].kind == Tok::Name) name = t[size_t(k + 2)].text;
-        else if (isPunct(t, k + 1, "[") && k + 2 < long(t.size()) && t[size_t(k + 2)].text == "string" && isPunct(t, k + 3, "]"))
+        if (isPunct(t, k + 1, ".") && k + 2 < long(t.size()) && t[size_t(k + 2)].kind == Tok::Name)
+            name = t[size_t(k + 2)].text;
+        else if (isPunct(t, k + 1, "[") && k + 2 < long(t.size()) && t[size_t(k + 2)].text == "string" &&
+                 isPunct(t, k + 3, "]"))
             name = t[size_t(k + 2)].value;
         refs.push_back({name, t[size_t(k)].line});
     }
@@ -241,11 +245,13 @@ std::vector<SheetNameRef> spriteSheetRefs(const std::string& source) {
     for (long k = 0; k + 4 < long(t.size()); k++) {
         if (t[size_t(k)].kind != Tok::Name || isPunct(t, k - 1, ".") || isPunct(t, k - 1, ":")) continue;
         for (const Call& c : kCalls) {
-            if (!isWord(t, k, c.table) || !isPunct(t, k + 1, ".") || !isWord(t, k + 2, c.name) || !isPunct(t, k + 3, "("))
+            if (!isWord(t, k, c.table) || !isPunct(t, k + 1, ".") || !isWord(t, k + 2, c.name) ||
+                !isPunct(t, k + 3, "("))
                 continue;
             // Only a first argument that is one quoted literal: f("a" .. b) is computed.
             const Tok& a = t[size_t(k + 4)];
-            const bool literal = a.kind == Tok::Other && a.text == "string" && (isPunct(t, k + 5, ",") || isPunct(t, k + 5, ")"));
+            const bool literal =
+                a.kind == Tok::Other && a.text == "string" && (isPunct(t, k + 5, ",") || isPunct(t, k + 5, ")"));
             if (literal) refs.push_back({std::string(c.table) + "." + c.name, a.value, a.line});
         }
     }
@@ -257,13 +263,17 @@ std::vector<std::string> spriteSheetRefWarnings(const std::string& script, const
     std::vector<std::string> out;
     std::set<std::string> said;
     for (const SheetNameRef& r : refs) {
-        if (std::find(sheets.begin(), sheets.end(), r.name) != sheets.end() || !said.insert(r.call + "\n" + r.name).second)
+        if (std::find(sheets.begin(), sheets.end(), r.name) != sheets.end() ||
+            !said.insert(r.call + "\n" + r.name).second)
             continue;
         std::string w = script + " line " + std::to_string(r.line) + ": " + r.call + "(\"" + r.name +
                         "\"): the scene has no sprite sheet named '" + r.name + "'";
-        if (r.call == "UI.DrawTexturedTriangle") w += "; the console draws a magenta triangle instead";
-        else if (r.call == "Sprite.Create") w += "; it returns -1 on the console";
-        else w += "; it returns -1";
+        if (r.call == "UI.DrawTexturedTriangle")
+            w += "; the console draws a magenta triangle instead";
+        else if (r.call == "Sprite.Create")
+            w += "; it returns -1 on the console";
+        else
+            w += "; it returns -1";
         out.push_back(w + (sheets.empty() ? " (add one in the scene inspector's Sprite sheets)" : ""));
     }
     return out;
@@ -284,12 +294,16 @@ std::string runtimeLuaWarning(const std::string& script, const std::vector<Runti
     w += ". The engine runs precompiled scripts and has no Lua compiler for text at run time";
     std::vector<std::string> why;
     if (has("load") || has("loadstring")) {
-        const std::string n = has("load") && has("loadstring") ? "load and loadstring" : has("load") ? "load" : "loadstring";
+        const std::string n = has("load") && has("loadstring") ? "load and loadstring"
+                              : has("load")                    ? "load"
+                                                               : "loadstring";
         why.push_back(n + " of Lua text fail" + (n.find(" and ") != std::string::npos ? "" : "s") +
                       " with \"parser not loaded\"");
     }
     if (has("dofile") || has("loadfile"))
-        why.push_back(std::string(has("dofile") && has("loadfile") ? "dofile and loadfile do" : has("dofile") ? "dofile does" : "loadfile does") +
+        why.push_back(std::string(has("dofile") && has("loadfile") ? "dofile and loadfile do"
+                                  : has("dofile")                  ? "dofile does"
+                                                                   : "loadfile does") +
                       " not exist on the PS1");
     if (has("string.dump")) why.push_back("string.dump fails with \"dumper not loaded\"");
     for (size_t i = 0; i < why.size(); i++) w += (i ? (i + 1 == why.size() ? " and " : ", ") : ": ") + why[i];

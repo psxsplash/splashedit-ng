@@ -13,11 +13,14 @@
 namespace editor::timeline_detail {
 
 class TimelineCommand : public Command {
-public:
+  public:
     TimelineCommand(std::vector<splash::Cutscene> beforeC, std::vector<splash::Animation> beforeA,
                     std::vector<splash::Cutscene> afterC, std::vector<splash::Animation> afterA, std::string key)
-        : m_beforeC(std::move(beforeC)), m_afterC(std::move(afterC)), m_beforeA(std::move(beforeA)),
-          m_afterA(std::move(afterA)), m_key(std::move(key)) {}
+        : m_beforeC(std::move(beforeC)),
+          m_afterC(std::move(afterC)),
+          m_beforeA(std::move(beforeA)),
+          m_afterA(std::move(afterA)),
+          m_key(std::move(key)) {}
     void apply(Document& doc) override {
         doc.cutscenesMut() = m_afterC;
         doc.animationsMut() = m_afterA;
@@ -34,7 +37,7 @@ public:
         return true;
     }
 
-private:
+  private:
     std::vector<splash::Cutscene> m_beforeC, m_afterC;
     std::vector<splash::Animation> m_beforeA, m_afterA;
     std::string m_key;
@@ -42,13 +45,13 @@ private:
 
 // The scene's named Lua events (Scene::timelineEvents), as one step.
 class TimelineEventsCommand : public Command {
-public:
+  public:
     TimelineEventsCommand(std::vector<splash::TimelineEvent> before, std::vector<splash::TimelineEvent> after)
         : m_before(std::move(before)), m_after(std::move(after)) {}
     void apply(Document& doc) override { doc.sceneMut().timelineEvents = m_after; }
     void revert(Document& doc) override { doc.sceneMut().timelineEvents = m_before; }
 
-private:
+  private:
     std::vector<splash::TimelineEvent> m_before, m_after;
 };
 

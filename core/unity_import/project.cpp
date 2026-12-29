@@ -1,11 +1,10 @@
-#include "unity_import_internal.h"
-
 #include <algorithm>
 #include <fstream>
 #include <sstream>
 #include <system_error>
 
 #include "audio.hh"
+#include "unity_import_internal.h"
 
 namespace splash::unity {
 
@@ -54,8 +53,8 @@ GuidIndex indexGuids(const fs::path& unityProject) {
         std::error_code ec;
         const fs::path dir = unityProject / top;
         if (!fs::is_directory(dir, ec)) continue;
-        for (fs::recursive_directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end; it != end;
-             it.increment(ec)) {
+        for (fs::recursive_directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end;
+             it != end; it.increment(ec)) {
             if (ec) break;
             const fs::path& p = it->path();
             if (p.extension() != ".meta" || !it->is_regular_file(ec)) continue;
@@ -150,8 +149,8 @@ std::vector<SceneEntry> listScenes(const fs::path& unityProject, const GuidIndex
     std::error_code ec;
     const fs::path assets = unityProject / "Assets";
     if (fs::is_directory(assets, ec))
-        for (fs::recursive_directory_iterator it(assets, fs::directory_options::skip_permission_denied, ec), end; it != end;
-             it.increment(ec)) {
+        for (fs::recursive_directory_iterator it(assets, fs::directory_options::skip_permission_denied, ec), end;
+             it != end; it.increment(ec)) {
             if (ec) break;
             if (it->path().extension() != ".unity" || !it->is_regular_file(ec)) continue;
             SceneEntry e;
@@ -179,7 +178,9 @@ std::vector<SceneEntry> listScenes(const fs::path& unityProject, const GuidIndex
     return out;
 }
 
-std::vector<SceneEntry> listScenes(const fs::path& unityProject) { return listScenes(unityProject, indexGuids(unityProject)); }
+std::vector<SceneEntry> listScenes(const fs::path& unityProject) {
+    return listScenes(unityProject, indexGuids(unityProject));
+}
 
 std::vector<SceneEntry> defaultScenes(const std::vector<SceneEntry>& all) {
     std::vector<SceneEntry> out;
@@ -204,9 +205,9 @@ int ImportReport::skipped() const {
 }
 
 std::string ImportReport::summary() const {
-    return "imported scenes=" + std::to_string(scenes.size()) + " objects=" + std::to_string(objects) + " meshes=" +
-           std::to_string(meshes) + " scripts=" + std::to_string(scripts) + " textures=" + std::to_string(textures) +
-           " skipped=" + std::to_string(skipped());
+    return "imported scenes=" + std::to_string(scenes.size()) + " objects=" + std::to_string(objects) +
+           " meshes=" + std::to_string(meshes) + " scripts=" + std::to_string(scripts) +
+           " textures=" + std::to_string(textures) + " skipped=" + std::to_string(skipped());
 }
 
 std::string ImportReport::text() const {
@@ -219,6 +220,5 @@ std::string ImportReport::text() const {
     for (const ReportItem& it : items) t += it.line() + "\n";
     return t;
 }
-
 
 }  // namespace splash::unity

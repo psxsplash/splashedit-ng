@@ -66,14 +66,15 @@ bool iconButton(const char* id, ImRect r, const char* icon, bool toggled = false
                 ImU32 iconColor = theme::color::textDim, bool enabled = true);
 
 // Segmented control; returns new selection.
-int segmented(const char* id, ImVec2 pos, std::initializer_list<const char*> items, int selected, float* outWidth = nullptr);
+int segmented(const char* id, ImVec2 pos, std::initializer_list<const char*> items, int selected,
+              float* outWidth = nullptr);
 
 // A text field with a search icon. With `query` it is editable: click to
 // type, Escape clears (a second one leaves), the x clears; `focus` puts the caret in it
 // this frame. Returns true while it has the keyboard. Without `searchIcon`
 // it is a plain field (the script editor's Replace).
-bool searchField(const char* id, ImRect r, const char* placeholder, const char* shortcut = nullptr, std::string* query = nullptr,
-                 bool focus = false, bool searchIcon = true);
+bool searchField(const char* id, ImRect r, const char* placeholder, const char* shortcut = nullptr,
+                 std::string* query = nullptr, bool focus = false, bool searchIcon = true);
 
 struct TreeRow {
     int depth = 0;
@@ -99,20 +100,20 @@ Hit treeRow(const char* id, ImRect r, const TreeRow& row, bool* visibilityClicke
 // state is kept per id; `open` is how a section starts. Returns whether it is open.
 // A removable section's ellipsis opens a menu; `removed` is set when its
 // Remove component item is picked.
-bool section(const char* id, ImRect r, const char* icon, ImU32 iconColor, const char* title, bool open, bool enabled = true,
-             bool removable = true, bool* removed = nullptr, bool* toggled = nullptr);
+bool section(const char* id, ImRect r, const char* icon, ImU32 iconColor, const char* title, bool open,
+             bool enabled = true, bool removable = true, bool* removed = nullptr, bool* toggled = nullptr);
 
 // Inspector property row: draws the label (with a tooltip) and returns the value rect.
 ImRect property(const char* id, ImRect row, float labelWidth, const char* label, const char* tip);
 
 // What an editable field did this frame.
 struct FieldEdit {
-    bool changed = false;  // the value was written this frame
-    bool done = false;     // the interaction ended (drag released, text committed or cancelled): close the undo step
-    int index = 0;         // component that changed, for vec3Field
-    bool scrubbed = false; // the change came from a drag, not typing
-    float scrubFrom = 0;   // with `scrubbed`: the value when the drag began (the drag has moved it by *edit - scrubFrom)
-    Relative typed;        // on for a typed +n, *n, /n into a mixed field (#376): apply it to each value it stands for
+    bool changed = false;   // the value was written this frame
+    bool done = false;      // the interaction ended (drag released, text committed or cancelled): close the undo step
+    int index = 0;          // component that changed, for vec3Field
+    bool scrubbed = false;  // the change came from a drag, not typing
+    float scrubFrom = 0;  // with `scrubbed`: the value when the drag began (the drag has moved it by *edit - scrubFrom)
+    Relative typed;       // on for a typed +n, *n, /n into a mixed field (#376): apply it to each value it stands for
     // The change is to be made to each value a mixed field stands for from
     // its own (a drag, a typed relative entry), not one value set on all.
     bool perValue() const { return scrubbed || typed.on; }
@@ -123,7 +124,8 @@ struct FieldEdit {
 // (ui::scrubOffset; `to` is the field's *edit), a typed relative entry works
 // on it (ui::relativeTo). Clamped to [lo, hi]; a whole-number field rounds it.
 inline float eachValue(const FieldEdit& fe, float own, float to, float lo, float hi, bool integer) {
-    return fe.typed.on ? relativeTo(own, fe.typed, lo, hi, integer) : scrubOffset(own, fe.scrubFrom, to, lo, hi, integer);
+    return fe.typed.on ? relativeTo(own, fe.typed, lo, hi, integer)
+                       : scrubOffset(own, fe.scrubFrom, to, lo, hi, integer);
 }
 
 // A number in a well. With `edit`, it is editable: drag horizontally to
@@ -167,8 +169,9 @@ void textEditNewFrame();
 // it may change EventChar, or return 1 to drop it. With `upDown`, it edits a
 // number: Up and Down step the typed value by upDown(Shift held) (ui/scrub.hh
 // stepTyped) and stay in the field rather than moving the keyboard focus.
-TextEdit textEdit(const char* id, ImRect field, ImFont* font, float size, float textX, float textRight, std::string* out,
-                  size_t maxLen = 255, ImGuiInputTextCallback charFilter = nullptr, float (*upDown)(bool shift) = nullptr);
+TextEdit textEdit(const char* id, ImRect field, ImFont* font, float size, float textX, float textRight,
+                  std::string* out, size_t maxLen = 255, ImGuiInputTextCallback charFilter = nullptr,
+                  float (*upDown)(bool shift) = nullptr);
 // A one-line text value in a field well: a click starts typing, Enter or
 // clicking away commits, Esc cancels. Returns true on the frame a changed
 // value is committed, with it in `out`. `placeholder` shows faint while the
@@ -182,8 +185,10 @@ bool textField(const char* id, ImRect r, const std::string& value, std::string* 
 void dropdown(const char* id, ImRect r, const char* icon, const char* value);
 // A dropdown that opens a themed list under it, as wide as the field or its widest item needs up to 480 px; an item cut
 // even so shows whole in a tooltip (#520), as does a cut value in the closed field. Returns the picked index, or -1.
-int dropdownMenu(const char* id, ImRect r, const char* icon, const char* value, std::initializer_list<const char*> items, int current);
-int dropdownMenu(const char* id, ImRect r, const char* icon, const char* value, const std::vector<const char*>& items, int current);
+int dropdownMenu(const char* id, ImRect r, const char* icon, const char* value,
+                 std::initializer_list<const char*> items, int current);
+int dropdownMenu(const char* id, ImRect r, const char* icon, const char* value, const std::vector<const char*>& items,
+                 int current);
 
 // Searchable list in a popup, opened with ImGui::OpenPopup(id) from the same
 // ID stack. The caller keeps the search text in `query` and passes `items`
@@ -198,7 +203,8 @@ struct PickerItem {
     const char* blurb;        // second line
     const char* unavailable;  // why it cannot be picked, shown instead of the blurb; nullptr = available
 };
-int picker(const char* id, ImVec2 pos, float width, const char* placeholder, std::string* query, const std::vector<PickerItem>& items);
+int picker(const char* id, ImVec2 pos, float width, const char* placeholder, std::string* query,
+           const std::vector<PickerItem>& items);
 
 // A popup list's scrollbar (#378): when `content` px of rows overflow the
 // `view` they scroll in, a thin thumb at its right edge, `scroll` px down,
@@ -228,7 +234,8 @@ enum class AssetAction { None, Clicked, Browse, ShowInProject, ShowInExplorer, C
 // Clear are disabled without a file (`hasFile`); Clear also when not
 // `clearable`. Scripted checks find its rows as <menuName>.menu/<label>.
 // Call it every frame after the field's interact().
-AssetAction assetMenu(const char* id, ImRect r, bool hovered, const char* menuName, bool hasFile, bool clearable = true);
+AssetAction assetMenu(const char* id, ImRect r, bool hovered, const char* menuName, bool hasFile,
+                      bool clearable = true);
 // A file field showing `name` (and `meta` at its right). With a `menuName` a
 // right click opens assetMenu.
 AssetAction assetField(const char* id, ImRect r, const char* icon, ImU32 iconColor, const char* name, const char* meta,
@@ -238,15 +245,16 @@ AssetAction assetField(const char* id, ImRect r, const char* icon, ImU32 iconCol
 bool toggle(const char* id, ImRect r, bool on, bool mixed = false);
 // What a colour field did this frame.
 struct ColorFieldHit {
-    bool clicked = false;                         // left click: the caller opens its picker
-    std::optional<std::array<float, 3>> pasted;   // the colour Paste set, once (one undo step for the caller)
+    bool clicked = false;                        // left click: the caller opens its picker
+    std::optional<std::array<float, 3>> pasted;  // the colour Paste set, once (one undo step for the caller)
 };
 // A colour well showing `value` as #RRGGBB. A right click opens a Copy / Paste
 // menu of that hex value (#176); Paste is offered only while the clipboard
 // holds a colour. Scripted checks find its rows as <name>.menu/Copy and
 // <name>.menu/Paste (`name` defaults to `id`).
 // `mixed`: it stands for several colours (#263); it reads "mixed" over a grey swatch.
-ColorFieldHit colorField(const char* id, ImRect r, const std::array<float, 3>& value, const char* name = nullptr, bool mixed = false);
+ColorFieldHit colorField(const char* id, ImRect r, const std::array<float, 3>& value, const char* name = nullptr,
+                         bool mixed = false);
 // Places the popup `popupId` (as given to BeginPopup, in the current ID scope)
 // for the next BeginPopup: under `field`, or above it when there is no room
 // below, clamped inside the main viewport (#324). `pivot.x` 0 lines its left
@@ -271,8 +279,8 @@ float problemCard(const char* id, ImVec2 pos, float width, const char* title, co
 // fraction < 0 draws no bar (a plain count).
 // A status bar budget meter. Its rect is named `id` for scripted clicks;
 // `clicked` (when given) says whether it was clicked this frame.
-float meter(const char* id, ImVec2 pos, const char* icon, const char* label, float fraction, const char* value, const char* tip,
-            bool* clicked = nullptr);
+float meter(const char* id, ImVec2 pos, const char* icon, const char* label, float fraction, const char* value,
+            const char* tip, bool* clicked = nullptr);
 
 // A row of a popup menu (menuRows).
 struct MenuItem {

@@ -1,5 +1,3 @@
-#include "editor/lua_editor_view.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cfloat>
@@ -11,10 +9,11 @@
 #include "blocks.hh"
 #include "editor/blocks_view.hh"
 #include "editor/lua_editor.hh"
+#include "editor/lua_editor_view.hh"
+#include "editor/lua_editor_view/internal.hh"
 #include "ui/icons.h"
 #include "ui/theme.h"
 #include "ui/widgets.h"
-#include "editor/lua_editor_view/internal.hh"
 
 namespace ui {
 
@@ -25,12 +24,13 @@ namespace lua_view {
 
 // The find and replace bar over the text (or its closed-state reset).
 void drawFindBar(ImDrawList* dl, ImGuiIO& io, ScriptTabs::Tab& t, lua::Buffer& b, theme::Fonts& f, const ImRect& body,
-                        const ImRect& area, const std::vector<std::pair<lua::Pos, lua::Pos>>& found,
-                        std::string& notice, bool& noticeBad) {
+                 const ImRect& area, const std::vector<std::pair<lua::Pos, lua::Pos>>& found, std::string& notice,
+                 bool& noticeBad) {
     if (t.findOpen) {
         const float fw = 530, rowH = 34, gap = 29;
         const float fh = t.replaceOpen ? gap + rowH : rowH;
-        ImRect fr(ImVec2(body.Max.x - fw - space::sm, area.Min.y + space::sm), ImVec2(body.Max.x - space::sm, area.Min.y + space::sm + fh));
+        ImRect fr(ImVec2(body.Max.x - fw - space::sm, area.Min.y + space::sm),
+                  ImVec2(body.Max.x - space::sm, area.Min.y + space::sm + fh));
         t.findRect = fr;
         dl->AddRectFilled(fr.Min + ImVec2(0, 2), fr.Max + ImVec2(0, 4), rgb(0x000000, 60), radius::card);
         dl->AddRectFilled(fr.Min, fr.Max, color::raised, radius::card);
@@ -103,9 +103,12 @@ void drawFindBar(ImDrawList* dl, ImGuiIO& io, ScriptTabs::Tab& t, lua::Buffer& b
             text(dl, er.Min + ImVec2(6, 4), f.regular, type::caption, color::bad, error.c_str());
         }
         char info[32];
-        if (!error.empty()) std::snprintf(info, sizeof info, "Bad regex");
-        else if (at) std::snprintf(info, sizeof info, "%d of %d", at, count);
-        else std::snprintf(info, sizeof info, count == 1 ? "%d match" : "%d matches", count);
+        if (!error.empty())
+            std::snprintf(info, sizeof info, "Bad regex");
+        else if (at)
+            std::snprintf(info, sizeof info, "%d of %d", at, count);
+        else
+            std::snprintf(info, sizeof info, count == 1 ? "%d match" : "%d matches", count);
         ImVec2 is = measure(f.regular, type::caption, info);
         const float row1 = fr.Min.y + rowH * 0.5f;
         text(dl, ImVec2(field.Max.x + 6, row1 - is.y * 0.5f), f.regular, type::caption,
@@ -116,14 +119,18 @@ void drawFindBar(ImDrawList* dl, ImGuiIO& io, ScriptTabs::Tab& t, lua::Buffer& b
             ImRect br(ImVec2(bx, y0 + 5), ImVec2(bx + w, y0 + rowH - 5));
             bx += w + 1;
             Hit h = interact(id, br);
-            if (on || h.hovered) dl->AddRectFilled(br.Min, br.Max, on ? color::accentSoft : color::hover, radius::field);
+            if (on || h.hovered)
+                dl->AddRectFilled(br.Min, br.Max, on ? color::accentSoft : color::hover, radius::field);
             textCentered(dl, br, f.medium, type::label, on ? color::text : color::textDim, label);
             tooltip(tip);
             return h.clicked;
         };
-        if (small("case", "Aa", t.opts.matchCase, "Match case", fr.Min.y)) t.opts.matchCase = !t.opts.matchCase, t.searched.clear();
-        if (small("word", "ab", t.opts.wholeWord, "Whole word", fr.Min.y)) t.opts.wholeWord = !t.opts.wholeWord, t.searched.clear();
-        if (small("regex", ".*", t.opts.regex, "Regular expression ($1 in Replace)", fr.Min.y)) t.opts.regex = !t.opts.regex, t.searched.clear();
+        if (small("case", "Aa", t.opts.matchCase, "Match case", fr.Min.y))
+            t.opts.matchCase = !t.opts.matchCase, t.searched.clear();
+        if (small("word", "ab", t.opts.wholeWord, "Whole word", fr.Min.y))
+            t.opts.wholeWord = !t.opts.wholeWord, t.searched.clear();
+        if (small("regex", ".*", t.opts.regex, "Regular expression ($1 in Replace)", fr.Min.y))
+            t.opts.regex = !t.opts.regex, t.searched.clear();
         if (small("prev", "\xe2\x86\x91", false, "Previous match (Shift+F3)", fr.Min.y)) prev = true;
         if (small("next", "\xe2\x86\x93", false, "Next match (F3)", fr.Min.y)) next = true;
         // In selection: the selection now (or the cursor's line) is the range
@@ -142,10 +149,15 @@ void drawFindBar(ImDrawList* dl, ImGuiIO& io, ScriptTabs::Tab& t, lua::Buffer& b
         if (small("close", icon::x, false, "Close (Escape)", fr.Min.y)) t.findOpen = false, t.focused = true;
         if (t.replaceOpen) {
             bx = rfield.Max.x + 6;
-            if (small("preserve", "AB", t.opts.preserveCase, "Preserve case", fr.Min.y + gap)) t.opts.preserveCase = !t.opts.preserveCase;
-            const float w1 = measure(f.medium, type::label, "Replace").x + 14, w2 = measure(f.medium, type::label, "Replace all").x + 14;
-            if (small("replaceone", "Replace", false, "Replace this match and go to the next (Enter)", fr.Min.y + gap, w1)) replaceOne = true;
-            if (small("replaceall", "Replace all", false, "Replace every match, one undo step (Ctrl+Alt+Enter)", fr.Min.y + gap, w2))
+            if (small("preserve", "AB", t.opts.preserveCase, "Preserve case", fr.Min.y + gap))
+                t.opts.preserveCase = !t.opts.preserveCase;
+            const float w1 = measure(f.medium, type::label, "Replace").x + 14,
+                        w2 = measure(f.medium, type::label, "Replace all").x + 14;
+            if (small("replaceone", "Replace", false, "Replace this match and go to the next (Enter)", fr.Min.y + gap,
+                      w1))
+                replaceOne = true;
+            if (small("replaceall", "Replace all", false, "Replace every match, one undo step (Ctrl+Alt+Enter)",
+                      fr.Min.y + gap, w2))
                 replaceEvery = true;
         }
         if (replaceOne && !t.query.empty()) {
@@ -176,18 +188,20 @@ void drawFindBar(ImDrawList* dl, ImGuiIO& io, ScriptTabs::Tab& t, lua::Buffer& b
 
 // The status line: compile state on the left, cursor position on the right.
 void drawStatusLine(ImDrawList* dl, theme::Fonts& f, ScriptTabs::Tab& t, lua::Buffer& b, const ImRect& status,
-                           const lua::Diagnostic& diag, const lua::Pos& cur) {
+                    const lua::Diagnostic& diag, const lua::Pos& cur) {
     dl->AddLine(ImVec2(status.Min.x, status.Min.y), ImVec2(status.Max.x, status.Min.y), color::border);
     {
         const float cy = status.GetCenter().y;
         float x = status.Min.x + space::md;
         if (diag.ok()) {
             dl->AddCircleFilled(ImVec2(x + 4, cy), 4, color::good);
-            text(dl, ImVec2(x + 14, cy - type::caption * 0.5f - 1), f.regular, type::caption, color::textDim, "Compiles for the PS1");
+            text(dl, ImVec2(x + 14, cy - type::caption * 0.5f - 1), f.regular, type::caption, color::textDim,
+                 "Compiles for the PS1");
         } else {
             std::string msg = "Line " + std::to_string(diag.line + 1) + ": " + diag.message;
-            ImRect er(ImVec2(x, status.Min.y + 3), ImVec2(std::min(status.Max.x - 260, x + 22 + measure(f.regular, type::caption, msg.c_str()).x),
-                                                         status.Max.y - 3));
+            ImRect er(ImVec2(x, status.Min.y + 3),
+                      ImVec2(std::min(status.Max.x - 260, x + 22 + measure(f.regular, type::caption, msg.c_str()).x),
+                             status.Max.y - 3));
             Hit h = interact("goerror", er);
             if (h.hovered) dl->AddRectFilled(er.Min, er.Max, color::hover, radius::field);
             dl->AddCircleFilled(ImVec2(x + 4, cy), 4, color::bad);
@@ -204,7 +218,8 @@ void drawStatusLine(ImDrawList* dl, theme::Fonts& f, ScriptTabs::Tab& t, lua::Bu
         std::snprintf(where, sizeof where, "Ln %d, Col %d", cur.line + 1, lua::columnOf(b.line(cur.line), cur.col) + 1);
         std::string right = std::string(where) + "     Lua 5.2 (psxlua)";
         ImVec2 rs = measure(f.regular, type::caption, right.c_str());
-        text(dl, ImVec2(status.Max.x - space::md - rs.x, cy - rs.y * 0.5f), f.regular, type::caption, color::textFaint, right.c_str());
+        text(dl, ImVec2(status.Max.x - space::md - rs.x, cy - rs.y * 0.5f), f.regular, type::caption, color::textFaint,
+             right.c_str());
     }
 }
 

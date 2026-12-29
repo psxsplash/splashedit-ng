@@ -44,7 +44,8 @@ static float hardwareStatus(ImDrawList* dl, ImRect bar, float x, float maxX, Sta
         if (h.clicked) ImGui::OpenPopup("##hwoutput");
     }
     if (dot) dl->AddCircleFilled(ImVec2(r.Min.x + 12, r.GetCenter().y), 3.5f, dot, 12);
-    text(dl, ImVec2(r.Min.x + pad, bar.Min.y + (size::statusBar - ls.y) * 0.5f), f.medium, type::caption, tone, label.c_str());
+    text(dl, ImVec2(r.Min.x + pad, bar.Min.y + (size::statusBar - ls.y) * 0.5f), f.medium, type::caption, tone,
+         label.c_str());
 
     ImGui::SetNextWindowPos(ImVec2(r.Min.x, r.Min.y - space::xs), ImGuiCond_Always, ImVec2(0, 1));
     ImGui::SetNextWindowSize(ImVec2(720, 0));
@@ -79,26 +80,29 @@ static float importStatus(ImDrawList* dl, ImRect bar, float x, State& st) {
     const double secs = st.imports.seconds();
     const bool blender = st.imports.stage() == editor::ModelImports::Stage::Blender;
     std::string label = (rq->reimport.empty() ? "Importing " : "Reimporting ") +
-                        utf8((rq->reimport.empty() ? rq->file : rq->reimport).filename()) + (blender ? " with Blender... " : "... ") +
-                        std::to_string(static_cast<int>(secs)) + " s";
+                        utf8((rq->reimport.empty() ? rq->file : rq->reimport).filename()) +
+                        (blender ? " with Blender... " : "... ") + std::to_string(static_cast<int>(secs)) + " s";
     if (st.imports.size() > 1) label += " (" + std::to_string(st.imports.size() - 1) + " more waiting)";
     const ImVec2 ls = measure(f.medium, type::caption, label.c_str());
     const float cy = bar.GetCenter().y;
     const float a0 = static_cast<float>(std::fmod(secs, 1.0) * 2 * IM_PI);
     dl->PathArcTo(ImVec2(x + 10, cy), 5.5f, a0, a0 + IM_PI * 1.5f, 18);
     dl->PathStroke(color::accent, ImDrawFlags_None, 2.0f);
-    text(dl, ImVec2(x + 24, bar.Min.y + (size::statusBar - ls.y) * 0.5f), f.medium, type::caption, color::text, label.c_str());
+    text(dl, ImVec2(x + 24, bar.Min.y + (size::statusBar - ls.y) * 0.5f), f.medium, type::caption, color::text,
+         label.c_str());
     float px = x + 24 + ls.x + space::sm;
     st.importProgress = st.imports.fraction();
     if (st.importProgress >= 0) {
         const float done = std::clamp(st.importProgress, 0.0f, 1.0f);
         const ImRect track(ImVec2(px, cy - 3), ImVec2(px + 64, cy + 3));
         dl->AddRectFilled(track.Min, track.Max, color::borderStrong, radius::pill);
-        if (done > 0) dl->AddRectFilled(track.Min, ImVec2(track.Min.x + track.GetWidth() * done, track.Max.y), color::accent, radius::pill);
+        if (done > 0)
+            dl->AddRectFilled(track.Min, ImVec2(track.Min.x + track.GetWidth() * done, track.Max.y), color::accent,
+                              radius::pill);
         const std::string pct = std::to_string(static_cast<int>(done * 100)) + "%";
         const ImVec2 ps = measure(f.medium, type::caption, pct.c_str());
-        text(dl, ImVec2(track.Max.x + space::sm, bar.Min.y + (size::statusBar - ps.y) * 0.5f), f.medium, type::caption, color::textDim,
-             pct.c_str());
+        text(dl, ImVec2(track.Max.x + space::sm, bar.Min.y + (size::statusBar - ps.y) * 0.5f), f.medium, type::caption,
+             color::textDim, pct.c_str());
         px = track.Max.x + space::sm + ps.x + space::sm;
     }
     const char* cl = st.imports.finishing() ? "Finishing" : "Cancel";
@@ -107,7 +111,8 @@ static float importStatus(ImDrawList* dl, ImRect bar, float x, State& st) {
     const ImRect r(ImVec2(cx, bar.Min.y + 5), ImVec2(cx + cs.x + 20, bar.Max.y - 5));
     const Hit h = interact("importcancel", r);
     dl->AddRectFilled(r.Min, r.Max, lerpColor(color::raised, color::hover, h.hover), radius::pill);
-    text(dl, ImVec2(r.Min.x + 10, bar.Min.y + (size::statusBar - cs.y) * 0.5f), f.medium, type::caption, color::text, cl);
+    text(dl, ImVec2(r.Min.x + 10, bar.Min.y + (size::statusBar - cs.y) * 0.5f), f.medium, type::caption, color::text,
+         cl);
     if (h.hover)
         tooltip(blender ? "Stop Blender. Nothing is imported and nothing is added to the project."
                         : "Stop the import. Nothing is imported and nothing is added to the project.");
@@ -175,8 +180,8 @@ void meterFixPanel(State& st, editor::Document& doc) {
     };
     const bool current = fs.done && fs.revision == doc.revision();
     if (!current) {
-        caption(fs.total > 0 ? "Measuring each fix by exporting the scene with it: " + std::to_string(fs.measured) + " of " +
-                                   std::to_string(fs.total) + "..."
+        caption(fs.total > 0 ? "Measuring each fix by exporting the scene with it: " + std::to_string(fs.measured) +
+                                   " of " + std::to_string(fs.total) + "..."
                              : std::string("Measuring each fix by exporting the scene with it..."),
                 color::textDim);
         scriptLine("meterfix.state", std::string("meterfix: ") + mname + " measuring");
@@ -205,36 +210,41 @@ void meterFixPanel(State& st, editor::Document& doc) {
             const std::string action = fx.oneClick() ? "Apply" : "Select";
             const float bw = buttonWidth(nullptr, action.c_str());
             // A simplify fix that applies keeps Select beside it, to find the mesh first.
-            const bool alsoSelect = fx.kind == editor::MeterFix::Kind::SimplifyMesh && fx.oneClick() && !fx.objects.empty();
+            const bool alsoSelect =
+                fx.kind == editor::MeterFix::Kind::SimplifyMesh && fx.oneClick() && !fx.objects.empty();
             const float sw = alsoSelect ? buttonWidth(nullptr, "Select") + space::xs : 0;
             const ImRect hitR(row.Min, ImVec2(row.Max.x - bw - sw - space::md, row.Max.y));
             const Hit h = interact((id + ".row").c_str(), hitR);
             nameRect(id + ".row", hitR);
             if (h.clicked) mf.selected = int(i);
-            dl->AddRectFilled(row.Min, row.Max, sel ? color::active : lerpColor(color::raised, color::hover, h.hover), radius::field);
+            dl->AddRectFilled(row.Min, row.Max, sel ? color::active : lerpColor(color::raised, color::hover, h.hover),
+                              radius::field);
             text(dl, ImVec2(x0, y + 5), f.medium, type::body, color::text, fx.title.c_str());
             text(dl, ImVec2(x0, y + 25), f.regular, type::caption, color::textDim, fx.detail.c_str());
             const std::string sv = (fx.approximate ? "about " : "") + fixSaving(meter, save);
             const ImVec2 ss = measure(f.medium, type::body, sv.c_str());
             const float bx = x1 - bw;
-            text(dl, ImVec2(bx - sw - space::md - ss.x, y + (rowH - ss.y) * 0.5f), f.medium, type::body, color::good, sv.c_str());
+            text(dl, ImVec2(bx - sw - space::md - ss.x, y + (rowH - ss.y) * 0.5f), f.medium, type::body, color::good,
+                 sv.c_str());
             const float by = y + (rowH - size::field - 6) * 0.5f;
-            const bool selectHit =
-                alsoSelect && button((id + ".select").c_str(), ImVec2(bx - sw, by), nullptr, "Select", ButtonKind::Secondary);
+            const bool selectHit = alsoSelect && button((id + ".select").c_str(), ImVec2(bx - sw, by), nullptr,
+                                                        "Select", ButtonKind::Secondary);
             const bool hit = button((id + ".apply").c_str(), ImVec2(bx, by), nullptr, action.c_str(),
                                     fx.oneClick() ? ButtonKind::Primary : ButtonKind::Secondary);
-            scriptLine(("meterfix." + id).c_str(), "meterfix: " + std::string(mname) + " " + std::to_string(i) + " " + fx.title +
-                                                       " saves " + std::to_string(save) + " " + (fx.oneClick() ? "apply" : "select") +
+            scriptLine(("meterfix." + id).c_str(), "meterfix: " + std::string(mname) + " " + std::to_string(i) + " " +
+                                                       fx.title + " saves " + std::to_string(save) + " " +
+                                                       (fx.oneClick() ? "apply" : "select") +
                                                        (fx.approximate ? " about" : ""));
             if (hit && fx.oneClick()) {
                 const editor::MeterFix copy = fx;  // the list is rebuilt from the next revision
                 std::string error;
                 if (editor::applyFix(doc, copy, &error)) {
-                    scriptLine(nullptr, "meterfix: applied " + std::string(mname) + " " + std::to_string(i) + " saves " +
-                                            std::to_string(save));
+                    scriptLine(nullptr, "meterfix: applied " + std::string(mname) + " " + std::to_string(i) +
+                                            " saves " + std::to_string(save));
                     notify(st, "Applied " + copy.title + ": Ctrl+Z undoes it", false);
                 } else if (!error.empty()) {
-                    scriptLine(nullptr, "meterfix: failed " + std::string(mname) + " " + std::to_string(i) + " " + error);
+                    scriptLine(nullptr,
+                               "meterfix: failed " + std::string(mname) + " " + std::to_string(i) + " " + error);
                     notify(st, copy.title + ": " + error, true);
                 }
             } else if ((hit || selectHit) && !fx.objects.empty()) {
@@ -243,7 +253,8 @@ void meterFixPanel(State& st, editor::Document& doc) {
             }
             y = row.Max.y + space::xs;
         }
-        if (fixes.size() > shown) caption(std::to_string(fixes.size() - shown) + " more with smaller savings.", color::textFaint);
+        if (fixes.size() > shown)
+            caption(std::to_string(fixes.size() - shown) + " more with smaller savings.", color::textFaint);
         scriptLine("meterfix.state", std::string("meterfix: ") + mname + " " + std::to_string(fixes.size()) + " fixes");
         // Before and after for the selected texture fix: the largest of its
         // textures as the console draws it at each depth.
@@ -251,7 +262,8 @@ void meterFixPanel(State& st, editor::Document& doc) {
             const editor::MeterFix& fx = *fixes[size_t(mf.selected)];
             const editor::TextureInfo* ti = doc.texture(fx.textures[0]);
             const bool holes = ti && ti->holes;
-            const editor::TexturePreviewKey kb{doc.resolve(fx.textures[0]), fx.from, holes}, ka{doc.resolve(fx.textures[0]), fx.to, holes};
+            const editor::TexturePreviewKey kb{doc.resolve(fx.textures[0]), fx.from, holes},
+                ka{doc.resolve(fx.textures[0]), fx.to, holes};
             mf.before.request(kb);
             mf.after.request(ka);
             std::shared_ptr<const editor::TexturePreview> pb = mf.before.latest(), pa = mf.after.latest();
@@ -269,8 +281,9 @@ void meterFixPanel(State& st, editor::Document& doc) {
                 const auto& p = k == 0 ? pb : pa;
                 const editor::TexturePreviewKey& key = k == 0 ? kb : ka;
                 const float px = x0 + k * (paneW + space::md);
-                const std::string label = std::to_string(int(key.depth)) + " bpp" + (k == 0 ? " now" : " after") +
-                                          (p && p->key == key && p->error.empty() ? ", " + std::to_string(p->ps1Colors) + " colours" : "");
+                const std::string label =
+                    std::to_string(int(key.depth)) + " bpp" + (k == 0 ? " now" : " after") +
+                    (p && p->key == key && p->error.empty() ? ", " + std::to_string(p->ps1Colors) + " colours" : "");
                 text(dl, ImVec2(px, y), f.medium, type::caption, color::textDim, label.c_str());
                 const ImRect pane(ImVec2(px, y + 18), ImVec2(px + paneW, y + 18 + paneH));
                 dl->AddRectFilled(pane.Min, pane.Max, color::chrome, radius::field);
@@ -282,16 +295,18 @@ void meterFixPanel(State& st, editor::Document& doc) {
                     const float iw = p->width * z, ih = p->height * z;
                     const ImVec2 o(pane.Min.x + (paneW - iw) * 0.5f, pane.Min.y + (paneH - ih) * 0.5f);
                     ui::addTextureImage(dl, ImTextureID(intptr_t(tex)), o, o + ImVec2(iw, ih));
-                    nameRect(std::string("meterfix.preview.") + (k == 0 ? "before" : "after"), ImRect(o, o + ImVec2(iw, ih)));
+                    nameRect(std::string("meterfix.preview.") + (k == 0 ? "before" : "after"),
+                             ImRect(o, o + ImVec2(iw, ih)));
                 } else {
                     textCentered(dl, pane, f.regular, type::caption, color::textFaint, "Converting...");
                 }
             }
             const bool ready = pb && pa && pb->key == kb && pa->key == ka && pb->error.empty() && pa->error.empty();
             if (ready)
-                scriptLine("meterfix.preview", "meterfix: preview " + fx.textures[0] + " " + std::to_string(int(fx.from)) + " bpp " +
-                                                   std::to_string(pb->ps1Colors) + " colours -> " + std::to_string(int(fx.to)) +
-                                                   " bpp " + std::to_string(pa->ps1Colors) + " colours");
+                scriptLine("meterfix.preview",
+                           "meterfix: preview " + fx.textures[0] + " " + std::to_string(int(fx.from)) + " bpp " +
+                               std::to_string(pb->ps1Colors) + " colours -> " + std::to_string(int(fx.to)) + " bpp " +
+                               std::to_string(pa->ps1Colors) + " colours");
             y += 18 + paneH + space::xs;
         }
     }
@@ -308,7 +323,9 @@ void statusBar(ImDrawList* dl, ImVec2 size, const editor::Document& doc, State& 
     float x = space::md;
     const std::optional<splash::ExportResult>& res = st.live.result();
     // A failed export keeps the last good one's meters up, marked as such.
-    const splash::ExportResult* shownRes = res && res->ok() ? &*res : st.live.lastGood() ? &*st.live.lastGood() : nullptr;
+    const splash::ExportResult* shownRes = res && res->ok()     ? &*res
+                                           : st.live.lastGood() ? &*st.live.lastGood()
+                                                                : nullptr;
     if (shownRes) {
         const splash::ExportStats& s = shownRes->stats;
         splash::Budget v = splash::vramBudget(s), a = splash::spuBudget(s), r = splash::ramBudget(s),
@@ -317,12 +334,13 @@ void statusBar(ImDrawList* dl, ImVec2 size, const editor::Document& doc, State& 
         std::string as = kb(a.used) + " / " + kb(a.capacity) + " KB";
         std::string rs = mb(r.used) + " / " + mb(r.capacity) + " MB";
         std::string ts = std::to_string(s.triangles);
-        if (s.trianglesInView != uint64_t(s.triangles)) ts += ", up to " + std::to_string(s.trianglesInView) + " in view";
+        if (s.trianglesInView != uint64_t(s.triangles))
+            ts += ", up to " + std::to_string(s.trianglesInView) + " in view";
         // A shiny triangle draws twice: trianglesInView counts its overlay.
         if (s.shineTriangles > 0) ts += ", " + std::to_string(s.shineTriangles) + " shiny";
         // Amber or red: a click lists fixes found in the scene (meterFixPanel).
-        auto fixable = [&](editor::FixMeter m, float fr, std::string tip, const char* id, const char* ic, const char* label,
-                           const std::string& value) {
+        auto fixable = [&](editor::FixMeter m, float fr, std::string tip, const char* id, const char* ic,
+                           const char* label, const std::string& value) {
             const bool over = splash::budgetBandOf(fr) != splash::BudgetBand::Good;
             if (over) tip += " Click for fixes found in this scene.";
             bool clicked = false;
@@ -335,24 +353,28 @@ void statusBar(ImDrawList* dl, ImVec2 size, const editor::Document& doc, State& 
             }
             return w;
         };
-        x += fixable(editor::FixMeter::Vram, v.fraction(), "Framebuffers, texture atlases, palettes and fonts, as the export packs them.",
-                     "m_vram", icon::grid, "VRAM", vs) +
+        x += fixable(editor::FixMeter::Vram, v.fraction(),
+                     "Framebuffers, texture atlases, palettes and fonts, as the export packs them.", "m_vram",
+                     icon::grid, "VRAM", vs) +
              space::xl;
         // The reverb work area sits above the clips: the largest preset the
         // scene uses sets its size.
         std::string spuTip =
-            s.reverbBytes ? "Sound samples, placed the way psxsplash uploads them, and " + std::to_string(s.reverbBytes / 1024) +
-                                " KB of reverb work area above them for " + splash::kReverbPresets[s.reverbPreset].label +
-                                ", the largest reverb preset the scene uses."
-                          : std::string("Sound samples, placed the way psxsplash uploads them. No reverb, so no work area.");
+            s.reverbBytes
+                ? "Sound samples, placed the way psxsplash uploads them, and " + std::to_string(s.reverbBytes / 1024) +
+                      " KB of reverb work area above them for " + splash::kReverbPresets[s.reverbPreset].label +
+                      ", the largest reverb preset the scene uses."
+                : std::string("Sound samples, placed the way psxsplash uploads them. No reverb, so no work area.");
         if (const splash::SongSize* song = splash::largestSong(s, &splash::SongSize::samples)) {
             const size_t top = (s.spuEnd + splash::spuTopBytes(s)), room = top < a.capacity ? a.capacity - top : 0;
             spuTip = "Sound samples, placed the way psxsplash uploads them, and above them the " +
-                     std::to_string(splash::songSpuBytes(s) / 1024) + " KB of " + song->name + ", the project's largest song, under the " +
-                     std::to_string(splash::kSongReverbBytes / 1024) + " KB kept for reverb while the project has songs.";
+                     std::to_string(splash::songSpuBytes(s) / 1024) + " KB of " + song->name +
+                     ", the project's largest song, under the " + std::to_string(splash::kSongReverbBytes / 1024) +
+                     " KB kept for reverb while the project has songs.";
             if (a.used > a.capacity)
                 spuTip += " They do not all fit: the clips leave a song " + std::to_string(room / 1024) +
-                          " KB. Started here it does not play, and one already playing keeps out the clips that reach into it.";
+                          " KB. Started here it does not play, and one already playing keeps out the clips that reach "
+                          "into it.";
         }
         x += meter("m_spu", ImVec2(x, bar.Min.y), icon::music, "SPU RAM", a.fraction(), as.c_str(), spuTip.c_str()) +
              space::xl;
@@ -369,22 +391,24 @@ void statusBar(ImDrawList* dl, ImVec2 size, const editor::Document& doc, State& 
             ramTip += line;
         }
         if (!s.songs.empty())
-            ramTip += s.musicPlay.empty() ? "\nSong: the patterns of the project's largest, which may be playing when this scene loads."
-                                          : "\nSong: the project's largest as it starts, for " + s.musicPlay +
-                                                ": its patterns, and its samples on their way to sound RAM.";
+            ramTip += s.musicPlay.empty()
+                          ? "\nSong: the patterns of the project's largest, which may be playing when this scene loads."
+                          : "\nSong: the project's largest as it starts, for " + s.musicPlay +
+                                ": its patterns, and its samples on their way to sound RAM.";
         if (!s.memCardUse.empty()) ramTip += "\nMemory card: the save buffer, for " + s.memCardUse + ".";
         x += fixable(editor::FixMeter::Ram, r.fraction(), ramTip, "m_ram", icon::hardDrive, "RAM", rs) + space::xl;
         scriptLine("statusbar.ramparts", "statusbar: ram parts " + ramParts);
-        x += fixable(editor::FixMeter::Tris, t.fraction(),
-                     "Triangles in the exported meshes, and the most that can be in view at once (what the meter "
-                     "measures). A shiny triangle counts twice: its reflection is drawn as one more. The psxsplash docs "
-                     "suggest 1000 to 2000 visible triangles per frame at 30 fps.",
-                     "m_tris", icon::box, "Triangles", ts) +
-             space::xl;
+        x +=
+            fixable(editor::FixMeter::Tris, t.fraction(),
+                    "Triangles in the exported meshes, and the most that can be in view at once (what the meter "
+                    "measures). A shiny triangle counts twice: its reflection is drawn as one more. The psxsplash docs "
+                    "suggest 1000 to 2000 visible triangles per frame at 30 fps.",
+                    "m_tris", icon::box, "Triangles", ts) +
+            space::xl;
         auto meterLine = [](const char* name, const splash::Budget& m) {
             scriptLine((std::string("statusbar.") + name).c_str(),
-                       std::string("statusbar: ") + name + " " + std::to_string(m.used) + "/" + std::to_string(m.capacity) +
-                           " " + splash::budgetBand(m.fraction()));
+                       std::string("statusbar: ") + name + " " + std::to_string(m.used) + "/" +
+                           std::to_string(m.capacity) + " " + splash::budgetBand(m.fraction()));
         };
         meterLine("vram", v);
         meterLine("spu", a);
@@ -407,15 +431,17 @@ void statusBar(ImDrawList* dl, ImVec2 size, const editor::Document& doc, State& 
                        "that much RAM when the scene loads (in the RAM meter), and each drawn particle a quad of the "
                        "render buffer every frame (in the size the export gives it).") +
                  space::xl;
-            scriptLine("statusbar.particles", "statusbar: particles emitters " + std::to_string(s.particleEmitters) + " max " +
-                                                  std::to_string(s.particleMax) + " pool " + std::to_string(s.particlePoolBytes) +
-                                                  " bump " + std::to_string(s.particleBumpBytes) + " ram " +
-                                                  std::to_string(r.used) + " bumpsize " + std::to_string(s.bumpAllocatorSize));
+            scriptLine("statusbar.particles",
+                       "statusbar: particles emitters " + std::to_string(s.particleEmitters) + " max " +
+                           std::to_string(s.particleMax) + " pool " + std::to_string(s.particlePoolBytes) + " bump " +
+                           std::to_string(s.particleBumpBytes) + " ram " + std::to_string(r.used) + " bumpsize " +
+                           std::to_string(s.bumpAllocatorSize));
         }
     }
     if (!res || !res->ok()) {
-        std::string msg = !res ? (doc.inPrefabMode() ? "Editing a prefab: Back shows the scene's budgets" : "Measuring...")
-                               : "Export failed: see problems";
+        std::string msg =
+            !res ? (doc.inPrefabMode() ? "Editing a prefab: Back shows the scene's budgets" : "Measuring...")
+                 : "Export failed: see problems";
         if (res && shownRes) msg += " (meters from the last good export)";
         ImVec2 ms = measure(f.regular, type::caption, msg.c_str());
         text(dl, ImVec2(x, bar.Min.y + (size::statusBar - ms.y) * 0.5f), f.regular, type::caption,
@@ -459,7 +485,9 @@ void statusBar(ImDrawList* dl, ImVec2 size, const editor::Document& doc, State& 
     }
     float rx = size.x - space::md - s.x;
     text(dl, ImVec2(rx, bar.Min.y + (size::statusBar - s.y) * 0.5f), f.regular, type::caption,
-         !st.saveError.empty() || (showNotice && st.noticeBad) ? color::bad : showNotice ? color::text : color::textFaint,
+         !st.saveError.empty() || (showNotice && st.noticeBad) ? color::bad
+         : showNotice                                          ? color::text
+                                                               : color::textFaint,
          shown.c_str());
     if (cut) {
         interact("notice", ImRect(ImVec2(rx, bar.Min.y), bar.Max));
@@ -472,15 +500,15 @@ void statusBar(ImDrawList* dl, ImVec2 size, const editor::Document& doc, State& 
         nameRect("notice.reveal", lr);
         tooltip(("Open the folder holding " + utf8(st.noticeReveal.filename())).c_str());
         dl->AddRectFilled(lr.Min, lr.Max, lerpColor(color::raised, color::hover, lh.hover), radius::pill);
-        text(dl, ImVec2(lr.Min.x + 10, bar.Min.y + (size::statusBar - ls.y) * 0.5f), f.medium, type::caption, color::accent,
-             revealLabel);
+        text(dl, ImVec2(lr.Min.x + 10, bar.Min.y + (size::statusBar - ls.y) * 0.5f), f.medium, type::caption,
+             color::accent, revealLabel);
         if (lh.clicked) revealInFolder(st.noticeReveal);
         rx = lr.Min.x;
     }
     if (!res) return;
     const editor::BuildReport& built = st.play.built;
     const size_t nErr = res->errors.size() + built.errors.size(), nWarn = res->warnings.size() + built.warnings.size();
-    std::string prob = nErr ? std::to_string(nErr) + (nErr == 1 ? " error" : " errors")
+    std::string prob = nErr    ? std::to_string(nErr) + (nErr == 1 ? " error" : " errors")
                        : nWarn ? std::to_string(nWarn) + (nWarn == 1 ? " warning" : " warnings")
                                : "No problems";
     if (nErr && nWarn) prob += ", " + std::to_string(nWarn) + (nWarn == 1 ? " warning" : " warnings");
@@ -492,12 +520,14 @@ void statusBar(ImDrawList* dl, ImVec2 size, const editor::Document& doc, State& 
     Hit h = interact("problems", pr);
     nameRect("problems", pr);
     if (any) {
-        dl->AddRectFilled(pr.Min, pr.Max, nErr ? rgb(0xef5a6f, (int)(30 + 30 * h.hover)) : rgb(0xf0a43a, (int)(30 + 30 * h.hover)),
+        dl->AddRectFilled(pr.Min, pr.Max,
+                          nErr ? rgb(0xef5a6f, (int)(30 + 30 * h.hover)) : rgb(0xf0a43a, (int)(30 + 30 * h.hover)),
                           radius::pill);
         text(dl, ImVec2(pr.Min.x + 8, bar.Min.y + 7), f.medium, type::label, tone, icon::warning);
         if (h.clicked) ImGui::OpenPopup("##problems");
     }
-    text(dl, ImVec2(pr.Min.x + 26, bar.Min.y + (size::statusBar - ps.y) * 0.5f), f.medium, type::caption, tone, prob.c_str());
+    text(dl, ImVec2(pr.Min.x + 26, bar.Min.y + (size::statusBar - ps.y) * 0.5f), f.medium, type::caption, tone,
+         prob.c_str());
 
     ImGui::SetNextWindowPos(ImVec2(pr.Max.x, pr.Min.y - space::xs), ImGuiCond_Always, ImVec2(1, 1));
     ImGui::SetNextWindowSizeConstraints(ImVec2(320, 0), ImVec2(560, size.y * 0.5f));
@@ -534,7 +564,8 @@ void statusBar(ImDrawList* dl, ImVec2 size, const editor::Document& doc, State& 
                 const Hit lh = interact(id.c_str(), link);
                 nameRect(id, link);
                 tooltip("Puts the Scene view's camera where the game draws the most of it wrong");
-                text(ImGui::GetWindowDrawList(), at, f.medium, type::caption, lh.hover > 0 ? color::text : color::accent, label);
+                text(ImGui::GetWindowDrawList(), at, f.medium, type::caption,
+                     lh.hover > 0 ? color::text : color::accent, label);
                 if (lh.clicked) {
                     st.lookFrom = LookFrom{e.eye, e.yaw, e.pitch};
                     ImGui::CloseCurrentPopup();
@@ -543,7 +574,8 @@ void statusBar(ImDrawList* dl, ImVec2 size, const editor::Document& doc, State& 
             }
         }
         if (!built.empty()) {
-            // The other scenes of the last build over the build list (and its own errors, like a file that does not load).
+            // The other scenes of the last build over the build list (and its own errors, like a file that does not
+            // load).
             if (!res->errors.empty() || !res->warnings.empty()) ImGui::Separator();
             const std::string head = "Last " + built.what + " build, " + std::to_string(built.scenes) +
                                      (built.scenes == 1 ? " scene" : " scenes");

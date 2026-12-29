@@ -12,15 +12,15 @@
 #include <imgui_internal.h>
 
 #include <functional>
-#include <vector>
 #include <string>
+#include <vector>
 
 #include "editor/luadebug.hh"
 
 namespace ui {
 
 class DebuggerPanel {
-public:
+  public:
     bool open = false;
     // The bottom dock's tab strip, drawn at the left of the header (`tabsWidth` wide).
     std::function<void(ImDrawList*, ImRect)> tabs;
@@ -36,7 +36,7 @@ public:
     // Draws in the rect dock() took. `breakpoints` counts what is set.
     Action draw(ImDrawList* dl, const editor::DebugSession& session, int breakpoints);
 
-private:
+  private:
     void column(ImDrawList* dl, ImRect r, const char* title, const std::vector<editor::DebugVar>& vars, float* scroll,
                 const char* empty);
     ImRect m_rect;

@@ -55,8 +55,8 @@ struct PaintHit {
 // With `cullBack` (the Scene view's cull), a triangle facing away from the
 // ray is passed through, as the view does not draw it. `camera` is the view's
 // rotation, which a mesh that faces the camera is drawn turned to.
-std::optional<PaintHit> paintHit(const Document& doc, const std::vector<ObjectPath>& paths, splash::Vec3 origin, splash::Vec3 dir,
-                                 bool cullBack = false, splash::Quat camera = {});
+std::optional<PaintHit> paintHit(const Document& doc, const std::vector<ObjectPath>& paths, splash::Vec3 origin,
+                                 splash::Vec3 dir, bool cullBack = false, splash::Quat camera = {});
 
 // A stroke over `paths` (paintTargets): begin on the button press, step
 // once per frame at the brush's hit point, end on release. A vertex takes
@@ -68,10 +68,10 @@ struct PaintStroke {
     bool active = false;
     PaintBrush brush;
     std::vector<ObjectPath> paths;
-    std::vector<std::vector<Rgb>> start;      // per path, as the stroke began
-    std::vector<std::vector<float>> weight;   // per path and vertex, the most it got
-    std::vector<char> touched;                // per path: some vertex changed
-    int steps = 0;                            // applications that changed something
+    std::vector<std::vector<Rgb>> start;     // per path, as the stroke began
+    std::vector<std::vector<float>> weight;  // per path and vertex, the most it got
+    std::vector<char> touched;               // per path: some vertex changed
+    int steps = 0;                           // applications that changed something
 };
 void beginPaintStroke(PaintStroke& s, Document& doc, const std::vector<ObjectPath>& paths, const PaintBrush& brush);
 // Merges under kPaintStrokeKey. Returns whether any colour changed.

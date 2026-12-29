@@ -1,17 +1,16 @@
 #include "background.hh"
-#include "facing.hh"
 
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <fstream>
+#include <nlohmann/json.hpp>
 #include <set>
 #include <sstream>
 #include <stdexcept>
 
-#include <nlohmann/json.hpp>
-
+#include "facing.hh"
 #include "unitymath.hh"
 
 namespace splash {
@@ -23,8 +22,8 @@ std::set<std::string> trackTargets(const Scene& scene) {
     std::set<std::string> out;
     auto add = [&](const std::vector<CutsceneTrack>& tracks) {
         for (const CutsceneTrack& t : tracks)
-            if (t.type == TrackType::ObjectPosition || t.type == TrackType::ObjectRotation || t.type == TrackType::ObjectActive ||
-                t.type == TrackType::ObjectUVOffset)
+            if (t.type == TrackType::ObjectPosition || t.type == TrackType::ObjectRotation ||
+                t.type == TrackType::ObjectActive || t.type == TrackType::ObjectUVOffset)
                 out.insert(t.target);
     };
     for (const Cutscene& c : scene.cutscenes) add(c.tracks);
@@ -93,7 +92,8 @@ ScriptNames scriptNamedObjects(const Scene& scene, const std::vector<FlatObject>
         for (const FlatObject& fo : flats) {
             const std::string& n = fo.object->name;
             if (n.empty() || out.count(n)) continue;
-            if (src.find('"' + n + '"') != std::string::npos || src.find('\'' + n + '\'') != std::string::npos) out[n] = p;
+            if (src.find('"' + n + '"') != std::string::npos || src.find('\'' + n + '\'') != std::string::npos)
+                out[n] = p;
         }
     }
     return out;
@@ -102,7 +102,8 @@ ScriptNames scriptNamedObjects(const Scene& scene, const std::vector<FlatObject>
 std::vector<bool> bakedObjects(const Scene& scene, const std::vector<FlatObject>& flats, const ScriptNames& named) {
     const std::set<std::string> moved = trackTargets(scene);
     std::vector<bool> out(flats.size());
-    for (size_t i = 0; i < flats.size(); i++) out[i] = staticMesh(flats[i], moved) && !named.count(flats[i].object->name);
+    for (size_t i = 0; i < flats.size(); i++)
+        out[i] = staticMesh(flats[i], moved) && !named.count(flats[i].object->name);
     return out;
 }
 
@@ -151,10 +152,12 @@ int hForFov(float degrees) {
 
 BgEngineCamera bgEngineCamera(const BgCamera& c, Quat worldRotation) {
     BgEngineCamera e;
-    e.position = {toWorldFixed12(c.position.x / c.gte), toWorldFixed12(-c.position.y / c.gte), toWorldFixed12(c.position.z / c.gte)};
+    e.position = {toWorldFixed12(c.position.x / c.gte), toWorldFixed12(-c.position.y / c.gte),
+                  toWorldFixed12(c.position.z / c.gte)};
     // psxsplash space flips Y (S = diag(1, -1, 1)), and its view Y points down:
     // rows S*right, -(S*up), S*forward.
-    const Vec3 rows[3] = {{c.right.x, -c.right.y, c.right.z}, {-c.up.x, c.up.y, -c.up.z}, {c.forward.x, -c.forward.y, c.forward.z}};
+    const Vec3 rows[3] = {
+        {c.right.x, -c.right.y, c.right.z}, {-c.up.x, c.up.y, -c.up.z}, {c.forward.x, -c.forward.y, c.forward.z}};
     for (int r = 0; r < 3; r++) {
         e.rotation[size_t(r * 3 + 0)] = toFixed12(rows[r].x);
         e.rotation[size_t(r * 3 + 1)] = toFixed12(rows[r].y);
@@ -244,7 +247,8 @@ bool bgEngineProject(const BgEngineCamera& cam, const BgFixedObject& o, std::arr
 std::vector<uint16_t> occluderDepth(const std::vector<float>& sz, const std::vector<uint8_t>& ground) {
     std::vector<uint16_t> out(sz.size(), 0);
     for (size_t i = 0; i < sz.size(); i++)
-        if (sz[i] >= 0 && !(i < ground.size() && ground[i])) out[i] = uint16_t(std::clamp(std::lround(sz[i]), 1L, 65535L));
+        if (sz[i] >= 0 && !(i < ground.size() && ground[i]))
+            out[i] = uint16_t(std::clamp(std::lround(sz[i]), 1L, 65535L));
     return out;
 }
 
@@ -351,7 +355,8 @@ void addTops(std::vector<uint16_t>* depth, const std::vector<uint16_t>& tops, co
     for (size_t i = 0; i < nav.regions.size() && i < standable.size(); i++) {
         const NavRegion& r = nav.regions[i];
         if (!standable[i] || r.verts.empty()) continue;
-        Floor f{&r, std::numeric_limits<float>::max(), std::numeric_limits<float>::lowest(), maxStepHeight + r.maxPlaneDeviation};
+        Floor f{&r, std::numeric_limits<float>::max(), std::numeric_limits<float>::lowest(),
+                maxStepHeight + r.maxPlaneDeviation};
         for (const Vec2& v : r.verts) {
             const float y = r.planeA * v.x + r.planeB * v.y + r.planeD;
             f.lo = std::min(f.lo, y), f.hi = std::max(f.hi, y);
@@ -363,7 +368,8 @@ void addTops(std::vector<uint16_t>* depth, const std::vector<uint16_t>& tops, co
     for (size_t i = 0; i < tops.size(); i++) {
         if (!tops[i] || tops[i] == 65535 || (*depth)[i]) continue;  // 65535: farther than it can say
         const float z = float(tops[i]) * c.gte / 4096.f;
-        const float vx = (float(i % kBgWidth) - kBgCenterX) * z / c.h, vy = (float(i / kBgWidth) - kBgCenterY) * z / c.h;
+        const float vx = (float(i % kBgWidth) - kBgCenterX) * z / c.h,
+                    vy = (float(i / kBgWidth) - kBgCenterY) * z / c.h;
         const Vec3 p = c.position + c.right * vx - c.up * vy + c.forward * z;
         if (p.y <= lowest) continue;
         const bool level = std::any_of(floors.begin(), floors.end(), [&](const Floor& f) {
@@ -374,8 +380,8 @@ void addTops(std::vector<uint16_t>* depth, const std::vector<uint16_t>& tops, co
     }
 }
 
-uint32_t bakeHash(const Scene& scene, const std::vector<FlatObject>& flats, const FlatObject& camera, const ScriptNames& named,
-                  const std::function<uint32_t(const std::string&)>& fileHash) {
+uint32_t bakeHash(const Scene& scene, const std::vector<FlatObject>& flats, const FlatObject& camera,
+                  const ScriptNames& named, const std::function<uint32_t(const std::string&)>& fileHash) {
     Fnv f;
     f.str("bgbake 1");
     for (int r = 0; r < 3; r++)
@@ -415,7 +421,8 @@ uint32_t bakeHash(const Scene& scene, const std::vector<FlatObject>& flats, cons
             for (uint8_t c : m.flatColor) f.u32(c);
             f.u32(m.smoothNormals ? 1 : 0);
             // Only then, so a bake from before meshes could face the camera stays current.
-            if (facingOf(*fo.object) != Facing::None) f.str(facingOf(*fo.object) == Facing::Full ? "facing full" : "facing upright");
+            if (facingOf(*fo.object) != Facing::None)
+                f.str(facingOf(*fo.object) == Facing::Full ? "facing full" : "facing upright");
         } else if (fo.activeInHierarchy && fo.object->light) {
             const LightComponent& l = *fo.object->light;
             f.str(fo.object->name);
@@ -467,7 +474,8 @@ std::vector<uint8_t> bgDownsample(const std::vector<float>& rgba, int w, int h, 
                     const float* p = &rgba[(size_t(y * factor + sy) * w + size_t(x * factor + sx)) * 4];
                     for (int c = 0; c < 3; c++) sum[c] += std::clamp(p[c], 0.f, 1.f);
                 }
-            for (int c = 0; c < 3; c++) out[(size_t(y) * ow + x) * 4 + size_t(c)] = uint8_t(std::lround(sum[c] / n * 255.f));
+            for (int c = 0; c < 3; c++)
+                out[(size_t(y) * ow + x) * 4 + size_t(c)] = uint8_t(std::lround(sum[c] / n * 255.f));
         }
     return out;
 }
@@ -482,8 +490,8 @@ std::string bakePathFor(const std::string& sceneStem, const std::string& objectN
     return "bakes/" + safeName(sceneStem) + "-" + safeName(objectName) + ".bgbake";
 }
 
-void writeBake(const fs::path& file, const BgBake& bake, const std::vector<uint8_t>& rgba, const std::vector<uint16_t>& depth,
-               const std::vector<uint16_t>& tops) {
+void writeBake(const fs::path& file, const BgBake& bake, const std::vector<uint8_t>& rgba,
+               const std::vector<uint16_t>& depth, const std::vector<uint16_t>& tops) {
     const int w = bake.width, h = bake.height;
     if (rgba.size() != size_t(w) * h * 4 || depth.size() != size_t(w) * h ||
         (!bake.tops.empty() && tops.size() != depth.size()))
@@ -535,12 +543,14 @@ BgBake readBake(const fs::path& file) {
     } catch (const std::exception& e) {
         throw std::runtime_error(file.filename().string() + ": " + e.what());
     }
-    if (j.value("format", "") != "splashedit-ng/background-bake") throw std::runtime_error(file.filename().string() + " is not a background bake");
+    if (j.value("format", "") != "splashedit-ng/background-bake")
+        throw std::runtime_error(file.filename().string() + " is not a background bake");
     if (j.value("version", 0) != 1) throw std::runtime_error(file.filename().string() + ": unknown bake version");
     BgBake b;
     b.width = j.value("width", 0);
     b.height = j.value("height", 0);
-    if (b.width != kBgWidth || b.height != kBgHeight) throw std::runtime_error(file.filename().string() + ": a bake is 320x240");
+    if (b.width != kBgWidth || b.height != kBgHeight)
+        throw std::runtime_error(file.filename().string() + ": a bake is 320x240");
     b.image = j.value("image", "");
     b.depth = j.value("depth", "");
     b.tops = j.value("tops", "");
@@ -554,13 +564,16 @@ BgBakePixels readBakePixels(const fs::path& file, const BgBake& bake) {
     BgBakePixels p;
     p.image = loadImage(file.parent_path() / bake.image);
     const int w = bake.width, h = bake.height;
-    if (p.image.width != w || p.image.height != h) throw std::runtime_error(file.filename().string() + ": its image is not 320x240");
+    if (p.image.width != w || p.image.height != h)
+        throw std::runtime_error(file.filename().string() + ": its image is not 320x240");
     auto readDepth = [&](const std::string& name) {
         std::ifstream d(file.parent_path() / name, std::ios::binary);
         const std::string bytes((std::istreambuf_iterator<char>(d)), std::istreambuf_iterator<char>());
-        if (bytes.size() != size_t(w) * h * 2) throw std::runtime_error(file.filename().string() + ": " + name + " is missing or not 320x240");
+        if (bytes.size() != size_t(w) * h * 2)
+            throw std::runtime_error(file.filename().string() + ": " + name + " is missing or not 320x240");
         std::vector<uint16_t> out(size_t(w) * h);
-        for (size_t i = 0; i < out.size(); i++) out[i] = uint16_t(uint8_t(bytes[2 * i]) | (uint8_t(bytes[2 * i + 1]) << 8));
+        for (size_t i = 0; i < out.size(); i++)
+            out[i] = uint16_t(uint8_t(bytes[2 * i]) | (uint8_t(bytes[2 * i + 1]) << 8));
         return out;
     };
     p.depth = readDepth(bake.depth);
@@ -612,7 +625,8 @@ std::vector<BgTileImage> backgroundTiles(const Image& image) {
     return out;
 }
 
-std::vector<Image> layerSheets(const Image& image, const std::vector<BgLayerTile>& tiles, std::vector<BgSheetSpot>* at) {
+std::vector<Image> layerSheets(const Image& image, const std::vector<BgLayerTile>& tiles,
+                               std::vector<BgSheetSpot>* at) {
     const int T = kBgLayerTile, perRow = 256 / T, perSheet = perRow * (256 / T);
     std::vector<Image> sheets;
     at->assign(tiles.size(), {});

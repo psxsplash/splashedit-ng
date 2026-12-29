@@ -25,8 +25,8 @@ struct ImportedNode {
     std::string name;
     int parent = -1;  // index into ImportedModel::nodes, -1 for a top-level node
     Transform transform;
-    std::string mesh;                 // project-relative .mesh in the node's own space, empty for none
-    std::vector<Material> materials;  // one per submesh of `mesh`
+    std::string mesh;                        // project-relative .mesh in the node's own space, empty for none
+    std::vector<Material> materials;         // one per submesh of `mesh`
     std::vector<std::string> materialNames;  // beside materials: each one's name in the file
     // `mesh` carries a skeleton. Its space is then the baked mesh's: the
     // transform puts the node at the model's root, as glTF ignores a skinned
@@ -35,16 +35,16 @@ struct ImportedNode {
 };
 
 struct ImportedModel {
-    std::string mesh;                 // project-relative path of the written .mesh
-    std::vector<Material> materials;  // one per submesh, textures project-relative
+    std::string mesh;                        // project-relative path of the written .mesh
+    std::vector<Material> materials;         // one per submesh, textures project-relative
     std::vector<std::string> materialNames;  // beside materials: each one's name in the file
-    std::vector<ImportedNode> nodes;  // the node tree, every parent before its children
-    std::vector<std::string> textures;  // every PNG written, project-relative
-    bool skinned = false;               // the baked mesh carries a skeleton
-    std::vector<std::string> clips;     // every .anim written, project-relative, in file order
-    std::vector<std::string> clipTakes; // beside clips: each one's name in the file (its take)
-    int triangles = 0;        // in the baked mesh as written
-    int sourceTriangles = 0;  // in the baked mesh before targetTriangles applied
+    std::vector<ImportedNode> nodes;         // the node tree, every parent before its children
+    std::vector<std::string> textures;       // every PNG written, project-relative
+    bool skinned = false;                    // the baked mesh carries a skeleton
+    std::vector<std::string> clips;          // every .anim written, project-relative, in file order
+    std::vector<std::string> clipTakes;      // beside clips: each one's name in the file (its take)
+    int triangles = 0;                       // in the baked mesh as written
+    int sourceTriangles = 0;                 // in the baked mesh before targetTriangles applied
     std::vector<std::string> warnings;
 };
 
@@ -262,7 +262,7 @@ std::string clipFolder(const std::filesystem::path& source);
 // the file name, numbered (_2, at most 24 characters) away from `taken`.
 // Throws std::runtime_error when the file shares no joint name with the
 // skeleton or has no animation that moves one.
-ImportedClips importClips(const std::filesystem::path& source, const std::filesystem::path& project, const ImportSettings& settings,
-                          const ClipTarget& target, ImportProgress* progress = nullptr);
+ImportedClips importClips(const std::filesystem::path& source, const std::filesystem::path& project,
+                          const ImportSettings& settings, const ClipTarget& target, ImportProgress* progress = nullptr);
 
 }  // namespace splash

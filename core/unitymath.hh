@@ -33,9 +33,7 @@ inline Vec3 vmax(Vec3 a, Vec3 b) { return {mfMax(a.x, b.x), mfMax(a.y, b.y), mfM
 inline Vec3 scale(Vec3 a, Vec3 b) { return {a.x * b.x, a.y * b.y, a.z * b.z}; }
 inline float dot(Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 inline float sqrMagnitude(Vec3 a) { return a.x * a.x + a.y * a.y + a.z * a.z; }
-inline Vec3 cross(Vec3 a, Vec3 b) {
-    return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x};
-}
+inline Vec3 cross(Vec3 a, Vec3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
 inline float magnitude(Vec3 a) { return float(std::sqrt(double(a.x * a.x + a.y * a.y + a.z * a.z))); }
 // Vector3.normalized: zero below a magnitude of 1e-5.
 inline Vec3 normalized(Vec3 a) {
@@ -145,7 +143,9 @@ struct Bounds {
 inline int roundToInt(float f) { return int(std::nearbyint(double(f))); }
 
 template <typename T>
-inline T clampv(T v, T lo, T hi) { return v < lo ? lo : v > hi ? hi : v; }
+inline T clampv(T v, T lo, T hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+}
 
 // PSXTrig.ConvertCoordinateToPSX
 inline int16_t toPsxCoord(float value, float gte = 1.f) {

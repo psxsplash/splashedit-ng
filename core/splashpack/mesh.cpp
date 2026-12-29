@@ -8,7 +8,8 @@ namespace splashpack_detail {
 PackedNormal packVertexNormal(Vec3 n) {
     const int x = std::clamp(int(std::lround(n.x * 63)), -63, 63), y = std::clamp(int(std::lround(n.y * 63)), -63, 63),
               z = std::clamp(int(std::lround(n.z * 31)), -31, 31);
-    return {uint32_t(x & 0x7F) | uint32_t(y & 0x7F) << 7 | uint32_t(z & 0x3F) << 14, int16_t(x * 65), int16_t(y * 65), int16_t(z * 132)};
+    return {uint32_t(x & 0x7F) | uint32_t(y & 0x7F) << 7 | uint32_t(z & 0x3F) << 14, int16_t(x * 65), int16_t(y * 65),
+            int16_t(z * 132)};
 }
 
 PsxVert toPsxVertex(Vec3 vertex, float gte, Vec3 normal, Vec2 uv, int width, int height, Color c) {
@@ -69,7 +70,8 @@ void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, C
         return;
     }
     if (e.shine && !e.vertexBone.empty()) {
-        res.warnings.push_back(e.obj->name + ": a skinned mesh does not shine on the console yet; its Shine is left out");
+        res.warnings.push_back(e.obj->name +
+                               ": a skinned mesh does not shine on the console yet; its Shine is left out");
         e.shine = nullptr;
         e.shineTexture = nullptr;
     }
@@ -126,7 +128,8 @@ void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, C
         };
         auto corner = [&](int idx, int slot) {
             size_t i = size_t(idx);
-            Corner k{m.positions[i], m.normals[i], lightNormals.empty() ? Vec3{} : lightNormals[i], colors[i], uvs[i], {}};
+            Corner k{m.positions[i], m.normals[i], lightNormals.empty() ? Vec3{} : lightNormals[i],
+                     colors[i],      uvs[i],       {}};
             k.w[slot] = 1;
             return k;
         };
@@ -214,7 +217,8 @@ bool lightReaches(const RuntimeLight& rl, const Mat34& m, const Bounds& local) {
     Vec3 mx{std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest(),
             std::numeric_limits<float>::lowest()};
     for (int i = 0; i < 8; i++) {
-        Vec3 world = m.point(center + Vec3{(i & 1) ? ext.x : -ext.x, (i & 2) ? ext.y : -ext.y, (i & 4) ? ext.z : -ext.z});
+        Vec3 world =
+            m.point(center + Vec3{(i & 1) ? ext.x : -ext.x, (i & 2) ? ext.y : -ext.y, (i & 4) ? ext.z : -ext.z});
         mn = vmin(mn, world);
         mx = vmax(mx, world);
     }
@@ -256,7 +260,8 @@ static Mat34 noTransform() {
 std::pair<Mat34, Bounds> drawnBounds(const ExpObject& e) {
     const Facing f = facingOf(*e.obj);
     const std::vector<Vec3>& points = e.triPositions.empty() ? e.mesh->positions : e.triPositions;
-    if (f == Facing::None || points.empty()) return {e.flat->localToWorld, e.pieceBounds ? *e.pieceBounds : e.mesh->bounds()};
+    if (f == Facing::None || points.empty())
+        return {e.flat->localToWorld, e.pieceBounds ? *e.pieceBounds : e.mesh->bounds()};
     return {noTransform(), facingBounds(f, e.flat->localToWorld, points.data(), points.size())};
 }
 

@@ -30,9 +30,10 @@ void licencesModal(AboutPage& page, ImVec2 size) {
     ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, radius::card);
     ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 1.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(space::sm, space::sm));
-    const bool open = ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings |
-                                                              ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar |
-                                                              ImGuiWindowFlags_NoScrollWithMouse);
+    const bool open = ImGui::BeginPopupModal(id, nullptr,
+                                             ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings |
+                                                 ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar |
+                                                 ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar(4);
     ImGui::PopStyleColor(2);
     page.licencesShown = open;
@@ -76,7 +77,8 @@ void licencesModal(AboutPage& page, ImVec2 size) {
         ImGui::PushID(e.name);
         ImGui::BeginChild("##text", ImVec2(0, 240), ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
                           ImGuiWindowFlags_HorizontalScrollbar);
-        nameRect(std::string("licences/") + e.name + "/text", ImRect(ImGui::GetWindowPos(), ImGui::GetWindowPos() + ImGui::GetWindowSize()));
+        nameRect(std::string("licences/") + e.name + "/text",
+                 ImRect(ImGui::GetWindowPos(), ImGui::GetWindowPos() + ImGui::GetWindowSize()));
         ImGui::TextUnformatted(e.text, e.text + e.size);
         ImGui::EndChild();
         ImGui::PopID();
@@ -90,7 +92,9 @@ void licencesModal(AboutPage& page, ImVec2 size) {
 
     bool close = ImGui::IsKeyPressed(ImGuiKey_Escape, false);
     const float by = o.y + (h - space::lg * 2) - closeH;
-    if (button("licences/close", ImVec2(o.x + inner - buttonWidth(nullptr, "Close"), by), nullptr, "Close", ButtonKind::Secondary)) close = true;
+    if (button("licences/close", ImVec2(o.x + inner - buttonWidth(nullptr, "Close"), by), nullptr, "Close",
+               ButtonKind::Secondary))
+        close = true;
     if (close) {
         ImGui::CloseCurrentPopup();
         page.licencesShown = false;

@@ -1,6 +1,5 @@
-#include "test_helpers.hh"
-
 #include "disc.hh"
+#include "test_helpers.hh"
 
 using namespace edtest;
 
@@ -11,8 +10,13 @@ namespace {
 // 16-bit mono PCM, a square wave.
 void writeWav(const fs::path& p, int rate, uint32_t frames) {
     std::ofstream out(p, std::ios::binary);
-    auto u32 = [&](uint32_t v) { for (int i = 0; i < 4; i++) out.put(char((v >> (8 * i)) & 0xff)); };
-    auto u16 = [&](uint16_t v) { out.put(char(v & 0xff)); out.put(char(v >> 8)); };
+    auto u32 = [&](uint32_t v) {
+        for (int i = 0; i < 4; i++) out.put(char((v >> (8 * i)) & 0xff));
+    };
+    auto u16 = [&](uint16_t v) {
+        out.put(char(v & 0xff));
+        out.put(char(v >> 8));
+    };
     out.write("RIFF", 4);
     u32(36 + frames * 2);
     out.write("WAVEfmt ", 8);
@@ -96,7 +100,8 @@ void testBankFile() {
     CHECK(f[o + 6] == 1 && f[o + 7] == 0);  // loops, no reverb send
     o = (o + 8 + le32(f, o) + 3) & ~size_t(3);
     CHECK(o == f.size());
-    CHECK(splash::bankSpuBytes(f) == ((a.size() + 15) & ~size_t(15)) + ((le32(f, 20 + 8 + ((a.size() + 3) & ~size_t(3))) + 15) & ~size_t(15)));
+    CHECK(splash::bankSpuBytes(f) ==
+          ((a.size() + 15) & ~size_t(15)) + ((le32(f, 20 + 8 + ((a.size() + 3) & ~size_t(3))) + 15) & ~size_t(15)));
 
     // Refused: a bad bank or clip name, two clips of one name, no clips, a missing file.
     auto fails = [&](splash::SoundBank b, const char* what) {
@@ -162,7 +167,7 @@ void testBankExport() {
         return std::search(img.begin(), img.end(), le, le + 8) != img.end();
     };
     CHECK(indexed("BANKS/MUSIC.SPB"));
-    CHECK(indexed("scene_0.spu"));       // positive control: a scene file is found the same way
+    CHECK(indexed("scene_0.spu"));         // positive control: a scene file is found the same way
     CHECK(!indexed("BANKS/MISSING.SPB"));  // and a name that is not there is not
 }
 

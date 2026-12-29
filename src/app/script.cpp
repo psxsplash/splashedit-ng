@@ -27,35 +27,62 @@ bool parseKey(const char* spec, Action& a) {
     size_t plus;
     while ((plus = s.find('+')) != std::string::npos) {
         std::string mod = s.substr(0, plus);
-        if (mod == "ctrl") a.ctrl = true;
-        else if (mod == "shift") a.shift = true;
-        else if (mod == "alt") a.alt = true;
-        else return false;
+        if (mod == "ctrl")
+            a.ctrl = true;
+        else if (mod == "shift")
+            a.shift = true;
+        else if (mod == "alt")
+            a.alt = true;
+        else
+            return false;
         s = s.substr(plus + 1);
     }
-    if (s.size() == 1 && s[0] >= 'a' && s[0] <= 'z') a.key = (ImGuiKey)(ImGuiKey_A + (s[0] - 'a'));
-    else if (s.size() == 2 && s[0] == 'f' && s[1] >= '1' && s[1] <= '9') a.key = (ImGuiKey)(ImGuiKey_F1 + (s[1] - '1'));
-    else if (s == "delete") a.key = ImGuiKey_Delete;
-    else if (s == "enter") a.key = ImGuiKey_Enter;
-    else if (s == "escape") a.key = ImGuiKey_Escape;
-    else if (s == "backspace") a.key = ImGuiKey_Backspace;
-    else if (s == "up") a.key = ImGuiKey_UpArrow;
-    else if (s == "down") a.key = ImGuiKey_DownArrow;
-    else if (s == "left") a.key = ImGuiKey_LeftArrow;
-    else if (s == "right") a.key = ImGuiKey_RightArrow;
-    else if (s == "home") a.key = ImGuiKey_Home;
-    else if (s == "end") a.key = ImGuiKey_End;
-    else if (s == "tab") a.key = ImGuiKey_Tab;
-    else if (s == "[") a.key = ImGuiKey_LeftBracket;
-    else if (s == "]") a.key = ImGuiKey_RightBracket;
-    else if (s == "ctrl") a.key = ImGuiKey_LeftCtrl, a.ctrl = true;
-    else if (s == "shift") a.key = ImGuiKey_LeftShift, a.shift = true;
-    else if (s == "alt") a.key = ImGuiKey_LeftAlt, a.alt = true;
-    else if (s.size() == 1 && s[0] >= '0' && s[0] <= '9') a.key = (ImGuiKey)(ImGuiKey_0 + (s[0] - '0'));
-    else if (s == "=") a.key = ImGuiKey_Equal;
-    else if (s == "-") a.key = ImGuiKey_Minus;
-    else if (s == "space") a.key = ImGuiKey_Space;
-    else return false;
+    if (s.size() == 1 && s[0] >= 'a' && s[0] <= 'z')
+        a.key = (ImGuiKey)(ImGuiKey_A + (s[0] - 'a'));
+    else if (s.size() == 2 && s[0] == 'f' && s[1] >= '1' && s[1] <= '9')
+        a.key = (ImGuiKey)(ImGuiKey_F1 + (s[1] - '1'));
+    else if (s == "delete")
+        a.key = ImGuiKey_Delete;
+    else if (s == "enter")
+        a.key = ImGuiKey_Enter;
+    else if (s == "escape")
+        a.key = ImGuiKey_Escape;
+    else if (s == "backspace")
+        a.key = ImGuiKey_Backspace;
+    else if (s == "up")
+        a.key = ImGuiKey_UpArrow;
+    else if (s == "down")
+        a.key = ImGuiKey_DownArrow;
+    else if (s == "left")
+        a.key = ImGuiKey_LeftArrow;
+    else if (s == "right")
+        a.key = ImGuiKey_RightArrow;
+    else if (s == "home")
+        a.key = ImGuiKey_Home;
+    else if (s == "end")
+        a.key = ImGuiKey_End;
+    else if (s == "tab")
+        a.key = ImGuiKey_Tab;
+    else if (s == "[")
+        a.key = ImGuiKey_LeftBracket;
+    else if (s == "]")
+        a.key = ImGuiKey_RightBracket;
+    else if (s == "ctrl")
+        a.key = ImGuiKey_LeftCtrl, a.ctrl = true;
+    else if (s == "shift")
+        a.key = ImGuiKey_LeftShift, a.shift = true;
+    else if (s == "alt")
+        a.key = ImGuiKey_LeftAlt, a.alt = true;
+    else if (s.size() == 1 && s[0] >= '0' && s[0] <= '9')
+        a.key = (ImGuiKey)(ImGuiKey_0 + (s[0] - '0'));
+    else if (s == "=")
+        a.key = ImGuiKey_Equal;
+    else if (s == "-")
+        a.key = ImGuiKey_Minus;
+    else if (s == "space")
+        a.key = ImGuiKey_Space;
+    else
+        return false;
     return true;
 }
 
@@ -73,17 +100,28 @@ void parseTarget(const char* spec, Action& a) {
 // Frames an action takes, including a short gap after it.
 int actionFrames(const Action& a) {
     switch (a.kind) {
-        case Action::Click: return 6;
-        case Action::DoubleClick: return 8;
-        case Action::Drag: return 20;
-        case Action::Wait: return a.waitFrames;
-        case Action::Move: return 14;
-        case Action::Shot: return 1;
-        case Action::WaitImport: return 2;
-        case Action::WaitExport: return 2;
-        case Action::WaitPlay: return 2;
-        case Action::WaitStop: return 2;
-        default: return 4;
+        case Action::Click:
+            return 6;
+        case Action::DoubleClick:
+            return 8;
+        case Action::Drag:
+            return 20;
+        case Action::Wait:
+            return a.waitFrames;
+        case Action::Move:
+            return 14;
+        case Action::Shot:
+            return 1;
+        case Action::WaitImport:
+            return 2;
+        case Action::WaitExport:
+            return 2;
+        case Action::WaitPlay:
+            return 2;
+        case Action::WaitStop:
+            return 2;
+        default:
+            return 4;
     }
 }
 
@@ -200,8 +238,10 @@ void playAction(ImGuiIO& io, const Action& a, int f) {
         case Action::FocusWindow:
             if (f == 0) {
                 SDL_Window* w = a.panel < 0 ? SDL_GL_GetCurrentWindow() : g_panels[size_t(a.panel)].win;
-                if (!w) std::fprintf(stderr, "--focus-window %s: no such window open\n", a.text.c_str());
-                else if (!SDL_RaiseWindow(w)) std::fprintf(stderr, "--focus-window %s: %s\n", a.text.c_str(), SDL_GetError());
+                if (!w)
+                    std::fprintf(stderr, "--focus-window %s: no such window open\n", a.text.c_str());
+                else if (!SDL_RaiseWindow(w))
+                    std::fprintf(stderr, "--focus-window %s: %s\n", a.text.c_str(), SDL_GetError());
                 else if (SDL_Window* from = g_scriptFocus ? g_scriptFocus : SDL_GetKeyboardFocus(); from != w) {
                     // Without a window manager (xvfb) a raise moves no focus: post the events one would.
                     SDL_Event e{};
@@ -225,10 +265,11 @@ void playAction(ImGuiIO& io, const Action& a, int f) {
             // What a press at x,y (UI coordinates) would hit, as the OS would ask.
             if (f == 0) {
                 SDL_Window* win = SDL_GL_GetCurrentWindow();
-                const SDL_Point p{(int)std::floor(ui::toWindow(a.x0, g_uiScale)), (int)std::floor(ui::toWindow(a.y0, g_uiScale))};
-                static const char* names[] = {"normal", "draggable", "resize-topleft", "resize-top",
-                                              "resize-topright", "resize-right", "resize-bottomright",
-                                              "resize-bottom", "resize-bottomleft", "resize-left"};
+                const SDL_Point p{(int)std::floor(ui::toWindow(a.x0, g_uiScale)),
+                                  (int)std::floor(ui::toWindow(a.y0, g_uiScale))};
+                static const char* names[] = {
+                    "normal",       "draggable",          "resize-topleft", "resize-top",        "resize-topright",
+                    "resize-right", "resize-bottomright", "resize-bottom",  "resize-bottomleft", "resize-left"};
                 const SDL_HitTestResult r = hitTest(win, &p, nullptr);
                 const int i = (int)r;
                 std::printf("hittest: %d,%d %s maximized=%d window=%d,%d\n", (int)a.x0, (int)a.y0,
@@ -249,7 +290,8 @@ void playAction(ImGuiIO& io, const Action& a, int f) {
             // Another program deleting a file the editor has open.
             if (f == 0) {
                 std::error_code ec;
-                if (!std::filesystem::remove(a.text, ec)) std::fprintf(stderr, "--delete-file: %s\n", ec ? ec.message().c_str() : "no such file");
+                if (!std::filesystem::remove(a.text, ec))
+                    std::fprintf(stderr, "--delete-file: %s\n", ec ? ec.message().c_str() : "no such file");
             }
             break;
         case Action::Wait:
@@ -277,14 +319,18 @@ Args parse(int argc, char** argv) {
     for (int i = 1; i < argc; ++i) {
         applyIn();
         auto next = [&] { return i + 1 < argc ? argv[++i] : ""; };
-        if (!std::strcmp(argv[i], "--screenshot")) a.screenshot = next();
-        else if (!std::strcmp(argv[i], "--size")) a.sized = std::sscanf(next(), "%dx%d", &a.width, &a.height) == 2;
+        if (!std::strcmp(argv[i], "--screenshot"))
+            a.screenshot = next();
+        else if (!std::strcmp(argv[i], "--size"))
+            a.sized = std::sscanf(next(), "%dx%d", &a.width, &a.height) == 2;
         else if (!std::strcmp(argv[i], "--ui-scale")) {
             const char* v = next();
-            if (!ui::parseUiScale(v, a.uiScale)) std::fprintf(stderr, "--ui-scale %s: want a number from 0.5 to 4; using the display's scale\n", v);
-        }
-        else if (!std::strcmp(argv[i], "--mouse")) std::sscanf(next(), "%f,%f", &a.mouseX, &a.mouseY);
-        else if (!std::strcmp(argv[i], "--drag-over")) std::sscanf(next(), "%f,%f", &a.dragX, &a.dragY);
+            if (!ui::parseUiScale(v, a.uiScale))
+                std::fprintf(stderr, "--ui-scale %s: want a number from 0.5 to 4; using the display's scale\n", v);
+        } else if (!std::strcmp(argv[i], "--mouse"))
+            std::sscanf(next(), "%f,%f", &a.mouseX, &a.mouseY);
+        else if (!std::strcmp(argv[i], "--drag-over"))
+            std::sscanf(next(), "%f,%f", &a.dragX, &a.dragY);
         else if (!std::strcmp(argv[i], "--drop")) {
             std::string v = next();
             size_t at = v.rfind('@');
@@ -293,31 +339,51 @@ Args parse(int argc, char** argv) {
                 std::exit(2);
             }
             a.dropFile = v.substr(0, at);
-        }
-        else if (!std::strcmp(argv[i], "--frames")) a.frames = std::atoi(next());
-        else if (!std::strcmp(argv[i], "--shot-at")) a.shotAt = std::atoi(next());
-        else if (!std::strcmp(argv[i], "--clean")) a.viewMode = 1;
-        else if (!std::strcmp(argv[i], "--no-overlays")) a.overlays = false;
-        else if (!std::strcmp(argv[i], "--no-cull")) a.cullBack = false;
-        else if (!std::strcmp(argv[i], "--wireframe")) a.wireframe = true;
-        else if (!std::strcmp(argv[i], "--project")) a.project = next();
-        else if (!std::strcmp(argv[i], "--scene")) a.scene = next();
-        else if (!std::strcmp(argv[i], "--select")) a.select = next();
-        else if (!std::strcmp(argv[i], "--timeline")) a.timeline = next();
-        else if (!std::strcmp(argv[i], "--frame")) a.frame = next();
-        else if (!std::strcmp(argv[i], "--ui")) a.ui = true;
-        else if (!std::strcmp(argv[i], "--export-to")) a.exportTo = next();
-        else if (!std::strcmp(argv[i], "--export-player-to")) a.playerTo = next();
-        else if (!std::strcmp(argv[i], "--export-web-to")) a.webTo = next();
-        else if (!std::strcmp(argv[i], "--export-web-link-to")) a.webLinkTo = next();
-        else if (!std::strcmp(argv[i], "--play-settings")) a.playSettings = next();
-        else if (!std::strcmp(argv[i], "--recent-projects")) a.recentProjects = next();
-        else if (!std::strcmp(argv[i], "--prefs-dir")) a.prefsDir = next();
+        } else if (!std::strcmp(argv[i], "--frames"))
+            a.frames = std::atoi(next());
+        else if (!std::strcmp(argv[i], "--shot-at"))
+            a.shotAt = std::atoi(next());
+        else if (!std::strcmp(argv[i], "--clean"))
+            a.viewMode = 1;
+        else if (!std::strcmp(argv[i], "--no-overlays"))
+            a.overlays = false;
+        else if (!std::strcmp(argv[i], "--no-cull"))
+            a.cullBack = false;
+        else if (!std::strcmp(argv[i], "--wireframe"))
+            a.wireframe = true;
+        else if (!std::strcmp(argv[i], "--project"))
+            a.project = next();
+        else if (!std::strcmp(argv[i], "--scene"))
+            a.scene = next();
+        else if (!std::strcmp(argv[i], "--select"))
+            a.select = next();
+        else if (!std::strcmp(argv[i], "--timeline"))
+            a.timeline = next();
+        else if (!std::strcmp(argv[i], "--frame"))
+            a.frame = next();
+        else if (!std::strcmp(argv[i], "--ui"))
+            a.ui = true;
+        else if (!std::strcmp(argv[i], "--export-to"))
+            a.exportTo = next();
+        else if (!std::strcmp(argv[i], "--export-player-to"))
+            a.playerTo = next();
+        else if (!std::strcmp(argv[i], "--export-web-to"))
+            a.webTo = next();
+        else if (!std::strcmp(argv[i], "--export-web-link-to"))
+            a.webLinkTo = next();
+        else if (!std::strcmp(argv[i], "--play-settings"))
+            a.playSettings = next();
+        else if (!std::strcmp(argv[i], "--recent-projects"))
+            a.recentProjects = next();
+        else if (!std::strcmp(argv[i], "--prefs-dir"))
+            a.prefsDir = next();
         else if (!std::strcmp(argv[i], "--click") || !std::strcmp(argv[i], "--dblclick")) {
             Action act(!std::strcmp(argv[i], "--click") ? Action::Click : Action::DoubleClick);
             const char* v = next();
-            if (v[0] == '@') parseTarget(v, act);
-            else std::sscanf(v, "%f,%f,%d", &act.x0, &act.y0, &act.button);
+            if (v[0] == '@')
+                parseTarget(v, act);
+            else
+                std::sscanf(v, "%f,%f,%d", &act.x0, &act.y0, &act.button);
             a.actions.push_back(act);
         } else if (!std::strcmp(argv[i], "--click-import-cancel")) {
             // Clicks the status bar's import Cancel where it is when the click starts
@@ -369,19 +435,25 @@ Args parse(int argc, char** argv) {
         } else if (!std::strcmp(argv[i], "--key")) {
             Action act(Action::Key);
             const char* spec = next();
-            if (parseKey(spec, act)) a.actions.push_back(act);
-            else std::fprintf(stderr, "unknown key '%s'\n", spec);
+            if (parseKey(spec, act))
+                a.actions.push_back(act);
+            else
+                std::fprintf(stderr, "unknown key '%s'\n", spec);
         } else if (!std::strcmp(argv[i], "--keydown") || !std::strcmp(argv[i], "--keyup")) {
             // Holds a key ("w", "shift", "alt+...") until --keyup of the same spec.
             Action act(!std::strcmp(argv[i], "--keydown") ? Action::KeyDown : Action::KeyUp);
             const char* spec = next();
-            if (parseKey(spec, act)) a.actions.push_back(act);
-            else std::fprintf(stderr, "unknown key '%s'\n", spec);
+            if (parseKey(spec, act))
+                a.actions.push_back(act);
+            else
+                std::fprintf(stderr, "unknown key '%s'\n", spec);
         } else if (!std::strcmp(argv[i], "--mousedown")) {
             Action act(Action::MouseDown);
             const char* v = next();
-            if (v[0] == '@') parseTarget(v, act);
-            else std::sscanf(v, "%f,%f,%d", &act.x0, &act.y0, &act.button);
+            if (v[0] == '@')
+                parseTarget(v, act);
+            else
+                std::sscanf(v, "%f,%f,%d", &act.x0, &act.y0, &act.button);
             a.actions.push_back(act);
         } else if (!std::strcmp(argv[i], "--mouseup")) {
             Action act(Action::MouseUp);
@@ -390,8 +462,10 @@ Args parse(int argc, char** argv) {
         } else if (!std::strcmp(argv[i], "--move")) {
             Action act(Action::Move);
             const char* v = next();
-            if (v[0] == '@') parseTarget(v, act);
-            else std::sscanf(v, "%f,%f", &act.x1, &act.y1);
+            if (v[0] == '@')
+                parseTarget(v, act);
+            else
+                std::sscanf(v, "%f,%f", &act.x1, &act.y1);
             a.actions.push_back(act);
         } else if (!std::strcmp(argv[i], "--wait")) {
             // Idle frames before the next action (lets the background export finish).
@@ -438,7 +512,8 @@ Args parse(int argc, char** argv) {
             parseTarget(v, act);
             a.actions.push_back(act);
         } else if (!std::strcmp(argv[i], "--wait-play")) {
-            // Holds the script here while a Play, Run on hardware or Export build, or a licence preview, is running, up to 90 s.
+            // Holds the script here while a Play, Run on hardware or Export build, or a licence preview, is running, up
+            // to 90 s.
             a.actions.push_back(Action(Action::WaitPlay));
         } else if (!std::strcmp(argv[i], "--wait-stop")) {
             // Holds the script here while a Play runs and its game is not stopped at a Lua breakpoint, up to 90 s.
@@ -501,7 +576,8 @@ Args parse(int argc, char** argv) {
             if (act.text != "main" || act.kind == Action::CloseWindow) {
                 act.panel = panelByName(act.text);
                 if (act.panel < 0) {
-                    std::fprintf(stderr, "%s wants %s%s\n", argv[i], panelNames().c_str(), act.kind == Action::FocusWindow ? " or main" : "");
+                    std::fprintf(stderr, "%s wants %s%s\n", argv[i], panelNames().c_str(),
+                                 act.kind == Action::FocusWindow ? " or main" : "");
                     std::exit(2);
                 }
             }
@@ -526,7 +602,8 @@ void applyOpen(Args& a) {
     if (a.open.empty() || a.project) return;
     std::error_code ec;
     std::filesystem::path p =
-        std::filesystem::absolute(std::filesystem::path(std::u8string(a.open.begin(), a.open.end())), ec).lexically_normal();
+        std::filesystem::absolute(std::filesystem::path(std::u8string(a.open.begin(), a.open.end())), ec)
+            .lexically_normal();
     if (!p.has_filename()) p = p.parent_path();  // a trailing separator
     const auto text = [](const std::filesystem::path& v) {
         const std::u8string u = v.u8string();

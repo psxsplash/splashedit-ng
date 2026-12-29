@@ -20,7 +20,8 @@ void recomputeNormals(Mesh& mesh, float degrees) {
         return std::array<float, 3>{p.x + 0.0f, p.y + 0.0f, p.z + 0.0f};  // + 0 turns -0 into 0
     };
     for (size_t t = 0; t < tris.size(); t++) {
-        const Vec3 p[3] = {mesh.positions[size_t(tris[t][0])], mesh.positions[size_t(tris[t][1])], mesh.positions[size_t(tris[t][2])]};
+        const Vec3 p[3] = {mesh.positions[size_t(tris[t][0])], mesh.positions[size_t(tris[t][1])],
+                           mesh.positions[size_t(tris[t][2])]};
         // A sliver (three corners on a line) has no direction of its own: a
         // zero face normal, so it neither shades its neighbours nor takes a
         // made-up one (unit() of a zero vector is +Y).
@@ -51,10 +52,13 @@ void recomputeNormals(Mesh& mesh, float degrees) {
                 // only the sliver uses) takes the faces around the sliver's other corners.
                 if (sliver && sqrMagnitude(sum) == 0)
                     for (int k = 1; k < 3; k++)
-                        for (auto [u, cu] : around[key(tris[t][size_t((c + k) % 3)])]) sum = sum + face[u] * angle[u][size_t(cu)];
+                        for (auto [u, cu] : around[key(tris[t][size_t((c + k) % 3)])])
+                            sum = sum + face[u] * angle[u][size_t(cu)];
                 Vec3 n = face[t];
-                if (sqrMagnitude(sum) > 0) n = unit(sum);
-                else if (sliver) n = size_t(v) < mesh.normals.size() ? mesh.normals[size_t(v)] : Vec3{0, 1, 0};
+                if (sqrMagnitude(sum) > 0)
+                    n = unit(sum);
+                else if (sliver)
+                    n = size_t(v) < mesh.normals.size() ? mesh.normals[size_t(v)] : Vec3{0, 1, 0};
                 auto [it, fresh] = made.try_emplace({v, n.x, n.y, n.z}, int(out.positions.size()));
                 if (fresh) {
                     out.positions.push_back(mesh.positions[size_t(v)]);
@@ -104,7 +108,8 @@ void applySettings(Sink& baked, std::vector<NodeBuild>& nodes, std::vector<AnimC
                 const float sign[3] = {1, 1, -1};
                 std::array<float, 12> r = m;
                 for (int i = 0; i < 3; i++) {
-                    for (int j = 0; j < 3; j++) r[size_t(i * 4 + j)] = sign[i] * sign[j] * m[size_t(src[i] * 4 + src[j])] + 0.0f;
+                    for (int j = 0; j < 3; j++)
+                        r[size_t(i * 4 + j)] = sign[i] * sign[j] * m[size_t(src[i] * 4 + src[j])] + 0.0f;
                     r[size_t(i * 4 + 3)] = sign[i] * m[size_t(src[i] * 4 + 3)] + 0.0f;
                 }
                 m = r;
@@ -135,7 +140,8 @@ void applySettings(Sink& baked, std::vector<NodeBuild>& nodes, std::vector<AnimC
                     Quat q = turnedQuat({v[0], v[1], v[2], v[3]});
                     v[0] = q.x, v[1] = q.y, v[2] = q.z, v[3] = q.w;
                 } else {
-                    Vec3 p = ch.property == AnimProperty::Position ? turned({v[0], v[1], v[2]}) * k : turnedScale({v[0], v[1], v[2]});
+                    Vec3 p = ch.property == AnimProperty::Position ? turned({v[0], v[1], v[2]}) * k
+                                                                   : turnedScale({v[0], v[1], v[2]});
                     v[0] = p.x, v[1] = p.y, v[2] = p.z;
                 }
             }
@@ -176,13 +182,14 @@ void reduce(ImportedModel& out, Sink& baked, std::vector<NodeBuild>& nodes, cons
         out.warnings.push_back("simplified to " + std::to_string(r.after) + " triangles, not the target " +
                                std::to_string(target) + ": UV seams, material edges and open borders keep the rest");
     if (r.partsRemoved > 0)
-        out.warnings.push_back(std::to_string(r.partsRemoved) + (r.partsRemoved == 1 ? " small part was" : " small parts were") +
+        out.warnings.push_back(std::to_string(r.partsRemoved) +
+                               (r.partsRemoved == 1 ? " small part was" : " small parts were") +
                                " removed whole by simplifying: raise the target triangles to keep them");
     if (any && s.normals == Normals::Import)
         out.warnings.push_back("the simplified meshes have recomputed normals (smoothing angle " +
                                std::to_string(int(std::lround(s.smoothingAngle))) + "), not the file's");
 }
 
-}  // namespace splash::importimpl
+}  // namespace importimpl
 
 }  // namespace splash

@@ -11,8 +11,8 @@ struct ExeIcons {
     // Each image icon group 1 lists: its width, or -1 where its RT_ICON is
     // missing or is not a 32-bit BITMAPINFOHEADER image of that size.
     std::vector<int> sizes;
-    int icons = 0;            // RT_ICON resources in the program, listed or not
-    uint32_t topLeft = 0;     // the first image's top-left texel, as BGRA bytes
+    int icons = 0;               // RT_ICON resources in the program, listed or not
+    uint32_t topLeft = 0;        // the first image's top-left texel, as BGRA bytes
     bool topRightClear = false;  // its top-right texel set in the AND mask
     bool manifest = false;       // an RT_MANIFEST 1 (what MSVC's linker embeds)
 };

@@ -44,7 +44,8 @@ BlocksView::Context blockContext(const editor::Document& doc) {
     for (const splash::StringEntry& e : editor::projectStrings().table().entries) add(c.stringKeys, e.key);
     for (const splash::UICanvas& cv : doc.scene().canvases)
         for (const splash::UIElement& e : cv.elements)
-            if (e.type == splash::UIElementType::Text && !cv.name.empty() && !e.name.empty()) add(c.uiTexts, cv.name + "/" + e.name);
+            if (e.type == splash::UIElementType::Text && !cv.name.empty() && !e.name.empty())
+                add(c.uiTexts, cv.name + "/" + e.name);
     return c;
 }
 
@@ -68,7 +69,7 @@ void scriptLine(const char* tag, const std::string& line) {
 // `who` ("play", "hw") names the controls and the scripted console: lines.
 // The lines take `linesH` (below 0: all the room left but that much).
 void outputLog(State& st, const char* who, const std::deque<std::string>& lines, uint64_t total, editor::LogView& v,
-                      float linesH) {
+               float linesH) {
     const std::string w = who;
     const ImVec2 o = ImGui::GetCursorScreenPos();
     const float width = ImGui::GetContentRegionAvail().x;
@@ -81,13 +82,16 @@ void outputLog(State& st, const char* who, const std::deque<std::string>& lines,
     float bw = 0;
     ImVec2 bp(fr.Max.x + space::sm, o.y);
     if (button((w + "wrap").c_str(), bp, nullptr, "Wrap", v.wrap ? ButtonKind::Secondary : ButtonKind::Ghost, &bw,
-               v.wrap ? "Long lines wrap. Click to scroll them sideways instead." : "Wrap long lines instead of scrolling sideways."))
+               v.wrap ? "Long lines wrap. Click to scroll them sideways instead."
+                      : "Wrap long lines instead of scrolling sideways."))
         v.wrap = !v.wrap;
     nameRect(w + ".wrap", ImRect(bp, bp + ImVec2(bw, rowH)));
     bp.x += bw + space::xs;
-    if (button((w + "copy").c_str(), bp, icon::copy, "Copy", ButtonKind::Ghost, &bw, "Copy the lines shown to the clipboard.")) {
+    if (button((w + "copy").c_str(), bp, icon::copy, "Copy", ButtonKind::Ghost, &bw,
+               "Copy the lines shown to the clipboard.")) {
         const std::string text = editor::joinLines(lines, shown);
-        if (!text.empty() && !SDL_SetClipboardText(text.c_str())) notify(st, std::string("Cannot copy: ") + SDL_GetError(), true);
+        if (!text.empty() && !SDL_SetClipboardText(text.c_str()))
+            notify(st, std::string("Cannot copy: ") + SDL_GetError(), true);
         scriptLine(nullptr, "console: " + w + " copied " + std::to_string(shown.size()) + " lines");
     }
     nameRect(w + ".copy", ImRect(bp, bp + ImVec2(bw, rowH)));
@@ -106,12 +110,14 @@ void outputLog(State& st, const char* who, const std::deque<std::string>& lines,
     const ImVec2 cs = measure(f.regular, type::caption, count.c_str());
     text(ImGui::GetWindowDrawList(), ImVec2(o.x + width - cs.x, o.y + (rowH - cs.y) * 0.5f), f.regular, type::caption,
          color::textFaint, count.c_str());
-    scriptLine((w + "shown").c_str(), "console: " + w + " shown " + std::to_string(shown.size()) + " of " + std::to_string(since));
+    scriptLine((w + "shown").c_str(),
+               "console: " + w + " shown " + std::to_string(shown.size()) + " of " + std::to_string(since));
 
     ImGui::SetCursorScreenPos(ImVec2(o.x, o.y + rowH + space::sm));
     ImGui::PushFont(f.regular, type::caption);
     ImGui::PushStyleColor(ImGuiCol_ChildBg, color::field);
-    ImGui::BeginChild((w + "lines").c_str(), ImVec2(0, linesH), ImGuiChildFlags_None, v.wrap ? 0 : ImGuiWindowFlags_HorizontalScrollbar);
+    ImGui::BeginChild((w + "lines").c_str(), ImVec2(0, linesH), ImGuiChildFlags_None,
+                      v.wrap ? 0 : ImGuiWindowFlags_HorizontalScrollbar);
     if (v.wrap) ImGui::PushTextWrapPos(0.0f);
     for (size_t i : shown) {
         ImGui::PushStyleColor(ImGuiCol_Text, editor::containsNoCase(lines[i], "error") ? color::bad : color::textDim);
@@ -145,22 +151,28 @@ static ImU32 packetColor(uint8_t type) {
     switch (type) {
         case rl::Hello:
         case rl::HelloAck:
-        case rl::Bye: return color::accent;
+        case rl::Bye:
+            return color::accent;
         case rl::Event:
-        case rl::EventAck: return color::good;
+        case rl::EventAck:
+            return color::good;
         case rl::ObjectState:
-        case rl::AppData: return color::warn;
-        case rl::Snapshot: return code::api;
+        case rl::AppData:
+            return color::warn;
+        case rl::Snapshot:
+            return code::api;
         case rl::Ping:
-        case rl::Pong: return color::textFaint;
-        default: return color::textDim;
+        case rl::Pong:
+            return color::textFaint;
+        default:
+            return color::textDim;
     }
 }
 
 // A small toggle chip at `at`, flowing onto a new line past `maxX` (back to
 // `x0`); `at` moves past it. True when clicked.
-static bool netChip(const std::string& id, ImVec2& at, float x0, float maxX, const std::string& label, ImU32 tone, bool on,
-                    const std::string& tip = {}) {
+static bool netChip(const std::string& id, ImVec2& at, float x0, float maxX, const std::string& label, ImU32 tone,
+                    bool on, const std::string& tip = {}) {
     Fonts& f = fonts();
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const ImVec2 ts = measure(f.medium, type::caption, label.c_str());
@@ -172,11 +184,14 @@ static bool netChip(const std::string& id, ImVec2& at, float x0, float maxX, con
     const ImRect r(at, at + ImVec2(w, h));
     const Hit hit = interact(id.c_str(), r);
     nameRect(id, r);
-    dl->AddRectFilled(r.Min, r.Max, on ? lerpColor(color::hover, color::active, hit.hover) : lerpColor(color::field, color::hover, hit.hover),
-                      radius::pill);
+    dl->AddRectFilled(
+        r.Min, r.Max,
+        on ? lerpColor(color::hover, color::active, hit.hover) : lerpColor(color::field, color::hover, hit.hover),
+        radius::pill);
     if (on) dl->AddRect(r.Min, r.Max, tone, radius::pill, 0, 1.0f);
     dl->AddCircleFilled(ImVec2(r.Min.x + 12, r.GetCenter().y), 3.5f, on ? tone : color::textFaint, 12);
-    text(dl, ImVec2(r.Min.x + 21, r.Min.y + (h - ts.y) * 0.5f), f.medium, type::caption, on ? color::text : color::textFaint, label.c_str());
+    text(dl, ImVec2(r.Min.x + 21, r.Min.y + (h - ts.y) * 0.5f), f.medium, type::caption,
+         on ? color::text : color::textFaint, label.c_str());
     if (!tip.empty() && hit.hovered) tooltip(tip.c_str());
     at.x += w + space::xs;
     return hit.clicked;
@@ -210,12 +225,13 @@ static void networkView(State& st, float tableH = 340) {
         joined += c.open && c.joined;
         if (c.open && c.isAuthority()) authority += (authority.empty() ? "" : ", ") + std::to_string(c.slot);
     }
-    const std::string head = p.relay->running() ? "Relay on 127.0.0.1:" + std::to_string(p.relay->port()) +
-                                                      (p.relay->rawPort() ? " and tcp " + std::to_string(p.relay->rawPort()) : std::string()) +
-                                                      "  \xc2\xb7  " +
-                                                      std::to_string(joined) + " of " + std::to_string(p.players) + " consoles in a room" +
-                                                      (authority.empty() ? std::string() : "  \xc2\xb7  authority: slot " + authority)
-                                                : "Relay stopped  \xc2\xb7  what it routed last Play";
+    const std::string head =
+        p.relay->running()
+            ? "Relay on 127.0.0.1:" + std::to_string(p.relay->port()) +
+                  (p.relay->rawPort() ? " and tcp " + std::to_string(p.relay->rawPort()) : std::string()) +
+                  "  \xc2\xb7  " + std::to_string(joined) + " of " + std::to_string(p.players) + " consoles in a room" +
+                  (authority.empty() ? std::string() : "  \xc2\xb7  authority: slot " + authority)
+            : "Relay stopped  \xc2\xb7  what it routed last Play";
     scriptLine("net.authority", "net: authority " + (authority.empty() ? std::string("none") : "slot " + authority));
     const float rowH = size::field + 6;
     const ImVec2 hs = measure(f.medium, type::body, head.c_str());
@@ -226,8 +242,9 @@ static void networkView(State& st, float tableH = 340) {
         const char* ic = p.netPaused ? icon::play : nullptr;
         const float bw = buttonWidth(ic, label);
         const ImVec2 at(maxX - bw, o.y);
-        if (button("net.pause", at, ic, label, p.netPaused ? ButtonKind::Secondary : ButtonKind::Ghost,
-                   nullptr, p.netPaused ? "Show packets as they come again" : "Hold the list still to read it; the relay keeps routing")) {
+        if (button("net.pause", at, ic, label, p.netPaused ? ButtonKind::Secondary : ButtonKind::Ghost, nullptr,
+                   p.netPaused ? "Show packets as they come again"
+                               : "Hold the list still to read it; the relay keeps routing")) {
             p.netPaused = !p.netPaused;
             // What this frame shows, not the relay's list as it is by now.
             if (p.netPaused) p.netFrozen = live;
@@ -241,31 +258,40 @@ static void networkView(State& st, float tableH = 340) {
     const float labelW = 52;
     text(dl, ImVec2(o.x, y + 4), f.regular, type::caption, color::textFaint, "Slot");
     ImVec2 at(o.x + labelW, y);
-    if (netChip("net.slot.all", at, o.x + labelW, maxX, "All", color::accent, p.netFilter.slot < 0, "Packets from and to every console"))
+    if (netChip("net.slot.all", at, o.x + labelW, maxX, "All", color::accent, p.netFilter.slot < 0,
+                "Packets from and to every console"))
         p.netFilter.slot = -1;
     std::string connLine, wireLine;
     for (const rl::Connection& c : conns) {
         const bool in = c.open && c.joined;
-        const std::string label = "Console " + std::to_string(c.index) +
-                                  (in ? "  slot " + std::to_string(c.slot) + (c.isAuthority() ? "  \xc2\xb7  authority" : "")
-                                   : c.open ? "  no slot"
-                                            : "  gone");
+        const std::string label =
+            "Console " + std::to_string(c.index) +
+            (in       ? "  slot " + std::to_string(c.slot) + (c.isAuthority() ? "  \xc2\xb7  authority" : "")
+             : c.open ? "  no slot"
+                      : "  gone");
         char ago[48];
         std::snprintf(ago, sizeof ago, "last heard from %.1f s ago", std::max(0.0, p.relay->seconds() - c.lastSeen));
-        const std::string tip = "Relay connection " + std::to_string(c.index) +
-                                (c.wire == rl::Wire::Raw ? " (PCDRV tcp://)" : " (SIO1)") + (in ? ", slot " + std::to_string(c.slot) : "") +
-                                (in && c.isAuthority() ? ", the room's authority (psxsplash's host: its world objects go to the others)" : "") +
-                                ": " +
-                                std::to_string(c.framesIn) + " frames in, " + std::to_string(c.framesOut) + " out, " +
-                                (c.open ? std::string(ago) : std::string("disconnected")) + ". Click to show only packets from or to it.";
+        const std::string tip =
+            "Relay connection " + std::to_string(c.index) + (c.wire == rl::Wire::Raw ? " (PCDRV tcp://)" : " (SIO1)") +
+            (in ? ", slot " + std::to_string(c.slot) : "") +
+            (in && c.isAuthority() ? ", the room's authority (psxsplash's host: its world objects go to the others)"
+                                   : "") +
+            ": " + std::to_string(c.framesIn) + " frames in, " + std::to_string(c.framesOut) + " out, " +
+            (c.open ? std::string(ago) : std::string("disconnected")) + ". Click to show only packets from or to it.";
         const bool on = in && p.netFilter.slot == c.slot;
-        if (netChip("net.slot." + std::to_string(c.index), at, o.x + labelW, maxX, label, in ? color::good : c.open ? color::warn : color::bad, on, tip) &&
+        if (netChip("net.slot." + std::to_string(c.index), at, o.x + labelW, maxX, label,
+                    in       ? color::good
+                    : c.open ? color::warn
+                             : color::bad,
+                    on, tip) &&
             in)
             p.netFilter.slot = on ? -1 : c.slot;
         connLine += " " + std::to_string(c.index) + ":" + (in ? std::to_string(c.slot) : std::string("-"));
         wireLine += " " + std::to_string(c.index) + ":" + rl::wireName(c.wire);
     }
-    if (conns.empty()) text(dl, ImVec2(at.x + space::sm, y + 4), f.regular, type::caption, color::textFaint, "No console has connected yet");
+    if (conns.empty())
+        text(dl, ImVec2(at.x + space::sm, y + 4), f.regular, type::caption, color::textFaint,
+             "No console has connected yet");
     scriptLine("net.conns", "net: connections" + (connLine.empty() ? std::string(" none") : connLine));
     scriptLine("net.wires", "net: wires" + (wireLine.empty() ? std::string(" none") : wireLine));
 
@@ -280,7 +306,8 @@ static void networkView(State& st, float tableH = 340) {
     for (int t = 1; t <= rl::kPacketTypes; ++t) {
         const std::string name = rl::packetTypeName(uint8_t(t));
         const bool on = p.netFilter.types & (1u << t);
-        if (netChip("net.type." + name, at, o.x + labelW, maxX, name + "  " + std::to_string(perType[t]), packetColor(uint8_t(t)), on,
+        if (netChip("net.type." + name, at, o.x + labelW, maxX, name + "  " + std::to_string(perType[t]),
+                    packetColor(uint8_t(t)), on,
                     on ? "Click to hide " + name + " packets" : "Click to show " + name + " packets"))
             p.netFilter.types ^= 1u << t;
         if (perType[t]) typeLine += " " + name + " " + std::to_string(perType[t]);
@@ -295,25 +322,29 @@ static void networkView(State& st, float tableH = 340) {
         const std::string count = std::to_string(shown.size()) + " of " + std::to_string(all.size()) + " shown" +
                                   (p.netPaused ? "  \xc2\xb7  paused" : "");
         const ImVec2 cs = measure(f.regular, type::caption, count.c_str());
-        text(dl, ImVec2(maxX - cs.x, y), f.regular, type::caption, p.netPaused ? color::warn : color::textFaint, count.c_str());
+        text(dl, ImVec2(maxX - cs.x, y), f.regular, type::caption, p.netPaused ? color::warn : color::textFaint,
+             count.c_str());
         text(dl, ImVec2(o.x, y), f.regular, type::caption, color::textFaint,
-             "Newest last. Snapshots, Pings and Pongs a console sends within a second share a row; Authority rows are hand-offs.");
+             "Newest last. Snapshots, Pings and Pongs a console sends within a second share a row; Authority rows are "
+             "hand-offs.");
         y += cs.y + space::xs;
     }
     std::string filterWords = p.netFilter.slot < 0 ? "any" : std::to_string(p.netFilter.slot);
-    scriptLine("net.view", "net: shown " + std::to_string(shown.size()) + " of " + std::to_string(all.size()) + " slot " + filterWords +
-                               (p.netPaused ? " paused" : ""));
+    scriptLine("net.view", "net: shown " + std::to_string(shown.size()) + " of " + std::to_string(all.size()) +
+                               " slot " + filterWords + (p.netPaused ? " paused" : ""));
     {
         // The newest few of the rows shown, for scripted checks.
         std::string last;
         for (size_t i = shown.size() > 3 ? shown.size() - 3 : 0; i < shown.size(); ++i)
-            last += " | " + rl::describeType(*shown[i]) + " " + rl::describeEnd(shown[i]->from, shown[i]->conn) + " > " +
-                    rl::describeTo(shown[i]->to);
+            last += " | " + rl::describeType(*shown[i]) + " " + rl::describeEnd(shown[i]->from, shown[i]->conn) +
+                    " > " + rl::describeTo(shown[i]->to);
         scriptLine("net.last", "net: last" + last);
         // The newest authority change among them.
         std::string handOff;
         for (const rl::Packet* k : shown)
-            if (k->handOff()) handOff = " " + rl::describeType(*k) + " " + rl::describeEnd(k->from, k->conn) + " > " + rl::describeTo(k->to);
+            if (k->handOff())
+                handOff = " " + rl::describeType(*k) + " " + rl::describeEnd(k->from, k->conn) + " > " +
+                          rl::describeTo(k->to);
         scriptLine("net.handoff", "net: hand-off" + (handOff.empty() ? std::string(" none") : handOff));
     }
 
@@ -346,22 +377,26 @@ static void networkView(State& st, float tableH = 340) {
                 ImGui::TableNextColumn();
                 ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(color::textFaint), "%s", tbuf);
                 ImGui::TableNextColumn();
-                ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(k.from == rl::kRelaySlot ? color::textDim : color::text), "%s",
-                                   rl::describeEnd(k.from, k.conn).c_str());
+                ImGui::TextColored(
+                    ImGui::ColorConvertU32ToFloat4(k.from == rl::kRelaySlot ? color::textDim : color::text), "%s",
+                    rl::describeEnd(k.from, k.conn).c_str());
                 ImGui::TableNextColumn();
-                ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(color::textDim), "\xe2\x86\x92 %s", rl::describeTo(k.to).c_str());
+                ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(color::textDim), "\xe2\x86\x92 %s",
+                                   rl::describeTo(k.to).c_str());
                 ImGui::TableNextColumn();
-                ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(k.handOff() ? color::warn : packetColor(k.type)), "%s",
-                                   rl::describeType(k).c_str());
+                ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(k.handOff() ? color::warn : packetColor(k.type)),
+                                   "%s", rl::describeType(k).c_str());
                 if (k.count > 1) {
                     ImGui::SameLine();
-                    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(color::textFaint), "\xc3\x97%u", unsigned(k.count));
+                    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(color::textFaint), "\xc3\x97%u",
+                                       unsigned(k.count));
                 }
                 ImGui::TableNextColumn();
                 if (k.count == 1 && k.type != rl::Snapshot && !k.handOff())
                     ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(color::textFaint), "%u", unsigned(k.seq));
                 ImGui::TableNextColumn();
-                if (!k.handOff()) ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(color::textFaint), "%u", unsigned(k.size));
+                if (!k.handOff())
+                    ImGui::TextColored(ImGui::ColorConvertU32ToFloat4(color::textFaint), "%u", unsigned(k.size));
             }
         if (!p.netPaused && ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 4) ImGui::SetScrollHereY(1.0f);
         ImGui::EndTable();
@@ -384,15 +419,18 @@ void playOutput(State& st, const editor::Document& doc, bool docked, bool inWind
         const ImVec2 c = ImGui::GetCursorScreenPos();
         ImVec2 at = c;
         const float maxX = c.x + ImGui::GetContentRegionAvail().x;
-        if (netChip("play.tab.output", at, c.x, maxX, "Output of console " + std::to_string(shownConsole + 1), color::accent, !network,
+        if (netChip("play.tab.output", at, c.x, maxX, "Output of console " + std::to_string(shownConsole + 1),
+                    color::accent, !network,
                     "What the console with the keyboard printed; click a console in the Game view to read another"))
             p.outputTab = 0;
-        if (netChip("play.tab.network", at, c.x, maxX, "Network", color::accent, network, "Every packet the relay routed between the consoles"))
+        if (netChip("play.tab.network", at, c.x, maxX, "Network", color::accent, network,
+                    "Every packet the relay routed between the consoles"))
             p.outputTab = 1;
         ImGui::SetCursorScreenPos(ImVec2(c.x, at.y + 24 + space::sm));
         scriptLine("play.tab", std::string("play: output tab ") + (network ? "network" : "output"));
     }
-    if (network) networkView(st, docked ? -footH : 340);
+    if (network)
+        networkView(st, docked ? -footH : 340);
     else {
         State::Play::Console& c = p.cons[size_t(shownConsole)];
         outputLog(st, "play", c.emu.output(), c.emu.lineCount(), c.log, docked ? -footH : 360);
@@ -400,9 +438,10 @@ void playOutput(State& st, const editor::Document& doc, bool docked, bool inWind
     const ImVec2 c = ImGui::GetCursorScreenPos();
     if (running) {
         float ws = 0;
-        if (button("stopplay", c, icon::square, "Stop", ButtonKind::Secondary, &ws)) stopPlay(p);
-        else if (button("restartplay", ImVec2(c.x + ws + space::sm, c.y), icon::restart, "Restart", ButtonKind::Secondary, nullptr,
-                        "Stop, rebuild and run again (Ctrl+Shift+F5)"))
+        if (button("stopplay", c, icon::square, "Stop", ButtonKind::Secondary, &ws))
+            stopPlay(p);
+        else if (button("restartplay", ImVec2(c.x + ws + space::sm, c.y), icon::restart, "Restart",
+                        ButtonKind::Secondary, nullptr, "Stop, rebuild and run again (Ctrl+Shift+F5)"))
             restartPlay(st, doc);
     }
     // Out in its own window the header's Attach brings it back (drawPanelWindow).
@@ -449,13 +488,17 @@ float playStatus(ImDrawList* dl, ImRect bar, float x, float maxX, State& st, con
         dl->AddRectFilled(r.Min, r.Max, lerpColor(color::raised, color::hover, h.hover), radius::pill);
         // Docked, the click brings the Console tab to the front instead; out
         // in its own window, that window.
-        if (h.clicked && ownWindow) st.raisePanel[size_t(editor::DetachPanel::Console)] = true;
-        else if (h.clicked && p.tools.consoleDocked) st.bottomTab = State::BottomTab::Console;
-        else if (h.clicked || (p.openOutput && hasOutput)) ImGui::OpenPopup("##playoutput");
+        if (h.clicked && ownWindow)
+            st.raisePanel[size_t(editor::DetachPanel::Console)] = true;
+        else if (h.clicked && p.tools.consoleDocked)
+            st.bottomTab = State::BottomTab::Console;
+        else if (h.clicked || (p.openOutput && hasOutput))
+            ImGui::OpenPopup("##playoutput");
     }
     p.openOutput = false;
     if (dot) dl->AddCircleFilled(ImVec2(r.Min.x + 12, r.GetCenter().y), 3.5f, dot, 12);
-    text(dl, ImVec2(r.Min.x + pad, bar.Min.y + (size::statusBar - ls.y) * 0.5f), f.medium, type::caption, tone, label.c_str());
+    text(dl, ImVec2(r.Min.x + pad, bar.Min.y + (size::statusBar - ls.y) * 0.5f), f.medium, type::caption, tone,
+         label.c_str());
 
     const bool network = p.relay && p.outputTab == 1;
     const float popupW = network ? 900.0f : 720.0f;
@@ -470,7 +513,8 @@ float playStatus(ImDrawList* dl, ImRect bar, float x, float maxX, State& st, con
     ImGui::PopStyleColor(2);
     if (!open) return r.Max.x + space::md;
     playOutput(st, doc, false);
-    if (p.tools.consoleDocked || p.tools.consoleWindow.detached) ImGui::CloseCurrentPopup();  // Dock or Own window was clicked
+    if (p.tools.consoleDocked || p.tools.consoleWindow.detached)
+        ImGui::CloseCurrentPopup();  // Dock or Own window was clicked
     ImGui::EndPopup();
     return r.Max.x + space::md;
 }
@@ -494,8 +538,9 @@ void consoleTab(State& st, ImDrawList* dl, const editor::Document& doc, float ta
     const ImRect body(ImVec2(r.Min.x + pad, head.Max.y + pad), ImVec2(r.Max.x - pad, r.Max.y - pad));
     const bool hasOutput = !p.cons[0].emu.output().empty() || p.relay;
     ImGui::SetCursorScreenPos(body.Min);
-    ImGui::BeginChild("##consoletab", body.GetSize(), ImGuiChildFlags_None, ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
-                                                                               ImGuiWindowFlags_NoBackground);
+    ImGui::BeginChild(
+        "##consoletab", body.GetSize(), ImGuiChildFlags_None,
+        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground);
     consoleStack(st, doc, false);
     ImGui::EndChild();
     scriptLine("console.dock", hasOutput ? "console: docked" : "console: docked, empty");

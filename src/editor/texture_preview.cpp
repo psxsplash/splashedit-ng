@@ -55,8 +55,9 @@ TexturePreview makeTexturePreview(const splash::Image& img, const TexturePreview
         const bool shared = !key.palette.empty() && key.depth != splash::BitDepth::Bpp16;
         std::vector<uint16_t> fixed;
         if (!shared && !key.paletteFile.empty()) fixed = splash::readPaletteFile(key.paletteFile);
-        splash::PsxTexture t = shared ? splash::convertTexture(img, key.depth, key.cutout, key.palette)
-                                      : splash::convertTexture(img, key.depth, key.cutout, key.paletteFile.empty() ? nullptr : &fixed);
+        splash::PsxTexture t =
+            shared ? splash::convertTexture(img, key.depth, key.cutout, key.palette)
+                   : splash::convertTexture(img, key.depth, key.cutout, key.paletteFile.empty() ? nullptr : &fixed);
         splash::Image out = splash::decodeTexture(t);
         if (t.hasPalette) {
             p.basePalette = t.palette;
@@ -119,7 +120,8 @@ bool saveTexturePreviewPng(const TexturePreview& p, const std::filesystem::path&
     for (int row = 0; row < p.height; row++)
         for (int x = 0; x < p.width; x++) {
             const uint8_t* s = &px[(size_t(row) * p.width + x) * 4];
-            img.pixels[size_t(p.height - 1 - row) * p.width + x] = {s[0] / 255.f, s[1] / 255.f, s[2] / 255.f, s[3] / 255.f};
+            img.pixels[size_t(p.height - 1 - row) * p.width + x] = {s[0] / 255.f, s[1] / 255.f, s[2] / 255.f,
+                                                                    s[3] / 255.f};
         }
     try {
         splash::savePng(img, file);

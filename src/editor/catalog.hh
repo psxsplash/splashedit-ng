@@ -10,7 +10,29 @@
 
 namespace editor {
 
-enum class ComponentKind { Mesh, Collider, Script, Light, Player, Navigation, Trigger, HitBox, Interactable, Audio, Skin, Room, Portal, Walkoff, Agent, Terrain, Path, FollowPath, FixedCamera, Particles, Decal };
+enum class ComponentKind {
+    Mesh,
+    Collider,
+    Script,
+    Light,
+    Player,
+    Navigation,
+    Trigger,
+    HitBox,
+    Interactable,
+    Audio,
+    Skin,
+    Room,
+    Portal,
+    Walkoff,
+    Agent,
+    Terrain,
+    Path,
+    FollowPath,
+    FixedCamera,
+    Particles,
+    Decal
+};
 
 struct ComponentInfo {
     ComponentKind kind;
@@ -54,6 +76,7 @@ std::string defaultTerrainData(const std::string& objectName);
 // matches everything with the same score, so the list keeps its order.
 int matchScore(const std::string& query, const char* label, const char* keywords);
 // Indices of the candidates that match, best first; ties keep their order.
-std::vector<int> rank(const std::string& query, const std::vector<std::pair<const char*, const char*>>& labelsAndKeywords);
+std::vector<int> rank(const std::string& query,
+                      const std::vector<std::pair<const char*, const char*>>& labelsAndKeywords);
 
 }  // namespace editor

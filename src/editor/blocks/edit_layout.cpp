@@ -1,9 +1,9 @@
-#include "editor/blocks_edit.hh"
-#include "editor/blocks/edit_internal.hh"
-
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+
+#include "editor/blocks/edit_internal.hh"
+#include "editor/blocks_edit.hh"
 
 namespace editor::blk {
 
@@ -56,33 +56,54 @@ std::vector<Tok> tokens(std::string_view part) {
             w.find_first_not_of("?.,!", 2) == std::string_view::npos) {
             out.push_back({w[1] == 'f' ? Tok::Field : Tok::Player, {}, -1});
             out.push_back({Tok::Text, std::string(w.substr(2)), -1, true});
-        } else if (w == "%f") out.push_back({Tok::Field, {}, -1});
-        else if (w == "%p") out.push_back({Tok::Player, {}, -1});
-        else if (w.size() == 2 && w[0] == '%' && w[1] >= '1' && w[1] <= '9') out.push_back({Tok::Arg, {}, w[1] - '1'});
-        else if (!out.empty() && out.back().kind == Tok::Text && !out.back().glue) out.back().text += " " + std::string(w);
-        else out.push_back({Tok::Text, std::string(w), -1});
+        } else if (w == "%f")
+            out.push_back({Tok::Field, {}, -1});
+        else if (w == "%p")
+            out.push_back({Tok::Player, {}, -1});
+        else if (w.size() == 2 && w[0] == '%' && w[1] >= '1' && w[1] <= '9')
+            out.push_back({Tok::Arg, {}, w[1] - '1'});
+        else if (!out.empty() && out.back().kind == Tok::Text && !out.back().glue)
+            out.back().text += " " + std::string(w);
+        else
+            out.push_back({Tok::Text, std::string(w), -1});
     }
     return out;
 }
 
 const char* placeholder(BlockField f) {
     switch (f) {
-        case BlockField::Object: return "object";
-        case BlockField::Variable: return "variable";
-        case BlockField::Button: return "button";
-        case BlockField::Sound: return "sound";
-        case BlockField::Cutscene: return "cutscene";
-        case BlockField::Light: return "light";
-        case BlockField::Emitter: return "emitter";
-        case BlockField::Trigger: return "trigger";
-        case BlockField::Event: return "event";
-        case BlockField::Key: return "name";
-        case BlockField::StringKey: return "key";
-        case BlockField::UiText: return "UI text";
-        case BlockField::Device: return "device";
-        case BlockField::Stick: return "axis";
-        case BlockField::Color: return "colour";
-        default: return "";
+        case BlockField::Object:
+            return "object";
+        case BlockField::Variable:
+            return "variable";
+        case BlockField::Button:
+            return "button";
+        case BlockField::Sound:
+            return "sound";
+        case BlockField::Cutscene:
+            return "cutscene";
+        case BlockField::Light:
+            return "light";
+        case BlockField::Emitter:
+            return "emitter";
+        case BlockField::Trigger:
+            return "trigger";
+        case BlockField::Event:
+            return "event";
+        case BlockField::Key:
+            return "name";
+        case BlockField::StringKey:
+            return "key";
+        case BlockField::UiText:
+            return "UI text";
+        case BlockField::Device:
+            return "device";
+        case BlockField::Stick:
+            return "axis";
+        case BlockField::Color:
+            return "colour";
+        default:
+            return "";
     }
 }
 
@@ -112,12 +133,14 @@ struct Layouter {
             return {wellW(fieldText(b, s, &ph)), m.slotH};
         }
         if (t.kind == Tok::Player) return {wellW(playerText(b, s)), m.slotH};
-        if (t.arg >= 0 && size_t(t.arg) < b.args.size() && !b.args[size_t(t.arg)].op.empty()) return measure(b.args[size_t(t.arg)]);
+        if (t.arg >= 0 && size_t(t.arg) < b.args.size() && !b.args[size_t(t.arg)].op.empty())
+            return measure(b.args[size_t(t.arg)]);
         return {m.slotW, m.slotH};
     }
 
     // Width and height of a label row.
-    Sz rowSize(const std::vector<Tok>& toks, const Block& b, const BlockSpec* s, float padX, float minH, float padY) const {
+    Sz rowSize(const std::vector<Tok>& toks, const Block& b, const BlockSpec* s, float padX, float minH,
+               float padY) const {
         float w = 0, h = 0;
         for (size_t i = 0; i < toks.size(); i++) {
             Sz p = pieceSize(toks[i], b, s);
@@ -175,8 +198,8 @@ struct Layouter {
     }
 
     // Lays out one label row at x, y; pieces go into `box`, inputs to place later into `args`.
-    void placeRow(const std::vector<Tok>& toks, const Block& b, const BlockSpec* s, float x, float y, float h, float padX,
-                  BlockBox& box, std::vector<std::pair<int, Rect>>& args) const {
+    void placeRow(const std::vector<Tok>& toks, const Block& b, const BlockSpec* s, float x, float y, float h,
+                  float padX, BlockBox& box, std::vector<std::pair<int, Rect>>& args) const {
         float cx = x + padX;
         for (size_t i = 0; i < toks.size(); i++) {
             if (i && !toks[i].glue) cx += m.gap;
@@ -247,7 +270,8 @@ struct Layouter {
             for (size_t k = 0; k < parts.size(); k++) {
                 std::vector<Tok> toks = tokens(parts[k]);
                 bool rep = reporterKind(s->kind);
-                Sz r = rep ? rowSize(toks, b, s, padXOf(s), m.slotH + 4, 2) : rowSize(toks, b, s, m.padX, m.row, m.padY);
+                Sz r =
+                    rep ? rowSize(toks, b, s, padXOf(s), m.slotH + 4, 2) : rowSize(toks, b, s, m.padX, m.row, m.padY);
                 float rowTop = k == 0 ? y : cy;  // a hat's first row takes in its cap
                 box.parts.push_back({x, rowTop, x + z.w, cy + r.h});
                 placeRow(toks, b, s, x, cy, r.h, padXOf(s), box, args);
@@ -276,7 +300,8 @@ struct Layouter {
         }
         out->blocks.push_back(std::move(box));
         for (const auto& [i, r] : args) place(b.args[size_t(i)], path.then('a', i), r.x0, r.y0, depth + 1);
-        for (const auto& [d, top] : bodies) placeList(b.bodies[size_t(d)], path.then('d', d), x + m.mouthIndent, top, depth + 1);
+        for (const auto& [d, top] : bodies)
+            placeList(b.bodies[size_t(d)], path.then('d', d), x + m.mouthIndent, top, depth + 1);
         return z.h;
     }
 

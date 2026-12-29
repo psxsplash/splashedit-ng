@@ -30,7 +30,7 @@
 namespace ui {
 
 class FramePanel {
-public:
+  public:
     FramePanel();
     ~FramePanel();
     FramePanel(const FramePanel&) = delete;
@@ -58,7 +58,7 @@ public:
     // Draws in the rect dock() took.
     void draw(ImDrawList* dl);
 
-private:
+  private:
     void header(ImDrawList* dl, ImRect r);
     void imageColumn(ImDrawList* dl, ImRect r);
     void transport(ImDrawList* dl, ImRect r);
@@ -82,11 +82,11 @@ private:
     std::unique_ptr<gpudump::TagScene> m_tagScene;
     std::string m_tagNote;
     gpuraster::Gpu m_gpu;
-    int m_step = 0;        // primitives drawn: 0 .. m_list.drawn.size()
-    int m_selected = -1;   // primitive index, -1 none
+    int m_step = 0;       // primitives drawn: 0 .. m_list.drawn.size()
+    int m_selected = -1;  // primitive index, -1 none
     int m_pickX = -1, m_pickY = -1;
     int m_areaX = 0, m_areaY = 0, m_areaW = 0, m_areaH = 0;  // the frame image, in VRAM
-    int m_zoom = 0;        // 0 fit, else the integer scale
+    int m_zoom = 0;                                          // 0 fit, else the integer scale
     ImVec2 m_pan{0, 0};
     float m_listScroll = 0;
     bool m_scrollToSelection = false;

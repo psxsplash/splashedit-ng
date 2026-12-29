@@ -1,5 +1,4 @@
 #include "test_helpers.hh"
-
 #include "triggernames.hh"
 
 using namespace edtest;
@@ -17,13 +16,13 @@ void testCatalog() {
     };
     CHECK(editor::rank("", items).size() == items.size());
     CHECK(editor::rank("   ", items).size() == items.size());
-    CHECK(first("") == "Empty");               // empty query keeps the list order
-    CHECK(first("lig") == "Point light");      // word prefix inside the label
-    CHECK(first("POINT") == "Point light");    // case-insensitive
-    CHECK(first("sfx") == "Audio clip");       // keyword
-    CHECK(first("tbx") == "Trigger box");      // letters in order
+    CHECK(first("") == "Empty");             // empty query keeps the list order
+    CHECK(first("lig") == "Point light");    // word prefix inside the label
+    CHECK(first("POINT") == "Point light");  // case-insensitive
+    CHECK(first("sfx") == "Audio clip");     // keyword
+    CHECK(first("tbx") == "Trigger box");    // letters in order
     CHECK(first("Inter") == "Interactable");
-    CHECK(editor::rank("zzq", items).empty()); // nothing matches
+    CHECK(editor::rank("zzq", items).empty());  // nothing matches
     // A label prefix outranks a keyword hit: "mesh" is the Mesh preset, not one tagged "model".
     CHECK(first("mesh") == "Mesh");
 
@@ -132,14 +131,15 @@ void testExportStats() {
         const uint32_t nodes = h[32] | h[33] << 8;
         CHECK(nodes > 0 && d.stats.visibleListBytes() == 4 * ((nodes + 1) / 2));
     }
-    CHECK(splash::ramBudget(d.stats).used == d.stats.rendererBytes() + d.stats.visibleListBytes() +
-                                                 std::max({d.stats.splashpackBytes, d.stats.vramFileBytes,
-                                                           d.stats.spuFileBytes}) +
-                                                 splash::objectLoadBytes(d.stats) + splash::kEngineLoadBytes);
+    CHECK(splash::ramBudget(d.stats).used ==
+          d.stats.rendererBytes() + d.stats.visibleListBytes() +
+              std::max({d.stats.splashpackBytes, d.stats.vramFileBytes, d.stats.spuFileBytes}) +
+              splash::objectLoadBytes(d.stats) + splash::kEngineLoadBytes);
 
     // Overrides replace the estimate in the pack and in the RAM meter; an
     // ordering table below the minimum is raised to it.
-    CHECK(d.stats.orderingTableSize == d.stats.orderingTableNeed && d.stats.bumpAllocatorSize == d.stats.bumpAllocatorAuto &&
+    CHECK(d.stats.orderingTableSize == d.stats.orderingTableNeed &&
+          d.stats.bumpAllocatorSize == d.stats.bumpAllocatorAuto &&
           d.stats.bumpAllocatorAuto <= d.stats.bumpAllocatorNeed);
     scene.settings.orderingTableSize = 10;
     scene.settings.bumpAllocatorSize = 4001;
@@ -150,10 +150,10 @@ void testExportStats() {
     CHECK(o.stats.orderingTableNeed == d.stats.orderingTableNeed);
     CHECK(o.stats.rendererBytes() == 2 * (splash::kOtMin + 1) * 4 + 2 * 4004);
     CHECK(o.stats.bvhTriangleRefs == d.stats.bvhTriangleRefs);
-    CHECK(splash::ramBudget(o.stats).used == o.stats.rendererBytes() + o.stats.visibleListBytes() +
-                                                 std::max({o.stats.splashpackBytes, o.stats.vramFileBytes,
-                                                           o.stats.spuFileBytes}) +
-                                                 splash::objectLoadBytes(o.stats) + splash::kEngineLoadBytes);
+    CHECK(splash::ramBudget(o.stats).used ==
+          o.stats.rendererBytes() + o.stats.visibleListBytes() +
+              std::max({o.stats.splashpackBytes, o.stats.vramFileBytes, o.stats.spuFileBytes}) +
+              splash::objectLoadBytes(o.stats) + splash::kEngineLoadBytes);
 }
 
 // The ordering table is the far clip, so it must reach from wherever the
@@ -190,7 +190,7 @@ void testOrderingTableReach() {
         CHECK(r.ok());
         return r.stats.orderingTableNeed;
     };
-    const double perMetre = 4096.0 / 100.0;  // gteScaling 100
+    const double perMetre = 4096.0 / 100.0;           // gteScaling 100
     auto reach = [&](double x, double y, double z) {  // camera to the farthest floor corner, in GTE units
         double far = 0;
         for (double cx : {-9.0, 9.0})
@@ -240,8 +240,8 @@ void testObjectRamBudget() {
     s.gameObjects = 545;
     // 1090 registry entries -> 2048 nodes.
     CHECK(splash::luaRegistryPeakBytes(545) == 2048 * splash::kLuaRegistryNodeBytes * 3 / 2);
-    CHECK(splash::objectLoadBytes(s) == 546 * splash::kAgentStateBytes + 545 * splash::kLuaObjectBytes +
-                                            splash::luaRegistryPeakBytes(545));
+    CHECK(splash::objectLoadBytes(s) ==
+          546 * splash::kAgentStateBytes + 545 * splash::kLuaObjectBytes + splash::luaRegistryPeakBytes(545));
     // The measured heap after loading that 545-object scene was 1097504 bytes
     // with 795328 from the other terms: the model must not undercount it.
     s.splashpackBytes = 795328;
@@ -319,17 +319,21 @@ void testScriptWithoutMesh() {
 void testRuntimeLuaScan() {
     auto names = [](const std::string& src) {
         std::vector<std::string> out;
-        for (const splash::RuntimeLuaUse& u : splash::runtimeLuaUses(src)) out.push_back(u.name + ":" + std::to_string(u.line));
+        for (const splash::RuntimeLuaUse& u : splash::runtimeLuaUses(src))
+            out.push_back(u.name + ":" + std::to_string(u.line));
         return out;
     };
     using V = std::vector<std::string>;
     CHECK(names("local f = loadstring('return 1')\n") == V({"loadstring:1"}));
-    CHECK(names("-- top\n\nload(\"x = 1\")()\ndofile 'a.lua'\nloadfile[[b]]\n") == V({"load:3", "dofile:4", "loadfile:5"}));
+    CHECK(names("-- top\n\nload(\"x = 1\")()\ndofile 'a.lua'\nloadfile[[b]]\n") ==
+          V({"load:3", "dofile:4", "loadfile:5"}));
     CHECK(names("pcall(load, s)\nlocal ok = _G.loadstring\nlocal d = string.dump(f)\n") ==
           V({"load:1", "loadstring:2", "string.dump:3"}));
     // Not uses: strings, comments, fields, methods, table keys.
-    CHECK(names("print('load(x)', \"dofile\")\n-- loadstring(s)\n--[==[ load(s)\n]==]\nlocal s = [[load(s)]]\n").empty());
-    CHECK(names("Scene.Load(1)\nMemCard.load(0)\nobj:load()\nlocal t = {load = 1, dofile = 2}\nlocal x = t.load\n").empty());
+    CHECK(
+        names("print('load(x)', \"dofile\")\n-- loadstring(s)\n--[==[ load(s)\n]==]\nlocal s = [[load(s)]]\n").empty());
+    CHECK(names("Scene.Load(1)\nMemCard.load(0)\nobj:load()\nlocal t = {load = 1, dofile = 2}\nlocal x = t.load\n")
+              .empty());
     CHECK(names("local mystring = 1\nlocal d = self.string.dump\n").empty());
     // The script's own load: declared, a parameter, or assigned.
     CHECK(names("local function load(n) end\nload(1)\n").empty());
@@ -343,10 +347,12 @@ void testRuntimeLuaScan() {
     CHECK(names("x = 1..2\nload(s)\n") == V({"load:2"}));
 
     CHECK(splash::runtimeLuaWarning("scripts/a.lua", {}).empty());
-    const std::string w = splash::runtimeLuaWarning("scripts/a.lua", splash::runtimeLuaUses("loadstring(s)\nloadstring(t)\ndofile('x')\n"));
+    const std::string w = splash::runtimeLuaWarning(
+        "scripts/a.lua", splash::runtimeLuaUses("loadstring(s)\nloadstring(t)\ndofile('x')\n"));
     CHECK(w.rfind("scripts/a.lua: loadstring on line 1, dofile on line 3. ", 0) == 0);
     CHECK(w.find("line 2") == std::string::npos);
-    CHECK(w.find("The engine runs precompiled scripts and has no Lua compiler for text at run time") != std::string::npos);
+    CHECK(w.find("The engine runs precompiled scripts and has no Lua compiler for text at run time") !=
+          std::string::npos);
     CHECK(w.find("loadstring of Lua text fails with \"parser not loaded\"") != std::string::npos);
     CHECK(w.find("dofile does not exist on the PS1") != std::string::npos);
     CHECK(w.find("Write that code in a script as a function and call it") != std::string::npos);
@@ -360,7 +366,8 @@ void testRuntimeLuaScan() {
 void testSpriteSheetRefScan() {
     auto refs = [](const std::string& src) {
         std::vector<std::string> out;
-        for (const splash::SheetNameRef& r : splash::spriteSheetRefs(src)) out.push_back(r.call + ":" + r.name + ":" + std::to_string(r.line));
+        for (const splash::SheetNameRef& r : splash::spriteSheetRefs(src))
+            out.push_back(r.call + ":" + r.name + ":" + std::to_string(r.line));
         return out;
     };
     using V = std::vector<std::string>;
@@ -373,22 +380,32 @@ void testSpriteSheetRefScan() {
     CHECK(refs("Sprite.Create(\"he\" .. \"ro\")\nSprite.Create(name)\nSprite.Create(0)\nSprite.Create()\n").empty());
     CHECK(refs("UI.DrawTexturedTriangle(sheets[1], p, p, p, uv, uv, uv)\n").empty());
     // Not the calls: strings, comments, fields, other functions.
-    CHECK(refs("print('Sprite.Create(\"x\")')\n-- UI.DrawTexturedTriangle(\"x\")\n--[[ Sprite.Create(\"y\") ]]\n").empty());
-    CHECK(refs("t.Sprite.Create(\"x\")\nUI.DrawTriangle(\"x\")\nSprite.Destroy(\"x\")\nMySprite.Create(\"x\")\n").empty());
+    CHECK(refs("print('Sprite.Create(\"x\")')\n-- UI.DrawTexturedTriangle(\"x\")\n--[[ Sprite.Create(\"y\") ]]\n")
+              .empty());
+    CHECK(refs("t.Sprite.Create(\"x\")\nUI.DrawTriangle(\"x\")\nSprite.Destroy(\"x\")\nMySprite.Create(\"x\")\n")
+              .empty());
 
     const std::vector<std::string> sheets = {"hero", "fx"};
-    CHECK(splash::spriteSheetRefWarnings("a.lua", splash::spriteSheetRefs("Sprite.Create('hero') UI.DrawTexturedTriangle('fx')"), sheets)
+    CHECK(splash::spriteSheetRefWarnings(
+              "a.lua", splash::spriteSheetRefs("Sprite.Create('hero') UI.DrawTexturedTriangle('fx')"), sheets)
               .empty());
     const std::vector<std::string> w = splash::spriteSheetRefWarnings(
         "scripts/hud.lua",
-        splash::spriteSheetRefs("UI.DrawTexturedTriangle('ghost')\nUI.DrawTexturedTriangle('ghost')\nSprite.Create('ghost')\n"), sheets);
+        splash::spriteSheetRefs(
+            "UI.DrawTexturedTriangle('ghost')\nUI.DrawTexturedTriangle('ghost')\nSprite.Create('ghost')\n"),
+        sheets);
     CHECK(w.size() == 2);
     if (w.size() == 2) {
-        CHECK(w[0] == "scripts/hud.lua line 1: UI.DrawTexturedTriangle(\"ghost\"): the scene has no sprite sheet named 'ghost'; "
-                      "the console draws a magenta triangle instead");
-        CHECK(w[1].rfind("scripts/hud.lua line 3: Sprite.Create(\"ghost\"): the scene has no sprite sheet named 'ghost'; it returns -1", 0) == 0);
+        CHECK(
+            w[0] ==
+            "scripts/hud.lua line 1: UI.DrawTexturedTriangle(\"ghost\"): the scene has no sprite sheet named 'ghost'; "
+            "the console draws a magenta triangle instead");
+        CHECK(w[1].rfind("scripts/hud.lua line 3: Sprite.Create(\"ghost\"): the scene has no sprite sheet named "
+                         "'ghost'; it returns -1",
+                         0) == 0);
     }
-    const std::vector<std::string> none = splash::spriteSheetRefWarnings("b.lua", splash::spriteSheetRefs("Sprite.Create('x')"), {});
+    const std::vector<std::string> none =
+        splash::spriteSheetRefWarnings("b.lua", splash::spriteSheetRefs("Sprite.Create('x')"), {});
     CHECK(none.size() == 1 && none[0].find("add one in the scene inspector's Sprite sheets") != std::string::npos);
 }
 
@@ -397,10 +414,12 @@ void testSpriteSheetRefScan() {
 void testTriggerBoxNames() {
     auto refs = [](const std::string& src) {
         std::string out;
-        for (const splash::TableRef& r : splash::tableRefs(src, "TriggerBoxes")) out += r.name + ":" + std::to_string(r.line) + " ";
+        for (const splash::TableRef& r : splash::tableRefs(src, "TriggerBoxes"))
+            out += r.name + ":" + std::to_string(r.line) + " ";
         return out;
     };
-    CHECK(refs("if index == TriggerBoxes.Door then\nTrigger.IsInside(TriggerBoxes['Back yard'])\nend") == "Door:1 Back yard:2 ");
+    CHECK(refs("if index == TriggerBoxes.Door then\nTrigger.IsInside(TriggerBoxes['Back yard'])\nend") ==
+          "Door:1 Back yard:2 ");
     CHECK(refs("_G.TriggerBoxes.Door") == "Door:1 ");
     // The table used any other way: needed, but no name to check.
     CHECK(refs("local t = TriggerBoxes\nfor k in pairs(TriggerBoxes) do end\nx = TriggerBoxes[name]") == ":1 :2 :3 ");
@@ -412,15 +431,22 @@ void testTriggerBoxNames() {
     std::vector<const splash::FlatObject*> boxes;
     for (size_t i = 0; i < 4; i++) flat[i].object = &objects[i], boxes.push_back(&flat[i]);
     const std::string t = splash::triggerBoxesLua(boxes);
-    CHECK(t.find("_G.TriggerBoxes = {\n    Door = 0,\n    [\"Back yard\"] = 1,\n    [\"a\\\"b\"] = 3,\n}\n") != std::string::npos);
+    CHECK(t.find("_G.TriggerBoxes = {\n    Door = 0,\n    [\"Back yard\"] = 1,\n    [\"a\\\"b\"] = 3,\n}\n") !=
+          std::string::npos);
     CHECK(splash::triggerBoxesLua({}).find("_G.TriggerBoxes = {\n}\n") != std::string::npos);
 
     const std::vector<std::string> w = splash::triggerBoxRefWarnings(
-        "a.lua", splash::tableRefs("f(TriggerBoxes['Back yard'])\nf(TriggerBoxes.Dor)\nf(TriggerBoxes.Dor)\nf(TriggerBoxes.Door, TriggerBoxes[i])", "TriggerBoxes"), boxes);
+        "a.lua",
+        splash::tableRefs("f(TriggerBoxes['Back "
+                          "yard'])\nf(TriggerBoxes.Dor)\nf(TriggerBoxes.Dor)\nf(TriggerBoxes.Door, TriggerBoxes[i])",
+                          "TriggerBoxes"),
+        boxes);
     CHECK(w.size() == 2);
     if (w.size() != 2) return;
     CHECK(w[0].rfind("a.lua line 2: TriggerBoxes.Dor: the scene has no Trigger box on an object named 'Dor'", 0) == 0);
-    CHECK(w[1].rfind("a.lua line 4: TriggerBoxes.Door: 2 Trigger boxes are on objects named 'Door', and this is the first, index 0", 0) == 0);
+    CHECK(w[1].rfind("a.lua line 4: TriggerBoxes.Door: 2 Trigger boxes are on objects named 'Door', and this is the "
+                     "first, index 0",
+                     0) == 0);
 }
 
 // The warning reaches the export: a script naming a missing sheet warns, the
@@ -456,7 +482,8 @@ void testSpriteSheetRefExport() {
     CHECK(a.ok());
     CHECK(count(a, "hud") == 1 && count(a, "hero") == 0);
     bool line = false;
-    for (const std::string& w : a.warnings) line = line || w.rfind("scripts/hud.lua line 2: UI.DrawTexturedTriangle(\"hud\")", 0) == 0;
+    for (const std::string& w : a.warnings)
+        line = line || w.rfind("scripts/hud.lua line 2: UI.DrawTexturedTriangle(\"hud\")", 0) == 0;
     CHECK(line);
     splash::SpriteSheet hud = hero;
     hud.name = "hud";
@@ -473,8 +500,10 @@ void testRuntimeLuaProblem() {
     std::error_code ec;
     fs::remove_all(dir, ec);
     fs::create_directories(dir / "scripts", ec);
-    std::ofstream(dir / "scripts/door.lua", std::ios::binary) << "function onCreate(self)\n  local f = loadstring(\"return 1\")\nend\n";
-    std::ofstream(dir / "scripts/lamp.lua", std::ios::binary) << "function onCreate(self)\n  print('loadstring')\nend\n";
+    std::ofstream(dir / "scripts/door.lua", std::ios::binary)
+        << "function onCreate(self)\n  local f = loadstring(\"return 1\")\nend\n";
+    std::ofstream(dir / "scripts/lamp.lua", std::ios::binary)
+        << "function onCreate(self)\n  print('loadstring')\nend\n";
     splash::Scene sc;
     splash::Object door, lamp;
     door.name = "Door";
@@ -624,14 +653,16 @@ void testBuildScenes() {
     CHECK(b.scenes.size() == 2 && b.scenes[0].objects.size() == open.objects.size() &&
           b.scenes[1].objects.size() + 1 == open.objects.size());
     { std::ofstream(project / "broken.scene", std::ios::binary) << "not a scene"; }
-    editor::BuildScenes bad = editor::loadBuildScenes(project, {"courtyard.scene", "broken.scene"}, "courtyard.scene", open);
+    editor::BuildScenes bad =
+        editor::loadBuildScenes(project, {"courtyard.scene", "broken.scene"}, "courtyard.scene", open);
     CHECK(bad.errors.size() == 1 && bad.errors[0].find("broken.scene") != std::string::npos);
 
     // Two scenes: scene_0.* and scene_1.*, and an earlier scene_2 is gone.
     const fs::path dir = g_outDir / "multiplay";
     fs::remove_all(dir);
     fs::create_directories(dir);
-    for (const char* ext : {".splashpack", ".vram", ".spu"}) std::ofstream(dir / (std::string("scene_2") + ext), std::ios::binary) << "old";
+    for (const char* ext : {".splashpack", ".vram", ".spu"})
+        std::ofstream(dir / (std::string("scene_2") + ext), std::ios::binary) << "old";
     splash::ExportResult r = editor::exportForPlay(b.pointers(), project, dir, b.names);
     CHECK(r.ok());
     for (const char* ext : {".splashpack", ".vram", ".spu"}) {
@@ -650,9 +681,12 @@ void testBuildScenes() {
     {
         splash::Scene deep = b.scenes[1];
         deep.settings.orderingTableSize = int(r.stats.orderingTableSize) + 1000;
-        const splash::ExportResult raised = editor::exportForPlay({&b.scenes[0], &deep}, project, g_outDir / "multiplay-buffers", b.names);
-        CHECK(raised.ok() && raised.stats.orderingTableSize == r.stats.orderingTableSize + 1000 && raised.stats.renderBuffersRaised());
-        CHECK(raised.stats.ownOrderingTableSize == r.stats.orderingTableSize && raised.stats.bumpAllocatorSize >= r.stats.bumpAllocatorSize);
+        const splash::ExportResult raised =
+            editor::exportForPlay({&b.scenes[0], &deep}, project, g_outDir / "multiplay-buffers", b.names);
+        CHECK(raised.ok() && raised.stats.orderingTableSize == r.stats.orderingTableSize + 1000 &&
+              raised.stats.renderBuffersRaised());
+        CHECK(raised.stats.ownOrderingTableSize == r.stats.orderingTableSize &&
+              raised.stats.bumpAllocatorSize >= r.stats.bumpAllocatorSize);
         CHECK(!r.stats.renderBuffersRaised() || r.stats.orderingTableSize >= r.stats.ownOrderingTableSize);
         const splash::ExportResult alone = editor::exportForPlay(b.scenes[0], project, g_outDir / "multiplay-alone");
         CHECK(alone.ok() && !alone.stats.renderBuffersRaised());
@@ -664,11 +698,13 @@ void testBuildScenes() {
     o.mesh = splash::MeshComponent{};
     o.mesh->mesh = "no/such.mesh";
     broken.objects.push_back(o);
-    splash::ExportResult e = editor::exportForPlay({&b.scenes[0], &broken}, project, g_outDir / "multiplay-bad", b.names);
+    splash::ExportResult e =
+        editor::exportForPlay({&b.scenes[0], &broken}, project, g_outDir / "multiplay-bad", b.names);
     CHECK(!e.ok() && e.errors.front().rfind(std::string("scene 1 (") + b.names[1] + "): ", 0) == 0);
 
     // A live reload of index 1 rewrites scene_1 and leaves scene_0 alone.
-    const std::string pack0 = bytes("scene_0.splashpack"), vram0 = bytes("scene_0.vram"), pack1 = bytes("scene_1.splashpack");
+    const std::string pack0 = bytes("scene_0.splashpack"), vram0 = bytes("scene_0.vram"),
+                      pack1 = bytes("scene_1.splashpack");
     splash::Scene edited = b.scenes[1];
     edited.settings.fog.color = {0.25f, 0.5f, 0.75f};
     splash::ExportResult lr = editor::reloadForPlay(edited, project, dir, 7, 1);

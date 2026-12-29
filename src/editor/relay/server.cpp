@@ -1,9 +1,9 @@
-#include "editor/relay.hh"
-#include "editor/relay/internal.hh"
-
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+
+#include "editor/relay.hh"
+#include "editor/relay/internal.hh"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -204,32 +204,33 @@ void Relay::run() {
         pollFds(fds.data(), fds.size(), 5);
         // New consoles, in the order they connect (Play waits for console k
         // before starting k + 1, so the order across both ports is theirs).
-        for (const Wire wire : {Wire::Sio, Wire::Raw}) for (;;) {
-            const Sock ls = wire == Wire::Raw ? m->rawListener : m->listener;
-            if (ls == kNoSock) break;
-            // Close-on-exec from the start: Play may be starting a console on another thread.
+        for (const Wire wire : {Wire::Sio, Wire::Raw})
+            for (;;) {
+                const Sock ls = wire == Wire::Raw ? m->rawListener : m->listener;
+                if (ls == kNoSock) break;
+                    // Close-on-exec from the start: Play may be starting a console on another thread.
 #if defined(SOCK_CLOEXEC) && defined(__linux__)
-            Sock s = accept4(ls, nullptr, nullptr, SOCK_CLOEXEC);
+                Sock s = accept4(ls, nullptr, nullptr, SOCK_CLOEXEC);
 #else
-            Sock s = accept(ls, nullptr, nullptr);
+                Sock s = accept(ls, nullptr, nullptr);
 #endif
-            if (s == kNoSock) break;
-            nonBlocking(s);
-            int one = 1;
-            setsockopt(s, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&one), sizeof one);
+                if (s == kNoSock) break;
+                nonBlocking(s);
+                int one = 1;
+                setsockopt(s, IPPROTO_TCP, TCP_NODELAY, reinterpret_cast<const char*>(&one), sizeof one);
 #ifdef SO_NOSIGPIPE
-            setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
+                setsockopt(s, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
 #endif
-            Impl::Conn c;
-            c.sock = s;
-            c.codec = WireCodec(wire);
-            {
-                std::lock_guard<std::mutex> lock(m->mu);
-                c.id = m->hub.connect(m->now(), wire);
+                Impl::Conn c;
+                c.sock = s;
+                c.codec = WireCodec(wire);
+                {
+                    std::lock_guard<std::mutex> lock(m->mu);
+                    c.id = m->hub.connect(m->now(), wire);
+                }
+                m->conns.push_back(std::move(c));
+                ++m_accepted;
             }
-            m->conns.push_back(std::move(c));
-            ++m_accepted;
-        }
         const double now = m->now();
         for (size_t i = 0; i < m->conns.size(); ++i) {
             Impl::Conn& c = m->conns[i];
@@ -267,7 +268,8 @@ void Relay::run() {
         for (Impl::Conn& c : m->conns) {
             if (std::find(closed.begin(), closed.end(), c.id) != closed.end()) c.dead = true;
             while (!c.dead && !c.out.empty()) {
-                const auto put = ::send(c.sock, reinterpret_cast<const char*>(c.out.data()), int(c.out.size()), sendFlags());
+                const auto put =
+                    ::send(c.sock, reinterpret_cast<const char*>(c.out.data()), int(c.out.size()), sendFlags());
                 if (put > 0) {
                     c.out.erase(c.out.begin(), c.out.begin() + put);
                     continue;

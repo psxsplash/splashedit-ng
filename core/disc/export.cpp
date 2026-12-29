@@ -1,6 +1,3 @@
-#include "disc_internal.h"
-
-#include "audio.hh"
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -11,6 +8,9 @@
 #include <map>
 #include <stdexcept>
 #include <system_error>
+
+#include "audio.hh"
+#include "disc_internal.h"
 
 namespace fs = std::filesystem;
 
@@ -27,9 +27,11 @@ std::string replaceError(const fs::path& target, const std::error_code& ec) {
     bool held = ec == std::errc::permission_denied;
 #ifdef _WIN32
     // ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_LOCK_VIOLATION, however the runtime maps them.
-    held = held || (ec.category() == std::system_category() && (ec.value() == 5 || ec.value() == 32 || ec.value() == 33));
+    held =
+        held || (ec.category() == std::system_category() && (ec.value() == 5 || ec.value() == 32 || ec.value() == 33));
 #endif
-    if (held) m += " (a previous player, pcsx-redux, is probably still running and holding it: close it, then try again)";
+    if (held)
+        m += " (a previous player, pcsx-redux, is probably still running and holding it: close it, then try again)";
     return m;
 }
 
@@ -90,7 +92,8 @@ PlayDisc writePlayDisc(const fs::path& projectRoot, const std::vector<std::strin
         const auto time = fe ? fs::file_time_type() : fs::last_write_time(p, fe);
         key += std::string(kind) + "\t" + utf8(p) + "\t" +
                (fe ? std::string("missing")
-                   : std::to_string(size) + "\t" + std::to_string(static_cast<long long>(time.time_since_epoch().count()))) +
+                   : std::to_string(size) + "\t" +
+                         std::to_string(static_cast<long long>(time.time_since_epoch().count()))) +
                "\n";
     };
     std::vector<fs::path> trackPaths, moviePaths;
@@ -201,7 +204,8 @@ DiscResult buildDisc(const std::vector<const Scene*>& scenes, const fs::path& pr
             r.exported.errors.push_back(utf8(engine) + " is not a PS-X EXE.");
             return r;
         case EngineKind::Pcdrv:
-            r.exported.errors.push_back(utf8(engine.filename()) + " is the PCdrv build of psxsplash; a disc needs the " +
+            r.exported.errors.push_back(utf8(engine.filename()) +
+                                        " is the PCdrv build of psxsplash; a disc needs the " +
                                         (archive ? "archive build (LOADER=archive)" : "CD-ROM build (LOADER=cdrom)"));
             return r;
         case EngineKind::Cdrom:
@@ -285,7 +289,8 @@ DiscResult buildDisc(const std::vector<const Scene*>& scenes, const fs::path& pr
     // The engine reads this before it can read anything else, so it goes in the engine.
     if (disc.singleSpeed) {
         if (!info.readSpeedTag)
-            r.exported.errors.push_back(utf8(engine.filename()) + " has no read speed to set: a psxsplash from before single speed.");
+            r.exported.errors.push_back(utf8(engine.filename()) +
+                                        " has no read speed to set: a psxsplash from before single speed.");
         else
             exe[*info.readSpeedTag + std::strlen("psxsplash disc read speed 2") - 1] = '1';
     }
@@ -293,7 +298,7 @@ DiscResult buildDisc(const std::vector<const Scene*>& scenes, const fs::path& pr
 
     std::error_code ec;
     fs::path tmp = fs::temp_directory_path(ec) / ("splashedit-disc-" + std::to_string(std::time(nullptr)) + "-" +
-                                                 std::to_string(reinterpret_cast<uintptr_t>(&r)));
+                                                  std::to_string(reinterpret_cast<uintptr_t>(&r)));
     fs::create_directories(tmp, ec);
     if (ec) {
         r.exported.errors.push_back("Cannot create " + utf8(tmp) + ": " + ec.message());
@@ -376,8 +381,9 @@ DiscResult buildDisc(const std::vector<const Scene*>& scenes, const fs::path& pr
             char len[32];
             std::snprintf(len, sizeof len, "%.1f", minutes);
             if (r.disc.sectors > kDiscMaxSectors) {
-                r.exported.errors.push_back("The disc is " + std::string(len) +
-                                            " minutes long; a CD holds at most 80 minutes (remove music tracks or movies)");
+                r.exported.errors.push_back(
+                    "The disc is " + std::string(len) +
+                    " minutes long; a CD holds at most 80 minutes (remove music tracks or movies)");
                 fs::path cue = bin;
                 cue.replace_extension(".cue");
                 fs::remove(bin, ec);

@@ -30,7 +30,8 @@ inline PopupPos popupBelow(PopupBox field, float w, float h, PopupBox screen, fl
     PopupPos p;
     p.x = pivotX >= 0.5f ? field.x1 - w : field.x0;
     p.y = field.y1 + gap;
-    if (p.y + h > bottom) p.y = field.y0 - gap - h;  // no room below: above it (the clamp pulls it in if that does not fit either)
+    if (p.y + h > bottom)
+        p.y = field.y0 - gap - h;  // no room below: above it (the clamp pulls it in if that does not fit either)
     p.x = std::max(std::min(p.x, right - w), left);
     p.y = std::max(std::min(p.y, bottom - h), top);
     return p;
@@ -88,7 +89,8 @@ inline PopupFit popupAt(float x, float y, float flipX, float flipY, float w, flo
 // taken by the search field and padding, `margin` px kept clear), at least
 // `atLeast` when the whole screen has room for them (the picker then moves
 // up), never more than the screen holds, and at least one.
-inline int pickerRows(int count, float top, float screenTop, float screenBottom, float chrome, float rowH, float margin, int atLeast) {
+inline int pickerRows(int count, float top, float screenTop, float screenBottom, float chrome, float rowH, float margin,
+                      int atLeast) {
     if (rowH <= 0) return 1;
     const int whole = std::max(1, static_cast<int>((screenBottom - screenTop - 2 * margin - chrome) / rowH));
     const int below = static_cast<int>((screenBottom - margin - top - chrome) / rowH);

@@ -147,7 +147,9 @@ bool Emulator::childTrampoline(int argc, char** argv, int* exitCode) {
 #endif
 }
 
-bool Emulator::start(const std::vector<std::string>& cmd, std::string* error) { return launch(cmd, nullptr, false, error); }
+bool Emulator::start(const std::vector<std::string>& cmd, std::string* error) {
+    return launch(cmd, nullptr, false, error);
+}
 
 bool Emulator::startShell(const std::string& dir, std::string* error) {
 #ifdef _WIN32
@@ -182,7 +184,8 @@ bool Emulator::launch(const std::vector<std::string>& cmd, const char* dir, bool
     // Through this program again (the child's /proc/self/exe is this
     // program's image until it execs, even if the file was replaced since),
     // which sets the parent-death signal and becomes `cmd`, keeping its pid.
-    if (!shell && !cmd.empty() && runnable(cmd[0])) run.insert(run.begin(), {"/proc/self/exe", kTrampoline, std::to_string(getpid())});
+    if (!shell && !cmd.empty() && runnable(cmd[0]))
+        run.insert(run.begin(), {"/proc/self/exe", kTrampoline, std::to_string(getpid())});
 #endif
 #ifndef _WIN32
     if (shell && !selfPath().empty()) run.insert(run.begin(), {selfPath(), kShellTrampoline, std::to_string(getpid())});
@@ -192,7 +195,8 @@ bool Emulator::launch(const std::vector<std::string>& cmd, const char* dir, bool
     args.push_back(nullptr);
     SDL_PropertiesID props = SDL_CreateProperties();
     SDL_SetPointerProperty(props, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, args.data());
-    SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, shell ? SDL_PROCESS_STDIO_APP : SDL_PROCESS_STDIO_NULL);
+    SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER,
+                          shell ? SDL_PROCESS_STDIO_APP : SDL_PROCESS_STDIO_NULL);
     if (dir) SDL_SetStringProperty(props, SDL_PROP_PROCESS_CREATE_WORKING_DIRECTORY_STRING, dir);
     SDL_SetNumberProperty(props, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_APP);
     SDL_SetBooleanProperty(props, SDL_PROP_PROCESS_CREATE_STDERR_TO_STDOUT_BOOLEAN, true);
@@ -232,7 +236,8 @@ void Emulator::addText(const char* data, size_t n) {
             // A shell command that returns to the line's start prints over it (a progress line).
             if (m_shell && m_restart) m_partial.clear();
             m_restart = false;
-            if (m_shell && m_partial.size() >= kMaxShellLine && (static_cast<unsigned char>(c) & 0xC0) != 0x80) endLine();
+            if (m_shell && m_partial.size() >= kMaxShellLine && (static_cast<unsigned char>(c) & 0xC0) != 0x80)
+                endLine();
             m_partial += c;
             continue;
         }

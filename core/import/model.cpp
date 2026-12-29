@@ -11,8 +11,8 @@ bool canImportModel(const fs::path& file) {
 
 std::string importName(const fs::path& file) { return safeStem(file); }
 
-ImportedModel importModel(const fs::path& source, const fs::path& project, const ImportSettings& settings, const fs::path& as,
-                          ImportProgress* progress) {
+ImportedModel importModel(const fs::path& source, const fs::path& project, const ImportSettings& settings,
+                          const fs::path& as, ImportProgress* progress) {
     if (!canImportModel(source))
         fail(projectPath(source.filename()) + ": only .glb, .gltf, .fbx, .obj and .blend models can be imported");
     if (!(settings.scale > 0) || !std::isfinite(settings.scale)) fail("the import scale must be above 0");
@@ -36,8 +36,8 @@ std::string clipFolder(const fs::path& source) {
     return "clips/" + safeName(std::string(u.begin(), u.end()));
 }
 
-ImportedClips importClips(const fs::path& source, const fs::path& project, const ImportSettings& settings, const ClipTarget& target,
-                          ImportProgress* progress) {
+ImportedClips importClips(const fs::path& source, const fs::path& project, const ImportSettings& settings,
+                          const ClipTarget& target, ImportProgress* progress) {
     if (!canImportModel(source))
         fail(projectPath(source.filename()) + ": animations come from .glb, .gltf, .fbx, .obj and .blend files");
     if (target.model.empty() || target.folder.empty()) fail("no folder for the clips");
@@ -56,11 +56,13 @@ ImportedClips importClips(const fs::path& source, const fs::path& project, const
     out.clipTakes = std::move(m.clipTakes);
     out.droppedJoints = int(left.size());
     if (!left.empty())
-        out.warnings.push_back(std::to_string(left.size()) + (left.size() == 1 ? " animated node is" : " animated nodes are") +
+        out.warnings.push_back(std::to_string(left.size()) +
+                               (left.size() == 1 ? " animated node is" : " animated nodes are") +
                                " not a joint of the skeleton, its keys were left out (the first: '" + *left.begin() +
                                "'): the files must share the rig");
     // What concerns the animations; the rest is about the file's meshes.
-    static const char* const kAbout[] = {"moves no joint", "non-uniform scale", "could not be read", "cubic-spline", "morph target"};
+    static const char* const kAbout[] = {"moves no joint", "non-uniform scale", "could not be read", "cubic-spline",
+                                         "morph target"};
     for (const std::string& w : m.warnings)
         for (const char* k : kAbout)
             if (w.find(k) != std::string::npos) {
@@ -69,6 +71,5 @@ ImportedClips importClips(const fs::path& source, const fs::path& project, const
             }
     return out;
 }
-
 
 }  // namespace splash

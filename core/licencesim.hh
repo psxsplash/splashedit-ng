@@ -17,8 +17,8 @@ namespace splash {
 constexpr int kLicenceSimWidth = 640, kLicenceSimHeight = 480;
 
 struct LicenceSimStats {
-    int trianglesTotal = 0;  // primitives in the logo TMD
-    int trianglesDrawn = 0;  // front-facing (NCLIP) ones drawn
+    int trianglesTotal = 0;                // primitives in the logo TMD
+    int trianglesDrawn = 0;                // front-facing (NCLIP) ones drawn
     int x0 = 0, y0 = 0, x1 = -1, y1 = -1;  // screen bounding box of the drawn vertices
 };
 

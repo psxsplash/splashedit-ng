@@ -4,7 +4,8 @@ using namespace edtest;
 
 // The output popups' filter, clear point and Copy text (editor::LogView).
 void testLogViewFilter() {
-    const std::deque<std::string> lines = {"tick 1", "Lua ERROR: boom", "tick 2", "lua error: again", "Errorless? no: erro"};
+    const std::deque<std::string> lines = {"tick 1", "Lua ERROR: boom", "tick 2", "lua error: again",
+                                           "Errorless? no: erro"};
     editor::LogView v;
     CHECK(editor::visibleLines(lines, 5, v) == (std::vector<size_t>{0, 1, 2, 3, 4}));
     v.filter = "error";
@@ -13,7 +14,8 @@ void testLogViewFilter() {
     CHECK(editor::visibleLines(lines, 5, v) == (std::vector<size_t>{1, 3}));
     v.filter = "nothing";
     CHECK(editor::visibleLines(lines, 5, v).empty());
-    CHECK(editor::containsNoCase("ABC", "") && editor::containsNoCase("xAbC", "bc") && !editor::containsNoCase("ab", "abc"));
+    CHECK(editor::containsNoCase("ABC", "") && editor::containsNoCase("xAbC", "bc") &&
+          !editor::containsNoCase("ab", "abc"));
 }
 
 void testLogViewClear() {

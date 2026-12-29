@@ -16,8 +16,9 @@ void checkMemCard(const MemCardSettings& mc, std::vector<std::string>& errors, s
         warnings.push_back("Memory card region '" + mc.region +
                            "' is not one the BIOS knows: use BA (America), BE (Europe) or BI (Japan)");
     if (mc.product.empty())
-        errors.push_back("Memory card product code is empty: set the game's code, e.g. SLUS-00000; it starts every "
-                         "save's filename");
+        errors.push_back(
+            "Memory card product code is empty: set the game's code, e.g. SLUS-00000; it starts every "
+            "save's filename");
     else if (mc.product.size() > kMemCardProductMax)
         errors.push_back("Memory card product code '" + mc.product + "' is " + std::to_string(mc.product.size()) +
                          " characters, the splashpack stores 10: shorten it, e.g. SLUS-00000");
@@ -31,8 +32,9 @@ void checkMemCard(const MemCardSettings& mc, std::vector<std::string>& errors, s
         errors.push_back("Memory card save title '" + mc.title +
                          "' has a character that is not plain ASCII: the console writes ASCII titles only, replace it");
     else if (mc.title.empty())
-        warnings.push_back("Memory card save title is empty, so the BIOS memory card screen shows saves with no name: "
-                           "set a title");
+        warnings.push_back(
+            "Memory card save title is empty, so the BIOS memory card screen shows saves with no name: "
+            "set a title");
     else if (mc.title.find_first_of("\"'-\\~") != std::string::npos)
         warnings.push_back("Memory card save title '" + mc.title +
                            "' shows a '?' in the BIOS for each \" ' - \\ or ~ (no full-width form): leave them out");
@@ -46,8 +48,8 @@ void checkMemCard(const MemCardSettings& mc, std::vector<std::string>& errors, s
 // ---- sprite sheets (v22; psxsplash spritesystem.cpp SPLASHPACKSpriteSheet/Anim)
 
 void checkSpriteSheets(const std::vector<SpriteSheet>& sheets,
-                       const std::function<SpriteTextureSize(const SpriteSheet&)>& sizeOf, std::vector<std::string>& errors,
-                       std::vector<std::string>& warnings) {
+                       const std::function<SpriteTextureSize(const SpriteSheet&)>& sizeOf,
+                       std::vector<std::string>& errors, std::vector<std::string>& warnings) {
     if (sheets.size() > size_t(kMaxSpriteSheets))
         errors.push_back(std::to_string(sheets.size()) + " sprite sheets, psxsplash loads at most " +
                          std::to_string(kMaxSpriteSheets) + ": delete some or merge them into one texture");
@@ -60,10 +62,13 @@ void checkSpriteSheets(const std::vector<SpriteSheet>& sheets,
     std::map<std::string, std::string> animSheet;  // stored animation name -> the sheet it was first seen in
     for (size_t i = 0; i < sheets.size(); i++) {
         const SpriteSheet& s = sheets[i];
-        const std::string where = s.name.empty() ? "sprite sheet " + std::to_string(i + 1) : "sprite sheet '" + s.name + "'";
+        const std::string where =
+            s.name.empty() ? "sprite sheet " + std::to_string(i + 1) : "sprite sheet '" + s.name + "'";
         const std::string stored = truncateUtf16(s.name, 24);
-        if (s.name.empty()) errors.push_back(where + " has no name: Lua finds sheets by name (Sprite.SheetIndex)");
-        else if (stored != s.name) warnings.push_back(where + ": the name is cut to 24 characters, '" + stored + "'");
+        if (s.name.empty())
+            errors.push_back(where + " has no name: Lua finds sheets by name (Sprite.SheetIndex)");
+        else if (stored != s.name)
+            warnings.push_back(where + ": the name is cut to 24 characters, '" + stored + "'");
         if (!s.name.empty()) {
             if (std::find(sheetNames.begin(), sheetNames.end(), stored) != sheetNames.end())
                 errors.push_back("two sprite sheets are named '" + stored + "': rename one");
@@ -80,9 +85,9 @@ void checkSpriteSheets(const std::vector<SpriteSheet>& sheets,
             errors.push_back(where + ": " + sz.error);
         } else if (cellOk) {
             if (sz.width % s.cellW || sz.height % s.cellH) {
-                errors.push_back(where + ": the texture is " + std::to_string(sz.width) + "x" + std::to_string(sz.height) +
-                                 ", not a whole number of " + std::to_string(s.cellW) + "x" + std::to_string(s.cellH) +
-                                 " cells: change the cell size or the image");
+                errors.push_back(where + ": the texture is " + std::to_string(sz.width) + "x" +
+                                 std::to_string(sz.height) + ", not a whole number of " + std::to_string(s.cellW) +
+                                 "x" + std::to_string(s.cellH) + " cells: change the cell size or the image");
             } else {
                 const int cols = sz.width / s.cellW, rows = sz.height / s.cellH;
                 cells = cols * rows;
@@ -93,23 +98,31 @@ void checkSpriteSheets(const std::vector<SpriteSheet>& sheets,
         }
         for (size_t k = 0; k < s.anims.size(); k++) {
             const SpriteAnim& a = s.anims[k];
-            const std::string at = where + ", animation " + (a.name.empty() ? std::to_string(k + 1) : "'" + a.name + "'");
+            const std::string at =
+                where + ", animation " + (a.name.empty() ? std::to_string(k + 1) : "'" + a.name + "'");
             const std::string an = truncateUtf16(a.name, 24);
-            if (a.name.empty()) errors.push_back(at + " has no name: Lua plays animations by name (Sprite.AnimIndex)");
-            else if (an != a.name) warnings.push_back(at + ": the name is cut to 24 characters, '" + an + "'");
+            if (a.name.empty())
+                errors.push_back(at + " has no name: Lua plays animations by name (Sprite.AnimIndex)");
+            else if (an != a.name)
+                warnings.push_back(at + ": the name is cut to 24 characters, '" + an + "'");
             if (!a.name.empty()) {
                 auto [it, fresh] = animSheet.emplace(an, s.name);
                 if (!fresh)
-                    errors.push_back("two sprite animations are named '" + an + "' (sheets '" + it->second + "' and '" + s.name +
-                                     "'): Sprite.AnimIndex searches every sheet, so names must differ across the scene");
+                    errors.push_back(
+                        "two sprite animations are named '" + an + "' (sheets '" + it->second + "' and '" + s.name +
+                        "'): Sprite.AnimIndex searches every sheet, so names must differ across the scene");
             }
-            if (a.frameCount < 1) errors.push_back(at + ": " + std::to_string(a.frameCount) + " frames, it needs at least 1");
+            if (a.frameCount < 1)
+                errors.push_back(at + ": " + std::to_string(a.frameCount) + " frames, it needs at least 1");
             if (a.frameDuration < 1 || a.frameDuration > 255)
-                errors.push_back(at + ": each frame lasts " + std::to_string(a.frameDuration) + " vsyncs, it must be 1..255");
+                errors.push_back(at + ": each frame lasts " + std::to_string(a.frameDuration) +
+                                 " vsyncs, it must be 1..255");
             if (a.firstFrame < 0 || (cells >= 0 && a.frameCount >= 1 && a.firstFrame + a.frameCount > cells))
-                errors.push_back(at + ": cells " + std::to_string(a.firstFrame) + ".." +
-                                 std::to_string(a.firstFrame + std::max(a.frameCount, 1) - 1) + " are outside the sheet" +
-                                 (cells >= 0 ? "'s " + std::to_string(cells) + " cells (0.." + std::to_string(cells - 1) + ")" : ""));
+                errors.push_back(
+                    at + ": cells " + std::to_string(a.firstFrame) + ".." +
+                    std::to_string(a.firstFrame + std::max(a.frameCount, 1) - 1) + " are outside the sheet" +
+                    (cells >= 0 ? "'s " + std::to_string(cells) + " cells (0.." + std::to_string(cells - 1) + ")"
+                                : ""));
         }
     }
     checkSpriteDirectionSets(sheets, warnings);
@@ -117,8 +130,8 @@ void checkSpriteSheets(const std::vector<SpriteSheet>& sheets,
 
 const std::vector<std::string>& spriteDirectionSuffixes(int n) {
     // Around the circle from yaw 0, the way yaw increases.
-    static const std::vector<std::string> four = {"n", "e", "s", "w"}, eight = {"n", "ne", "e", "se", "s", "sw", "w", "nw"},
-                                          none;
+    static const std::vector<std::string> four = {"n", "e", "s", "w"},
+                                          eight = {"n", "ne", "e", "se", "s", "sw", "w", "nw"}, none;
     return n == 4 ? four : n == 8 ? eight : none;
 }
 
@@ -128,7 +141,7 @@ void checkSpriteDirectionSets(const std::vector<SpriteSheet>& sheets, std::vecto
         size_t sheet;
         std::string suffix;
     };
-    std::vector<std::string> bases;                         // in order of first appearance
+    std::vector<std::string> bases;                                       // in order of first appearance
     std::map<std::string, std::vector<std::pair<size_t, Entry>>> byBase;  // base -> (table index, entry)
     const std::vector<std::string>& eight = spriteDirectionSuffixes(8);
     size_t index = 0;
@@ -161,7 +174,8 @@ void checkSpriteDirectionSets(const std::vector<SpriteSheet>& sheets, std::vecto
         }
         std::string missing;
         for (const std::string& s : want)
-            if (std::find(order.begin(), order.end(), s) == order.end()) missing += (missing.empty() ? "" : ", ") + base + "_" + s;
+            if (std::find(order.begin(), order.end(), s) == order.end())
+                missing += (missing.empty() ? "" : ", ") + base + "_" + s;
         auto join = [&](const std::vector<std::string>& v) {
             std::string o;
             for (const std::string& s : v) o += (o.empty() ? "" : " ") + s;
@@ -173,7 +187,8 @@ void checkSpriteDirectionSets(const std::vector<SpriteSheet>& sheets, std::vecto
             warnings.push_back(head + "no " + missing + ", so " + call +
                                " would play the wrong animation for some directions: add the missing ones");
         else if (order.size() != want.size())
-            warnings.push_back(head + "a direction appears more than once, so " + call + " would play the wrong animation");
+            warnings.push_back(head + "a direction appears more than once, so " + call +
+                               " would play the wrong animation");
         else if (order != want)
             warnings.push_back(head + "listed in the order " + join(order) + ", so " + call +
                                " would play the wrong animation: list them " + join(want));
@@ -182,8 +197,8 @@ void checkSpriteDirectionSets(const std::vector<SpriteSheet>& sheets, std::vecto
                                (oneSheet ? "" : " (they are split across sprite sheets)") + ", so " + call +
                                " would play the wrong animation: keep them one after another in one sheet");
         else if (!oneSheet)
-            warnings.push_back(head + "split across sprite sheets '" + sheets[got.front().second.sheet].name + "' and '" +
-                               sheets[got.back().second.sheet].name + "'. " + call +
+            warnings.push_back(head + "split across sprite sheets '" + sheets[got.front().second.sheet].name +
+                               "' and '" + sheets[got.back().second.sheet].name + "'. " + call +
                                " works only while nothing is added between them: keep a set in one sheet");
     }
 }
@@ -231,19 +246,22 @@ FlatTilemap flattenTilemap(const Tilemap& t) {
     return out;
 }
 
-void checkTilemap(const Tilemap& t, const std::vector<SpriteSheet>& sheets, const std::function<int(size_t)>& sheetCells,
-                  std::vector<std::string>& errors) {
+void checkTilemap(const Tilemap& t, const std::vector<SpriteSheet>& sheets,
+                  const std::function<int(size_t)>& sheetCells, std::vector<std::string>& errors) {
     const int sheet = tilesetIndex(t, sheets);
-    if (t.tileset.empty()) errors.push_back("The tilemap has no tileset: pick the sprite sheet its tiles are drawn from");
-    else if (sheet < 0) errors.push_back("The tilemap's tileset '" + t.tileset + "' is not one of the scene's sprite sheets: pick one");
+    if (t.tileset.empty())
+        errors.push_back("The tilemap has no tileset: pick the sprite sheet its tiles are drawn from");
+    else if (sheet < 0)
+        errors.push_back("The tilemap's tileset '" + t.tileset + "' is not one of the scene's sprite sheets: pick one");
     const int cells = sheet >= 0 ? sheetCells(size_t(sheet)) : -1;
     for (size_t i = 0; i < t.brushes.size(); i++) {
         const TileBrush& b = t.brushes[i];
         const std::string where = "Tile brush " + (b.name.empty() ? std::to_string(i + 1) : "'" + b.name + "'");
-        if (b.cell < -1) errors.push_back(where + " draws tileset cell " + std::to_string(b.cell) + ": use -1 for a hole");
+        if (b.cell < -1)
+            errors.push_back(where + " draws tileset cell " + std::to_string(b.cell) + ": use -1 for a hole");
         else if (cells >= 0 && b.cell >= cells)
-            errors.push_back(where + " draws tileset cell " + std::to_string(b.cell) + ", but '" + t.tileset + "' has " +
-                             std::to_string(cells) + " (0.." + std::to_string(cells - 1) + ")");
+            errors.push_back(where + " draws tileset cell " + std::to_string(b.cell) + ", but '" + t.tileset +
+                             "' has " + std::to_string(cells) + " (0.." + std::to_string(cells - 1) + ")");
     }
     size_t missing = 0;
     for (int c : t.cells)
@@ -253,8 +271,8 @@ void checkTilemap(const Tilemap& t, const std::vector<SpriteSheet>& sheets, cons
                          " painted with a brush that no longer exists: repaint or erase them");
     const size_t objects = flattenTilemap(t).objects.size();
     if (objects > size_t(kMaxTileObjects))
-        errors.push_back(std::to_string(objects) + " tilemap object tiles, psxsplash holds at most " + std::to_string(kMaxTileObjects) +
-                         ": paint fewer cells with brushes that have a kind");
+        errors.push_back(std::to_string(objects) + " tilemap object tiles, psxsplash holds at most " +
+                         std::to_string(kMaxTileObjects) + ": paint fewer cells with brushes that have a kind");
 }
 
 namespace splashpack_detail {

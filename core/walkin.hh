@@ -17,7 +17,8 @@ struct WalkIn {
 // `cover[i]`: object i is drawn, stands still and has no collider. `reached` is
 // asked for only when there is a candidate: a flag per region of `nav`.
 // At most one entry per shell.
-std::vector<WalkIn> walkInFurniture(const std::vector<NavInputObject>& objects, const std::vector<bool>& cover, const NavMesh& nav,
-                                    const std::function<std::vector<bool>()>& reached, const Mover& by);
+std::vector<WalkIn> walkInFurniture(const std::vector<NavInputObject>& objects, const std::vector<bool>& cover,
+                                    const NavMesh& nav, const std::function<std::vector<bool>()>& reached,
+                                    const Mover& by);
 
 }  // namespace splash

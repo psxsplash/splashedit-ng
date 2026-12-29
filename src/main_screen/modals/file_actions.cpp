@@ -10,24 +10,27 @@ static void buildDisc(State& st, const editor::Document& doc, std::filesystem::p
     std::vector<std::filesystem::path> files = editor::buildScenes(doc.projectRoot(), openSceneFile(doc));
     p.built = {};
     p.discLaunch = launchOf(files, openSceneFile(doc));
-    p.disc = std::async(std::launch::async, [files = std::move(files), open = openSceneFile(doc), scene = doc.scene(), root = doc.projectRoot(),
-                                             engine = editor::withDefaults(p.tools, p.bundleDir).disc, bin,
-                                             title = doc.sceneStem()] {
-        editor::BuildScenes b = editor::loadBuildScenes(root, files, open, scene);
-        if (!b.errors.empty()) {
-            splash::DiscResult r;
-            r.exported.errors = std::move(b.errors);
-            return r;
-        }
-        const splash::DiscSettings ds = editor::loadDiscSettings(root);
-        std::string logoNote;
-        const std::filesystem::path exe = editor::discEngineFor(engine, ds.bootLogo, &logoNote);
-        splash::DiscResult r = splash::exportDisc(b.pointers(), root, exe, bin, title, b.names, editor::loadVramSettings(root), ds);
-        if (r.exported.ok() && !logoNote.empty()) r.exported.warnings.push_back(logoNote);
-        if (const std::string n = editor::engineLoaderNote(r.exported.stats.engine, exe, true); r.exported.ok() && !n.empty())
-            r.exported.warnings.push_back(n);
-        return r;
-    });
+    p.disc =
+        std::async(std::launch::async,
+                   [files = std::move(files), open = openSceneFile(doc), scene = doc.scene(), root = doc.projectRoot(),
+                    engine = editor::withDefaults(p.tools, p.bundleDir).disc, bin, title = doc.sceneStem()] {
+                       editor::BuildScenes b = editor::loadBuildScenes(root, files, open, scene);
+                       if (!b.errors.empty()) {
+                           splash::DiscResult r;
+                           r.exported.errors = std::move(b.errors);
+                           return r;
+                       }
+                       const splash::DiscSettings ds = editor::loadDiscSettings(root);
+                       std::string logoNote;
+                       const std::filesystem::path exe = editor::discEngineFor(engine, ds.bootLogo, &logoNote);
+                       splash::DiscResult r = splash::exportDisc(b.pointers(), root, exe, bin, title, b.names,
+                                                                 editor::loadVramSettings(root), ds);
+                       if (r.exported.ok() && !logoNote.empty()) r.exported.warnings.push_back(logoNote);
+                       if (const std::string n = editor::engineLoaderNote(r.exported.stats.engine, exe, true);
+                           r.exported.ok() && !n.empty())
+                           r.exported.warnings.push_back(n);
+                       return r;
+                   });
 }
 
 void startExport(State& st, const editor::Document& doc) {
@@ -43,9 +46,10 @@ void startExport(State& st, const editor::Document& doc) {
         return;
     }
     // Named after the project's disc (its volume name), not the open scene.
-    const std::string loc = utf8(doc.projectRoot() / fromUtf8(editor::exportFileStem(doc.projectRoot(), doc.sceneStem()) + ".bin"));
-    ui::showSaveFileDialog("export", onFilePicked, reinterpret_cast<void*>(static_cast<intptr_t>(FileAsk::ExportDisc)), kDiscFilter, 1,
-                           loc.c_str());
+    const std::string loc =
+        utf8(doc.projectRoot() / fromUtf8(editor::exportFileStem(doc.projectRoot(), doc.sceneStem()) + ".bin"));
+    ui::showSaveFileDialog("export", onFilePicked, reinterpret_cast<void*>(static_cast<intptr_t>(FileAsk::ExportDisc)),
+                           kDiscFilter, 1, loc.c_str());
 }
 
 // Opens the folder holding `file` in the system file manager.
@@ -68,7 +72,8 @@ void updateExport(State& st) {
     std::snprintf(size, sizeof size, "%.1f MB", r.disc.sectors * double(splash::kRawSectorSize) / (1024.0 * 1024.0));
     std::filesystem::path cue = p.discOut;
     cue.replace_extension(".cue");
-    notify(st, "Disc image written: " + utf8(p.discOut.filename()) + " + " + utf8(cue.filename()) + " (" + size + ")", false);
+    notify(st, "Disc image written: " + utf8(p.discOut.filename()) + " + " + utf8(cue.filename()) + " (" + size + ")",
+           false);
     st.noticeReveal = p.discOut;
     st.noticeUntil = ImGui::GetTime() + 20;
     p.discWritten = p.discOut;
@@ -87,14 +92,16 @@ std::string playerExportOff(const State& st) {
     splash::ReduxInstall ri;
     std::string error;
     if (!splash::findReduxInstall(editor::withDefaults(st.play.tools, st.play.bundleDir).redux, ri, error))
-        return "Needs pcsx-redux: " + error + ". The player copies the pcsx-redux Play uses, so it runs on this system only.";
+        return "Needs pcsx-redux: " + error +
+               ". The player copies the pcsx-redux Play uses, so it runs on this system only.";
     return {};
 }
 
 // Why Export for the Web is off, or "" when it can run.
 std::string webExportOff(const State& st) {
     if (editor::withDefaults(st.play.tools, st.play.bundleDir).reduxWeb.empty())
-        return "Needs a pcsx-redux web build: set its folder (pcsx-redux.js, .wasm, .data, enable-threads.js) in Build > Tools.";
+        return "Needs a pcsx-redux web build: set its folder (pcsx-redux.js, .wasm, .data, enable-threads.js) in Build "
+               "> Tools.";
     return {};
 }
 
@@ -112,10 +119,12 @@ static void buildPlayer(State& st, const editor::Document& doc, const std::files
     p.built = {};
     p.playerLaunch = launchOf(files, openSceneFile(doc));
     const editor::PlayTools tools = editor::withDefaults(p.tools, p.bundleDir);
-    p.player = std::async(std::launch::async, [files = std::move(files), open = openSceneFile(doc), scene = doc.scene(), root = doc.projectRoot(),
-                                               engine = tools.disc, redux = web ? tools.reduxWeb : tools.redux, out,
+    p.player = std::async(std::launch::async, [files = std::move(files), open = openSceneFile(doc), scene = doc.scene(),
+                                               root = doc.projectRoot(), engine = tools.disc,
+                                               redux = web ? tools.reduxWeb : tools.redux, out,
                                                title = playerTitle(doc), web, link,
-                                               stub = p.bundleDir.empty() ? std::filesystem::path() : p.bundleDir / splash::kLauncherStub] {
+                                               stub = p.bundleDir.empty() ? std::filesystem::path()
+                                                                          : p.bundleDir / splash::kLauncherStub] {
         State::Play::PlayerExport x;
         if (const std::string e = web ? splash::webDirError(out) : splash::playerDirError(out); !e.empty()) {
             x.disc.exported.errors.push_back(e);
@@ -136,10 +145,12 @@ static void buildPlayer(State& st, const editor::Document& doc, const std::files
         const std::filesystem::path bin = scratch / fromUtf8(splash::playerFileName(title, true) + ".bin");
         x.disc = splash::exportDisc(b.pointers(), root, exe, bin, title, b.names, editor::loadVramSettings(root), ds);
         if (x.disc.exported.ok() && !logoNote.empty()) x.disc.exported.warnings.push_back(logoNote);
-        if (const std::string n = editor::engineLoaderNote(x.disc.exported.stats.engine, exe, true); x.disc.exported.ok() && !n.empty())
+        if (const std::string n = editor::engineLoaderNote(x.disc.exported.stats.engine, exe, true);
+            x.disc.exported.ok() && !n.empty())
             x.disc.exported.warnings.push_back(n);
         if (x.disc.exported.ok() && web) {
-            if (std::string e = link ? splash::writeWebLink(bin, out, title) : splash::writeWeb(bin, redux, out, title); !e.empty())
+            if (std::string e = link ? splash::writeWebLink(bin, out, title) : splash::writeWeb(bin, redux, out, title);
+                !e.empty())
                 x.disc.exported.errors.push_back(std::move(e));
             x.launcher = out / "index.html";
         } else if (x.disc.exported.ok()) {
@@ -153,8 +164,10 @@ static void buildPlayer(State& st, const editor::Document& doc, const std::files
                 if (!icon.frames.empty() && icon.frames[0].error.empty()) opt.icon = {16, icon.frames[0].rgba};
             }
             splash::PlayerResult r;
-            if (optError.empty()) r = splash::writePlayer(bin, redux, out, title, stub, opt);
-            else r.error = optError;
+            if (optError.empty())
+                r = splash::writePlayer(bin, redux, out, title, stub, opt);
+            else
+                r.error = optError;
             for (std::string& w : r.warnings) x.disc.exported.warnings.push_back(std::move(w));
             if (!r.error.empty()) x.disc.exported.errors.push_back(std::move(r.error));
             x.launcher = r.launcher;
@@ -182,8 +195,10 @@ void startPlayerExport(State& st, const editor::Document& doc, bool web, bool li
     }
     const std::string loc = utf8(doc.projectRoot());
     const FileAsk ask = link ? FileAsk::ExportWebLink : web ? FileAsk::ExportWeb : FileAsk::ExportPlayer;
-    ui::showOpenFolderDialog(link ? "export-web-link" : web ? "export-web" : "export-player", onFilePicked,
-                             reinterpret_cast<void*>(static_cast<intptr_t>(ask)), loc.c_str(), false);
+    ui::showOpenFolderDialog(link  ? "export-web-link"
+                             : web ? "export-web"
+                                   : "export-player",
+                             onFilePicked, reinterpret_cast<void*>(static_cast<intptr_t>(ask)), loc.c_str(), false);
 }
 
 // Reports a finished Export Standalone Player like Export, the link opening the player's folder.
@@ -191,18 +206,21 @@ void updatePlayerExport(State& st) {
     State::Play& p = st.play;
     if (!p.player.valid() || p.player.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
     State::Play::PlayerExport x = p.player.get();
-    const std::string what = p.playerLink ? "Export Web Link" : p.playerWeb ? "Export for the Web" : "Export Standalone Player";
+    const std::string what = p.playerLink  ? "Export Web Link"
+                             : p.playerWeb ? "Export for the Web"
+                                           : "Export Standalone Player";
     reportBuild(st, what.c_str(), p.playerLaunch, x.disc.exported);
     if (!x.disc.exported.ok()) {
         notify(st, editor::buildFailure(what + " failed", x.disc.exported), true);
         return;
     }
     scriptLine(nullptr, (p.playerWeb ? "web: " : "player: ") + utf8(x.launcher));
-    notify(st, (p.playerWeb ? "Web export written: " : "Standalone player written: ") + utf8(x.launcher.filename()) + " in " +
-                   utf8(p.playerOut.filename()) +
-                   (p.playerLink  ? " (put the folder on a web host that sends Access-Control-Allow-Origin)"
-                    : p.playerWeb ? " (put the folder on a web host)"
-                                  : " (zip the folder to hand it out)"),
+    notify(st,
+           (p.playerWeb ? "Web export written: " : "Standalone player written: ") + utf8(x.launcher.filename()) +
+               " in " + utf8(p.playerOut.filename()) +
+               (p.playerLink  ? " (put the folder on a web host that sends Access-Control-Allow-Origin)"
+                : p.playerWeb ? " (put the folder on a web host)"
+                              : " (zip the folder to hand it out)"),
            false);
     st.noticeReveal = x.launcher;
     st.noticeUntil = ImGui::GetTime() + 20;
@@ -274,8 +292,8 @@ bool saveDoc(State& st, editor::Document& doc) {
 
 void saveDocAs(editor::Document& doc) {
     const std::string loc = utf8(doc.projectRoot() / doc.scenePath().filename());
-    ui::showSaveFileDialog("save-as", onFilePicked, reinterpret_cast<void*>(static_cast<intptr_t>(FileAsk::SaveAs)), kSceneFilter, 1,
-                           doc.projectRoot().empty() ? nullptr : loc.c_str());
+    ui::showSaveFileDialog("save-as", onFilePicked, reinterpret_cast<void*>(static_cast<intptr_t>(FileAsk::SaveAs)),
+                           kSceneFilter, 1, doc.projectRoot().empty() ? nullptr : loc.c_str());
 }
 
 static void perform(State& st, editor::Document& doc, State::Pending what, const std::filesystem::path& path) {
@@ -292,15 +310,16 @@ static void perform(State& st, editor::Document& doc, State::Pending what, const
                 const char* docs = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
                 if (!docs) docs = SDL_GetUserFolder(SDL_FOLDER_HOME);
                 if (docs) np.location = docs;
-                while (np.location.size() > 1 && (np.location.back() == '/' || np.location.back() == '\\')) np.location.pop_back();
+                while (np.location.size() > 1 && (np.location.back() == '/' || np.location.back() == '\\'))
+                    np.location.pop_back();
             }
             np.open = true;
             break;
         }
         case State::Pending::Open: {
             const std::string loc = utf8(doc.projectRoot());
-            ui::showOpenFileDialog("open", onFilePicked, reinterpret_cast<void*>(static_cast<intptr_t>(FileAsk::Open)), kOpenFilter, 1,
-                                   loc.empty() ? nullptr : loc.c_str(), false);
+            ui::showOpenFileDialog("open", onFilePicked, reinterpret_cast<void*>(static_cast<intptr_t>(FileAsk::Open)),
+                                   kOpenFilter, 1, loc.empty() ? nullptr : loc.c_str(), false);
             break;
         }
         case State::Pending::Recent:
@@ -314,7 +333,8 @@ static void perform(State& st, editor::Document& doc, State::Pending what, const
         case State::Pending::OpenProject: {
             // The folder that holds the open project, so a sibling is a click away.
             const std::string loc = utf8(doc.projectRoot().parent_path());
-            ui::showOpenFolderDialog("open-project", onFilePicked, reinterpret_cast<void*>(static_cast<intptr_t>(FileAsk::OpenProject)),
+            ui::showOpenFolderDialog("open-project", onFilePicked,
+                                     reinterpret_cast<void*>(static_cast<intptr_t>(FileAsk::OpenProject)),
                                      doc.projectRoot().empty() ? nullptr : loc.c_str(), false);
             break;
         }
@@ -337,7 +357,8 @@ static void perform(State& st, editor::Document& doc, State::Pending what, const
 
 // Runs `what` now, or after the unsaved-changes prompt when there are changes.
 void request(State& st, editor::Document& doc, State::Pending what, const std::filesystem::path& path) {
-    // Another scene, a new project or quitting: out of prefab mode first (the prefab saved), so the prompt below is the scene's.
+    // Another scene, a new project or quitting: out of prefab mode first (the prefab saved), so the prompt below is the
+    // scene's.
     if (!leavePrefabMode(st, doc)) return;
     if (!doc.dirty() && !st.scripts.dirtyCount()) {
         perform(st, doc, what, path);
@@ -349,9 +370,12 @@ void request(State& st, editor::Document& doc, State::Pending what, const std::f
 }
 
 bool openDropped(State& st, editor::Document& doc, const std::filesystem::path& file) {
-    if (file.extension() == splash::kProjectExtension) request(st, doc, State::Pending::RecentProject, file.parent_path());
-    else if (file.extension() == ".scene") request(st, doc, State::Pending::Recent, file);
-    else return false;
+    if (file.extension() == splash::kProjectExtension)
+        request(st, doc, State::Pending::RecentProject, file.parent_path());
+    else if (file.extension() == ".scene")
+        request(st, doc, State::Pending::Recent, file);
+    else
+        return false;
     return true;
 }
 
@@ -380,8 +404,9 @@ void filesPending(State& st, editor::Document& doc) {
     } else if (ask == FileAsk::SaveAs) {
         std::optional<std::filesystem::path> rel = editor::sceneInProject(doc.projectRoot(), path);
         if (!rel) {
-            notify(st, "Save the scene inside the project folder " + utf8(doc.projectRoot().filename()) +
-                           ": its models, textures and scripts are found relative to it",
+            notify(st,
+                   "Save the scene inside the project folder " + utf8(doc.projectRoot().filename()) +
+                       ": its models, textures and scripts are found relative to it",
                    true);
             return;
         }
@@ -424,19 +449,23 @@ void unsavedPrompt(State& st, editor::Document& doc, ImVec2 size) {
     float y = o.y;
     // Changed scripts are asked about with the scene.
     const int scripts = st.scripts.dirtyCount();
-    const std::string what = scripts == 0  ? doc.sceneStem()
-                             : !doc.dirty() ? (scripts == 1 ? std::string("1 script") : std::to_string(scripts) + " scripts")
-                                            : doc.sceneStem() + (scripts == 1 ? " and 1 script" : " and " + std::to_string(scripts) + " scripts");
+    const std::string what =
+        scripts == 0 ? doc.sceneStem()
+        : !doc.dirty()
+            ? (scripts == 1 ? std::string("1 script") : std::to_string(scripts) + " scripts")
+            : doc.sceneStem() + (scripts == 1 ? " and 1 script" : " and " + std::to_string(scripts) + " scripts");
     const std::string title = "Save changes to " + what + "?";
     text(dl, ImVec2(o.x, y), f.semibold, type::title, color::text, title.c_str());
     y += 26;
     text(dl, ImVec2(o.x, y), f.regular, type::label, color::textDim, "Your changes are lost if you don't save them.");
     y += 34;
-    const float sw = buttonWidth(nullptr, "Save"), dw = buttonWidth(nullptr, "Don't save"), cw = buttonWidth(nullptr, "Cancel");
+    const float sw = buttonWidth(nullptr, "Save"), dw = buttonWidth(nullptr, "Don't save"),
+                cw = buttonWidth(nullptr, "Cancel");
     float bx = o.x + inner - sw;
     State::Pending go = State::Pending::None;
     bool close = false;
-    if (button("save", ImVec2(bx, y), nullptr, "Save", ButtonKind::Primary) || ImGui::IsKeyPressed(ImGuiKey_Enter, false)) {
+    if (button("save", ImVec2(bx, y), nullptr, "Save", ButtonKind::Primary) ||
+        ImGui::IsKeyPressed(ImGuiKey_Enter, false)) {
         std::string err;
         bool saved = (!doc.dirty() || saveDoc(st, doc)) && st.scripts.saveAll(&err);
         if (!err.empty()) notify(st, "Save failed: " + err, true);
@@ -448,7 +477,9 @@ void unsavedPrompt(State& st, editor::Document& doc, ImVec2 size) {
         go = st.pending;
         close = true;
     }
-    if (button("cancel", ImVec2(o.x, y), nullptr, "Cancel", ButtonKind::Ghost) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) close = true;
+    if (button("cancel", ImVec2(o.x, y), nullptr, "Cancel", ButtonKind::Ghost) ||
+        ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+        close = true;
     (void)cw;
     y += size::field + 6;
     ImGui::SetCursorScreenPos(o);

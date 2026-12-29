@@ -25,7 +25,8 @@ int addSpriteSheet(Document& doc, const std::string& texture);
 bool deleteSpriteSheet(Document& doc, int sheet);
 // Runs `fn` on sheet `sheet` (its animations included) as one undo step;
 // consecutive edits with one non-empty `mergeKey` merge (a drag).
-bool editSpriteSheet(Document& doc, int sheet, const std::function<void(splash::SpriteSheet&)>& fn, const std::string& mergeKey = {});
+bool editSpriteSheet(Document& doc, int sheet, const std::function<void(splash::SpriteSheet&)>& fn,
+                     const std::string& mergeKey = {});
 // Adds an animation to `sheet` named "anim" (made unique across the scene)
 // starting on the cell after the sheet's last animation. Returns its index or -1.
 int addSpriteAnim(Document& doc, int sheet, int cells);

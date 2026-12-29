@@ -23,7 +23,8 @@ void projectSettings(State& st, ImDrawList* dl, ImRect r, float y, editor::Docum
     ImRect ic(ImVec2(x0, y), ImVec2(x0 + 40, y + 40));
     dl->AddRectFilled(ic.Min, ic.Max, (color::accentHover & 0x00ffffffu) | (34u << IM_COL32_A_SHIFT), radius::card);
     textCentered(dl, ic, f.medium, type::icon + 3, color::accentHover, icon::folderOpen);
-    const std::string projName = doc.projectRoot().empty() ? std::string("No project") : utf8(doc.projectRoot().filename());
+    const std::string projName =
+        doc.projectRoot().empty() ? std::string("No project") : utf8(doc.projectRoot().filename());
     text(dl, ImVec2(ic.Max.x + space::md, y + 2), f.semibold, type::title, color::text, projName.c_str());
     static std::filesystem::path fileOf;
     static std::string projectFile;
@@ -34,7 +35,8 @@ void projectSettings(State& st, ImDrawList* dl, ImRect r, float y, editor::Docum
         projectFile = utf8(splash::findProjectFile(fileOf).filename());
     }
     text(dl, ImVec2(ic.Max.x + space::md, y + 22), f.regular, type::caption, color::textFaint,
-         projectFile.empty() ? "Project settings, shared by every scene" : (projectFile + ", shared by every scene").c_str());
+         projectFile.empty() ? "Project settings, shared by every scene"
+                             : (projectFile + ", shared by every scene").c_str());
     y += 40 + space::lg;
 
     const std::optional<splash::ExportResult>& res = st.live.result();
@@ -53,7 +55,16 @@ void projectSettings(State& st, ImDrawList* dl, ImRect r, float y, editor::Docum
     (void)stats;
     (void)caption;
     // What the sections below read and advance (project_settings/project_files/project_files.h).
-    ProjectSettings cx{.st = st, .dl = dl, .y = y, .doc = doc, .f = f, .x0 = x0, .x1 = x1, .res = res, .stats = stats, .row = row,
+    ProjectSettings cx{.st = st,
+                       .dl = dl,
+                       .y = y,
+                       .doc = doc,
+                       .f = f,
+                       .x0 = x0,
+                       .x1 = x1,
+                       .res = res,
+                       .stats = stats,
+                       .row = row,
                        .caption = caption};
 
     projectFileProblem(cx);
@@ -83,8 +94,8 @@ void projectSettings(State& st, ImDrawList* dl, ImRect r, float y, editor::Docum
         const float bw = buttonWidth(icon::globe, "Edit strings...");
         if (button("project.strings", ImVec2(x0 + space::sm, y), icon::globe, "Edit strings...", ButtonKind::Secondary))
             st.strings.open = true;
-        text(dl, ImVec2(x0 + space::sm + bw + space::md, centerY(f.regular, type::caption, y, y + size::field + 6)), f.regular,
-             type::caption, color::textFaint, "strings.json: the project's text in every language");
+        text(dl, ImVec2(x0 + space::sm + bw + space::md, centerY(f.regular, type::caption, y, y + size::field + 6)),
+             f.regular, type::caption, color::textFaint, "strings.json: the project's text in every language");
         y += size::field + 6 + space::md;
     }
     makeProjectFile(cx);

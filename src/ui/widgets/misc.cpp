@@ -1,5 +1,5 @@
-#include "ui/widgets.h"
-#include "ui/widgets/internal.hh"
+#include <SDL3/SDL_clipboard.h>
+#include <SDL3/SDL_stdinc.h>
 
 #include <algorithm>
 #include <cfloat>
@@ -12,9 +12,6 @@
 #include <string>
 #include <unordered_map>
 
-#include <SDL3/SDL_clipboard.h>
-#include <SDL3/SDL_stdinc.h>
-
 #include "budget.hh"
 #include "editor/tv_preview.hh"
 #include "ui/colour_hex.hh"
@@ -22,6 +19,8 @@
 #include "ui/list_scroll.hh"
 #include "ui/popup_place.hh"
 #include "ui/scrub.hh"
+#include "ui/widgets.h"
+#include "ui/widgets/internal.hh"
 
 using namespace theme;
 
@@ -38,9 +37,10 @@ void placePopupBelow(const char* popupId, ImRect field, ImVec2 pivot) {
     const ImGuiWindow* w = ImGui::FindWindowByName(name);
     const ImVec2 sz = w && w->Size.x > 0 && w->Size.y > 0 ? w->Size : ImVec2(240, 300);
     const ImGuiViewport* vp = ImGui::GetMainViewport();
-    const PopupPos p = popupBelow({field.Min.x, field.Min.y, field.Max.x, field.Max.y}, sz.x, sz.y,
-                                  {vp->WorkPos.x, vp->WorkPos.y, vp->WorkPos.x + vp->WorkSize.x, vp->WorkPos.y + vp->WorkSize.y},
-                                  pivot.x, space::xs, space::xs);
+    const PopupPos p =
+        popupBelow({field.Min.x, field.Min.y, field.Max.x, field.Max.y}, sz.x, sz.y,
+                   {vp->WorkPos.x, vp->WorkPos.y, vp->WorkPos.x + vp->WorkSize.x, vp->WorkPos.y + vp->WorkSize.y},
+                   pivot.x, space::xs, space::xs);
     ImGui::SetNextWindowPos(ImVec2(p.x, p.y), ImGuiCond_Always);
 }
 
@@ -54,7 +54,8 @@ ImRect bottomDock(ImRect area, float& height, ImRect* panel) {
     ImGui::InvisibleButton("##docksplit", ImMax(bar.GetSize(), ImVec2(1, 1)));
     nameRect("dock.split", bar);
     if (ImGui::IsItemHovered() || ImGui::IsItemActive()) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
-    if (ImGui::IsItemActive() && ImGui::GetIO().MouseDelta.y != 0) height = h = std::clamp(h - ImGui::GetIO().MouseDelta.y, lo, hi);
+    if (ImGui::IsItemActive() && ImGui::GetIO().MouseDelta.y != 0)
+        height = h = std::clamp(h - ImGui::GetIO().MouseDelta.y, lo, hi);
     *panel = ImRect(ImVec2(area.Min.x, area.Max.y - h), area.Max);
     return ImRect(area.Min, ImVec2(area.Max.x, bar.Min.y));
 }
@@ -67,7 +68,8 @@ ColorFieldHit colorField(const char* id, ImRect r, const std::array<float, 3>& v
     ImDrawList* dl = ImGui::GetWindowDrawList();
     well(dl, r, h.hover);
     ImRect sw(r.Min + ImVec2(3, 3), ImVec2(r.Min.x + 34, r.Max.y - 3));
-    dl->AddRectFilled(sw.Min, sw.Max, mixed ? IM_COL32(110, 112, 118, 255) : IM_COL32(u8(value[0]), u8(value[1]), u8(value[2]), 255),
+    dl->AddRectFilled(sw.Min, sw.Max,
+                      mixed ? IM_COL32(110, 112, 118, 255) : IM_COL32(u8(value[0]), u8(value[1]), u8(value[2]), 255),
                       radius::field - 1);
     text(dl, ImVec2(sw.Max.x + space::sm, centerY(f.regular, type::body, r.Min.y, r.Max.y)), f.regular, type::body,
          mixed ? color::textFaint : color::text, mixed ? "mixed" : hex.c_str());
@@ -127,12 +129,12 @@ void slider(const char* id, ImRect r, float t, const char* value) {
     dl->AddCircleFilled(ImVec2(kx, track.GetCenter().y), kr, rgb(0xf4f5f8), 24);
     ImRect vr(ImVec2(r.Max.x - valueW, r.Min.y), r.Max);
     well(dl, vr, 0);
-    text(dl, ImVec2(vr.Max.x - space::sm - vs.x, centerY(f.regular, type::body, r.Min.y, r.Max.y)), f.regular, type::body,
-         color::text, value);
+    text(dl, ImVec2(vr.Max.x - space::sm - vs.x, centerY(f.regular, type::body, r.Min.y, r.Max.y)), f.regular,
+         type::body, color::text, value);
 }
 
-float problemCard(const char* id, ImVec2 pos, float width, const char* title, const char* body, const char* fixLabel, bool* fixed,
-                  ImRect* fixRect) {
+float problemCard(const char* id, ImVec2 pos, float width, const char* title, const char* body, const char* fixLabel,
+                  bool* fixed, ImRect* fixRect) {
     Fonts& f = fonts();
     ImDrawList* dl = ImGui::GetWindowDrawList();
     float pad = space::md;
@@ -146,7 +148,8 @@ float problemCard(const char* id, ImVec2 pos, float width, const char* title, co
     text(dl, r.Min + ImVec2(pad, pad), f.medium, type::icon, color::warn, icon::warning);
     float x = r.Min.x + pad + 24;
     text(dl, ImVec2(x, r.Min.y + pad), f.semibold, type::body, color::text, title);
-    dl->AddText(f.regular, type::label, ImVec2(x, r.Min.y + pad + 18 + space::xs), color::textDim, body, nullptr, textW);
+    dl->AddText(f.regular, type::label, ImVec2(x, r.Min.y + pad + 18 + space::xs), color::textDim, body, nullptr,
+                textW);
     if (!fixLabel) {
         if (fixed) *fixed = false;
         if (fixRect) *fixRect = ImRect();
@@ -160,13 +163,13 @@ float problemCard(const char* id, ImVec2 pos, float width, const char* title, co
     return h;
 }
 
-float meter(const char* id, ImVec2 pos, const char* ic, const char* label, float fraction, const char* value, const char* tip,
-            bool* clicked) {
+float meter(const char* id, ImVec2 pos, const char* ic, const char* label, float fraction, const char* value,
+            const char* tip, bool* clicked) {
     Fonts& f = fonts();
     ImDrawList* dl = ImGui::GetWindowDrawList();
     // A negative fraction is a plain readout: no bar.
     const splash::BudgetBand band = splash::budgetBandOf(fraction);
-    ImU32 col = fraction < 0                           ? color::textDim
+    ImU32 col = fraction < 0                       ? color::textDim
                 : band == splash::BudgetBand::Good ? color::good
                 : band == splash::BudgetBand::Warn ? color::warn
                                                    : color::bad;
@@ -180,11 +183,13 @@ float meter(const char* id, ImVec2 pos, const char* ic, const char* label, float
     if (clicked) *clicked = h.clicked;
     tooltip(tip);
     if (h.hover > 0)
-        dl->AddRectFilled(r.Min + ImVec2(-6, 4), r.Max + ImVec2(6, -4), rgb(0x2a2f39, (int)(255 * h.hover)), radius::field);
+        dl->AddRectFilled(r.Min + ImVec2(-6, 4), r.Max + ImVec2(6, -4), rgb(0x2a2f39, (int)(255 * h.hover)),
+                          radius::field);
     float x = pos.x;
     text(dl, ImVec2(x, centerY(f.medium, type::icon, r.Min.y, r.Max.y)), f.medium, type::label, col, ic);
     x += 18;
-    text(dl, ImVec2(x, centerY(f.medium, type::caption, r.Min.y, r.Max.y)), f.medium, type::caption, color::textDim, label);
+    text(dl, ImVec2(x, centerY(f.medium, type::caption, r.Min.y, r.Max.y)), f.medium, type::caption, color::textDim,
+         label);
     x += labelW + space::sm;
     float cy = r.GetCenter().y;
     if (fraction >= 0) {
@@ -192,7 +197,8 @@ float meter(const char* id, ImVec2 pos, const char* ic, const char* label, float
         dl->AddRectFilled(ImVec2(x, cy - 2.5f), ImVec2(x + barW * std::min(fraction, 1.0f), cy + 2.5f), col, 3);
     }
     x += barW + space::sm;
-    text(dl, ImVec2(x, centerY(f.regular, type::caption, r.Min.y, r.Max.y)), f.regular, type::caption, color::text, value);
+    text(dl, ImVec2(x, centerY(f.regular, type::caption, r.Min.y, r.Max.y)), f.regular, type::caption, color::text,
+         value);
     return w;
 }
 
@@ -201,7 +207,9 @@ float meter(const char* id, ImVec2 pos, const char* ic, const char* label, float
 // A themed popup menu of `items` (open, sized and placed by the caller).
 // With a `name`, scripted checks find each row as <name>/<label>.
 std::function<void()> menuRows(const std::vector<MenuItem>& items, float w, float h, const char* name) {
-    auto centerY = [](ImFont* font, float size, float y0, float y1) { return y0 + (y1 - y0 - measure(font, size, "Ag").y) * 0.5f; };
+    auto centerY = [](ImFont* font, float size, float y0, float y1) {
+        return y0 + (y1 - y0 - measure(font, size, "Ag").y) * 0.5f;
+    };
     Fonts& f = fonts();
     const float pad = space::xs, rowH = size::field + 4, sepH = 9;
     float fullW, full;  // the width is the caller's `w`
@@ -221,21 +229,24 @@ std::function<void()> menuRows(const std::vector<MenuItem>& items, float w, floa
     for (const MenuItem& e : items) {
         ImGui::PushID(i++);
         if (e.label.empty()) {
-            dl->AddLine(ImVec2(box.Min.x + space::sm, y + sepH * 0.5f), ImVec2(box.Max.x - space::sm, y + sepH * 0.5f), color::border);
+            dl->AddLine(ImVec2(box.Min.x + space::sm, y + sepH * 0.5f), ImVec2(box.Max.x - space::sm, y + sepH * 0.5f),
+                        color::border);
             y += sepH;
         } else {
             ImRect ir(ImVec2(box.Min.x + pad, y), ImVec2(box.Max.x - pad, y + rowH));
             Hit hit = interact("item", ir);
-            if (name && box.Contains(ir.GetCenter())) nameRect(std::string(name) + "/" + e.label, ir);  // out of view: not clickable
+            if (name && box.Contains(ir.GetCenter()))
+                nameRect(std::string(name) + "/" + e.label, ir);  // out of view: not clickable
             const bool on = e.enabled && hit.hover > 0;
-            if (on) dl->AddRectFilled(ir.Min, ir.Max, lerpColor(rgb(0x2a2f39, 0), color::hover, hit.hover), radius::field);
+            if (on)
+                dl->AddRectFilled(ir.Min, ir.Max, lerpColor(rgb(0x2a2f39, 0), color::hover, hit.hover), radius::field);
             const ImU32 tc = !e.enabled ? color::textFaint : on && hit.hover > 0.5f ? color::text : color::textDim;
-            text(dl, ImVec2(ir.Min.x + space::md, centerY(f.regular, type::body, ir.Min.y, ir.Max.y)), f.regular, type::body, tc,
-                 e.label.c_str());
+            text(dl, ImVec2(ir.Min.x + space::md, centerY(f.regular, type::body, ir.Min.y, ir.Max.y)), f.regular,
+                 type::body, tc, e.label.c_str());
             if (!e.shortcut.empty()) {
                 ImVec2 ss = measure(f.regular, type::label, e.shortcut.c_str());
-                text(dl, ImVec2(ir.Max.x - space::sm - ss.x, centerY(f.regular, type::label, ir.Min.y, ir.Max.y)), f.regular,
-                     type::label, color::textFaint, e.shortcut.c_str());
+                text(dl, ImVec2(ir.Max.x - space::sm - ss.x, centerY(f.regular, type::label, ir.Min.y, ir.Max.y)),
+                     f.regular, type::label, color::textFaint, e.shortcut.c_str());
             }
             if (hit.clicked && e.enabled && e.run) run = e.run;
             y += rowH;
@@ -257,8 +268,8 @@ void placeMenu(ImVec2 at, ImVec2 flip, float w, float* h) {
 bool beginMenuPopup(const char* id) {
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0f);
-    const bool shown = ImGui::BeginPopup(id, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                                                 ImGuiWindowFlags_NoSavedSettings);
+    const bool shown = ImGui::BeginPopup(id, ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoDecoration |
+                                                 ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings);
     ImGui::PopStyleVar(2);
     return shown;
 }
@@ -279,8 +290,10 @@ void menuSize(const std::vector<MenuItem>& items, float* w, float* h) {
 }
 
 void safeAreaGuides(ImDrawList* dl, ImRect frame) {
-    const editor::tv::Rect f{std::round(frame.Min.x), std::round(frame.Min.y), std::round(frame.Max.x), std::round(frame.Max.y)};
-    for (const auto& [fraction, col] : {std::pair{editor::tv::kActionSafe, kActionSafeColour}, std::pair{editor::tv::kTitleSafe, kTitleSafeColour}}) {
+    const editor::tv::Rect f{std::round(frame.Min.x), std::round(frame.Min.y), std::round(frame.Max.x),
+                             std::round(frame.Max.y)};
+    for (const auto& [fraction, col] :
+         {std::pair{editor::tv::kActionSafe, kActionSafeColour}, std::pair{editor::tv::kTitleSafe, kTitleSafeColour}}) {
         const editor::tv::Rect s = editor::tv::safeRect(f, fraction);
         dl->AddRectFilled(ImVec2(s.x0, s.y0), ImVec2(s.x1, s.y0 + 1), col);
         dl->AddRectFilled(ImVec2(s.x0, s.y1 - 1), ImVec2(s.x1, s.y1), col);

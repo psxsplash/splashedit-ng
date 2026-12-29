@@ -17,7 +17,8 @@ splash::Mesh simplifyGrid(int w, int h, int split, bool flat, bool skin) {
         m.positions.push_back({float(x), float(y), 0});
         m.normals.push_back(n);
         m.uv.push_back({float(x) / float(w), float(y) / float(h)});
-        if (skin) m.skin->vertexJoints.push_back({x < split ? 0 : 1, 0, 0, 0}), m.skin->vertexWeights.push_back({1, 0, 0, 0});
+        if (skin)
+            m.skin->vertexJoints.push_back({x < split ? 0 : 1, 0, 0, 0}), m.skin->vertexWeights.push_back({1, 0, 0, 0});
         return int(m.positions.size() - 1);
     };
     std::vector<int> shared;
@@ -46,13 +47,15 @@ splash::Mesh simplifyGrid(int w, int h, int split, bool flat, bool skin) {
 bool noSlivers(const splash::Mesh& m) {
     for (const std::vector<int>& sm : m.submeshes)
         for (size_t i = 0; i + 2 < sm.size(); i += 3)
-            if (splash::degenerateTriangle(m.positions[size_t(sm[i])], m.positions[size_t(sm[i + 1])], m.positions[size_t(sm[i + 2])]))
+            if (splash::degenerateTriangle(m.positions[size_t(sm[i])], m.positions[size_t(sm[i + 1])],
+                                           m.positions[size_t(sm[i + 2])]))
                 return false;
     return true;
 }
 
 void testSimplifyToTriangles() {
-    CHECK(splash::degenerateTriangle({0, 0, 0}, {0.5f, 0, 0}, {1, 0, 0}) && splash::degenerateTriangle({0, 0, 0}, {0, 0, 0}, {0, 1, 0}));
+    CHECK(splash::degenerateTriangle({0, 0, 0}, {0.5f, 0, 0}, {1, 0, 0}) &&
+          splash::degenerateTriangle({0, 0, 0}, {0, 0, 0}, {0, 1, 0}));
     CHECK(splash::degenerateTriangle({-0.9f, 0.1f, 0}, {-1.1f, 0.2f, 0}, {-1.3f, 0.3f, 0}));
     CHECK(!splash::degenerateTriangle({0, 0, 0}, {1, 0, 0}, {0, 0.001f, 0}));
     // Shared vertices, two submeshes: the target is met, every vertex is
@@ -87,8 +90,8 @@ void testSimplifyToTriangles() {
     // joint and weights.
     splash::Mesh sk = simplifyGrid(40, 40, 20, false, true);
     r = splash::simplifyToTriangles(sk, 400);
-    bool joints = sk.skin && sk.skin->vertexJoints.size() == sk.positions.size() && sk.skin->vertexWeights.size() == sk.positions.size() &&
-                  sk.skin->joints.size() == 2;
+    bool joints = sk.skin && sk.skin->vertexJoints.size() == sk.positions.size() &&
+                  sk.skin->vertexWeights.size() == sk.positions.size() && sk.skin->joints.size() == 2;
     for (size_t i = 0; joints && i < sk.positions.size(); i++)
         joints = sk.skin->vertexJoints[i][0] == (sk.positions[i].x < 20 ? 0 : 1) && sk.skin->vertexWeights[i][0] == 1;
     CHECK(r.after <= 400 && joints);
@@ -139,7 +142,8 @@ void testImportTargetTriangles() {
     splash::saveImportSettings(model, s);
     splash::ImportSettings back = splash::loadImportSettings(model);
     CHECK(back.targetTriangles == 800 && back.sourceTriangles == 3200 && back.extra.empty());
-    for (const char* bad : {R"({"targetTriangles": -5})", R"({"targetTriangles": 12.5})", R"({"targetTriangles": "many"})"}) {
+    for (const char* bad :
+         {R"({"targetTriangles": -5})", R"({"targetTriangles": 12.5})", R"({"targetTriangles": "many"})"}) {
         std::ofstream(splash::importSettingsPath(model)) << bad;
         bool threw = false;
         try {
@@ -155,7 +159,8 @@ void testImportTargetTriangles() {
     {
         std::ofstream o(dir / "grid.obj");
         for (int y = 0; y <= 40; y++)
-            for (int x = 0; x <= 40; x++) o << "v " << x * 0.1 << " " << y * 0.1 << " 0\nvt " << x / 40.0 << " " << y / 40.0 << "\n";
+            for (int x = 0; x <= 40; x++)
+                o << "v " << x * 0.1 << " " << y * 0.1 << " 0\nvt " << x / 40.0 << " " << y / 40.0 << "\n";
         o << "vn 0 0 1\n";
         for (int y = 0; y < 40; y++)
             for (int x = 0; x < 40; x++) {
@@ -212,8 +217,10 @@ void testImportTargetTriangles() {
                 const int a = y * 21 + x + 1, b = a + 1, c = a + 22, d = a + 21;
                 for (const std::array<int, 3>& f : {std::array<int, 3>{a, b, c}, std::array<int, 3>{a, c, d}}) {
                     const double u = (vt / 3 % 40) / 40.0, v = (vt / 3 / 40) / 40.0;
-                    o << "vt " << u << " " << v << "\nvt " << u + 0.02 << " " << v << "\nvt " << u << " " << v + 0.02 << "\n";
-                    o << "f " << f[0] << "/" << vt + 1 << " " << f[1] << "/" << vt + 2 << " " << f[2] << "/" << vt + 3 << "\n";
+                    o << "vt " << u << " " << v << "\nvt " << u + 0.02 << " " << v << "\nvt " << u << " " << v + 0.02
+                      << "\n";
+                    o << "f " << f[0] << "/" << vt + 1 << " " << f[1] << "/" << vt + 2 << " " << f[2] << "/" << vt + 3
+                      << "\n";
                     vt += 3;
                 }
             }
@@ -242,8 +249,9 @@ void testImportTargetTriangles() {
     t.targetTriangles = 40;
     splash::ImportedModel parts = splash::importModel(dir / "parts.obj", proj, t);
     CHECK(parts.sourceTriangles == 1600 && parts.triangles <= 40);
-    CHECK(std::any_of(parts.warnings.begin(), parts.warnings.end(),
-                      [](const std::string& w) { return w.find("small parts were removed whole") != std::string::npos; }));
+    CHECK(std::any_of(parts.warnings.begin(), parts.warnings.end(), [](const std::string& w) {
+        return w.find("small parts were removed whole") != std::string::npos;
+    }));
     t.targetTriangles = 800;
     parts = splash::importModel(dir / "parts.obj", proj, t);
     CHECK(std::none_of(parts.warnings.begin(), parts.warnings.end(),
@@ -278,9 +286,9 @@ void testImportSettings() {
     fs::path model = proj / "models" / "crate.fbx";
     CHECK(splash::importSettingsPath(model) == proj / "models" / "crate.fbx.import.json");
     splash::ImportSettings d = splash::loadImportSettings(model);
-    CHECK(d.scale == 1 && d.up == splash::UpAxis::File && d.normals == splash::Normals::Import && d.smoothingAngle == 60 &&
-          !d.mergeMeshes && d.bitDepth == splash::MeshComponent{}.bitDepth && d.lighting == splash::MeshComponent{}.dynamicLighting &&
-          d.source.empty());
+    CHECK(d.scale == 1 && d.up == splash::UpAxis::File && d.normals == splash::Normals::Import &&
+          d.smoothingAngle == 60 && !d.mergeMeshes && d.bitDepth == splash::MeshComponent{}.bitDepth &&
+          d.lighting == splash::MeshComponent{}.dynamicLighting && d.source.empty());
     std::ofstream(splash::importSettingsPath(model)) << R"({"scale": 0.5, "up": "z", "later": [1, 2]})";
     splash::ImportSettings s = splash::loadImportSettings(model);
     CHECK(s.scale == 0.5f && s.up == splash::UpAxis::ZUp && s.extra.size() == 1 && s.extra[0].first == "later");
@@ -324,14 +332,16 @@ void testImportSettings() {
     ms.lighting = splash::DynamicLighting::Smooth;
     splash::Object tree = editor::modelObject(two, "two", ms);
     CHECK(!tree.mesh && tree.children.size() == 1 && tree.children[0].children.size() == 1);
-    CHECK(tree.children.size() == 1 && tree.children[0].mesh && tree.children[0].mesh->bitDepth == splash::BitDepth::Bpp16 &&
+    CHECK(tree.children.size() == 1 && tree.children[0].mesh &&
+          tree.children[0].mesh->bitDepth == splash::BitDepth::Bpp16 &&
           tree.children[0].mesh->dynamicLighting == splash::DynamicLighting::Smooth);
     CHECK(tree.children.size() == 1 && tree.children[0].children.size() == 1 && tree.children[0].children[0].mesh &&
           tree.children[0].children[0].mesh->bitDepth == splash::BitDepth::Bpp16);
     ms.mergeMeshes = true;
     splash::Object merged = editor::modelObject(two, "two", ms);
     CHECK(merged.children.empty() && merged.mesh && merged.mesh->mesh == "models/two.mesh" &&
-          merged.mesh->bitDepth == splash::BitDepth::Bpp16 && merged.mesh->dynamicLighting == splash::DynamicLighting::Smooth);
+          merged.mesh->bitDepth == splash::BitDepth::Bpp16 &&
+          merged.mesh->dynamicLighting == splash::DynamicLighting::Smooth);
 
     // placeModel writes the sidecar: defaults, and where the file came from.
     std::ofstream(outside / "robot.gltf") << robotGltf(0.5f);
@@ -341,7 +351,9 @@ void testImportSettings() {
     const fs::path robot = proj / "models" / "robot.gltf";
     CHECK(p.error.empty() && fs::is_regular_file(splash::importSettingsPath(robot)));
     splash::ImportSettings rs = splash::loadImportSettings(robot);
-    CHECK(rs.scale == 1 && !rs.mergeMeshes && rs.source == std::string(reinterpret_cast<const char*>(fs::absolute(outside / "robot.gltf").u8string().c_str())));
+    CHECK(rs.scale == 1 && !rs.mergeMeshes &&
+          rs.source ==
+              std::string(reinterpret_cast<const char*>(fs::absolute(outside / "robot.gltf").u8string().c_str())));
     // A model already in the project has no source.
     fs::create_directories(proj / "art", ec);
     std::ofstream(proj / "art" / "tri.obj") << "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n";
@@ -351,7 +363,8 @@ void testImportSettings() {
     // The mesh paths lead back to the model.
     CHECK(editor::modelOfMesh(proj, "models/robot.mesh") == robot);
     CHECK(editor::modelOfMesh(proj, "models/robot/Arm.mesh") == robot);
-    CHECK(editor::modelOfMesh(proj, "meshes/robot.mesh").empty() && editor::modelOfMesh(proj, "models/other.mesh").empty());
+    CHECK(editor::modelOfMesh(proj, "meshes/robot.mesh").empty() &&
+          editor::modelOfMesh(proj, "models/other.mesh").empty());
 
     // Reimport with scale 2: same paths, node translations doubled, the baked
     // mesh doubled on disk, one undo step for the scene change.
@@ -391,8 +404,9 @@ void testImportSettings() {
     splash::saveImportSettings(robot, rs);
     re = editor::reimportModel(doc, robot, true);
     top = doc.object({0});
-    CHECK(top && !top->mesh && top->children.size() == 1 && doc.object({0, 0, 0}) && doc.object({0, 0, 0})->name == "Arm" &&
-          doc.object({0, 0, 0})->mesh->bitDepth == splash::BitDepth::Bpp4 && near(doc.object({0, 0, 0})->transform.position.y, 2));
+    CHECK(top && !top->mesh && top->children.size() == 1 && doc.object({0, 0, 0}) &&
+          doc.object({0, 0, 0})->name == "Arm" && doc.object({0, 0, 0})->mesh->bitDepth == splash::BitDepth::Bpp4 &&
+          near(doc.object({0, 0, 0})->transform.position.y, 2));
     // Without wasMerged nothing is restructured, even when the setting differs.
     rs.mergeMeshes = true;
     splash::saveImportSettings(robot, rs);
@@ -484,12 +498,16 @@ void testImportWarnings() {
 
     // The skin limits say what to change.
     editor::ImportWarning j = editor::explainImportWarning(
-        "the skeleton has 70 joints, psxsplash draws at most 64: delete helper bones (IK targets, poles, twist bones) in the modelling tool");
-    CHECK(j.problem == "the skeleton has 70 joints, psxsplash draws at most 64" && j.fix.find("at most 64 joints") != std::string::npos);
+        "the skeleton has 70 joints, psxsplash draws at most 64: delete helper bones (IK targets, poles, twist bones) "
+        "in the modelling tool");
+    CHECK(j.problem == "the skeleton has 70 joints, psxsplash draws at most 64" &&
+          j.fix.find("at most 64 joints") != std::string::npos);
     editor::ImportWarning c = editor::explainImportWarning(
         "40 animations, a skin plays at most 32: the first 32 go on the skin component, swap in others by hand");
-    CHECK(c.problem == "40 animations, a skin plays at most 32" && c.fix.find("at most 32 animations") != std::string::npos);
-    editor::ImportWarning t = editor::explainImportWarning("texture models/x.png was not found, the material is left untextured");
+    CHECK(c.problem == "40 animations, a skin plays at most 32" &&
+          c.fix.find("at most 32 animations") != std::string::npos);
+    editor::ImportWarning t =
+        editor::explainImportWarning("texture models/x.png was not found, the material is left untextured");
     CHECK(t.problem == "texture models/x.png was not found, the material is left untextured" && !t.fix.empty());
     editor::ImportWarning u = editor::explainImportWarning("something new: and odd");
     CHECK(u.problem == "something new: and odd" && u.fix.empty());
@@ -508,7 +526,8 @@ void testImportWarnings() {
     // Broken again: back.
     fs::copy_file(rig, proj / "models" / "rig.gltf", fs::copy_options::overwrite_existing, ec);
     re = editor::reimportModel(doc, proj / "models" / "rig.gltf");
-    CHECK(re.error.empty() && doc.importWarnings("models/rig.gltf") == re.model.warnings && re.model.warnings.size() >= 2);
+    CHECK(re.error.empty() && doc.importWarnings("models/rig.gltf") == re.model.warnings &&
+          re.model.warnings.size() >= 2);
 
     // Kept through loading another scene of the project, dropped with the project.
     doc.reset(splash::Scene{}, proj, "other");
@@ -520,7 +539,8 @@ void testImportWarnings() {
 // update() until the queue is empty or 30 s pass; applies each Ready outcome
 // with `apply` before the next update, as the editor does once a frame.
 template <typename F>
-static std::vector<editor::ModelImports::Outcome> drainImports(editor::ModelImports& q, editor::Document& doc, F apply) {
+static std::vector<editor::ModelImports::Outcome> drainImports(editor::ModelImports& q, editor::Document& doc,
+                                                               F apply) {
     std::vector<editor::ModelImports::Outcome> all;
     const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(30);
     while (q.busy() && std::chrono::steady_clock::now() < until) {
@@ -576,7 +596,8 @@ void testModelImports() {
     std::vector<Outcome> first = q.update(doc);
     CHECK(first.empty() && q.stage() == editor::ModelImports::Stage::Import);
     CHECK(q.current() && q.current()->file == outside / "robot.gltf");
-    CHECK(doc.historySize() == 0 && !fs::exists(proj / "models" / "robot.gltf") && !fs::exists(proj / "models" / "robot.mesh"));
+    CHECK(doc.historySize() == 0 && !fs::exists(proj / "models" / "robot.gltf") &&
+          !fs::exists(proj / "models" / "robot.mesh"));
     std::vector<std::string> order;
     bool untouchedWhenReady = true;
     std::vector<Outcome> got = drainImports(q, doc, [&](Outcome& o) {
@@ -659,9 +680,11 @@ void testModelImports() {
         CHECK(r.error.empty() && r.objects == 1);
     });
     CHECK(got.size() == 1 && got[0].kind == Outcome::Ready);
-    CHECK(doc.historySize() == historyBefore + 1 && !(doc.object({1, 0})->mesh->materials[0].color == matsBefore[0].color));
+    CHECK(doc.historySize() == historyBefore + 1 &&
+          !(doc.object({1, 0})->mesh->materials[0].color == matsBefore[0].color));
     CHECK(fileBytes(bodyMesh) != bodyBefore);
-    for (int i = 0; i < 1000 && importTemps() != tempsBefore; ++i) std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    for (int i = 0; i < 1000 && importTemps() != tempsBefore; ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
     CHECK(importTemps() == tempsBefore);
 }
 

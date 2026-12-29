@@ -12,7 +12,7 @@
 namespace editor {
 
 class FrameRate {
-public:
+  public:
     // One look at the block at `seconds` (any steady clock).
     void sample(double seconds, uint32_t vblank, int displayX, int displayY);
     void reset() { *this = FrameRate(); }
@@ -21,7 +21,7 @@ public:
     double hz() const { return m_hz; }
     static constexpr double kWindow = 1.0;
 
-private:
+  private:
     bool m_started = false;
     double m_from = 0;
     uint32_t m_vblankFrom = 0;

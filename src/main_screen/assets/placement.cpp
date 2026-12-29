@@ -33,8 +33,8 @@ std::string importNote(const std::vector<std::string>& warnings) {
 
 // Where a model placed now goes, worked out from `to` against the scene as it
 // is now: a .blend is placed when Blender is done, after any edits made meanwhile.
-static void modelPlace(editor::Document& doc, const viewport::Ps1View& view, const ModelTarget& to, editor::ObjectPath& at,
-                       splash::Vec3& pos) {
+static void modelPlace(editor::Document& doc, const viewport::Ps1View& view, const ModelTarget& to,
+                       editor::ObjectPath& at, splash::Vec3& pos) {
     pos = {};
     if (to.under && doc.object(*to.under)) {
         at = *to.under;
@@ -60,7 +60,7 @@ static void modelPlace(editor::Document& doc, const viewport::Ps1View& view, con
 
 // Places a model built on the worker thread (see editor::applyPlace), as one undo step.
 void placeModelFile(State& st, editor::Document& doc, const viewport::Ps1View& view, const std::filesystem::path& src,
-                           const ModelTarget& to, editor::StagedModel& staged) {
+                    const ModelTarget& to, editor::StagedModel& staged) {
     editor::ObjectPath at;
     splash::Vec3 pos{};
     modelPlace(doc, view, to, at, pos);
@@ -131,7 +131,8 @@ void importPending(State& st, editor::Document& doc, const viewport::Ps1View& vi
     for (const auto& [file, pos] : viewFiles) {
         if (openDropped(st, doc, fromUtf8(file))) continue;
         ModelTarget to;
-        if (st.viewWindowRect.GetWidth() > 0 && st.viewWindowRect.Contains(pos)) to.at = dropPoint(view, st.viewWindowRect, pos);
+        if (st.viewWindowRect.GetWidth() > 0 && st.viewWindowRect.Contains(pos))
+            to.at = dropPoint(view, st.viewWindowRect, pos);
         importModelFile(st, doc, view, file, to);
     }
 }
@@ -140,7 +141,8 @@ void importPending(State& st, editor::Document& doc, const viewport::Ps1View& vi
 // imported model is, with the mesh settings and materials of an object that
 // already draws it when there is one. On the Model field, that object draws it
 // instead. One undo step either way.
-static void placeMesh(State& st, editor::Document& doc, const viewport::Ps1View& view, const std::string& mesh, const ModelTarget& to) {
+static void placeMesh(State& st, editor::Document& doc, const viewport::Ps1View& view, const std::string& mesh,
+                      const ModelTarget& to) {
     std::optional<splash::MeshComponent> like;
     for (const splash::FlatObject& fo : splash::flatten(doc.scene()))
         if (fo.object->mesh && fo.object->mesh->mesh == mesh) {
@@ -183,7 +185,8 @@ static void placeMesh(State& st, editor::Document& doc, const viewport::Ps1View&
 
 // A .prefab from the Project panel: an instance of it, placed the way a mesh
 // is (on a row: as its child; on the viewport: at the surface). One undo step.
-static void placePrefab(State& st, editor::Document& doc, const viewport::Ps1View& view, const std::string& file, const ModelTarget& to) {
+static void placePrefab(State& st, editor::Document& doc, const viewport::Ps1View& view, const std::string& file,
+                        const ModelTarget& to) {
     ModelTarget where = to;
     where.replace.reset();  // a Model field takes meshes, not prefabs: placed as if dropped nowhere in particular
     editor::ObjectPath at;
@@ -227,8 +230,8 @@ static std::optional<ModelTarget> modelTargetAt(State& st, const viewport::Ps1Vi
 // the viewport it would land on, outlined, and a hint saying so.
 void assetDragHint(State& st, ImDrawList* dl, const editor::Document& doc) {
     const editor::AssetEntry* e = st.assets.dragging();
-    if (!e || (e->type != editor::AssetType::Model && e->type != editor::AssetType::Mesh && e->type != editor::AssetType::Prefab &&
-               e->type != editor::AssetType::Texture))
+    if (!e || (e->type != editor::AssetType::Model && e->type != editor::AssetType::Mesh &&
+               e->type != editor::AssetType::Prefab && e->type != editor::AssetType::Texture))
         return;
     const ImVec2 pos = ImGui::GetIO().MousePos;
     std::string hint;
@@ -275,8 +278,8 @@ void assetDragHint(State& st, ImDrawList* dl, const editor::Document& doc) {
 // of it at the hit point, its +Z out of the surface and its top up a wall or
 // away from the viewer on a floor (splash::decalPlacement), 1 m wide and as
 // tall as the image's aspect, selected. One undo step.
-static void placeDecal(State& st, editor::Document& doc, const viewport::Ps1View& view, const std::string& texture, ImVec2 pos,
-                       const ImRect& in) {
+static void placeDecal(State& st, editor::Document& doc, const viewport::Ps1View& view, const std::string& texture,
+                       ImVec2 pos, const ImRect& in) {
     const std::optional<viewport::Ps1View::SurfaceHit> hit = view.pickSurface(pos, in.Min, in.GetSize());
     if (!hit) {
         notify(st, "Drop the texture on a wall or floor to place a decal there", true);
@@ -285,7 +288,8 @@ static void placeDecal(State& st, editor::Document& doc, const viewport::Ps1View
     viewport::Vec3 right, up, fwd;
     view.basis(&right, &up, &fwd);
     const std::vector<splash::FlatObject> flats = splash::flatten(doc.scene());
-    const std::string onto = hit->object >= 0 && size_t(hit->object) < flats.size() ? flats[size_t(hit->object)].object->name : "?";
+    const std::string onto =
+        hit->object >= 0 && size_t(hit->object) < flats.size() ? flats[size_t(hit->object)].object->name : "?";
     splash::DecalComponent d;
     d.texture = texture;
     int w = 0, h = 0;
@@ -302,8 +306,9 @@ static void placeDecal(State& st, editor::Document& doc, const viewport::Ps1View
     }
     if (w > 0 && h > 0) d.height = d.width * float(h) / float(w);
     splash::Object obj;
-    obj.name = editor::uniqueName("Decal " + utf8(std::filesystem::path(std::u8string(texture.begin(), texture.end())).stem()),
-                                  doc.scene().objects);
+    obj.name =
+        editor::uniqueName("Decal " + utf8(std::filesystem::path(std::u8string(texture.begin(), texture.end())).stem()),
+                           doc.scene().objects);
     obj.transform.position = hit->point;
     obj.transform.rotation = splash::decalPlacement(hit->normal, {fwd.x, fwd.y, -fwd.z});
     obj.decal = d;
@@ -318,9 +323,9 @@ static void placeDecal(State& st, editor::Document& doc, const viewport::Ps1View
         std::snprintf(b, sizeof b, "%.2f", double(v) == 0.0 ? 0.0 : double(v));  // no "-0.00"
         return std::string(b);
     };
-    scriptLine(nullptr, "decal: placed " + name + " on " + onto + " at " + f2(hit->point.x) + " " + f2(hit->point.y) + " " +
-                            f2(hit->point.z) + " normal " + f2(hit->normal.x) + " " + f2(hit->normal.y) + " " + f2(hit->normal.z) +
-                            " size " + f2(d.width) + "x" + f2(d.height));
+    scriptLine(nullptr, "decal: placed " + name + " on " + onto + " at " + f2(hit->point.x) + " " + f2(hit->point.y) +
+                            " " + f2(hit->point.z) + " normal " + f2(hit->normal.x) + " " + f2(hit->normal.y) + " " +
+                            f2(hit->normal.z) + " size " + f2(d.width) + "x" + f2(d.height));
     notify(st, "Added " + name, false);
 }
 
@@ -349,8 +354,8 @@ void assetRequests(State& st, editor::Document& doc, const viewport::Ps1View& vi
                     if (t.rect.Contains(r.pos)) slot = &t;
                 if (slot && slot->slot >= 0) {
                     if (slotTakes(slot->slot, r.type, r.path))
-                        applyAssetFiles(st, doc, static_cast<AssetSlot>(slot->slot), slot->path, {utf8(abs)}, true, slot->index,
-                                        slot->many);
+                        applyAssetFiles(st, doc, static_cast<AssetSlot>(slot->slot), slot->path, {utf8(abs)}, true,
+                                        slot->index, slot->many);
                     else {
                         std::string what = editor::assetTypeName(r.type, true);
                         for (char& c : what) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
@@ -371,18 +376,27 @@ void assetRequests(State& st, editor::Document& doc, const viewport::Ps1View& vi
                 std::optional<ModelTarget> to = modelTargetAt(st, view, r.pos);
                 if (!to && there) to = ModelTarget{.at = dropPoint(view, st.viewWindowRect, *there)};
                 if (!to) break;
-                if (r.type == T::Model) importModelFile(st, doc, view, utf8(abs), *to);
-                else if (r.type == T::Prefab) placePrefab(st, doc, view, r.path, *to);
-                else placeMesh(st, doc, view, r.path, *to);
+                if (r.type == T::Model)
+                    importModelFile(st, doc, view, utf8(abs), *to);
+                else if (r.type == T::Prefab)
+                    placePrefab(st, doc, view, r.path, *to);
+                else
+                    placeMesh(st, doc, view, r.path, *to);
                 break;
             }
             case ui::AssetBrowser::Request::Open:
-                if (r.type == T::Script) openScript(st, doc, r.path);
-                else if (r.type == T::Scene) request(st, doc, State::Pending::Recent, abs);
-                else if (r.type == T::Prefab) openPrefabUi(st, doc, r.path);
-                else if (r.type == T::Model) importModelFile(st, doc, view, utf8(abs), ModelTarget{});
-                else if (r.type == T::Mesh) placeMesh(st, doc, view, r.path, ModelTarget{});
-                else SDL_OpenURL(editor::fileUrl(abs).c_str());
+                if (r.type == T::Script)
+                    openScript(st, doc, r.path);
+                else if (r.type == T::Scene)
+                    request(st, doc, State::Pending::Recent, abs);
+                else if (r.type == T::Prefab)
+                    openPrefabUi(st, doc, r.path);
+                else if (r.type == T::Model)
+                    importModelFile(st, doc, view, utf8(abs), ModelTarget{});
+                else if (r.type == T::Mesh)
+                    placeMesh(st, doc, view, r.path, ModelTarget{});
+                else
+                    SDL_OpenURL(editor::fileUrl(abs).c_str());
                 break;
             case ui::AssetBrowser::Request::Reimport:
                 st.reimports.push_back({abs, std::nullopt});
@@ -390,7 +404,8 @@ void assetRequests(State& st, editor::Document& doc, const viewport::Ps1View& vi
             case ui::AssetBrowser::Request::Select:
                 if (doc.object(r.object)) {
                     for (size_t n = 1; n < r.object.size(); ++n) {
-                        const editor::ObjectPath parent(r.object.begin(), r.object.begin() + static_cast<std::ptrdiff_t>(n));
+                        const editor::ObjectPath parent(r.object.begin(),
+                                                        r.object.begin() + static_cast<std::ptrdiff_t>(n));
                         if (!doc.expanded(parent)) doc.toggleExpanded(parent);
                     }
                     doc.select(r.object);
@@ -428,7 +443,8 @@ void unpackPrefabUi(State& st, editor::Document& doc, const editor::ObjectPath& 
         return;
     }
     scriptLine(nullptr, "prefab: unpacked " + name);
-    notify(st, "Unpacked " + name + ": its objects are plain objects of the scene now, no longer linked to " + file, false);
+    notify(st, "Unpacked " + name + ": its objects are plain objects of the scene now, no longer linked to " + file,
+           false);
 }
 
 // Prefab mode: the scene waits, with its unsaved changes, while the prefab is edited.
@@ -440,7 +456,8 @@ void openPrefabUi(State& st, editor::Document& doc, const std::string& file) {
     st.renaming = false;
     st.treeFilter.clear();
     scriptLine(nullptr, "prefab: opened " + file);
-    notify(st, "Editing the prefab " + file + ". Back returns to " + doc.outerName() + " and updates every instance.", false);
+    notify(st, "Editing the prefab " + file + ". Back returns to " + doc.outerName() + " and updates every instance.",
+           false);
 }
 
 // Back: the prefab is saved first when it has changes, the way Unity's prefab

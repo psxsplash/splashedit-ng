@@ -61,12 +61,14 @@ void DebuggerPanel::column(ImDrawList* dl, ImRect r, const char* title, const st
         if (i % 2) dl->AddRectFilled(ImVec2(list.Min.x + 2, y), ImVec2(list.Max.x - 2, y + kRowH), rgb(0xffffff, 5));
         const float x = list.Min.x + space::sm;
         const std::string name = v.kind == "upvalue" ? v.name + " (file)" : v.name;
-        text(dl, ImVec2(x, y + 3), f.mono, type::label, color::text, fit(f.mono, type::label, name, nameW - space::sm).c_str());
+        text(dl, ImVec2(x, y + 3), f.mono, type::label, color::text,
+             fit(f.mono, type::label, name, nameW - space::sm).c_str());
         text(dl, ImVec2(x + nameW, y + 3), f.regular, type::caption, color::textFaint, v.type.c_str());
         const float vx = x + nameW + typeW, vw = list.Max.x - space::sm - vx;
         const std::string shown = fit(f.mono, type::label, v.value, vw);
         text(dl, ImVec2(vx, y + 3), f.mono, type::label, valueColor(v.type), shown.c_str());
-        if (shown != v.value && ImGui::IsMouseHoveringRect(ImVec2(vx, y), ImVec2(list.Max.x, y + kRowH))) tooltip(v.value.c_str());
+        if (shown != v.value && ImGui::IsMouseHoveringRect(ImVec2(vx, y), ImVec2(list.Max.x, y + kRowH)))
+            tooltip(v.value.c_str());
     }
     dl->PopClipRect();
 }
@@ -106,10 +108,9 @@ DebuggerPanel::Action DebuggerPanel::draw(ImDrawList* dl, const editor::DebugSes
         }
         if (h.clicked) act = Action::Show;
     } else {
-        const std::string state = breakpoints == 0
-                                      ? "Running. Click a line number in a script to set a breakpoint."
-                                      : "Running. The game stops at " + std::to_string(breakpoints) +
-                                            (breakpoints == 1 ? " breakpoint." : " breakpoints.");
+        const std::string state = breakpoints == 0 ? "Running. Click a line number in a script to set a breakpoint."
+                                                   : "Running. The game stops at " + std::to_string(breakpoints) +
+                                                         (breakpoints == 1 ? " breakpoint." : " breakpoints.");
         dl->AddCircleFilled(ImVec2(x + 5, cy), 5, color::good);
         text(dl, ImVec2(x + 16, cy - 8), f.medium, type::label, color::textDim, state.c_str());
     }
@@ -122,7 +123,8 @@ DebuggerPanel::Action DebuggerPanel::draw(ImDrawList* dl, const editor::DebugSes
         const ImRect br(ImVec2(rx, cy - bh / 2), ImVec2(rx + w, cy + bh / 2));
         nameRect(id, br);
         bool clicked = false;
-        if (stopped) clicked = button(id, br.Min, ic, label, ButtonKind::Secondary, nullptr, tip);
+        if (stopped)
+            clicked = button(id, br.Min, ic, label, ButtonKind::Secondary, nullptr, tip);
         else {
             // Disabled: drawn faint, takes no clicks.
             dl->AddRect(br.Min, br.Max, color::border, radius::button);

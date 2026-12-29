@@ -46,7 +46,8 @@ void testTilemapModel() {
     CHECK(text == readAll(dir / "rt2.scene"));
     // Stable key order, cells as one string a row, right-aligned to the widest index.
     const size_t k0 = text.find("\"tileset\""), k1 = text.find("\"width\"", k0), k2 = text.find("\"brushes\"", k1),
-                 k3 = text.find("\"kindNames\"", k2), k4 = text.find("\"cells\"", k3), k5 = text.find("\"futureMap\"", k4);
+                 k3 = text.find("\"kindNames\"", k2), k4 = text.find("\"cells\"", k3),
+                 k5 = text.find("\"futureMap\"", k4);
     CHECK(k0 != std::string::npos && k1 != std::string::npos && k2 != std::string::npos && k3 != std::string::npos &&
           k4 != std::string::npos && k5 != std::string::npos);
     const std::string rowsText = "\"cells\": [\n      \" 0  1 -1\",\n      \" 2  0  5\"\n    ],";
@@ -62,12 +63,14 @@ void testTilemapModel() {
     // Rows split on any whitespace; short rows read empty, long ones are cut;
     // the earlier arrays of numbers still read; a word is an error; the size is clamped.
     {
-        std::ofstream(dir / "ws.scene") << R"({"format":"splashedit-ng/scene","version":1,"settings":{},"objects":[],)"
-                                           R"("tilemap":{"width":3,"height":3,"cells":["\t1   -1\t 0  ","2","3 3 3 3"]}})";
+        std::ofstream(dir / "ws.scene")
+            << R"({"format":"splashedit-ng/scene","version":1,"settings":{},"objects":[],)"
+               R"("tilemap":{"width":3,"height":3,"cells":["\t1   -1\t 0  ","2","3 3 3 3"]}})";
         const splash::Scene ws = splash::loadScene(dir / "ws.scene");
         CHECK(ws.tilemap && ws.tilemap->cells == std::vector<int>({1, -1, 0, 2, -1, -1, 3, 3, 3}));
-        std::ofstream(dir / "word.scene") << R"({"format":"splashedit-ng/scene","version":1,"settings":{},"objects":[],)"
-                                             R"("tilemap":{"width":2,"height":1,"cells":["1 x"]}})";
+        std::ofstream(dir / "word.scene")
+            << R"({"format":"splashedit-ng/scene","version":1,"settings":{},"objects":[],)"
+               R"("tilemap":{"width":2,"height":1,"cells":["1 x"]}})";
         bool threw = false;
         try {
             splash::loadScene(dir / "word.scene");
@@ -75,11 +78,12 @@ void testTilemapModel() {
             threw = std::string(e.what()).find("tilemap row 1: 'x' is not a brush index") != std::string::npos;
         }
         CHECK(threw);
-        std::ofstream(dir / "short.scene") << R"({"format":"splashedit-ng/scene","version":1,"settings":{},"objects":[],)"
-                                              R"("tilemap":{"tileset":"t","width":3,"height":2,"cells":[[1],[2,2,2,2]]}})";
+        std::ofstream(dir / "short.scene")
+            << R"({"format":"splashedit-ng/scene","version":1,"settings":{},"objects":[],)"
+               R"("tilemap":{"tileset":"t","width":3,"height":2,"cells":[[1],[2,2,2,2]]}})";
         const splash::Scene sh = splash::loadScene(dir / "short.scene");
-        CHECK(sh.tilemap && sh.tilemap->cells == std::vector<int>({1, -1, -1, 2, 2, 2}) && sh.tilemap->brushes.empty() &&
-              sh.tilemap->kindNames == std::vector<std::string>({"(none)"}));
+        CHECK(sh.tilemap && sh.tilemap->cells == std::vector<int>({1, -1, -1, 2, 2, 2}) &&
+              sh.tilemap->brushes.empty() && sh.tilemap->kindNames == std::vector<std::string>({"(none)"}));
         std::ofstream(dir / "big.scene") << R"({"format":"splashedit-ng/scene","version":1,"settings":{},"objects":[],)"
                                             R"("tilemap":{"width":999,"height":0}})";
         const splash::Scene big = splash::loadScene(dir / "big.scene");
@@ -91,7 +95,8 @@ void testTilemapModel() {
         r.resize(2, 3);
         CHECK(r.width == 2 && r.height == 3 && r.cells == std::vector<int>({0, 1, 2, 0, -1, -1}));
         r.resize(0, 999);
-        CHECK(r.width == 1 && r.height == 256 && r.at(0, 0) == 0 && r.at(0, 1) == 2 && r.at(0, 2) == -1 && r.at(1, 0) == -1);
+        CHECK(r.width == 1 && r.height == 256 && r.at(0, 0) == 0 && r.at(0, 1) == 2 && r.at(0, 2) == -1 &&
+              r.at(1, 0) == -1);
     }
     s.tilemap.reset();
     splash::saveScene(s, dir / "rt3.scene");
@@ -117,7 +122,7 @@ void testBumpNeedScreenLayers() {
     plain.settings.script.clear();
     plain.spriteSheets.clear();
     const uint32_t plainNeed = need(plain, "plain");
-    CHECK(plainNeed == 34552);  // origin/main's estimate for this scene
+    CHECK(plainNeed == 34552);     // origin/main's estimate for this scene
     splash::Scene sheets = plain;  // sheets but no Lua to create sprites from them
     sheets.spriteSheets = base.spriteSheets;
     CHECK(need(sheets, "sheets") == plainNeed);
@@ -218,7 +223,8 @@ void testBumpNeedUiBlendAndCutoutFog() {
     CHECK(fogNeed > plainNeed && (fogNeed - plainNeed) % 28 == 0);
     const uint32_t tris = (fogNeed - plainNeed) / 28;
     // Fog over a 4bpp or 8bpp cutout: the pass is a 40-byte textured triangle.
-    for (auto [file, depth] : {std::pair{"hero.png", splash::BitDepth::Bpp4}, std::pair{"fx.png", splash::BitDepth::Bpp8}}) {
+    for (auto [file, depth] :
+         {std::pair{"hero.png", splash::BitDepth::Bpp4}, std::pair{"fx.png", splash::BitDepth::Bpp8}}) {
         splash::Scene cut = plain;
         texture(cut, (project / file).string(), depth);
         CHECK(need(cut, "cutout") == plainNeed);  // no fog, no mask pass
@@ -261,7 +267,8 @@ void testTilemapExport() {
     // object; auto ids count each kind in reading order, a set id is kept.
     {
         const splash::FlatTilemap ft = splash::flattenTilemap(t);
-        const std::vector<uint8_t> cells = {0, 1, 1, 0, 2, 1, 0xFF, 0, 2, 1, 0xFF, 0, 7, 0, 0, 1, 1, 0, 1, 0, 2, 1, 0xFF, 0};
+        const std::vector<uint8_t> cells = {0, 1, 1, 0, 2, 1, 0xFF, 0, 2, 1, 0xFF, 0,
+                                            7, 0, 0, 1, 1, 0, 1,    0, 2, 1, 0xFF, 0};
         CHECK(ft.cells == cells);
         const std::vector<splash::TileObjectRecord> objs = {{3, 1, 2, 0}, {3, 2, 0, 1}, {2, 9, 2, 1}, {3, 3, 2, 2}};
         CHECK(ft.objects == objs);
@@ -275,10 +282,10 @@ void testTilemapExport() {
         // The header word (v23's former reserved word, after the scene hash).
         const size_t off = size_t(rd32(b, 140));
         CHECK(off != 0 && off % 4 == 0 && b.size() >= off + 68);
-        CHECK(rd16(b, off) == 4 && rd16(b, off + 2) == 3);                          // width, height
-        CHECK(uint8_t(b[off + 4]) == 12 && uint8_t(b[off + 5]) == 8);                // tile size: the sheet's cell
-        CHECK(uint8_t(b[off + 6]) == 1 && uint8_t(b[off + 7]) == 0);                 // tileset sheet, pad
-        CHECK(rd16(b, off + 8) == 4 && rd16(b, off + 10) == 0);                      // object count, pad
+        CHECK(rd16(b, off) == 4 && rd16(b, off + 2) == 3);             // width, height
+        CHECK(uint8_t(b[off + 4]) == 12 && uint8_t(b[off + 5]) == 8);  // tile size: the sheet's cell
+        CHECK(uint8_t(b[off + 6]) == 1 && uint8_t(b[off + 7]) == 0);   // tileset sheet, pad
+        CHECK(rd16(b, off + 8) == 4 && rd16(b, off + 10) == 0);        // object count, pad
         CHECK(size_t(rd32(b, off + 12)) == off + 20 && size_t(rd32(b, off + 16)) == off + 44);  // absolute offsets
         // A cell: (2,1) is the vent, tile 7, solid.
         CHECK(uint8_t(b[off + 20 + (1 * 4 + 2) * 2]) == 7 && uint8_t(b[off + 20 + (1 * 4 + 2) * 2 + 1]) == 0);
@@ -288,8 +295,9 @@ void testTilemapExport() {
         // An object: the third, the vent with its own id 9 at 2,1.
         const size_t o2 = off + 44 + 2 * 6;
         CHECK(uint8_t(b[o2]) == 2 && uint8_t(b[o2 + 1]) == 9 && rd16(b, o2 + 2) == 2 && rd16(b, o2 + 4) == 1);
-        CHECK(r.stats.tilemap.width == 4 && r.stats.tilemap.height == 3 && r.stats.tilemap.tileW == 12 && r.stats.tilemap.tileH == 8 &&
-              r.stats.tilemap.sheet == 1 && r.stats.tilemap.objects == 4 && r.stats.tilemap.bytes == 20 + 24 + 24);
+        CHECK(r.stats.tilemap.width == 4 && r.stats.tilemap.height == 3 && r.stats.tilemap.tileW == 12 &&
+              r.stats.tilemap.tileH == 8 && r.stats.tilemap.sheet == 1 && r.stats.tilemap.objects == 4 &&
+              r.stats.tilemap.bytes == 20 + 24 + 24);
     }
     // Without objects the objects offset is 0; without a tilemap the word is.
     {
@@ -314,10 +322,12 @@ void testTilemapExport() {
         return !br.ok() && hasError(br, part);
     };
     CHECK(refused([](splash::Tilemap& m) { m.tileset.clear(); }, "The tilemap has no tileset"));
-    CHECK(refused([](splash::Tilemap& m) { m.tileset = "gone"; }, "tileset 'gone' is not one of the scene's sprite sheets"));
+    CHECK(refused([](splash::Tilemap& m) { m.tileset = "gone"; },
+                  "tileset 'gone' is not one of the scene's sprite sheets"));
     CHECK(refused([](splash::Tilemap& m) { m.brushes[4].cell = 8; },
                   "Tile brush 'vent' draws tileset cell 8, but 'fx' has 8 (0..7)"));
-    CHECK(refused([](splash::Tilemap& m) { m.brushes[0].cell = -2; }, "Tile brush 'floor' draws tileset cell -2: use -1 for a hole"));
+    CHECK(refused([](splash::Tilemap& m) { m.brushes[0].cell = -2; },
+                  "Tile brush 'floor' draws tileset cell -2: use -1 for a hole"));
     CHECK(refused([](splash::Tilemap& m) { m.cells[3] = 5, m.cells[11] = 6; },
                   "2 tilemap cells are painted with a brush that no longer exists"));
     CHECK(refused(
@@ -351,8 +361,8 @@ void testTilemapEdits() {
         const splash::Tilemap& t = *d.scene().tilemap;
         CHECK(t.tileset == "tiles" && t.width == 20 && t.height == 15 && t.cells.size() == 300 &&
               std::all_of(t.cells.begin(), t.cells.end(), [](int c) { return c == -1; }));
-        CHECK(t.brushes.size() == 2 && t.brushes[0].name == "floor" && t.brushes[0].cell == 0 && t.brushes[0].walkable &&
-              t.brushes[1].name == "wall" && t.brushes[1].cell == 1 && !t.brushes[1].walkable);
+        CHECK(t.brushes.size() == 2 && t.brushes[0].name == "floor" && t.brushes[0].cell == 0 &&
+              t.brushes[0].walkable && t.brushes[1].name == "wall" && t.brushes[1].cell == 1 && !t.brushes[1].walkable);
     }
     // A stroke: several paints under one key are one undo step; the next stroke is another.
     CHECK(editor::paintTiles(d, {{0, 0}}, 0, "s1"));
@@ -366,11 +376,13 @@ void testTilemapEdits() {
     CHECK(d.undo() && d.scene().tilemap->at(1, 0) == 0 && d.scene().tilemap->at(1, 1) == -1);
     CHECK(d.undo() && d.scene().tilemap->at(0, 0) == -1 && d.redo() && d.scene().tilemap->at(3, 0) == 0);
     // A rectangle, either corner first, clipped to the map.
-    CHECK(editor::fillTiles(d, 2, 3, 0, 1, 1) == 9 && d.scene().tilemap->at(0, 1) == 1 && d.scene().tilemap->at(2, 3) == 1);
+    CHECK(editor::fillTiles(d, 2, 3, 0, 1, 1) == 9 && d.scene().tilemap->at(0, 1) == 1 &&
+          d.scene().tilemap->at(2, 3) == 1);
     CHECK(editor::fillTiles(d, 18, 13, 25, 25, 0) == 4 && d.scene().tilemap->at(19, 14) == 0);
     CHECK(editor::fillTiles(d, 18, 13, 25, 25, 0) == 0);
     // The line has no gaps, either way round.
-    CHECK(editor::tileLine(0, 0, 3, 1).size() == 4 && editor::tileLine(3, 1, 0, 0).front() == (std::array<int, 2>{3, 1}));
+    CHECK(editor::tileLine(0, 0, 3, 1).size() == 4 &&
+          editor::tileLine(3, 1, 0, 0).front() == (std::array<int, 2>{3, 1}));
     CHECK(editor::tileLine(2, 2, 2, 2).size() == 1 && editor::tileLine(0, 0, 0, 5).size() == 6);
     // Resize keeps the overlap; a typed size merges under its key.
     CHECK(editor::resizeTilemap(d, 4, 2, "w") && editor::resizeTilemap(d, 3, 2, "w"));
@@ -381,16 +393,20 @@ void testTilemapEdits() {
     }
     CHECK(d.undo() && d.scene().tilemap->width == 20 && d.scene().tilemap->at(19, 14) == 0 && d.redo());
     // Brushes: added after the last cell; deleting one empties its cells and moves the later ones down.
-    CHECK(editor::addTileBrush(d, 8) == 2 && d.scene().tilemap->brushes[2].name == "brush" && d.scene().tilemap->brushes[2].cell == 2);
-    CHECK(editor::addTileBrush(d, 3) == 3 && d.scene().tilemap->brushes[3].name == "brush (2)" && d.scene().tilemap->brushes[3].cell == 0);
+    CHECK(editor::addTileBrush(d, 8) == 2 && d.scene().tilemap->brushes[2].name == "brush" &&
+          d.scene().tilemap->brushes[2].cell == 2);
+    CHECK(editor::addTileBrush(d, 3) == 3 && d.scene().tilemap->brushes[3].name == "brush (2)" &&
+          d.scene().tilemap->brushes[3].cell == 0);
     CHECK(editor::paintTiles(d, {{2, 1}}, 3, "s3"));
     d.endMerge();
     CHECK(editor::deleteTileBrush(d, 1));
     {
         const splash::Tilemap& t = *d.scene().tilemap;
-        CHECK(t.brushes.size() == 3 && t.brushes[1].name == "brush" && t.cells == std::vector<int>({0, 0, 0, -1, -1, 2}));
+        CHECK(t.brushes.size() == 3 && t.brushes[1].name == "brush" &&
+              t.cells == std::vector<int>({0, 0, 0, -1, -1, 2}));
     }
-    CHECK(d.undo() && d.scene().tilemap->cells == std::vector<int>({0, 0, 0, 1, 1, 3}) && d.scene().tilemap->brushes.size() == 4);
+    CHECK(d.undo() && d.scene().tilemap->cells == std::vector<int>({0, 0, 0, 1, 1, 3}) &&
+          d.scene().tilemap->brushes.size() == 4);
     CHECK(!editor::deleteTileBrush(d, 9));
     // A sheet rename carries the tileset, in the same step.
     CHECK(editor::editSpriteSheet(d, 0, [](splash::SpriteSheet& s) { s.name = "floor tiles"; }));
@@ -421,8 +437,8 @@ void testTilemapFlood() {
     //   -1  1 -1  0  1 -1
     //   -1  1  1  1  1 -1
     //   -1 -1 -1 -1 -1  1
-    const std::vector<int> start = {-1, -1, -1, -1, -1, -1, -1, 1, 1, 1, 1, -1, -1, 1, -1, 0, 1, -1,
-                                    -1, 1,  1,  1,  1,  -1, -1, -1, -1, -1, -1, 1};
+    const std::vector<int> start = {-1, -1, -1, -1, -1, -1, -1, 1, 1,  1,  1,  -1, -1, 1,  -1,
+                                    0,  1,  -1, -1, 1,  1,  1,  1, -1, -1, -1, -1, -1, -1, 1};
     CHECK(editor::editTilemap(d, [&](splash::Tilemap& t) { t.cells = start; }));
     d.endMerge();
     const size_t h0 = d.historySize();
@@ -439,10 +455,12 @@ void testTilemapFlood() {
         CHECK(t.at(5, 3) == 2 && t.at(4, 4) == 2 && t.at(5, 4) == 1 && t.at(2, 2) == 0 && t.at(1, 1) == 1);
     }
     // The ring itself, by its value; erasing it leaves the room.
-    CHECK(editor::floodTiles(d, 1, 1, -1) == 10 && d.scene().tilemap->at(4, 3) == -1 && d.scene().tilemap->at(3, 2) == 0);
+    CHECK(editor::floodTiles(d, 1, 1, -1) == 10 && d.scene().tilemap->at(4, 3) == -1 &&
+          d.scene().tilemap->at(3, 2) == 0);
     // The same brush as the region: nothing, and no undo step. Off the map: nothing.
     const size_t h3 = d.historySize();
-    CHECK(editor::floodTiles(d, 3, 2, 0) == 0 && editor::floodTiles(d, 9, 9, 1) == 0 && editor::floodTiles(d, -1, 0, 1) == 0);
+    CHECK(editor::floodTiles(d, 3, 2, 0) == 0 && editor::floodTiles(d, 9, 9, 1) == 0 &&
+          editor::floodTiles(d, -1, 0, 1) == 0);
     CHECK(d.historySize() == h3);
     // Each flood goes back in one undo.
     CHECK(d.undo() && d.scene().tilemap->at(1, 1) == 1 && d.scene().tilemap->at(4, 3) == 1);
@@ -473,7 +491,7 @@ void testTileBrushColour() {
     CHECK(d.historySize() == h0 + 1 && d.scene().tilemap->brushes[1].color == (std::array<float, 3>{0.5f, 0.5f, 0.5f}));
     CHECK(d.scene().tilemap->cells == before.cells && d.scene().tilemap->brushes[0].color == before.brushes[0].color);
     CHECK(!setColour(1, {0.5f, 0.5f, 0.5f}, {}) && d.historySize() == h0 + 1);  // the same colour: no step
-    CHECK(setColour(0, {1, 0, 0}, {}) && d.historySize() == h0 + 2);           // a paste
+    CHECK(setColour(0, {1, 0, 0}, {}) && d.historySize() == h0 + 2);            // a paste
     CHECK(d.undo() && d.scene().tilemap->brushes[0].color == before.brushes[0].color);
     CHECK(d.undo() && *d.scene().tilemap == before);
     CHECK(d.redo() && d.scene().tilemap->brushes[1].color == (std::array<float, 3>{0.5f, 0.5f, 0.5f}));

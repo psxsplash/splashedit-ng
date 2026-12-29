@@ -57,34 +57,40 @@ void meshSection(ObjectInspector& cx) {
             texMeta = std::to_string(ti->width) + " x " + std::to_string(ti->height) + "  \xc2\xb7  " + texMeta;
 
         top = y;
-        fold(section("s_mesh", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::box, kind::mesh, "Mesh", true, true, true,
-                     removeFlag(editor::ComponentKind::Mesh)));
+        fold(section("s_mesh", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::box, kind::mesh, "Mesh", true, true,
+                     true, removeFlag(editor::ComponentKind::Mesh)));
         y += 34 + space::xs;
         if (o->terrain) {
             // A terrain draws the mesh its grid builds; its materials are the layers.
-            const ImRect modelRow = row("lmodel", "Model", "Built from the Terrain grid below: sculpt it in the Scene view.");
+            const ImRect modelRow =
+                row("lmodel", "Model", "Built from the Terrain grid below: sculpt it in the Scene view.");
             const std::string tt = std::to_string(splash::terrainTriangles(*o->terrain)) + " tris";
-            slotField(st, doc, -1, path, "model", nullptr, modelRow, icon::layers, kind::terrain, "Terrain grid", tt.c_str());
+            slotField(st, doc, -1, path, "model", nullptr, modelRow, icon::layers, kind::terrain, "Terrain grid",
+                      tt.c_str());
             st.modelField = ImRect();
             st.modelFieldPath = path;
         } else {
-        const ImRect modelRow = row("lmodel", "Model", "The 3D model to draw. Click to pick a .glb, .gltf, .fbx, .obj or .blend file (.blend needs Blender installed), or drop one here.");
-        bool pickModel = slotField(st, doc, -1, path, "model", "obj.model", modelRow, icon::box, meshSt == editor::AssetStatus::Ok ? kind::mesh : color::warn,
-                                    modelName.c_str(), tris.empty() ? nullptr : tris.c_str());
-        st.modelField = folded ? ImRect() : modelRow;
-        st.modelField.ClipWith(r);
-        st.modelFieldPath = path;
-        if (st.drop.hovering && st.modelField.Contains(st.drop.pos))
-            dl->AddRect(modelRow.Min - ImVec2(1, 1), modelRow.Max + ImVec2(1, 1), color::accent, radius::field + 1, 0, 2.0f);
-        if (fileCard("fixmesh", meshSt, m.mesh, mi ? mi->error : std::string())) pickModel = true;
-        if (pickModel) {
-            {
-                std::lock_guard<std::mutex> lock(g_pickMutex);
-                g_modelTarget = path;
+            const ImRect modelRow = row("lmodel", "Model",
+                                        "The 3D model to draw. Click to pick a .glb, .gltf, .fbx, .obj or .blend file "
+                                        "(.blend needs Blender installed), or drop one here.");
+            bool pickModel = slotField(st, doc, -1, path, "model", "obj.model", modelRow, icon::box,
+                                       meshSt == editor::AssetStatus::Ok ? kind::mesh : color::warn, modelName.c_str(),
+                                       tris.empty() ? nullptr : tris.c_str());
+            st.modelField = folded ? ImRect() : modelRow;
+            st.modelField.ClipWith(r);
+            st.modelFieldPath = path;
+            if (st.drop.hovering && st.modelField.Contains(st.drop.pos))
+                dl->AddRect(modelRow.Min - ImVec2(1, 1), modelRow.Max + ImVec2(1, 1), color::accent, radius::field + 1,
+                            0, 2.0f);
+            if (fileCard("fixmesh", meshSt, m.mesh, mi ? mi->error : std::string())) pickModel = true;
+            if (pickModel) {
+                {
+                    std::lock_guard<std::mutex> lock(g_pickMutex);
+                    g_modelTarget = path;
+                }
+                static const SDL_DialogFileFilter modelFilter[] = {{"Models", "glb;gltf;fbx;obj;blend"}};
+                ui::showOpenFileDialog("model", onModelPicked, nullptr, modelFilter, 1, nullptr, false);
             }
-            static const SDL_DialogFileFilter modelFilter[] = {{"Models", "glb;gltf;fbx;obj;blend"}};
-            ui::showOpenFileDialog("model", onModelPicked, nullptr, modelFilter, 1, nullptr, false);
-        }
         }
         // An untextured material's tint, from a colour well and its picker
         // (named obj.matcol.<i> and obj.matcolpick.<i>); a drag is one undo step.
@@ -111,13 +117,17 @@ void meshSection(ObjectInspector& cx) {
             if (ImGui::BeginPopup(popup.c_str())) {
                 float c[3] = {c3[0], c3[1], c3[2]};
                 ImGui::SetNextItemWidth(220);
-                if (ImGui::ColorPicker3("##matcolwheel", c, ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_DisplayHex |
-                                                                ImGuiColorEditFlags_NoAlpha))
-                    doc.edit(path, [&](splash::Object& ob) {
-                        if (!ob.mesh || i >= ob.mesh->materials.size()) return;
-                        std::array<float, 4>& col = ob.mesh->materials[i].color;
-                        col = {c[0], c[1], c[2], col[3]};
-                    }, "matcol." + is);
+                if (ImGui::ColorPicker3("##matcolwheel", c,
+                                        ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_DisplayHex |
+                                            ImGuiColorEditFlags_NoAlpha))
+                    doc.edit(
+                        path,
+                        [&](splash::Object& ob) {
+                            if (!ob.mesh || i >= ob.mesh->materials.size()) return;
+                            std::array<float, 4>& col = ob.mesh->materials[i].color;
+                            col = {c[0], c[1], c[2], col[3]};
+                        },
+                        "matcol." + is);
                 nameRect("obj.matcolpick." + is, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
                 if (ImGui::IsItemDeactivated()) doc.endMerge();
                 ImGui::EndPopup();
@@ -133,11 +143,11 @@ void meshSection(ObjectInspector& cx) {
             const std::array<float, 4>& c4 = m.materials[i].color;
             const splash::Shine& sh = m.materials[i].shine;
             matLines += "\nmaterial " + std::to_string(i) + ": texture " +
-                        (m.materials[i].texture.empty() ? std::string("none") : fileName(m.materials[i].texture)) + " colour " +
-                        colourHex({c4[0], c4[1], c4[2]}) + " shine " +
+                        (m.materials[i].texture.empty() ? std::string("none") : fileName(m.materials[i].texture)) +
+                        " colour " + colourHex({c4[0], c4[1], c4[2]}) + " shine " +
                         (sh.texture.empty() ? std::string("none")
-                                            : fileName(sh.texture) + " strength " + fmtShort(sh.strength * 100.f) + " blend " +
-                                                  (sh.blend == splash::ShineBlend::Half ? "half" : "add"));
+                                            : fileName(sh.texture) + " strength " + fmtShort(sh.strength * 100.f) +
+                                                  " blend " + (sh.blend == splash::ShineBlend::Half ? "half" : "add"));
         }
         materialLines = matLines;
         // A textured material's palette group (obj.palgroup.<i>), at 4 and 8
@@ -150,9 +160,10 @@ void meshSection(ObjectInspector& cx) {
             const splash::BitDepth depth = splash::materialDepth(m, mat);
             if (depth == splash::BitDepth::Bpp16) return;
             const std::string is = std::to_string(i);
-            const ImRect gRow = row(("lpalgroup." + is).c_str(), "Palette group",
-                                    "Textures with the same group name share one palette (one CLUT in VRAM), built from all "
-                                    "of them. Empty: this texture has its own.");
+            const ImRect gRow =
+                row(("lpalgroup." + is).c_str(), "Palette group",
+                    "Textures with the same group name share one palette (one CLUT in VRAM), built from all "
+                    "of them. Empty: this texture has its own.");
             nameRect("obj.palgroup." + is, gRow);
             std::string typed;
             if (textField(("palgroup." + is).c_str(), gRow, mat.paletteGroup, &typed, "None", 32))
@@ -174,19 +185,20 @@ void meshSection(ObjectInspector& cx) {
             y += 16 + space::xs;
             char crc[9];
             std::snprintf(crc, sizeof crc, "%08x", unsigned(paletteCrc(g.palette)));
-            scriptLine(("palgroup." + o->name + "." + is).c_str(), "palgroup: " + is + " " + mat.paletteGroup + " members " +
-                                                                   std::to_string(others) + " colours " + std::to_string(g.colours) +
-                                                                   " crc " + crc);
+            scriptLine(("palgroup." + o->name + "." + is).c_str(),
+                       "palgroup: " + is + " " + mat.paletteGroup + " members " + std::to_string(others) + " colours " +
+                           std::to_string(g.colours) + " crc " + crc);
         };
         // How material i is drawn over what is behind it (obj.blend.<i>).
         auto blendRow = [&](size_t i) {
             const std::string is = std::to_string(i);
             const int cur = int(m.materials[i].blend);
-            const ImRect bRow = row(("lmatblend." + is).c_str(), "Blend",
-                                    "How this part of the model mixes with what is behind it, for water, glass or light. 50% (half) "
-                                    "averages the two. Add brightens what is behind it, Subtract darkens it, Add 25% adds a quarter "
-                                    "of the colour. A textured part blends everywhere it is drawn, or only in the colours with STP "
-                                    "on if its palette sets any. In a Full background bake it is drawn opaque.");
+            const ImRect bRow =
+                row(("lmatblend." + is).c_str(), "Blend",
+                    "How this part of the model mixes with what is behind it, for water, glass or light. 50% (half) "
+                    "averages the two. Add brightens what is behind it, Subtract darkens it, Add 25% adds a quarter "
+                    "of the colour. A textured part blends everywhere it is drawn, or only in the colours with STP "
+                    "on if its palette sets any. In a Full background bake it is drawn opaque.");
             nameRect("obj.blend." + is, bRow);
             const char* const labels[5] = {"Opaque", "50% (half)", "Add", "Subtract", "Add 25%"};
             const int pick = dropdownMenu(("obj.blend." + is).c_str(), bRow, nullptr, labels[cur],
@@ -197,10 +209,13 @@ void meshSection(ObjectInspector& cx) {
                 });
         };
         if (nMat <= 1) {
-            const ImRect texRow = row("ltex", "Texture", "Image painted on the model. Click to pick an image. Converted to PS1 colours on export.");
+            const ImRect texRow =
+                row("ltex", "Texture",
+                    "Image painted on the model. Click to pick an image. Converted to PS1 colours on export.");
             nameRect("obj.texture", texRow);
-            if (slotField(st, doc, static_cast<int>(AssetSlot::Texture), path, "texture", "obj.texture", texRow, icon::grid,
-                          texSt != editor::AssetStatus::Ok || to4 ? color::warn : color::textDim, texName.c_str(), texMeta.c_str(), 0) |
+            if (slotField(st, doc, static_cast<int>(AssetSlot::Texture), path, "texture", "obj.texture", texRow,
+                          icon::grid, texSt != editor::AssetStatus::Ok || to4 ? color::warn : color::textDim,
+                          texName.c_str(), texMeta.c_str(), 0) |
                 fileCard("fixtex", texSt, texPath, ti ? ti->error : std::string()))
                 pickAsset(AssetSlot::Texture, path, 0);
             if (nMat == 1 && texPath.empty()) matColour(0);
@@ -221,36 +236,47 @@ void meshSection(ObjectInspector& cx) {
                 const std::string is = std::to_string(i);
                 const std::string& tp = m.materials[i].texture;
                 const editor::TextureInfo* mt = tp.empty() ? nullptr : doc.texture(tp);
-                const editor::AssetStatus mSt = mt ? mt->status : tp.empty() ? editor::AssetStatus::Ok : editor::AssetStatus::Missing;
+                const editor::AssetStatus mSt = mt           ? mt->status
+                                                : tp.empty() ? editor::AssetStatus::Ok
+                                                             : editor::AssetStatus::Missing;
                 std::string meta = mt && mt->status == editor::AssetStatus::Ok
                                        ? std::to_string(mt->width) + " x " + std::to_string(mt->height)
                                        : std::string();
                 const std::string label = "Material " + std::to_string(i + 1);
                 const ImRect texRow = row(("ltex." + is).c_str(), label.c_str(),
-                                          "Image painted on this part of the model. Click to pick an image, or drop one here. Converted to PS1 colours on export.");
+                                          "Image painted on this part of the model. Click to pick an image, or drop "
+                                          "one here. Converted to PS1 colours on export.");
                 nameRect("obj.texture." + is, texRow);
-                if (slotField(st, doc, static_cast<int>(AssetSlot::Texture), path, ("texture." + is).c_str(), ("obj.texture." + is).c_str(), texRow, icon::grid,
+                if (slotField(st, doc, static_cast<int>(AssetSlot::Texture), path, ("texture." + is).c_str(),
+                              ("obj.texture." + is).c_str(), texRow, icon::grid,
                               mSt != editor::AssetStatus::Ok || to4 ? color::warn : color::textDim,
-                              tp.empty() ? "None" : fileName(tp).c_str(), meta.empty() ? nullptr : meta.c_str(), int(i)) |
+                              tp.empty() ? "None" : fileName(tp).c_str(), meta.empty() ? nullptr : meta.c_str(),
+                              int(i)) |
                     fileCard(("fixtex." + is).c_str(), mSt, tp, mt ? mt->error : std::string()))
                     pickAsset(AssetSlot::Texture, path, int(i));
-                if (tp.empty()) matColour(i);
+                if (tp.empty())
+                    matColour(i);
                 else {
                     // The depth this material's texture exports at: the object's unless set here.
                     const std::optional<splash::BitDepth> own = m.materials[i].bitDepth;
                     const std::string objLabel = std::string("Object (") + bppLabel(m.bitDepth) + ")";
-                    const splash::BitDepth depths[3] = {splash::BitDepth::Bpp4, splash::BitDepth::Bpp8, splash::BitDepth::Bpp16};
-                    const int dCur = own ? 1 + int(std::find(std::begin(depths), std::end(depths), *own) - std::begin(depths)) : 0;
-                    const ImRect dRow = row(("lmatdepth." + is).c_str(), "Depth",
-                                            "Bit depth of this material's texture. Object uses the object's; one image at two depths "
-                                            "takes VRAM twice.");
+                    const splash::BitDepth depths[3] = {splash::BitDepth::Bpp4, splash::BitDepth::Bpp8,
+                                                        splash::BitDepth::Bpp16};
+                    const int dCur =
+                        own ? 1 + int(std::find(std::begin(depths), std::end(depths), *own) - std::begin(depths)) : 0;
+                    const ImRect dRow =
+                        row(("lmatdepth." + is).c_str(), "Depth",
+                            "Bit depth of this material's texture. Object uses the object's; one image at two depths "
+                            "takes VRAM twice.");
                     nameRect("obj.matdepth." + is, dRow);
-                    const int dPick = dropdownMenu(("obj.matdepth." + is).c_str(), dRow, nullptr, own ? bppLabel(*own) : objLabel.c_str(),
+                    const int dPick = dropdownMenu(("obj.matdepth." + is).c_str(), dRow, nullptr,
+                                                   own ? bppLabel(*own) : objLabel.c_str(),
                                                    {objLabel.c_str(), "4 bpp", "8 bpp", "16 bpp"}, dCur);
                     if (dPick >= 0)
                         doc.edit(path, [&](splash::Object& ob) {
                             if (!ob.mesh || i >= ob.mesh->materials.size()) return;
-                            ob.mesh->materials[i].bitDepth = dPick == 0 ? std::nullopt : std::optional<splash::BitDepth>(depths[dPick - 1]);
+                            ob.mesh->materials[i].bitDepth =
+                                dPick == 0 ? std::nullopt : std::optional<splash::BitDepth>(depths[dPick - 1]);
                         });
                     palGroup(i);
                 }
@@ -271,12 +297,14 @@ void meshSection(ObjectInspector& cx) {
             }
             const int n = int(textures.size());
             const int cur = doc.meshTextureBytes(m), at4 = doc.meshTextureBytes(m, splash::BitDepth::Bpp4);
-            std::string body = n == 1 ? one + " has " + std::to_string(most) + (most == 1 ? " colour" : " colours") + " and takes " +
-                                            fmtKB(cur) + " of VRAM. At 4 bpp it keeps every colour and takes " + fmtKB(at4) + "."
-                                      : "The " + std::to_string(n) + " textures have at most " + std::to_string(most) +
-                                            (most == 1 ? " colour" : " colours") + " each and take " + fmtKB(cur) +
-                                            " of VRAM together. At 4 bpp they keep every colour and take " + fmtKB(at4) + ".";
-            if (card("fix4bpp", n == 1 ? "Texture could be 4 bpp" : "Textures could be 4 bpp", body, "Convert to 4 bpp"))
+            std::string body =
+                n == 1 ? one + " has " + std::to_string(most) + (most == 1 ? " colour" : " colours") + " and takes " +
+                             fmtKB(cur) + " of VRAM. At 4 bpp it keeps every colour and takes " + fmtKB(at4) + "."
+                       : "The " + std::to_string(n) + " textures have at most " + std::to_string(most) +
+                             (most == 1 ? " colour" : " colours") + " each and take " + fmtKB(cur) +
+                             " of VRAM together. At 4 bpp they keep every colour and take " + fmtKB(at4) + ".";
+            if (card("fix4bpp", n == 1 ? "Texture could be 4 bpp" : "Textures could be 4 bpp", body,
+                     "Convert to 4 bpp"))
                 doc.edit(path, [](splash::Object& ob) {
                     ob.mesh->bitDepth = splash::BitDepth::Bpp4;
                     for (splash::Material& mat : ob.mesh->materials) mat.bitDepth.reset();
@@ -287,12 +315,14 @@ void meshSection(ObjectInspector& cx) {
         if (nMat <= 1 && !folded && texSt == editor::AssetStatus::Ok && !texPath.empty()) {
             const bool holes = ti && ti->holes;
             const splash::BitDepth depth0 = splash::materialDepth(m, m.materials[0]);
-            y += texturePreview(st.texPreview, dl, x0 + space::sm, x1 - space::sm, y, doc, texPath, depth0, holes, sharedPal0,
-                                 sharedPal0.empty()) +
+            y += texturePreview(st.texPreview, dl, x0 + space::sm, x1 - space::sm, y, doc, texPath, depth0, holes,
+                                sharedPal0, sharedPal0.empty()) +
                  space::sm;
             if (holes) {
                 // Word-wrapped to the inspector's width.
-                const char* const msg = "Texels under half alpha are see-through on the console. At 4 and 8 bpp this costs one palette colour.";
+                const char* const msg =
+                    "Texels under half alpha are see-through on the console. At 4 and 8 bpp this costs one palette "
+                    "colour.";
                 const float wrapW = x1 - space::sm - (x0 + space::sm);
                 std::vector<std::string> rows(1);
                 std::string rest = msg;
@@ -301,13 +331,16 @@ void meshSection(ObjectInspector& cx) {
                     const std::string word = rest.substr(0, sp);
                     rest = sp == std::string::npos ? std::string() : rest.substr(sp + 1);
                     const std::string tryRow = rows.back().empty() ? word : rows.back() + " " + word;
-                    if (!rows.back().empty() && measure(f.regular, type::caption, tryRow.c_str()).x > wrapW) rows.push_back(word);
-                    else rows.back() = tryRow;
+                    if (!rows.back().empty() && measure(f.regular, type::caption, tryRow.c_str()).x > wrapW)
+                        rows.push_back(word);
+                    else
+                        rows.back() = tryRow;
                 }
                 const float top = y;
                 float w = 0;
                 for (const std::string& r : rows) {
-                    text(dl, ImVec2(x0 + space::sm, y + space::xxs), f.regular, type::caption, color::textDim, r.c_str());
+                    text(dl, ImVec2(x0 + space::sm, y + space::xxs), f.regular, type::caption, color::textDim,
+                         r.c_str());
                     w = std::max(w, measure(f.regular, type::caption, r.c_str()).x);
                     y += 16;
                 }
@@ -345,11 +378,13 @@ void meshSection(ObjectInspector& cx) {
                 const int cur = m.uvOffsetMaterial;
                 const bool valid = cur >= 0 && size_t(cur) < labels.size();
                 const ImRect uvRow = row("luvoff", "UV offset",
-                                         "The part of the model a cutscene's UV offset track scrolls, by its texture. Parts sharing an image scroll together.");
+                                         "The part of the model a cutscene's UV offset track scrolls, by its texture. "
+                                         "Parts sharing an image scroll together.");
                 nameRect("obj.uvoff", uvRow);
-                const int pick = dropdownMenu("obj.uvoff", uvRow, icon::grid, valid ? labels[size_t(cur)].c_str() : "Nothing", items,
-                                              valid ? cur : -1);
-                if (pick >= 0 && pick != cur) doc.edit(path, [pick](splash::Object& ob) { ob.mesh->uvOffsetMaterial = pick; });
+                const int pick = dropdownMenu("obj.uvoff", uvRow, icon::grid,
+                                              valid ? labels[size_t(cur)].c_str() : "Nothing", items, valid ? cur : -1);
+                if (pick >= 0 && pick != cur)
+                    doc.edit(path, [pick](splash::Object& ob) { ob.mesh->uvOffsetMaterial = pick; });
                 if (!valid) {
                     const std::string warn = "Texture " + std::to_string(cur) + " does not exist, so nothing scrolls.";
                     const ImVec2 at(x0 + space::sm, y + space::xxs);
@@ -359,16 +394,20 @@ void meshSection(ObjectInspector& cx) {
                 }
                 std::string ml;
                 for (size_t i : splash::uvOffsetMaterials(m, cur)) ml += (ml.empty() ? "" : ",") + std::to_string(i);
-                uvOffLine = "uvoffset: " + std::to_string(cur) + " materials " + (ml.empty() ? std::string("none") : ml);
+                uvOffLine =
+                    "uvoffset: " + std::to_string(cur) + " materials " + (ml.empty() ? std::string("none") : ml);
             }
         }
         // The object's texture depth; a material's own Depth row overrides it.
         {
-            const splash::BitDepth depths[3] = {splash::BitDepth::Bpp4, splash::BitDepth::Bpp8, splash::BitDepth::Bpp16};
+            const splash::BitDepth depths[3] = {splash::BitDepth::Bpp4, splash::BitDepth::Bpp8,
+                                                splash::BitDepth::Bpp16};
             const int dCur = (int)(std::find(std::begin(depths), std::end(depths), m.bitDepth) - std::begin(depths));
-            const ImRect bppRow = row("lbpp", "Bit depth", "Colours the textures keep in VRAM. 4 bpp costs a quarter of 16 bpp.");
+            const ImRect bppRow =
+                row("lbpp", "Bit depth", "Colours the textures keep in VRAM. 4 bpp costs a quarter of 16 bpp.");
             nameRect("obj.bpp", bppRow);  // its items are obj.bpp/<label>
-            const int dPick = dropdownMenu("obj.bpp", bppRow, nullptr, bppLabel(m.bitDepth), {"4 bpp", "8 bpp", "16 bpp"}, dCur);
+            const int dPick =
+                dropdownMenu("obj.bpp", bppRow, nullptr, bppLabel(m.bitDepth), {"4 bpp", "8 bpp", "16 bpp"}, dCur);
             if (dPick >= 0 && depths[dPick] != m.bitDepth)
                 doc.edit(path, [d = depths[dPick]](splash::Object& ob) { ob.mesh->bitDepth = d; });
         }
@@ -376,28 +415,32 @@ void meshSection(ObjectInspector& cx) {
         const splash::VertexColorMode modes[4] = {splash::VertexColorMode::Baked, splash::VertexColorMode::Flat,
                                                   splash::VertexColorMode::Mesh, splash::VertexColorMode::Painted};
         int curMode = (int)(std::find(std::begin(modes), std::end(modes), m.vertexColors) - std::begin(modes));
-        const ImRect lightRow =
-            row("llight", "Lighting",
-                "How light reaches this mesh. Baked vertex lighting costs nothing at runtime. Painted uses the colours painted with "
-                "the Scene view's Paint tool (B).");
+        const ImRect lightRow = row("llight", "Lighting",
+                                    "How light reaches this mesh. Baked vertex lighting costs nothing at runtime. "
+                                    "Painted uses the colours painted with "
+                                    "the Scene view's Paint tool (B).");
         nameRect("obj.lighting", lightRow);  // its items are lighting/<label>
         int pickMode = dropdownMenu("lighting", lightRow, icon::sun, lightingLabel(m.vertexColors),
                                     {"Baked vertex", "Flat", "Mesh colours", "Painted"}, curMode);
         if (pickMode >= 0 && modes[pickMode] != m.vertexColors) {
             // Painted starts from what the mesh shows now when it has no layer that fits.
-            if (modes[pickMode] == splash::VertexColorMode::Painted) editor::setPaintedMode(doc, path);
-            else doc.edit(path, [&](splash::Object& ob) { ob.mesh->vertexColors = modes[pickMode]; });
+            if (modes[pickMode] == splash::VertexColorMode::Painted)
+                editor::setPaintedMode(doc, path);
+            else
+                doc.edit(path, [&](splash::Object& ob) { ob.mesh->vertexColors = modes[pickMode]; });
         }
         // Flat lighting's one colour, from a colour well and its picker (named
         // obj.flatcolor and obj.flatcolorpick, as the material Colour row); a drag is one undo step.
         if (m.vertexColors == splash::VertexColorMode::Flat) {
             const std::array<float, 3> fc{m.flatColor[0] / 255.f, m.flatColor[1] / 255.f, m.flatColor[2] / 255.f};
-            const ImRect fcRow = row("lflatcol", "Flat colour", "The colour every vertex of this mesh gets on the console.");
+            const ImRect fcRow =
+                row("lflatcol", "Flat colour", "The colour every vertex of this mesh gets on the console.");
             nameRect("obj.flatcolor", fcRow);
             auto setFlat = [&](const std::array<float, 3>& c) {
                 return [c](splash::Object& ob) {
                     if (!ob.mesh) return;
-                    for (int k = 0; k < 3; k++) ob.mesh->flatColor[k] = uint8_t(std::lround(std::clamp(c[k], 0.f, 1.f) * 255));
+                    for (int k = 0; k < 3; k++)
+                        ob.mesh->flatColor[k] = uint8_t(std::lround(std::clamp(c[k], 0.f, 1.f) * 255));
                 };
             };
             const ColorFieldHit fcHit = colorField("flatcol", fcRow, fc, "obj.flatcolor");
@@ -408,8 +451,9 @@ void meshSection(ObjectInspector& cx) {
             if (ImGui::BeginPopup("##flatcolpick")) {
                 float c[3] = {fc[0], fc[1], fc[2]};
                 ImGui::SetNextItemWidth(220);
-                if (ImGui::ColorPicker3("##flatcolwheel", c, ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_DisplayHex |
-                                                                 ImGuiColorEditFlags_NoAlpha))
+                if (ImGui::ColorPicker3("##flatcolwheel", c,
+                                        ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_DisplayHex |
+                                            ImGuiColorEditFlags_NoAlpha))
                     doc.edit(path, setFlat({c[0], c[1], c[2]}), "flatcolor");
                 nameRect("obj.flatcolorpick", ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
                 if (ImGui::IsItemDeactivated()) doc.endMerge();
@@ -422,7 +466,8 @@ void meshSection(ObjectInspector& cx) {
         }
         if (doc.missingMeshColors(m)) {
             meshColLine = "mesh: colours missing " + m.mesh;
-            std::string body = modelName + " has no vertex colours, so it shows flat grey (127, 127, 127) on the console.";
+            std::string body =
+                modelName + " has no vertex colours, so it shows flat grey (127, 127, 127) on the console.";
             if (card("fixmeshcol", "No mesh colours", body, "Use baked lighting"))
                 doc.edit(path, [](splash::Object& ob) { ob.mesh->vertexColors = splash::VertexColorMode::Baked; });
         }
@@ -430,60 +475,72 @@ void meshSection(ObjectInspector& cx) {
         // and while there is one, a row to drop it. Only drawn for a painted
         // mesh, so the rows below stay where they were on any other.
         if (doc.paintMismatch(m)) {
-            const std::string body = m.paint.empty() ? "Nothing is painted on this mesh yet, so it exports baked lighting."
-                                                     : modelName + " has a different number of vertices than were painted (" +
-                                                           std::to_string(m.paint.size()) + "), so it exports baked lighting.";
-            if (card("fixpaint", "Painted colours do not fit", body, "Use baked lighting")) editor::clearPaint(doc, path);
-        }
-        if (!m.paint.empty()) {
-            const ImRect pr = row("lpaint", "Painted colours",
-                                  "Vertex colours painted with the Scene view's Paint tool (B). Painted lighting exports them. "
-                                  "Clear paint removes them; a Painted mesh goes back to Baked vertex lighting.");
-            const std::string n = std::to_string(m.paint.size()) + " vertices";
-            text(dl, ImVec2(pr.Min.x, pr.Min.y + (pr.GetHeight() - type::caption) / 2 - 1), f.regular, type::caption, color::textDim,
-                 n.c_str());
-            const float bw = buttonWidth(icon::trash, "Clear paint");
-            if (button("obj.clearpaint", ImVec2(pr.Max.x - bw, pr.Min.y + (pr.GetHeight() - size::field - 6) / 2), icon::trash,
-                       "Clear paint", ButtonKind::Secondary))
+            const std::string body = m.paint.empty()
+                                         ? "Nothing is painted on this mesh yet, so it exports baked lighting."
+                                         : modelName + " has a different number of vertices than were painted (" +
+                                               std::to_string(m.paint.size()) + "), so it exports baked lighting.";
+            if (card("fixpaint", "Painted colours do not fit", body, "Use baked lighting"))
                 editor::clearPaint(doc, path);
         }
-        paintLine = "paint: " + o->name + " " + lightingLabel(m.vertexColors) + " layer " + std::to_string(m.paint.size()) +
-                    (doc.paintMismatch(m) ? " mismatch" : "");
+        if (!m.paint.empty()) {
+            const ImRect pr =
+                row("lpaint", "Painted colours",
+                    "Vertex colours painted with the Scene view's Paint tool (B). Painted lighting exports them. "
+                    "Clear paint removes them; a Painted mesh goes back to Baked vertex lighting.");
+            const std::string n = std::to_string(m.paint.size()) + " vertices";
+            text(dl, ImVec2(pr.Min.x, pr.Min.y + (pr.GetHeight() - type::caption) / 2 - 1), f.regular, type::caption,
+                 color::textDim, n.c_str());
+            const float bw = buttonWidth(icon::trash, "Clear paint");
+            if (button("obj.clearpaint", ImVec2(pr.Max.x - bw, pr.Min.y + (pr.GetHeight() - size::field - 6) / 2),
+                       icon::trash, "Clear paint", ButtonKind::Secondary))
+                editor::clearPaint(doc, path);
+        }
+        paintLine = "paint: " + o->name + " " + lightingLabel(m.vertexColors) + " layer " +
+                    std::to_string(m.paint.size()) + (doc.paintMismatch(m) ? " mismatch" : "");
         // What the runtime lights do to this mesh on the console; they leave skinned ones out.
         if (!o->skin) {
             const splash::DynamicLighting lights[4] = {splash::DynamicLighting::Auto, splash::DynamicLighting::On,
                                                        splash::DynamicLighting::Off, splash::DynamicLighting::Smooth};
             const char* const names[4] = {"Auto", "On", "Off", "Smooth"};
-            const int cur = int(std::find(std::begin(lights), std::end(lights), m.dynamicLighting) - std::begin(lights));
-            const ImRect rtRow = row("ldynlight", "Runtime lighting",
-                                     "Lighting by runtime lights on the console. Auto lights the mesh if one's range reaches it, each "
-                                     "triangle in one shade. Smooth lights every vertex, for big triangles and round shapes, and costs more.");
+            const int cur =
+                int(std::find(std::begin(lights), std::end(lights), m.dynamicLighting) - std::begin(lights));
+            const ImRect rtRow =
+                row("ldynlight", "Runtime lighting",
+                    "Lighting by runtime lights on the console. Auto lights the mesh if one's range reaches it, each "
+                    "triangle in one shade. Smooth lights every vertex, for big triangles and round shapes, and costs "
+                    "more.");
             nameRect("obj.dynlight", rtRow);  // its items are obj.dynlight/<label>
-            const int pick = dropdownMenu("obj.dynlight", rtRow, nullptr, names[cur], {"Auto", "On", "Off", "Smooth"}, cur);
-            if (pick >= 0 && pick != cur) doc.edit(path, [d = lights[pick]](splash::Object& ob) { ob.mesh->dynamicLighting = d; });
+            const int pick =
+                dropdownMenu("obj.dynlight", rtRow, nullptr, names[cur], {"Auto", "On", "Off", "Smooth"}, cur);
+            if (pick >= 0 && pick != cur)
+                doc.edit(path, [d = lights[pick]](splash::Object& ob) { ob.mesh->dynamicLighting = d; });
         }
         // Smoothed normals feed baked vertex lighting and Smooth runtime lighting.
-        const bool smoothUsed =
-            m.vertexColors == splash::VertexColorMode::Baked || (m.dynamicLighting == splash::DynamicLighting::Smooth && !o->skin);
+        const bool smoothUsed = m.vertexColors == splash::VertexColorMode::Baked ||
+                                (m.dynamicLighting == splash::DynamicLighting::Smooth && !o->skin);
         const float smoothTop = y;
         toggleRow("smooth", "Smooth normals",
-                  smoothUsed ? "Lights the surface as if it were smoothly curved, instead of shading each face flat. Off keeps the model's own normals, for hard edges."
+                  smoothUsed ? "Lights the surface as if it were smoothly curved, instead of shading each face flat. "
+                               "Off keeps the model's own normals, for hard edges."
                              : "Not used: only Baked vertex lighting and Smooth runtime lighting use it.",
                   m.smoothNormals, [](splash::Object& ob) { ob.mesh->smoothNormals = !ob.mesh->smoothNormals; });
         if (!smoothUsed) dimFrom(smoothTop);
         // Drawn turned to the camera (core/facing.hh); the scene view turns it too.
         {
             const std::string why = splash::facingProblem(*o);
-            const std::string tip =
-                why.empty() ? "Draws the mesh turned to the camera, so a flat picture of a tree or a coin does for a round one. Upright "
-                              "turns it left and right only, for things that stand. Full also follows the camera's tilt. The mesh's "
-                              "front is its +Z side. Its tilt and roll stay; its Y rotation does not show, but scripts still see it."
-                            : "Not used: " + why + " does not turn to the camera on the console.";
+            const std::string tip = why.empty() ? "Draws the mesh turned to the camera, so a flat picture of a tree or "
+                                                  "a coin does for a round one. Upright "
+                                                  "turns it left and right only, for things that stand. Full also "
+                                                  "follows the camera's tilt. The mesh's "
+                                                  "front is its +Z side. Its tilt and roll stay; its Y rotation does "
+                                                  "not show, but scripts still see it."
+                                                : "Not used: " + why + " does not turn to the camera on the console.";
             const char* const names[3] = {"Off", "Upright", "Full"};
             const float faceTop = y;
             const ImRect faceRow = row("lfacing", "Face camera", tip.c_str());
             nameRect("obj.facing", faceRow);
-            const int pick = dropdownMenu("obj.facing", faceRow, nullptr, names[int(m.facing)], {"Off", "Upright", "Full"}, int(m.facing));
+            const int pick = dropdownMenu("obj.facing", faceRow, nullptr, names[int(m.facing)],
+                                          {"Off", "Upright", "Full"}, int(m.facing));
             if (pick >= 0 && pick != int(m.facing))
                 doc.edit(path, [pick](splash::Object& ob) { ob.mesh->facing = splash::Facing(pick); });
             if (!why.empty()) dimFrom(faceTop);
@@ -492,15 +549,19 @@ void meshSection(ObjectInspector& cx) {
         // by the console and previewed in the scene view.
         {
             const bool blob = m.shadow == splash::ShadowMode::Blob, casts = m.shadow != splash::ShadowMode::Off;
-            const ImRect shRow =
-                row("lshadow", "Shadow",
-                    "Drawn on the console, on the nav floor under this object, or under its bounds when there is none. It fades "
-                    "as the object rises and is gone 2.5 m up. Blob is a soft dark disc. Silhouette is the object's own shape, "
-                    "thrown away from the runtime point lights near it, else from the strongest directional light; it draws "
-                    "the object's triangles a second time, flat, and does not show on a shiny or semi-transparent floor. "
-                    "At most 32 per scene.");
+            const ImRect shRow = row(
+                "lshadow", "Shadow",
+                "Drawn on the console, on the nav floor under this object, or under its bounds when there is none. It "
+                "fades "
+                "as the object rises and is gone 2.5 m up. Blob is a soft dark disc. Silhouette is the object's own "
+                "shape, "
+                "thrown away from the runtime point lights near it, else from the strongest directional light; it "
+                "draws "
+                "the object's triangles a second time, flat, and does not show on a shiny or semi-transparent floor. "
+                "At most 32 per scene.");
             nameRect("obj.shadow", shRow);
-            const int shPick = dropdownMenu("obj.shadow", shRow, nullptr, kShadowNames[int(m.shadow)], {"Off", "Blob", "Silhouette"}, int(m.shadow));
+            const int shPick = dropdownMenu("obj.shadow", shRow, nullptr, kShadowNames[int(m.shadow)],
+                                            {"Off", "Blob", "Silhouette"}, int(m.shadow));
             if (shPick >= 0 && shPick != int(m.shadow)) {
                 const float size = shPick == 1 ? blobShadowSize(doc, *o) : m.shadowSize;
                 doc.edit(path, [shPick, size](splash::Object& ob) {
@@ -521,29 +582,33 @@ void meshSection(ObjectInspector& cx) {
             }
             if (casts) {
                 float dv = m.shadowDarkness;
-                const ImRect darkRow = row("lshdark", "Darkness",
-                                           blob ? "How much the blob darkens the floor at its centre: 0 leaves it as it is, 100 "
-                                                  "turns it black. The console subtracts this from the floor's colour, fading "
-                                                  "to nothing at the rim."
-                                                : "How much the shadow darkens the floor: 0 leaves it as it is, 100 turns it "
-                                                  "black. The console subtracts this from the floor's colour.");
+                const ImRect darkRow =
+                    row("lshdark", "Darkness",
+                        blob ? "How much the blob darkens the floor at its centre: 0 leaves it as it is, 100 "
+                               "turns it black. The console subtracts this from the floor's colour, fading "
+                               "to nothing at the rim."
+                             : "How much the shadow darkens the floor: 0 leaves it as it is, 100 turns it "
+                               "black. The console subtracts this from the floor's colour.");
                 nameRect("obj.shadowdark", darkRow);
-                commit(numberField("shdark", darkRow, fmtShort(m.shadowDarkness).c_str(), "%", 0, nullptr, &dv), "shdark",
-                       [&](splash::Object& ob) { ob.mesh->shadowDarkness = splash::clampv(dv, 0.f, 100.f); });
+                commit(numberField("shdark", darkRow, fmtShort(m.shadowDarkness).c_str(), "%", 0, nullptr, &dv),
+                       "shdark", [&](splash::Object& ob) { ob.mesh->shadowDarkness = splash::clampv(dv, 0.f, 100.f); });
             }
             report("shadow", blob ? "shadow: blob size " + fmtShort(m.shadowSize) + " darkness " +
                                         fmtShort(m.shadowDarkness) + " " + o->name
-                                  : casts ? "shadow: silhouette darkness " + fmtShort(m.shadowDarkness) + " " + o->name
-                                  : std::string());
+                             : casts ? "shadow: silhouette darkness " + fmtShort(m.shadowDarkness) + " " + o->name
+                                     : std::string());
         }
         // Only asked once the scene has a Fixed camera to bake it into.
         if (sceneHasFixedCamera(doc.scene().objects))
             toggleRow("keep3d", "Keep 3D in fixed cameras",
-                      "Off, a static mesh is baked into each Fixed camera's background and not drawn while one shows. On, it stays "
+                      "Off, a static mesh is baked into each Fixed camera's background and not drawn while one shows. "
+                      "On, it stays "
                       "3D there (it moves, or must sort with the characters around it).",
-                      m.keep3dInFixedCameras, [](splash::Object& ob) { ob.mesh->keep3dInFixedCameras = !ob.mesh->keep3dInFixedCameras; });
+                      m.keep3dInFixedCameras,
+                      [](splash::Object& ob) { ob.mesh->keep3dInFixedCameras = !ob.mesh->keep3dInFixedCameras; });
         toggleRow("hidden", "Hidden",
-                  "On, the object is not drawn and has no shadow, but it still collides, triggers and runs its script: an invisible "
+                  "On, the object is not drawn and has no shadow, but it still collides, triggers and runs its script: "
+                  "an invisible "
                   "wall. Scripts can switch it with Entity.SetVisible. The Scene view shows its box.",
                   m.hidden, [](splash::Object& ob) { ob.mesh->hidden = !ob.mesh->hidden; });
         // The texture's palette sidecar (export reads it for mesh textures outside a palette group), and
@@ -558,15 +623,22 @@ void meshSection(ObjectInspector& cx) {
                 for (const splash::Material& mt : om.materials) {
                     if (mt.texture != texPath) continue;
                     const splash::BitDepth d = splash::materialDepth(om, mt);
-                    if (d == depth0) same = true;
-                    else if (d == splash::BitDepth::Bpp16) at16 = true;
-                    else other = true;
+                    if (d == depth0)
+                        same = true;
+                    else if (d == splash::BitDepth::Bpp16)
+                        at16 = true;
+                    else
+                        other = true;
                 }
-                if (same) users.sameDepth++;
-                else if (at16) users.at16++;
-                else if (other) users.otherDepth++;
+                if (same)
+                    users.sameDepth++;
+                else if (at16)
+                    users.at16++;
+                else if (other)
+                    users.otherDepth++;
             }
-            y += texturePalette(st.texPreview, dl, x0 + space::sm, x1 - space::sm, y, doc, texPath, depth0, ti && ti->holes, users) +
+            y += texturePalette(st.texPreview, dl, x0 + space::sm, x1 - space::sm, y, doc, texPath, depth0,
+                                ti && ti->holes, users) +
                  space::sm;
             paletteLine = st.texPreview.paletteShown;
         }
@@ -593,7 +665,8 @@ void shineSection(ObjectInspector& cx, const ImRect& add, float& bottom) {
         const size_t nMat = m.materials.size();
         y = add.Max.y + space::md;
         top = y;
-        fold(section("s_shine", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::sun, kind::mesh, "Shine", true, true, false));
+        fold(section("s_shine", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::sun, kind::mesh, "Shine", true, true,
+                     false));
         y += 34 + space::xs;
         // A material's shine (splash::Shine): its reflection image, and once it
         // has one, strength and blend. `sfx` names the rows: "" with one
@@ -602,22 +675,24 @@ void shineSection(ObjectInspector& cx, const ImRect& add, float& bottom) {
         auto shineRows = [&](size_t i, const std::string& sfx, const char* label) {
             const splash::Shine& sh = m.materials[i].shine;
             const editor::TextureInfo* si = sh.texture.empty() ? nullptr : doc.texture(sh.texture);
-            const editor::AssetStatus sSt = si ? si->status : sh.texture.empty() ? editor::AssetStatus::Ok : editor::AssetStatus::Missing;
+            const editor::AssetStatus sSt = si                   ? si->status
+                                            : sh.texture.empty() ? editor::AssetStatus::Ok
+                                                                 : editor::AssetStatus::Missing;
             const std::string sMeta = si && si->status == editor::AssetStatus::Ok
                                           ? std::to_string(si->width) + " x " + std::to_string(si->height)
                                           : std::string();
-            const ImRect shRow =
-                row(("lshine" + sfx).c_str(), label,
-                    "Reflection image for chrome, glass, wet floors or car paint. The console draws this part of the model "
-                    "again through it, mapped by which way each vertex faces the camera: the top of the image is what "
-                    "faces up, the middle what faces the camera, so the reflection slides over the surface as the camera "
-                    "moves. A sky or studio picture works best. Costs about one more triangle per shiny triangle.");
+            const ImRect shRow = row(
+                ("lshine" + sfx).c_str(), label,
+                "Reflection image for chrome, glass, wet floors or car paint. The console draws this part of the model "
+                "again through it, mapped by which way each vertex faces the camera: the top of the image is what "
+                "faces up, the middle what faces the camera, so the reflection slides over the surface as the camera "
+                "moves. A sky or studio picture works best. Costs about one more triangle per shiny triangle.");
             nameRect("obj.shine" + sfx, shRow);
-            if (slotField(st, doc, static_cast<int>(AssetSlot::ShineTexture), path, ("shine" + sfx).c_str(), ("obj.shine" + sfx).c_str(),
-                          shRow, icon::grid,
+            if (slotField(st, doc, static_cast<int>(AssetSlot::ShineTexture), path, ("shine" + sfx).c_str(),
+                          ("obj.shine" + sfx).c_str(), shRow, icon::grid,
                           sSt != editor::AssetStatus::Ok ? color::warn : color::textDim,
-                          sh.texture.empty() ? "None" : fileName(sh.texture).c_str(), sMeta.empty() ? nullptr : sMeta.c_str(),
-                          int(i)) |
+                          sh.texture.empty() ? "None" : fileName(sh.texture).c_str(),
+                          sMeta.empty() ? nullptr : sMeta.c_str(), int(i)) |
                 fileCard(("fixshine" + sfx).c_str(), sSt, sh.texture, si ? si->error : std::string()))
                 pickAsset(AssetSlot::ShineTexture, path, int(i));
             if (sh.texture.empty()) return;
@@ -626,14 +701,15 @@ void shineSection(ObjectInspector& cx, const ImRect& add, float& bottom) {
                                       "How strongly the reflection shows: 100 draws the image as it is, 0 not at all. "
                                       "With Add blending, high values wash a dark colour out to the reflection's.");
             nameRect("obj.shinestrength" + sfx, strRow);
-            commit(numberField(("shinestr" + sfx).c_str(), strRow, fmtShort(sv).c_str(), "%", 0, nullptr, &sv), "shinestr" + sfx,
-                   [&](splash::Object& ob) {
+            commit(numberField(("shinestr" + sfx).c_str(), strRow, fmtShort(sv).c_str(), "%", 0, nullptr, &sv),
+                   "shinestr" + sfx, [&](splash::Object& ob) {
                        if (!ob.mesh || i >= ob.mesh->materials.size()) return;
                        ob.mesh->materials[i].shine.strength = splash::clampv(sv / 100.f, 0.f, 1.f);
                    });
-            const ImRect blRow = row(("lshineblend" + sfx).c_str(), "Blend",
-                                     "Add brightens what is under it, for chrome, glass and highlights. Half averages the "
-                                     "two 50/50, so paint keeps its colour under the reflection. Off removes the shine.");
+            const ImRect blRow =
+                row(("lshineblend" + sfx).c_str(), "Blend",
+                    "Add brightens what is under it, for chrome, glass and highlights. Half averages the "
+                    "two 50/50, so paint keeps its colour under the reflection. Off removes the shine.");
             nameRect("obj.shineblend" + sfx, blRow);
             const bool half = sh.blend == splash::ShineBlend::Half;
             const int pick = dropdownMenu(("obj.shineblend" + sfx).c_str(), blRow, nullptr, half ? "Half" : "Add",
@@ -645,7 +721,8 @@ void shineSection(ObjectInspector& cx, const ImRect& add, float& bottom) {
             else if (pick > 0 && (pick == 2) != half)
                 doc.edit(path, [i, pick](splash::Object& ob) {
                     if (ob.mesh && i < ob.mesh->materials.size())
-                        ob.mesh->materials[i].shine.blend = pick == 2 ? splash::ShineBlend::Half : splash::ShineBlend::Add;
+                        ob.mesh->materials[i].shine.blend =
+                            pick == 2 ? splash::ShineBlend::Half : splash::ShineBlend::Add;
                 });
         };
         for (size_t i = 0; i < nMat; i++) {

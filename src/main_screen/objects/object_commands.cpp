@@ -76,7 +76,8 @@ void notify(State& st, std::string msg, bool bad) {
 // Shows a project Lua file in the script editor.
 void openScript(State& st, const editor::Document& doc, const std::string& projectPath) {
     std::string err;
-    if (projectPath.empty() || !st.scripts.open(doc.resolve(projectPath), &err)) notify(st, "Cannot open " + projectPath + ": " + err, true);
+    if (projectPath.empty() || !st.scripts.open(doc.resolve(projectPath), &err))
+        notify(st, "Cannot open " + projectPath + ": " + err, true);
 }
 
 // View > Set up external editor (VS Code): the lua-language-server
@@ -88,10 +89,13 @@ void setUpExternalEditor(State& st, const editor::Document& doc) {
         scriptLine(nullptr, "luadefs: setup failed: " + r.error);
         return;
     }
-    notify(st, r.wroteLuarc ? "Wrote psxsplash.d.lua and .luarc.json: open the project folder in VS Code with the Lua extension"
-                            : "Wrote psxsplash.d.lua; kept the project's .luarc.json",
+    notify(st,
+           r.wroteLuarc
+               ? "Wrote psxsplash.d.lua and .luarc.json: open the project folder in VS Code with the Lua extension"
+               : "Wrote psxsplash.d.lua; kept the project's .luarc.json",
            false);
-    scriptLine(nullptr, std::string("luadefs: wrote psxsplash.d.lua, .luarc.json ") + (r.wroteLuarc ? "written" : "kept"));
+    scriptLine(nullptr,
+               std::string("luadefs: wrote psxsplash.d.lua, .luarc.json ") + (r.wroteLuarc ? "written" : "kept"));
 }
 
 // A project opened with a psxsplash.d.lua older than this editor's gets the
@@ -102,8 +106,10 @@ void refreshLuaDefinitions(const editor::Document& doc) {
     seenLoad = doc.loadId();
     if (doc.projectRoot().empty()) return;
     std::string err;
-    if (editor::lua::refreshLuaDefinitions(doc.projectRoot(), &err)) scriptLine(nullptr, "luadefs: rewrote stale psxsplash.d.lua");
-    else if (!err.empty()) scriptLine(nullptr, "luadefs: rewrite failed: " + err);
+    if (editor::lua::refreshLuaDefinitions(doc.projectRoot(), &err))
+        scriptLine(nullptr, "luadefs: rewrote stale psxsplash.d.lua");
+    else if (!err.empty())
+        scriptLine(nullptr, "luadefs: rewrite failed: " + err);
 }
 
 // Copy, Cut and Paste of objects through the system clipboard, as the text
@@ -117,20 +123,25 @@ std::vector<editor::ObjectPath> commandTargets(const editor::Document& doc, cons
 
 void deleteObjects(editor::Document& doc, const editor::ObjectPath& path) {
     const std::vector<editor::ObjectPath> t = commandTargets(doc, path);
-    if (t.size() > 1) doc.removeObjects(t);
-    else doc.removeObject(path);
+    if (t.size() > 1)
+        doc.removeObjects(t);
+    else
+        doc.removeObject(path);
 }
 
 void duplicateObjects(editor::Document& doc, const editor::ObjectPath& path) {
     const std::vector<editor::ObjectPath> t = commandTargets(doc, path);
-    if (t.size() > 1) doc.duplicateObjects(t);
-    else doc.duplicateObject(path);
+    if (t.size() > 1)
+        doc.duplicateObjects(t);
+    else
+        doc.duplicateObject(path);
 }
 
 void copySelection(State& st, editor::Document& doc, const editor::ObjectPath& path) {
     const std::vector<editor::ObjectPath> t = commandTargets(doc, path);
     const std::string text = t.size() > 1 ? doc.copyObjects(t) : doc.copyObject(path);
-    if (!text.empty() && !SDL_SetClipboardText(text.c_str())) notify(st, std::string("Cannot copy: ") + SDL_GetError(), true);
+    if (!text.empty() && !SDL_SetClipboardText(text.c_str()))
+        notify(st, std::string("Cannot copy: ") + SDL_GetError(), true);
 }
 
 void cutSelection(State& st, editor::Document& doc, const editor::ObjectPath& path) {
@@ -146,8 +157,10 @@ void cutSelection(State& st, editor::Document& doc, const editor::ObjectPath& pa
         notify(st, std::string("Cannot cut: ") + SDL_GetError(), true);
         return;
     }
-    if (t.size() > 1) doc.cutObjects(go);
-    else doc.cutObject(path);
+    if (t.size() > 1)
+        doc.cutObjects(go);
+    else
+        doc.cutObject(path);
 }
 
 // Pastes right after `after`, or at the end of the top level when unset.
@@ -180,7 +193,7 @@ static void SDLCALL onAssetPicked(void*, const char* const* files, int) {
 }
 
 void pickAsset(AssetSlot slot, const editor::ObjectPath& target, int index,
-                      const std::vector<editor::ObjectPath>& many) {
+               const std::vector<editor::ObjectPath>& many) {
     {
         std::lock_guard<std::mutex> lock(g_pickMutex);
         g_assetSlot = slot;
@@ -193,22 +206,24 @@ void pickAsset(AssetSlot slot, const editor::ObjectPath& target, int index,
     static const SDL_DialogFileFilter wav[] = {{"Audio (WAV, AIFF, MP3, Ogg, FLAC)", splash::kAudioExtensions}};
     static const SDL_DialogFileFilter anim[] = {{"Animation clips", "anim"}};
     static const SDL_DialogFileFilter models[] = {{"Models", "glb;gltf;fbx;obj;blend"}};
-    const SDL_DialogFileFilter* filter = slot == AssetSlot::Texture || slot == AssetSlot::MemCardIcon || slot == AssetSlot::ShineTexture ||
-                                                 slot == AssetSlot::DecalTexture
+    const SDL_DialogFileFilter* filter = slot == AssetSlot::Texture || slot == AssetSlot::MemCardIcon ||
+                                                 slot == AssetSlot::ShineTexture || slot == AssetSlot::DecalTexture
                                              ? images
-                                         : slot == AssetSlot::Clip    ? wav
-                                         : slot == AssetSlot::SkinClips ? anim
+                                         : slot == AssetSlot::Clip       ? wav
+                                         : slot == AssetSlot::SkinClips  ? anim
                                          : slot == AssetSlot::ClipModels ? models
-                                                                        : lua;
-    ui::showOpenFileDialog("asset", onAssetPicked, nullptr, filter, 1, nullptr,
-                           slot == AssetSlot::SkinClips || slot == AssetSlot::ClipModels || (slot == AssetSlot::MemCardIcon && index < 0));
+                                                                         : lua;
+    ui::showOpenFileDialog(
+        "asset", onAssetPicked, nullptr, filter, 1, nullptr,
+        slot == AssetSlot::SkinClips || slot == AssetSlot::ClipModels || (slot == AssetSlot::MemCardIcon && index < 0));
 }
 
 // The skin's Add clips from model: the files' animations onto the object's
 // skeleton (editor::addClipSources), one undo step, and what came of it in
 // the status bar. Scripted runs print
 //   skinclips: added <n> left <n> refused <n>, then a skinclips: line per file left out or warned about.
-void addClipModels(State& st, editor::Document& doc, const editor::ObjectPath& target, const std::vector<std::string>& files) {
+void addClipModels(State& st, editor::Document& doc, const editor::ObjectPath& target,
+                   const std::vector<std::string>& files) {
     std::vector<std::filesystem::path> paths;
     for (const std::string& f : files) paths.push_back(fromUtf8(f));
     const editor::AddedClips a = editor::addClipSources(doc, target, paths);
@@ -217,12 +232,15 @@ void addClipModels(State& st, editor::Document& doc, const editor::ObjectPath& t
         notify(st, "Can't add clips: " + a.error, true);
         return;
     }
-    scriptLine(nullptr, "skinclips: added " + std::to_string(a.clips.size()) + " left " + std::to_string(a.left) + " refused " +
-                            std::to_string(a.refused.size()));
+    scriptLine(nullptr, "skinclips: added " + std::to_string(a.clips.size()) + " left " + std::to_string(a.left) +
+                            " refused " + std::to_string(a.refused.size()));
     for (const std::string& r : a.refused) scriptLine(nullptr, "skinclips: refused " + r);
     for (const std::string& w : a.warnings) scriptLine(nullptr, "skinclips: warning " + w);
-    std::string msg = a.clips.size() == 1 ? std::string("Added 1 clip") : "Added " + std::to_string(a.clips.size()) + " clips";
-    if (a.left > 0) msg += "; " + std::to_string(a.left) + (a.left == 1 ? " clip" : " clips") + " did not fit, a skin plays at most " + std::to_string(splash::kSkinMaxClips);
+    std::string msg =
+        a.clips.size() == 1 ? std::string("Added 1 clip") : "Added " + std::to_string(a.clips.size()) + " clips";
+    if (a.left > 0)
+        msg += "; " + std::to_string(a.left) + (a.left == 1 ? " clip" : " clips") +
+               " did not fit, a skin plays at most " + std::to_string(splash::kSkinMaxClips);
     for (const std::string& r : a.refused) msg += ". Left out " + r;
     for (const std::string& w : a.warnings) msg += ". " + w;
     notify(st, msg, a.clips.empty() || !a.refused.empty());
@@ -236,18 +254,19 @@ void addClipModels(State& st, editor::Document& doc, const editor::ObjectPath& t
 // With `many` (Lua or Clip only), the file goes on every one of those objects
 // as one undo step, and a clip leaves each object's clipName as it is.
 void applyAssetFiles(State& st, editor::Document& doc, AssetSlot slot, const editor::ObjectPath& target,
-                            const std::vector<std::string>& files, bool append, int index,
-                            const std::vector<editor::ObjectPath>& many) {
-    const bool sceneWide =
-        slot == AssetSlot::SceneLua || slot == AssetSlot::MemCardIcon || slot == AssetSlot::UiTexture || slot == AssetSlot::UiFont ||
-        slot == AssetSlot::SpriteTexture;
+                     const std::vector<std::string>& files, bool append, int index,
+                     const std::vector<editor::ObjectPath>& many) {
+    const bool sceneWide = slot == AssetSlot::SceneLua || slot == AssetSlot::MemCardIcon ||
+                           slot == AssetSlot::UiTexture || slot == AssetSlot::UiFont ||
+                           slot == AssetSlot::SpriteTexture;
     if (files.empty() || (!sceneWide && !doc.object(target))) return;
     if (slot == AssetSlot::ClipModels) {
         addClipModels(st, doc, target, files);
         return;
     }
     const char* folder = slot == AssetSlot::Texture || slot == AssetSlot::MemCardIcon || slot == AssetSlot::UiTexture ||
-                                 slot == AssetSlot::SpriteTexture || slot == AssetSlot::ShineTexture || slot == AssetSlot::DecalTexture
+                                 slot == AssetSlot::SpriteTexture || slot == AssetSlot::ShineTexture ||
+                                 slot == AssetSlot::DecalTexture
                              ? "textures"
                          : slot == AssetSlot::Clip      ? "audio"
                          : slot == AssetSlot::SkinClips ? "anims"
@@ -265,7 +284,8 @@ void applyAssetFiles(State& st, editor::Document& doc, AssetSlot slot, const edi
     std::string note;
     if (slot == AssetSlot::SkinClips && paths.size() > size_t(splash::kSkinMaxClips)) {
         const std::string most = std::to_string(splash::kSkinMaxClips);
-        note = "Kept the first " + most + " of " + std::to_string(paths.size()) + " clips; a skin plays at most " + most + ".";
+        note = "Kept the first " + most + " of " + std::to_string(paths.size()) + " clips; a skin plays at most " +
+               most + ".";
         paths.resize(16);
     }
     const std::string& first = paths.front();
@@ -295,16 +315,21 @@ void applyAssetFiles(State& st, editor::Document& doc, AssetSlot slot, const edi
         const size_t have = doc.scene().settings.memCard.icons.size();
         if (index < 0 && have + paths.size() > splash::kMemCardIconsMax) {
             const size_t room = have < splash::kMemCardIconsMax ? splash::kMemCardIconsMax - have : 0;
-            notify(st, "Kept " + std::to_string(room) + " of " + std::to_string(paths.size()) + " images; an icon has at most 3 frames.",
+            notify(st,
+                   "Kept " + std::to_string(room) + " of " + std::to_string(paths.size()) +
+                       " images; an icon has at most 3 frames.",
                    false);
             paths.resize(room);
             if (paths.empty()) return;
         }
         doc.editSettings([&](splash::SceneSettings& s) {
             std::vector<std::string>& icons = s.memCard.icons;
-            if (index < 0) icons.insert(icons.end(), paths.begin(), paths.end());
-            else if (size_t(index) < icons.size()) icons[size_t(index)] = paths.front();
-            else icons.push_back(paths.front());
+            if (index < 0)
+                icons.insert(icons.end(), paths.begin(), paths.end());
+            else if (size_t(index) < icons.size())
+                icons[size_t(index)] = paths.front();
+            else
+                icons.push_back(paths.front());
         });
         doc.refreshAssets(paths);
         return;
@@ -322,12 +347,14 @@ void applyAssetFiles(State& st, editor::Document& doc, AssetSlot slot, const edi
         switch (slot) {
             case AssetSlot::Texture:
                 if (!o.mesh) return;
-                if (o.mesh->materials.size() <= size_t(std::max(index, 0))) o.mesh->materials.resize(size_t(std::max(index, 0)) + 1);
+                if (o.mesh->materials.size() <= size_t(std::max(index, 0)))
+                    o.mesh->materials.resize(size_t(std::max(index, 0)) + 1);
                 o.mesh->materials[size_t(std::max(index, 0))].texture = first;
                 break;
             case AssetSlot::ShineTexture:
                 if (!o.mesh) return;
-                if (o.mesh->materials.size() <= size_t(std::max(index, 0))) o.mesh->materials.resize(size_t(std::max(index, 0)) + 1);
+                if (o.mesh->materials.size() <= size_t(std::max(index, 0)))
+                    o.mesh->materials.resize(size_t(std::max(index, 0)) + 1);
                 o.mesh->materials[size_t(std::max(index, 0))].shine.texture = first;
                 break;
             case AssetSlot::Lua:
@@ -345,7 +372,8 @@ void applyAssetFiles(State& st, editor::Document& doc, AssetSlot slot, const edi
                 if (!o.skin) return;
                 if (!append) o.skin->clips = paths;
                 for (const std::string& p : append ? paths : std::vector<std::string>{})
-                    if (o.skin->clips.size() < size_t(splash::kSkinMaxClips) && std::find(o.skin->clips.begin(), o.skin->clips.end(), p) == o.skin->clips.end())
+                    if (o.skin->clips.size() < size_t(splash::kSkinMaxClips) &&
+                        std::find(o.skin->clips.begin(), o.skin->clips.end(), p) == o.skin->clips.end())
                         o.skin->clips.push_back(p);
                 // Model files whose clips the new list left out stop being clip sources.
                 editor::pruneClipSources(doc.projectRoot(), o.mesh ? o.mesh->mesh : std::string(), *o.skin);
@@ -391,19 +419,26 @@ bool slotTakes(int slot, editor::AssetType t, const std::string& path) {
     using T = editor::AssetType;
     if (slot < 0) return t == T::Model || t == T::Mesh;
     switch (static_cast<AssetSlot>(slot)) {
-        case AssetSlot::Texture: return t == T::Texture;
+        case AssetSlot::Texture:
+            return t == T::Texture;
         case AssetSlot::Lua:
         case AssetSlot::TriggerLua:
-        case AssetSlot::SceneLua: return t == T::Script;
-        case AssetSlot::Clip: return t == T::Audio;
-        case AssetSlot::SkinClips: return t == T::Animation;
-        case AssetSlot::ClipModels: return t == T::Model;
+        case AssetSlot::SceneLua:
+            return t == T::Script;
+        case AssetSlot::Clip:
+            return t == T::Audio;
+        case AssetSlot::SkinClips:
+            return t == T::Animation;
+        case AssetSlot::ClipModels:
+            return t == T::Model;
         case AssetSlot::MemCardIcon:
         case AssetSlot::UiTexture:
         case AssetSlot::SpriteTexture:
         case AssetSlot::ShineTexture:
-        case AssetSlot::DecalTexture: return t == T::Texture;
-        case AssetSlot::UiFont: return t == T::Font || (t == T::Texture && editor::uic::isBitmapFontFile(path));
+        case AssetSlot::DecalTexture:
+            return t == T::Texture;
+        case AssetSlot::UiFont:
+            return t == T::Font || (t == T::Texture && editor::uic::isBitmapFontFile(path));
     }
     return false;
 }
@@ -412,13 +447,14 @@ bool slotTakes(int slot, editor::AssetType t, const std::string& path) {
 // panel: a drop target where it shows (not in a folded section), outlined
 // while a file it takes is dragged, strongly under the pointer.
 void slotTarget(State& st, int slot, const editor::ObjectPath& path, ImRect r, ImRect shown, int index,
-                       const std::vector<editor::ObjectPath>& many) {
+                const std::vector<editor::ObjectPath>& many) {
     if (shown.GetWidth() <= 0 || shown.GetHeight() <= 0) return;
     st.assetSlots.push_back({shown, slot, path, index, many});
     if (const editor::AssetEntry* e = st.assets.dragging(); e && slotTakes(slot, e->type, e->path)) {
         const bool over = shown.Contains(ImGui::GetIO().MousePos);
-        ImGui::GetWindowDrawList()->AddRect(r.Min - ImVec2(1, 1), r.Max + ImVec2(1, 1), over ? color::accent : color::accentSoft,
-                                            radius::field + 1, 0, over ? 2.0f : 1.5f);
+        ImGui::GetWindowDrawList()->AddRect(r.Min - ImVec2(1, 1), r.Max + ImVec2(1, 1),
+                                            over ? color::accent : color::accentSoft, radius::field + 1, 0,
+                                            over ? 2.0f : 1.5f);
     }
 }
 
@@ -428,19 +464,27 @@ static std::optional<editor::AssetField> slotAssetField(int slot) {
     using F = editor::AssetField;
     if (slot < 0) return F::Model;
     switch (static_cast<AssetSlot>(slot)) {
-        case AssetSlot::Texture: return F::Texture;
-        case AssetSlot::Lua: return F::Lua;
-        case AssetSlot::TriggerLua: return F::TriggerLua;
-        case AssetSlot::Clip: return F::Clip;
-        case AssetSlot::SkinClips: return F::SkinClips;
-        case AssetSlot::SceneLua: return F::SceneLua;
-        case AssetSlot::MemCardIcon: return F::MemCardIcon;
+        case AssetSlot::Texture:
+            return F::Texture;
+        case AssetSlot::Lua:
+            return F::Lua;
+        case AssetSlot::TriggerLua:
+            return F::TriggerLua;
+        case AssetSlot::Clip:
+            return F::Clip;
+        case AssetSlot::SkinClips:
+            return F::SkinClips;
+        case AssetSlot::SceneLua:
+            return F::SceneLua;
+        case AssetSlot::MemCardIcon:
+            return F::MemCardIcon;
         case AssetSlot::UiTexture:
         case AssetSlot::ClipModels:
         case AssetSlot::UiFont:
         case AssetSlot::SpriteTexture:
         case AssetSlot::ShineTexture:
-        case AssetSlot::DecalTexture: break;
+        case AssetSlot::DecalTexture:
+            break;
     }
     return std::nullopt;
 }
@@ -453,7 +497,7 @@ static std::optional<editor::AssetField> slotAssetField(int slot) {
 //   assetfield: <name> <project|explorer|clear> <file>.
 // Returns whether the caller should open its picker.
 bool assetAction(State& st, editor::Document& doc, ui::AssetAction a, const char* name, int slot,
-                        const editor::ObjectPath& path, int index, const std::vector<editor::ObjectPath>& many) {
+                 const editor::ObjectPath& path, int index, const std::vector<editor::ObjectPath>& many) {
     if (a == ui::AssetAction::Clicked || a == ui::AssetAction::Browse) return true;
     const std::optional<editor::AssetField> field = slotAssetField(slot);
     if (a == ui::AssetAction::None || !field) return false;
@@ -481,21 +525,24 @@ bool assetAction(State& st, editor::Document& doc, ui::AssetAction a, const char
 // a click or Browse: the caller opens its picker. Scripted runs print
 //   assetfield: <name> shows <shown>
 // when what it shows changes.
-bool slotField(State& st, editor::Document& doc, int slot, const editor::ObjectPath& path, const char* id, const char* name,
-                      ImRect r, const char* ic, ImU32 iconColor, const char* shownName, const char* meta, int index,
-                      const std::vector<editor::ObjectPath>& many) {
+bool slotField(State& st, editor::Document& doc, int slot, const editor::ObjectPath& path, const char* id,
+               const char* name, ImRect r, const char* ic, ImU32 iconColor, const char* shownName, const char* meta,
+               int index, const std::vector<editor::ObjectPath>& many) {
     const std::optional<editor::AssetField> field = name ? slotAssetField(slot) : std::nullopt;
     bool hasFile = false;
     if (field) {
         hasFile = !editor::assetFieldFile(doc, *field, path, index).empty();
         // The multi-object inspector: any of them with a file.
-        for (const editor::ObjectPath& p : many) hasFile = hasFile || !editor::assetFieldFile(doc, *field, p, index).empty();
+        for (const editor::ObjectPath& p : many)
+            hasFile = hasFile || !editor::assetFieldFile(doc, *field, p, index).empty();
     }
     if (name) {
         nameRect(name, r);
-        scriptLine((std::string("assetfield.") + name).c_str(), std::string("assetfield: ") + name + " shows " + shownName);
+        scriptLine((std::string("assetfield.") + name).c_str(),
+                   std::string("assetfield: ") + name + " shows " + shownName);
     }
-    const ui::AssetAction a = assetField(id, r, ic, iconColor, shownName, meta, name, hasFile, field && editor::assetFieldClearable(*field));
+    const ui::AssetAction a =
+        assetField(id, r, ic, iconColor, shownName, meta, name, hasFile, field && editor::assetFieldClearable(*field));
     ImDrawList* dl = ImGui::GetWindowDrawList();
     ImRect shown = r;
     shown.ClipWith(ImRect(dl->GetClipRectMin(), dl->GetClipRectMax()));
@@ -510,11 +557,11 @@ bool slotField(State& st, editor::Document& doc, int slot, const editor::ObjectP
 // Interactable gets the starter with onInteract(self). With `addScript` the
 // object's Script component is added in the same undo step.
 void newScript(State& st, editor::Document& doc, const editor::ObjectPath* object, editor::ScriptLanguage lang,
-                      bool trigger, bool addScript) {
+               bool trigger, bool addScript) {
     const splash::Object* o = object ? doc.object(*object) : nullptr;
     if (object && (!o || !(trigger ? o->trigger.has_value() : o->script.has_value() || addScript))) return;
-    const editor::ScriptKind kind = !o        ? editor::ScriptKind::Scene
-                                    : trigger ? editor::ScriptKind::Trigger
+    const editor::ScriptKind kind = !o                ? editor::ScriptKind::Scene
+                                    : trigger         ? editor::ScriptKind::Trigger
                                     : o->interactable ? editor::ScriptKind::Interactable
                                                       : editor::ScriptKind::Object;
     editor::NewScript ns = editor::createScript(doc.projectRoot(), o ? o->name : doc.sceneStem(), kind, lang);
@@ -542,13 +589,15 @@ void newScript(State& st, editor::Document& doc, const editor::ObjectPath* objec
 // New blocks and New Lua, side by side from `at`, moved left as far as it
 // takes to end by `right`. The language of the one clicked, if one was.
 std::optional<editor::ScriptLanguage> newScriptButtons(const char* blocksId, const char* luaId, ImVec2 at, float right,
-                                                               const char* blocksTip, const char* luaTip) {
+                                                       const char* blocksTip, const char* luaTip) {
     const float pair = buttonWidth(icon::plus, "New blocks") + space::xs + buttonWidth(icon::plus, "New Lua");
     at.x = std::min(at.x, std::floor(right - pair));
     std::optional<editor::ScriptLanguage> clicked;
     float bw = 0;
-    if (button(blocksId, at, icon::plus, "New blocks", ButtonKind::Secondary, &bw, blocksTip)) clicked = editor::ScriptLanguage::Blocks;
-    if (button(luaId, ImVec2(at.x + bw + space::xs, at.y), icon::plus, "New Lua", ButtonKind::Secondary, nullptr, luaTip))
+    if (button(blocksId, at, icon::plus, "New blocks", ButtonKind::Secondary, &bw, blocksTip))
+        clicked = editor::ScriptLanguage::Blocks;
+    if (button(luaId, ImVec2(at.x + bw + space::xs, at.y), icon::plus, "New Lua", ButtonKind::Secondary, nullptr,
+               luaTip))
         clicked = editor::ScriptLanguage::Lua;
     return clicked;
 }

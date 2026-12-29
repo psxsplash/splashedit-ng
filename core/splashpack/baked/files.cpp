@@ -1,8 +1,7 @@
-#include "splashpack/baked/stages.hh"
+#include <algorithm>
 
 #include "disc.hh"
-
-#include <algorithm>
+#include "splashpack/baked/stages.hh"
 
 namespace splash {
 
@@ -170,14 +169,15 @@ void fillMemoryStats(BakedExport& bk) {
     for (const Atlas& a : vram.atlases) {
         st.atlasBytes += size_t(a.width) * Atlas::kHeight * 2;
         for (const PsxTexture* t : a.textures)
-            st.textures.push_back({t->source, int(t->bitDepth), t->cutout, t->width, t->height, a.positionX + t->packingX,
-                                   a.positionY + t->packingY, t->clutPackingX * 16, t->clutPackingY,
-                                   t->hasPalette ? int(t->palette.size()) : 0});
+            st.textures.push_back({t->source, int(t->bitDepth), t->cutout, t->width, t->height,
+                                   a.positionX + t->packingX, a.positionY + t->packingY, t->clutPackingX * 16,
+                                   t->clutPackingY, t->hasPalette ? int(t->palette.size()) : 0});
     }
     for (const PsxTexture* t : vram.cluts) st.clutBytes += t->palette.size() * 2;
     for (const FontSheet& f : fontSheets) st.fontBytes += f.vramBytes().size();
     st.spuEnd = kSpuStart;
-    for (const std::vector<uint8_t>& d : audioData) st.spuEnd = ((st.spuEnd + 15) & ~size_t(15)) + ((d.size() + 15) & ~size_t(15));
+    for (const std::vector<uint8_t>& d : audioData)
+        st.spuEnd = ((st.spuEnd + 15) & ~size_t(15)) + ((d.size() + 15) & ~size_t(15));
     for (const ExpObject& e : exporters) st.triangles += int(e.tris.size());
     if (objectsBindRam(st)) res.warnings.push_back(objectRamWarning(st));
     if (reverbOverflowsSpu(st)) res.warnings.push_back(reverbSpuWarning(st));

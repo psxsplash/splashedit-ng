@@ -51,7 +51,8 @@ void testScreenFxFontBin() {
 
 void testTimelinePreview() {
     using splash::TrackType;
-    auto keyed = [](TrackType type, const char* target, std::initializer_list<std::pair<int, std::array<float, 3>>> keys) {
+    auto keyed = [](TrackType type, const char* target,
+                    std::initializer_list<std::pair<int, std::array<float, 3>>> keys) {
         splash::CutsceneTrack t;
         t.type = type;
         t.target = target;
@@ -106,7 +107,8 @@ void testTimelinePreview() {
     CHECK(p.objects["A"].position && nearQ(*p.objects["A"].position, {5, 0, 0}) && !p.objects["A"].rotation);
     CHECK(p.objects["B1"].rotation && nearQ(*p.objects["B1"].rotation, {0, 45, 0}));
     CHECK(p.objects["C"].active == false && editor::samplePreview(d, ref, 4).objects["C"].active == true);
-    CHECK(p.cameraPosition && nearQ(*p.cameraPosition, {5, 3, -10}) && p.cameraRotation && nearQ(*p.cameraRotation, {10, 0, 0}));
+    CHECK(p.cameraPosition && nearQ(*p.cameraPosition, {5, 3, -10}) && p.cameraRotation &&
+          nearQ(*p.cameraRotation, {10, 0, 0}));
     CHECK(editor::samplePreview(d, ref, 5) == p && !(editor::samplePreview(d, ref, 6) == p));
     CHECK(editor::samplePreview(d, {editor::SeqKind::Cutscene, 3}, 5).empty());
     CHECK(editor::samplePreview(d, {editor::SeqKind::Animation, 0}, 5).empty());
@@ -130,7 +132,8 @@ void testTimelinePreview() {
 // A track that leaves axes alone, or whose keys are offsets from the start (#375).
 void testTrackAxes() {
     using splash::TrackType;
-    auto keyed = [](TrackType type, const char* target, std::initializer_list<std::pair<int, std::array<float, 3>>> keys) {
+    auto keyed = [](TrackType type, const char* target,
+                    std::initializer_list<std::pair<int, std::array<float, 3>>> keys) {
         splash::CutsceneTrack t;
         t.type = type;
         t.target = target;
@@ -167,7 +170,8 @@ void testTrackAxes() {
     CHECK(!editor::setTrackAxes(d, ref, 0, 5, false) && !editor::setTrackAxes(d, ref, 2, 1, false));
 
     // Offsets: the keys are converted, the motion is the same, and follows the object.
-    CHECK(editor::setTrackAxes(d, ref, 0, 0, true) && close(at(0, 0), 1, 2, 3) && close(at(0, 10), 5, 4, 3) && close(at(0, 5), 3, 3, 3));
+    CHECK(editor::setTrackAxes(d, ref, 0, 0, true) && close(at(0, 0), 1, 2, 3) && close(at(0, 10), 5, 4, 3) &&
+          close(at(0, 5), 3, 3, 3));
     CHECK(near3(tracks()[0].keyframes[1].value, 4, 2, 0));
     CHECK(editor::setTrackAxes(d, ref, 1, 0, true) && close(at(1, 0), 0, 30, 0) && close(at(1, 10), 0, 300, 0));
     CHECK(near3(tracks()[1].keyframes[0].value, 0, 0, 0));

@@ -22,9 +22,8 @@ struct Vec3 {
     int64_t x, y, z;
 };
 
-constexpr int16_t kRT[3][3] = {{0x0ffb, 0x0000, int16_t(0xff44)},
-                               {int16_t(0xffb7), 0x0ebc, int16_t(0xf9ca)},
-                               {0x00ad, 0x0637, 0x0eb7}};
+constexpr int16_t kRT[3][3] = {
+    {0x0ffb, 0x0000, int16_t(0xff44)}, {int16_t(0xffb7), 0x0ebc, int16_t(0xf9ca)}, {0x00ad, 0x0637, 0x0eb7}};
 constexpr int32_t kTR[3] = {0, -340, 5888};
 constexpr int64_t kH = 1024, kOFX = 320 << 16, kOFY = 240 << 16;
 constexpr int16_t kLLM[3][3] = {{0, 0, 0x0fa0}, {0, -0x0fa0, 0}, {-0x0fa0, 0, 0}};
@@ -86,7 +85,8 @@ void ncds(const Vec3& n, const uint8_t rgb[3], int64_t ir0, uint8_t out[3]) {
     int64_t ir[3], t[3];
     for (int i = 0; i < 3; i++) t[i] = sat((kLLM[i][0] * n.x + kLLM[i][1] * n.y + kLLM[i][2] * n.z) >> 12, 0, 0x7fff);
     for (int i = 0; i < 3; i++)
-        ir[i] = sat(((int64_t(kBK[i]) << 12) + kLCM[i][0] * t[0] + kLCM[i][1] * t[1] + kLCM[i][2] * t[2]) >> 12, 0, 0x7fff);
+        ir[i] =
+            sat(((int64_t(kBK[i]) << 12) + kLCM[i][0] * t[0] + kLCM[i][1] * t[1] + kLCM[i][2] * t[2]) >> 12, 0, 0x7fff);
     for (int i = 0; i < 3; i++) {
         int64_t mac = (int64_t(rgb[i]) * ir[i]) << 4;
         const int64_t far = sat(((int64_t(kFC[i]) << 12) - mac) >> 12, -0x8000, 0x7fff);
@@ -97,7 +97,9 @@ void ncds(const Vec3& n, const uint8_t rgb[3], int64_t ir0, uint8_t out[3]) {
 
 // ---- TMD ------------------------------------------------------------------
 
-uint32_t rd32(const uint8_t* p) { return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24; }
+uint32_t rd32(const uint8_t* p) {
+    return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
+}
 uint16_t rd16(const uint8_t* p) { return uint16_t(p[0] | p[1] << 8); }
 Vec3 rdVec(const uint8_t* p) { return {int16_t(rd16(p)), int16_t(rd16(p + 2)), int16_t(rd16(p + 4))}; }
 
@@ -135,13 +137,15 @@ struct Face {
         top = 0, bottom = 0;
         for (char c : s) {
             int x0, y0, x1, y1;
-            if (stbtt_GetCodepointBox(&info, glyph(c), &x0, &y0, &x1, &y1)) top = std::max(top, y1), bottom = std::min(bottom, y0);
+            if (stbtt_GetCodepointBox(&info, glyph(c), &x0, &y0, &x1, &y1))
+                top = std::max(top, y1), bottom = std::min(bottom, y0);
         }
     }
     // Draws `s` with its pen starting at x, baseline at y, `px` pixels per em,
     // `track` extra pixels after each glyph, `space` (when >= 0) the space's
     // advance. Returns the pen's end.
-    float draw(gpuraster::Gpu& gpu, const std::string& s, float x, float y, float px, float track = 0, float space = -1) const {
+    float draw(gpuraster::Gpu& gpu, const std::string& s, float x, float y, float px, float track = 0,
+               float space = -1) const {
         const float scale = stbtt_ScaleForMappingEmToPixels(&info, px);
         const int by = int(std::floor(y));
         for (size_t i = 0; i < s.size(); i++) {
@@ -201,8 +205,10 @@ void drawLicenceText(gpuraster::Gpu& gpu, const Face& face, const uint8_t* lba4,
     const std::string rest = chunk(64, std::string::npos);
     int d = 22;
     float restX = 576;
-    if (rest.size() == 3) d = -4, restX = 532;
-    else if (rest.size() == 6) d = -14, restX = 530;
+    if (rest.size() == 3)
+        d = -4, restX = 532;
+    else if (rest.size() == 6)
+        d = -14, restX = 530;
     struct Piece {
         std::string text;
         float cx, cy;
@@ -241,9 +247,12 @@ void drawWordmark(gpuraster::Gpu& gpu, const Face& bold, const Face& regular) {
 
 const char* licenceSimRegionLine(LicenceRegion region) {
     switch (region) {
-        case LicenceRegion::America: return "SCEA";
-        case LicenceRegion::Europe: return "SCEE";
-        default: return "SCEI";
+        case LicenceRegion::America:
+            return "SCEA";
+        case LicenceRegion::Europe:
+            return "SCEE";
+        default:
+            return "SCEI";
     }
 }
 
@@ -310,7 +319,8 @@ bool simulateLicence(const std::vector<LicenceSector>& sectors, std::vector<uint
         st.trianglesDrawn++;
     }
     for (int z = kOtSize - 1; z >= 0; z--)
-        for (auto it = ot[size_t(z)].rbegin(); it != ot[size_t(z)].rend(); ++it) list.commands.push_back(std::move(*it));
+        for (auto it = ot[size_t(z)].rbegin(); it != ot[size_t(z)].rend(); ++it)
+            list.commands.push_back(std::move(*it));
 
     gpuraster::Gpu gpu;
     gpu.options = gpuraster::Options::redux();
@@ -319,7 +329,8 @@ bool simulateLicence(const std::vector<LicenceSector>& sectors, std::vector<uint
     if (!options.fontDir.empty()) {
         const Face regular(options.fontDir / "Inter-Regular.ttf"), bold(options.fontDir / "Inter-SemiBold.ttf");
         const LicenceRegion region = options.region >= 0 ? LicenceRegion(options.region) : licenceRegionOf(sectors);
-        if (regular.ok && sectors.size() > 4) drawLicenceText(gpu, regular, sectors[4].data, licenceSimRegionLine(region));
+        if (regular.ok && sectors.size() > 4)
+            drawLicenceText(gpu, regular, sectors[4].data, licenceSimRegionLine(region));
         if (bold.ok && regular.ok) drawWordmark(gpu, bold, regular);
     }
 

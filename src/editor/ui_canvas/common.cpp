@@ -1,8 +1,6 @@
-#include "editor/ui_canvas.hh"
-
 #include <algorithm>
-#include <climits>
 #include <cctype>
+#include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -10,6 +8,7 @@
 #include <system_error>
 
 #include "editor/document.hh"
+#include "editor/ui_canvas.hh"
 #include "editor/ui_canvas/internal.hh"
 #include "font.hh"
 #include "splashpack.hh"
@@ -22,7 +21,6 @@ using namespace detail;
 using splash::UICanvas;
 using splash::UIElement;
 using splash::UIElementType;
-
 
 namespace detail {
 
@@ -54,11 +52,12 @@ size_t utf16Units(const std::string& s) {
 }
 
 bool sameElement(const UIElement& a, const UIElement& b) {
-    return a.type == b.type && a.name == b.name && a.visible == b.visible && a.rect == b.rect && a.anchorMin == b.anchorMin &&
-           a.anchorMax == b.anchorMax && a.color == b.color && a.blend == b.blend && a.text == b.text && a.font == b.font && a.align == b.align && a.textKey == b.textKey && a.from == b.from &&
+    return a.type == b.type && a.name == b.name && a.visible == b.visible && a.rect == b.rect &&
+           a.anchorMin == b.anchorMin && a.anchorMax == b.anchorMax && a.color == b.color && a.blend == b.blend &&
+           a.text == b.text && a.font == b.font && a.align == b.align && a.textKey == b.textKey && a.from == b.from &&
            a.to == b.to && a.background == b.background && a.value == b.value && a.texture == b.texture &&
-           a.bitDepth == b.bitDepth && a.cutout == b.cutout && a.sheet == b.sheet && a.cell == b.cell && a.points == b.points &&
-           a.vertexColors == b.vertexColors && a.uv == b.uv && a.unknown == b.unknown;
+           a.bitDepth == b.bitDepth && a.cutout == b.cutout && a.sheet == b.sheet && a.cell == b.cell &&
+           a.points == b.points && a.vertexColors == b.vertexColors && a.uv == b.uv && a.unknown == b.unknown;
 }
 
 bool sameCanvas(const UICanvas& a, const UICanvas& b) {
@@ -76,13 +75,19 @@ namespace {
 // Also the scene's loading canvas name, which follows a rename of that canvas,
 // and the scene's fonts, which text elements refer to by name.
 class UiCommand : public Command {
-public:
+  public:
     UiCommand(std::vector<UICanvas> before, std::vector<UICanvas> after, Document::UiSelection selBefore,
               Document::UiSelection selAfter, std::string key, std::string loadBefore, std::string loadAfter,
               std::vector<splash::UIFont> fontsBefore, std::vector<splash::UIFont> fontsAfter)
-        : m_before(std::move(before)), m_after(std::move(after)), m_selBefore(selBefore), m_selAfter(selAfter),
-          m_key(std::move(key)), m_loadBefore(std::move(loadBefore)), m_loadAfter(std::move(loadAfter)),
-          m_fontsBefore(std::move(fontsBefore)), m_fontsAfter(std::move(fontsAfter)) {}
+        : m_before(std::move(before)),
+          m_after(std::move(after)),
+          m_selBefore(selBefore),
+          m_selAfter(selAfter),
+          m_key(std::move(key)),
+          m_loadBefore(std::move(loadBefore)),
+          m_loadAfter(std::move(loadAfter)),
+          m_fontsBefore(std::move(fontsBefore)),
+          m_fontsAfter(std::move(fontsAfter)) {}
     void apply(Document& doc) override {
         doc.canvasesMut() = m_after;
         doc.settingsMut().loadingCanvas = m_loadAfter;
@@ -105,7 +110,7 @@ public:
         return true;
     }
 
-private:
+  private:
     std::vector<UICanvas> m_before, m_after;
     Document::UiSelection m_selBefore, m_selAfter;
     std::string m_key, m_loadBefore, m_loadAfter;
@@ -118,15 +123,17 @@ private:
 void commit(Document& doc, std::vector<UICanvas> after, Document::UiSelection sel, const std::string& key,
             const std::string* loading, const std::vector<splash::UIFont>* fonts) {
     const std::string& now = doc.scene().settings.loadingCanvas;
-    doc.execute(std::make_unique<UiCommand>(doc.scene().canvases, std::move(after), doc.uiSelection(), sel, key, now,
-                                            loading ? *loading : now, doc.scene().fonts, fonts ? *fonts : doc.scene().fonts),
-                !key.empty());
+    doc.execute(
+        std::make_unique<UiCommand>(doc.scene().canvases, std::move(after), doc.uiSelection(), sel, key, now,
+                                    loading ? *loading : now, doc.scene().fonts, fonts ? *fonts : doc.scene().fonts),
+        !key.empty());
 }
 
 bool sameFont(const splash::UIFont& a, const splash::UIFont& b) {
-    return a.name == b.name && a.source == b.source && a.size == b.size && a.bitmap == b.bitmap && a.glyphWidth == b.glyphWidth &&
-           a.glyphHeight == b.glyphHeight && a.monospace == b.monospace && a.gap == b.gap && a.advances == b.advances &&
-           a.greyLevels == b.greyLevels && a.shared == b.shared && a.extra == b.extra;
+    return a.name == b.name && a.source == b.source && a.size == b.size && a.bitmap == b.bitmap &&
+           a.glyphWidth == b.glyphWidth && a.glyphHeight == b.glyphHeight && a.monospace == b.monospace &&
+           a.gap == b.gap && a.advances == b.advances && a.greyLevels == b.greyLevels && a.shared == b.shared &&
+           a.extra == b.extra;
 }
 
 bool validCanvas(const Document& doc, int c) { return c >= 0 && c < int(doc.scene().canvases.size()); }
@@ -140,7 +147,8 @@ int splitNumbered(const std::string& name, std::string* base) {
         size_t open = name.rfind(" (");
         if (open != std::string::npos && open + 2 < name.size() - 1) {
             std::string digits = name.substr(open + 2, name.size() - open - 3);
-            if (std::all_of(digits.begin(), digits.end(), [](char ch) { return ch >= '0' && ch <= '9'; }) && digits.size() < 7) {
+            if (std::all_of(digits.begin(), digits.end(), [](char ch) { return ch >= '0' && ch <= '9'; }) &&
+                digits.size() < 7) {
                 *base = name.substr(0, open);
                 return std::atoi(digits.c_str());
             }

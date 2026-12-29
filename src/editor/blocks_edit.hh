@@ -70,20 +70,20 @@ struct Rect {
 };
 
 struct Metrics {
-    float text = 13;        // label text height
-    float row = 32;         // a statement's minimum row height
-    float padX = 10;        // a statement's padding left and right
-    float padY = 6;         // around the tallest thing in a row
-    float gap = 6;          // between the pieces of a label
-    float slotH = 20;       // an empty slot, a field, a literal
-    float slotW = 28;       // an empty slot's width, the least a field takes
-    float wellPad = 7;      // text inside a field or literal, left and right
+    float text = 13;    // label text height
+    float row = 32;     // a statement's minimum row height
+    float padX = 10;    // a statement's padding left and right
+    float padY = 6;     // around the tallest thing in a row
+    float gap = 6;      // between the pieces of a label
+    float slotH = 20;   // an empty slot, a field, a literal
+    float slotW = 28;   // an empty slot's width, the least a field takes
+    float wellPad = 7;  // text inside a field or literal, left and right
     float reporterPadX = 8;
-    float hatTop = 12;      // the hat's cap, over its row
-    float mouthIndent = 16; // a C block's arm
-    float mouthMin = 20;    // an empty mouth's height
-    float arm = 14;         // a C block's bottom arm
-    float minW = 60;        // a statement's least width
+    float hatTop = 12;       // the hat's cap, over its row
+    float mouthIndent = 16;  // a C block's arm
+    float mouthMin = 20;     // an empty mouth's height
+    float arm = 14;          // a C block's bottom arm
+    float minW = 60;         // a statement's least width
 };
 // Width of `text` in the label font.
 using TextWidth = std::function<float(std::string_view)>;
@@ -92,8 +92,8 @@ using TextWidth = std::function<float(std::string_view)>;
 struct Piece {
     enum Kind { Text, Field, Slot } kind = Text;
     Rect rect;
-    std::string text;  // Text: the words
-    int arg = -1;      // Slot: the input
+    std::string text;          // Text: the words
+    int arg = -1;              // Slot: the input
     bool filled = false;       // Slot: a reporter sits in it (laid out as its own box)
     bool placeholder = false;  // Field: empty, `text` says what goes there
     bool player = false;       // Field: the block's player, not its field
@@ -104,16 +104,16 @@ struct BlockBox {
     std::string op;
     BlockKind kind = BlockKind::Statement;
     std::string_view category;
-    Rect rect;                // the whole block, bodies included
-    std::vector<Rect> parts;  // what the block itself covers: its rows and arm (a C block's mouths are not its own)
-    std::vector<Rect> mouths; // one per body: where its blocks go
-    std::vector<Rect> slots;  // one per input: the empty well, or the reporter in it
+    Rect rect;                 // the whole block, bodies included
+    std::vector<Rect> parts;   // what the block itself covers: its rows and arm (a C block's mouths are not its own)
+    std::vector<Rect> mouths;  // one per body: where its blocks go
+    std::vector<Rect> slots;   // one per input: the empty well, or the reporter in it
     std::vector<Piece> pieces;
     bool hasField = false;
-    Rect field;               // the field's well (a literal's: the whole block)
+    Rect field;  // the field's well (a literal's: the whole block)
     bool hasPlayer = false;
-    Rect player;              // the player's well
-    int depth = 0;            // how many blocks hold it
+    Rect player;    // the player's well
+    int depth = 0;  // how many blocks hold it
     // What touches it, for drawing square corners there: a block above it
     // (or the C block's row over a body), one under it, the arm left of a body.
     bool above = false, below = false, inBody = false;
@@ -141,7 +141,7 @@ std::pair<float, float> stackSize(const BlockStack& st, const TextWidth& tw, con
 // else the block. A C block's mouth is not the C block.
 struct Hit {
     enum Kind { None, Block, Slot, Field } kind = None;
-    Path path;    // the block (Slot: the block with the slot)
+    Path path;  // the block (Slot: the block with the slot)
     int slot = -1;
     bool player = false;  // Field: the player's well
 };
@@ -182,11 +182,13 @@ struct Target {
 bool canDrop(const BlockScript& s, const BlockStack& fragment, const Target& t);
 // The script with `fragment` at `t`, or nothing when canDrop() refuses.
 // `placed` gets the path of the fragment's first block.
-std::optional<BlockScript> dropStack(const BlockScript& s, const BlockStack& fragment, const Target& t, Path* placed = nullptr);
+std::optional<BlockScript> dropStack(const BlockScript& s, const BlockStack& fragment, const Target& t,
+                                     Path* placed = nullptr);
 // A reporter into input `arg` of the block at `p`. An input holding a
 // literal takes the new reporter in its place; one holding any other
 // reporter pops it out as a loose stack at x, y.
-std::optional<BlockScript> dropReporter(const BlockScript& s, const Block& reporter, const Path& p, int arg, float x, float y);
+std::optional<BlockScript> dropReporter(const BlockScript& s, const Block& reporter, const Path& p, int arg, float x,
+                                        float y);
 std::optional<BlockScript> setField(const BlockScript& s, const Path& p, const std::string& value);
 // The player's well shows "1" to "8" ("1" when unset); a hat's "anyone" or
 // "player 3". playerChoices lists what setPlayer takes: "1" to "8", and
@@ -200,8 +202,8 @@ std::optional<BlockScript> setPlayer(const BlockScript& s, const Path& p, const 
 // The nearest place `fragment`, its top left at fx, fy on the canvas, snaps
 // to within `radius` that canDrop() allows; None when there is none. `l` is
 // layout(s).
-Target findTarget(const BlockScript& s, const Layout& l, const BlockStack& fragment, float fx, float fy, const TextWidth& tw,
-                  const Metrics& m = {}, float radius = 28);
+Target findTarget(const BlockScript& s, const Layout& l, const BlockStack& fragment, float fx, float fy,
+                  const TextWidth& tw, const Metrics& m = {}, float radius = 28);
 
 // --- Variables ----------------------------------------------------------------
 
@@ -227,7 +229,7 @@ std::optional<BlockScript> deleteVariable(const BlockScript& s, int i, std::stri
 
 // A tab's undo: the whole script before and after each committed edit.
 class History {
-public:
+  public:
     explicit History(BlockScript initial = {}) : m_now(std::move(initial)) {}
     const BlockScript& current() const { return m_now; }
     // A step, unless `next` is what there is already. True when it took one.
@@ -240,7 +242,7 @@ public:
     void reset(BlockScript s);
     static constexpr size_t kMax = 1000;
 
-private:
+  private:
     std::vector<BlockScript> m_past, m_future;
     BlockScript m_now;
 };

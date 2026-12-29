@@ -4,13 +4,9 @@
 
 namespace editor {
 
-void restartLog(LogView& v) {
-    v.clearedAt = 0;
-}
+void restartLog(LogView& v) { v.clearedAt = 0; }
 
-static char lower(char c) {
-    return (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : c;
-}
+static char lower(char c) { return (c >= 'A' && c <= 'Z') ? char(c - 'A' + 'a') : c; }
 
 bool containsNoCase(const std::string& line, const std::string& needle) {
     if (needle.empty()) return true;
@@ -19,13 +15,9 @@ bool containsNoCase(const std::string& line, const std::string& needle) {
     return it != line.end();
 }
 
-static uint64_t clearPoint(uint64_t total, const LogView& v) {
-    return total < v.clearedAt ? 0 : v.clearedAt;
-}
+static uint64_t clearPoint(uint64_t total, const LogView& v) { return total < v.clearedAt ? 0 : v.clearedAt; }
 
-uint64_t linesSinceClear(uint64_t total, const LogView& v) {
-    return total - clearPoint(total, v);
-}
+uint64_t linesSinceClear(uint64_t total, const LogView& v) { return total - clearPoint(total, v); }
 
 std::vector<size_t> visibleLines(const std::deque<std::string>& lines, uint64_t total, const LogView& v) {
     std::vector<size_t> out;

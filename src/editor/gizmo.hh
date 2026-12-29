@@ -35,7 +35,8 @@ struct SnapSteps {
 };
 // Each step held to what its field takes; one that is not a number becomes the usual one.
 SnapSteps clampSnapSteps(SnapSteps s);
-constexpr float kMinMoveSnap = 0.01f, kMaxMoveSnap = 100, kMinTurnSnap = 0.1f, kMaxTurnSnap = 180, kMinScaleSnap = 0.01f, kMaxScaleSnap = 10;
+constexpr float kMinMoveSnap = 0.01f, kMaxMoveSnap = 100, kMinTurnSnap = 0.1f, kMaxTurnSnap = 180,
+                kMinScaleSnap = 0.01f, kMaxScaleSnap = 10;
 // Smallest scale magnitude the gizmo produces: a scale never reaches zero.
 constexpr float kMinScale = 0.01f;
 

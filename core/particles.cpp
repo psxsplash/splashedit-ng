@@ -44,7 +44,7 @@ Record particleRecord(const std::string& name, const ParticleEmitterComponent& p
     Record r;
     r.name = name;
     if (!(gte > 0)) gte = 100.f;
-    const double unit = 4096.0 / gte;                       // 20.12 per metre
+    const double unit = 4096.0 / gte;                        // 20.12 per metre
     const double perTick = unit * 4096.0 / kTicksPerSecond;  // P12 per tick, per metre per second
     if (gameObject == kNoObject) {
         const Vec3 p = localToWorld.position();
@@ -55,7 +55,8 @@ Record particleRecord(const std::string& name, const ParticleEmitterComponent& p
     r.spread = {clampI32(std::fabs(pe.spread.x) * perTick), clampI32(std::fabs(pe.spread.y) * perTick),
                 clampI32(std::fabs(pe.spread.z) * perTick)};
     r.gravity = clampI32(pe.gravity * perTick / kTicksPerSecond);
-    r.rate = uint32_t(std::clamp<double>(std::llround(std::max(0.f, pe.rate) * 65536.0 / kTicksPerSecond), 0, 4294967295.0));
+    r.rate =
+        uint32_t(std::clamp<double>(std::llround(std::max(0.f, pe.rate) * 65536.0 / kTicksPerSecond), 0, 4294967295.0));
     r.lifetime = clampU16(pe.lifetime * kTicksPerSecond, 1);
     r.maxParticles = uint16_t(std::clamp(pe.maxParticles, 1, kMaxPerEmitter));
     r.burst = uint16_t(std::clamp(pe.burst, 0, 65535));
@@ -132,8 +133,10 @@ uint8_t colorAt(uint8_t start, uint8_t end, uint16_t age, uint16_t lifetime) {
 uint8_t animCell(uint8_t firstFrame, uint8_t frameCount, uint8_t frameDuration, bool loop, uint16_t age) {
     if (frameCount == 0) return firstFrame;
     uint32_t i = frameDuration ? age / frameDuration : 0;
-    if (loop) i %= frameCount;
-    else if (i >= frameCount) i = frameCount - 1u;
+    if (loop)
+        i %= frameCount;
+    else if (i >= frameCount)
+        i = frameCount - 1u;
     return uint8_t(firstFrame + i);
 }
 
@@ -153,12 +156,18 @@ void runCommands(const Record& r, const std::vector<Command>& commands, State& e
         for (const Command& c : commands) {
             if (c.frame != f) continue;
             switch (ParticleAction(c.action)) {
-                case ParticleAction::Stop: e.playing = false; break;
-                case ParticleAction::Play: play(r, e); break;
+                case ParticleAction::Stop:
+                    e.playing = false;
+                    break;
+                case ParticleAction::Play:
+                    play(r, e);
+                    break;
                 case ParticleAction::Burst:
                     for (int i = 0; i < c.count && e.count < r.maxParticles; i++) spawn(r, e);
                     break;
-                case ParticleAction::Clear: e.head = e.count = 0; break;
+                case ParticleAction::Clear:
+                    e.head = e.count = 0;
+                    break;
             }
         }
     }

@@ -1,13 +1,13 @@
 #include "simplify.hh"
 
+#include <meshoptimizer.h>
+
 #include <algorithm>
 #include <array>
 #include <cfloat>
 #include <cmath>
 #include <cstring>
 #include <vector>
-
-#include <meshoptimizer.h>
 
 namespace splash {
 
@@ -62,8 +62,8 @@ Welded weld(const Mesh& mesh, int triangles) {
     }
     Welded w;
     std::vector<unsigned int> remap(corners.size());
-    const size_t unique =
-        meshopt_generateVertexRemap(remap.data(), nullptr, corners.size(), corners.data(), corners.size(), sizeof(Vertex));
+    const size_t unique = meshopt_generateVertexRemap(remap.data(), nullptr, corners.size(), corners.data(),
+                                                      corners.size(), sizeof(Vertex));
     w.verts.resize(unique);
     meshopt_remapVertexBuffer(w.verts.data(), corners.data(), corners.size(), sizeof(Vertex), remap.data());
     w.indices.resize(corners.size());
@@ -79,7 +79,8 @@ Welded weld(const Mesh& mesh, int triangles) {
     if (hasUv) {
         double area = 0;
         for (size_t t = 0; t < w.indices.size(); t += 3) {
-            const float *a = w.verts[w.indices[t]].uv, *b = w.verts[w.indices[t + 1]].uv, *c = w.verts[w.indices[t + 2]].uv;
+            const float *a = w.verts[w.indices[t]].uv, *b = w.verts[w.indices[t + 1]].uv,
+                        *c = w.verts[w.indices[t + 2]].uv;
             area += std::fabs(double(b[0] - a[0]) * (c[1] - a[1]) - double(c[0] - a[0]) * (b[1] - a[1])) * 0.5;
         }
         const double mean = area / double(w.indices.size() / 3);
@@ -125,9 +126,9 @@ std::vector<unsigned int> simplify(const Welded& w, int target, bool permissive,
     }
     std::vector<unsigned int> out(w.indices.size());
     out.resize(meshopt_simplifyWithAttributes(out.data(), w.indices.data(), w.indices.size(), w.positions.data(), n,
-                                              sizeof(float) * 3, w.attrs.data(), sizeof(float) * stride, w.weights.data(),
-                                              stride, permissive ? locks.data() : nullptr, size_t(target) * 3, FLT_MAX,
-                                              options, &error));
+                                              sizeof(float) * 3, w.attrs.data(), sizeof(float) * stride,
+                                              w.weights.data(), stride, permissive ? locks.data() : nullptr,
+                                              size_t(target) * 3, FLT_MAX, options, &error));
     return out;
 }
 

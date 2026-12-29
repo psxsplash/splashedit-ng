@@ -1,22 +1,20 @@
-#include "editor/project.hh"
-
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <exception>
 #include <fstream>
 #include <iterator>
 #include <mutex>
+#include <nlohmann/json.hpp>
 #include <set>
 #include <system_error>
 
-#include <nlohmann/json.hpp>
-
 #include "blocks.hh"
 #include "editor/catalog.hh"
+#include "editor/project.hh"
 #include "editor/project/internal.hh"
 #include "editor/skin_clips.hh"
 #include "project_file.hh"
@@ -48,13 +46,21 @@ fs::path firstScene(const fs::path& project) {
 }
 
 std::vector<fs::path> loadBuildList(const fs::path& project) { return splash::readProjectScenes(project); }
-bool saveBuildList(const fs::path& project, const std::vector<fs::path>& list) { return splash::writeProjectScenes(project, list); }
+bool saveBuildList(const fs::path& project, const std::vector<fs::path>& list) {
+    return splash::writeProjectScenes(project, list);
+}
 splash::VramSettings loadVramSettings(const fs::path& project) { return splash::readProjectVram(project); }
-bool saveVramSettings(const fs::path& project, const splash::VramSettings& vs) { return splash::writeProjectVram(project, vs); }
+bool saveVramSettings(const fs::path& project, const splash::VramSettings& vs) {
+    return splash::writeProjectVram(project, vs);
+}
 splash::DiscSettings loadDiscSettings(const fs::path& project) { return splash::readProjectDisc(project); }
-bool saveDiscSettings(const fs::path& project, const splash::DiscSettings& s) { return splash::writeProjectDisc(project, s); }
+bool saveDiscSettings(const fs::path& project, const splash::DiscSettings& s) {
+    return splash::writeProjectDisc(project, s);
+}
 splash::PlayerSettings loadPlayerSettings(const fs::path& project) { return splash::readProjectPlayer(project); }
-bool savePlayerSettings(const fs::path& project, const splash::PlayerSettings& s) { return splash::writeProjectPlayer(project, s); }
+bool savePlayerSettings(const fs::path& project, const splash::PlayerSettings& s) {
+    return splash::writeProjectPlayer(project, s);
+}
 
 std::vector<fs::path> buildScenes(const fs::path& project, const fs::path& openScene) {
     std::vector<fs::path> out;

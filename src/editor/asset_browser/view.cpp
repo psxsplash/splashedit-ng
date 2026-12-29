@@ -1,5 +1,3 @@
-#include "editor/asset_browser_view.hh"
-
 #include <SDL3/SDL.h>
 #include <stb_image.h>
 
@@ -9,6 +7,8 @@
 #include <optional>
 #include <set>
 
+#include "editor/asset_browser/view_internal.hh"
+#include "editor/asset_browser_view.hh"
 #include "editor/document.hh"
 #include "editor/project.hh"
 #include "gl.h"
@@ -16,7 +16,6 @@
 #include "ui/texture_image.h"
 #include "ui/theme.h"
 #include "ui/widgets.h"
-#include "editor/asset_browser/view_internal.hh"
 
 namespace ui {
 
@@ -73,7 +72,9 @@ void AssetBrowser::draw(ImDrawList* dl, editor::Document& doc) {
             // A project just opened has no undo step that could bring old
             // deletes back: what has lain in its trash for a month goes.
             if (int n = editor::emptyOldTrash(doc.projectRoot(), fs::file_time_type::clock::now()))
-                notice("Emptied " + std::to_string(n) + (n == 1 ? " delete" : " deletes") + " older than 30 days from the project's .trash", false);
+                notice("Emptied " + std::to_string(n) + (n == 1 ? " delete" : " deletes") +
+                           " older than 30 days from the project's .trash",
+                       false);
         }
         if (m_index.scan(doc.projectRoot())) {
             if (!m_folder.empty() && !m_index.find(m_folder)) m_folder.clear();
@@ -120,7 +121,8 @@ void AssetBrowser::draw(ImDrawList* dl, editor::Document& doc) {
         dl->AddLine(ImVec2(body.Min.x, body.Min.y), ImVec2(body.Max.x, body.Min.y), color::border);
         if (doc.projectRoot().empty()) {
             Fonts& f = fonts();
-            textCentered(dl, body, f.regular, type::body, color::textFaint, "Open or create a project to see its files here.");
+            textCentered(dl, body, f.regular, type::body, color::textFaint,
+                         "Open or create a project to see its files here.");
             m_shown.clear();
         } else {
             const ImRect tree(body.Min + ImVec2(0, 1), ImVec2(body.Min.x + kTreeW, body.Max.y));
@@ -132,7 +134,8 @@ void AssetBrowser::draw(ImDrawList* dl, editor::Document& doc) {
         }
         // Keys while the panel has the keyboard.
         const AssetEntry* sel = m_index.find(m_selected);
-        if (m_focused && sel && !hasKeyboard() && !io.WantTextInput && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) {
+        if (m_focused && sel && !hasKeyboard() && !io.WantTextInput &&
+            !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) {
             if (ImGui::IsKeyPressed(ImGuiKey_F2, false)) {
                 m_menuFor = m_selected;
                 if (!sel->madeBy.empty() || holdsOpenScene(*sel)) {
@@ -146,10 +149,12 @@ void AssetBrowser::draw(ImDrawList* dl, editor::Document& doc) {
             }
             if (ImGui::IsKeyPressed(ImGuiKey_Delete, false)) {
                 m_askFor = m_selected;
-                m_ask = m_refs.to(m_index, m_selected).empty() && !holdsOpenScene(*sel) ? Ask::Delete : Ask::CannotDelete;
+                m_ask =
+                    m_refs.to(m_index, m_selected).empty() && !holdsOpenScene(*sel) ? Ask::Delete : Ask::CannotDelete;
                 m_openAsk = true;
             }
-            if (ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false)) openEntry(*sel);
+            if (ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false))
+                openEntry(*sel);
         }
     }
     menu(doc);
@@ -200,10 +205,10 @@ void AssetBrowser::draw(ImDrawList* dl, editor::Document& doc) {
         ImRect tag(at, at + ImVec2(ts.x + 40, 28));
         fg->AddRectFilled(tag.Min, tag.Max, color::raised, radius::field);
         fg->AddRect(tag.Min, tag.Max, color::borderStrong, radius::field);
-        text(fg, ImVec2(tag.Min.x + space::sm, centerY(f.medium, type::icon, tag.Min.y, tag.Max.y)), f.medium, type::icon - 1,
-             typeColor(e->type), typeIcon(e->type));
-        text(fg, ImVec2(tag.Min.x + 30, centerY(f.medium, type::body, tag.Min.y, tag.Max.y)), f.medium, type::body, color::text,
-             e->name.c_str());
+        text(fg, ImVec2(tag.Min.x + space::sm, centerY(f.medium, type::icon, tag.Min.y, tag.Max.y)), f.medium,
+             type::icon - 1, typeColor(e->type), typeIcon(e->type));
+        text(fg, ImVec2(tag.Min.x + 30, centerY(f.medium, type::body, tag.Min.y, tag.Max.y)), f.medium, type::body,
+             color::text, e->name.c_str());
     }
 }
 
@@ -242,7 +247,8 @@ void AssetBrowser::after(editor::Document& doc, const editor::AssetOp& op, const
     std::vector<std::string> recheck;
     for (const std::string& p : op.touched) {
         const AssetType t = editor::classifyAsset(fs::path(p));
-        if (t == AssetType::Mesh || t == AssetType::Texture || t == AssetType::Script || t == AssetType::Audio || t == AssetType::Animation)
+        if (t == AssetType::Mesh || t == AssetType::Texture || t == AssetType::Script || t == AssetType::Audio ||
+            t == AssetType::Animation)
             recheck.push_back(p);
         m_thumbs.erase(p);
     }
@@ -260,18 +266,22 @@ editor::AssetOp AssetBrowser::convertBlocks(editor::Document& doc, const std::st
 
 void AssetBrowser::moveInto(editor::Document& doc, const std::string& asset, const std::string& folder) {
     const std::string name = baseName(asset);
-    editor::AssetOp op = editor::applyAssetPlan(doc, m_index, m_openScene, editor::planMove(m_index, m_refs, asset, folder, m_openScene));
+    editor::AssetOp op = editor::applyAssetPlan(doc, m_index, m_openScene,
+                                                editor::planMove(m_index, m_refs, asset, folder, m_openScene));
     if (!op.error.empty()) op.error = "Could not move " + name + ": " + op.error;
     if (op.error.empty() && op.touched.empty()) return;  // already there
-    after(doc, op, "Moved " + name + " to " + (folder.empty() ? projectName(m_index.project()) : folder) + updatedNote(op));
+    after(doc, op,
+          "Moved " + name + " to " + (folder.empty() ? projectName(m_index.project()) : folder) + updatedNote(op));
     if (op.error.empty()) {
-        if (m_folder == asset || m_folder.rfind(asset + "/", 0) == 0) m_folder = op.path + m_folder.substr(asset.size());
+        if (m_folder == asset || m_folder.rfind(asset + "/", 0) == 0)
+            m_folder = op.path + m_folder.substr(asset.size());
         m_selected = op.path;
     }
 }
 
 bool AssetBrowser::holdsOpenScene(const AssetEntry& e) const {
-    return !m_openScene.empty() && (e.path == m_openScene || (e.type == AssetType::Folder && m_openScene.rfind(e.path + "/", 0) == 0));
+    return !m_openScene.empty() &&
+           (e.path == m_openScene || (e.type == AssetType::Folder && m_openScene.rfind(e.path + "/", 0) == 0));
 }
 
 void AssetBrowser::commitRename(editor::Document& doc, const std::string& typed) {
@@ -279,7 +289,8 @@ void AssetBrowser::commitRename(editor::Document& doc, const std::string& typed)
     if (!e) return;
     const std::string old = e->name;
     if (typed == stemOf(*e) || typed == e->name) return;
-    editor::AssetOp op = editor::applyAssetPlan(doc, m_index, m_openScene, editor::planRename(m_index, m_refs, m_renaming, typed, m_openScene));
+    editor::AssetOp op = editor::applyAssetPlan(doc, m_index, m_openScene,
+                                                editor::planRename(m_index, m_refs, m_renaming, typed, m_openScene));
     if (!op.error.empty()) op.error = "Could not rename " + old + ": " + op.error;
     after(doc, op, "Renamed " + old + " to " + baseName(op.path) + updatedNote(op));
     if (op.error.empty()) {

@@ -1,19 +1,18 @@
 // core/sortcheck.hh: a scene drawn by the ordering table's rule and by true
 // depth, and what differs. A triangle's place in the table is its farthest
 // corner, so a long triangle in front loses to a short one behind it.
-#include "test_helpers.hh"
+#include <cmath>
 
 #include "navpoints.hh"
 #include "sortcheck.hh"
-
-#include <cmath>
+#include "test_helpers.hh"
 
 using namespace edtest;
+using splash::sortcheck::Options;
+using splash::sortcheck::Pair;
+using splash::sortcheck::Pixels;
 using splash::sortcheck::Tri;
 using splash::sortcheck::View;
-using splash::sortcheck::Options;
-using splash::sortcheck::Pixels;
-using splash::sortcheck::Pair;
 
 namespace {
 
@@ -100,8 +99,10 @@ void testSortNearFloor() {
             const float z = eyeY / down;
             floor++;
             const size_t i = size_t(y * kWidth + x);
-            if (px.truth[i] == Pixels::kNone) holes++;
-            else if (std::abs(px.truthZ[i] - z) > z * 0.02f) off++;
+            if (px.truth[i] == Pixels::kNone)
+                holes++;
+            else if (std::abs(px.truthZ[i] - z) > z * 0.02f)
+                off++;
         }
     CHECK(floor > 10000);
     CHECK(holes == 0);
@@ -118,7 +119,8 @@ void testSortAccumulate() {
     for (int strips : {1, 16}) {
         std::vector<Tri> t;
         for (int i = 0; i < strips; i++)
-            quad(t, 0, -200, -190 + 590.f * float(i) / float(strips), 200, -190 + 590.f * float(i + 1) / float(strips), 0);
+            quad(t, 0, -200, -190 + 590.f * float(i) / float(strips), 200, -190 + 590.f * float(i + 1) / float(strips),
+                 0);
         const splash::Vec3 a{-50, -80, 60}, b{50, -80, 60}, c{50, 0, 60}, d{-50, 0, 60};
         t.push_back({{a, c, b}, 1, false});
         t.push_back({{a, d, c}, 1, false});

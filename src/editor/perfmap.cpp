@@ -102,8 +102,9 @@ bool parsePerfLine(const std::string& raw, PerfLine* out) {
     uint32_t a = 0, b = 0;
     if (std::strncmp(p, "point ", 6) == 0) {
         uint32_t st = 0;
-        if (!field(p, "point", &a) || !field(p, "yaw", &b) || !field(p, "total", &l.total) || !field(p, "max", &l.max) || !field(p, "render", &l.render) ||
-            !field(p, "anim", &l.anim) || !field(p, "coll", &l.coll) || !field(p, "lua", &l.lua) || !field(p, "ctrl", &l.ctrl) ||
+        if (!field(p, "point", &a) || !field(p, "yaw", &b) || !field(p, "total", &l.total) ||
+            !field(p, "max", &l.max) || !field(p, "render", &l.render) || !field(p, "anim", &l.anim) ||
+            !field(p, "coll", &l.coll) || !field(p, "lua", &l.lua) || !field(p, "ctrl", &l.ctrl) ||
             !field(p, "nav", &l.nav) || !field(p, "other", &l.other) || !field(p, "stream", &st))
             return false;
         l.kind = PerfLine::Point;
@@ -167,7 +168,8 @@ bool PerfMapRun::feed(const std::string& line) {
     return true;
 }
 
-PerfMapResult aggregatePerfMap(const std::vector<PerfMapPoint>& points, const std::vector<PerfLine>& poses, int regions) {
+PerfMapResult aggregatePerfMap(const std::vector<PerfMapPoint>& points, const std::vector<PerfLine>& poses,
+                               int regions) {
     PerfMapResult r;
     r.pointRender.assign(points.size(), -1);
     r.regionRender.assign(size_t(std::max(regions, 0)), -1);
@@ -179,7 +181,8 @@ PerfMapResult aggregatePerfMap(const std::vector<PerfMapPoint>& points, const st
         int64_t& pr = r.pointRender[size_t(l.point)];
         pr = std::max<int64_t>(pr, l.render);
         const int reg = points[size_t(l.point)].region;
-        if (reg >= 0 && reg < regions) r.regionRender[size_t(reg)] = std::max<int64_t>(r.regionRender[size_t(reg)], l.render);
+        if (reg >= 0 && reg < regions)
+            r.regionRender[size_t(reg)] = std::max<int64_t>(r.regionRender[size_t(reg)], l.render);
         if (r.worstPoint < 0 || l.render > worst) {
             worst = l.render;
             r.worstPoint = l.point;

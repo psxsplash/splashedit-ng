@@ -49,8 +49,7 @@ EngineInfo engineInfoLegacy(const std::vector<uint8_t>& exe) {
     }
     if (auto at = find("psxsplash disc read speed 2"); at != exe.end()) info.readSpeedTag = size_t(at - exe.begin());
 
-    if (exe.size() < 2048 || std::memcmp(exe.data(), "PS-X EXE", 8) != 0)
-        info.kind = EngineKind::NotExe;
+    if (exe.size() < 2048 || std::memcmp(exe.data(), "PS-X EXE", 8) != 0) info.kind = EngineKind::NotExe;
     // The archive loader keys its files by the PCdrv names, so it goes first.
     else if (has("FileLoader: archive of"))
         info.kind = EngineKind::Archive;

@@ -1,5 +1,5 @@
-#include "main_screen/main_screen_internal.h"
 #include "main_screen/inspector/scene_sections/scene_sections.h"
+#include "main_screen/main_screen_internal.h"
 #include "main_screen/project_settings/sections.hh"
 
 namespace mainscreen {
@@ -37,8 +37,18 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
         y += f.regular->CalcTextSizeA(type::caption, FLT_MAX, x1 - space::sm - tx, s.c_str()).y + space::xs;
     };
     // What the settings sections below read and advance (scene_sections/scene_sections.h).
-    SceneInspector cx{.st = st, .dl = dl, .y = y, .doc = doc, .f = f, .x0 = x0, .x1 = x1, .set = set, .stats = stats, .lw = lw,
-                      .row = row, .caption = caption};
+    SceneInspector cx{.st = st,
+                      .dl = dl,
+                      .y = y,
+                      .doc = doc,
+                      .f = f,
+                      .x0 = x0,
+                      .x1 = x1,
+                      .set = set,
+                      .stats = stats,
+                      .lw = lw,
+                      .row = row,
+                      .caption = caption};
 
     // The scene's own script: onSceneCreationStart/End and anything scene-wide.
     sceneScriptSection(cx);
@@ -58,8 +68,8 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
 
     float top = y;
     // Closed, the body runs under an empty clip rect (see the object inspector's fold).
-    const bool renderOpen = section("s_render", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::cpu, color::textDim, "Render buffers",
-                                    true, true, false);
+    const bool renderOpen = section("s_render", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::cpu, color::textDim,
+                                    "Render buffers", true, true, false);
     if (!renderOpen) ImGui::PushClipRect(ImVec2(0, 0), ImVec2(0, 0), false);
     y += 34 + space::xs;
 
@@ -81,15 +91,17 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
         ImRect field = over ? ImRect(vr.Min, ImVec2(vr.Max.x - 28, vr.Max.y)) : vr;
         std::string shown = b.used ? std::to_string(b.used) : over ? std::to_string(b.setting) : std::string("...");
         float v = float(b.used ? b.used : std::max(b.setting, 0));
-        FieldEdit fe = numberField((std::string(b.id) + "f").c_str(), field, shown.c_str(), over ? b.unit : "auto", 0, nullptr, &v);
+        FieldEdit fe = numberField((std::string(b.id) + "f").c_str(), field, shown.c_str(), over ? b.unit : "auto", 0,
+                                   nullptr, &v);
         if (fe.changed) {
             int n = std::max(1, int(std::lround(v)));
             doc.editSettings([&](splash::SceneSettings& s) { s.*b.field = n; }, b.id);
         }
         if (fe.done) doc.endMerge();
         if (over) {
-            if (iconButton((std::string(b.id) + "r").c_str(), ImRect(ImVec2(vr.Max.x - 24, vr.Min.y + 4), ImVec2(vr.Max.x, vr.Max.y - 4)),
-                           icon::undo, false, "Size automatically again"))
+            if (iconButton((std::string(b.id) + "r").c_str(),
+                           ImRect(ImVec2(vr.Max.x - 24, vr.Min.y + 4), ImVec2(vr.Max.x, vr.Max.y - 4)), icon::undo,
+                           false, "Size automatically again"))
                 doc.editSettings([&](splash::SceneSettings& s) { s.*b.field = 0; });
         }
     };
@@ -103,7 +115,8 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
 
     const uint32_t otNeed = stats ? stats->orderingTableNeed : 0, otUsed = stats ? stats->orderingTableSize : 0;
     buffer({"ot", "Ordering table",
-            "Depth slots the renderer sorts triangles into, back to front. One slot per depth step, so this is also how far "
+            "Depth slots the renderer sorts triangles into, back to front. One slot per depth step, so this is also "
+            "how far "
             "the camera sees: anything farther away is not drawn. Larger costs 8 bytes of RAM per slot.",
             "slots", set.orderingTableSize, otNeed, otUsed, &splash::SceneSettings::orderingTableSize});
     const editor::RenderPeak* peak = st.play.peak && st.play.peakScene == doc.loadId() ? &*st.play.peak : nullptr;
@@ -116,17 +129,21 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
         // wall inside the table nothing past it is lost.
         const bool past = otUsed && uint32_t(peak->depth) >= otUsed;
         const bool fogInside = set.fog.enabled && 20000 / std::clamp(set.fog.density, 1, 10) <= int(otUsed);
-        std::string s = "In Play: farthest drawn at " + std::to_string(peak->depth) + " (" + metres(uint32_t(peak->depth)) + ")";
-        if (past) s += fogInside ? ", past the table. The fog hides everything that far, so nothing is lost."
-                                 : ", past the table: triangles wholly beyond it are not drawn.";
+        std::string s =
+            "In Play: farthest drawn at " + std::to_string(peak->depth) + " (" + metres(uint32_t(peak->depth)) + ")";
+        if (past)
+            s += fogInside ? ", past the table. The fog hides everything that far, so nothing is lost."
+                           : ", past the table: triangles wholly beyond it are not drawn.";
         caption(s, past && !fogInside ? color::warn : color::accentHover);
     }
     const uint32_t buAuto = stats ? stats->bumpAllocatorAuto : 0, buUsed = stats ? stats->bumpAllocatorSize : 0;
     buffer({"bump", "Primitive buffer",
             "Bytes of GPU commands one frame can build: every triangle drawn, plus sprites and text. When it runs out, "
-            "the triangles that do not fit are not drawn (Play counts them); sprites, text and effects that do not fit stop "
+            "the triangles that do not fit are not drawn (Play counts them); sprites, text and effects that do not fit "
+            "stop "
             "the game with \"Out of memory\". Larger costs twice its size in RAM, one per frame being drawn. "
-            "psxsplash calls it the bump allocator. Auto has room for every triangle of a small scene, and for half of what a larger "
+            "psxsplash calls it the bump allocator. Auto has room for every triangle of a small scene, and for half of "
+            "what a larger "
             "one has over 64 KB, as a view seldom shows a whole level.",
             "bytes", set.bumpAllocatorSize, buAuto, buUsed, &splash::SceneSettings::bumpAllocatorSize});
     if (buUsed) caption("Up to " + std::to_string(buUsed / 28) + " plain triangles per frame", color::textFaint);
@@ -144,8 +161,10 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
         nameRect("render.lost", ImRect(ImVec2(x0, at), ImVec2(x1, y)));
         scriptLine("render.lost", "render: " + s);
     }
-    if (stats) caption(kb(stats->rendererBytes()) + " KB of RAM for both, double-buffered", color::textFaint);
-    else caption("Sizes appear once the scene exports.", color::textFaint);
+    if (stats)
+        caption(kb(stats->rendererBytes()) + " KB of RAM for both, double-buffered", color::textFaint);
+    else
+        caption("Sizes appear once the scene exports.", color::textFaint);
     {
         // psxsplash allocates the buffers once, from the scene it boots in, and
         // Play/Export give that scene the build's largest (splash::exportBuild).
@@ -163,11 +182,13 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
         }
         if (build.size() > 1) {
             const bool boot = !open.empty() && build.front().lexically_normal() == open.lexically_normal();
-            caption(boot ? "Boot scene: psxsplash allocates these once, from this scene, so Play and Export raise them to the "
-                           "largest any scene of the build needs."
-                         : "psxsplash keeps the boot scene's buffers for every scene; Play and Export raise those to fit "
-                           "this one.",
-                    color::textFaint);
+            caption(
+                boot ? "Boot scene: psxsplash allocates these once, from this scene, so Play and Export raise them to "
+                       "the "
+                       "largest any scene of the build needs."
+                     : "psxsplash keeps the boot scene's buffers for every scene; Play and Export raise those to fit "
+                       "this one.",
+                color::textFaint);
         }
     }
     endSectionCard(dl, renderOpen, x0, x1, top, y);
@@ -197,7 +218,8 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
     if (set.bumpAllocatorSize > 0 && buAuto && buUsed < buAuto)
         warn("bumpwarn", "Primitive buffer may run out",
              "Auto would be " + std::to_string(buAuto) + " bytes. With " + std::to_string(buUsed) +
-                 ", a busy frame leaves triangles out, and sprites, text and effects that do not fit stop the game. Play the scene "
+                 ", a busy frame leaves triangles out, and sprites, text and effects that do not fit stop the game. "
+                 "Play the scene "
                  "to see what a frame really uses.",
              &splash::SceneSettings::bumpAllocatorSize);
 
@@ -213,14 +235,15 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
             // The object with the most children: usually a scatter of props to merge.
             editor::ObjectPath best, path;
             size_t most = 0;
-            std::function<void(const std::vector<splash::Object>&)> walk = [&](const std::vector<splash::Object>& objs) {
-                for (size_t i = 0; i < objs.size(); i++) {
-                    path.push_back(int(i));
-                    if (objs[i].children.size() > most) most = objs[i].children.size(), best = path;
-                    walk(objs[i].children);
-                    path.pop_back();
-                }
-            };
+            std::function<void(const std::vector<splash::Object>&)> walk =
+                [&](const std::vector<splash::Object>& objs) {
+                    for (size_t i = 0; i < objs.size(); i++) {
+                        path.push_back(int(i));
+                        if (objs[i].children.size() > most) most = objs[i].children.size(), best = path;
+                        walk(objs[i].children);
+                        path.pop_back();
+                    }
+                };
             walk(doc.scene().objects);
             if (most) {
                 doc.select(best);
@@ -236,11 +259,13 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
                                   "World streaming", true, true, false);
         if (!open) ImGui::PushClipRect(ImVec2(0, 0), ImVec2(0, 0), false);
         y += 34 + space::xs;
-        ImRect v = row("lstream", "Stream world",
-                       "For worlds bigger than RAM. Scenery far from the camera stays on the disc and loads while the player "
-                       "moves; anything a script, animation or interaction can reach stays loaded. The world is split into "
-                       "regions automatically, and big meshes are cut at region edges.");
-        if (toggle("streamworld", ImRect(ImVec2(v.Min.x, v.GetCenter().y - 8), ImVec2(v.Min.x + 30, v.GetCenter().y + 8)),
+        ImRect v =
+            row("lstream", "Stream world",
+                "For worlds bigger than RAM. Scenery far from the camera stays on the disc and loads while the player "
+                "moves; anything a script, animation or interaction can reach stays loaded. The world is split into "
+                "regions automatically, and big meshes are cut at region edges.");
+        if (toggle("streamworld",
+                   ImRect(ImVec2(v.Min.x, v.GetCenter().y - 8), ImVec2(v.Min.x + 30, v.GetCenter().y + 8)),
                    set.streamWorld))
             doc.editSettings([](splash::SceneSettings& s) { s.streamWorld = !s.streamWorld; });
         y += space::xs;
@@ -249,13 +274,16 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
         } else if (!stats) {
             caption("Regions appear once the scene exports.", color::textFaint);
         } else if (stats->streamRegions) {
-            caption(std::to_string(stats->streamRegions) + " regions of about " + metres(uint32_t(stats->streamRegionSize)) +
-                        ", " + std::to_string(stats->streamedObjects) + " objects stream" +
-                        (stats->streamSplitObjects ? " (" + std::to_string(stats->streamSplitObjects) + " cut pieces)" : std::string()),
+            caption(std::to_string(stats->streamRegions) + " regions of about " +
+                        metres(uint32_t(stats->streamRegionSize)) + ", " + std::to_string(stats->streamedObjects) +
+                        " objects stream" +
+                        (stats->streamSplitObjects ? " (" + std::to_string(stats->streamSplitObjects) + " cut pieces)"
+                                                   : std::string()),
                     color::textFaint);
-            caption("Loads scenery within " + metres(uint32_t(stats->streamLoadRadius)) + " of the camera", color::textFaint);
-            caption(std::to_string(stats->streamSlots) + " slots of " + kb(stats->streamSlotBytes) + " KB = " +
-                        kb(stats->streamPoolBytes()) + " KB of RAM while playing",
+            caption("Loads scenery within " + metres(uint32_t(stats->streamLoadRadius)) + " of the camera",
+                    color::textFaint);
+            caption(std::to_string(stats->streamSlots) + " slots of " + kb(stats->streamSlotBytes) +
+                        " KB = " + kb(stats->streamPoolBytes()) + " KB of RAM while playing",
                     color::textFaint);
             const long long saved = stats->streamRamSaved();
             if (saved > 0) caption("Saves " + kb(size_t(saved)) + " KB of RAM", color::accentHover);
@@ -264,7 +292,8 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
         if (set.streamWorld && stats)
             for (size_t i = 0; i < stats->streamWarnings.size(); i++) {
                 const splash::StreamWarning& sw = stats->streamWarnings[i];
-                const bool shorter = sw.kind == splash::StreamProblem::LargeRegion || sw.kind == splash::StreamProblem::TooManyNear;
+                const bool shorter =
+                    sw.kind == splash::StreamProblem::LargeRegion || sw.kind == splash::StreamProblem::TooManyNear;
                 if (sw.kind == splash::StreamProblem::UnevenRegions) {
                     caption(sw.title + ": " + sw.body, color::warn);
                     continue;
@@ -274,7 +303,10 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
                 std::string id = "streamwarn" + std::to_string(i);
                 scriptLine(id.c_str(), "stream: " + id + " " + sw.title);
                 float h = problemCard(id.c_str(), ImVec2(x0, y), x1 - x0, sw.title.c_str(), sw.body.c_str(),
-                                      fog ? "Turn fog on" : shorter ? "Shorten draw distance" : "Turn streaming off", &fix);
+                                      fog       ? "Turn fog on"
+                                      : shorter ? "Shorten draw distance"
+                                                : "Turn streaming off",
+                                      &fix);
                 y += h + space::sm;
                 if (fix && fog) {
                     // The thinnest fog whose far wall is within the draw distance.
@@ -285,7 +317,9 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
                     });
                 } else if (fix && shorter) {
                     const int now = int(otUsed ? otUsed : splash::kStreamDrawDistance);
-                    doc.editSettings([&](splash::SceneSettings& s) { s.orderingTableSize = std::max(int(splash::kOtMin), now * 3 / 4); });
+                    doc.editSettings([&](splash::SceneSettings& s) {
+                        s.orderingTableSize = std::max(int(splash::kOtMin), now * 3 / 4);
+                    });
                 } else if (fix) {
                     doc.editSettings([](splash::SceneSettings& s) { s.streamWorld = false; });
                 }
@@ -312,8 +346,8 @@ void sceneInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
 
     const char* hint = "Pick an object in the Scene panel to edit it.";
     ImVec2 hs = measure(f.regular, type::label, hint);
-    text(dl, ImVec2((r.Min.x + r.Max.x - hs.x) * 0.5f, std::max(y + space::lg, r.Max.y - space::xl - hs.y)), f.regular, type::label,
-         color::textFaint, hint);
+    text(dl, ImVec2((r.Min.x + r.Max.x - hs.x) * 0.5f, std::max(y + space::lg, r.Max.y - space::xl - hs.y)), f.regular,
+         type::label, color::textFaint, hint);
     ImGui::PopClipRect();
 
     scrollPanelBody(dl, r, top0, y + space::lg + hs.y + space::xl - (top0 - scroll), scroll);

@@ -115,7 +115,11 @@ TriggerShape readShape(const json& c, const std::string& where) {
 const char* const kHitGroupNames[8] = {"A", "B", "C", "D", "E", "F", "G", "player"};
 
 json writeHitBox(const HitBoxComponent& h) {
-    json j = {{"type", "hitbox"}, {"center", vec3(h.center)}, {"size", vec3(h.size)}, {"groups", json::array()}, {"hits", json::array()}};
+    json j = {{"type", "hitbox"},
+              {"center", vec3(h.center)},
+              {"size", vec3(h.size)},
+              {"groups", json::array()},
+              {"hits", json::array()}};
     for (int i = 0; i < 8; i++) {
         if (i < kHitGroups && (h.groups >> i & 1)) j["groups"].push_back(kHitGroupNames[i]);
         if (h.hits >> i & 1) j["hits"].push_back(kHitGroupNames[i]);
@@ -168,10 +172,14 @@ json writePortal(const PortalComponent& p) {
 }
 
 json writeInteractable(const InteractableComponent& it) {
-    json j = {{"type", "interactable"},       {"radius", it.radius},
-              {"button", it.button},           {"repeatable", it.repeatable},
-              {"cooldownFrames", it.cooldownFrames}, {"showPrompt", it.showPrompt},
-              {"promptCanvas", it.promptCanvas}, {"lineOfSight", it.lineOfSight},
+    json j = {{"type", "interactable"},
+              {"radius", it.radius},
+              {"button", it.button},
+              {"repeatable", it.repeatable},
+              {"cooldownFrames", it.cooldownFrames},
+              {"showPrompt", it.showPrompt},
+              {"promptCanvas", it.promptCanvas},
+              {"lineOfSight", it.lineOfSight},
               {"facingAngle", it.facingAngle}};
     if (it.box) j["shape"] = "box";
     putExtras(j, it.extra);
@@ -203,14 +211,21 @@ json writeAgent(const AgentComponent& ag) {
 json writePath(const PathComponent& p) {
     json pts = json::array();
     for (const Vec3& v : p.points) pts.push_back(vec3(v));
-    json j = {{"type", "path"},   {"points", pts},     {"closed", p.closed},
-              {"speed", p.speed}, {"mode", enumTo(p.mode, kPathModes)}, {"autostart", p.autostart}};
+    json j = {{"type", "path"},
+              {"points", pts},
+              {"closed", p.closed},
+              {"speed", p.speed},
+              {"mode", enumTo(p.mode, kPathModes)},
+              {"autostart", p.autostart}};
     putExtras(j, p.extra);
     return j;
 }
 
 json writeFollowPath(const FollowPathComponent& f) {
-    json j = {{"type", "followPath"}, {"path", f.path}, {"speed", f.speed}, {"startOffset", f.startOffset},
+    json j = {{"type", "followPath"},
+              {"path", f.path},
+              {"speed", f.speed},
+              {"startOffset", f.startOffset},
               {"faceAlong", f.faceAlong}};
     putExtras(j, f.extra);
     return j;
@@ -239,7 +254,8 @@ json writeParticles(const ParticleEmitterComponent& p) {
 }
 
 json writeTerrain(const TerrainComponent& t) {
-    json j = {{"type", "terrain"}, {"data", t.data}, {"sizeX", t.sizeX}, {"sizeZ", t.sizeZ}, {"tileCells", t.tileCells}};
+    json j = {
+        {"type", "terrain"}, {"data", t.data}, {"sizeX", t.sizeX}, {"sizeZ", t.sizeZ}, {"tileCells", t.tileCells}};
     if (t.detailCells != TerrainComponent{}.detailCells) j["detailCells"] = t.detailCells;
     if (t.asMesh) j["asMesh"] = true;
     putExtras(j, t.extra);
@@ -247,12 +263,9 @@ json writeTerrain(const TerrainComponent& t) {
 }
 
 json writeDecal(const DecalComponent& d) {
-    json j = {{"type", "decal"},
-              {"texture", d.texture.empty() ? json(nullptr) : json(d.texture)},
-              {"width", d.width},
-              {"height", d.height},
-              {"depth", d.depth},
-              {"color", {d.color[0], d.color[1], d.color[2]}}};
+    json j = {{"type", "decal"},  {"texture", d.texture.empty() ? json(nullptr) : json(d.texture)},
+              {"width", d.width}, {"height", d.height},
+              {"depth", d.depth}, {"color", {d.color[0], d.color[1], d.color[2]}}};
     putExtras(j, d.extra);
     return j;
 }

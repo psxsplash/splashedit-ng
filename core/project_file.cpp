@@ -4,12 +4,11 @@
 #include <chrono>
 #include <fstream>
 #include <map>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <stdexcept>
 #include <system_error>
 #include <thread>
-
-#include <nlohmann/json.hpp>
 
 #include "scene/internal.hh"
 #include "settings_json.hh"
@@ -149,8 +148,8 @@ fs::path findProjectFile(const fs::path& root) {
     std::error_code ec, fec;
     for (fs::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec))
         // Not the ._ files macOS leaves beside others on a shared drive.
-        if (it->path().extension() == kProjectExtension && it->path().filename().native()[0] != '.' && (best.empty() || it->path().filename() < best.filename()) &&
-            it->is_regular_file(fec))
+        if (it->path().extension() == kProjectExtension && it->path().filename().native()[0] != '.' &&
+            (best.empty() || it->path().filename() < best.filename()) && it->is_regular_file(fec))
             best = it->path();
     return best;
 }
@@ -185,7 +184,8 @@ std::vector<fs::path> readProjectScenes(const fs::path& root) {
     const nlohmann::json list = readPart(root, "scenes", "");
     if (list.is_array())
         for (const auto& e : list)
-            if (e.is_string() && !e.get_ref<const std::string&>().empty()) out.push_back(fromUtf8(e.get<std::string>()));
+            if (e.is_string() && !e.get_ref<const std::string&>().empty())
+                out.push_back(fromUtf8(e.get<std::string>()));
     return out;
 }
 
@@ -282,7 +282,8 @@ int moveProjectFontFiles(const fs::path& root, const std::function<std::string(c
 
 std::string createProjectFile(const fs::path& root) {
     if (root.empty()) return "no project is open";
-    if (const fs::path has = findProjectFile(root); !has.empty()) return "the project has a project file already: " + utf8(has.filename());
+    if (const fs::path has = findProjectFile(root); !has.empty())
+        return "the project has a project file already: " + utf8(has.filename());
     Doc j = emptyProject();
     std::vector<fs::path> old;
     std::error_code ec;
@@ -326,8 +327,10 @@ void useProjectFonts(Scene& scene, const fs::path& root) {
     const std::vector<UIFont> project = readProjectFonts(root);
     for (UIFont& f : scene.fonts) {
         if (!f.shared) continue;
-        if (const UIFont* p = named(project, f.name)) f = *p;
-        else if (!fontEntry(j, f.name)) f.shared = false;
+        if (const UIFont* p = named(project, f.name))
+            f = *p;
+        else if (!fontEntry(j, f.name))
+            f.shared = false;
     }
 }
 

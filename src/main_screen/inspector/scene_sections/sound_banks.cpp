@@ -1,6 +1,5 @@
-#include "main_screen/inspector/scene_sections/scene_sections.h"
-
 #include "disc.hh"
+#include "main_screen/inspector/scene_sections/scene_sections.h"
 
 namespace mainscreen {
 
@@ -50,15 +49,17 @@ void sceneSoundBanksSection(SceneInspector& cx) {
     y += 34 + space::xs;
     std::string report = "scene banks:";
     if (banks.empty())
-        caption("The project has no sound banks. Make them in Project Settings > Sound banks; a scene can load them "
-                "with it, or Lua with Audio.LoadBank.",
-                color::textFaint);
+        caption(
+            "The project has no sound banks. Make them in Project Settings > Sound banks; a scene can load them "
+            "with it, or Lua with Audio.LoadBank.",
+            color::textFaint);
     for (size_t i = 0; i < banks.size(); ++i) {
         const splash::SoundBank& b = banks[i];
         ImGui::PushID(int(i));
-        const std::string tip = "On: psxsplash loads " + b.name +
-                                " with this scene, before its scripts run. Off: Lua can still load it with Audio.LoadBank(\"" +
-                                b.name + "\"), which reads the disc at that moment.";
+        const std::string tip =
+            "On: psxsplash loads " + b.name +
+            " with this scene, before its scripts run. Off: Lua can still load it with Audio.LoadBank(\"" + b.name +
+            "\"), which reads the disc at that moment.";
         const ImRect v = row("lpreload", b.name.c_str(), tip.c_str());
         const ImRect sw(ImVec2(v.Min.x, v.GetCenter().y - 8), ImVec2(v.Min.x + 30, v.GetCenter().y + 8));
         nameRect("scene.bank." + b.name, sw);
@@ -67,8 +68,9 @@ void sceneSoundBanksSection(SceneInspector& cx) {
             const std::string name = b.name;
             doc.editSettings([name, on](splash::SceneSettings& s) {
                 if (on)
-                    std::erase_if(s.preloadBanks,
-                                  [&](const std::string& p) { return splash::bankFileName(p) == splash::bankFileName(name); });
+                    std::erase_if(s.preloadBanks, [&](const std::string& p) {
+                        return splash::bankFileName(p) == splash::bankFileName(name);
+                    });
                 else
                     s.preloadBanks.push_back(name);
             });
@@ -76,8 +78,8 @@ void sceneSoundBanksSection(SceneInspector& cx) {
         const std::optional<size_t> n = bankBytes[splash::bankFileName(b.name)];
         const std::string state = (on ? std::string("Loads with the scene, ") : std::string("Lua loads it, ")) +
                                   (n ? fmtKB(int(*n)) : std::string("a file is missing"));
-        text(dl, ImVec2(sw.Max.x + space::sm, centerY(f.regular, type::caption, v.Min.y, v.Max.y)), f.regular, type::caption,
-             n ? color::textFaint : color::warn, state.c_str());
+        text(dl, ImVec2(sw.Max.x + space::sm, centerY(f.regular, type::caption, v.Min.y, v.Max.y)), f.regular,
+             type::caption, n ? color::textFaint : color::warn, state.c_str());
         report += " " + b.name + (on ? "=on" : "=off");
         ImGui::PopID();
     }
@@ -87,13 +89,15 @@ void sceneSoundBanksSection(SceneInspector& cx) {
     for (const std::string& p : preload) {
         auto it = bankBytes.find(splash::bankFileName(p));
         if (it == bankBytes.end()) {
-            caption("Preloads " + p + ", which the project has no bank of: add it in Project Settings > Sound banks, "
-                    "or switch it off here.",
+            caption("Preloads " + p +
+                        ", which the project has no bank of: add it in Project Settings > Sound banks, "
+                        "or switch it off here.",
                     color::warn);
             const std::string name = p;
             const ImRect fix(ImVec2(x0 + space::sm, y), ImVec2(x0 + space::sm + 200, y + size::field));
             float w = 0;
-            if (button(("unpreload" + p).c_str(), fix.Min, nullptr, ("Stop preloading " + p).c_str(), ButtonKind::Secondary, &w))
+            if (button(("unpreload" + p).c_str(), fix.Min, nullptr, ("Stop preloading " + p).c_str(),
+                       ButtonKind::Secondary, &w))
                 doc.editSettings([name](splash::SceneSettings& s) { std::erase(s.preloadBanks, name); });
             y += size::field + space::xs;
             continue;

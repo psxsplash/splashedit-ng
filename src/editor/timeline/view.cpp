@@ -1,5 +1,3 @@
-#include "editor/timeline_view.hh"
-
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -7,9 +5,10 @@
 #include <limits>
 #include <set>
 
-#include "timelineevents.hh"
 #include "editor/document.hh"
 #include "editor/timeline/view_internal.hh"
+#include "editor/timeline_view.hh"
+#include "timelineevents.hh"
 #include "ui/icons.h"
 #include "ui/theme.h"
 #include "ui/widgets.h"
@@ -112,13 +111,17 @@ void TimelinePanel::paste(editor::Document& doc) {
         m_sel = *sel;
         const int added = int(editor::seqTracks(doc, m_ref)->size() - before);
         std::string msg;
-        if (added) msg = "Pasted; added " + std::to_string(added) + (added == 1 ? " track" : " tracks") + " for the keys";
-        if (skipped) msg += (msg.empty() ? "Pasted; " : "; ") + std::to_string(skipped) + " skipped (an animation has no camera or audio)";
+        if (added)
+            msg = "Pasted; added " + std::to_string(added) + (added == 1 ? " track" : " tracks") + " for the keys";
+        if (skipped)
+            msg += (msg.empty() ? "Pasted; " : "; ") + std::to_string(skipped) +
+                   " skipped (an animation has no camera or audio)";
         if (!msg.empty()) note(msg);
     } else if (skipped) {
         note("Not pasted: an animation has no camera tracks or audio events");
     } else {
-        note("Not pasted: it would pass frame " + std::to_string(editor::kMaxTimelineFrame) + " or the runtime's limits");
+        note("Not pasted: it would pass frame " + std::to_string(editor::kMaxTimelineFrame) +
+             " or the runtime's limits");
     }
 }
 
@@ -179,8 +182,10 @@ void TimelinePanel::draw(ImDrawList* dl, editor::Document& doc) {
         const ImRect corner(ImVec2(r.Min.x + 1, top), ImVec2(r.Min.x + kLabelW, top + kRulerH));
         dl->AddRectFilled(corner.Min, corner.Max, rgb(0x1f2229));
         char tc[48];
-        std::snprintf(tc, sizeof tc, "TRACKS  %d / %d", int(editor::seqTracks(doc, m_ref)->size()), editor::maxTracks(m_ref.kind));
-        text(dl, ImVec2(corner.Min.x + space::md, corner.Min.y + 6), fonts().medium, type::caption, color::textFaint, tc);
+        std::snprintf(tc, sizeof tc, "TRACKS  %d / %d", int(editor::seqTracks(doc, m_ref)->size()),
+                      editor::maxTracks(m_ref.kind));
+        text(dl, ImVec2(corner.Min.x + space::md, corner.Min.y + 6), fonts().medium, type::caption, color::textFaint,
+             tc);
         ruler(dl, rulerR, len);
         // The key row before the lanes: a press on a lane selects at once, and
         // a field being typed in commits on that same press, so it has to run
@@ -272,6 +277,5 @@ void TimelinePanel::remove(editor::Document& doc, SeqRef ref) {
         m_fitPending = true;
     }
 }
-
 
 }  // namespace ui

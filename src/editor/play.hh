@@ -4,7 +4,6 @@
 
 #include <array>
 #include <cstddef>
-#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -86,10 +85,13 @@ struct PlayTools {
     PanelWindow gameWindow, consoleWindow, sceneWindow, inspectorWindow, projectWindow, timelineWindow, viewWindow;
     // The one for `panel` (in DetachPanel order).
     std::array<PanelWindow*, kDetachPanels> windows() {
-        return {&gameWindow, &consoleWindow, &sceneWindow, &inspectorWindow, &projectWindow, &timelineWindow, &viewWindow};
+        return {&gameWindow,    &consoleWindow,  &sceneWindow, &inspectorWindow,
+                &projectWindow, &timelineWindow, &viewWindow};
     }
     PanelWindow& window(DetachPanel panel) { return *windows()[size_t(panel)]; }
-    const PanelWindow& window(DetachPanel panel) const { return *const_cast<PlayTools*>(this)->windows()[size_t(panel)]; }
+    const PanelWindow& window(DetachPanel panel) const {
+        return *const_cast<PlayTools*>(this)->windows()[size_t(panel)];
+    }
     // The inspector's Scale lock (#264): one axis edited scales all three.
     bool scaleLock = false;
     SnapSteps snapSteps;  // the Scene view's gizmos
@@ -183,10 +185,10 @@ std::string engineLoaderNote(const splash::EngineInfo& info, const std::filesyst
 // splash::engineInfo(exe), read again only when the file changes (its path,
 // size or modification time), for callers that ask every frame.
 class EngineInfoCache {
-public:
+  public:
     const splash::EngineInfo& get(const std::filesystem::path& exe);
 
-private:
+  private:
     bool m_valid = false;
     std::filesystem::path m_path;
     std::uintmax_t m_size = 0;

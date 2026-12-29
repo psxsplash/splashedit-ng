@@ -61,7 +61,8 @@ void testMeterFixes() {
         return o;
     };
     splash::Scene sc;
-    sc.objects = {meshObj("A1", "textures/a.png", splash::BitDepth::Bpp16), meshObj("B", "textures/b.png", splash::BitDepth::Bpp8)};
+    sc.objects = {meshObj("A1", "textures/a.png", splash::BitDepth::Bpp16),
+                  meshObj("B", "textures/b.png", splash::BitDepth::Bpp8)};
     splash::Object group;
     group.name = "Group";
     group.children = {meshObj("A2", "textures/a.png", splash::BitDepth::Bpp16)};
@@ -109,13 +110,14 @@ void testMeterFixes() {
             CHECK(editor::meterUsed(editor::FixMeter(m), undone) == editor::meterUsed(editor::FixMeter(m), base));
         CHECK(d.scene().objects[0].mesh->bitDepth == splash::BitDepth::Bpp16 &&
               d.scene().objects[2].children[0].mesh->bitDepth == splash::BitDepth::Bpp16 &&
-              d.scene().objects[1].mesh->bitDepth == splash::BitDepth::Bpp8 && d.scene().settings.orderingTableSize == 4000 &&
-              d.scene().settings.bumpAllocatorSize == 400000);
+              d.scene().objects[1].mesh->bitDepth == splash::BitDepth::Bpp8 &&
+              d.scene().settings.orderingTableSize == 4000 && d.scene().settings.bumpAllocatorSize == 400000);
         if (f.kind == editor::MeterFix::Kind::TextureDepth) {
             depthFixes++;
             if (f.textures == std::vector<std::string>{"textures/a.png"})
                 CHECK(f.objects == (std::vector<editor::ObjectPath>{{0}, {2, 0}}));  // both meshes on a.png
-            if (f.textures == std::vector<std::string>{"textures/b.png"}) CHECK(f.objects == std::vector<editor::ObjectPath>{{1}});
+            if (f.textures == std::vector<std::string>{"textures/b.png"})
+                CHECK(f.objects == std::vector<editor::ObjectPath>{{1}});
             CHECK(f.saving(editor::FixMeter::Vram) > 0);
         } else {
             resets++;
@@ -132,10 +134,12 @@ void testMeterFixes() {
     CHECK(resets == 2);
     const std::vector<const editor::MeterFix*> v = editor::fixesFor(res, editor::FixMeter::Vram);
     CHECK(v.size() == 3);
-    for (size_t i = 1; i < v.size(); i++) CHECK(v[i - 1]->saving(editor::FixMeter::Vram) >= v[i]->saving(editor::FixMeter::Vram));
+    for (size_t i = 1; i < v.size(); i++)
+        CHECK(v[i - 1]->saving(editor::FixMeter::Vram) >= v[i]->saving(editor::FixMeter::Vram));
     // Measured, not guessed: a.png at 8 bpp joins b.png's 8 bpp atlas, while at
     // 4 bpp it opens a 4 bpp atlas of its own, so 16 -> 8 saves more here.
-    CHECK(v.size() == 3 && v[0]->title == "a.png: 16 \xe2\x86\x92 8 bpp" && v[1]->title == "a.png: 16 \xe2\x86\x92 4 bpp" &&
+    CHECK(v.size() == 3 && v[0]->title == "a.png: 16 \xe2\x86\x92 8 bpp" &&
+          v[1]->title == "a.png: 16 \xe2\x86\x92 4 bpp" &&
           v[0]->saving(editor::FixMeter::Vram) > v[1]->saving(editor::FixMeter::Vram));
     CHECK(editor::fixesFor(res, editor::FixMeter::Ram).size() >= 2);
     // Triangles: one mesh, three instances (the inactive one left out), simplified to half.
@@ -175,11 +179,14 @@ void testMeterFixCarriers() {
     fs::create_directories(dir / "meshes", ec);
     auto image = [](int w, int h, auto px) { return gridImage(w, h, px); };
     // 256x256 each: one atlas of its own at any depth, so every drop frees one.
-    splash::savePng(image(256, 256, [](int x, int y) { return splash::Image::Px{x / 255.f, y / 255.f, 0.3f, 1}; }), dir / "textures/u.png");
-    splash::savePng(image(256, 256, [](int x, int y) { return splash::Image::Px{0.5f, x / 255.f, y / 255.f, 1}; }), dir / "textures/s.png");
+    splash::savePng(image(256, 256, [](int x, int y) { return splash::Image::Px{x / 255.f, y / 255.f, 0.3f, 1}; }),
+                    dir / "textures/u.png");
+    splash::savePng(image(256, 256, [](int x, int y) { return splash::Image::Px{0.5f, x / 255.f, y / 255.f, 1}; }),
+                    dir / "textures/s.png");
     splash::savePng(image(256, 256, [](int x, int) { return splash::Image::Px{float(x / 32) / 7.f, 0.4f, 0.6f, 1}; }),
                     dir / "textures/m.png");
-    splash::savePng(image(64, 64, [](int x, int) { return splash::Image::Px{float(x / 16) / 3.f, 0.1f, 0.9f, 1}; }), dir / "textures/t.png");
+    splash::savePng(image(64, 64, [](int x, int) { return splash::Image::Px{float(x / 16) / 3.f, 0.1f, 0.9f, 1}; }),
+                    dir / "textures/t.png");
     splash::Mesh quad;
     quad.positions = {{0, 0, 0}, {1, 0, 0}, {1, 0, 1}, {0, 0, 1}};
     quad.normals = {{0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}};
@@ -245,10 +252,10 @@ void testMeterFixCarriers() {
         return r.stats;
     };
     auto depths = [](const splash::Scene& x) {
-        return std::vector<splash::BitDepth>{x.objects[0].mesh->bitDepth,         x.canvases[0].elements[0].bitDepth,
-                                             x.canvases[0].elements[2].bitDepth,  x.canvases[0].elements[3].bitDepth,
-                                             x.canvases[1].elements[0].bitDepth,  x.canvases[2].elements[0].bitDepth,
-                                             x.spriteSheets[0].bitDepth,          x.spriteSheets[1].bitDepth};
+        return std::vector<splash::BitDepth>{x.objects[0].mesh->bitDepth,        x.canvases[0].elements[0].bitDepth,
+                                             x.canvases[0].elements[2].bitDepth, x.canvases[0].elements[3].bitDepth,
+                                             x.canvases[1].elements[0].bitDepth, x.canvases[2].elements[0].bitDepth,
+                                             x.spriteSheets[0].bitDepth,         x.spriteSheets[1].bitDepth};
     };
     const std::vector<splash::BitDepth> was = depths(sc);
     const splash::ExportStats base = exportStats(sc);
@@ -264,7 +271,8 @@ void testMeterFixCarriers() {
         const std::string tex = f.textures.empty() ? "" : f.textures[0];
         if (tex == "textures/u.png") {
             u++;  // the HUD's image; the loading canvas's on the same file is not in this pack
-            CHECK(f.objects.empty() && f.uiImages == (Images{{0, 0}}) && f.sheets.empty() && f.from == splash::BitDepth::Bpp16);
+            CHECK(f.objects.empty() && f.uiImages == (Images{{0, 0}}) && f.sheets.empty() &&
+                  f.from == splash::BitDepth::Bpp16);
             CHECK(f.detail.rfind("1 UI image" + dot, 0) == 0);
         } else if (tex == "textures/s.png") {
             sheet++;  // the sheet and the hidden canvas's image on its file; not the sheet-backed image
@@ -273,19 +281,22 @@ void testMeterFixCarriers() {
             CHECK(f.detail.rfind("1 UI image" + dot + "1 sprite sheet" + dot, 0) == 0);
         } else if (tex == "textures/m.png") {
             shared++;  // the mesh and the UI image share one copy: one fix for both
-            CHECK(f.objects == std::vector<editor::ObjectPath>{{0}} && f.uiImages == (Images{{0, 3}}) && f.sheets.empty() &&
-                  f.from == splash::BitDepth::Bpp8 && f.to == splash::BitDepth::Bpp4);
-            CHECK(f.detail.rfind("1 object" + dot + "1 UI image" + dot, 0) == 0 && f.title == "m.png: 8 \xe2\x86\x92 4 bpp");
+            CHECK(f.objects == std::vector<editor::ObjectPath>{{0}} && f.uiImages == (Images{{0, 3}}) &&
+                  f.sheets.empty() && f.from == splash::BitDepth::Bpp8 && f.to == splash::BitDepth::Bpp4);
+            CHECK(f.detail.rfind("1 object" + dot + "1 UI image" + dot, 0) == 0 &&
+                  f.title == "m.png: 8 \xe2\x86\x92 4 bpp");
             // Dropping the mesh alone keeps the 8 bpp copy for the image and adds a 4 bpp one: no saving.
             editor::MeterFix meshOnly = f;
             meshOnly.uiImages.clear();
             splash::Scene alone = sc;
             editor::applyFix(alone, meshOnly);
-            CHECK(editor::meterUsed(editor::FixMeter::Vram, exportStats(alone)) >= editor::meterUsed(editor::FixMeter::Vram, base));
+            CHECK(editor::meterUsed(editor::FixMeter::Vram, exportStats(alone)) >=
+                  editor::meterUsed(editor::FixMeter::Vram, base));
         } else {
             CHECK(false);  // t.png's sheet is at 4 bpp already
         }
-        std::printf("  %s: %s saves %lld vram bytes\n", f.title.c_str(), f.detail.c_str(), f.saving(editor::FixMeter::Vram));
+        std::printf("  %s: %s saves %lld vram bytes\n", f.title.c_str(), f.detail.c_str(),
+                    f.saving(editor::FixMeter::Vram));
 
         // The saving shown is the meters' change, through the document and through a scene copy alike.
         editor::Document d;
@@ -376,9 +387,9 @@ void testMeterFixMaterialDepth() {
 // export writes that CLUT once and every member's triangles carry it.
 void testPaletteGroup() {
     namespace fs = std::filesystem;
-    using splash::BitDepth;
     using roomtest::rd16;
     using roomtest::rd32;
+    using splash::BitDepth;
     std::error_code ec;
     const fs::path root = g_outDir / "palgroup";
     fs::remove_all(root, ec);
@@ -395,12 +406,14 @@ void testPaletteGroup() {
     // Disjoint colour sets (A has no blue, B has blue >= 0.3), each over 256
     // 15-bit colours, so the joint palette is a real k-means and not the
     // union of exact colours.
-    splash::savePng(image([](float u, float v) { return splash::Image::Px{u, v * 0.5f, 0, 1}; }), root / "textures/a.png");
+    splash::savePng(image([](float u, float v) { return splash::Image::Px{u, v * 0.5f, 0, 1}; }),
+                    root / "textures/a.png");
     splash::savePng(image([](float u, float v) { return splash::Image::Px{0, 0.5f + v * 0.5f, 0.3f + u * 0.7f, 1}; }),
                     root / "textures/b.png");
     splash::savePng(image([](float u, float v) { return splash::Image::Px{v, u, 1 - u, 1}; }), root / "textures/c.png");
     // As the exporter reads them (8-bit channels).
-    const splash::Image imgA = splash::loadImage(root / "textures/a.png"), imgB = splash::loadImage(root / "textures/b.png"),
+    const splash::Image imgA = splash::loadImage(root / "textures/a.png"),
+                        imgB = splash::loadImage(root / "textures/b.png"),
                         imgC = splash::loadImage(root / "textures/c.png");
     splash::Mesh quad;
     quad.positions = {{-1, 0, -1}, {-1, 0, 1}, {1, 0, 1}, {1, 0, -1}};
@@ -496,7 +509,8 @@ void testPaletteGroup() {
     // Ungrouped, the same scene: a CLUT each.
     Out own = exportScene(grouped(""), "ungrouped");
     const size_t ownBytes = (splash::convertTexture(imgA, BitDepth::Bpp8).palette.size() +
-                             splash::convertTexture(imgB, BitDepth::Bpp8).palette.size()) * 2;
+                             splash::convertTexture(imgB, BitDepth::Bpp8).palette.size()) *
+                            2;
     CHECK(own.ok && own.cluts == 2 && own.vramCluts == 2 && own.clutBytes == ownBytes);
     // One image ungrouped and in the group on one object: two textures, the
     // grouped triangle on the group's CLUT with B's.
@@ -509,7 +523,8 @@ void testPaletteGroup() {
     // A 4 bpp texture in the same named group gets a palette of its own.
     splash::Scene deep = grouped("walls");
     deep.objects.push_back(object("C", {mat("textures/c.png", "walls")}, BitDepth::Bpp4, 6));
-    CHECK(splash::paletteGroup(deep, "walls", BitDepth::Bpp4, false, load).members == std::vector<std::string>({"textures/c.png"}));
+    CHECK(splash::paletteGroup(deep, "walls", BitDepth::Bpp4, false, load).members ==
+          std::vector<std::string>({"textures/c.png"}));
     Out two = exportScene(deep, "depths");
     CHECK(two.ok && two.cluts == 2 && two.clutBytes == (pg.palette.size() + 16) * 2 && two.clutWords.size() == 3);
     if (two.ok && two.clutWords.size() == 3) CHECK(two.clutWords[2][0] != two.clutWords[0][0]);
@@ -520,7 +535,8 @@ void testPaletteGroup() {
     splash::saveScene(saved, root / "palgroup.scene");
     const std::string text = fileBytes(root / "palgroup.scene");
     size_t keys = 0;
-    for (size_t at = text.find("\"paletteGroup\""); at != std::string::npos; at = text.find("\"paletteGroup\"", at + 1)) keys++;
+    for (size_t at = text.find("\"paletteGroup\""); at != std::string::npos; at = text.find("\"paletteGroup\"", at + 1))
+        keys++;
     CHECK(keys == 1);
     const splash::Scene back = splash::loadScene(root / "palgroup.scene");
     CHECK(back.objects.size() == 2 && back.objects[0].mesh->materials[0].paletteGroup == "walls" &&
@@ -542,7 +558,8 @@ void testMeterFixSimplify() {
     auto grid = [](std::ostream& o, int n, double x0, int base) {
         for (int y = 0; y <= n; y++)
             for (int x = 0; x <= n; x++)
-                o << "v " << x0 + x * 0.1 << " " << y * 0.1 << " 0\nvt " << double(x) / n << " " << double(y) / n << "\n";
+                o << "v " << x0 + x * 0.1 << " " << y * 0.1 << " 0\nvt " << double(x) / n << " " << double(y) / n
+                  << "\n";
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++) {
                 const int a = base + y * (n + 1) + x + 1, b = a + 1, c = a + n + 2, d = a + n + 1;
@@ -567,7 +584,8 @@ void testMeterFixSimplify() {
         for (fs::recursive_directory_iterator it(proj, ec), end; !ec && it != end; it.increment(ec))
             if (it->is_regular_file()) {
                 std::ifstream in(it->path(), std::ios::binary);
-                files[it->path().lexically_relative(proj).generic_string()].assign(std::istreambuf_iterator<char>(in), {});
+                files[it->path().lexically_relative(proj).generic_string()].assign(std::istreambuf_iterator<char>(in),
+                                                                                   {});
             }
         return files;
     };
@@ -604,8 +622,9 @@ void testMeterFixSimplify() {
     CHECK(res.ok);
     const std::vector<const editor::MeterFix*> t = editor::fixesFor(res, editor::FixMeter::Tris);
     for (const editor::MeterFix* f : t)
-        std::fprintf(stderr, "  simplify fix: %s | %s | model %s target %d saves %lld%s\n", f->title.c_str(), f->detail.c_str(),
-                     f->model.c_str(), f->target, f->saving(editor::FixMeter::Tris), f->approximate ? " (approximate)" : "");
+        std::fprintf(stderr, "  simplify fix: %s | %s | model %s target %d saves %lld%s\n", f->title.c_str(),
+                     f->detail.c_str(), f->model.c_str(), f->target, f->saving(editor::FixMeter::Tris),
+                     f->approximate ? " (approximate)" : "");
     auto find = [&](const std::string& mesh) -> const editor::MeterFix* {
         for (const editor::MeterFix* f : t)
             if (f->mesh == mesh) return f;
@@ -617,7 +636,8 @@ void testMeterFixSimplify() {
     CHECK(one != nullptr);
     if (!one) return;
     CHECK(one->oneClick() && one->model == "models/sheet.obj" && one->target == 1024 && !one->approximate);
-    CHECK(one->triangles == 2048 && one->simplified > 0 && one->simplified <= 1024 && one->title.find(" x 2") != std::string::npos);
+    CHECK(one->triangles == 2048 && one->simplified > 0 && one->simplified <= 1024 &&
+          one->title.find(" x 2") != std::string::npos);
     CHECK(one->before[int(editor::FixMeter::Tris)] == size_t(base));
 
     // Apply: the sidecar gets the target, the mesh what was listed, and the
@@ -628,10 +648,11 @@ void testMeterFixSimplify() {
     const size_t steps = doc.historySize();
     CHECK(editor::applyFix(doc, fix, &error) && error.empty());
     CHECK(doc.historySize() == steps + 1);
-    CHECK(splash::loadImportSettings(sheet).targetTriangles == 1024 && splash::loadImportSettings(sheet).sourceTriangles == 2048);
+    CHECK(splash::loadImportSettings(sheet).targetTriangles == 1024 &&
+          splash::loadImportSettings(sheet).sourceTriangles == 2048);
     const long long applied = tris();
-    std::fprintf(stderr, "  sheet: meter %lld -> %lld (moved %lld), listed saving %lld\n", base, applied, base - applied,
-                 fix.saving(editor::FixMeter::Tris));
+    std::fprintf(stderr, "  sheet: meter %lld -> %lld (moved %lld), listed saving %lld\n", base, applied,
+                 base - applied, fix.saving(editor::FixMeter::Tris));
     CHECK(base - applied == fix.saving(editor::FixMeter::Tris));
     {
         int n = 0;
@@ -681,13 +702,14 @@ void testMeterFixSimplify() {
         const editor::MeterFix* f = nullptr;
         for (const editor::MeterFix* x : editor::fixesFor(again, editor::FixMeter::Tris))
             if (x->mesh == fix.mesh) f = x;
-        CHECK(f && f->oneClick() && f->approximate && f->detail.rfind("Keeps about ", 0) == 0 && f->target == f->triangles / 2);
+        CHECK(f && f->oneClick() && f->approximate && f->detail.rfind("Keeps about ", 0) == 0 &&
+              f->target == f->triangles / 2);
         if (f) {
             const long long b = tris();
             const editor::MeterFix fx = *f;
             CHECK(editor::applyFix(doc, fx));
-            std::fprintf(stderr, "  sheet simplified already: meter %lld -> %lld (moved %lld), listed about %lld\n", b, tris(),
-                         b - tris(), fx.saving(editor::FixMeter::Tris));
+            std::fprintf(stderr, "  sheet simplified already: meter %lld -> %lld (moved %lld), listed about %lld\n", b,
+                         tris(), b - tris(), fx.saving(editor::FixMeter::Tris));
             CHECK(doc.undo() && splash::loadImportSettings(sheet).targetTriangles == 1500 && tris() == b);
         }
     }

@@ -52,7 +52,8 @@ static void testStringTable() {
     // strings.json keeps the author's order, the languages and the card setting.
     CHECK(splash::writeStringTable(splash::stringTablePath(dir), t));
     splash::StringTable r = splash::readStringTable(splash::stringTablePath(dir));
-    CHECK(r.languages.size() == 2 && r.languages[1].id == "fr" && r.languages[1].name == "Francais" && r.rememberOnCard);
+    CHECK(r.languages.size() == 2 && r.languages[1].id == "fr" && r.languages[1].name == "Francais" &&
+          r.rememberOnCard);
     CHECK(r.entries.size() == 4 && r.entries[0].key == "menu.start" && r.entries[3].key == "unused");
     CHECK(r.entries[2].text[1] == "Points\nmultiligne" && r.entries[1].text[1].empty());
     CHECK(splash::readStringTable(dir / "missing.json").languages.empty());
@@ -68,11 +69,13 @@ static void testStringTable() {
     std::string err;
     CHECK(splash::stringTableFromCsv(csv, c, &err) && err.empty());
     CHECK(c.languages.size() == 2 && c.languages[0].name == "en" && c.languages[1].name == "French (kept)");
-    CHECK(c.entries.size() == 4 && c.entries[2].text[0] == "Score, \"total\"" && c.entries[2].text[1] == "Points\nmultiligne");
+    CHECK(c.entries.size() == 4 && c.entries[2].text[0] == "Score, \"total\"" &&
+          c.entries[2].text[1] == "Points\nmultiligne");
     // A BOM and short rows are fine; bad tables leave the target alone.
     CHECK(splash::stringTableFromCsv("\xEF\xBB\xBFkey,en,de\nа,b\n", c, &err) && c.entries.size() == 1 &&
           c.entries[0].text[1].empty() && c.languages[1].id == "de");
-    CHECK(!splash::stringTableFromCsv("id,en\na,b\n", c, &err) && err.find("key") != std::string::npos && c.languages.size() == 2);
+    CHECK(!splash::stringTableFromCsv("id,en\na,b\n", c, &err) && err.find("key") != std::string::npos &&
+          c.languages.size() == 2);
     CHECK(!splash::stringTableFromCsv("key,en\na,1\na,2\n", c, &err) && err.find("twice") != std::string::npos);
     CHECK(!splash::stringTableFromCsv("key,e n\n", c, &err) && err.find("language id") != std::string::npos);
     CHECK(!splash::stringTableFromCsv("key,en\n\"a,1\n", c, &err));
@@ -104,12 +107,13 @@ static void testStringsBake() {
     splash::Scene scene;
     splash::UICanvas cv;
     cv.name = "Menu";
-    cv.elements = {textElement("Start", "menu.start"), textElement("Score", "hud.score", 40), textElement("Lost", "no.such"),
-                   textElement("Plain", "")};
+    cv.elements = {textElement("Start", "menu.start"), textElement("Score", "hud.score", 40),
+                   textElement("Lost", "no.such"), textElement("Plain", "")};
     scene.canvases.push_back(cv);
     scene.settings.script = "scripts/scene.lua";
-    std::map<std::string, std::string> files = {{"scripts/scene.lua", "function onSceneCreationStart() print(Strings.Get(\"menu.quit\")) "
-                                                                      "print(Strings.Get(\"gone\")) print(Strings.Get(k)) end\n"}};
+    std::map<std::string, std::string> files = {{"scripts/scene.lua",
+                                                 "function onSceneCreationStart() print(Strings.Get(\"menu.quit\")) "
+                                                 "print(Strings.Get(\"gone\")) print(Strings.Get(k)) end\n"}};
     auto read = [&](const std::string& p) {
         auto it = files.find(p);
         if (it == files.end()) throw std::runtime_error("no " + p);
@@ -121,7 +125,8 @@ static void testStringsBake() {
     // Carried: keyed elements + literal Get keys, in table order; not the unused key.
     CHECK(b.keys == (std::vector<std::string>{"menu.start", "menu.quit", "hud.score"}));
     CHECK(b.libraryPath == "<strings>/library.lua" && b.library.find("_G.Strings = S") != std::string::npos);
-    CHECK(b.library.find("\"unused\"") == std::string::npos && b.library.find("[\"menu.quit\"]=\"Quit\"") != std::string::npos);
+    CHECK(b.library.find("\"unused\"") == std::string::npos &&
+          b.library.find("[\"menu.quit\"]=\"Quit\"") != std::string::npos);
     CHECK(b.library.find("{\"Menu\", \"Start\", \"menu.start\"}") != std::string::npos);
     CHECK(b.library.find("local CARD = false") != std::string::npos && b.library.find("MemCard") != std::string::npos);
     // Empty non-default cells are left out (the default shows): en 3 + fr 2.
@@ -130,7 +135,8 @@ static void testStringsBake() {
     CHECK(b.luaHeapBytes == splash::stringsLuaHeapBytes(5 + 4 + 14 + 5 + 17, 5, 2));
     // The pack shows the default language; unkeyed and unknown keys keep their own text.
     const auto& el = b.scene.canvases[0].elements;
-    CHECK(el[0].text == "Start" && el[1].text == "Score, \"total\"" && el[2].text == "own text" && el[3].text == "own text");
+    CHECK(el[0].text == "Start" && el[1].text == "Score, \"total\"" && el[2].text == "own text" &&
+          el[3].text == "own text");
     // Warnings, naming language, key and element.
     CHECK(has(b.warnings, "element 'Lost'", "'no.such' is not in the string table"));
     CHECK(has(b.warnings, "scripts/scene.lua", "Strings.Get(\"gone\"): no such key"));
@@ -188,8 +194,8 @@ static void testStringsExport() {
     CHECK(splash::writeStringTable(splash::stringTablePath(project), table2()));
     splash::ExportResult r = splash::exportSplashpack(scene, project, out);
     CHECK(r.ok() && r.stats.stringsLuaBytes > 0);
-    CHECK(splash::ramBudget(r.stats).used == splash::ramBudget(r0.stats).used - r0.stats.splashpackBytes + r.stats.splashpackBytes +
-                                                 r.stats.stringsLuaBytes);
+    CHECK(splash::ramBudget(r.stats).used == splash::ramBudget(r0.stats).used - r0.stats.splashpackBytes +
+                                                 r.stats.splashpackBytes + r.stats.stringsLuaBytes);
     std::ifstream in(out, std::ios::binary);
     const std::string pack((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     CHECK(pack.find("_G.Strings = S") != std::string::npos && pack.find("Jouer") != std::string::npos);
@@ -209,24 +215,28 @@ static void testStringsExport() {
 }
 
 static void testStringsBlocks() {
-    splash::LuaGen g = splash::blocksToLua(blockScript(
-        {}, {{blk("on_create"), blk("log", "", {blk("text_for_key", "menu.start")}), blk("set_language", "", {blk("text", "fr")}),
-              blk("set_ui_text", "Hud/Title", {blk("join", "", {blk("language"), blk("text", "!")})}), blk("save_language")}}));
+    splash::LuaGen g = splash::blocksToLua(
+        blockScript({}, {{blk("on_create"), blk("log", "", {blk("text_for_key", "menu.start")}),
+                          blk("set_language", "", {blk("text", "fr")}),
+                          blk("set_ui_text", "Hud/Title", {blk("join", "", {blk("language"), blk("text", "!")})}),
+                          blk("save_language")}}));
     CHECK(g.errors.empty());
     for (const char* want : {"Debug.Log(Strings.Get(\"menu.start\"))", "Strings.SetLanguage(\"fr\")",
-                             "UI.SetText(UI.FindElement(UI.FindCanvas(\"Hud\"), \"Title\"), tostring(", "Strings.Language()",
-                             "Strings.Save()"})
+                             "UI.SetText(UI.FindElement(UI.FindCanvas(\"Hud\"), \"Title\"), tostring(",
+                             "Strings.Language()", "Strings.Save()"})
         CHECK(g.lua.find(want) != std::string::npos);
     CHECK(splash::compileLua(g.lua, "strings.blocks").size() > 0);
     // The key a block names is one the export carries.
     CHECK(splash::scanStringRefs(g.lua).keys == std::vector<std::string>{"menu.start"});
     // No key, no element: located errors.
-    splash::LuaGen bad = splash::blocksToLua(blockScript({}, {{blk("on_create"), blk("log", "", {blk("text_for_key", "")}),
-                                                               blk("set_ui_text", "Hud", {blk("text", "x")})}}));
+    splash::LuaGen bad =
+        splash::blocksToLua(blockScript({}, {{blk("on_create"), blk("log", "", {blk("text_for_key", "")}),
+                                              blk("set_ui_text", "Hud", {blk("text", "x")})}}));
     CHECK(bad.errors.size() == 2 && bad.errors[0].find("no key chosen") != std::string::npos &&
           bad.errors[1].find("no UI text chosen") != std::string::npos);
     // Their own palette category, after Debug.
-    CHECK(splash::findBlockSpec("text_for_key")->category == "Text" && splash::findBlockSpec("set_ui_text")->field == splash::BlockField::UiText);
+    CHECK(splash::findBlockSpec("text_for_key")->category == "Text" &&
+          splash::findBlockSpec("set_ui_text")->field == splash::BlockField::UiText);
     CHECK(!splash::blockNameError("Strings").empty());
 }
 
@@ -239,7 +249,8 @@ static void testStringsDoc() {
     d.sync(dir);
     CHECK(d.table().languages.empty() && !d.canUndo());
     std::string err;
-    CHECK(d.addKey("k", &err) && !d.addKey("k", &err) && err.find("already") != std::string::npos);  // no language needed
+    CHECK(d.addKey("k", &err) && !d.addKey("k", &err) &&
+          err.find("already") != std::string::npos);  // no language needed
     CHECK(d.addLanguage("en", "English", &err) && d.addLanguage("fr", "", &err) && d.table().languages[1].name == "fr");
     CHECK(!d.addLanguage("en", "again", &err) && err.find("already") != std::string::npos);
     CHECK(!d.addLanguage("e n", "", &err));
@@ -254,11 +265,13 @@ static void testStringsDoc() {
     const size_t steps = 6;  // k, en, fr, new.key, text, rename
     size_t undone = 0;
     while (d.undo()) undone++;
-    CHECK(undone == steps && d.table().languages.empty() && splash::readStringTable(splash::stringTablePath(dir)).languages.empty());
+    CHECK(undone == steps && d.table().languages.empty() &&
+          splash::readStringTable(splash::stringTablePath(dir)).languages.empty());
     // Redo replays in order: k, then en, then fr.
     CHECK(d.redo() && d.redo() && d.table().languages.size() == 1);
     CHECK(d.redo() && d.table().languages.size() == 2 && d.canRedo());
-    CHECK(d.deleteLanguage(0, &err) && d.table().languages.size() == 1 && d.table().languages[0].id == "fr" && !d.canRedo());
+    CHECK(d.deleteLanguage(0, &err) && d.table().languages.size() == 1 && d.table().languages[0].id == "fr" &&
+          !d.canRedo());
     // The preview scene shows a key's text in the preview language.
     splash::Scene sc;
     splash::UICanvas cv;
@@ -274,7 +287,8 @@ static void testStringsDoc() {
     CHECK(editor::previewScene(sc, t, 0).canvases[0].elements[0].text == "Hi");
     CHECK(editor::previewScene(sc, t, 1).canvases[0].elements[0].text == "Hi");  // empty fr: the default
     t.entries[0].text = {"", "Salut"};
-    CHECK(editor::previewScene(sc, t, 0).canvases[0].elements[0].text == "own");  // no default text: its own, as exported
+    CHECK(editor::previewScene(sc, t, 0).canvases[0].elements[0].text ==
+          "own");  // no default text: its own, as exported
     CHECK(editor::filterStrings(t, "SAL") == std::vector<int>{0} && editor::filterStrings(t, "zz").empty());
 }
 
@@ -284,13 +298,15 @@ static void testListReorder() {
     // Gaps 0..n of 4 rows; the gaps either side of the dragged row are no move.
     CHECK(ui::dropIndex(0, 4, 4) == 3 && ui::dropIndex(3, 0, 4) == 0 && ui::dropIndex(1, 3, 4) == 2);
     CHECK(ui::dropIndex(2, 2, 4) == -1 && ui::dropIndex(2, 3, 4) == -1);
-    CHECK(ui::dropIndex(-1, 0, 4) == -1 && ui::dropIndex(4, 0, 4) == -1 && ui::dropIndex(0, 5, 4) == -1 && ui::dropIndex(0, -1, 4) == -1);
+    CHECK(ui::dropIndex(-1, 0, 4) == -1 && ui::dropIndex(4, 0, 4) == -1 && ui::dropIndex(0, 5, 4) == -1 &&
+          ui::dropIndex(0, -1, 4) == -1);
     std::vector<int> v{0, 1, 2, 3};
-    CHECK(ui::moveItem(v, 0, 3) && (v == std::vector<int>{1, 2, 3, 0}));  // first to last
-    CHECK(ui::moveItem(v, 3, 0) && (v == std::vector<int>{0, 1, 2, 3}));  // last to first
-    CHECK(ui::moveItem(v, 1, 2) && (v == std::vector<int>{0, 2, 1, 3}));  // by one: the arrows' swap
+    CHECK(ui::moveItem(v, 0, 3) && (v == std::vector<int>{1, 2, 3, 0}));   // first to last
+    CHECK(ui::moveItem(v, 3, 0) && (v == std::vector<int>{0, 1, 2, 3}));   // last to first
+    CHECK(ui::moveItem(v, 1, 2) && (v == std::vector<int>{0, 2, 1, 3}));   // by one: the arrows' swap
     CHECK(!ui::moveItem(v, 2, 2) && (v == std::vector<int>{0, 2, 1, 3}));  // onto itself
-    CHECK(!ui::moveItem(v, 0, 4) && !ui::moveItem(v, -1, 0) && !ui::moveItem(v, 4, 1) && (v == std::vector<int>{0, 2, 1, 3}));
+    CHECK(!ui::moveItem(v, 0, 4) && !ui::moveItem(v, -1, 0) && !ui::moveItem(v, 4, 1) &&
+          (v == std::vector<int>{0, 2, 1, 3}));
     std::vector<int> none;
     CHECK(!ui::moveItem(none, 0, 0));
 }
@@ -317,11 +333,14 @@ static void testStringsReorder() {
     CHECK(d.moveKey(0, 3) && (keys(d.table()) == V{"hud.score", "menu.quit", "boot.title", "menu.start"}));
     // The file has the new order and the texts go with their keys.
     const splash::StringTable read = splash::readStringTable(splash::stringTablePath(dir));
-    CHECK((keys(read) == V{"hud.score", "menu.quit", "boot.title", "menu.start"}) && read.entries[0].text[0] == "Score");
+    CHECK((keys(read) == V{"hud.score", "menu.quit", "boot.title", "menu.start"}) &&
+          read.entries[0].text[0] == "Score");
     CHECK(d.moveKey(3, 0) && (keys(d.table()) == V{"menu.start", "hud.score", "menu.quit", "boot.title"}));
     CHECK(!d.moveKey(1, 1) && !d.moveKey(0, 4) && !d.moveKey(-1, 0));  // no step
-    CHECK(d.sortByKey() && (keys(d.table()) == V{"boot.title", "hud.score", "menu.quit", "menu.start"}) && !d.sortByKey());
-    CHECK((keys(splash::readStringTable(splash::stringTablePath(dir))) == V{"boot.title", "hud.score", "menu.quit", "menu.start"}));
+    CHECK(d.sortByKey() && (keys(d.table()) == V{"boot.title", "hud.score", "menu.quit", "menu.start"}) &&
+          !d.sortByKey());
+    CHECK((keys(splash::readStringTable(splash::stringTablePath(dir))) ==
+           V{"boot.title", "hud.score", "menu.quit", "menu.start"}));
     // Undo: the sort, then the two moves.
     CHECK(d.undo() && (keys(d.table()) == V{"menu.start", "hud.score", "menu.quit", "boot.title"}));
     CHECK(d.undo() && (keys(d.table()) == V{"hud.score", "menu.quit", "boot.title", "menu.start"}));

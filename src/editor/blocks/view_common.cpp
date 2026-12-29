@@ -1,6 +1,3 @@
-#include "editor/blocks_view.hh"
-#include "editor/blocks/view_internal.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cfloat>
@@ -8,6 +5,8 @@
 #include <cstdio>
 #include <functional>
 
+#include "editor/blocks/view_internal.hh"
+#include "editor/blocks_view.hh"
 #include "ui/icons.h"
 #include "ui/theme.h"
 #include "ui/widgets.h"
@@ -34,7 +33,9 @@ ImU32 categoryColor(std::string_view c) {
     return blocks::debug;
 }
 
-ImRect screen(const blk::Rect& r, ImVec2 o) { return ImRect(ImVec2(o.x + r.x0, o.y + r.y0), ImVec2(o.x + r.x1, o.y + r.y1)); }
+ImRect screen(const blk::Rect& r, ImVec2 o) {
+    return ImRect(ImVec2(o.x + r.x0, o.y + r.y0), ImVec2(o.x + r.x1, o.y + r.y1));
+}
 
 float textY(const ImRect& r, float size) { return std::round(r.GetCenter().y - size * 0.5f - 1); }
 
@@ -42,8 +43,10 @@ void hexagon(ImDrawList* dl, ImRect r, ImU32 col, bool fill = true, float thick 
     const float h = r.GetHeight() * 0.5f;
     const ImVec2 p[6] = {ImVec2(r.Min.x, r.Min.y + h), ImVec2(r.Min.x + h, r.Min.y), ImVec2(r.Max.x - h, r.Min.y),
                          ImVec2(r.Max.x, r.Min.y + h), ImVec2(r.Max.x - h, r.Max.y), ImVec2(r.Min.x + h, r.Max.y)};
-    if (fill) dl->AddConvexPolyFilled(p, 6, col);
-    else dl->AddPolyline(p, 6, col, ImDrawFlags_Closed, thick);
+    if (fill)
+        dl->AddConvexPolyFilled(p, 6, col);
+    else
+        dl->AddPolyline(p, 6, col, ImDrawFlags_Closed, thick);
 }
 
 // An input well: an empty slot, a field, a literal.
@@ -69,7 +72,6 @@ ImDrawFlags trimCorners(ImDrawFlags f, const blk::BlockBox& b) {
 // No corner flag at all means every corner to ImGui.
 ImDrawFlags roundFlags(ImDrawFlags f) { return (f & ImDrawFlags_RoundCornersAll) ? f : ImDrawFlags_RoundCornersNone; }
 
-
 void drawLayout(ImDrawList* dl, const blk::Layout& l, ImVec2 o, const DrawOpts& d) {
     Fonts& f = fonts();
     const float fs = type::label;
@@ -89,7 +91,8 @@ void drawLayout(ImDrawList* dl, const blk::Layout& l, ImVec2 o, const DrawOpts& 
                  fieldHover ? color::accentHover : lerpColor(color::borderStrong, cat, 0.55f));
             const blk::Piece& pc = b.pieces.front();
             const float tw = measure(f.medium, fs, pc.text.c_str()).x;
-            text(dl, ImVec2(std::round(rr.GetCenter().x - tw * 0.5f), textY(rr, fs)), f.medium, fs, color::text, pc.text.c_str());
+            text(dl, ImVec2(std::round(rr.GetCenter().x - tw * 0.5f), textY(rr, fs)), f.medium, fs, color::text,
+                 pc.text.c_str());
         } else {
             const ImU32 fill = hovered ? lerpColor(cat, IM_COL32_WHITE, 0.08f) : cat;
             if (b.kind == splash::BlockKind::Boolean) {
@@ -107,38 +110,47 @@ void drawLayout(ImDrawList* dl, const blk::Layout& l, ImVec2 o, const DrawOpts& 
                     float rad = kBlockRadius;
                     if (b.kind == splash::BlockKind::CBlock) {
                         // Rows at even indices, the arm beside each mouth at odd ones, the bottom arm last.
-                        if (k == n - 1) corners = trimCorners(ImDrawFlags_RoundCornersBottom, b) | ImDrawFlags_RoundCornersTopRight;
-                        else if (k % 2 == 1) corners = ImDrawFlags_RoundCornersNone;
-                        else if (k == 0) corners = trimCorners(ImDrawFlags_RoundCornersTop, b) | ImDrawFlags_RoundCornersBottomRight;
-                        else corners = ImDrawFlags_RoundCornersRight;
+                        if (k == n - 1)
+                            corners = trimCorners(ImDrawFlags_RoundCornersBottom, b) | ImDrawFlags_RoundCornersTopRight;
+                        else if (k % 2 == 1)
+                            corners = ImDrawFlags_RoundCornersNone;
+                        else if (k == 0)
+                            corners = trimCorners(ImDrawFlags_RoundCornersTop, b) | ImDrawFlags_RoundCornersBottomRight;
+                        else
+                            corners = ImDrawFlags_RoundCornersRight;
                     } else {
                         corners = trimCorners(corners, b);
                     }
                     corners = roundFlags(corners);
-                    if (k == n - 1) dl->AddRectFilled(pr.Min + ImVec2(0, 2), pr.Max + ImVec2(0, 2), blocks::shadow, rad, corners);
+                    if (k == n - 1)
+                        dl->AddRectFilled(pr.Min + ImVec2(0, 2), pr.Max + ImVec2(0, 2), blocks::shadow, rad, corners);
                     if (b.kind == splash::BlockKind::Hat && k == 0) {
                         // The cap: a rounder top over the row.
                         const float mid = std::round(pr.Min.y + pr.GetHeight() * 0.5f);
                         dl->AddRectFilled(pr.Min, ImVec2(pr.Max.x, mid + 1), fill, 12, ImDrawFlags_RoundCornersTop);
-                        dl->AddRectFilled(ImVec2(pr.Min.x, mid), pr.Max, fill, rad, roundFlags(trimCorners(ImDrawFlags_RoundCornersBottom, b)));
+                        dl->AddRectFilled(ImVec2(pr.Min.x, mid), pr.Max, fill, rad,
+                                          roundFlags(trimCorners(ImDrawFlags_RoundCornersBottom, b)));
                     } else {
                         dl->AddRectFilled(pr.Min, pr.Max, fill, rad, corners);
                     }
                 }
                 // The seam under it, where the next block starts.
                 const ImRect last = screen(b.parts.back(), o);
-                dl->AddLine(ImVec2(last.Min.x + 3, last.Max.y - 0.5f), ImVec2(last.Max.x - 3, last.Max.y - 0.5f), blocks::seam);
+                dl->AddLine(ImVec2(last.Min.x + 3, last.Max.y - 0.5f), ImVec2(last.Max.x - 3, last.Max.y - 0.5f),
+                            blocks::seam);
             }
             for (const blk::Piece& pc : b.pieces) {
                 const ImRect r = screen(pc.rect, o);
                 if (pc.kind == blk::Piece::Text) {
                     text(dl, ImVec2(r.Min.x, textY(r, fs)), f.medium, fs, blocks::text, pc.text.c_str());
                 } else if (pc.kind == blk::Piece::Field) {
-                    const bool fieldHover = !d.hoveredField.empty() && d.hoveredField == b.path && d.hoveredPlayer == pc.player;
+                    const bool fieldHover =
+                        !d.hoveredField.empty() && d.hoveredField == b.path && d.hoveredPlayer == pc.player;
                     well(dl, r, false, false, fieldHover ? color::accentHover : lerpColor(color::border, cat, 0.35f));
                     const splash::BlockSpec* fs2 = splash::findBlockSpec(b.op);
                     int cr = 0, cg = 0, cb = 0;
-                    if (!pc.player && fs2 && fs2->field == splash::BlockField::Color && splash::parseBlockColor(pc.text, cr, cg, cb)) {
+                    if (!pc.player && fs2 && fs2->field == splash::BlockField::Color &&
+                        splash::parseBlockColor(pc.text, cr, cg, cb)) {
                         // A colour: the well filled with it, the hex in black or white over it.
                         dl->AddRectFilled(r.Min + ImVec2(2, 2), r.Max - ImVec2(2, 2), IM_COL32(cr, cg, cb, 255), 3);
                         const bool light = cr * 299 + cg * 587 + cb * 114 > 140000;
@@ -148,7 +160,10 @@ void drawLayout(ImDrawList* dl, const blk::Layout& l, ImVec2 o, const DrawOpts& 
                     }
                     const bool unknown = !pc.placeholder && !pc.player && d.unknown && d.unknown(b.op, pc.text);
                     text(dl, ImVec2(r.Min.x + 7, textY(r, fs)), f.medium, fs,
-                         pc.placeholder ? color::textFaint : unknown ? color::warn : color::text, pc.text.c_str());
+                         pc.placeholder ? color::textFaint
+                         : unknown      ? color::warn
+                                        : color::text,
+                         pc.text.c_str());
                 } else if (!pc.filled) {
                     well(dl, r, blk::booleanSlot(b.op, pc.arg), false, lerpColor(color::border, cat, 0.35f));
                 }
@@ -200,16 +215,18 @@ int numberFilter(ImGuiInputTextCallbackData* d) {
     return (c >= '0' && c <= '9') || c == '.' || c == '-' ? 0 : 1;
 }
 
-
 const char* const kKinds[3] = {"Number", "True-false", "Text"};
 int valueKind(const std::string& v) {
     if (v == "true" || v == "false") return 1;
     size_t i = (!v.empty() && v[0] == '-') ? 1 : 0;
     bool digit = false, dot = false;
     for (; i < v.size(); i++) {
-        if (v[i] >= '0' && v[i] <= '9') digit = true;
-        else if (v[i] == '.' && !dot) dot = true;
-        else return 2;
+        if (v[i] >= '0' && v[i] <= '9')
+            digit = true;
+        else if (v[i] == '.' && !dot)
+            dot = true;
+        else
+            return 2;
     }
     return digit ? 0 : 2;
 }
@@ -252,22 +269,33 @@ bool BlocksView::known(splash::BlockField f, const std::string& value, const Con
             for (const splash::BlockVariable& v : m_history.current().variables)
                 if (v.name == value) return true;
             return false;
-        case splash::BlockField::Object: return value == "self" || in(c.objects);
-        case splash::BlockField::Sound: return in(c.sounds);
-        case splash::BlockField::Cutscene: return in(c.cutscenes);
-        case splash::BlockField::Light: return in(c.lights);
-        case splash::BlockField::Emitter: return in(c.emitters);
-        case splash::BlockField::Trigger: return in(c.triggers);
-        case splash::BlockField::Event: return in(c.events);
-        case splash::BlockField::StringKey: return in(c.stringKeys);
-        case splash::BlockField::UiText: return in(c.uiTexts);
+        case splash::BlockField::Object:
+            return value == "self" || in(c.objects);
+        case splash::BlockField::Sound:
+            return in(c.sounds);
+        case splash::BlockField::Cutscene:
+            return in(c.cutscenes);
+        case splash::BlockField::Light:
+            return in(c.lights);
+        case splash::BlockField::Emitter:
+            return in(c.emitters);
+        case splash::BlockField::Trigger:
+            return in(c.triggers);
+        case splash::BlockField::Event:
+            return in(c.events);
+        case splash::BlockField::StringKey:
+            return in(c.stringKeys);
+        case splash::BlockField::UiText:
+            return in(c.uiTexts);
         case splash::BlockField::Device:
-            return std::find(splash::blockDevices().begin(), splash::blockDevices().end(), value) != splash::blockDevices().end();
+            return std::find(splash::blockDevices().begin(), splash::blockDevices().end(), value) !=
+                   splash::blockDevices().end();
         case splash::BlockField::Stick:
-            return std::find(splash::blockSticks().begin(), splash::blockSticks().end(), value) != splash::blockSticks().end();
-        default: return true;
+            return std::find(splash::blockSticks().begin(), splash::blockSticks().end(), value) !=
+                   splash::blockSticks().end();
+        default:
+            return true;
     }
 }
-
 
 }  // namespace ui

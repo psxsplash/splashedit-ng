@@ -36,8 +36,8 @@ int dumpTexturePreview(int argc, char** argv) {
         return 1;
     }
     std::printf("preview %dx%d bpp=%d palette=%d used=%d colours=%d source_colours=%d deltaE=%.3f vram=%d ms=%.1f\n",
-                p.width, p.height, bpp, p.paletteSize, p.paletteUsed, p.ps1Colors, p.sourceColors, p.deltaE, p.vramBytes,
-                p.convertMs);
+                p.width, p.height, bpp, p.paletteSize, p.paletteUsed, p.ps1Colors, p.sourceColors, p.deltaE,
+                p.vramBytes, p.convertMs);
     return 0;
 }
 

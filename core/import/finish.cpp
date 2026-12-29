@@ -2,9 +2,9 @@
 
 namespace splash::importimpl {
 
-void finishImport(ImportedModel& out, Sink& baked, std::vector<NodeBuild>& nodes, const std::vector<SourceMaterial>& mats,
-                  const RigSource& rig, const fs::path& source, const fs::path& project, const ImportSettings& settings,
-                  const std::string& stem) {
+void finishImport(ImportedModel& out, Sink& baked, std::vector<NodeBuild>& nodes,
+                  const std::vector<SourceMaterial>& mats, const RigSource& rig, const fs::path& source,
+                  const fs::path& project, const ImportSettings& settings, const std::string& stem) {
     const std::string what = projectPath(source.filename());
     checkpoint(0.55f);
     std::vector<AnimClip> clips = buildRig(out, baked, nodes, rig, settings);
@@ -59,7 +59,8 @@ void finishImport(ImportedModel& out, Sink& baked, std::vector<NodeBuild>& nodes
     // all draw it.
     using TexKey = std::tuple<const void*, const void*, const void*, bool>;
     auto keyOf = [&](const SourceMaterial& m) {
-        return settings.bakeDetail ? TexKey{m.image, m.normal, m.occlusion, bakeLost} : TexKey{m.image, nullptr, nullptr, bakeLost};
+        return settings.bakeDetail ? TexKey{m.image, m.normal, m.occlusion, bakeLost}
+                                   : TexKey{m.image, nullptr, nullptr, bakeLost};
     };
     // The baked mesh's submeshes whose material draws `key`'s texture.
     auto submeshesOf = [&](const TexKey& key) {
@@ -91,16 +92,17 @@ void finishImport(ImportedModel& out, Sink& baked, std::vector<NodeBuild>& nodes
                     if (bakeLost) {
                         const LostDetailStats st = bakeLostDetail(px, hi, mesh, submeshesOf(keyOf(mat)));
                         if (st.overlapped * 20 > st.covered)
-                            out.warnings.push_back(projectPath(file) +
-                                                   ": UVs overlap (mirrored or tiled), lost detail baked only where they do not");
+                            out.warnings.push_back(
+                                projectPath(file) +
+                                ": UVs overlap (mirrored or tiled), lost detail baked only where they do not");
                         if (st.skippedUv > 0)
                             out.warnings.push_back(projectPath(file) + ": " + std::to_string(st.skippedUv) +
                                                    (st.skippedUv == 1 ? " triangle has" : " triangles have") +
                                                    " UVs outside 0 to 1, lost detail is not baked on them");
                     }
                     if (fit(px))
-                        out.warnings.push_back("a texture was scaled down to " + std::to_string(px.w) + " x " + std::to_string(px.h) +
-                                               ", the most a PS1 texture can be");
+                        out.warnings.push_back("a texture was scaled down to " + std::to_string(px.w) + " x " +
+                                               std::to_string(px.h) + ", the most a PS1 texture can be");
                     if (!stbi_write_png(projectPath(project / file).c_str(), px.w, px.h, 4, px.rgba.data(), px.w * 4))
                         fail("cannot write " + projectPath(file));
                     rel = projectPath(file);
@@ -181,7 +183,8 @@ void finishImport(ImportedModel& out, Sink& baked, std::vector<NodeBuild>& nodes
             if (std::optional<Vec3> p = pivotOf(file, nb.local->mesh)) {
                 // The node's origin moves to the pivot, so the mesh stays where it was.
                 saveMesh(pivoted(nb.local->mesh, *p), project / file);
-                node.transform.position = node.transform.position + rotate(node.transform.rotation, scale(node.transform.scale, *p));
+                node.transform.position =
+                    node.transform.position + rotate(node.transform.rotation, scale(node.transform.scale, *p));
                 nodePivot[out.nodes.size()] = *p;
             } else {
                 saveMesh(nb.local->mesh, project / file);

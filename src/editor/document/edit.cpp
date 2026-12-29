@@ -1,16 +1,14 @@
-#include "editor/document.hh"
-
-#include <optional>
-
 #include <algorithm>
 #include <cmath>
 #include <exception>
 #include <functional>
+#include <optional>
 #include <system_error>
 #include <unordered_set>
 
 #include "audio.hh"
 #include "editor/catalog.hh"
+#include "editor/document.hh"
 #include "editor/document/internal.hh"
 #include "terrain.hh"
 #include "texture.hh"
@@ -55,7 +53,6 @@ splash::Quat mulQ(splash::Quat a, splash::Quat b) {
             a.w * b.z + a.z * b.w + a.x * b.y - a.y * b.x, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
 }
 
-
 World worldOf(const Document& doc, const ObjectPath& path) {
     World w;
     for (size_t n = 1; n <= path.size(); ++n) {
@@ -79,7 +76,8 @@ splash::Transform localUnder(const World& p, const World& w) {
     splash::Transform t;
     const float(*m)[4] = p.m.m;
     splash::Vec3 d = w.pos - p.m.position();
-    float a = m[0][0], b = m[0][1], c = m[0][2], e = m[1][0], f = m[1][1], g = m[1][2], h = m[2][0], i = m[2][1], k = m[2][2];
+    float a = m[0][0], b = m[0][1], c = m[0][2], e = m[1][0], f = m[1][1], g = m[1][2], h = m[2][0], i = m[2][1],
+          k = m[2][2];
     float det = a * (f * k - g * i) - b * (e * k - g * h) + c * (e * i - f * h);
     if (std::fabs(det) < 1e-12f) {
         t.position = d;
@@ -112,8 +110,10 @@ void Document::shiftPaths(const ObjectPath& at, int delta) {
     }
     std::set<ObjectPath> collapsed;
     for (const ObjectPath& p : m_collapsed)
-        if (p.empty()) collapsed.insert(p);
-        else if (auto q = shifted(p, at, delta)) collapsed.insert(*q);
+        if (p.empty())
+            collapsed.insert(p);
+        else if (auto q = shifted(p, at, delta))
+            collapsed.insert(*q);
     m_collapsed = std::move(collapsed);
 }
 
@@ -134,9 +134,7 @@ void Document::execute(std::unique_ptr<Command> cmd, bool mergeable) {
     record(std::move(cmd), mergeable);
 }
 
-void Document::beginBatch() {
-    m_batch.emplace();
-}
+void Document::beginBatch() { m_batch.emplace(); }
 
 void Document::endBatch() {
     if (!m_batch) return;
@@ -156,12 +154,14 @@ void Document::cancelBatch() {
 }
 
 void Document::record(std::unique_ptr<Command> cmd, bool mergeable) {
-    if (mergeable && m_mergeOpen && m_cursor > 0 && m_cursor == m_history.size() && m_history[m_cursor - 1]->merge(*cmd)) {
+    if (mergeable && m_mergeOpen && m_cursor > 0 && m_cursor == m_history.size() &&
+        m_history[m_cursor - 1]->merge(*cmd)) {
         // The merged step no longer matches what was saved, if it was the saved one.
         if (m_savedCursor == m_cursor) m_savedCursor = kNever;
         return;
     }
-    if (m_savedCursor != kNever && m_savedCursor > m_cursor) m_savedCursor = kNever;  // the saved state is being dropped
+    if (m_savedCursor != kNever && m_savedCursor > m_cursor)
+        m_savedCursor = kNever;  // the saved state is being dropped
     m_history.resize(m_cursor);
     m_history.push_back(std::move(cmd));
     m_cursor = m_history.size();
@@ -189,7 +189,8 @@ bool touchesContent(splash::Object before, splash::Object after) {
 
 }  // namespace
 
-bool Document::edit(const ObjectPath& path, const std::function<void(splash::Object&)>& fn, const std::string& mergeKey) {
+bool Document::edit(const ObjectPath& path, const std::function<void(splash::Object&)>& fn,
+                    const std::string& mergeKey) {
     splash::Object* o = objectMut(path);
     if (!o || inInstance(path)) return false;
     splash::Object before = shallowCopy(*o);
@@ -206,8 +207,8 @@ int Document::editMany(const std::vector<ObjectPath>& paths, const std::function
     return editEach(paths, [&](const ObjectPath&, splash::Object& o) { fn(o); }, mergeKey);
 }
 
-int Document::editEach(const std::vector<ObjectPath>& paths, const std::function<void(const ObjectPath&, splash::Object&)>& fn,
-                       const std::string& mergeKey) {
+int Document::editEach(const std::vector<ObjectPath>& paths,
+                       const std::function<void(const ObjectPath&, splash::Object&)>& fn, const std::string& mergeKey) {
     std::vector<std::unique_ptr<Command>> parts;
     std::vector<ObjectPath> edited;
     for (const ObjectPath& path : paths) {
@@ -223,8 +224,10 @@ int Document::editEach(const std::vector<ObjectPath>& paths, const std::function
     }
     if (parts.empty()) return 0;
     const int n = int(parts.size());
-    if (mergeKey.empty()) execute(std::make_unique<GroupCommand>(std::move(parts)));
-    else execute(std::make_unique<GroupCommand>(std::move(parts), mergeKey, std::move(edited)), true);
+    if (mergeKey.empty())
+        execute(std::make_unique<GroupCommand>(std::move(parts)));
+    else
+        execute(std::make_unique<GroupCommand>(std::move(parts), mergeKey, std::move(edited)), true);
     return n;
 }
 
@@ -286,7 +289,8 @@ void Document::editSettings(const std::function<void(splash::SceneSettings&)>& f
     execute(std::make_unique<SettingsCommand>(m_scene.settings, std::move(after), mergeKey), !mergeKey.empty());
 }
 
-bool Document::editSpriteSheets(const std::function<void(std::vector<splash::SpriteSheet>&)>& fn, const std::string& mergeKey) {
+bool Document::editSpriteSheets(const std::function<void(std::vector<splash::SpriteSheet>&)>& fn,
+                                const std::string& mergeKey) {
     std::vector<splash::SpriteSheet> after = m_scene.spriteSheets;
     fn(after);
     if (after == m_scene.spriteSheets) return false;
@@ -303,7 +307,8 @@ bool Document::editSpriteSheets(const std::function<void(std::vector<splash::Spr
             const std::string& to = after[i].name;
             if (from == to || from.empty()) continue;
             // Another sheet still has the old name: the images keep pointing at it.
-            if (std::any_of(after.begin(), after.end(), [&](const splash::SpriteSheet& s) { return s.name == from; })) continue;
+            if (std::any_of(after.begin(), after.end(), [&](const splash::SpriteSheet& s) { return s.name == from; }))
+                continue;
             for (splash::UICanvas& c : cv)
                 for (splash::UIElement& e : c.elements)
                     if (splash::takesTexture(e) && e.sheet == from) e.sheet = to, changed = true;
@@ -317,7 +322,8 @@ bool Document::editSpriteSheets(const std::function<void(std::vector<splash::Spr
     return true;
 }
 
-bool Document::editTilemap(const std::function<void(std::optional<splash::Tilemap>&)>& fn, const std::string& mergeKey) {
+bool Document::editTilemap(const std::function<void(std::optional<splash::Tilemap>&)>& fn,
+                           const std::string& mergeKey) {
     std::optional<splash::Tilemap> after = m_scene.tilemap;
     fn(after);
     if (after == m_scene.tilemap) return false;

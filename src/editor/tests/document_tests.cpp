@@ -214,7 +214,8 @@ void testReverb() {
     CHECK(splash::SceneSettings{}.reverb == 0 && !splash::SceneSettings{}.cdReverb);
     CHECK(splash::AudioComponent{}.reverbSend && splash::RoomComponent{}.reverb == 0 &&
           splash::TriggerComponent{}.reverb == 0);
-    CHECK(splash::reverbFromKey("hall") == 5 && splash::reverbFromKey("delay") == 9 && splash::reverbFromKey("x") == -1);
+    CHECK(splash::reverbFromKey("hall") == 5 && splash::reverbFromKey("delay") == 9 &&
+          splash::reverbFromKey("x") == -1);
     CHECK(splash::reverbWorkAreaBytes(5) == 0xADE0 && splash::reverbWorkAreaBytes(8) == 0x18040 &&
           splash::reverbWorkAreaBytes(0) == 0 && splash::reverbWorkAreaBytes(10) == 0);
     const fs::path project = fs::path(SPLASHEDIT_SOURCE_DIR) / "examples" / "courtyard";
@@ -234,7 +235,8 @@ void testReverb() {
 
     splash::Scene sc = splash::loadScene(project / "courtyard.scene");
     splash::saveScene(sc, dir / "plain.scene");
-    for (const char* key : {"reverb", "cdReverb", "reverbSend"}) CHECK(slurp(dir / "plain.scene").find(key) == std::string::npos);
+    for (const char* key : {"reverb", "cdReverb", "reverbSend"})
+        CHECK(slurp(dir / "plain.scene").find(key) == std::string::npos);
 
     sc.settings.reverb = 2;  // Studio small
     sc.settings.cdReverb = true;
@@ -283,7 +285,9 @@ void testReverb() {
         if (at != std::string::npos) bad.replace(at, 6, "\"cave\"");
         std::ofstream(dir / "bad.scene", std::ios::binary) << bad;
         bool threw = false;
-        try { splash::loadScene(dir / "bad.scene"); } catch (const std::exception& e) {
+        try {
+            splash::loadScene(dir / "bad.scene");
+        } catch (const std::exception& e) {
             threw = std::string(e.what()).find("unknown reverb 'cave'") != std::string::npos;
         }
         CHECK(threw);
@@ -341,7 +345,8 @@ void testReverb() {
         if (o.trigger) o.trigger->reverb = 0;
     }
     splash::ExportResult d = splash::exportSplashpack(dryScene, dir, dir / "dry.splashpack");
-    CHECK(d.ok() && d.stats.reverbPreset == 0 && d.stats.reverbBytes == 0 && splash::spuBudget(d.stats).used == d.stats.spuEnd);
+    CHECK(d.ok() && d.stats.reverbPreset == 0 && d.stats.reverbBytes == 0 &&
+          splash::spuBudget(d.stats).used == d.stats.spuEnd);
     {
         const std::string spu = slurp(dir / "dry.spu"), pk2 = slurp(dir / "dry.splashpack");
         CHECK(spu.size() > 12 && uint8_t(spu[11]) == 0x01);
@@ -407,7 +412,9 @@ void testMemCard() {
     CHECK(fixes(m, editor::MemCardFix::ProductDefault, true));
     m = on, m.product = "SLUS-0000012";
     CHECK(fixes(m, editor::MemCardFix::ProductCut, true));
-    m = on, m.product = "SLUS\x01" "000";
+    m = on, m.product =
+                "SLUS\x01"
+                "000";
     CHECK(fixes(m, editor::MemCardFix::ProductAscii, true));
     m = on, m.title = std::string(40, 'A');
     CHECK(fixes(m, editor::MemCardFix::TitleCut, true));
@@ -442,22 +449,24 @@ void testMemCard() {
                     root / "textures/a.png");
     splash::savePng(image(16, 16, [](int, int) { return splash::Image::Px{1, 0, 0, 1}; }), root / "textures/b.png");
     splash::savePng(image(8, 8, [](int, int) { return splash::Image::Px{0, 1, 0, 1}; }), root / "textures/small.png");
-    editor::MemCardIcon ic = editor::memCardIcon({"textures/a.png", "textures/b.png", "textures/small.png", "textures/none.png"}, root);
+    editor::MemCardIcon ic =
+        editor::memCardIcon({"textures/a.png", "textures/b.png", "textures/small.png", "textures/none.png"}, root);
     CHECK(ic.frames.size() == 3);  // the export reads 3 at most
     CHECK(ic.frames.size() == 3 && ic.frames[0].error.empty() && ic.frames[0].rgba.size() == 256);
     CHECK(ic.frames.size() == 3 && ic.frames[1].error.empty() && ic.frames[1].rgba.size() == 256);
-    CHECK(ic.frames.size() == 3 && ic.frames[2].error == "8x8, not 16x16" && ic.frames[2].rgba.empty() && ic.frames[2].width == 8);
+    CHECK(ic.frames.size() == 3 && ic.frames[2].error == "8x8, not 16x16" && ic.frames[2].rgba.empty() &&
+          ic.frames[2].width == 8);
     CHECK(ic.paletteColors == 15);
     CHECK(ic.colors > 16);
     if (ic.frames.size() == 3 && ic.frames[0].rgba.size() == 256 && ic.frames[1].rgba.size() == 256) {
-        CHECK(ic.frames[0].rgba[0] == 0);                         // the transparent top-left texel
+        CHECK(ic.frames[0].rgba[0] == 0);  // the transparent top-left texel
         CHECK((ic.frames[0].rgba[1] >> 24) == 0xff);
-        CHECK(ic.frames[1].rgba[0] == 0xff0000ffu);               // pure red, top row
+        CHECK(ic.frames[1].rgba[0] == 0xff0000ffu);  // pure red, top row
         std::unordered_set<uint32_t> shown;
         for (const auto& f : ic.frames)
             for (uint32_t c : f.rgba)
                 if (c) shown.insert(c);
-        CHECK(shown.size() <= 15);                                 // one palette, entry 0 transparent
+        CHECK(shown.size() <= 15);  // one palette, entry 0 transparent
     }
     ic = editor::memCardIcon({"textures/none.png"}, root);
     CHECK(ic.frames.size() == 1 && ic.frames[0].error == "not found" && ic.colors == 0);
@@ -475,7 +484,8 @@ void testRenderPeak() {
     editor::RenderPeak p;
     CHECK(editor::parseRenderPeak("psxsplash: render peak depth 258 of 988, bump 11808 of 51656", &p));
     CHECK(p.depth == 258 && p.orderingTable == 988 && p.bump == 11808 && p.bumpSize == 51656);
-    CHECK(editor::parseRenderPeak("[tty] psxsplash: render peak depth 3 of 256, bump 0 of 4000", &p) && p.bumpSize == 4000);
+    CHECK(editor::parseRenderPeak("[tty] psxsplash: render peak depth 3 of 256, bump 0 of 4000", &p) &&
+          p.bumpSize == 4000);
     CHECK(!editor::parseRenderPeak("psxsplash: render peak depth", &p));
     CHECK(!editor::parseRenderPeak("Loading scene 0", &p));
 }
@@ -484,12 +494,14 @@ void testRenderLost() {
     editor::RenderLost l;
     CHECK(editor::parseRenderLost("psxsplash: render lost ot 5340 skinnear 2 leaf 5940 clamp 7080 of 34560 tris", &l));
     CHECK(l.ot == 5340 && l.skinNear == 2 && l.leaf == 5940 && l.clamp == 7080 && l.tris == 34560 && l.any());
-    CHECK(editor::parseRenderLost("[tty] psxsplash: render lost ot 0 skinnear 0 leaf 0 clamp 1 of 9 tris", &l) && l.clamp == 1);
+    CHECK(editor::parseRenderLost("[tty] psxsplash: render lost ot 0 skinnear 0 leaf 0 clamp 1 of 9 tris", &l) &&
+          l.clamp == 1);
     CHECK(l.full == 0);
     // psxsplash#156's line: the fields after `tris`, with `full` last.
-    CHECK(editor::parseRenderLost(
-        "psxsplash: render lost ot 0 skinnear 0 leaf 0 clamp 0 of 9000 tris clip 0 split 0 eq 4294967295 0 refused 0 full 37",
-        &l));
+    CHECK(
+        editor::parseRenderLost("psxsplash: render lost ot 0 skinnear 0 leaf 0 clamp 0 of 9000 tris clip 0 split 0 eq "
+                                "4294967295 0 refused 0 full 37",
+                                &l));
     CHECK(l.full == 37 && l.tris == 9000 && l.ot == 0 && l.any());
     CHECK(editor::describeRenderLost(l) == "37 triangles dropped, primitive buffer full");
     CHECK(!editor::parseRenderLost("psxsplash: render lost ot 1 skinnear 0 leaf 0 clamp 0 of 9 tris full x", &l));
@@ -511,7 +523,8 @@ void testRenderLost() {
     editor::RenderLost c;
     c.skinNear = 1;
     c.leaf = 1;
-    CHECK(editor::describeRenderLost(c) == "1 skinned triangle too close to the camera, 1 near-camera piece drawn rough");
+    CHECK(editor::describeRenderLost(c) ==
+          "1 skinned triangle too close to the camera, 1 near-camera piece drawn rough");
     CHECK(editor::describeRenderLost(editor::RenderLost()).empty());
     b.ot = 7;
     b.tris = 100;
@@ -595,25 +608,32 @@ void testComponentFieldsSaveUndo() {
         int at;
     };
     const std::vector<Step> steps = {
-        {[](splash::Object& o) { o.interactable->button = 12; }, [](const splash::Object& o) { return o.interactable->button == 12; },
+        {[](splash::Object& o) { o.interactable->button = 12; },
+         [](const splash::Object& o) { return o.interactable->button == 12; },
          [](const splash::Object& o) { return o.interactable->button == 14; }, 0},
-        {[](splash::Object& o) { o.interactable->repeatable = false; }, [](const splash::Object& o) { return !o.interactable->repeatable; },
+        {[](splash::Object& o) { o.interactable->repeatable = false; },
+         [](const splash::Object& o) { return !o.interactable->repeatable; },
          [](const splash::Object& o) { return o.interactable->repeatable; }, 0},
         {[](splash::Object& o) { o.interactable->cooldownFrames = 65535; },
          [](const splash::Object& o) { return o.interactable->cooldownFrames == 65535; },
          [](const splash::Object& o) { return o.interactable->cooldownFrames == 30; }, 0},
-        {[](splash::Object& o) { o.interactable->showPrompt = true; }, [](const splash::Object& o) { return o.interactable->showPrompt; },
+        {[](splash::Object& o) { o.interactable->showPrompt = true; },
+         [](const splash::Object& o) { return o.interactable->showPrompt; },
          [](const splash::Object& o) { return !o.interactable->showPrompt; }, 0},
         {[](splash::Object& o) { o.interactable->promptCanvas = "Hint"; },
          [](const splash::Object& o) { return o.interactable->promptCanvas == "Hint"; },
          [](const splash::Object& o) { return o.interactable->promptCanvas.empty(); }, 0},
-        {[](splash::Object& o) { o.player->sprintSpeed = 6.5f; }, [](const splash::Object& o) { return o.player->sprintSpeed == 6.5f; },
+        {[](splash::Object& o) { o.player->sprintSpeed = 6.5f; },
+         [](const splash::Object& o) { return o.player->sprintSpeed == 6.5f; },
          [](const splash::Object& o) { return o.player->sprintSpeed == 8.0f; }, 1},
-        {[](splash::Object& o) { o.player->turnSpeed = 210.9375f; }, [](const splash::Object& o) { return o.player->turnSpeed == 210.9375f; },
+        {[](splash::Object& o) { o.player->turnSpeed = 210.9375f; },
+         [](const splash::Object& o) { return o.player->turnSpeed == 210.9375f; },
          [](const splash::Object& o) { return o.player->turnSpeed == 105.46875f; }, 1},
-        {[](splash::Object& o) { o.player->sprintToggle = true; }, [](const splash::Object& o) { return o.player->sprintToggle; },
+        {[](splash::Object& o) { o.player->sprintToggle = true; },
+         [](const splash::Object& o) { return o.player->sprintToggle; },
          [](const splash::Object& o) { return !o.player->sprintToggle; }, 1},
-        {[](splash::Object& o) { o.player->gravity = 12.0f; }, [](const splash::Object& o) { return o.player->gravity == 12.0f; },
+        {[](splash::Object& o) { o.player->gravity = 12.0f; },
+         [](const splash::Object& o) { return o.player->gravity == 12.0f; },
          [](const splash::Object& o) { return o.player->gravity == 20.0f; }, 1},
         {[](splash::Object& o) { o.player->nav.maxStepHeight = 0.5f; },
          [](const splash::Object& o) { return o.player->nav.maxStepHeight == 0.5f; },
@@ -621,21 +641,28 @@ void testComponentFieldsSaveUndo() {
         {[](splash::Object& o) { o.player->nav.walkableSlopeAngle = 30.0f; },
          [](const splash::Object& o) { return o.player->nav.walkableSlopeAngle == 30.0f; },
          [](const splash::Object& o) { return o.player->nav.walkableSlopeAngle == 46.0f; }, 1},
-        {[](splash::Object& o) { o.audio->clipName = "chime"; }, [](const splash::Object& o) { return o.audio->clipName == "chime"; },
+        {[](splash::Object& o) { o.audio->clipName = "chime"; },
+         [](const splash::Object& o) { return o.audio->clipName == "chime"; },
          [](const splash::Object& o) { return o.audio->clipName == "bell"; }, 2},
-        {[](splash::Object& o) { o.audio->sampleRate = 11025; }, [](const splash::Object& o) { return o.audio->sampleRate == 11025; },
+        {[](splash::Object& o) { o.audio->sampleRate = 11025; },
+         [](const splash::Object& o) { return o.audio->sampleRate == 11025; },
          [](const splash::Object& o) { return o.audio->sampleRate == 22050; }, 2},
         {[](splash::Object& o) { o.audio->loop = true; }, [](const splash::Object& o) { return o.audio->loop; },
          [](const splash::Object& o) { return !o.audio->loop; }, 2},
-        {[](splash::Object& o) { o.audio->trimLeadingSilence = true; }, [](const splash::Object& o) { return o.audio->trimLeadingSilence; },
+        {[](splash::Object& o) { o.audio->trimLeadingSilence = true; },
+         [](const splash::Object& o) { return o.audio->trimLeadingSilence; },
          [](const splash::Object& o) { return !o.audio->trimLeadingSilence; }, 2},
-        {[](splash::Object& o) { o.audio->nearDistance = 4; }, [](const splash::Object& o) { return o.audio->nearDistance == 4; },
+        {[](splash::Object& o) { o.audio->nearDistance = 4; },
+         [](const splash::Object& o) { return o.audio->nearDistance == 4; },
          [](const splash::Object& o) { return o.audio->nearDistance == 2; }, 2},
-        {[](splash::Object& o) { o.audio->farDistance = 20; }, [](const splash::Object& o) { return o.audio->farDistance == 20; },
+        {[](splash::Object& o) { o.audio->farDistance = 20; },
+         [](const splash::Object& o) { return o.audio->farDistance == 20; },
          [](const splash::Object& o) { return o.audio->farDistance == 12; }, 2},
-        {[](splash::Object& o) { o.mesh->smoothNormals = false; }, [](const splash::Object& o) { return !o.mesh->smoothNormals; },
+        {[](splash::Object& o) { o.mesh->smoothNormals = false; },
+         [](const splash::Object& o) { return !o.mesh->smoothNormals; },
          [](const splash::Object& o) { return o.mesh->smoothNormals; }, 3},
-        {[](splash::Object& o) { o.light->innerSpotAngle = 20.0f; }, [](const splash::Object& o) { return o.light->innerSpotAngle == 20.0f; },
+        {[](splash::Object& o) { o.light->innerSpotAngle = 20.0f; },
+         [](const splash::Object& o) { return o.light->innerSpotAngle == 20.0f; },
          [](const splash::Object& o) { return o.light->innerSpotAngle == 0.0f; }, 4},
     };
     for (size_t i = 0; i < steps.size(); i++) {
@@ -696,7 +723,8 @@ void testAudioDistances() {
     CHECK(text.find("nearDistance") == std::string::npos && text.find("\"farDistance\"") != std::string::npos);
     saved(0, 0.5f);
     const splash::Scene back = splash::loadScene(file);
-    CHECK(back.objects[0].audio->nearDistance == 0 && back.objects[0].audio->farDistance == 0.5f && back.objects[0].audio->extra.empty());
+    CHECK(back.objects[0].audio->nearDistance == 0 && back.objects[0].audio->farDistance == 0.5f &&
+          back.objects[0].audio->extra.empty());
     saved(-1, 12);
     CHECK(refusal().find("object 'Bell': audio nearDistance") != std::string::npos);
     for (const float farDistance : {5.0f, 4.0f}) {

@@ -1,4 +1,7 @@
-#include "editor/ui_canvas_view.hh"
+#include <SDL3/SDL_clipboard.h>
+#include <SDL3/SDL_dialog.h>
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_stdinc.h>
 
 #include <algorithm>
 #include <cctype>
@@ -8,26 +11,21 @@
 #include <cstdio>
 #include <functional>
 #include <map>
-
-#include <SDL3/SDL_clipboard.h>
-#include <SDL3/SDL_dialog.h>
-#include <SDL3/SDL_error.h>
-#include <SDL3/SDL_stdinc.h>
-
 #include <mutex>
 
 #include "editor/document.hh"
 #include "editor/project.hh"
 #include "editor/strings_edit.hh"
 #include "editor/ui_canvas/view_internal.hh"
+#include "editor/ui_canvas_view.hh"
 #include "font.hh"
 #include "gl.h"
-#include "ui/file_dialog.h"
 #include "ui/colour_hex.hh"
+#include "ui/file_dialog.h"
 #include "ui/icons.h"
+#include "ui/scrub.hh"
 #include "ui/texture_image.h"
 #include "ui/theme.h"
-#include "ui/scrub.hh"
 #include "ui/widgets.h"
 
 namespace ui {
@@ -38,7 +36,6 @@ namespace uic = editor::uic;
 using splash::UICanvas;
 using splash::UIElement;
 using splash::UIElementType;
-
 
 bool CanvasView::reportLayout = false;
 
@@ -64,8 +61,8 @@ void CanvasView::draw(ImDrawList* dl, ImRect r, editor::Document& doc) {
             pc = g_texCanvas, pe = g_texElement;
         }
         if (!picked.empty()) {
-            editor::AdoptedAsset a = editor::adoptAsset(doc.projectRoot(), std::filesystem::path(std::u8string(picked.begin(), picked.end())),
-                                                        "textures");
+            editor::AdoptedAsset a = editor::adoptAsset(
+                doc.projectRoot(), std::filesystem::path(std::u8string(picked.begin(), picked.end())), "textures");
             if (!a.path.empty()) {
                 uic::editElement(doc, pc, pe, [&](UIElement& el) { el.texture = a.path; });
                 if (a.copied) doc.refreshAssets({a.path});
@@ -101,7 +98,8 @@ void CanvasView::list(ImDrawList* dl, ImRect r, editor::Document& doc) {
     const UICanvas* cv = sel.canvas >= 0 ? &cvs[size_t(sel.canvas)] : nullptr;
     std::string shown = cv ? cv->name + (cv->name.empty() ? "(unnamed canvas)" : "") : std::string("No canvas");
     nameRect("ui.canvas", pick);  // scripted tests: --click @ui.canvas, then @ui.canvas/<name>
-    if (pickField("canvaspick", pick, icon::layoutTemplate, rgb(0x5ccfe0), shown.c_str())) ImGui::OpenPopup("##canvasmenu");
+    if (pickField("canvaspick", pick, icon::layoutTemplate, rgb(0x5ccfe0), shown.c_str()))
+        ImGui::OpenPopup("##canvasmenu");
     tooltip("The canvas being edited. A scene can have up to 24; higher sort orders draw in front.");
     if (cv) {
         if (iconButton("canvaseye", eye, cv->visible ? icon::eye : icon::eyeOff, !cv->visible,
@@ -114,8 +112,10 @@ void CanvasView::list(ImDrawList* dl, ImRect r, editor::Document& doc) {
     if (ImGui::BeginPopup("##canvasmenu")) {
         for (int i = 0; i < int(cvs.size()); i++) {
             ImGui::PushID(i);
-            std::string meta = std::to_string(cvs[size_t(i)].elements.size()) + " el" + (cvs[size_t(i)].visible ? "" : ", hidden");
-            if (!cvs[size_t(i)].name.empty() && cvs[size_t(i)].name == doc.scene().settings.loadingCanvas) meta += ", loading screen";
+            std::string meta =
+                std::to_string(cvs[size_t(i)].elements.size()) + " el" + (cvs[size_t(i)].visible ? "" : ", hidden");
+            if (!cvs[size_t(i)].name.empty() && cvs[size_t(i)].name == doc.scene().settings.loadingCanvas)
+                meta += ", loading screen";
             const bool picked = menuItem(i == sel.canvas ? icon::chevronRight : icon::layoutTemplate, rgb(0x5ccfe0),
                                          cvs[size_t(i)].name.c_str(), meta.c_str());
             nameRect("ui.canvas/" + cvs[size_t(i)].name, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
@@ -123,15 +123,18 @@ void CanvasView::list(ImDrawList* dl, ImRect r, editor::Document& doc) {
             ImGui::PopID();
         }
         if (!cvs.empty()) ImGui::Separator();
-        if (menuItem(icon::plus, color::textDim, "New canvas", nullptr, cvs.size() < size_t(uic::kMaxCanvases))) uic::addCanvas(doc);
-        if (menuItem(icon::trash, color::bad, "Delete this canvas", nullptr, cv != nullptr)) uic::deleteCanvas(doc, sel.canvas);
+        if (menuItem(icon::plus, color::textDim, "New canvas", nullptr, cvs.size() < size_t(uic::kMaxCanvases)))
+            uic::addCanvas(doc);
+        if (menuItem(icon::trash, color::bad, "Delete this canvas", nullptr, cv != nullptr))
+            uic::deleteCanvas(doc, sel.canvas);
         ImGui::EndPopup();
     }
     popMenuStyle();
     y += size::field + space::sm;
 
     if (!cv) {
-        const char* msg = "This scene has no UI canvas yet. A canvas holds the HUD, menus and prompts drawn over the game.";
+        const char* msg =
+            "This scene has no UI canvas yet. A canvas holds the HUD, menus and prompts drawn over the game.";
         dl->AddText(f.regular, type::label, ImVec2(x0, y + space::sm), color::textDim, msg, nullptr, x1 - x0);
         y += f.regular->CalcTextSizeA(type::label, FLT_MAX, x1 - x0, msg).y + space::lg;
         if (button("newcanvas", ImVec2(x0, y), icon::plus, "New canvas", ButtonKind::Primary)) uic::addCanvas(doc);
@@ -144,7 +147,8 @@ void CanvasView::list(ImDrawList* dl, ImRect r, editor::Document& doc) {
     const float bs = size::field;
     float bx = x0;
     auto tool = [&](const char* id, const char* ic, const char* tip, bool enabled, ImU32 col = color::textDim) {
-        nameRect(std::string("ui.") + id, ImRect(ImVec2(bx, y), ImVec2(bx + bs, y + bs)));  // scripted tests: ui.addel, ...
+        nameRect(std::string("ui.") + id,
+                 ImRect(ImVec2(bx, y), ImVec2(bx + bs, y + bs)));  // scripted tests: ui.addel, ...
         bool hit = iconButton(id, ImRect(ImVec2(bx, y), ImVec2(bx + bs, y + bs)), ic, false, tip, col, enabled);
         bx += bs + space::xs;
         return hit;
@@ -156,14 +160,16 @@ void CanvasView::list(ImDrawList* dl, ImRect r, editor::Document& doc) {
     bx += space::sm;
     if (tool("upel", icon::arrowUp, "Move up: drawn further back (Ctrl+[)", sel.element > 0))
         uic::moveElement(doc, c, sel.element, sel.element - 1);
-    if (tool("downel", icon::arrowDown, "Move down: drawn further in front (Ctrl+])", sel.element >= 0 && sel.element + 1 < n))
+    if (tool("downel", icon::arrowDown, "Move down: drawn further in front (Ctrl+])",
+             sel.element >= 0 && sel.element + 1 < n))
         uic::moveElement(doc, c, sel.element, sel.element + 1);
     ImGui::SetNextWindowPos(addPos);
     pushMenuStyle();
     if (ImGui::BeginPopup("##addmenu")) {
         for (UIElementType t : kTypes) {
             const bool picked = menuItem(typeIcon(t), typeColor(t), uic::typeName(t));
-            nameRect(std::string("ui.addel/") + uic::typeName(t), ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+            nameRect(std::string("ui.addel/") + uic::typeName(t),
+                     ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
             if (picked) uic::addElement(doc, c, t, m_screen);
         }
         ImGui::EndPopup();
@@ -223,8 +229,10 @@ void CanvasView::list(ImDrawList* dl, ImRect r, editor::Document& doc) {
             eyeHit = false;
         }
         ImGui::PopID();
-        if (eyeHit) eyeRow = i;
-        else if (h.clicked && !m_rowDragging) clickedRow = i;
+        if (eyeHit)
+            eyeRow = i;
+        else if (h.clicked && !m_rowDragging)
+            clickedRow = i;
         if (h.hovered && !m_rowDragging && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) rightRow = i;
         if (h.held && !m_rowDragging && ImGui::IsMouseDragging(ImGuiMouseButton_Left, 5)) {
             m_rowDrag = i;
@@ -252,8 +260,10 @@ void CanvasView::list(ImDrawList* dl, ImRect r, editor::Document& doc) {
         } else if (io.KeyCtrl) {
             std::vector<int> v = picked;
             const bool was = isPicked(clickedRow);
-            if (was) v.erase(std::find(v.begin(), v.end(), clickedRow));
-            else v.push_back(clickedRow);
+            if (was)
+                v.erase(std::find(v.begin(), v.end(), clickedRow));
+            else
+                v.push_back(clickedRow);
             select(doc, c, v, was ? -1 : clickedRow);
             m_anchor = clickedRow;
         } else {
@@ -266,15 +276,18 @@ void CanvasView::list(ImDrawList* dl, ImRect r, editor::Document& doc) {
         !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) && ImGui::IsMouseClicked(ImGuiMouseButton_Right))
         rightRow = -1;
     if (rightRow >= -1) {
-        if (rightRow < 0 || !isPicked(rightRow)) select(doc, c, rightRow < 0 ? std::vector<int>{} : std::vector<int>{rightRow}, rightRow);
+        if (rightRow < 0 || !isPicked(rightRow))
+            select(doc, c, rightRow < 0 ? std::vector<int>{} : std::vector<int>{rightRow}, rightRow);
         m_menuAtCanvas = false;
         ImGui::OpenPopup("##elmenu");
     }
     if (m_rowDragging && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
         if (gap >= 0) {
             const int to = gap > m_rowDrag ? gap - 1 : gap;
-            if (to != m_rowDrag) uic::moveElement(doc, c, m_rowDrag, to);
-            else select(doc, c, {m_rowDrag}, m_rowDrag);
+            if (to != m_rowDrag)
+                uic::moveElement(doc, c, m_rowDrag, to);
+            else
+                select(doc, c, {m_rowDrag}, m_rowDrag);
         }
         m_rowDragging = false;
         m_rowDrag = -1;
@@ -291,8 +304,8 @@ void CanvasView::list(ImDrawList* dl, ImRect r, editor::Document& doc) {
          total > uic::kMaxElements ? color::bad : color::textFaint, foot);
 
     char lay[96];
-    std::snprintf(lay, sizeof lay, "list %.0f,%.0f row %.0f eye %.0f,%.0f", x0 - space::xs, area.Min.y, rowH, eye.GetCenter().x,
-                  eye.GetCenter().y);
+    std::snprintf(lay, sizeof lay, "list %.0f,%.0f row %.0f eye %.0f,%.0f", x0 - space::xs, area.Min.y, rowH,
+                  eye.GetCenter().x, eye.GetCenter().y);
     m_listLayout = lay;
 }
 
@@ -300,22 +313,23 @@ void CanvasView::upload(const editor::Document& doc, const std::vector<bool>& sh
     // Keyed texts show the preview language (projectStrings().previewLanguage()).
     editor::StringsDoc& strs = editor::projectStrings();
     strs.sync(doc.projectRoot());
-    if (m_tex && doc.revision() == m_texRev && doc.loadId() == m_texLoad && doc.assetsId() == m_texAssets && show == m_texShow &&
-        strs.revision() == m_texStrings)
+    if (m_tex && doc.revision() == m_texRev && doc.loadId() == m_texLoad && doc.assetsId() == m_texAssets &&
+        show == m_texShow && strs.revision() == m_texStrings)
         return;
     m_texStrings = strs.revision();
     std::vector<uint8_t> covered;
     int tiles = -1;
     const bool anyKeyed = !strs.table().languages.empty() &&
                           std::any_of(doc.scene().canvases.begin(), doc.scene().canvases.end(), [](const UICanvas& cv) {
-                              return std::any_of(cv.elements.begin(), cv.elements.end(), [](const UIElement& e) { return !e.textKey.empty(); });
+                              return std::any_of(cv.elements.begin(), cv.elements.end(),
+                                                 [](const UIElement& e) { return !e.textKey.empty(); });
                           });
     // Blended elements mix with the checkerboard the texture is drawn over,
     // pixel for pixel, so the preview shows what the blend does.
     const std::vector<uint32_t> under = checkerboard(m_screen);
     std::vector<uint32_t> px =
-        anyKeyed ? uic::render(editor::previewScene(doc.scene(), strs.table(), strs.previewLanguage()), show, m_screen, m_assets, 0, &covered,
-                               &tiles, &under)
+        anyKeyed ? uic::render(editor::previewScene(doc.scene(), strs.table(), strs.previewLanguage()), show, m_screen,
+                               m_assets, 0, &covered, &tiles, &under)
                  : uic::render(doc.scene(), show, m_screen, m_assets, 0, &covered, &tiles, &under);
     if (namedRectsOn()) {
         // Scripted runs: the tilemap layer under the canvases, each time it is built.
@@ -337,15 +351,15 @@ void CanvasView::upload(const editor::Document& doc, const std::vector<bool>& sh
 }
 
 // The transform from the zoom and pan. Fit: the largest whole scale that
-// fits, centred; below 1, the fraction that fits (not under 25%). Otherwise the zoom, panned, kept so some of the screen stays
-// in view. The origin is always on a whole pixel, so whole scales draw the
-// texture pixel for pixel.
+// fits, centred; below 1, the fraction that fits (not under 25%). Otherwise the zoom, panned, kept so some of the
+// screen stays in view. The origin is always on a whole pixel, so whole scales draw the texture pixel for pixel.
 void CanvasView::layoutCanvas() {
     const uic::Screen s = m_screen;
     if (m_zoom <= 0) m_pan = ImVec2(0, 0);
     m_scale = m_zoom > 0 ? m_zoom : m_fit;
     const ImVec2 size(s.w * m_scale, s.h * m_scale);
-    const ImVec2 centred(std::floor(m_area.GetCenter().x - size.x * 0.5f), std::floor(m_area.GetCenter().y - size.y * 0.5f));
+    const ImVec2 centred(std::floor(m_area.GetCenter().x - size.x * 0.5f),
+                         std::floor(m_area.GetCenter().y - size.y * 0.5f));
     const float keep = 48;
     const float hx = std::floor(m_area.Max.x - keep - centred.x), hy = std::floor(m_area.Max.y - keep - centred.y);
     m_pan.x = std::clamp(m_pan.x, std::min(hx, std::floor(m_area.Min.x + keep - size.x - centred.x)), hx);
@@ -358,7 +372,8 @@ void CanvasView::zoomAt(float scale, ImVec2 at) {
     const ImVec2 cp = toCanvas(at);
     const uic::Screen s = m_screen;
     const ImVec2 size(s.w * scale, s.h * scale);
-    const ImVec2 centred(std::floor(m_area.GetCenter().x - size.x * 0.5f), std::floor(m_area.GetCenter().y - size.y * 0.5f));
+    const ImVec2 centred(std::floor(m_area.GetCenter().x - size.x * 0.5f),
+                         std::floor(m_area.GetCenter().y - size.y * 0.5f));
     m_zoom = scale;
     m_pan = ImVec2(std::round(at.x - cp.x * scale - centred.x), std::round(at.y - cp.y * scale - centred.y));
     layoutCanvas();

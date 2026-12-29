@@ -1,5 +1,5 @@
-#include "ui/widgets.h"
-#include "ui/widgets/internal.hh"
+#include <SDL3/SDL_clipboard.h>
+#include <SDL3/SDL_stdinc.h>
 
 #include <algorithm>
 #include <cfloat>
@@ -12,9 +12,6 @@
 #include <string>
 #include <unordered_map>
 
-#include <SDL3/SDL_clipboard.h>
-#include <SDL3/SDL_stdinc.h>
-
 #include "budget.hh"
 #include "editor/tv_preview.hh"
 #include "ui/colour_hex.hh"
@@ -22,6 +19,8 @@
 #include "ui/list_scroll.hh"
 #include "ui/popup_place.hh"
 #include "ui/scrub.hh"
+#include "ui/widgets.h"
+#include "ui/widgets/internal.hh"
 
 using namespace theme;
 
@@ -71,9 +70,11 @@ bool section(const char* id, ImRect r, const char* ic, ImU32 iconColor, const ch
          enabled ? color::text : color::textFaint, title);
     float right = r.Max.x - space::sm;
     if (removable) {
-        if (dotsHover > 0) dl->AddRectFilled(dots.Min, dots.Max, lerpColor(rgb(0x2a2f39, 0), color::active, dotsHover), radius::field);
+        if (dotsHover > 0)
+            dl->AddRectFilled(dots.Min, dots.Max, lerpColor(rgb(0x2a2f39, 0), color::active, dotsHover), radius::field);
         text(dl, ImVec2(right - 14, centerY(f.medium, type::icon, r.Min.y, r.Max.y)), f.medium, type::icon - 1,
-             lerpColor(color::textFaint, dotsHover > 0 ? color::text : color::textDim, std::max(h.hover, dotsHover)), icon::ellipsis);
+             lerpColor(color::textFaint, dotsHover > 0 ? color::text : color::textDim, std::max(h.hover, dotsHover)),
+             icon::ellipsis);
         right -= 26;
     }
     if (toggled) drawToggle(dl, switchId.c_str(), sw, enabled, s.hover);
@@ -84,8 +85,8 @@ bool section(const char* id, ImRect r, const char* ic, ImU32 iconColor, const ch
         ImGui::SetNextWindowSize(size);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
         ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0f);
-        if (ImGui::BeginPopup(menuId.c_str(), ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                                                  ImGuiWindowFlags_NoSavedSettings)) {
+        if (ImGui::BeginPopup(menuId.c_str(), ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoDecoration |
+                                                  ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings)) {
             ImDrawList* pl = ImGui::GetWindowDrawList();
             ImRect box(ImGui::GetWindowPos(), ImGui::GetWindowPos() + size);
             pl->AddRectFilled(box.Min + ImVec2(0, 2), box.Max + ImVec2(0, 6), rgb(0x000000, 80), radius::card);
@@ -93,11 +94,12 @@ bool section(const char* id, ImRect r, const char* ic, ImU32 iconColor, const ch
             pl->AddRect(box.Min, box.Max, color::borderStrong, radius::card);
             ImRect ir(box.Min + ImVec2(pad, pad), box.Max - ImVec2(pad, pad));
             Hit m = interact("remove", ir);
-            if (m.hover > 0) pl->AddRectFilled(ir.Min, ir.Max, lerpColor(rgb(0x2a2f39, 0), color::hover, m.hover), radius::field);
-            text(pl, ImVec2(ir.Min.x + space::sm, centerY(f.medium, type::icon, ir.Min.y, ir.Max.y)), f.medium, type::icon - 2, color::bad,
-                 icon::x);
-            text(pl, ImVec2(ir.Min.x + space::sm + 20, centerY(f.regular, type::body, ir.Min.y, ir.Max.y)), f.regular, type::body,
-                 m.hover > 0.5f ? color::text : color::textDim, "Remove component");
+            if (m.hover > 0)
+                pl->AddRectFilled(ir.Min, ir.Max, lerpColor(rgb(0x2a2f39, 0), color::hover, m.hover), radius::field);
+            text(pl, ImVec2(ir.Min.x + space::sm, centerY(f.medium, type::icon, ir.Min.y, ir.Max.y)), f.medium,
+                 type::icon - 2, color::bad, icon::x);
+            text(pl, ImVec2(ir.Min.x + space::sm + 20, centerY(f.regular, type::body, ir.Min.y, ir.Max.y)), f.regular,
+                 type::body, m.hover > 0.5f ? color::text : color::textDim, "Remove component");
             if (m.clicked) {
                 *removed = true;
                 ImGui::CloseCurrentPopup();
@@ -116,8 +118,8 @@ ImRect property(const char* id, ImRect row, float labelWidth, const char* label,
     // Hovered for its tip only: Tab goes from field to field past it.
     Hit h = interact(id, lr, ImGuiItemFlags_NoTabStop | ImGuiItemFlags_NoNav);
     if (tip) tooltip(tip);
-    text(ImGui::GetWindowDrawList(), ImVec2(lr.Min.x, centerY(f.regular, type::label, row.Min.y, row.Max.y)), f.regular, type::label,
-         lerpColor(color::textDim, color::text, h.hover), label);
+    text(ImGui::GetWindowDrawList(), ImVec2(lr.Min.x, centerY(f.regular, type::label, row.Min.y, row.Max.y)), f.regular,
+         type::label, lerpColor(color::textDim, color::text, h.hover), label);
     return ImRect(ImVec2(row.Min.x + labelWidth, row.Min.y + (row.GetHeight() - size::field) * 0.5f),
                   ImVec2(row.Max.x, row.Min.y + (row.GetHeight() + size::field) * 0.5f));
 }
@@ -210,8 +212,8 @@ static int textEditCallback(ImGuiInputTextCallbackData* d) {
     return 0;
 }
 
-TextEdit textEdit(const char* id, ImRect field, ImFont* font, float size, float textX, float textRight, std::string* out,
-                  size_t maxLen, ImGuiInputTextCallback charFilter, float (*upDown)(bool shift)) {
+TextEdit textEdit(const char* id, ImRect field, ImFont* font, float size, float textX, float textRight,
+                  std::string* out, size_t maxLen, ImGuiInputTextCallback charFilter, float (*upDown)(bool shift)) {
     TextEditState& s = textState();
     if (s.id == 0 || s.id != ImGui::GetID(id)) return TextEdit::Inactive;
     s.drawn = true;
@@ -255,15 +257,17 @@ TextEdit textEdit(const char* id, ImRect field, ImFont* font, float size, float 
     return TextEdit::Editing;
 }
 
-bool textField(const char* id, ImRect r, const std::string& value, std::string* out, const char* placeholder, size_t maxLen,
-               ImGuiInputTextCallback charFilter, size_t countMax) {
+bool textField(const char* id, ImRect r, const std::string& value, std::string* out, const char* placeholder,
+               size_t maxLen, ImGuiInputTextCallback charFilter, size_t countMax) {
     Fonts& f = fonts();
     ImDrawList* dl = ImGui::GetWindowDrawList();
     // A value already past the cap stays editable, so it can be shortened.
     const size_t cap = maxLen ? std::max(maxLen, value.size()) : 255;
     const size_t shownMax = countMax ? countMax : maxLen;
     std::string count;
-    if (shownMax) count = std::to_string(textEditing(id) ? std::strlen(textState().buf) : value.size()) + "/" + std::to_string(shownMax);
+    if (shownMax)
+        count = std::to_string(textEditing(id) ? std::strlen(textState().buf) : value.size()) + "/" +
+                std::to_string(shownMax);
     const float countW = count.empty() ? 0 : measure(f.regular, type::caption, count.c_str()).x;
     const float x = r.Min.x + space::sm, right = r.Max.x - space::sm - (countW > 0 ? countW + space::sm : 0);
     auto drawCount = [&](size_t len) {
@@ -288,8 +292,8 @@ bool textField(const char* id, ImRect r, const std::string& value, std::string* 
     drawCount(value.size());
     const bool empty = value.empty() && placeholder;
     const ImVec4 clip(r.Min.x, r.Min.y, right, r.Max.y);
-    dl->AddText(f.regular, type::body, ImVec2(x, centerY(f.regular, type::body, r.Min.y, r.Max.y)), empty ? color::textFaint : color::text,
-                empty ? placeholder : value.c_str(), nullptr, 0.0f, &clip);
+    dl->AddText(f.regular, type::body, ImVec2(x, centerY(f.regular, type::body, r.Min.y, r.Max.y)),
+                empty ? color::textFaint : color::text, empty ? placeholder : value.c_str(), nullptr, 0.0f, &clip);
     return false;
 }
 

@@ -102,7 +102,8 @@ ExeIcon squareIcon(const std::vector<uint32_t>& rgba, int w, int h);
 // icon (the memory card's) gives 16, 32 and 48 pixel images, nearest-neighbour,
 // alpha below 128 transparent; a bigger one 16, 32, 48 and 256, averaged down,
 // its alpha kept. Windows only: elsewhere false with `error` set.
-bool setExeResources(const std::filesystem::path& exe, const ExeIcon* icon, const ExeDetails* details, std::string& error);
+bool setExeResources(const std::filesystem::path& exe, const ExeIcon* icon, const ExeDetails* details,
+                     std::string& error);
 
 // How a standalone player starts, beside the disc and the pcsx-redux it copies.
 //   exeName      the launcher's name, without .exe/.bat/.sh (playerFileName'd);

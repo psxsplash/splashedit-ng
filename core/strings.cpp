@@ -5,9 +5,8 @@
 #include <fstream>
 #include <iterator>
 #include <map>
-#include <set>
-
 #include <nlohmann/json.hpp>
+#include <set>
 
 #include "font.hh"
 
@@ -81,7 +80,8 @@ StringTable readStringTable(const fs::path& file) {
             StringEntry e{key, std::vector<std::string>(t.languages.size())};
             if (v.is_object())
                 for (size_t i = 0; i < t.languages.size(); i++)
-                    if (auto f = v.find(t.languages[i].id); f != v.end() && f->is_string()) e.text[i] = f->get<std::string>();
+                    if (auto f = v.find(t.languages[i].id); f != v.end() && f->is_string())
+                        e.text[i] = f->get<std::string>();
             t.entries.push_back(std::move(e));
         }
     return t;
@@ -112,7 +112,8 @@ bool writeStringTable(const fs::path& file, const StringTable& t) {
 namespace {
 
 std::string csvField(const std::string& s) {
-    if (s.find_first_of(",\"\r\n") == std::string::npos && (s.empty() || (s.front() != ' ' && s.back() != ' '))) return s;
+    if (s.find_first_of(",\"\r\n") == std::string::npos && (s.empty() || (s.front() != ' ' && s.back() != ' ')))
+        return s;
     std::string o = "\"";
     for (char c : s) {
         if (c == '"') o += '"';
@@ -193,12 +194,15 @@ bool stringTableFromCsv(const std::string& csv, StringTable& out, std::string* e
     };
     std::vector<std::vector<std::string>> rows;
     if (!parseCsv(csv, rows)) return fail("a quoted field is not closed");
-    if (rows.empty() || rows[0].empty() || rows[0][0] != "key") return fail("the first row must start with a \"key\" column");
+    if (rows.empty() || rows[0].empty() || rows[0][0] != "key")
+        return fail("the first row must start with a \"key\" column");
     StringTable t;
     t.rememberOnCard = out.rememberOnCard;
     for (size_t c = 1; c < rows[0].size(); c++) {
         const std::string& id = rows[0][c];
-        if (!validLanguageId(id)) return fail("column " + std::to_string(c + 1) + ": '" + id + "' is not a language id (letters, digits, - and _)");
+        if (!validLanguageId(id))
+            return fail("column " + std::to_string(c + 1) + ": '" + id +
+                        "' is not a language id (letters, digits, - and _)");
         if (t.languageIndex(id) >= 0) return fail("language '" + id + "' has two columns");
         int old = out.languageIndex(id);
         t.languages.push_back({id, old >= 0 ? out.languages[size_t(old)].name : id});
@@ -241,7 +245,9 @@ std::string luaQuote(const std::string& s) {
 
 namespace {
 
-bool identChar(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_'; }
+bool identChar(char c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_';
+}
 
 // Level of a long bracket at s[i] ('[' then '='* then '['), or -1.
 int longBracket(const std::string& s, size_t i) {
@@ -273,23 +279,40 @@ size_t readQuoted(const std::string& s, size_t i, std::string& value, int& line)
         if (c == '\\' && i + 1 < s.size()) {
             char n = s[++i];
             switch (n) {
-            case 'n': value += '\n'; break;
-            case 't': value += '\t'; break;
-            case 'r': value += '\r'; break;
-            case 'a': value += '\a'; break;
-            case 'b': value += '\b'; break;
-            case 'f': value += '\f'; break;
-            case 'v': value += '\v'; break;
-            case '\n': value += '\n'; line++; break;
-            default:
-                if (n >= '0' && n <= '9') {
-                    int v = 0, k = 0;
-                    while (k < 3 && i < s.size() && s[i] >= '0' && s[i] <= '9') v = v * 10 + (s[i++] - '0'), k++;
-                    i--;
-                    value += char(v);
-                } else {
-                    value += n;
-                }
+                case 'n':
+                    value += '\n';
+                    break;
+                case 't':
+                    value += '\t';
+                    break;
+                case 'r':
+                    value += '\r';
+                    break;
+                case 'a':
+                    value += '\a';
+                    break;
+                case 'b':
+                    value += '\b';
+                    break;
+                case 'f':
+                    value += '\f';
+                    break;
+                case 'v':
+                    value += '\v';
+                    break;
+                case '\n':
+                    value += '\n';
+                    line++;
+                    break;
+                default:
+                    if (n >= '0' && n <= '9') {
+                        int v = 0, k = 0;
+                        while (k < 3 && i < s.size() && s[i] >= '0' && s[i] <= '9') v = v * 10 + (s[i++] - '0'), k++;
+                        i--;
+                        value += char(v);
+                    } else {
+                        value += n;
+                    }
             }
             i++;
             continue;
@@ -303,15 +326,18 @@ size_t readQuoted(const std::string& s, size_t i, std::string& value, int& line)
 size_t skipSpace(const std::string& s, size_t i, int& line) {
     while (i < s.size()) {
         if (s[i] == '\n') line++;
-        if (s[i] == ' ' || s[i] == '\t' || s[i] == '\r' || s[i] == '\n') i++;
+        if (s[i] == ' ' || s[i] == '\t' || s[i] == '\r' || s[i] == '\n')
+            i++;
         else if (s.compare(i, 2, "--") == 0) {
             int lv = longBracket(s, i + 2);
-            if (lv >= 0) i = skipLong(s, i + 2, lv, line);
+            if (lv >= 0)
+                i = skipLong(s, i + 2, lv, line);
             else {
                 size_t e = s.find('\n', i);
                 i = e == std::string::npos ? s.size() : e;
             }
-        } else break;
+        } else
+            break;
     }
     return i;
 }
@@ -508,9 +534,9 @@ StringsBake bakeStrings(const Scene& scene, const StringTable& table, const fs::
             if (e.type == UIElementType::Text && !e.textKey.empty()) keyed.push_back({&cv, &e});
     if (keyed.empty() && !uses && scene.settings.stringPrefixes.empty()) return b;
     if (table.languages.empty()) {
-        b.warnings.push_back("this scene uses localised strings but the project has no string table (View > Strings): " +
-                             std::string(keyed.empty() ? "Strings.Get fails on the console"
-                                                       : "keyed UI texts show their own text"));
+        b.warnings.push_back(
+            "this scene uses localised strings but the project has no string table (View > Strings): " +
+            std::string(keyed.empty() ? "Strings.Get fails on the console" : "keyed UI texts show their own text"));
         return b;
     }
 
@@ -519,22 +545,27 @@ StringsBake bakeStrings(const Scene& scene, const StringTable& table, const fs::
     for (const Keyed& k : keyed) {
         const std::string where = "canvas '" + k.canvas->name + "', element '" + k.element->name + "'";
         if (!table.find(k.element->textKey))
-            b.warnings.push_back(where + ": text key '" + k.element->textKey + "' is not in the string table; it shows its own text");
+            b.warnings.push_back(where + ": text key '" + k.element->textKey +
+                                 "' is not in the string table; it shows its own text");
         else
             want.insert(k.element->textKey);
     }
     for (const Ref& r : refs) {
         std::set<std::string> missing;
         for (const std::string& key : r.refs.keys) {
-            if (table.find(key)) want.insert(key);
-            else missing.insert(key);
+            if (table.find(key))
+                want.insert(key);
+            else
+                missing.insert(key);
         }
         for (const std::string& key : missing)
-            b.warnings.push_back("script '" + r.script + "': Strings.Get(\"" + key + "\"): no such key in the string table (it returns the key)");
+            b.warnings.push_back("script '" + r.script + "': Strings.Get(\"" + key +
+                                 "\"): no such key in the string table (it returns the key)");
         if (!r.refs.computedLines.empty() && scene.settings.stringPrefixes.empty())
-            b.warnings.push_back("script '" + r.script + "' line " + std::to_string(r.refs.computedLines[0]) +
-                                 ": Strings.Get with a computed key; the scene carries only the keys it names, so add the "
-                                 "keys' prefix to the scene's String prefixes (scene inspector)");
+            b.warnings.push_back(
+                "script '" + r.script + "' line " + std::to_string(r.refs.computedLines[0]) +
+                ": Strings.Get with a computed key; the scene carries only the keys it names, so add the "
+                "keys' prefix to the scene's String prefixes (scene inspector)");
     }
     for (const StringEntry& e : table.entries)
         for (const std::string& p : scene.settings.stringPrefixes)
@@ -588,7 +619,8 @@ StringsBake bakeStrings(const Scene& scene, const StringTable& table, const fs::
             const std::string where = "canvas '" + k.canvas->name + "', element '" + e.name + "', key '" + e.textKey +
                                       "', language '" + table.languages[l].id + "'";
             if (t.size() > kTextMax)
-                b.warnings.push_back(where + ": text is " + std::to_string(t.size()) + " bytes, cut to " + std::to_string(kTextMax));
+                b.warnings.push_back(where + ": text is " + std::to_string(t.size()) + " bytes, cut to " +
+                                     std::to_string(kTextMax));
             std::string bad, blank;
             int width = 0;
             for (unsigned char c : t.substr(0, kTextMax)) {
@@ -600,9 +632,11 @@ StringsBake bakeStrings(const Scene& scene, const StringTable& table, const fs::
                 }
                 width += sh ? sh->advances[size_t(c - 0x20)] : 8;
             }
-            if (!bad.empty()) b.warnings.push_back(where + ": psxsplash draws only ASCII 0x20-0x7E; \"" + bad + "\" shows as '?'");
+            if (!bad.empty())
+                b.warnings.push_back(where + ": psxsplash draws only ASCII 0x20-0x7E; \"" + bad + "\" shows as '?'");
             if (!blank.empty())
-                b.warnings.push_back(where + ": font '" + fontName + "' has no glyph for \"" + blank + "\" (blank cells)");
+                b.warnings.push_back(where + ": font '" + fontName + "' has no glyph for \"" + blank +
+                                     "\" (blank cells)");
             if (e.anchorMin[0] == e.anchorMax[0] && width > e.rect[2])
                 b.warnings.push_back(where + ": text is " + std::to_string(width) + " px wide, the element " +
                                      std::to_string(e.rect[2]) + " px");
@@ -616,7 +650,8 @@ StringsBake bakeStrings(const Scene& scene, const StringTable& table, const fs::
             if (l >= e->text.size() || e->text[l].empty()) empty.push_back(key);
         }
         if (empty.empty()) continue;
-        b.warnings.push_back("language '" + table.languages[l].id + "': " + listOf(empty) + (empty.size() == 1 ? " has" : " have") +
+        b.warnings.push_back("language '" + table.languages[l].id + "': " + listOf(empty) +
+                             (empty.size() == 1 ? " has" : " have") +
                              (l == 0 ? " no text in the default language" : " no text; the default language's shows"));
     }
 

@@ -1,6 +1,5 @@
-#include "test_helpers.hh"
-
 #include "project_file.hh"
+#include "test_helpers.hh"
 
 using namespace edtest;
 
@@ -40,10 +39,12 @@ const std::vector<fs::path> kScenes{"b.scene", "levels/a.scene"};
 TEST(ProjectFile, Convert) {
     const fs::path root = fresh("Old Game");
     put(root / "scenes.list", "b.scene\r\nlevels/a.scene\n\n");
-    put(root / "disc.json", R"({"volume": "GAME", "licence": "none", "tracks": ["m.wav"], "songs": ["n.xm"], "later": 7})");
+    put(root / "disc.json",
+        R"({"volume": "GAME", "licence": "none", "tracks": ["m.wav"], "songs": ["n.xm"], "later": 7})");
     put(root / "vram.json", R"({"prohibited": [{"x": 512, "y": 0, "w": 64, "h": 32}]})");
     put(root / "player.json", R"({"exe": "play", "fastBoot": false})");
-    CHECK(splash::findProjectFile(root).empty() && splash::projectSettingsFile(root, "disc.json") == root / "disc.json");
+    CHECK(splash::findProjectFile(root).empty() &&
+          splash::projectSettingsFile(root, "disc.json") == root / "disc.json");
     CHECK(splash::readProjectScenes(root) == kScenes && splash::readProjectDisc(root).volume == "GAME");
 
     CHECK(splash::createProjectFile(root) == "");
@@ -53,7 +54,8 @@ TEST(ProjectFile, Convert) {
     for (const char* old : {"scenes.list", "disc.json", "vram.json", "player.json"}) CHECK(!fs::exists(root / old));
     CHECK(splash::readProjectScenes(root) == kScenes);
     const splash::DiscSettings d = splash::readProjectDisc(root);
-    CHECK(d.volume == "GAME" && d.licence == "none" && d.tracks == std::vector<std::string>{"m.wav"} && d.songs == std::vector<std::string>{"n.xm"});
+    CHECK(d.volume == "GAME" && d.licence == "none" && d.tracks == std::vector<std::string>{"m.wav"} &&
+          d.songs == std::vector<std::string>{"n.xm"});
     CHECK(splash::readProjectVram(root).prohibited.size() == 1 && splash::readProjectVram(root).prohibited[0].x == 512);
     CHECK(splash::readProjectPlayer(root).exe == "play" && !splash::readProjectPlayer(root).fastBoot);
     CHECK(parsed(file)["disc"]["later"] == 7);  // a key this build does not know came along
@@ -64,7 +66,8 @@ TEST(ProjectFile, Convert) {
 TEST(ProjectFile, WritesOnePart) {
     const fs::path root = fresh("Part");
     const fs::path file = root / "p.psxsplashproj";
-    put(file, R"({"format": "splashedit-ng/project", "version": 1, "future": [1], "scenes": ["b.scene", "levels/a.scene"], "disc": {"volume": "V"}})");
+    put(file,
+        R"({"format": "splashedit-ng/project", "version": 1, "future": [1], "scenes": ["b.scene", "levels/a.scene"], "disc": {"volume": "V"}})");
     splash::VramSettings vs;
     vs.prohibited.push_back({640, 256, 8, 8});
     CHECK(splash::writeProjectVram(root, vs));
@@ -72,7 +75,8 @@ TEST(ProjectFile, WritesOnePart) {
     const nlohmann::json j = parsed(file);
     CHECK(j["future"] == nlohmann::json({1}) && j["disc"]["volume"] == "V" && j["vram"]["prohibited"][0]["x"] == 640);
     CHECK(splash::readProjectScenes(root) == std::vector<fs::path>{"levels/a.scene"});
-    CHECK(!fs::exists(root / "vram.json") && !fs::exists(root / "scenes.list") && !fs::exists(root / "p.psxsplashproj.tmp"));
+    CHECK(!fs::exists(root / "vram.json") && !fs::exists(root / "scenes.list") &&
+          !fs::exists(root / "p.psxsplashproj.tmp"));
 }
 
 // A project without the file goes on with the older ones, and shares no fonts.
@@ -129,7 +133,8 @@ TEST(ProjectFile, SharedFonts) {
     CHECK(editor::uic::editFont(doc, 0, [](splash::UIFont& f) { f.size = 24; }));
     CHECK(splash::loadScene(root / "levels" / "b.scene").fonts[0].size == 16);
     CHECK(!doc.save());
-    CHECK(splash::loadScene(root / "levels" / "b.scene").fonts[0].size == 24 && splash::readProjectFonts(root)[0].size == 24);
+    CHECK(splash::loadScene(root / "levels" / "b.scene").fonts[0].size == 24 &&
+          splash::readProjectFonts(root)[0].size == 24);
     // Undone and saved, so is that.
     CHECK(doc.undo() && !doc.save() && splash::readProjectFonts(root)[0].size == 16);
 
@@ -140,8 +145,10 @@ TEST(ProjectFile, SharedFonts) {
 
     // Sharing a name the project has takes the project's font; adding offers no second one.
     CHECK(!doc.load(root, "a.scene") && doc.scene().fonts[0].size == 32);
-    const std::vector<splash::UIFont> project{ttf("own", "fonts/p.ttf", 20, true), ttf("third", "fonts/3.ttf", 8, true)};
-    CHECK(editor::uic::setFontShared(doc, 1, true, project) && doc.scene().fonts[1].source == "fonts/p.ttf" && doc.scene().fonts[1].shared);
+    const std::vector<splash::UIFont> project{ttf("own", "fonts/p.ttf", 20, true),
+                                              ttf("third", "fonts/3.ttf", 8, true)};
+    CHECK(editor::uic::setFontShared(doc, 1, true, project) && doc.scene().fonts[1].source == "fonts/p.ttf" &&
+          doc.scene().fonts[1].shared);
     CHECK(editor::uic::addSharedFont(doc, project[0]) == -1 && editor::uic::addSharedFont(doc, project[1]) == 2);
     CHECK(editor::uic::addSharedFont(doc, ttf("fourth", "f.ttf", 8, true)) == -1);
 
@@ -158,7 +165,8 @@ TEST(ProjectFile, SharedFonts) {
 TEST(ProjectFile, UnreadFontStays) {
     const fs::path root = fresh("Unread");
     const fs::path file = root / "u.psxsplashproj";
-    put(file, R"({"format": "splashedit-ng/project", "version": 1, "fonts": [{"name": "vector", "outline": "v.svg", "size": 200}]})");
+    put(file,
+        R"({"format": "splashedit-ng/project", "version": 1, "fonts": [{"name": "vector", "outline": "v.svg", "size": 200}]})");
     CHECK(splash::readProjectFonts(root).empty());
     splash::Scene s;
     s.fonts = {ttf("vector", "fonts/old.ttf", 16, true), ttf("title", "fonts/t.ttf", 16, true)};
@@ -179,7 +187,8 @@ TEST(ProjectFile, RootOfScene) {
     CHECK(splash::projectRootOf(root / "levels" / "a.scene") == root / "levels");
     CHECK(splash::projectRootOf("a.scene") == fs::path("."));
     CHECK(splash::createProjectFile(root).empty());
-    CHECK(splash::projectRootOf(root / "levels" / "a.scene") == root && splash::projectRootOf(root / "levels" / "deep" / "x.scene") == root);
+    CHECK(splash::projectRootOf(root / "levels" / "a.scene") == root &&
+          splash::projectRootOf(root / "levels" / "deep" / "x.scene") == root);
     // The file macOS leaves beside another on a shared drive is no project file.
     put(root / "._Root.psxsplashproj", "\x05\x16\x07");
     CHECK(splash::findProjectFile(root) == root / "Root.psxsplashproj" && splash::projectFileError(root).empty());
@@ -225,7 +234,8 @@ TEST(ProjectFile, FontFileMoves) {
     editor::AssetReferences refs;
     refs.update(index, doc.scene(), "a.scene", doc.revision());
     CHECK(refs.to(index, "fonts/t.ttf").size() == 1);
-    const editor::AssetOp op = editor::applyAssetPlan(doc, index, "a.scene", editor::planRename(index, refs, "fonts/t.ttf", "new", "a.scene"));
+    const editor::AssetOp op =
+        editor::applyAssetPlan(doc, index, "a.scene", editor::planRename(index, refs, "fonts/t.ttf", "new", "a.scene"));
     CHECK(op.error.empty() && op.references == 1 && splash::readProjectFonts(root)[0].source == "fonts/new.ttf");
     // Settings changed since stay when the move is undone.
     CHECK(splash::writeProjectScenes(root, kScenes) && doc.undo());
@@ -235,7 +245,8 @@ TEST(ProjectFile, FontFileMoves) {
     put(splash::findProjectFile(root), "{");
     index.scan(root);
     refs.update(index, doc.scene(), "a.scene", doc.revision());
-    const editor::AssetOp no = editor::applyAssetPlan(doc, index, "a.scene", editor::planRename(index, refs, "fonts/new.ttf", "t", "a.scene"));
+    const editor::AssetOp no =
+        editor::applyAssetPlan(doc, index, "a.scene", editor::planRename(index, refs, "fonts/new.ttf", "t", "a.scene"));
     CHECK(no.error.find("psxsplashproj") != std::string::npos && fs::exists(root / "fonts" / "new.ttf"));
 }
 

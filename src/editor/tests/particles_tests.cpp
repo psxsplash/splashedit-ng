@@ -35,15 +35,17 @@ static void testParticles() {
         if (!f || !f->particles) return;
         const splash::ParticleEmitterComponent& pe = *f->particles;
         CHECK(pe.sheet == "spark" && pe.anim.empty() && pe.cell == 1 && pe.rate == 24 && pe.burst == 0);
-        CHECK(pe.lifetime == 1.5f && (pe.velocity == splash::Vec3{0, 2.6f, 0}) && pe.gravity == 3.5f && pe.maxParticles == 40);
+        CHECK(pe.lifetime == 1.5f && (pe.velocity == splash::Vec3{0, 2.6f, 0}) && pe.gravity == 3.5f &&
+              pe.maxParticles == 40);
         CHECK(pe.startColor == (std::array<float, 3>{1.0f, 0.8f, 0.5f}) && pe.loop && pe.autoplay && pe.size == 0.3f);
         CHECK(pe.extra.empty());
         splash::saveScene(sc, dir / "a.scene");
         splash::Scene back = splash::loadScene(dir / "a.scene");
         splash::saveScene(back, dir / "b.scene");
         CHECK(slurp(dir / "a.scene") == slurp(dir / "b.scene"));
-        CHECK(find(back, "Sparks") && find(back, "Sparks")->particles && find(back, "Sparks")->particles->anim == "twinkle" &&
-              !find(back, "Sparks")->particles->loop && find(back, "Sparks")->particles->duration == 0.8f);
+        CHECK(find(back, "Sparks") && find(back, "Sparks")->particles &&
+              find(back, "Sparks")->particles->anim == "twinkle" && !find(back, "Sparks")->particles->loop &&
+              find(back, "Sparks")->particles->duration == 0.8f);
         // A new component's defaults survive the file too.
         splash::Object o;
         o.name = "New";
@@ -86,9 +88,9 @@ static void testParticles() {
         r.flags = P::kFlagLoop;
         const int kStop = 0, kPlay = 1, kBurst = 2, kClear = 3;
         CHECK(P::simulateCommands(r, {{5, kPlay, 0}}, 4).count == 0);
-        CHECK(P::simulateCommands(r, {{5, kPlay, 0}}, 5).count == 3);       // its burst, on the key's frame
+        CHECK(P::simulateCommands(r, {{5, kPlay, 0}}, 5).count == 3);  // its burst, on the key's frame
         CHECK(P::simulateCommands(r, {{5, kBurst, 9}}, 5).count == 9);
-        CHECK(P::simulateCommands(r, {{5, kBurst, 900}}, 5).count == 64);   // the pool
+        CHECK(P::simulateCommands(r, {{5, kBurst, 900}}, 5).count == 64);  // the pool
         CHECK(P::simulateCommands(r, {{5, kBurst, 9}, {7, kClear, 0}}, 7).count == 0);
         {
             // In two goes as in one.
@@ -130,7 +132,8 @@ static void testParticles() {
     {
         const size_t r0 = t + 4;  // Fountain
         CHECK(name(r0) == "Fountain");
-        CHECK(rd32(b, r0 + 4) == splash::roundToInt(-0.6f / gte * 4096.f) && rd32(b, r0 + 8) == splash::roundToInt(0.9f / gte * 4096.f) &&
+        CHECK(rd32(b, r0 + 4) == splash::roundToInt(-0.6f / gte * 4096.f) &&
+              rd32(b, r0 + 8) == splash::roundToInt(0.9f / gte * 4096.f) &&
               rd32(b, r0 + 12) == splash::roundToInt(4.0f / gte * 4096.f));
         // 2.6 m/s up: -(2.6 / gte * 4096) * 4096 / 60 P12 a tick.
         CHECK(rd32(b, r0 + 16) == 0 && rd32(b, r0 + 20) == int32_t(std::llround(-2.6 / gte * 4096.0 * 4096.0 / 60.0)));
@@ -229,11 +232,12 @@ static void testParticles() {
 
     // Blocks start, stop and burst an emitter by its object's name.
     {
-        splash::LuaGen g = splash::blocksToLua(blockScript(
-            {}, {{blk("on_scene_start"), blk("particles_play", "Fountain"), blk("particles_stop", "Fountain"),
-                  blk("particles_burst", "Sparks", {bnum("12")})}}));
+        splash::LuaGen g = splash::blocksToLua(
+            blockScript({}, {{blk("on_scene_start"), blk("particles_play", "Fountain"),
+                              blk("particles_stop", "Fountain"), blk("particles_burst", "Sparks", {bnum("12")})}}));
         CHECK(g.errors.empty());
-        for (const char* want : {"Particles.Play(\"Fountain\")", "Particles.Stop(\"Fountain\")", "Particles.Burst(\"Sparks\", 12)"})
+        for (const char* want :
+             {"Particles.Play(\"Fountain\")", "Particles.Stop(\"Fountain\")", "Particles.Burst(\"Sparks\", 12)"})
             CHECK(g.lua.find(want) != std::string::npos);
         CHECK(!splash::blocksToLua(blockScript({}, {{blk("on_scene_start"), blk("particles_play")}})).errors.empty());
         bool found = false;

@@ -2,12 +2,12 @@
 
 // Helpers shared by the Ps1View files. Not part of the public API.
 
-#include "gl.h"
-#include "viewport/ps1view.h"
-
 #include <cmath>
 #include <cstdint>
 #include <vector>
+
+#include "gl.h"
+#include "viewport/ps1view.h"
 
 namespace viewport::detail {
 

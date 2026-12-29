@@ -2,9 +2,7 @@
 
 namespace mainscreen {
 
-static bool isBlocksPath(const std::string& p) {
-    return p.size() >= 7 && p.compare(p.size() - 7, 7, ".blocks") == 0;
-}
+static bool isBlocksPath(const std::string& p) { return p.size() >= 7 && p.compare(p.size() - 7, 7, ".blocks") == 0; }
 
 static std::optional<std::string> readTextFile(const std::filesystem::path& p) {
     std::ifstream in(p, std::ios::binary);
@@ -25,7 +23,8 @@ bool interactDefined(State& st, const editor::Document& doc, const std::string& 
             c.tabRevision = rev;
             c.exists = true;
             c.checkedAt = -1;
-            c.defined = editor::scriptDefinesCallback(st.scripts.tabText(abs).value_or(std::string()), blocks, "onInteract");
+            c.defined =
+                editor::scriptDefinesCallback(st.scripts.tabText(abs).value_or(std::string()), blocks, "onInteract");
         }
         *exists = c.exists;
         return c.defined;
@@ -81,8 +80,10 @@ void addInteractEvent(State& st, editor::Document& doc, const std::string& lua) 
         const std::string out = editor::addInteractCallback(t, blocks);
         return out.empty() ? t : out;
     };
-    if (blocks) st.scripts.rewriteUnsavedBlocks({abs}, add);
-    else st.scripts.rewriteUnsaved({abs}, add);
+    if (blocks)
+        st.scripts.rewriteUnsavedBlocks({abs}, add);
+    else
+        st.scripts.rewriteUnsaved({abs}, add);
     st.scripts.reloadFromDisk();
     doc.refreshAssets({lua});
     st.interactEvent.checkedAt = -1;
@@ -178,7 +179,7 @@ void SDLCALL onTrackPicked(void*, const char* const* files, int) {
 }
 
 const SDL_DialogFileFilter kAudioFilter[] = {{"Audio (WAV, AIFF, MP3, Ogg, FLAC)", splash::kAudioExtensions},
-                                                    {"All files", "*"}};
+                                             {"All files", "*"}};
 
 std::mutex g_songMutex;
 
@@ -202,7 +203,8 @@ void SDLCALL onMoviePicked(void*, const char* const* files, int) {
     g_moviePicked = files[0];
 }
 
-const SDL_DialogFileFilter kMovieFilter[] = {{"Movies and subtitles (STR, SBS, SRT)", "str;sbs;srt"}, {"All files", "*"}};
+const SDL_DialogFileFilter kMovieFilter[] = {{"Movies and subtitles (STR, SBS, SRT)", "str;sbs;srt"},
+                                             {"All files", "*"}};
 
 // A typed volume name character: upper-cased, dropped unless the volume name
 // keeps it (splash::volumeName's rule).

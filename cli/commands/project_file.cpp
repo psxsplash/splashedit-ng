@@ -13,8 +13,9 @@ namespace fs = std::filesystem;
 namespace cli {
 
 int cmdProjectFile(int argc, char** argv) {
-    Parser p("project-file", "Gives a project a project file, <folder>.psxsplashproj, in place of scenes.list, disc.json, "
-                             "vram.json and player.json.");
+    Parser p("project-file",
+             "Gives a project a project file, <folder>.psxsplashproj, in place of scenes.list, disc.json, "
+             "vram.json and player.json.");
     args::Positional<std::string> dirArg(p.args, "dir", "the project's folder");
     if (const int rc = p.parse(argc, argv); rc >= 0) return rc;
     if (!dirArg) return usage();

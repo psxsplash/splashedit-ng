@@ -10,20 +10,28 @@ void testLinkPlay() {
     const fs::path dir = g_outDir / "link-play";
     fs::remove_all(dir, ec);
     const std::string server = editor::linkSettings(true, 41234), client = editor::linkSettings(false, 41234);
-    CHECK(server == "{\"emulator\":{\"Dither\":1,\"PolygonMode\":0,\"Debug\":{\"SIO1Server\":true,\"SIO1ServerPort\":41234,\"SIO1Client\":false}}}\n");
-    CHECK(client == "{\"emulator\":{\"Dither\":1,\"PolygonMode\":0,\"Debug\":{\"SIO1Server\":false,\"SIO1Client\":true,\"SIO1Clienthost\":\"127.0.0.1\","
-                    "\"SIO1ClientPort\":41234}}}\n");
+    CHECK(server ==
+          "{\"emulator\":{\"Dither\":1,\"PolygonMode\":0,\"Debug\":{\"SIO1Server\":true,\"SIO1ServerPort\":41234,"
+          "\"SIO1Client\":false}}}\n");
+    CHECK(client ==
+          "{\"emulator\":{\"Dither\":1,\"PolygonMode\":0,\"Debug\":{\"SIO1Server\":false,\"SIO1Client\":true,"
+          "\"SIO1Clienthost\":\"127.0.0.1\","
+          "\"SIO1ClientPort\":41234}}}\n");
     CHECK(editor::linkSettings(true, 41234, false) ==
-          "{\"emulator\":{\"Dither\":0,\"PolygonMode\":0,\"Debug\":{\"SIO1Server\":true,\"SIO1ServerPort\":41234,\"SIO1Client\":false}}}\n");
-    CHECK(editor::noLinkSettings() == "{\"emulator\":{\"Dither\":1,\"PolygonMode\":0,\"Debug\":{\"SIO1Server\":false,\"SIO1Client\":false}}}\n");
-    CHECK(editor::noLinkSettings(false) == "{\"emulator\":{\"Dither\":0,\"PolygonMode\":0,\"Debug\":{\"SIO1Server\":false,\"SIO1Client\":false}}}\n");
+          "{\"emulator\":{\"Dither\":0,\"PolygonMode\":0,\"Debug\":{\"SIO1Server\":true,\"SIO1ServerPort\":41234,"
+          "\"SIO1Client\":false}}}\n");
+    CHECK(editor::noLinkSettings() ==
+          "{\"emulator\":{\"Dither\":1,\"PolygonMode\":0,\"Debug\":{\"SIO1Server\":false,\"SIO1Client\":false}}}\n");
+    CHECK(editor::noLinkSettings(false) ==
+          "{\"emulator\":{\"Dither\":0,\"PolygonMode\":0,\"Debug\":{\"SIO1Server\":false,\"SIO1Client\":false}}}\n");
     // Wireframe (the Game view's toggle): emulator.PolygonMode right after Dither, 0 unless asked.
     CHECK(editor::noLinkSettings(true, {}, true) ==
           "{\"emulator\":{\"Dither\":1,\"PolygonMode\":1,\"Debug\":{\"SIO1Server\":false,\"SIO1Client\":false}}}\n");
     CHECK(editor::linkSettings(false, 41234, false, {}, true) ==
           "{\"emulator\":{\"Dither\":0,\"PolygonMode\":1,\"Debug\":{\"SIO1Server\":false,\"SIO1Client\":true,"
           "\"SIO1Clienthost\":\"127.0.0.1\",\"SIO1ClientPort\":41234}}}\n");
-    CHECK(editor::consoleDir("/p", 0) == fs::path("/p") / "console1" && editor::consoleDir("/p", 1) == fs::path("/p") / "console2");
+    CHECK(editor::consoleDir("/p", 0) == fs::path("/p") / "console1" &&
+          editor::consoleDir("/p", 1) == fs::path("/p") / "console2");
 
     // Each console's directory: its settings, the capture redirect, no stale capture.
     const fs::path c1 = editor::consoleDir(dir, 0);
@@ -33,20 +41,24 @@ void testLinkPlay() {
     CHECK(editor::prepareConsole(c1, true, 41234, &err) && err.empty());
     auto slurp = [](const fs::path& f) { return fileBytes(f); };
     CHECK(slurp(c1 / "pcsx.json") == server);
-    CHECK(slurp(c1 / "capturedir.lua").find("SplashEditCaptureDir = [==[" + c1.generic_string() + "]==]") != std::string::npos);
+    CHECK(slurp(c1 / "capturedir.lua").find("SplashEditCaptureDir = [==[" + c1.generic_string() + "]==]") !=
+          std::string::npos);
     CHECK(!fs::exists(c1 / "capture.flag"));
     CHECK(!editor::prepareConsole(c1 / "pcsx.json" / "under-a-file", false, 1, &err) && !err.empty());
     // Play with 1 console (#345): console1 with no link, Dither from the
     // Game view's toggle, never the user's own pcsx.json.
     err.clear();
-    CHECK(editor::prepareConsole(c1, false, 0, &err, false, false) && slurp(c1 / "pcsx.json") == editor::noLinkSettings(false));
+    CHECK(editor::prepareConsole(c1, false, 0, &err, false, false) &&
+          slurp(c1 / "pcsx.json") == editor::noLinkSettings(false));
     CHECK(slurp(c1 / "pcsx.json").find("\"Dither\":0") != std::string::npos);
-    CHECK(editor::prepareConsole(c1, false, 0, &err, false, true) && slurp(c1 / "pcsx.json").find("\"Dither\":1") != std::string::npos);
+    CHECK(editor::prepareConsole(c1, false, 0, &err, false, true) &&
+          slurp(c1 / "pcsx.json").find("\"Dither\":1") != std::string::npos);
     CHECK(editor::prepareConsole(c1, false, 0, &err, false, true, {}, true) &&
           slurp(c1 / "pcsx.json") == editor::noLinkSettings(true, {}, true));
     CHECK(editor::prepareConsole(c1, true, 41234, &err, true, true, {}, true) &&
           slurp(c1 / "pcsx.json").find("\"PolygonMode\":1") != std::string::npos);
-    CHECK(editor::prepareConsole(c1, false, 0, &err, false, true) && slurp(c1 / "pcsx.json").find("\"PolygonMode\":0") != std::string::npos);
+    CHECK(editor::prepareConsole(c1, false, 0, &err, false, true) &&
+          slurp(c1 / "pcsx.json").find("\"PolygonMode\":0") != std::string::npos);
     CHECK(fs::exists(c1 / "capturedir.lua") && err.empty());
 
     // Memory cards (#345): per project under the preferences directory,
@@ -58,8 +70,8 @@ void testLinkPlay() {
     const fs::path cards = editor::cardsDir(prefs, project);
     CHECK(cards.parent_path() == prefs / "play" && cards.filename().string().size() == 16 &&
           cards.filename().string().find_first_not_of("0123456789abcdef") == std::string::npos);
-    CHECK(editor::cardsDir(prefs, project) == cards);                                   // stable
-    CHECK(editor::cardsDir(prefs, project / "sub" / "..") == cards);                    // canonical
+    CHECK(editor::cardsDir(prefs, project) == cards);                                              // stable
+    CHECK(editor::cardsDir(prefs, project / "sub" / "..") == cards);                               // canonical
     CHECK(editor::cardsDir(prefs, fs::relative(project, fs::current_path(), ec)) == cards || ec);  // absolute
     CHECK(editor::cardsDir(prefs, dir / "other") != cards);
     CHECK(editor::cardsDir({}, project).empty() && editor::cardsDir(prefs, {}).empty());
@@ -74,9 +86,11 @@ void testLinkPlay() {
     CHECK(editor::noLinkSettings(true, cc1) == "{\"emulator\":{\"Dither\":1,\"PolygonMode\":0," + mcd +
                                                    "\"Debug\":{\"SIO1Server\":false,\"SIO1Client\":false}}}\n");
     CHECK(editor::linkSettings(true, 41234, false, cc1) ==
-          "{\"emulator\":{\"Dither\":0,\"PolygonMode\":0," + mcd + "\"Debug\":{\"SIO1Server\":true,\"SIO1ServerPort\":41234,\"SIO1Client\":false}}}\n");
+          "{\"emulator\":{\"Dither\":0,\"PolygonMode\":0," + mcd +
+              "\"Debug\":{\"SIO1Server\":true,\"SIO1ServerPort\":41234,\"SIO1Client\":false}}}\n");
     err.clear();
-    CHECK(editor::prepareConsole(c1, false, 0, &err, false, true, cc1) && slurp(c1 / "pcsx.json") == editor::noLinkSettings(true, cc1));
+    CHECK(editor::prepareConsole(c1, false, 0, &err, false, true, cc1) &&
+          slurp(c1 / "pcsx.json") == editor::noLinkSettings(true, cc1));
     // A quote or backslash in the path stays valid JSON (on Windows a backslash separates, and goes generic).
 #ifndef _WIN32
     CHECK(editor::noLinkSettings(true, "/a\"b\\c").find("\"Mcd1\":\"/a\\\"b\\\\c/memcard1.mcd\"") != std::string::npos);
@@ -87,8 +101,9 @@ void testLinkPlay() {
     editor::PlayTools t;
     t.redux = "/r/pcsx-redux";
     t.psxsplash = "/x/psxsplash.ps-exe";
-    const std::vector<std::string> one = {"/r/pcsx-redux", "-run", "-fastboot", "-no-ui", "-shmdisplay", "-loadexe",
-                                          "/x/psxsplash.ps-exe", "-pcdrv", "-pcdrvbase", "/b"};
+    const std::vector<std::string> one = {"/r/pcsx-redux", "-run",     "-fastboot",           "-no-ui",
+                                          "-shmdisplay",   "-loadexe", "/x/psxsplash.ps-exe", "-pcdrv",
+                                          "-pcdrvbase",    "/b"};
     CHECK(editor::reduxCommand(t, "/b") == one);
     std::vector<std::string> want = one;
     want.insert(want.end(), {"-dofile", "/a/framecapture.lua"});
@@ -97,16 +112,16 @@ void testLinkPlay() {
     want.insert(want.end(), {"-portable", "/b/console2"});
     CHECK(editor::reduxCommand(t, "/b", {}, "/b/console2") == want);
     // The redirect path is joined natively (a backslash on Windows).
-    want.insert(want.end(), {"-dofile", (fs::path("/b/console2") / "capturedir.lua").string(), "-dofile",
-                             "/a/framecapture.lua"});
+    want.insert(want.end(),
+                {"-dofile", (fs::path("/b/console2") / "capturedir.lua").string(), "-dofile", "/a/framecapture.lua"});
     CHECK(editor::reduxCommand(t, "/b", "/a/framecapture.lua", "/b/console2") == want);
 
     // The boot screen preview: no window, default settings, the BIOS's own
     // screens, the licence disc, the output directory and its script.
     t.bios = "/s/scph5501.bin";
-    const std::vector<std::string> preview = {"/r/pcsx-redux", "-no-ui",       "-testmode", "-safe", "-no-fastboot",
-                                              "-bios",         "/s/scph5501.bin", "-iso",   "/p/licence.cue",
-                                              "-pcdrvbase",    "/p",            "-run",      "-dofile", "/a/licencepreview.lua"};
+    const std::vector<std::string> preview = {
+        "/r/pcsx-redux", "-no-ui",         "-testmode",  "-safe", "-no-fastboot", "-bios",   "/s/scph5501.bin",
+        "-iso",          "/p/licence.cue", "-pcdrvbase", "/p",    "-run",         "-dofile", "/a/licencepreview.lua"};
     CHECK(editor::licencePreviewCommand(t, "/p/licence.cue", "/p", "/a/licencepreview.lua") == preview);
 
     // Ports: a free one is not taken; one held by a listener is.
@@ -123,7 +138,8 @@ void testLinkPlay() {
         a.sin_port = htons(port);
         const int one = 1;
         setsockopt(s, SOL_SOCKET, SO_REUSEADDR, &one, sizeof one);  // as libuv binds redux's server
-        const bool listening = s >= 0 && bind(s, reinterpret_cast<const sockaddr*>(&a), sizeof a) == 0 && listen(s, 1) == 0;
+        const bool listening =
+            s >= 0 && bind(s, reinterpret_cast<const sockaddr*>(&a), sizeof a) == 0 && listen(s, 1) == 0;
         CHECK(listening);
         CHECK(!listening || editor::linkPortTaken(port));
         if (s >= 0) close(s);
@@ -142,8 +158,9 @@ void testLinkPlay() {
     t.relay = false;
     // What Play plugs in: every device and both taps round-trip; a missing
     // key, a short list or an unknown name reads as pad, no tap.
-    t.input.device = {editor::PlayDevice::Mouse, editor::PlayDevice::Analog, editor::PlayDevice::None, editor::PlayDevice::Pad,
-                      editor::PlayDevice::None, editor::PlayDevice::Pad, editor::PlayDevice::Pad, editor::PlayDevice::None};
+    t.input.device = {editor::PlayDevice::Mouse, editor::PlayDevice::Analog, editor::PlayDevice::None,
+                      editor::PlayDevice::Pad,   editor::PlayDevice::None,   editor::PlayDevice::Pad,
+                      editor::PlayDevice::Pad,   editor::PlayDevice::None};
     t.input.multitap = {true, false};
     {
         const editor::PlayTools back = editor::savePlayTools(cfg, t) ? editor::loadPlayTools(cfg) : editor::PlayTools{};
@@ -153,13 +170,14 @@ void testLinkPlay() {
         CHECK(text.find("play_devices=mouse,analog,none,pad,none,pad,pad,none\n") != std::string::npos &&
               text.find("multitap=1,0\n") != std::string::npos);
         t.input.multitap = {false, true};
-        CHECK(editor::savePlayTools(cfg, t) && editor::loadPlayTools(cfg).input.multitap == (std::array<bool, 2>{false, true}));
+        CHECK(editor::savePlayTools(cfg, t) &&
+              editor::loadPlayTools(cfg).input.multitap == (std::array<bool, 2>{false, true}));
     }
     { std::ofstream(cfg, std::ios::trunc) << "play_devices=mouse,gun\nmultitap=1\n"; }
     {
         const editor::PlayInput in = editor::loadPlayTools(cfg).input;
-        CHECK(in.device[0] == editor::PlayDevice::Mouse && in.device[1] == editor::PlayDevice::Pad && in.device[7] == editor::PlayDevice::Pad &&
-              in.multitap[0] && !in.multitap[1]);
+        CHECK(in.device[0] == editor::PlayDevice::Mouse && in.device[1] == editor::PlayDevice::Pad &&
+              in.device[7] == editor::PlayDevice::Pad && in.multitap[0] && !in.multitap[1]);
     }
     { std::ofstream(cfg, std::ios::trunc) << "redux=/r\n"; }
     CHECK(editor::loadPlayTools(cfg).input == editor::PlayInput{});
@@ -198,13 +216,15 @@ void testLinkPlay() {
     editor::LinkStatus ls;
     CHECK(editor::parseLinkStatus("splashedit-link: state 2 host 1 slot 0 players 2", &ls) && ls.linked() && ls.host &&
           ls.slot == 0 && ls.players == 2);
-    CHECK(editor::parseLinkStatus("[tty] splashedit-link: state 1 host 0 slot 1 players 0", &ls) && ls.state == 1 && !ls.host);
+    CHECK(editor::parseLinkStatus("[tty] splashedit-link: state 1 host 0 slot 1 players 0", &ls) && ls.state == 1 &&
+          !ls.host);
     CHECK(!editor::parseLinkStatus("splashedit-link: state 2 host", &ls));
     CHECK(!editor::parseLinkStatus("psxsplash: render peak depth 258 of 988, bump 11808 of 51656", &ls));
     editor::LinkStatus host{2, true, 0, 2}, guest{2, false, 1, 2};
     CHECK(editor::describeLinkStatus(host, true) == (const char*)u8"Linked · slot 0 · host · 2 players");
     CHECK(editor::describeLinkStatus(guest, true) == (const char*)u8"Linked · slot 1 · not host · 2 players");
-    CHECK(editor::describeLinkStatus(guest, false).find("no Network id: set one in Scene > Network") != std::string::npos);
+    CHECK(editor::describeLinkStatus(guest, false).find("no Network id: set one in Scene > Network") !=
+          std::string::npos);
     CHECK(editor::describeLinkStatus({0, false, 0, 0}, true).find("Net.Connect()") != std::string::npos);
     CHECK(editor::describeLinkStatus({4, false, 0, 0}, true).find("another scene") != std::string::npos);
 }
@@ -225,7 +245,9 @@ std::map<int, std::vector<rl::Frame>> hubSent(rl::Hub& h) {
     return m;
 }
 
-void hubSend(rl::Hub& h, int conn, const std::vector<uint8_t>& frame, double now) { h.receive(conn, frame.data(), frame.size(), now); }
+void hubSend(rl::Hub& h, int conn, const std::vector<uint8_t>& frame, double now) {
+    h.receive(conn, frame.data(), frame.size(), now);
+}
 
 // CRC, frames and the parser's resync, against psnl's own bytes.
 void testRelayFrames() {
@@ -242,8 +264,8 @@ void testRelayFrames() {
     {
         rl::FrameParser p;
         p.feed(f1.data(), f1.size(), got);
-        CHECK(got.size() == 1 && got[0].type == rl::Event && got[0].srcSlot == 2 && got[0].seq == 77 && got[0].payload.size() == 8 &&
-              got[0].payload[7] == 8 && p.frames == 1);
+        CHECK(got.size() == 1 && got[0].type == rl::Event && got[0].srcSlot == 2 && got[0].seq == 77 &&
+              got[0].payload.size() == 8 && got[0].payload[7] == 8 && p.frames == 1);
     }
     // Garbage (with a false sync in it), a frame, a frame with a flipped byte,
     // a header claiming 600 bytes, then a frame: the good ones come through.
@@ -260,8 +282,8 @@ void testRelayFrames() {
         got.clear();
         for (size_t at = 0; at < stream.size(); at += size_t(chunk))
             p.feed(stream.data() + at, std::min(size_t(chunk), stream.size() - at), got);
-        CHECK(got.size() == 2 && got[0].seq == 77 && got[1].type == rl::AppData && got[1].seq == 78 && got[1].flags == 1 &&
-              got[1].payload == std::vector<uint8_t>({9, 9}));
+        CHECK(got.size() == 2 && got[0].seq == 77 && got[1].type == rl::AppData && got[1].seq == 78 &&
+              got[1].flags == 1 && got[1].payload == std::vector<uint8_t>({9, 9}));
         CHECK(p.crcErrors >= 1 && p.resyncs >= 1);
     }
     CHECK(rl::packetTypeName(rl::HelloAck) == "HelloAck" && rl::packetTypeName(rl::Pong) == "Pong" &&
@@ -292,7 +314,8 @@ void testRelayProtobuf() {
         if (n == 245) CHECK(out[0] == 251 && out.size() == 252);
         rl::SioDecoder d;
         std::vector<uint8_t> back;
-        for (size_t at = 0; at < out.size(); at += 5) d.feed(out.data() + at, std::min<size_t>(5, out.size() - at), back);
+        for (size_t at = 0; at < out.size(); at += 5)
+            d.feed(out.data() + at, std::min<size_t>(5, out.size() - at), back);
         CHECK(back == data && d.messages == msgs && d.decodeErrors == 0);
     }
     // As Redux sends: FlowControl{dxr, xts}, then DataTransfer{data: 1 byte}
@@ -306,7 +329,8 @@ void testRelayProtobuf() {
     rl::SioDecoder d;
     std::vector<uint8_t> back;
     d.feed(redux.data(), redux.size(), back);
-    CHECK(back == std::vector<uint8_t>({0xA5, 0x00, 0x42}) && d.flowControls == 1 && d.decodeErrors == 1 && d.messages == 5);
+    CHECK(back == std::vector<uint8_t>({0xA5, 0x00, 0x42}) && d.flowControls == 1 && d.decodeErrors == 1 &&
+          d.messages == 5);
 }
 
 // Rooms: join by scene, lowest free slot, re-Hello keeps the slot, leaving
@@ -331,7 +355,8 @@ void testRelayRooms() {
     CHECK(a2.size() == 1 && a2[0].yourSlot == 2 && a2[0].playerCount == 2 && a2[0].hostSlot == 1);
     a1 = acksIn(sent[c1]);
     CHECK(a1.size() == 1 && a1[0].yourSlot == 1 && a1[0].playerCount == 2 && a1[0].hostSlot == 1);
-    CHECK(h.connections().at(c1).isAuthority() && !h.connections().at(c2).isAuthority() && h.connections().at(c2).authority == 1);
+    CHECK(h.connections().at(c1).isAuthority() && !h.connections().at(c2).isAuthority() &&
+          h.connections().at(c2).authority == 1);
     // Another scene: a room of its own, nobody else hears of it.
     hubSend(h, c3, helloFrame(B), 0.3);
     sent = hubSent(h);
@@ -362,7 +387,8 @@ void testRelayRooms() {
           acksIn(sent[c4])[0].playerCount == 2 && acksIn(sent[c4])[0].yourSlot == 3);
     // Slot 1 left: authority passes to slot 2, and both who stay are told so.
     CHECK(acksIn(sent[c2])[0].hostSlot == 2 && acksIn(sent[c4])[0].hostSlot == 2);
-    CHECK(h.connections().at(c2).isAuthority() && h.connections().at(c4).authority == 2 && !h.connections().at(c1).isAuthority());
+    CHECK(h.connections().at(c2).isAuthority() && h.connections().at(c4).authority == 2 &&
+          !h.connections().at(c1).isAuthority());
     {
         // The Network view's log has the hand-off: room 1 now has slot 2, after 1, told to 2 and 3.
         std::vector<const rl::Packet*> rows;
@@ -370,10 +396,11 @@ void testRelayRooms() {
             if (k.handOff()) rows.push_back(&k);
         CHECK(rows.size() == 3);  // room A's first, room B's first, the hand-off
         if (rows.size() == 3) {
-            CHECK(rows[0]->authority == 1 && rows[0]->previous == rl::kNoSlot && rl::describeType(*rows[0]) == "Authority slot 1");
-            CHECK(rows[2]->authority == 2 && rows[2]->previous == 1 && rows[2]->from == rl::kRelaySlot && rows[2]->type == 0 &&
-                  rows[2]->to == std::vector<uint8_t>({2, 3}) && rl::describeType(*rows[2]) == "Authority slot 2 (was 1)" &&
-                  rl::PacketFilter{}.shows(*rows[2]));
+            CHECK(rows[0]->authority == 1 && rows[0]->previous == rl::kNoSlot &&
+                  rl::describeType(*rows[0]) == "Authority slot 1");
+            CHECK(rows[2]->authority == 2 && rows[2]->previous == 1 && rows[2]->from == rl::kRelaySlot &&
+                  rows[2]->type == 0 && rows[2]->to == std::vector<uint8_t>({2, 3}) &&
+                  rl::describeType(*rows[2]) == "Authority slot 2 (was 1)" && rl::PacketFilter{}.shows(*rows[2]));
         }
     }
     // The lowest free slot again: 1.
@@ -383,7 +410,8 @@ void testRelayRooms() {
     CHECK(acksIn(sent[c5]).size() == 1 && acksIn(sent[c5])[0].yourSlot == 1 && acksIn(sent[c5])[0].playerCount == 3);
     CHECK(h.connections().at(c5).slot == 1 && h.connections().at(c5).index == c5);
     // It takes the freed slot 1, not the authority: that stays with slot 2.
-    CHECK(acksIn(sent[c5])[0].hostSlot == 2 && acksIn(sent[c2])[0].hostSlot == 2 && !h.connections().at(c5).isAuthority());
+    CHECK(acksIn(sent[c5])[0].hostSlot == 2 && acksIn(sent[c2])[0].hostSlot == 2 &&
+          !h.connections().at(c5).isAuthority());
     // A socket that closes leaves too.
     h.disconnect(c5, 0.9);
     sent = hubSent(h);
@@ -407,8 +435,8 @@ void testRelayRooms() {
         hubSend(full, ids.back(), helloFrame(A), 0);
     }
     CHECK(full.connections().at(ids[9]).slot == 10 && full.connections().at(ids[10]).slot == 1 &&
-          full.connections().at(ids[10]).room != full.connections().at(ids[0]).room && full.visiblePlayers(ids[0]) == 10 &&
-          full.visiblePlayers(ids[10]) == 1);
+          full.connections().at(ids[10]).room != full.connections().at(ids[0]).room &&
+          full.visiblePlayers(ids[0]) == 10 && full.visiblePlayers(ids[10]) == 1);
 }
 
 // Events: acked (duplicates too), deduped on the last seq, fanned out to the
@@ -426,7 +454,8 @@ void testRelayReliable() {
     std::vector<uint8_t> ev = {7, 0, 0, 0, 0xE9, 3, 0, 0, 0xEE, 0xEE};  // id 7, arg 1001, and 2 more bytes
     hubSend(h, c[0], rl::encodeFrame(rl::Event, ev, 1, 5), 1.0);
     auto sent = hubSent(h);
-    CHECK(sent[c[0]].size() == 1 && sent[c[0]][0].type == rl::EventAck && sent[c[0]][0].seq == 5 && sent[c[0]][0].payload.empty());
+    CHECK(sent[c[0]].size() == 1 && sent[c[0]][0].type == rl::EventAck && sent[c[0]][0].seq == 5 &&
+          sent[c[0]][0].payload.empty());
     for (int i : {1, 2})
         CHECK(sent[c[i]].size() == 1 && sent[c[i]][0].type == rl::Event && sent[c[i]][0].srcSlot == rl::kRelaySlot &&
               sent[c[i]][0].payload == std::vector<uint8_t>(ev.begin(), ev.begin() + 8));
@@ -444,11 +473,13 @@ void testRelayReliable() {
     hubSend(h, c[2], rl::encodeFrame(rl::AppData, {'h', 'i'}, 3, 40), 1.3);
     sent = hubSent(h);
     CHECK(sent[c[2]].size() == 1 && sent[c[2]][0].type == rl::EventAck && sent[c[2]][0].seq == 40);
-    CHECK(sent[c[0]].size() == 1 && sent[c[0]][0].type == rl::AppData && sent[c[0]][0].payload == std::vector<uint8_t>({'h', 'i'}));
+    CHECK(sent[c[0]].size() == 1 && sent[c[0]][0].type == rl::AppData &&
+          sent[c[0]][0].payload == std::vector<uint8_t>({'h', 'i'}));
     CHECK(sent[c[1]].size() == 1 && sent[c[1]][0].type == rl::AppData);
     hubSend(h, c[1], rl::encodeFrame(rl::ObjectState, {1, 2, 3}, 2, 9), 1.4);
     sent = hubSent(h);
-    CHECK(sent[c[0]].size() == 1 && sent[c[0]][0].type == rl::ObjectState && sent[c[2]].size() == 1 && sent[c[1]][0].type == rl::EventAck);
+    CHECK(sent[c[0]].size() == 1 && sent[c[0]][0].type == rl::ObjectState && sent[c[2]].size() == 1 &&
+          sent[c[1]][0].type == rl::EventAck);
     // A short Event is acked and dropped, as psnl does.
     hubSend(h, c[0], rl::encodeFrame(rl::Event, {1, 2}, 1, 7), 1.5);
     sent = hubSent(h);
@@ -471,7 +502,8 @@ void testRelayReliable() {
     }
     CHECK(events.size() == 4);
     if (events.size() == 4) {
-        CHECK(events[0]->from == 1 && events[0]->to == std::vector<uint8_t>({2, 3}) && events[0]->seq == 5 && events[0]->size == 21);
+        CHECK(events[0]->from == 1 && events[0]->to == std::vector<uint8_t>({2, 3}) && events[0]->seq == 5 &&
+              events[0]->size == 21);
         CHECK(events[1]->to == std::vector<uint8_t>({rl::kRelaySlot}));
         CHECK(rl::describeTo(events[0]->to) == "slots 2, 3" && rl::describeTo(events[1]->to) == "relay");
     }
@@ -479,7 +511,8 @@ void testRelayReliable() {
     bool hello = false;
     for (const rl::Packet& p : log)
         if (p.type == rl::Hello && p.from == rl::kNoSlot && p.conn == c[0]) hello = true;
-    CHECK(hello && rl::describeEnd(rl::kNoSlot, 3) == "conn 3" && rl::describeEnd(0, 0) == "relay" && rl::describeEnd(4, 1) == "slot 4");
+    CHECK(hello && rl::describeEnd(rl::kNoSlot, 3) == "conn 3" && rl::describeEnd(0, 0) == "relay" &&
+          rl::describeEnd(4, 1) == "slot 4");
     // The Network view's filter: by type, and by slot either end.
     rl::PacketFilter only;
     only.types = 1u << rl::Event;
@@ -502,21 +535,33 @@ void testRelaySnapshot() {
     // Generated by /home/pixel/sources/ng-deps/relay/snapgen.py from psnl_server/rooms.py Room.build_snapshot.
     const Case cases[] = {
         {"one", {{1, {100, -200, 300, 50, 1}}}, "01000000010100006400000038ffffff2c01000032000000"},
-        {"two_close", {{2, {1000, 0, -1000, 4096, 1}}, {1, {1100, 50, -900, -10, 1}}},
+        {"two_close",
+         {{2, {1000, 0, -1000, 4096, 1}}, {1, {1100, 50, -900, -10, 1}}},
          "02000100e80300000000000018fcffff01016400320064007e6402010000000000000010"},
-        {"three_shift", {{3, {0, 0, 0, 0, 1}}, {1, {200000, -5, 7, 30000, 1}}, {2, {-100000, 9, 70000, 25736, 0}}},
+        {"three_shift",
+         {{3, {0, 0, 0, 0, 1}}, {1, {200000, -5, 7, 30000, 1}}, {2, {-100000, 9, 70000, 25736, 0}}},
          "030001036079fefffbffffff0000000001017c9200000000a8100200000001002e2200000301d430000000000000"},
-        {"far", {{1, {-2000000000, 0, 0, 1, 1}}, {2, {2000000000, 0, 0, 2, 1}}},
+        {"far",
+         {{1, {-2000000000, 0, 0, 1, 1}}, {2, {2000000000, 0, 0, 2, 1}}},
          "0200000001010000006cca880000000000000000010000000201000000943577000000000000000002000000"},
-        {"zero_avatars", {{1, {0, 0, 0, 0, 1}}, {2, {0, 0, 0, 0, 1}}, {3, {0, 0, 0, 0, 1}}},
+        {"zero_avatars",
+         {{1, {0, 0, 0, 0, 1}}, {2, {0, 0, 0, 0, 1}}, {3, {0, 0, 0, 0, 1}}},
          "03000100000000000000000000000000010100000000000000000201000000000000000003010000000000000000"},
         {"ten",
-         {{10, {40960, -7770, 113466, 21000, 1}}, {9, {36864, -6993, 114465, 18000, 1}}, {8, {32768, -6216, 115464, 15000, 1}},
-          {7, {28672, -5439, 116463, 12000, 1}}, {6, {24576, -4662, 117462, 9000, 1}}, {5, {20480, -3885, 118461, 6000, 1}},
-          {4, {16384, -3108, 119460, 3000, 1}}, {3, {12288, -2331, 120459, 0, 1}}, {2, {8192, -1554, 121458, -3000, 1}},
+         {{10, {40960, -7770, 113466, 21000, 1}},
+          {9, {36864, -6993, 114465, 18000, 1}},
+          {8, {32768, -6216, 115464, 15000, 1}},
+          {7, {28672, -5439, 116463, 12000, 1}},
+          {6, {24576, -4662, 117462, 9000, 1}},
+          {5, {20480, -3885, 118461, 6000, 1}},
+          {4, {16384, -3108, 119460, 3000, 1}},
+          {3, {12288, -2331, 120459, 0, 1}},
+          {2, {8192, -1554, 121458, -3000, 1}},
           {1, {4096, -777, 122457, -6000, 1}}},
-         "0a00010000100000a6e1ffff3abb010001010000511b1f23184d020100104818381fd058030100203f15511b00000401003036126a17b80b05010040"
-         "2d0f8313701706010050240c9c0f2823070100601b09b50be02e080100701206ce07983a090100800903e70350460a010090000000000852"},
+         "0a00010000100000a6e1ffff3abb010001010000511b1f23184d020100104818381fd058030100203f15511b00000401003036126a17b"
+         "80b05010040"
+         "2d0f8313701706010050240c9c0f2823070100601b09b50be02e080100701206ce07983a090100800903e70350460a010090000000000"
+         "852"},
     };
     for (const Case& c : cases) {
         std::vector<std::pair<uint8_t, rl::Avatar>> m;
@@ -545,8 +590,8 @@ void testRelaySnapshot() {
     auto sent = hubSent(h);
     const std::vector<uint8_t> want = rl::buildSnapshot({{1, rl::Avatar{5000, -20, 30, 1000, 1}}, {2, rl::Avatar{}}});
     for (int c : {a, b})
-        CHECK(sent[c].size() == 1 && sent[c][0].type == rl::Snapshot && sent[c][0].seq == 0 && sent[c][0].srcSlot == rl::kRelaySlot &&
-              sent[c][0].payload == want);
+        CHECK(sent[c].size() == 1 && sent[c][0].type == rl::Snapshot && sent[c][0].seq == 0 &&
+              sent[c][0].srcSlot == rl::kRelaySlot && sent[c][0].payload == want);
     h.tick(1.01);
     CHECK(hubSent(h).empty());
     h.tick(1.0 + rl::kSnapshotSeconds + 0.001);
@@ -625,19 +670,26 @@ void testRelayWorldObjects() {
     // Generated by /home/pixel/sources/ng-deps/authority/snapobjgen.py (psnl avatars, psxsplash object records).
     const Case cases[] = {
         {"object_only", {}, {{5, 4096, -8192, 12288, 100, 1}}, "00010000050001000010000000e0ffff0030000064000000"},
-        {"one_and_one", {{1, {100, -200, 300, 50, 1}}}, {{7, 9000, 0, -4000, -100, 1}},
+        {"one_and_one",
+         {{1, {100, -200, 300, 50, 1}}},
+         {{7, 9000, 0, -4000, -100, 1}},
          "010101006400000038ffffff60f0ffff010100000000cc103200070001c422c80000002464"},
-        {"two_and_two", {{2, {1000, 0, -1000, 4096, 1}}, {1, {1100, 50, -900, -10, 1}}},
+        {"two_and_two",
+         {{2, {1000, 0, -1000, 4096, 1}}, {1, {1100, 50, -900, -10, 1}}},
          {{3, 200000, 40, 7, 30000, 1}, {12, -5000, -60, 1000, 25736, 1}},
-         "0202010278ecffffc4ffffff18fcffff0101f5051b0019007e640201dc050f000000001003000132c81900fb00a8100c000100000000f4010000"},
-        {"far_object", {{1, {-2000000000, 0, 0, 1, 1}}}, {{300, 2000000000, 5, -5, 2, 1}},
+         "0202010278ecffffc4ffffff18fcffff0101f5051b0019007e640201dc050f000000001003000132c81900fb00a8100c000100000000f"
+         "4010000"},
+        {"far_object",
+         {{1, {-2000000000, 0, 0, 1, 1}}},
+         {{300, 2000000000, 5, -5, 2, 1}},
          "0101000001010000006cca880000000000000000010000002c0101000094357705000000fbffffff02000000"},
     };
     for (const Case& c : cases) {
         std::vector<std::pair<uint8_t, rl::Avatar>> m;
         for (const auto& [slot, v] : c.members) m.push_back({slot, rl::Avatar{v[0], v[1], v[2], v[3], uint8_t(v[4])}});
         std::vector<rl::WorldObject> o;
-        for (const auto& v : c.objects) o.push_back(rl::WorldObject{uint16_t(v[0]), v[1], v[2], v[3], v[4], uint8_t(v[5])});
+        for (const auto& v : c.objects)
+            o.push_back(rl::WorldObject{uint16_t(v[0]), v[1], v[2], v[3], v[4], uint8_t(v[5])});
         const std::vector<uint8_t> snap = rl::buildSnapshot(m, o);
         const bool same = snap == fromHex(c.hex);
         if (!same) std::fprintf(stderr, "relay snapshot case %s differs from snapobjgen\n", c.name);
@@ -647,8 +699,9 @@ void testRelayWorldObjects() {
         CHECK(back.size() == o.size());
         for (size_t i = 0; i < back.size() && i < o.size(); ++i) {
             const int32_t step = snap[2] == 1 ? (1 << snap[3]) : 1;
-            CHECK(back[i][0] == o[i].actorId && back[i][1] <= o[i].px && o[i].px - back[i][1] < step && back[i][2] <= o[i].py &&
-                  o[i].py - back[i][2] < step && back[i][3] <= o[i].pz && o[i].pz - back[i][3] < step);
+            CHECK(back[i][0] == o[i].actorId && back[i][1] <= o[i].px && o[i].px - back[i][1] < step &&
+                  back[i][2] <= o[i].py && o[i].py - back[i][2] < step && back[i][3] <= o[i].pz &&
+                  o[i].pz - back[i][3] < step);
         }
     }
     // Never past one frame: 10 avatars and 40 objects (compact), and far apart (legacy).
@@ -658,11 +711,13 @@ void testRelayWorldObjects() {
         std::vector<rl::WorldObject> o(40);
         for (size_t i = 0; i < o.size(); ++i) o[i].actorId = uint16_t(i + 1);
         std::vector<uint8_t> snap = rl::buildSnapshot(m, o);
-        CHECK(snap.size() <= rl::kMaxPayload && snap[2] == 1 && snap.size() == 16 + 10 * 10 + 11 * size_t(snap[1]) && snap[1] == 36);
+        CHECK(snap.size() <= rl::kMaxPayload && snap[2] == 1 && snap.size() == 16 + 10 * 10 + 11 * size_t(snap[1]) &&
+              snap[1] == 36);
         o[0].px = 2000000000;
         m[0].second.px = -2000000000;
         snap = rl::buildSnapshot(m, o);
-        CHECK(snap.size() <= rl::kMaxPayload && snap[2] == 0 && snap.size() == 4 + 20 * (10 + size_t(snap[1])) && snap[1] == 15);
+        CHECK(snap.size() <= rl::kMaxPayload && snap[2] == 0 && snap.size() == 4 + 20 * (10 + size_t(snap[1])) &&
+              snap[1] == 15);
     }
 
     // The hub: slot 1 (the authority) and slot 2 both send objects; 2 and 3
@@ -676,18 +731,19 @@ void testRelayWorldObjects() {
     hubSend(h, b, rl::encodeFrame(rl::Snapshot, engineSnapshot(2, {{6, 1, 2, 3, 4}}), 2, 0), 0.5);
     h.tick(1.0);
     auto sent = hubSent(h);
-    std::vector<std::pair<uint8_t, rl::Avatar>> avatars = {{1, rl::Avatar{100, 0, -100, 0, 1}}, {2, rl::Avatar{200, 0, -200, 0, 1}},
-                                                           {3, rl::Avatar{}}};
+    std::vector<std::pair<uint8_t, rl::Avatar>> avatars = {
+        {1, rl::Avatar{100, 0, -100, 0, 1}}, {2, rl::Avatar{200, 0, -200, 0, 1}}, {3, rl::Avatar{}}};
     std::vector<rl::WorldObject> objs;
     for (const auto& v : mine) objs.push_back(rl::WorldObject{uint16_t(v[0]), v[1], v[2], v[3], v[4], 1});
     const std::vector<uint8_t> plain = rl::buildSnapshot(avatars), carried = rl::buildSnapshot(avatars, objs);
-    CHECK(sent[a].size() == 1 && sent[a][0].type == rl::Snapshot && sent[a][0].payload == plain && sent[a][0].payload[1] == 0);
+    CHECK(sent[a].size() == 1 && sent[a][0].type == rl::Snapshot && sent[a][0].payload == plain &&
+          sent[a][0].payload[1] == 0);
     for (int k : {b, c}) {
         CHECK(sent[k].size() == 1 && sent[k][0].type == rl::Snapshot && sent[k][0].payload == carried);
         if (sent[k].size() == 1) {
             const std::vector<std::array<int32_t, 5>> got = engineObjects(sent[k][0].payload);
-            CHECK(got.size() == 2 && got[0][0] == 4 && got[1][0] == 9 && got[0][1] == 40960 && got[0][2] == -4096 && got[0][3] == 8192 &&
-                  got[0][4] == 1024 && got[1][1] == 45056);
+            CHECK(got.size() == 2 && got[0][0] == 4 && got[1][0] == 9 && got[0][1] == 40960 && got[0][2] == -4096 &&
+                  got[0][3] == 8192 && got[0][4] == 1024 && got[1][1] == 45056);
         }
     }
     // Slot 1 leaves: slot 2 is the authority, slot 1's objects are gone, and slot 2's now count.
@@ -700,7 +756,8 @@ void testRelayWorldObjects() {
     hubSend(h, b, rl::encodeFrame(rl::Snapshot, engineSnapshot(2, {{6, 1, 2, 3, 4}}), 2, 1), 1.3);
     h.tick(1.4);
     sent = hubSent(h);
-    const std::vector<std::array<int32_t, 5>> got = sent[c].size() == 1 ? engineObjects(sent[c][0].payload) : std::vector<std::array<int32_t, 5>>{};
+    const std::vector<std::array<int32_t, 5>> got =
+        sent[c].size() == 1 ? engineObjects(sent[c][0].payload) : std::vector<std::array<int32_t, 5>>{};
     CHECK(got.size() == 1 && got[0] == (std::array<int32_t, 5>{6, 1, 2, 3, 4}));
     CHECK(sent[b].size() == 1 && sent[b][0].payload[1] == 0);
 }

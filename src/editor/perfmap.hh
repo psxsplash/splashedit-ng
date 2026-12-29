@@ -64,7 +64,7 @@ void removePerfMapFile(const std::filesystem::path& dir);
 // One "psxsplash: perf ..." line.
 struct PerfLine {
     enum Kind { Begin, Point, Done, NoPlayer, BadFile, Abort, Other } kind = Other;
-    int point = 0, yaw = 0;  // Point; Abort's point
+    int point = 0, yaw = 0;       // Point; Abort's point
     int count = 0, yawCount = 0;  // Begin (count also Done, BadFile's size)
     uint32_t total = 0, max = 0, render = 0, anim = 0, coll = 0, lua = 0, ctrl = 0, nav = 0, other = 0;
     int stream = 0;
@@ -101,7 +101,8 @@ struct PerfMapResult {
     int worstPoint = -1, worstYaw = -1;  // the single slowest pose
     bool empty() const { return poses == 0; }
 };
-PerfMapResult aggregatePerfMap(const std::vector<PerfMapPoint>& points, const std::vector<PerfLine>& poses, int regions);
+PerfMapResult aggregatePerfMap(const std::vector<PerfMapPoint>& points, const std::vector<PerfLine>& poses,
+                               int regions);
 
 // Where `us` sits between lo and hi, 0..1 (0 when they are equal).
 float perfMapLevel(int64_t us, uint32_t lo, uint32_t hi);

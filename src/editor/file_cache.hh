@@ -39,7 +39,7 @@ inline FileStamp fileStamp(const std::filesystem::path& p) {
 // appears, goes, or is written).
 template <class T>
 class FileCache {
-public:
+  public:
     // The value for `p`: `read(p)` when `p` is new here or its stamp changed,
     // else the one kept.
     template <class Read>
@@ -56,7 +56,7 @@ public:
     // How many times get() has called `read`.
     std::uint64_t reads() const { return m_reads; }
 
-private:
+  private:
     std::map<std::filesystem::path, std::pair<FileStamp, T>> m_entries;
     std::uint64_t m_reads = 0;
 };

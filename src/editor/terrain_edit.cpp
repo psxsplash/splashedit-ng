@@ -16,7 +16,8 @@ bool editable(const Document& doc, const ObjectPath& path) {
 
 }  // namespace
 
-std::optional<splash::Vec3> terrainHit(const Document& doc, const ObjectPath& path, splash::Vec3 origin, splash::Vec3 dir) {
+std::optional<splash::Vec3> terrainHit(const Document& doc, const ObjectPath& path, splash::Vec3 origin,
+                                       splash::Vec3 dir) {
     const splash::Object* o = doc.object(path);
     if (!o || !o->terrain || !splash::terrainLoaded(*o->terrain)) return std::nullopt;
     const std::vector<splash::FlatObject> flats = splash::flatten(doc.scene());
@@ -48,7 +49,8 @@ void beginTerrainStroke(TerrainStroke& s, Document& doc, const ObjectPath& path,
     s.brush = brush;
     splash::Vec3 lp;
     const splash::Object* o = doc.object(path);
-    if (o && o->terrain && localPoint(doc, path, worldHit, &lp)) s.brush.target = splash::terrainHeightAt(*o->terrain, lp.x, lp.z);
+    if (o && o->terrain && localPoint(doc, path, worldHit, &lp))
+        s.brush.target = splash::terrainHeightAt(*o->terrain, lp.x, lp.z);
 }
 
 bool stepTerrainStroke(TerrainStroke& s, Document& doc, splash::Vec3 worldHit, float dt) {
@@ -60,9 +62,12 @@ bool stepTerrainStroke(TerrainStroke& s, Document& doc, splash::Vec3 worldHit, f
     const splash::Object* o = doc.object(s.path);
     splash::TerrainComponent probe = *o->terrain;
     if (!splash::applyTerrainBrush(probe, lp.x, lp.z, s.brush, dt)) return false;
-    doc.edit(s.path, [&](splash::Object& ob) {
-        if (ob.terrain) ob.terrain->heights = probe.heights, ob.terrain->cellLayers = probe.cellLayers;
-    }, kTerrainStrokeKey);
+    doc.edit(
+        s.path,
+        [&](splash::Object& ob) {
+            if (ob.terrain) ob.terrain->heights = probe.heights, ob.terrain->cellLayers = probe.cellLayers;
+        },
+        kTerrainStrokeKey);
     s.steps++;
     return true;
 }
@@ -75,8 +80,10 @@ void endTerrainStroke(TerrainStroke& s, Document& doc) {
 bool setTerrainResolution(Document& doc, const ObjectPath& path, int resolution) {
     if (!editable(doc, path)) return false;
     const splash::Object* o = doc.object(path);
-    if (o->terrain->asMesh) resolution = std::clamp(resolution, 1, splash::kTerrainMaxMeshResolution);
-    else resolution = resolution < 24 ? 16 : std::clamp((resolution + 16) / 32 * 32, 32, splash::kTerrainMaxResolution);
+    if (o->terrain->asMesh)
+        resolution = std::clamp(resolution, 1, splash::kTerrainMaxMeshResolution);
+    else
+        resolution = resolution < 24 ? 16 : std::clamp((resolution + 16) / 32 * 32, 32, splash::kTerrainMaxResolution);
     if (resolution == o->terrain->resolution) return false;
     return doc.edit(path, [resolution](splash::Object& ob) {
         if (ob.terrain) splash::resampleTerrain(*ob.terrain, resolution);
@@ -89,9 +96,12 @@ bool setTerrainSize(Document& doc, const ObjectPath& path, float sizeX, float si
     sizeX = std::clamp(sizeX, 0.1f, 4000.f);
     sizeZ = std::clamp(sizeZ, 0.1f, 4000.f);
     if (sizeX == o->terrain->sizeX && sizeZ == o->terrain->sizeZ) return false;
-    return doc.edit(path, [sizeX, sizeZ](splash::Object& ob) {
-        if (ob.terrain) ob.terrain->sizeX = sizeX, ob.terrain->sizeZ = sizeZ;
-    }, mergeKey);
+    return doc.edit(
+        path,
+        [sizeX, sizeZ](splash::Object& ob) {
+            if (ob.terrain) ob.terrain->sizeX = sizeX, ob.terrain->sizeZ = sizeZ;
+        },
+        mergeKey);
 }
 
 int terrainTileCells(const splash::TerrainComponent& t, int cells) {
@@ -103,12 +113,14 @@ int terrainTileCells(const splash::TerrainComponent& t, int cells) {
 
 std::string terrainGridLine(int bytes, int quads) {
     if (bytes < 0) return {};
-    return std::to_string((bytes + 512) / 1024) + " KB of RAM, and about " + std::to_string(quads * 2) + " triangles a frame at most";
+    return std::to_string((bytes + 512) / 1024) + " KB of RAM, and about " + std::to_string(quads * 2) +
+           " triangles a frame at most";
 }
 
 std::string terrainInfoLine(int triangles, int streamRegions) {
     std::string s = std::to_string(triangles) + " triangles";
-    if (streamRegions >= 0) s += ", " + std::to_string(streamRegions) + (streamRegions == 1 ? " region" : " regions") + " when streamed";
+    if (streamRegions >= 0)
+        s += ", " + std::to_string(streamRegions) + (streamRegions == 1 ? " region" : " regions") + " when streamed";
     return s;
 }
 

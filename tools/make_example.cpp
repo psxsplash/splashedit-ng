@@ -116,7 +116,8 @@ int main(int argc, char** argv) {
         splash::Scene back = splash::loadScene(out / "courtyard.scene");
         for (const char* m : {"floor", "back_wall", "side_wall", "pillar", "platform", "crate"})
             splash::loadMesh(out / "meshes" / (std::string(m) + ".mesh"));
-        std::printf("wrote %s (%zu top-level objects)\n", (out / "courtyard.scene").string().c_str(), back.objects.size());
+        std::printf("wrote %s (%zu top-level objects)\n", (out / "courtyard.scene").string().c_str(),
+                    back.objects.size());
     } catch (const std::exception& e) {
         std::fprintf(stderr, "make_example: %s\n", e.what());
         return 1;

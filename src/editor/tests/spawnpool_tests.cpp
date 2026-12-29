@@ -1,6 +1,5 @@
-#include "test_helpers.hh"
-
 #include "decal.hh"
+#include "test_helpers.hh"
 
 using namespace edtest;
 
@@ -38,7 +37,8 @@ void testSpawnPools() {
         findNamed(sc, "Crate (2)")->spawnPool = 2;  // named by the object
         splash::saveScene(sc, dir / "pool.scene");
         const std::string text = slurp(dir / "pool.scene");
-        CHECK(text.find("\"spawnPool\": {") != std::string::npos && text.find("\"name\": \"crates\"") != std::string::npos);
+        CHECK(text.find("\"spawnPool\": {") != std::string::npos &&
+              text.find("\"name\": \"crates\"") != std::string::npos);
         splash::Scene back = splash::loadScene(dir / "pool.scene");
         splash::Object* bc = findNamed(back, "Crate");
         splash::Object* b2 = findNamed(back, "Crate (2)");
@@ -136,7 +136,8 @@ void testSpawnPools() {
     // 64 pools export, one more of either does not.
     {
         auto says = [](const splash::ExportResult& er, const std::string& what) {
-            return std::any_of(er.errors.begin(), er.errors.end(), [&](const std::string& e) { return e.find(what) != std::string::npos; });
+            return std::any_of(er.errors.begin(), er.errors.end(),
+                               [&](const std::string& e) { return e.find(what) != std::string::npos; });
         };
         splash::Scene trig = sc;
         findNamed(trig, "Crate")->trigger = splash::TriggerComponent{};
@@ -146,7 +147,8 @@ void testSpawnPools() {
         splash::Scene big = base;
         findNamed(big, "Crate")->spawnPool = splash::kMaxSpawnPoolCopies;
         const splash::ExportResult most = splash::exportSplashpack(big, project, dir / "most.splashpack");
-        CHECK(most.ok() && most.stats.spawnPools == 1 && most.stats.gameObjects == int(rd16(a, 6)) + splash::kMaxSpawnPoolCopies - 1);
+        CHECK(most.ok() && most.stats.spawnPools == 1 &&
+              most.stats.gameObjects == int(rd16(a, 6)) + splash::kMaxSpawnPoolCopies - 1);
         findNamed(big, "Crate")->spawnPool = splash::kMaxSpawnPoolCopies + 1;
         const splash::ExportResult over = splash::exportSplashpack(big, project, dir / "over.splashpack");
         CHECK(!over.ok() && says(over, "holds at most 255 copies, this one asks for 256"));
@@ -183,8 +185,9 @@ void testSpawnPools() {
         const splash::ExportResult four = splash::exportSplashpack(sh, project, dir / "shadow4.splashpack");
         CHECK(one.ok() && four.ok() && four.stats.shadows == one.stats.shadows + kCopies - 1);
         CHECK(splash::decalExclusion(*findNamed(sh, "Crate")) == "a spawn pool");
-        CHECK(std::none_of(four.stats.sortErrors.begin(), four.stats.sortErrors.end(),
-                           [](const splash::ExportStats::SortError& e) { return e.behind == "Crate" || e.front == "Crate"; }));
+        CHECK(std::none_of(
+            four.stats.sortErrors.begin(), four.stats.sortErrors.end(),
+            [](const splash::ExportStats::SortError& e) { return e.behind == "Crate" || e.front == "Crate"; }));
         splash::Scene lit = sc;
         findNamed(lit, "Crate")->light = splash::LightComponent{};
         const splash::ExportResult lr = splash::exportSplashpack(lit, project, dir / "lit.splashpack");

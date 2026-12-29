@@ -1,12 +1,11 @@
-#include "editor/relay.hh"
-#include "editor/relay/internal.hh"
-
 #include <algorithm>
 #include <chrono>
 #include <cstring>
 
-namespace editor::relay {
+#include "editor/relay.hh"
+#include "editor/relay/internal.hh"
 
+namespace editor::relay {
 
 // ---- Hub ----
 
@@ -77,7 +76,8 @@ void Hub::sendRaw(Session& s, const std::vector<uint8_t>& frame) {
 
 void Hub::send(Session& s, uint8_t type, const std::vector<uint8_t>& payload, std::optional<uint16_t> seq) {
     uint16_t q;
-    if (seq) q = *seq;
+    if (seq)
+        q = *seq;
     else {
         q = s.txSeq;
         s.txSeq = uint16_t(s.txSeq + 1);
@@ -220,7 +220,8 @@ void Hub::onHello(Session& s, const Frame& f, double now) {
     const size_t size = 1 + kHeaderSize + f.payload.size() + 2;
     const std::optional<HelloPayload> h = parseHello(f.payload);
     log(now, c.slot, s.id, Hello, f.seq, size, {kRelaySlot});
-    if (!h || h->magic != kMagic || h->protoVersion != kProtoVersion) return;  // the console latches the mismatch itself
+    if (!h || h->magic != kMagic || h->protoVersion != kProtoVersion)
+        return;  // the console latches the mismatch itself
     if (s.connected) {
         // Again: a scene change (or a lost ack). Keep the slot, re-ack.
         const bool moved = c.sceneHash != h->sceneHash;
@@ -256,7 +257,8 @@ void Hub::onReliable(Session& s, const Frame& f, double now) {
                 slots.push_back(slot);
             }
     const bool dup = s.rxSeq && *s.rxSeq == f.seq;
-    const bool relays = !dup && (f.type == ObjectState || f.type == AppData || (f.type == Event && f.payload.size() >= 8));
+    const bool relays =
+        !dup && (f.type == ObjectState || f.type == AppData || (f.type == Event && f.payload.size() >= 8));
     log(now, c.slot, s.id, f.type, f.seq, size, relays && !slots.empty() ? slots : std::vector<uint8_t>{kRelaySlot});
     // Ack duplicates too: that is what stops the sender retransmitting.
     send(s, EventAck, {}, f.seq);
@@ -274,7 +276,9 @@ void Hub::dispatch(Session& s, const Frame& f, double now) {
     Connection& c = info(s);
     const size_t size = 1 + kHeaderSize + f.payload.size() + 2;
     switch (f.type) {
-        case Hello: onHello(s, f, now); break;
+        case Hello:
+            onHello(s, f, now);
+            break;
         case Snapshot: {
             log(now, c.slot, s.id, Snapshot, f.seq, size, {kRelaySlot});
             // psxsplash sends legacy records: its own avatar, then, from the
@@ -310,7 +314,9 @@ void Hub::dispatch(Session& s, const Frame& f, double now) {
         }
         case Event:
         case ObjectState:
-        case AppData: onReliable(s, f, now); break;
+        case AppData:
+            onReliable(s, f, now);
+            break;
         case Ping: {
             log(now, c.slot, s.id, Ping, f.seq, size, {kRelaySlot});
             if (f.payload.size() != 12) break;
@@ -325,7 +331,9 @@ void Hub::dispatch(Session& s, const Frame& f, double now) {
             log(now, c.slot, s.id, Bye, f.seq, size, {kRelaySlot});
             close(s, now, false);
             break;
-        default: log(now, c.slot, s.id, f.type, f.seq, size, {kRelaySlot}); break;
+        default:
+            log(now, c.slot, s.id, f.type, f.seq, size, {kRelaySlot});
+            break;
     }
 }
 
@@ -380,6 +388,5 @@ std::vector<int> Hub::takeClosed() {
     c.swap(m_closed);
     return c;
 }
-
 
 }  // namespace editor::relay

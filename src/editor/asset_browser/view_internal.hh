@@ -12,17 +12,18 @@
 
 namespace ui::assetview::detail {
 
-constexpr float kHeaderH = 46, kTreeW = 196, kFooterH = 26, kTileW = 92, kTileH = 108, kThumb = 60, kGap = 6, kRowH = 24;
+constexpr float kHeaderH = 46, kTreeW = 196, kFooterH = 26, kTileW = 92, kTileH = 108, kThumb = 60, kGap = 6,
+                kRowH = 24;
 
 // Lucide glyphs the shared icon list does not carry.
-constexpr const char* kImage = "\xee\x83\xb6";        // e0f6 image
-constexpr const char* kFilm = "\xee\x83\x90";         // e0d0 film
-constexpr const char* kShapes = "\xee\x92\xb3";       // e4b3 shapes
-constexpr const char* kFile = "\xee\x83\x80";         // e0c0 file
-constexpr const char* kType = "\xee\x86\x98";         // e198 type
-constexpr const char* kList = "\xee\x84\x86";         // e106 list
-constexpr const char* kLayoutGrid = "\xee\x83\xbf";   // e0ff layout-grid
-constexpr const char* kClapper = "\xee\x8a\x9b";      // e29b clapperboard
+constexpr const char* kImage = "\xee\x83\xb6";       // e0f6 image
+constexpr const char* kFilm = "\xee\x83\x90";        // e0d0 film
+constexpr const char* kShapes = "\xee\x92\xb3";      // e4b3 shapes
+constexpr const char* kFile = "\xee\x83\x80";        // e0c0 file
+constexpr const char* kType = "\xee\x86\x98";        // e198 type
+constexpr const char* kList = "\xee\x84\x86";        // e106 list
+constexpr const char* kLayoutGrid = "\xee\x83\xbf";  // e0ff layout-grid
+constexpr const char* kClapper = "\xee\x8a\x9b";     // e29b clapperboard
 
 const char* typeIcon(editor::AssetType t);
 ImU32 typeColor(editor::AssetType t);

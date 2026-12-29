@@ -30,8 +30,13 @@ void testAudioSizes() {
 // A 16-bit PCM WAV with `frames` frames of `channels` channels at `rate`.
 static void writeWav16(const fs::path& p, int rate, int channels, uint32_t frames) {
     std::ofstream out(p, std::ios::binary);
-    auto u32 = [&](uint32_t v) { for (int i = 0; i < 4; i++) out.put(char((v >> (8 * i)) & 0xff)); };
-    auto u16 = [&](uint16_t v) { out.put(char(v & 0xff)); out.put(char(v >> 8)); };
+    auto u32 = [&](uint32_t v) {
+        for (int i = 0; i < 4; i++) out.put(char((v >> (8 * i)) & 0xff));
+    };
+    auto u16 = [&](uint16_t v) {
+        out.put(char(v & 0xff));
+        out.put(char(v >> 8));
+    };
     const uint32_t data = frames * uint32_t(channels) * 2;
     out.write("RIFF", 4);
     u32(36 + data);
@@ -118,13 +123,14 @@ void testAudioFormats() {
         double minMatch;
         bool exactLength;
     };
-    for (const Case& c : {Case{"tone.aiff", 0.9999, true}, Case{"tone.flac", 0.9999, true}, Case{"tone.ogg", 0.99, true},
-                          Case{"tone.mp3", 0.98, false}}) {
+    for (const Case& c : {Case{"tone.aiff", 0.9999, true}, Case{"tone.flac", 0.9999, true},
+                          Case{"tone.ogg", 0.99, true}, Case{"tone.mp3", 0.98, false}}) {
         const fs::path f = src / c.file;
         CHECK(splash::isAudioFile(f));
         const splash::MonoAudio a = splash::loadAudioMono(f);
         const double m = match(a);
-        const bool lengthOk = c.exactLength ? a.samples.size() == 5512 : a.samples.size() >= 5512 && a.samples.size() <= 5512 + 2400;
+        const bool lengthOk =
+            c.exactLength ? a.samples.size() == 5512 : a.samples.size() >= 5512 && a.samples.size() <= 5512 + 2400;
         if (!(a.rate == 22050 && lengthOk && m >= c.minMatch))
             std::printf("  %s: rate %d samples %zu match %.5f\n", c.file, a.rate, a.samples.size(), m);
         CHECK(a.rate == 22050 && lengthOk && m >= c.minMatch);
@@ -139,7 +145,8 @@ void testAudioFormats() {
     CHECK(splash::isAudioFile("a/B.OGG") && splash::isAudioFile("x.Mp3") && splash::isAudioFile("y.aif"));
     CHECK(!splash::isAudioFile("notes.txt") && !splash::isAudioFile("tex.png") && !splash::isAudioFile("wav"));
     using T = editor::AssetType;
-    for (const char* n : {"m.ogg", "m.mp3", "m.flac", "m.aiff", "m.aif", "m.WAV"}) CHECK(editor::classifyAsset(n, false) == T::Audio);
+    for (const char* n : {"m.ogg", "m.mp3", "m.flac", "m.aiff", "m.aif", "m.WAV"})
+        CHECK(editor::classifyAsset(n, false) == T::Audio);
 
     const fs::path dir = g_outDir / "audioformats";
     fs::remove_all(dir);

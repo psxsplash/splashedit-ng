@@ -1,5 +1,3 @@
-#include "editor/timeline.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -14,14 +12,15 @@
 #include <span>
 
 #include "blocks.hh"
-#include "path.hh"
 #include "editor/document.hh"
 #include "editor/gizmo.hh"
 #include "editor/lua_editor.hh"
 #include "editor/player_view.hh"
+#include "editor/timeline.hh"
+#include "editor/timeline/internal.hh"
+#include "path.hh"
 #include "splashpack.hh"
 #include "timelineevents.hh"
-#include "editor/timeline/internal.hh"
 
 namespace editor {
 
@@ -94,12 +93,13 @@ bool writeFile(const std::filesystem::path& p, const std::string& text) {
 // The rename and the scripts it rewrote, one step. A file goes back (or
 // forward again) only while it holds what this step left in it.
 class RenameCommand : public Command {
-public:
+  public:
     struct File {
         std::string path;  // project relative
         std::string before, after;
     };
-    RenameCommand(std::unique_ptr<Command> scene, std::vector<File> files) : m_scene(std::move(scene)), m_files(std::move(files)) {}
+    RenameCommand(std::unique_ptr<Command> scene, std::vector<File> files)
+        : m_scene(std::move(scene)), m_files(std::move(files)) {}
     void apply(Document& doc) override {
         m_scene->apply(doc);
         write(doc, false);
@@ -110,7 +110,7 @@ public:
     }
     std::vector<std::string> written, failed;  // by the last apply or revert
 
-private:
+  private:
     void write(Document& doc, bool back) {
         written.clear();
         failed.clear();
@@ -140,7 +140,6 @@ void collectScripts(const std::vector<splash::Object>& objs, std::vector<std::st
     }
 }
 
-
 // The scanned file as lua_editor tokenizes it (its definitions() share the
 // positions), comments dropped, each token with its byte offset in the file.
 struct LuaTok {
@@ -169,11 +168,13 @@ LuaLex lexLua(const std::string& s) {
     for (size_t l = 0; l < toks.size(); ++l)
         for (const lua::Token& t : toks[l])
             if (t.kind != lua::Tok::Comment)
-                x.toks.push_back({x.lines[l].substr(size_t(t.col), size_t(t.len)), lua::Pos{int(l), t.col}, t.kind, starts[l] + size_t(t.col)});
+                x.toks.push_back({x.lines[l].substr(size_t(t.col), size_t(t.len)), lua::Pos{int(l), t.col}, t.kind,
+                                  starts[l] + size_t(t.col)});
     return x;
 }
 bool nameTok(const LuaTok& t) {
-    return t.kind == lua::Tok::Identifier || t.kind == lua::Tok::Function || t.kind == lua::Tok::Api || t.kind == lua::Tok::ApiMember;
+    return t.kind == lua::Tok::Identifier || t.kind == lua::Tok::Function || t.kind == lua::Tok::Api ||
+           t.kind == lua::Tok::ApiMember;
 }
 bool opTok(const LuaTok& t, const char* op) { return t.kind == lua::Tok::Operator && t.text == op; }
 // A quoted literal with no escapes: its text.
@@ -217,7 +218,8 @@ std::set<size_t> seqNameVars(const std::string& s, SeqKind kind, const std::stri
     for (size_t k = 0; k < t.size(); ++k) {
         if (!nameTok(t[k]) || t[k].text != table || member(k)) continue;
         const LuaTok *dot = at(k + 1), *fn = at(k + 2), *open = at(k + 3), *arg = at(k + 4), *next = at(k + 5);
-        if (!dot || !opTok(*dot, ".") || !fn || !open || !opTok(*open, "(") || !arg || !nameTok(*arg) || !next) continue;
+        if (!dot || !opTok(*dot, ".") || !fn || !open || !opTok(*open, "(") || !arg || !nameTok(*arg) || !next)
+            continue;
         if (std::find_if(fns.begin(), fns.end(), [&](const char* f) { return fn->text == f; }) == fns.end()) continue;
         if (opTok(*next, ")") || opTok(*next, ",")) calls.push_back({arg->text, arg->pos});
     }
@@ -228,7 +230,8 @@ std::set<size_t> seqNameVars(const std::string& s, SeqKind kind, const std::stri
         int best = -1;
         for (size_t i = 0; i < defs.size(); ++i) {
             const lua::Definition& d = defs[i];
-            const bool scoped = d.kind == lua::DefKind::Local || d.kind == lua::DefKind::LocalFunction || d.kind == lua::DefKind::Parameter;
+            const bool scoped = d.kind == lua::DefKind::Local || d.kind == lua::DefKind::LocalFunction ||
+                                d.kind == lua::DefKind::Parameter;
             if (!scoped || d.name != name || !d.visibleAt(p) || p < d.pos) continue;
             if (best < 0 || defs[size_t(best)].pos < d.pos) best = int(i);
         }
@@ -241,8 +244,10 @@ std::set<size_t> seqNameVars(const std::string& s, SeqKind kind, const std::stri
     for (size_t k = 0; k < t.size(); ++k) {
         const LuaTok& tk = t[k];
         if (tk.kind == lua::Tok::Operator) {
-            if (tk.text == "(" || tk.text == "[" || tk.text == "{") brackets.push_back(tk.text[0]);
-            else if ((tk.text == ")" || tk.text == "]" || tk.text == "}") && !brackets.empty()) brackets.pop_back();
+            if (tk.text == "(" || tk.text == "[" || tk.text == "{")
+                brackets.push_back(tk.text[0]);
+            else if ((tk.text == ")" || tk.text == "]" || tk.text == "}") && !brackets.empty())
+                brackets.pop_back();
             continue;
         }
         if (!nameTok(tk) || member(k)) continue;
@@ -259,13 +264,15 @@ std::set<size_t> seqNameVars(const std::string& s, SeqKind kind, const std::stri
         ++j;
         for (size_t e = 0; j < t.size(); ++e, j += 2) {
             const LuaTok& v = t[j];
-            const bool simple = v.kind == lua::Tok::String || v.kind == lua::Tok::Number || v.kind == lua::Tok::Constant || nameTok(v);
+            const bool simple =
+                v.kind == lua::Tok::String || v.kind == lua::Tok::Number || v.kind == lua::Tok::Constant || nameTok(v);
             if (!simple) break;
             const LuaTok* after = at(j + 1);
             const bool more = after && opTok(*after, ",");
             // The literal is the whole expression: what follows starts the next statement.
             const bool ends = !after || more || opTok(*after, ";") ||
-                              (after->kind == lua::Tok::Keyword && after->text != "and" && after->text != "or") || nameTok(*after);
+                              (after->kind == lua::Tok::Keyword && after->text != "and" && after->text != "or") ||
+                              nameTok(*after);
             if (!ends) break;
             if (e < names.size() && plainString(v) == from) {
                 const LuaTok& n = t[names[e]];
@@ -300,7 +307,8 @@ std::set<size_t> seqLiterals(const std::string& s, SeqKind kind, const std::stri
     static const char* const animationFns[] = {"Play", "Stop", "IsPlaying", "Pause", "Resume", "IsPaused"};
     const bool cs = kind == SeqKind::Cutscene;
     const std::string table = cs ? "Cutscene" : "Animation";
-    const std::span<const char* const> fns = cs ? std::span<const char* const>(cutsceneFns) : std::span<const char* const>(animationFns);
+    const std::span<const char* const> fns =
+        cs ? std::span<const char* const>(cutsceneFns) : std::span<const char* const>(animationFns);
     // Literals held in a variable that such a call is passed.
     const std::set<size_t> vars = seqNameVars(s, kind, from, fns);
     std::set<size_t> out;
@@ -348,7 +356,8 @@ std::set<size_t> seqLiterals(const std::string& s, SeqKind kind, const std::stri
         // Not a field of something else (x.Cutscene, x:Cutscene).
         size_t back = i;
         while (back > 0 && spaceChar(s[back - 1])) --back;
-        const bool member = back > 0 && (s[back - 1] == ':' || (s[back - 1] == '.' && (back < 2 || s[back - 2] != '.')));
+        const bool member =
+            back > 0 && (s[back - 1] == ':' || (s[back - 1] == '.' && (back < 2 || s[back - 2] != '.')));
         i = end;
         if (word != table || member) continue;
         size_t j = skipSpace(end);
@@ -375,7 +384,8 @@ std::set<size_t> seqLiterals(const std::string& s, SeqKind kind, const std::stri
 
 }  // namespace
 
-std::string renameSeqInLua(const std::string& s, SeqKind kind, const std::string& from, const std::string& to, int* count) {
+std::string renameSeqInLua(const std::string& s, SeqKind kind, const std::string& from, const std::string& to,
+                           int* count) {
     const std::set<size_t> lits = seqLiterals(s, kind, from);
     std::string out;
     size_t copied = 0;  // s[copied..] is not in `out` yet
@@ -393,7 +403,8 @@ std::string renameSeqInLua(const std::string& s, SeqKind kind, const std::string
 namespace {
 
 // Every `op` block whose field is `from` gets `to`.
-void renameFields(std::vector<splash::Block>& list, std::string_view op, const std::string& from, const std::string& to, int* n) {
+void renameFields(std::vector<splash::Block>& list, std::string_view op, const std::string& from, const std::string& to,
+                  int* n) {
     for (splash::Block& b : list) {
         if (b.op == op && b.field == from) {
             b.field = to;
@@ -404,7 +415,8 @@ void renameFields(std::vector<splash::Block>& list, std::string_view op, const s
     }
 }
 
-std::string renameInBlocks(const std::string& text, std::string_view op, const std::string& from, const std::string& to, int* count) {
+std::string renameInBlocks(const std::string& text, std::string_view op, const std::string& from, const std::string& to,
+                           int* count) {
     int n = 0;
     if (count) *count = 0;
     splash::BlockScript script;
@@ -420,7 +432,8 @@ std::string renameInBlocks(const std::string& text, std::string_view op, const s
 
 }  // namespace
 
-std::string renameSeqInBlocks(const std::string& text, SeqKind kind, const std::string& from, const std::string& to, int* count) {
+std::string renameSeqInBlocks(const std::string& text, SeqKind kind, const std::string& from, const std::string& to,
+                              int* count) {
     if (kind == SeqKind::Cutscene) return renameInBlocks(text, "play_cutscene", from, to, count);
     if (count) *count = 0;  // animations have no block
     return text;
@@ -437,7 +450,8 @@ std::string renameEventInLua(const std::string& lua, const std::string& from, co
         if (i > 0 && (t[i - 1].text == ":" || (t[i - 1].text == "." && !(i > 1 && t[i - 2].text == "_G")))) continue;
         const LuaTok& name = t[i + 2];
         const bool field = t[i + 1].text == "." && name.text == from;
-        const bool quoted = t[i + 1].text == "[" && i + 3 < t.size() && t[i + 3].text == "]" && stringText(name) == from;
+        const bool quoted =
+            t[i + 1].text == "[" && i + 3 < t.size() && t[i + 3].text == "]" && stringText(name) == from;
         if (!field && !quoted) continue;
         const size_t at = name.off + (quoted ? 1 : 0);
         out.append(lua, copied, at - copied);
@@ -503,7 +517,8 @@ ScriptRenames renameWithScripts(Document& doc, std::unique_ptr<Command> step,
     if (scanned)
         for (auto& [p, text] : *scanned)
             for (const RenameCommand::File& f : rewritten)
-                if (f.path == p && std::find(raw->written.begin(), raw->written.end(), p) != raw->written.end()) text = f.after;
+                if (f.path == p && std::find(raw->written.begin(), raw->written.end(), p) != raw->written.end())
+                    text = f.after;
     return result;
 }
 
@@ -561,9 +576,11 @@ bool renameSequence(Document& doc, SeqRef ref, const std::string& name, ScriptRe
     std::vector<std::pair<std::string, std::string>> scanned;  // path, text as it stands now
     ScriptRenames result = renameWithScripts(
         doc,
-        std::make_unique<TimelineCommand>(doc.scene().cutscenes, doc.scene().animations, std::move(cs), std::move(as), std::string()),
+        std::make_unique<TimelineCommand>(doc.scene().cutscenes, doc.scene().animations, std::move(cs), std::move(as),
+                                          std::string()),
         [&](const std::string& text, bool blocks, int* n) {
-            return blocks ? renameSeqInBlocks(text, ref.kind, old, name, n) : renameSeqInLua(text, ref.kind, old, name, n);
+            return blocks ? renameSeqInBlocks(text, ref.kind, old, name, n)
+                          : renameSeqInLua(text, ref.kind, old, name, n);
         },
         &scanned);
     // What still spells the old name, but for the literals that name the
@@ -586,8 +603,8 @@ bool removeSequence(Document& doc, SeqRef ref) {
         cs.erase(cs.begin() + ref.index);
     else
         as.erase(as.begin() + ref.index);
-    doc.execute(std::make_unique<TimelineCommand>(doc.scene().cutscenes, doc.scene().animations, std::move(cs), std::move(as),
-                                                  std::string()));
+    doc.execute(std::make_unique<TimelineCommand>(doc.scene().cutscenes, doc.scene().animations, std::move(cs),
+                                                  std::move(as), std::string()));
     return true;
 }
 

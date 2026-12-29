@@ -1,5 +1,3 @@
-#include "unity_import_internal.h"
-
 #include <algorithm>
 #include <fstream>
 #include <set>
@@ -9,6 +7,7 @@
 #include "disc.hh"
 #include "import.hh"
 #include "project_file.hh"
+#include "unity_import_internal.h"
 
 namespace splash::unity {
 
@@ -28,8 +27,8 @@ bool isInside(const fs::path& child, const fs::path& parent) {
 
 }  // namespace
 
-Scene convertScene(const fs::path& unityProject, const GuidIndex& index, const fs::path& scenePath, const fs::path& dest,
-                   ImportReport& report, const ImportOptions& options) {
+Scene convertScene(const fs::path& unityProject, const GuidIndex& index, const fs::path& scenePath,
+                   const fs::path& dest, ImportReport& report, const ImportOptions& options) {
     Importer imp(unityProject, index, dest, report, options.bakeDetail);
     imp.readPsxData();
     return imp.convert(scenePath, scenePath.stem().string());
@@ -75,7 +74,8 @@ ImportReport importProject(const fs::path& unityProject, const fs::path& dest, c
                 report.error = "no scene named " + want + " in the Unity project";
                 return report;
             }
-            if (std::none_of(chosen.begin(), chosen.end(), [&](const SceneEntry& e) { return e.path == hit->path; })) chosen.push_back(*hit);
+            if (std::none_of(chosen.begin(), chosen.end(), [&](const SceneEntry& e) { return e.path == hit->path; }))
+                chosen.push_back(*hit);
         }
     }
     // CD tracks: numbered 2, 3, ... without a gap, each an audio file.
@@ -89,9 +89,10 @@ ImportReport importProject(const fs::path& unityProject, const fs::path& dest, c
             return report;
         }
         if (n != want) {
-            report.error = n == want - 1 ? "CD track " + std::to_string(n) + " is given twice"
-                                         : "CD track " + std::to_string(n) + " is given but not track " + std::to_string(want) +
-                                               "; music tracks are numbered from 2 without a gap";
+            report.error = n == want - 1
+                               ? "CD track " + std::to_string(n) + " is given twice"
+                               : "CD track " + std::to_string(n) + " is given but not track " + std::to_string(want) +
+                                     "; music tracks are numbered from 2 without a gap";
             return report;
         }
         const fs::path f = fromUtf8(file);
@@ -100,7 +101,8 @@ ImportReport importProject(const fs::path& unityProject, const fs::path& dest, c
             return report;
         }
         if (!isAudioFile(f)) {
-            report.error = "CD track " + std::to_string(n) + ": " + file + " is not a WAV, AIFF, MP3, Ogg Vorbis or FLAC file";
+            report.error =
+                "CD track " + std::to_string(n) + ": " + file + " is not a WAV, AIFF, MP3, Ogg Vorbis or FLAC file";
             return report;
         }
     }
@@ -119,7 +121,8 @@ ImportReport importProject(const fs::path& unityProject, const fs::path& dest, c
         try {
             s = imp.convert(unityProject / fromUtf8(e.path), e.name);
         } catch (const std::exception& ex) {
-            report.items.push_back({ReportItem::Missing, e.name, "", std::string("the scene could not be read: ") + ex.what()});
+            report.items.push_back(
+                {ReportItem::Missing, e.name, "", std::string("the scene could not be read: ") + ex.what()});
             continue;
         }
         std::string file = safeStem(e.name);
@@ -146,6 +149,5 @@ ImportReport importProject(const fs::path& unityProject, const fs::path& dest, c
     std::ofstream(dest / "import-report.txt", std::ios::binary) << report.text();
     return report;
 }
-
 
 }  // namespace splash::unity

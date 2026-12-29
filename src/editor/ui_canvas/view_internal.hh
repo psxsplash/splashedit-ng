@@ -2,6 +2,7 @@
 
 // Helpers shared by the CanvasView files. Not part of the public API.
 
+#include <SDL3/SDL_stdinc.h>
 #include <imgui.h>
 #include <imgui_internal.h>
 
@@ -10,8 +11,6 @@
 #include <mutex>
 #include <string>
 #include <vector>
-
-#include <SDL3/SDL_stdinc.h>
 
 #include "editor/document.hh"
 #include "editor/ui_canvas.hh"
@@ -43,19 +42,28 @@ extern std::mutex g_texMutex;
 extern std::string g_texPicked;
 extern int g_texCanvas, g_texElement;
 
-inline const UIElementType kTypes[] = {UIElementType::Box, UIElementType::Text, UIElementType::Image, UIElementType::Progress,
-                                       UIElementType::Line, UIElementType::Triangle};
+inline const UIElementType kTypes[] = {UIElementType::Box,      UIElementType::Text, UIElementType::Image,
+                                       UIElementType::Progress, UIElementType::Line, UIElementType::Triangle};
 
 struct AnchorPreset {
     const char* label;
     float minX, minY, maxX, maxY;
 };
 inline const AnchorPreset kAnchors[] = {
-    {"Top left", 0, 0, 0, 0},           {"Top", 0.5f, 0, 0.5f, 0},          {"Top right", 1, 0, 1, 0},
-    {"Left", 0, 0.5f, 0, 0.5f},         {"Centre", 0.5f, 0.5f, 0.5f, 0.5f}, {"Right", 1, 0.5f, 1, 0.5f},
-    {"Bottom left", 0, 1, 0, 1},        {"Bottom", 0.5f, 1, 0.5f, 1},       {"Bottom right", 1, 1, 1, 1},
-    {"Stretch across, top", 0, 0, 1, 0}, {"Stretch across, bottom", 0, 1, 1, 1}, {"Stretch down, left", 0, 0, 0, 1},
-    {"Stretch down, right", 1, 0, 1, 1}, {"Stretch over the screen", 0, 0, 1, 1},
+    {"Top left", 0, 0, 0, 0},
+    {"Top", 0.5f, 0, 0.5f, 0},
+    {"Top right", 1, 0, 1, 0},
+    {"Left", 0, 0.5f, 0, 0.5f},
+    {"Centre", 0.5f, 0.5f, 0.5f, 0.5f},
+    {"Right", 1, 0.5f, 1, 0.5f},
+    {"Bottom left", 0, 1, 0, 1},
+    {"Bottom", 0.5f, 1, 0.5f, 1},
+    {"Bottom right", 1, 1, 1, 1},
+    {"Stretch across, top", 0, 0, 1, 0},
+    {"Stretch across, bottom", 0, 1, 1, 1},
+    {"Stretch down, left", 0, 0, 0, 1},
+    {"Stretch down, right", 1, 0, 1, 1},
+    {"Stretch over the screen", 0, 0, 1, 1},
 };
 
 // Inspector layout shared by the element and canvas inspectors.
@@ -93,11 +101,14 @@ bool pickField(const char* id, ImRect r, const char* ic, ImU32 icol, const char*
 float problem(ImDrawList* dl, const char* id, ImVec2 pos, float width, const uic::Problem& p, bool* fixed);
 float stepZoom(float scale, int dir);
 bool textField(const char* id, ImRect field, const std::string& value, const char* placeholder, const Commit& commit);
-Commit forElement(editor::Document& doc, int c, int e, std::function<void(editor::Document&, const std::string&)> apply);
-bool colourRow(editor::Document& doc, Rows& rows, const char* id, const char* label, const char* tip, std::array<float, 3> value,
-               const std::function<void(UIElement&, const std::array<float, 3>&)>& set, int c, const std::vector<int>& idx,
-               bool mixed = false);
-void alignRow(Rows& rows, editor::Document& doc, int c, const std::vector<int>& idx, std::optional<splash::UITextAlign> align);
-void blendRow(Rows& rows, editor::Document& doc, int c, const std::vector<int>& idx, bool can, splash::UIBlend blend, bool mixed = false);
+Commit forElement(editor::Document& doc, int c, int e,
+                  std::function<void(editor::Document&, const std::string&)> apply);
+bool colourRow(editor::Document& doc, Rows& rows, const char* id, const char* label, const char* tip,
+               std::array<float, 3> value, const std::function<void(UIElement&, const std::array<float, 3>&)>& set,
+               int c, const std::vector<int>& idx, bool mixed = false);
+void alignRow(Rows& rows, editor::Document& doc, int c, const std::vector<int>& idx,
+              std::optional<splash::UITextAlign> align);
+void blendRow(Rows& rows, editor::Document& doc, int c, const std::vector<int>& idx, bool can, splash::UIBlend blend,
+              bool mixed = false);
 
 }  // namespace ui::canvas_detail

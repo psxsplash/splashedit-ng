@@ -70,14 +70,41 @@ SDL_HitTestResult hitTest(SDL_Window* win, const SDL_Point* p, void*);
 // Scripted input for screenshot mode, so interactions can be checked headless.
 // Actions run one after another from frame 5, in command-line order.
 struct Action {
-    enum Kind { Click, DoubleClick, Drag, Key, Wheel, Text, Wait, KeyDown, KeyUp, MouseDown, MouseUp, Move, Drop, Shot, WaitImport, WaitExport, WaitPlay, WaitStop, ScrollTo, CopyFile, DeleteFile, Maximize, Restore, HitTest, CloseWindow, FocusWindow } kind;
+    enum Kind {
+        Click,
+        DoubleClick,
+        Drag,
+        Key,
+        Wheel,
+        Text,
+        Wait,
+        KeyDown,
+        KeyUp,
+        MouseDown,
+        MouseUp,
+        Move,
+        Drop,
+        Shot,
+        WaitImport,
+        WaitExport,
+        WaitPlay,
+        WaitStop,
+        ScrollTo,
+        CopyFile,
+        DeleteFile,
+        Maximize,
+        Restore,
+        HitTest,
+        CloseWindow,
+        FocusWindow
+    } kind;
     explicit Action(Kind k) : kind(k) {}
     float x0 = 0, y0 = 0, x1 = 0, y1 = 0;
     int button = 0;
     float wheel = 0;
     ImGuiKey key = ImGuiKey_None;
     bool ctrl = false, shift = false, alt = false;
-    bool hold = false;  // a drag that never lets go (mid-drag screenshots)
+    bool hold = false;          // a drag that never lets go (mid-drag screenshots)
     bool importCancel = false;  // a Click on the status bar's import Cancel, wherever it was drawn last frame
     // "@name[,dx,dy]" for x,y: the centre (plus dx, dy) of the control ui::nameRect() named, as the frame
     // before the action drew it (a Click, DoubleClick or Move). A Drag takes "@name,dx0,dy0,dx1,dy1":
@@ -105,16 +132,16 @@ struct Args {
     int frames = 30;
     int shotAt = -1;  // screenshot frame, overriding the padding after actions
     int viewMode = 0;
-    bool overlays = true;  // --no-overlays: the scene view hides trigger, interact and nav overlays
-    bool cullBack = true;  // --no-cull: the scene view draws both sides of every triangle
-    bool wireframe = false;  // --wireframe: the scene view draws meshes as edges
-    const char* project = nullptr;  // project root; default: the bundled example
-    const char* scene = nullptr;    // relative to the project; default: first *.scene in it
-    std::string open, openScene;    // a project file, scene or folder given on its own (applyOpen)
-    const char* select = nullptr;   // object name to select at startup
-    const char* timeline = nullptr; // cutscene or animation to open in the Timeline at startup
-    const char* frame = nullptr;    // GPU dump (.gpd) to open in the Frame tab at startup
-    bool ui = false;                // --ui: start on the UI tab and print its layout (scripted tests)
+    bool overlays = true;            // --no-overlays: the scene view hides trigger, interact and nav overlays
+    bool cullBack = true;            // --no-cull: the scene view draws both sides of every triangle
+    bool wireframe = false;          // --wireframe: the scene view draws meshes as edges
+    const char* project = nullptr;   // project root; default: the bundled example
+    const char* scene = nullptr;     // relative to the project; default: first *.scene in it
+    std::string open, openScene;     // a project file, scene or folder given on its own (applyOpen)
+    const char* select = nullptr;    // object name to select at startup
+    const char* timeline = nullptr;  // cutscene or animation to open in the Timeline at startup
+    const char* frame = nullptr;     // GPU dump (.gpd) to open in the Frame tab at startup
+    bool ui = false;                 // --ui: start on the UI tab and print its layout (scripted tests)
     // --assume-maximized: draw the chrome as if maximized. Under xvfb there is
     // no window manager, so SDL_MaximizeWindow never sets the flag.
     bool assumeMaximized = false;

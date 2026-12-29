@@ -21,11 +21,11 @@ void testStandableRegions() {
     const size_t floor = box(0, 0, 10, 10, 0), hall = box(10, 0, 21, 10, 0);
     join(floor, hall);
     const size_t table = box(2, -1.2f, 3, -0.8f, 0.8f);  // beside the first floor
-    const size_t shelf = box(5, 10.8f, 7, 11, 2);      // beside it too
-    const size_t cellar = box(40, 0, 41, 1, -3);       // small, but over and beside nothing
-    const size_t gallery = box(0, 6, 10, 10, 3);       // over it, but no furniture that big
-    const size_t loft = box(12, 2, 14, 4, 3);          // small, with the second floor under it
-    const size_t bench = box(22, 2, 23, 2.4f, 0.8f);   // beside the second floor
+    const size_t shelf = box(5, 10.8f, 7, 11, 2);        // beside it too
+    const size_t cellar = box(40, 0, 41, 1, -3);         // small, but over and beside nothing
+    const size_t gallery = box(0, 6, 10, 10, 3);         // over it, but no furniture that big
+    const size_t loft = box(12, 2, 14, 4, 3);            // small, with the second floor under it
+    const size_t bench = box(22, 2, 23, 2.4f, 0.8f);     // beside the second floor
     using Flags = std::vector<bool>;
     const splash::Mover mover{0.4f, 1.8f, 0.35f, 4, 1, 20};
     auto standable = [&](std::vector<splash::Vec3> from) { return splash::standableRegions(nav, from, mover); };
@@ -73,7 +73,7 @@ void testWalkInFurniture() {
     };
     Part floor, frame, books;
     floor.quad({-5, 0, -5}, {0, 0, 10}, {10, 0, 0});
-    frame.quad({-1.5f, 0, 1}, {0, 2.4f, 0}, {0, 0, 1.4f});     // the sides,
+    frame.quad({-1.5f, 0, 1}, {0, 2.4f, 0}, {0, 0, 1.4f});  // the sides,
     frame.quad({1.5f, 0, 1}, {0, 2.4f, 0}, {0, 0, 1.4f});
     frame.quad({-1.5f, 0, 2.4f}, {0, 2.4f, 0}, {3, 0, 0});     // the back,
     frame.quad({-1.5f, 0.1f, 1}, {0, 0, 1.4f}, {3, 0, 0});     // a base to step on
@@ -84,17 +84,20 @@ void testWalkInFurniture() {
         splash::Vec3 lo = a.p[0], hi = a.p[0];
         for (const splash::Vec3& v : a.p) lo = splash::vmin(lo, v), hi = splash::vmax(hi, v);
         b.setMinMax(lo, hi);
-        return splash::NavInputObject{walkable, false, splash::Mat34::trs({0, 0, 0}, {0, 0, 0, 1}, {1, 1, 1}), &a.p, a.t, b};
+        return splash::NavInputObject{walkable, false, splash::Mat34::trs({0, 0, 0}, {0, 0, 0, 1}, {1, 1, 1}),
+                                      &a.p,     a.t,   b};
     };
     const splash::Mover mover{0.4f, 1.8f, 0.35f, 4, 1, 20};
     auto find = [&](bool booksStatic, std::vector<bool> cover) {
-        const std::vector<splash::NavInputObject> objects = {part(floor, true), part(frame, true), part(books, booksStatic)};
+        const std::vector<splash::NavInputObject> objects = {part(floor, true), part(frame, true),
+                                                             part(books, booksStatic)};
         splash::NavBuildParams np;
         np.agentRadius = 0.4f;
         std::vector<std::string> errors;
         const splash::NavMesh nav = splash::buildNavRegions(objects, np, {0, 0, -3}, errors);
         CHECK(errors.empty() && !nav.regions.empty());
-        return splash::walkInFurniture(objects, cover, nav, [&]() { return splash::reachedRegions(nav, {{0, 0, -3}}, mover); }, mover);
+        return splash::walkInFurniture(
+            objects, cover, nav, [&]() { return splash::reachedRegions(nav, {{0, 0, -3}}, mover); }, mover);
     };
     const std::vector<splash::WalkIn> in = find(false, {false, false, true});
     CHECK(in.size() == 1 && in[0].shell == 1 && in[0].cover == 2);
@@ -258,16 +261,36 @@ void testNavPresets() {
         for (int f = 0; f < 10; f++) {
             splash::NavBakeSettings m = n;
             switch (f) {
-                case 0: m.cellSize += 0.01f; break;
-                case 1: m.cellHeight += 0.01f; break;
-                case 2: m.minRegionArea += 1; break;
-                case 3: m.mergeRegionArea += 1; break;
-                case 4: m.maxSimplifyError += 0.1f; break;
-                case 5: m.maxEdgeLength += 1; break;
-                case 6: m.partition = splash::NavPartition((int(m.partition) + 1) % 3); break;
-                case 7: m.detailSampleDist += 1; break;
-                case 8: m.detailMaxError += 0.001f; break;
-                default: m.maxPlaneError += 0.01f; break;
+                case 0:
+                    m.cellSize += 0.01f;
+                    break;
+                case 1:
+                    m.cellHeight += 0.01f;
+                    break;
+                case 2:
+                    m.minRegionArea += 1;
+                    break;
+                case 3:
+                    m.mergeRegionArea += 1;
+                    break;
+                case 4:
+                    m.maxSimplifyError += 0.1f;
+                    break;
+                case 5:
+                    m.maxEdgeLength += 1;
+                    break;
+                case 6:
+                    m.partition = splash::NavPartition((int(m.partition) + 1) % 3);
+                    break;
+                case 7:
+                    m.detailSampleDist += 1;
+                    break;
+                case 8:
+                    m.detailMaxError += 0.001f;
+                    break;
+                default:
+                    m.maxPlaneError += 0.01f;
+                    break;
             }
             CHECK(splash::matchingNavPreset(m) == -1);
         }
@@ -373,8 +396,12 @@ void testNavWalkoff() {
         // Through buildNavRegions' trailing parameter.
         static std::vector<splash::Vec3> pos;
         pos = {{-3, 0, -3}, {-3, 0, 3}, {3, 0, 3}, {3, 0, -3}};
-        splash::NavInputObject in{true, false, splash::Mat34::trs({0, 0, 0}, splash::Quat{0, 0, 0, 1}, {1, 1, 1}), &pos,
-                                  {0, 1, 2, 0, 2, 3}, splash::Bounds({0, 0, 0}, {6, 0, 6})};
+        splash::NavInputObject in{true,
+                                  false,
+                                  splash::Mat34::trs({0, 0, 0}, splash::Quat{0, 0, 0, 1}, {1, 1, 1}),
+                                  &pos,
+                                  {0, 1, 2, 0, 2, 3},
+                                  splash::Bounds({0, 0, 0}, {6, 0, 6})};
         splash::NavMesh built = splash::buildNavRegions({in}, splash::NavBuildParams{}, {0, 0, 0}, errors, {}, {slab});
         CHECK(built.walkoffEdgesPerZone.size() == 1 && built.walkoffEdgesPerZone[0] == expected);
 
@@ -436,7 +463,7 @@ void testNavWalkoff() {
     };
     // (a) Straddling the +X edge.
     const splash::ExportResult on = splash::exportSplashpack(sceneWith({3, 0, 0}, {2, 2, 20}, true, false), project,
-                                                              project / "on.splashpack", dry);
+                                                             project / "on.splashpack", dry);
     CHECK(on.ok());
     CHECK(on.stats.walkoffZones.size() == 1);
     if (on.stats.walkoffZones.size() == 1) {
@@ -445,14 +472,15 @@ void testNavWalkoff() {
     }
     // (b) Away from the floor.
     const splash::ExportResult off = splash::exportSplashpack(sceneWith({20, 0, 0}, {2, 2, 20}, true, false), project,
-                                                               project / "off.splashpack", dry);
-    CHECK(off.ok() && off.stats.walkoffZones.size() == 1 && off.stats.walkoffZones[0].edges == 0 && masks(off.stats) == 0);
+                                                              project / "off.splashpack", dry);
+    CHECK(off.ok() && off.stats.walkoffZones.size() == 1 && off.stats.walkoffZones[0].edges == 0 &&
+          masks(off.stats) == 0);
     // (c) On an inactive object, or under an inactive parent: ignored.
-    const splash::ExportResult inactive = splash::exportSplashpack(sceneWith({3, 0, 0}, {2, 2, 20}, false, false), project,
-                                                                    project / "inactive.splashpack", dry);
+    const splash::ExportResult inactive = splash::exportSplashpack(sceneWith({3, 0, 0}, {2, 2, 20}, false, false),
+                                                                   project, project / "inactive.splashpack", dry);
     CHECK(inactive.ok() && inactive.stats.walkoffZones.empty() && masks(inactive.stats) == 0);
     const splash::ExportResult hidden = splash::exportSplashpack(sceneWith({3, 0, 0}, {2, 2, 20}, true, true), project,
-                                                                  project / "hidden.splashpack", dry);
+                                                                 project / "hidden.splashpack", dry);
     CHECK(hidden.ok() && hidden.stats.walkoffZones.empty() && masks(hidden.stats) == 0);
     CHECK(on.stats.navRegions == inactive.stats.navRegions);
 
@@ -497,8 +525,9 @@ void testAgent() {
     a.stateClips[3] = 2;  // Flee
     a.stateClips[5] = 7;  // Wander: past a 3-clip skin, so none
     const splash::AgentRecord r = splash::agentRecord(a, 0x1234, 3, 100.f);
-    const std::array<uint8_t, 28> want = {0x34, 0x12, 0x0F, 0x01, 4, 0, 31, 0, 0x9A, 0x01, 0x00, 0x08, 102, 0,
-                                          45,   0,    0xFF, 0x00, 0xFF, 0x02, 0xFF, 0xFF, 0xFF, 0xFF, 4, 0, 0, 0};
+    const std::array<uint8_t, 28> want = {0x34, 0x12, 0x0F, 0x01, 4,  0, 31,   0,    0x9A, 0x01,
+                                          0x00, 0x08, 102,  0,    45, 0, 0xFF, 0x00, 0xFF, 0x02,
+                                          0xFF, 0xFF, 0xFF, 0xFF, 4,  0, 0,    0};
     CHECK(r.bytes == want);
     CHECK(r.waypoints.size() == 1 && r.waypoints[0] == (std::array<int32_t, 3>{41, -82, -123}));
     // No skin: every clip none. Vision off, no hearing, no waypoints: only the enabled bit.
@@ -529,8 +558,8 @@ void testAgent() {
     o.agent = a;  // 9 waypoints, fov 360
     o.agent->stateClips[0] = 0;
     std::vector<std::string> w = splash::agentWarnings(o);
-    CHECK(w.size() == 2 && w[0].find("Guard: agent has 9 waypoints") == 0 && w[1].find("state Idle") != std::string::npos &&
-          w[1].find("no skin") != std::string::npos);
+    CHECK(w.size() == 2 && w[0].find("Guard: agent has 9 waypoints") == 0 &&
+          w[1].find("state Idle") != std::string::npos && w[1].find("no skin") != std::string::npos);
     o.agent->fov = 0;
     o.skin = splash::SkinComponent{};
     o.skin->clips = {"a.anim"};
@@ -597,8 +626,9 @@ void testAgent() {
     CHECK(loaded.objects.size() == 2 && loaded.objects[0].agent && !loaded.objects[1].agent);
     if (loaded.objects.size() == 2 && loaded.objects[0].agent) {
         const splash::AgentComponent& l = *loaded.objects[0].agent;
-        CHECK(!l.startEnabled && l.moveSpeed == 1.25f && l.stopDistance == 0.3f && !l.vision && l.visionRange == 12.5f &&
-              l.fov == 75 && l.visionRegionDepth == 5 && l.hearingRange == 4 && l.alertTimeout == 300);
+        CHECK(!l.startEnabled && l.moveSpeed == 1.25f && l.stopDistance == 0.3f && !l.vision &&
+              l.visionRange == 12.5f && l.fov == 75 && l.visionRegionDepth == 5 && l.hearingRange == 4 &&
+              l.alertTimeout == 300);
         CHECK(l.waypoints == g.waypoints && l.stateClips == g.stateClips);
         CHECK(l.extra.size() == 1 && l.extra[0].first == "note");
     }
@@ -609,9 +639,10 @@ void testAgent() {
     // (d) Catalog defaults and undo.
     splash::Object fresh;
     CHECK(editor::addComponent(fresh, editor::ComponentKind::Agent) && fresh.agent && fresh.agent->startEnabled &&
-          fresh.agent->moveSpeed == 2 && fresh.agent->stopDistance == 0.5f && fresh.agent->vision && fresh.agent->visionRange == 8 &&
-          fresh.agent->fov == 90 && fresh.agent->visionRegionDepth == 2 && fresh.agent->hearingRange == 0 &&
-          fresh.agent->alertTimeout == 90 && fresh.agent->waypoints.empty() && fresh.agent->stateClips[0] == -1);
+          fresh.agent->moveSpeed == 2 && fresh.agent->stopDistance == 0.5f && fresh.agent->vision &&
+          fresh.agent->visionRange == 8 && fresh.agent->fov == 90 && fresh.agent->visionRegionDepth == 2 &&
+          fresh.agent->hearingRange == 0 && fresh.agent->alertTimeout == 90 && fresh.agent->waypoints.empty() &&
+          fresh.agent->stateClips[0] == -1);
     CHECK(editor::hasComponent(fresh, editor::ComponentKind::Agent));
     CHECK(std::string(editor::info(editor::ComponentKind::Agent).label) == "Agent (NPC)");
     CHECK(editor::removeComponent(fresh, editor::ComponentKind::Agent) && !fresh.agent);
@@ -638,13 +669,16 @@ void testAgent() {
     const splash::ExportResult res = splash::exportSplashpack(ex, project, project / "e.splashpack", dry);
     CHECK(res.ok() && res.stats.gameObjects == 2 && res.stats.agents.size() == 2);
     if (res.stats.agents.size() == 2) {
-        CHECK(res.stats.agents[0].object == "Ghost" && res.stats.agents[0].gameObject == 0 && res.stats.agents[0].flatIndex == 1 &&
-              res.stats.agents[0].waypoints == 2 && res.stats.agents[0].bytes == 52);
-        CHECK(res.stats.agents[1].object == "Keeper" && res.stats.agents[1].gameObject == 1 && res.stats.agents[1].bytes == 28);
+        CHECK(res.stats.agents[0].object == "Ghost" && res.stats.agents[0].gameObject == 0 &&
+              res.stats.agents[0].flatIndex == 1 && res.stats.agents[0].waypoints == 2 &&
+              res.stats.agents[0].bytes == 52);
+        CHECK(res.stats.agents[1].object == "Keeper" && res.stats.agents[1].gameObject == 1 &&
+              res.stats.agents[1].bytes == 28);
     }
     // No nav regions: warned.
-    CHECK(std::any_of(res.warnings.begin(), res.warnings.end(),
-                      [](const std::string& m) { return m.find("can't move: the scene has no nav regions") != std::string::npos; }));
+    CHECK(std::any_of(res.warnings.begin(), res.warnings.end(), [](const std::string& m) {
+        return m.find("can't move: the scene has no nav regions") != std::string::npos;
+    }));
 }
 
 // A platform's edges are walk-offs, but not the one with a wall behind it that
@@ -653,19 +687,19 @@ void testPlatformWalls() {
     static std::vector<splash::Vec3> cube;
     static const std::vector<int> tris = {0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 4, 5, 0, 5, 1,
                                           1, 5, 6, 1, 6, 2, 2, 6, 7, 2, 7, 3, 3, 7, 4, 3, 4, 0};
-    cube = {{-0.5f, 0.5f, -0.5f}, {-0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, 0.5f}, {0.5f, 0.5f, -0.5f},
+    cube = {{-0.5f, 0.5f, -0.5f},  {-0.5f, 0.5f, 0.5f},  {0.5f, 0.5f, 0.5f},  {0.5f, 0.5f, -0.5f},
             {-0.5f, -0.5f, -0.5f}, {-0.5f, -0.5f, 0.5f}, {0.5f, -0.5f, 0.5f}, {0.5f, -0.5f, -0.5f}};
     auto box = [](splash::Vec3 pos, splash::Vec3 size, bool platform) {
-        return splash::NavInputObject{true, platform, splash::Mat34::trs(pos, splash::Quat{0, 0, 0, 1}, size), &cube, tris,
-                                      splash::Bounds({0, 0, 0}, {1, 1, 1})};
+        return splash::NavInputObject{true,  platform, splash::Mat34::trs(pos, splash::Quat{0, 0, 0, 1}, size),
+                                      &cube, tris,     splash::Bounds({0, 0, 0}, {1, 1, 1})};
     };
     // The wall's face is `gap` metres behind the block's.
     auto wayOff = [&](float gap, float wallHeight) {
         std::vector<std::string> errors;
-        const splash::NavMesh nav = splash::buildNavRegions(
-            {box({0, -0.05f, 0}, {20, 0.1f, 20}, false), box({0, 0.4f, 0}, {4, 0.8f, 4}, true),
-             box({0, wallHeight / 2, 2.1f + gap}, {8, wallHeight, 0.2f}, false)},
-            splash::NavBuildParams{}, {0, 0, -5}, errors);
+        const splash::NavMesh nav =
+            splash::buildNavRegions({box({0, -0.05f, 0}, {20, 0.1f, 20}, false), box({0, 0.4f, 0}, {4, 0.8f, 4}, true),
+                                     box({0, wallHeight / 2, 2.1f + gap}, {8, wallHeight, 0.2f}, false)},
+                                    splash::NavBuildParams{}, {0, 0, -5}, errors);
         CHECK(errors.empty());
         bool front = false, back = false;
         int platforms = 0;

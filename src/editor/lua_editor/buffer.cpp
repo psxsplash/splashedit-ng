@@ -1,5 +1,3 @@
-#include "editor/lua_editor.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -14,8 +12,9 @@
 #include <system_error>
 #include <unordered_map>
 
-#include "luacompile.hh"
+#include "editor/lua_editor.hh"
 #include "editor/lua_editor/internal.hh"
+#include "luacompile.hh"
 
 namespace editor::lua {
 
@@ -112,9 +111,12 @@ void Buffer::move(Move m, bool select, int count) {
             case Move::Down: {
                 if (wantCol < 0) wantCol = columnOf(l, p.col);
                 int to = p.line + (m == Move::Up ? -1 : 1);
-                if (to < 0) p.col = 0;
-                else if (to >= lineCount()) p.col = (int)l.size();
-                else p = Pos{to, byteAt(m_lines[to], wantCol)};
+                if (to < 0)
+                    p.col = 0;
+                else if (to >= lineCount())
+                    p.col = (int)l.size();
+                else
+                    p = Pos{to, byteAt(m_lines[to], wantCol)};
                 break;
             }
             case Move::Home: {
@@ -123,7 +125,9 @@ void Buffer::move(Move m, bool select, int count) {
                 p.col = p.col == first ? 0 : first;
                 break;
             }
-            case Move::End: p.col = (int)l.size(); break;
+            case Move::End:
+                p.col = (int)l.size();
+                break;
             case Move::WordLeft:
                 if (p.col == 0) {
                     if (p.line > 0) p = Pos{p.line - 1, (int)m_lines[p.line - 1].size()};
@@ -146,8 +150,12 @@ void Buffer::move(Move m, bool select, int count) {
                     while (p.col < (int)l.size() && isSpace(l[p.col])) ++p.col;
                 }
                 break;
-            case Move::Top: p = Pos(); break;
-            case Move::Bottom: p = Pos{lineCount() - 1, (int)m_lines.back().size()}; break;
+            case Move::Top:
+                p = Pos();
+                break;
+            case Move::Bottom:
+                p = Pos{lineCount() - 1, (int)m_lines.back().size()};
+                break;
         }
     }
     moveTo(p, select);
@@ -188,8 +196,10 @@ static Pos shiftErase(Pos p, Pos a, Pos b) {
 Pos Buffer::rawInsert(Pos at, std::string_view s) {
     std::vector<std::string> parts = splitLines(s);
     if (m_scope) {
-        Pos end = parts.size() == 1 ? Pos{at.line, at.col + (int)parts[0].size()} : Pos{at.line + (int)parts.size() - 1, (int)parts.back().size()};
-        m_scope = std::make_pair(shiftInsert(m_scope->first, at, end, false), shiftInsert(m_scope->second, at, end, true));
+        Pos end = parts.size() == 1 ? Pos{at.line, at.col + (int)parts[0].size()}
+                                    : Pos{at.line + (int)parts.size() - 1, (int)parts.back().size()};
+        m_scope =
+            std::make_pair(shiftInsert(m_scope->first, at, end, false), shiftInsert(m_scope->second, at, end, true));
     }
     std::string& l = m_lines[at.line];
     std::string tail = l.substr(at.col);
@@ -201,7 +211,8 @@ Pos Buffer::rawInsert(Pos at, std::string_view s) {
     }
     Pos end{at.line + (int)parts.size() - 1, (int)parts.back().size()};
     parts.back() += tail;
-    m_lines.insert(m_lines.begin() + at.line + 1, std::make_move_iterator(parts.begin() + 1), std::make_move_iterator(parts.end()));
+    m_lines.insert(m_lines.begin() + at.line + 1, std::make_move_iterator(parts.begin() + 1),
+                   std::make_move_iterator(parts.end()));
     return end;
 }
 
@@ -282,12 +293,18 @@ void Buffer::deleteSelection() { replace(selStart(), selEnd(), ""); }
 
 static char closerOf(char c) {
     switch (c) {
-        case '(': return ')';
-        case '[': return ']';
-        case '{': return '}';
-        case '"': return '"';
-        case '\'': return '\'';
-        default: return 0;
+        case '(':
+            return ')';
+        case '[':
+            return ']';
+        case '{':
+            return '}';
+        case '"':
+            return '"';
+        case '\'':
+            return '\'';
+        default:
+            return 0;
     }
 }
 
@@ -299,7 +316,8 @@ void Buffer::dropStaleClosers() {
         return;
     }
     // The cursor left the pair: off the line, or past the closer.
-    while (!m_closers.empty() && (m_closers.back().line != m_cursor.line || m_closers.back() < m_cursor)) m_closers.pop_back();
+    while (!m_closers.empty() && (m_closers.back().line != m_cursor.line || m_closers.back() < m_cursor))
+        m_closers.pop_back();
 }
 
 // Moves the closers on `line` at or after `col` by `by` bytes.
@@ -432,7 +450,8 @@ void Buffer::backspace() {
         // Between an opener and its auto-inserted closer: both go.
         const std::string& l = m_lines[m_cursor.line];
         const int col = m_cursor.col;
-        if (!m_closers.empty() && m_closers.back() == m_cursor && col > 0 && col < (int)l.size() && closerOf(l[col - 1]) == l[col]) {
+        if (!m_closers.empty() && m_closers.back() == m_cursor && col > 0 && col < (int)l.size() &&
+            closerOf(l[col - 1]) == l[col]) {
             m_closers.pop_back();
             shiftClosers(m_closers, m_cursor.line, col, -2);
             replace(Pos{m_cursor.line, col - 1}, Pos{m_cursor.line, col + 1}, "");
@@ -502,7 +521,8 @@ void Buffer::outdent() {
     for (int l = a.line; l <= last; ++l) {
         const std::string& s = m_lines[l];
         int n = 0;
-        if (!s.empty() && s[0] == '\t') n = 1;
+        if (!s.empty() && s[0] == '\t')
+            n = 1;
         else
             while (n < kTab && n < (int)s.size() && s[n] == ' ') ++n;
         changed |= n > 0;
@@ -514,8 +534,10 @@ void Buffer::outdent() {
     Pos cur = m_cursor;
     int before = (int)m_lines[cur.line].size();
     replace(Pos{a.line, 0}, Pos{last, (int)m_lines[last].size()}, out);
-    if (sel) select(Pos{a.line, 0}, Pos{last, (int)m_lines[last].size()});
-    else moveTo(Pos{cur.line, std::max(0, cur.col - (before - (int)m_lines[cur.line].size()))});
+    if (sel)
+        select(Pos{a.line, 0}, Pos{last, (int)m_lines[last].size()});
+    else
+        moveTo(Pos{cur.line, std::max(0, cur.col - (before - (int)m_lines[cur.line].size()))});
 }
 
 void Buffer::toggleComment() {
@@ -535,8 +557,10 @@ void Buffer::toggleComment() {
         std::string s = m_lines[l];
         if (!trim(s).empty()) {
             size_t i = indentOf(s).size();
-            if (all) s.erase(i, s.compare(i, 3, "-- ") == 0 ? 3 : 2);
-            else s.insert(minIndent, "-- ");
+            if (all)
+                s.erase(i, s.compare(i, 3, "-- ") == 0 ? 3 : 2);
+            else
+                s.insert(minIndent, "-- ");
         }
         if (l > a.line) out += '\n';
         out += s;
@@ -545,8 +569,10 @@ void Buffer::toggleComment() {
     Pos cur = m_cursor;
     int before = (int)m_lines[cur.line].size();
     replace(Pos{a.line, 0}, Pos{last, (int)m_lines[last].size()}, out);
-    if (sel) select(Pos{a.line, 0}, Pos{last, (int)m_lines[last].size()});
-    else moveTo(Pos{cur.line, std::max(0, cur.col + ((int)m_lines[cur.line].size() - before))});
+    if (sel)
+        select(Pos{a.line, 0}, Pos{last, (int)m_lines[last].size()});
+    else
+        moveTo(Pos{cur.line, std::max(0, cur.col + ((int)m_lines[cur.line].size() - before))});
 }
 
 bool Buffer::undo() {
@@ -579,4 +605,3 @@ bool Buffer::redo() {
 }
 
 }  // namespace editor::lua
-

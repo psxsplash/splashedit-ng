@@ -32,34 +32,43 @@ void agentSection(ObjectInspector& cx) {
         top = y;
         compSection("s_agent", editor::ComponentKind::Agent);
         // Wrapped text across the section from its left edge, named for scripted tests.
-        auto caption = [&](const std::string& id, const std::string& t, ImU32 col) { namedCaption(dl, f, x0, x1, y, id, t, col); };
-        toggleRow("agenabled", "Start enabled", "On, the agent runs from the moment the scene loads. Off, it waits for Agent.SetEnabled(self, true).",
+        auto caption = [&](const std::string& id, const std::string& t, ImU32 col) {
+            namedCaption(dl, f, x0, x1, y, id, t, col);
+        };
+        toggleRow("agenabled", "Start enabled",
+                  "On, the agent runs from the moment the scene loads. Off, it waits for Agent.SetEnabled(self, true).",
                   ag.startEnabled, [](splash::Object& ob) { ob.agent->startEnabled = !ob.agent->startEnabled; });
-        number("agspeed", "Move speed", "How fast it walks, in metres per second (stored per frame at 30 fps).", ag.moveSpeed, "m/s",
-               "agspeed", 0, 100, [](splash::Object& ob, float v) { ob.agent->moveSpeed = v; });
-        number("agstop", "Stop distance", "How close to a waypoint or target counts as arrived.", ag.stopDistance, "m", "agstop", 0, 100,
-               [](splash::Object& ob, float v) { ob.agent->stopDistance = v; });
-        toggleRow("agvision", "Vision", "Sees the player (or its target) inside the cone drawn in the viewport.", ag.vision,
-                  [](splash::Object& ob) { ob.agent->vision = !ob.agent->vision; });
+        number("agspeed", "Move speed", "How fast it walks, in metres per second (stored per frame at 30 fps).",
+               ag.moveSpeed, "m/s", "agspeed", 0, 100, [](splash::Object& ob, float v) { ob.agent->moveSpeed = v; });
+        number("agstop", "Stop distance", "How close to a waypoint or target counts as arrived.", ag.stopDistance, "m",
+               "agstop", 0, 100, [](splash::Object& ob, float v) { ob.agent->stopDistance = v; });
+        toggleRow("agvision", "Vision", "Sees the player (or its target) inside the cone drawn in the viewport.",
+                  ag.vision, [](splash::Object& ob) { ob.agent->vision = !ob.agent->vision; });
         const float visTop = y;
         number("agrange", "Vision range",
-               "How far it sees. The console measures the larger of the X and Z distances, so the range is a square around "
+               "How far it sees. The console measures the larger of the X and Z distances, so the range is a square "
+               "around "
                "the agent, not a circle: the cone in the viewport is cut by that square. 0 sees nothing.",
                ag.visionRange, "m", "agrange", 0, 1000, [](splash::Object& ob, float v) { ob.agent->visionRange = v; });
-        number("agfov", "Field of view", "The whole cone, in degrees, centred on the way the object faces (its local +Z). 360 sees all around.",
+        number("agfov", "Field of view",
+               "The whole cone, in degrees, centred on the way the object faces (its local +Z). 360 sees all around.",
                ag.fov, "deg", "agfov", 1, 360, [](splash::Object& ob, float v) { ob.agent->fov = v; });
-        number("agdepth", "Region hops",
-               "How many nav regions away the target may be and still be seen: 0 is the agent's own region only, at most 8.",
-               float(ag.visionRegionDepth), "hops", "agdepth", 0, 8,
-               [](splash::Object& ob, float v) { ob.agent->visionRegionDepth = int(std::lround(v)); }, 0);
+        number(
+            "agdepth", "Region hops",
+            "How many nav regions away the target may be and still be seen: 0 is the agent's own region only, at most "
+            "8.",
+            float(ag.visionRegionDepth), "hops", "agdepth", 0, 8,
+            [](splash::Object& ob, float v) { ob.agent->visionRegionDepth = int(std::lround(v)); }, 0);
         if (!ag.vision) dimFrom(visTop);
         number("aghear", "Hearing range",
-               "How far it hears, as a square like the vision range (drawn in blue). 0 hears nothing.", ag.hearingRange, "m",
-               "aghear", 0, 1000, [](splash::Object& ob, float v) { ob.agent->hearingRange = v; });
-        number("agalert", "Alert timeout",
-               "Frames after it last sensed the target before onTargetLost runs. The console runs 60 frames a second (50 on PAL).",
-               float(ag.alertTimeout), "frames", "agalert", 0, 65535,
-               [](splash::Object& ob, float v) { ob.agent->alertTimeout = int(std::lround(v)); }, 0);
+               "How far it hears, as a square like the vision range (drawn in blue). 0 hears nothing.", ag.hearingRange,
+               "m", "aghear", 0, 1000, [](splash::Object& ob, float v) { ob.agent->hearingRange = v; });
+        number(
+            "agalert", "Alert timeout",
+            "Frames after it last sensed the target before onTargetLost runs. The console runs 60 frames a second (50 "
+            "on PAL).",
+            float(ag.alertTimeout), "frames", "agalert", 0, 65535,
+            [](splash::Object& ob, float v) { ob.agent->alertTimeout = int(std::lround(v)); }, 0);
 
         // Waypoints: patrolled in order, then back to the first.
         {
@@ -88,15 +97,17 @@ void agentSection(ObjectInspector& cx) {
                 const ImRect wrow(ImVec2(x0 + space::sm, y), ImVec2(x1 - space::sm, y + rowH));
                 y += rowH;
                 wpDrag.row(int(i), wrow, ImRect(wrow.Min, ImVec2(wrow.Min.x + 22, wrow.Max.y)), "Waypoint " + label);
-                const ImRect wr = property(lid.c_str(), wrow, 22, label.c_str(),
-                                           i < 8 ? "A waypoint's world position, in metres." : "Past the 8th: the export leaves it out.");
+                const ImRect wr = property(
+                    lid.c_str(), wrow, 22, label.c_str(),
+                    i < 8 ? "A waypoint's world position, in metres." : "Past the 8th: the export leaves it out.");
                 const float bs = 24, gap = 2;
                 const ImRect fr(wr.Min, ImVec2(wr.Max.x - 3 * (bs + gap), wr.Max.y));
                 const std::string wn = "obj.agwp" + std::to_string(i);
                 nameVec3(wn, fr);
                 const splash::Vec3 p = ag.waypoints[i];
                 float v[3] = {p.x, p.y, p.z};
-                commit(vec3Field("agwp", fr, fmtFixed(p.x).c_str(), fmtFixed(p.y).c_str(), fmtFixed(p.z).c_str(), nullptr, v),
+                commit(vec3Field("agwp", fr, fmtFixed(p.x).c_str(), fmtFixed(p.y).c_str(), fmtFixed(p.z).c_str(),
+                                 nullptr, v),
                        "agwp" + std::to_string(i), [&, i](splash::Object& ob) {
                            if (i < ob.agent->waypoints.size()) ob.agent->waypoints[i] = {v[0], v[1], v[2]};
                        });
@@ -110,11 +121,18 @@ void agentSection(ObjectInspector& cx) {
                 nameRect(wn + ".down", dr);
                 nameRect(wn + ".del", xr);
                 if (iconButton("up", ur, icon::arrowUp, false, "Move it earlier in the patrol", color::textDim, i > 0))
-                    doc.edit(path, [i](splash::Object& ob) { std::swap(ob.agent->waypoints[i], ob.agent->waypoints[i - 1]); });
-                if (iconButton("down", dr, icon::arrowDown, false, "Move it later in the patrol", color::textDim, i + 1 < ag.waypoints.size()))
-                    doc.edit(path, [i](splash::Object& ob) { std::swap(ob.agent->waypoints[i], ob.agent->waypoints[i + 1]); });
+                    doc.edit(path, [i](splash::Object& ob) {
+                        std::swap(ob.agent->waypoints[i], ob.agent->waypoints[i - 1]);
+                    });
+                if (iconButton("down", dr, icon::arrowDown, false, "Move it later in the patrol", color::textDim,
+                               i + 1 < ag.waypoints.size()))
+                    doc.edit(path, [i](splash::Object& ob) {
+                        std::swap(ob.agent->waypoints[i], ob.agent->waypoints[i + 1]);
+                    });
                 if (iconButton("del", xr, icon::trash, false, "Delete the waypoint", color::textDim, true))
-                    doc.edit(path, [i](splash::Object& ob) { ob.agent->waypoints.erase(ob.agent->waypoints.begin() + long(i)); });
+                    doc.edit(path, [i](splash::Object& ob) {
+                        ob.agent->waypoints.erase(ob.agent->waypoints.begin() + long(i));
+                    });
                 ImGui::PopID();
             }
             if (auto mv = wpDrag.end(dl))
@@ -124,8 +142,10 @@ void agentSection(ObjectInspector& cx) {
             if (button("agaddobj", bat, icon::plus, "At object", ButtonKind::Secondary, &bw,
                        "Adds a waypoint where the object stands."))
                 doc.edit(path, [here](splash::Object& ob) { ob.agent->waypoints.push_back(here); });
-            if (button("agaddview", bat + ImVec2(bw + space::sm, 0), icon::plus, "At view centre", ButtonKind::Secondary, nullptr,
-                       "Adds a waypoint under the point the viewport camera orbits (the centre of the view), at the object's height."))
+            if (button("agaddview", bat + ImVec2(bw + space::sm, 0), icon::plus, "At view centre",
+                       ButtonKind::Secondary, nullptr,
+                       "Adds a waypoint under the point the viewport camera orbits (the centre of the view), at the "
+                       "object's height."))
                 doc.edit(path, [centre](splash::Object& ob) { ob.agent->waypoints.push_back(centre); });
             y += size::field + 6 + space::xs + space::sm;
         }
@@ -133,7 +153,8 @@ void agentSection(ObjectInspector& cx) {
         // The clip each state plays, from the object's skin.
         std::string clipLine, clipOnce;
         if (!o->skin) {
-            caption("obj.agclips", "State clips: add a Skinned animation component to this object to play a clip per state.",
+            caption("obj.agclips",
+                    "State clips: add a Skinned animation component to this object to play a clip per state.",
                     color::textFaint);
         } else {
             const splash::SkinComponent& sk = *o->skin;
@@ -154,7 +175,8 @@ void agentSection(ObjectInspector& cx) {
             // Whether each clip loops, from its file: a state's clip takes
             // its loop from there on the console.
             std::vector<std::optional<bool>> loops;
-            for (const std::string& c : sk.clips) loops.push_back(clipLoops(doc.projectRoot() / std::filesystem::path(c)));
+            for (const std::string& c : sk.clips)
+                loops.push_back(clipLoops(doc.projectRoot() / std::filesystem::path(c)));
             auto withLoop = [&](size_t c) {
                 return names[c] + (!loops[c] ? std::string() : *loops[c] ? " (loops)" : " (plays once)");
             };
@@ -165,11 +187,15 @@ void agentSection(ObjectInspector& cx) {
             for (int s = 0; s < splash::kAgentStates; s++) {
                 const int c = ag.stateClips[size_t(s)];
                 const std::string lid = std::string("lagclip") + std::to_string(s), id = "agclip" + std::to_string(s);
-                const ImRect cr = row(lid.c_str(), splash::kAgentStateNames[s], "The skin clip the agent plays when it enters this state.");
+                const ImRect cr = row(lid.c_str(), splash::kAgentStateNames[s],
+                                      "The skin clip the agent plays when it enters this state.");
                 nameRect("obj." + id, cr);
-                const std::string shown = c < 0 ? std::string("None") : c < int(names.size()) ? labels[size_t(c)] : "Clip " + std::to_string(c + 1) + " (missing)";
+                const std::string shown = c < 0                   ? std::string("None")
+                                          : c < int(names.size()) ? labels[size_t(c)]
+                                                                  : "Clip " + std::to_string(c + 1) + " (missing)";
                 const int pick = dropdownMenu(id.c_str(), cr, nullptr, shown.c_str(), items, c + 1);
-                if (pick >= 0) doc.edit(path, [s, pick](splash::Object& ob) { ob.agent->stateClips[size_t(s)] = pick - 1; });
+                if (pick >= 0)
+                    doc.edit(path, [s, pick](splash::Object& ob) { ob.agent->stateClips[size_t(s)] = pick - 1; });
             }
             // A state it stays in for a while (Idle, Patrol, Seek, Flee,
             // Wander) on a clip that plays once freezes on its last frame.
@@ -178,22 +204,28 @@ void agentSection(ObjectInspector& cx) {
                 if (!loops[c] || *loops[c]) continue;
                 std::vector<std::string> states;
                 for (int s = 0; s < splash::kAgentStates; s++)
-                    if (splash::agentStateHolds(s) && ag.stateClips[size_t(s)] == int(c)) states.push_back(splash::kAgentStateNames[s]);
+                    if (splash::agentStateHolds(s) && ag.stateClips[size_t(s)] == int(c))
+                        states.push_back(splash::kAgentStateNames[s]);
                 if (states.empty()) continue;
                 std::string who = states[0];
                 for (size_t k = 1; k < states.size(); k++) who += (k + 1 == states.size() ? " and " : ", ") + states[k];
-                const std::string body = who + (states.size() > 1 ? " use '" : " uses '") + names[c] +
-                                         "', which plays once: it will hold its last frame. Make the clip loop (Skinned animation) "
-                                         "or pick another.";
+                const std::string body =
+                    who + (states.size() > 1 ? " use '" : " uses '") + names[c] +
+                    "', which plays once: it will hold its last frame. Make the clip loop (Skinned animation) "
+                    "or pick another.";
                 const std::string id = "agonce" + std::to_string(c);
                 if (card(id.c_str(), "Clip plays once", body, "Make it loop"))
-                    if (std::string why = editor::setAnimLoop(doc, sk.clips[c], true); !why.empty()) notify(st, "Can't change the clip: " + why, true);
+                    if (std::string why = editor::setAnimLoop(doc, sk.clips[c], true); !why.empty())
+                        notify(st, "Can't change the clip: " + why, true);
                 clipOnce += (clipOnce.empty() ? "" : ",") + names[c];
             }
         }
-        for (int s = 0; s < splash::kAgentStates; s++) clipLine += (s ? "," : "") + std::to_string(ag.stateClips[size_t(s)]);
+        for (int s = 0; s < splash::kAgentStates; s++)
+            clipLine += (s ? "," : "") + std::to_string(ag.stateClips[size_t(s)]);
         // The clips held states play once, as the cards above warn.
-        report("agentonce", o->skin ? "agent: " + name + " plays once: " + (clipOnce.empty() ? std::string("none") : clipOnce) : std::string());
+        report("agentonce",
+               o->skin ? "agent: " + name + " plays once: " + (clipOnce.empty() ? std::string("none") : clipOnce)
+                       : std::string());
 
         // What the export will warn about, and the nav bake agents need.
         std::vector<std::string> warns = splash::agentWarnings(*o);
@@ -212,21 +244,26 @@ void agentSection(ObjectInspector& cx) {
 
         const size_t bytes = splash::agentBytes(ag);
         {
-            const ImRect cr = row("lagcost", "Export", "What the agent adds to the splashpack: a 28-byte record and 12 bytes per waypoint.");
+            const ImRect cr = row("lagcost", "Export",
+                                  "What the agent adds to the splashpack: a 28-byte record and 12 bytes per waypoint.");
             nameRect("obj.agcost", cr);
-            const std::string t = "28 + 12 x " + std::to_string(std::min<size_t>(ag.waypoints.size(), 8)) + " = " + std::to_string(bytes) + " bytes";
-            text(dl, ImVec2(cr.Min.x, centerY(f.regular, type::body, cr.Min.y, cr.Max.y)), f.regular, type::body, color::textDim, t.c_str());
+            const std::string t = "28 + 12 x " + std::to_string(std::min<size_t>(ag.waypoints.size(), 8)) + " = " +
+                                  std::to_string(bytes) + " bytes";
+            text(dl, ImVec2(cr.Min.x, centerY(f.regular, type::body, cr.Min.y, cr.Max.y)), f.regular, type::body,
+                 color::textDim, t.c_str());
         }
         caption("obj.aglua",
                 "Lua drives it with Agent.* on self or Actor.Find(\"" + name +
-                    "\"): Agent.GetState, SetState, MoveTo, Stop, CanSee. Events: onStateEnter, onPatrolPoint, onTargetSeen, onTargetLost.",
+                    "\"): Agent.GetState, SetState, MoveTo, Stop, CanSee. Events: onStateEnter, onPatrolPoint, "
+                    "onTargetSeen, onTargetLost.",
                 color::textFaint);
-        report("agent", "agent: " + name + " enabled " + (ag.startEnabled ? "on" : "off") + " speed " + fmtShort(ag.moveSpeed) +
-                            " stop " + fmtShort(ag.stopDistance) + " vision " + (ag.vision ? "on" : "off") + " range " +
-                            fmtShort(ag.visionRange) + " fov " + fmtShort(ag.fov) + " depth " + std::to_string(ag.visionRegionDepth) +
-                            " hearing " + fmtShort(ag.hearingRange) + " alert " + std::to_string(ag.alertTimeout) + " waypoints " +
-                            std::to_string(ag.waypoints.size()) + " clips " + clipLine + " bytes " + std::to_string(bytes) +
-                            " warnings " + std::to_string(warns.size()));
+        report("agent", "agent: " + name + " enabled " + (ag.startEnabled ? "on" : "off") + " speed " +
+                            fmtShort(ag.moveSpeed) + " stop " + fmtShort(ag.stopDistance) + " vision " +
+                            (ag.vision ? "on" : "off") + " range " + fmtShort(ag.visionRange) + " fov " +
+                            fmtShort(ag.fov) + " depth " + std::to_string(ag.visionRegionDepth) + " hearing " +
+                            fmtShort(ag.hearingRange) + " alert " + std::to_string(ag.alertTimeout) + " waypoints " +
+                            std::to_string(ag.waypoints.size()) + " clips " + clipLine + " bytes " +
+                            std::to_string(bytes) + " warnings " + std::to_string(warns.size()));
         sectionEnd(top);
     }
 }
@@ -257,7 +294,9 @@ void pathSection(ObjectInspector& cx) {
         const std::string name = o->name;
         top = y;
         compSection("s_path", editor::ComponentKind::Path);
-        auto caption = [&](const std::string& id, const std::string& t, ImU32 col) { namedCaption(dl, f, x0, x1, y, id, t, col); };
+        auto caption = [&](const std::string& id, const std::string& t, ImU32 col) {
+            namedCaption(dl, f, x0, x1, y, id, t, col);
+        };
         // This object as the scene places it: the curve, and world <-> object space for new points.
         const splash::Object* self = doc.object(path);
         splash::FlatObject me{};
@@ -277,24 +316,27 @@ void pathSection(ObjectInspector& cx) {
         };
         toggleRow("pathclosed", "Closed", "Joins the last point back to the first, so a loop has no jump.", pc.closed,
                   [](splash::Object& ob) { ob.path->closed = !ob.path->closed; });
-        number("pathspeed", "Speed", "How fast followers ride it, in metres per second; a follower can set its own.", pc.speed, "m/s",
-               "pathspeed", 0, 100, [](splash::Object& ob, float v) { ob.path->speed = v; });
+        number("pathspeed", "Speed", "How fast followers ride it, in metres per second; a follower can set its own.",
+               pc.speed, "m/s", "pathspeed", 0, 100, [](splash::Object& ob, float v) { ob.path->speed = v; });
         {
             const char* modes[3] = {"Once", "Loop", "Ping-pong"};
             const int cur = int(pc.mode);
             const ImRect mr = row("lpathmode", "Mode",
-                                  "Once stops at the end. Loop starts over (an open path jumps back to its first point). Ping-pong turns round at each end.");
+                                  "Once stops at the end. Loop starts over (an open path jumps back to its first "
+                                  "point). Ping-pong turns round at each end.");
             nameRect("obj.pathmode", mr);
             const int pick = dropdownMenu("pathmode", mr, nullptr, modes[cur], {modes[0], modes[1], modes[2]}, cur);
             if (pick >= 0 && pick != cur)
                 doc.edit(path, [pick](splash::Object& ob) { ob.path->mode = splash::PathMode(pick); });
         }
-        toggleRow("pathauto", "Autostart", "Followers start riding when the scene loads. Off, they wait for Path.Start.", pc.autostart,
+        toggleRow("pathauto", "Autostart",
+                  "Followers start riding when the scene loads. Off, they wait for Path.Start.", pc.autostart,
                   [](splash::Object& ob) { ob.path->autostart = !ob.path->autostart; });
         {
-            const ImRect hr = row("lpathpts", "Points",
-                                  "The curve passes through these, in order, in the object's own space (they move with it). "
-                                  "Drag the numbered dots in the viewport to move them.");
+            const ImRect hr =
+                row("lpathpts", "Points",
+                    "The curve passes through these, in order, in the object's own space (they move with it). "
+                    "Drag the numbered dots in the viewport to move them.");
             const std::string count = std::to_string(pc.points.size());
             text(dl, ImVec2(hr.Min.x, centerY(f.regular, type::body, hr.Min.y, hr.Max.y)), f.regular, type::body,
                  pc.points.size() < 2 ? color::warn : color::textDim, count.c_str());
@@ -306,14 +348,16 @@ void pathSection(ObjectInspector& cx) {
                 const ImRect wrow(ImVec2(x0 + space::sm, y), ImVec2(x1 - space::sm, y + rowH));
                 y += rowH;
                 ptDrag.row(int(i), wrow, ImRect(wrow.Min, ImVec2(wrow.Min.x + 22, wrow.Max.y)), "Point " + label);
-                const ImRect wr = property(lid.c_str(), wrow, 22, label.c_str(), "A point, in the object's space, in metres.");
+                const ImRect wr =
+                    property(lid.c_str(), wrow, 22, label.c_str(), "A point, in the object's space, in metres.");
                 const float bs = 24, gap = 2;
                 const ImRect fr(wr.Min, ImVec2(wr.Max.x - 4 * (bs + gap), wr.Max.y));
                 const std::string wn = "obj.pathpt" + std::to_string(i);
                 nameVec3(wn, fr);
                 const splash::Vec3 p = pc.points[i];
                 float v[3] = {p.x, p.y, p.z};
-                commit(vec3Field("pathpt", fr, fmtFixed(p.x).c_str(), fmtFixed(p.y).c_str(), fmtFixed(p.z).c_str(), nullptr, v),
+                commit(vec3Field("pathpt", fr, fmtFixed(p.x).c_str(), fmtFixed(p.y).c_str(), fmtFixed(p.z).c_str(),
+                                 nullptr, v),
                        "pathpt" + std::to_string(i), [&, i](splash::Object& ob) {
                            if (i < ob.path->points.size()) ob.path->points[i] = {v[0], v[1], v[2]};
                        });
@@ -327,23 +371,30 @@ void pathSection(ObjectInspector& cx) {
                 nameRect(wn + ".up", ur);
                 nameRect(wn + ".down", dr);
                 nameRect(wn + ".del", xr);
-                if (iconButton("ins", ir, icon::plus, false, "Insert a point after this one, half way to the next", color::textDim, true))
+                if (iconButton("ins", ir, icon::plus, false, "Insert a point after this one, half way to the next",
+                               color::textDim, true))
                     doc.edit(path, [i](splash::Object& ob) {
                         std::vector<splash::Vec3>& pts = ob.path->points;
                         if (i >= pts.size()) return;
                         splash::Vec3 np;
-                        if (i + 1 < pts.size()) np = (pts[i] + pts[i + 1]) * 0.5f;
-                        else if (ob.path->closed && pts.size() > 1) np = (pts[i] + pts[0]) * 0.5f;
-                        else if (i > 0) np = pts[i] * 2.f - pts[i - 1];  // carry on the way the end points
-                        else np = pts[i] + splash::Vec3{1, 0, 0};
+                        if (i + 1 < pts.size())
+                            np = (pts[i] + pts[i + 1]) * 0.5f;
+                        else if (ob.path->closed && pts.size() > 1)
+                            np = (pts[i] + pts[0]) * 0.5f;
+                        else if (i > 0)
+                            np = pts[i] * 2.f - pts[i - 1];  // carry on the way the end points
+                        else
+                            np = pts[i] + splash::Vec3{1, 0, 0};
                         pts.insert(pts.begin() + long(i) + 1, np);
                     });
                 if (iconButton("up", ur, icon::arrowUp, false, "Move it earlier along the path", color::textDim, i > 0))
                     doc.edit(path, [i](splash::Object& ob) { std::swap(ob.path->points[i], ob.path->points[i - 1]); });
-                if (iconButton("down", dr, icon::arrowDown, false, "Move it later along the path", color::textDim, i + 1 < pc.points.size()))
+                if (iconButton("down", dr, icon::arrowDown, false, "Move it later along the path", color::textDim,
+                               i + 1 < pc.points.size()))
                     doc.edit(path, [i](splash::Object& ob) { std::swap(ob.path->points[i], ob.path->points[i + 1]); });
                 if (iconButton("del", xr, icon::trash, false, "Delete the point", color::textDim, true))
-                    doc.edit(path, [i](splash::Object& ob) { ob.path->points.erase(ob.path->points.begin() + long(i)); });
+                    doc.edit(path,
+                             [i](splash::Object& ob) { ob.path->points.erase(ob.path->points.begin() + long(i)); });
                 ImGui::PopID();
             }
             if (auto mv = ptDrag.end(dl))
@@ -361,22 +412,29 @@ void pathSection(ObjectInspector& cx) {
         {
             const ImRect cr = row("lpathlen", "Length", "Along the curve; a lap at the path's speed takes this long.");
             nameRect("obj.pathlen", cr);
-            const std::string t = fmtShort(curve.length) + " m, " + (pc.speed > 0 ? fmtShort(lap) + " s a lap" : std::string("not moving")) +
-                                  ", " + std::to_string(followers) + (followers == 1 ? " follower" : " followers");
-            text(dl, ImVec2(cr.Min.x, centerY(f.regular, type::body, cr.Min.y, cr.Max.y)), f.regular, type::body, color::textDim, t.c_str());
+            const std::string t = fmtShort(curve.length) + " m, " +
+                                  (pc.speed > 0 ? fmtShort(lap) + " s a lap" : std::string("not moving")) + ", " +
+                                  std::to_string(followers) + (followers == 1 ? " follower" : " followers");
+            text(dl, ImVec2(cr.Min.x, centerY(f.regular, type::body, cr.Min.y, cr.Max.y)), f.regular, type::body,
+                 color::textDim, t.c_str());
         }
-        if (pc.points.size() < 2) caption("obj.pathfew", "A path needs 2 points or more: nothing rides it yet.", color::warn);
+        if (pc.points.size() < 2)
+            caption("obj.pathfew", "A path needs 2 points or more: nothing rides it yet.", color::warn);
         if (pc.speed > 0 && lap * 30 * (pc.mode == splash::PathMode::PingPong ? 2 : 1) > float(splash::kPathMaxFrames))
-            caption("obj.pathlong", "A lap is longer than an animation plays (8191 frames, 4.5 minutes): followers moved by animation ride faster.",
+            caption("obj.pathlong",
+                    "A lap is longer than an animation plays (8191 frames, 4.5 minutes): followers moved by animation "
+                    "ride faster.",
                     color::warn);
         caption("obj.pathlua",
-                "Lua: Path.Start(\"" + name + "\"), Path.Stop, Path.IsRunning, Path.GetProgress (percent), Path.RideCamera(\"" + name +
+                "Lua: Path.Start(\"" + name +
+                    "\"), Path.Stop, Path.IsRunning, Path.GetProgress (percent), Path.RideCamera(\"" + name +
                     "\") and Path.StopCamera. Objects follow it with a Follow path component.",
                 color::textFaint);
         static const char* const kModeNames[3] = {"once", "loop", "pingpong"};
-        report("path", "path: " + name + " points " + std::to_string(pc.points.size()) + " closed " + (pc.closed ? "on" : "off") +
-                           " speed " + fmtShort(pc.speed) + " mode " + kModeNames[int(pc.mode)] + " autostart " +
-                           (pc.autostart ? "on" : "off") + " length " + fmtShort(curve.length) + " followers " + std::to_string(followers));
+        report("path", "path: " + name + " points " + std::to_string(pc.points.size()) + " closed " +
+                           (pc.closed ? "on" : "off") + " speed " + fmtShort(pc.speed) + " mode " +
+                           kModeNames[int(pc.mode)] + " autostart " + (pc.autostart ? "on" : "off") + " length " +
+                           fmtShort(curve.length) + " followers " + std::to_string(followers));
         sectionEnd(top);
     } else {
         report("path", std::string());
@@ -404,7 +462,9 @@ void followPathSection(ObjectInspector& cx) {
         const std::string name = o->name;
         top = y;
         compSection("s_followpath", editor::ComponentKind::FollowPath);
-        auto caption = [&](const std::string& id, const std::string& t, ImU32 col) { namedCaption(dl, f, x0, x1, y, id, t, col); };
+        auto caption = [&](const std::string& id, const std::string& t, ImU32 col) {
+            namedCaption(dl, f, x0, x1, y, id, t, col);
+        };
         std::vector<std::string> paths;
         for (const splash::FlatObject& fo : splash::flatten(doc.scene()))
             if (fo.object->path && fo.object != o) paths.push_back(fo.object->name);
@@ -417,7 +477,9 @@ void followPathSection(ObjectInspector& cx) {
             }
             std::vector<const char*> items;
             for (const std::string& l : labels) items.push_back(l.c_str());
-            const std::string shown = fp.path.empty() ? std::string("None") : at < 0 ? fp.path + "  (no such path)" : fp.path;
+            const std::string shown = fp.path.empty() ? std::string("None")
+                                      : at < 0        ? fp.path + "  (no such path)"
+                                                      : fp.path;
             const ImRect rr = row("lfollowpath", "Path", "The object with the Path component to ride.");
             nameRect("obj.followpath", rr);
             const int pick = dropdownMenu("followpath", rr, icon::move, shown.c_str(), items, at);
@@ -426,23 +488,29 @@ void followPathSection(ObjectInspector& cx) {
                 doc.edit(path, [pn](splash::Object& ob) { ob.followPath->path = pn; });
             }
         }
-        number("followspeed", "Speed", "Metres per second; 0 rides at the path's own speed.", fp.speed, "m/s", "followspeed", 0, 100,
-               [](splash::Object& ob, float v) { ob.followPath->speed = v; });
-        number("followoffset", "Start offset", "Where on the path it starts, 0 (the first point) to 1 (the end): spread several followers out.",
-               fp.startOffset, "", "followoffset", 0, 1, [](splash::Object& ob, float v) { ob.followPath->startOffset = v; });
+        number("followspeed", "Speed", "Metres per second; 0 rides at the path's own speed.", fp.speed, "m/s",
+               "followspeed", 0, 100, [](splash::Object& ob, float v) { ob.followPath->speed = v; });
+        number("followoffset", "Start offset",
+               "Where on the path it starts, 0 (the first point) to 1 (the end): spread several followers out.",
+               fp.startOffset, "", "followoffset", 0, 1,
+               [](splash::Object& ob, float v) { ob.followPath->startOffset = v; });
         toggleRow("followface", "Face along", "Turns the object to face the way it rides (about Y only).", fp.faceAlong,
                   [](splash::Object& ob) { ob.followPath->faceAlong = !ob.followPath->faceAlong; });
         const bool byAgent = bool(o->agent);
         caption("obj.followhow",
-                byAgent ? "It has an Agent: on the PS1 it walks the nav regions to points along the path, at the agent's speed unless this one is set."
-                        : "On the PS1 it rides a looping animation the export bakes (64 keys a lap): Path.SetProgress cannot jump it.",
+                byAgent ? "It has an Agent: on the PS1 it walks the nav regions to points along the path, at the "
+                          "agent's speed unless this one is set."
+                        : "On the PS1 it rides a looping animation the export bakes (64 keys a lap): Path.SetProgress "
+                          "cannot jump it.",
                 color::textFaint);
         if (!fp.path.empty() && std::find(paths.begin(), paths.end(), fp.path) == paths.end())
-            caption("obj.followmissing", "No path named '" + fp.path + "' in this scene: it stays where it is.", color::warn);
-        if (!byAgent && !o->mesh) caption("obj.followmesh", "It has no mesh: the console has nothing to move.", color::warn);
-        report("follow", "follow: " + name + " path " + (fp.path.empty() ? std::string("-") : fp.path) + " speed " + fmtShort(fp.speed) +
-                             " offset " + fmtShort(fp.startOffset) + " face " + (fp.faceAlong ? "on" : "off") + " by " +
-                             (byAgent ? "agent" : "animation"));
+            caption("obj.followmissing", "No path named '" + fp.path + "' in this scene: it stays where it is.",
+                    color::warn);
+        if (!byAgent && !o->mesh)
+            caption("obj.followmesh", "It has no mesh: the console has nothing to move.", color::warn);
+        report("follow", "follow: " + name + " path " + (fp.path.empty() ? std::string("-") : fp.path) + " speed " +
+                             fmtShort(fp.speed) + " offset " + fmtShort(fp.startOffset) + " face " +
+                             (fp.faceAlong ? "on" : "off") + " by " + (byAgent ? "agent" : "animation"));
         sectionEnd(top);
     } else {
         report("follow", std::string());

@@ -84,7 +84,7 @@ std::string findError(std::string_view needle, const FindOptions& o);
 std::string preserveCase(std::string_view matched, std::string_view with);
 
 class Buffer {
-public:
+  public:
     Buffer() : m_lines(1) {}
 
     // Replaces everything and forgets the undo history.
@@ -146,7 +146,8 @@ public:
     uint64_t revision() const { return m_revision; }
 
     // Next match of `needle` from `from` (wrapping around), or nothing.
-    std::optional<std::pair<Pos, Pos>> find(std::string_view needle, Pos from, bool forward, const FindOptions& o) const;
+    std::optional<std::pair<Pos, Pos>> find(std::string_view needle, Pos from, bool forward,
+                                            const FindOptions& o) const;
     int countMatches(std::string_view needle, const FindOptions& o) const;
     // Every match, in order and not overlapping.
     std::vector<std::pair<Pos, Pos>> matches(std::string_view needle, const FindOptions& o) const;
@@ -167,7 +168,7 @@ public:
 
     static constexpr int kTab = 4;
 
-private:
+  private:
     struct Edit {
         Pos at;
         std::string removed, inserted;
@@ -203,9 +204,9 @@ private:
 // --- Highlighting -----------------------------------------------------------
 
 enum class Tok : uint8_t {
-    Text,       // whitespace
-    Keyword,    // local, function, if, ...
-    Constant,   // nil, true, false, self
+    Text,      // whitespace
+    Keyword,   // local, function, if, ...
+    Constant,  // nil, true, false, self
     Identifier,
     Function,   // a name being called or defined
     Api,        // psxsplash or library table or global: Entity, print
@@ -214,7 +215,7 @@ enum class Tok : uint8_t {
     String,
     Comment,
     Operator,
-    Error,      // an unfinished string
+    Error,  // an unfinished string
 };
 
 struct Token {
@@ -298,12 +299,13 @@ struct SceneTable {
 // its names that are one word), otherwise keywords,
 // globals, the API and the file's own names. Best match first; empty
 // prefixes only complete members (or everything when `force`).
-Completions complete(const std::vector<std::string>& lines, Pos p, bool force = false, const std::vector<SceneTable>& scene = {});
+Completions complete(const std::vector<std::string>& lines, Pos p, bool force = false,
+                     const std::vector<SceneTable>& scene = {});
 
 // --- Script files -----------------------------------------------------------
 
 class Script {
-public:
+  public:
     // A file that does not exist yet opens empty; saving creates it.
     bool open(const std::filesystem::path& file, std::string* error);
     bool save(std::string* error);
@@ -338,12 +340,14 @@ public:
 
     Buffer buffer;
 
-private:
+  private:
     struct Stamp {
         bool exists = false;
         std::filesystem::file_time_type time{};
         uintmax_t size = 0;
-        friend bool operator==(const Stamp& a, const Stamp& b) { return a.exists == b.exists && a.time == b.time && a.size == b.size; }
+        friend bool operator==(const Stamp& a, const Stamp& b) {
+            return a.exists == b.exists && a.time == b.time && a.size == b.size;
+        }
     };
     Stamp stamp() const;
     bool read(std::string* text, std::string* error) const;
@@ -351,7 +355,7 @@ private:
     std::filesystem::path m_path;
     Stamp m_stamp;
     std::string m_diskText;  // as last read or written, line endings and all
-    bool m_crlf = false;  // written back with the line endings it had
+    bool m_crlf = false;     // written back with the line endings it had
     uint64_t m_savedRevision = 0, m_checkedRevision = 0, m_tokenRevision = 0;
     Diagnostic m_diag;
     std::vector<std::vector<Token>> m_tokens;

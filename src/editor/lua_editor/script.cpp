@@ -1,5 +1,3 @@
-#include "editor/lua_editor.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -14,8 +12,9 @@
 #include <system_error>
 #include <unordered_map>
 
-#include "luacompile.hh"
+#include "editor/lua_editor.hh"
 #include "editor/lua_editor/internal.hh"
+#include "luacompile.hh"
 
 namespace editor::lua {
 
@@ -113,8 +112,10 @@ bool Script::reload(std::string* error) {
         auto posOf = [&](size_t off) {
             Pos p;
             for (size_t i = 0; i < off; ++i) {
-                if (old[i] == '\n') ++p.line, p.col = 0;
-                else ++p.col;
+                if (old[i] == '\n')
+                    ++p.line, p.col = 0;
+                else
+                    ++p.col;
             }
             return p;
         };
@@ -125,13 +126,18 @@ bool Script::reload(std::string* error) {
         };
         size_t cur = offOf(buffer.cursor());
         const long delta = (long)text.size() - (long)old.size();
-        if (cur >= old.size() - suf) cur += delta;
-        else if (cur > pre) cur = std::min(cur, text.size() - suf);
-        buffer.replace(posOf(pre), posOf(old.size() - suf), std::string_view(text).substr(pre, text.size() - suf - pre));
+        if (cur >= old.size() - suf)
+            cur += delta;
+        else if (cur > pre)
+            cur = std::min(cur, text.size() - suf);
+        buffer.replace(posOf(pre), posOf(old.size() - suf),
+                       std::string_view(text).substr(pre, text.size() - suf - pre));
         Pos at;
         for (size_t i = 0; i < cur && i < text.size(); ++i) {
-            if (text[i] == '\n') ++at.line, at.col = 0;
-            else ++at.col;
+            if (text[i] == '\n')
+                ++at.line, at.col = 0;
+            else
+                ++at.col;
         }
         buffer.moveTo(buffer.clamp(at));
     }
@@ -199,4 +205,3 @@ const std::vector<std::vector<Token>>& Script::tokens() {
 }
 
 }  // namespace editor::lua
-

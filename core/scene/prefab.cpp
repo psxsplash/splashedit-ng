@@ -13,7 +13,8 @@ Prefab readPrefabJson(const json& j, const std::string& where) {
     if (!j.contains("version") || !j["version"].is_number_integer()) fail(where + ": missing or invalid \"version\"");
     const auto v = j["version"].get<int64_t>();
     if (v < 1 || v > kPrefabVersion)
-        fail(where + ": prefab version " + std::to_string(v) + ", this build reads up to " + std::to_string(kPrefabVersion));
+        fail(where + ": prefab version " + std::to_string(v) + ", this build reads up to " +
+             std::to_string(kPrefabVersion));
     if (!j.contains("root") || !j["root"].is_object()) fail(where + ": the prefab has no root object");
     Prefab p;
     p.root = readObject(j["root"]);
@@ -146,7 +147,8 @@ struct Resolver {
         }
         const Transform& from = p->root.transform;
         const bool same = from.position == world.pos && from.scale == world.scale && from.rotation.x == world.rot.x &&
-                          from.rotation.y == world.rot.y && from.rotation.z == world.rot.z && from.rotation.w == world.rot.w;
+                          from.rotation.y == world.rot.y && from.rotation.z == world.rot.z &&
+                          from.rotation.w == world.rot.w;
         if (!same) moveWaypoints(content, from, world);
         content.name = std::move(o.name);
         content.active = o.active;
@@ -230,13 +232,16 @@ std::vector<std::string> prefabNameWarnings(const Scene& scene) {
         if (holders.size() < 2 || !fromPrefab) continue;
         std::string where, prefab;
         for (const Named* h : holders) {
-            where += (where.empty() ? "" : ", ") + (h->instance && h->instance != h->object ? "in " + h->instance->name : std::string("in the scene"));
+            where +=
+                (where.empty() ? "" : ", ") +
+                (h->instance && h->instance != h->object ? "in " + h->instance->name : std::string("in the scene"));
             if (prefab.empty() && h->instance && h->instance != h->object) prefab = h->instance->prefab;
         }
         std::string users;
         for (size_t i = 0; i < by.size(); ++i) users += (i ? (i + 1 == by.size() ? " and " : ", ") : "") + by[i];
-        out.push_back("Prefab " + prefab + ": " + std::to_string(holders.size()) + " objects are named '" + name + "' (" + where +
-                      ") and " + users + " refers to it by name, so only one of them is meant. Unpack an instance and rename it.");
+        out.push_back("Prefab " + prefab + ": " + std::to_string(holders.size()) + " objects are named '" + name +
+                      "' (" + where + ") and " + users +
+                      " refers to it by name, so only one of them is meant. Unpack an instance and rename it.");
     }
     return out;
 }

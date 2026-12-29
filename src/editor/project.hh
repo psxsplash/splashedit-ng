@@ -13,9 +13,9 @@
 #include <vector>
 
 #include "disc.hh"
-#include "player.hh"
 #include "editor/document.hh"
 #include "import.hh"
+#include "player.hh"
 
 namespace editor {
 
@@ -52,8 +52,8 @@ bool saveVramSettings(const std::filesystem::path& project, const splash::VramSe
 // The project's disc settings: `project`/disc.json (see splash::DiscSettings:
 // the volume name, the licence, the music and the boot logo). loadDiscSettings
 // reads it; a missing or unreadable file, or an empty `project`, reads as the
-// defaults (volume from the title, the psxsplash licence, boot logo on). saveDiscSettings writes it whole; false when it
-// cannot be written. Export passes it to the disc writer.
+// defaults (volume from the title, the psxsplash licence, boot logo on). saveDiscSettings writes it whole; false when
+// it cannot be written. Export passes it to the disc writer.
 splash::DiscSettings loadDiscSettings(const std::filesystem::path& project);
 bool saveDiscSettings(const std::filesystem::path& project, const splash::DiscSettings& s);
 
@@ -123,7 +123,7 @@ std::filesystem::path projectStartScene(const std::filesystem::path& dir);
 // holding / \ or :, or one whose file is there already is refused. On
 // success `scene` is the new file, relative to `project`.
 NewProject createScene(const std::filesystem::path& project, const std::string& name,
-                            const std::filesystem::path& openScene);
+                       const std::filesystem::path& openScene);
 
 // `name` as a file name stem any file system takes: characters Windows
 // refuses (< > : " / \ | ? * and control characters) dropped, spaces and
@@ -135,22 +135,23 @@ std::string safeFileStem(const std::string& name);
 // `sceneStem`, else "disc"; each through safeFileStem.
 std::string exportFileStem(const std::filesystem::path& project, const std::string& sceneStem);
 
-
 // Where Save As may put a scene: inside `project`, since every asset path in
 // it is relative to the project folder. Returns the path relative to the
 // project (with a .scene extension added if missing), or nullopt outside it.
-std::optional<std::filesystem::path> sceneInProject(const std::filesystem::path& project, const std::filesystem::path& file);
+std::optional<std::filesystem::path> sceneInProject(const std::filesystem::path& project,
+                                                    const std::filesystem::path& file);
 
 // A file picked for an asset field, as the project-relative path the scene
 // stores. A file already inside `project` is used where it is; one outside is
 // copied into `project`/`folder`, reusing an identical file of the same name
 // and numbering the copy ("rock_2.png") when a different one is there.
 struct AdoptedAsset {
-    std::string path;   // project-relative, '/'-separated; empty on failure
+    std::string path;  // project-relative, '/'-separated; empty on failure
     bool copied = false;
     std::string error;  // empty on success
 };
-AdoptedAsset adoptAsset(const std::filesystem::path& project, const std::filesystem::path& file, const std::string& folder);
+AdoptedAsset adoptAsset(const std::filesystem::path& project, const std::filesystem::path& file,
+                        const std::string& folder);
 
 // A new script for an object's Script component or the scene's own script,
 // for the inspector's New blocks and New Lua buttons, in either language: a
@@ -262,8 +263,8 @@ struct Reimported {
     splash::ImportedModel model;
     int objects = 0;  // top-level objects whose tree changed
 };
-Reimported reimportModel(Document& doc, const std::filesystem::path& model, std::optional<bool> wasMerged = std::nullopt,
-                         const std::filesystem::path& converted = {});
+Reimported reimportModel(Document& doc, const std::filesystem::path& model,
+                         std::optional<bool> wasMerged = std::nullopt, const std::filesystem::path& converted = {});
 // placeModel and reimportModel keep the import's warnings, all of them, in the
 // document under the model's project path (Document::importWarnings), the
 // last import of a model replacing the ones before.
@@ -300,23 +301,25 @@ struct StagedModel {
     std::filesystem::path read;     // what importModel reads (a .blend's GLB, the sidecar's source, or `file`)
     std::filesystem::path copy;     // the model in the project; for a placed model, where its copy goes
     bool reimport = false;
-    bool adopt = false;             // `file` is copied to `copy` when applied
-    bool inside = false;            // `file` is in the project already
+    bool adopt = false;   // `file` is copied to `copy` when applied
+    bool inside = false;  // `file` is in the project already
     bool hadSidecar = false;
-    bool outputsThere = false;      // models/<name>.mesh or models/<name>/ was there when it was staged
+    bool outputsThere = false;  // models/<name>.mesh or models/<name>/ was there when it was staged
     splash::ImportSettings settings;
-    StagingFolder staging;          // the temporary folder; empty when there is none
-    std::string error;              // empty while it is going well
-    splash::ImportedModel model;    // once built
+    StagingFolder staging;        // the temporary folder; empty when there is none
+    std::string error;            // empty while it is going well
+    splash::ImportedModel model;  // once built
 };
-StagedModel stagePlace(const Document& doc, const std::filesystem::path& file, const std::filesystem::path& converted = {});
-StagedModel stageReimport(const Document& doc, const std::filesystem::path& model, const std::filesystem::path& converted = {});
+StagedModel stagePlace(const Document& doc, const std::filesystem::path& file,
+                       const std::filesystem::path& converted = {});
+StagedModel stageReimport(const Document& doc, const std::filesystem::path& model,
+                          const std::filesystem::path& converted = {});
 // With `progress`, the build can be followed and cancelled from another
 // thread (see splash::importModel); cancelled, it ends with an error.
 void buildStaged(StagedModel& staged, splash::ImportProgress* progress = nullptr);
 void discardStaged(StagedModel& staged);
-PlacedModel applyPlace(Document& doc, StagedModel& staged, const std::optional<ObjectPath>& replace, const ObjectPath& at,
-                       splash::Vec3 position);
+PlacedModel applyPlace(Document& doc, StagedModel& staged, const std::optional<ObjectPath>& replace,
+                       const ObjectPath& at, splash::Vec3 position);
 Reimported applyReimport(Document& doc, StagedModel& staged, std::optional<bool> wasMerged = std::nullopt);
 
 // Removes the temporary folders a build left in `dir` (the system temp folder

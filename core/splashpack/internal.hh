@@ -3,8 +3,6 @@
 // Shared by the files that make up the splashpack writer. Everything here
 // was file-local to core/splashpack.cpp.
 
-#include "splashpack.hh"
-
 #include <algorithm>
 #include <array>
 #include <cfloat>
@@ -19,27 +17,29 @@
 #include <set>
 #include <sstream>
 #include <tuple>
+
 #include "audio.hh"
 #include "background.hh"
 #include "binwriter.hh"
 #include "blocks.hh"
 #include "budget.hh"
-#include "decal.hh"
 #include "bvh.hh"
-#include "reverb.hh"
-#include "rooms.hh"
+#include "decal.hh"
+#include "facing.hh"
 #include "font.hh"
 #include "luacompile.hh"
 #include "luascan.hh"
 #include "navregion.hh"
-#include "path.hh"
-#include "strings.hh"
 #include "particles.hh"
+#include "path.hh"
+#include "reverb.hh"
+#include "rooms.hh"
 #include "shadow.hh"
 #include "skin.hh"
-#include "facing.hh"
-#include "texture.hh"
+#include "splashpack.hh"
+#include "strings.hh"
 #include "terrain.hh"
+#include "texture.hh"
 #include "vrampacker.hh"
 #include "walkin.hh"
 #include "worldstream.hh"
@@ -58,9 +58,9 @@ struct PsxVert {
 
 struct PsxTri {
     PsxVert v[3];
-    int textureIndex;     // -1 = untextured
-    bool shine = false;   // drawn again through the object's reflection texture (Tri flag 0x4)
-    bool decal = false;   // a decal piece (core/decal.hh): Tri flag 0x8
+    int textureIndex;             // -1 = untextured
+    bool shine = false;           // drawn again through the object's reflection texture (Tri flag 0x4)
+    bool decal = false;           // a decal piece (core/decal.hh): Tri flag 0x8
     Blend blend = Blend::Opaque;  // Tri flag 0x10, and the GPU's blend mode in the two bits above it
     uint32_t normals12[2] = {};   // v1's and v2's normals, 20 bits each (packVertexNormal), 0 = v0's for all three
 };
@@ -77,21 +77,21 @@ struct SceneLight {
 
 // A terrain as psxsplash's terrain table holds it (src/terrain.hh there).
 struct HeightmapOut {
-    int cells = 0;                          // per side, a multiple of 16
-    int32_t originX = 0, originZ = 0;       // the grid's corner from the object, raw units
-    int32_t cellX = 0, cellZ = 0;           // 1/65536 raw units
-    std::vector<int16_t> heights;           // (cells + 1)^2, raw units, Y down
-    std::vector<uint8_t> colours;           // (cells + 1)^2, an index in palette
-    std::vector<uint8_t> layers;            // cells^2
+    int cells = 0;                     // per side, a multiple of 16
+    int32_t originX = 0, originZ = 0;  // the grid's corner from the object, raw units
+    int32_t cellX = 0, cellZ = 0;      // 1/65536 raw units
+    std::vector<int16_t> heights;      // (cells + 1)^2, raw units, Y down
+    std::vector<uint8_t> colours;      // (cells + 1)^2, an index in palette
+    std::vector<uint8_t> layers;       // cells^2
     struct Layer {
         std::array<std::array<uint8_t, 3>, 256> palette{};
-        int texture = -1;                   // in finalTextures once they are packed, -1 untextured
+        int texture = -1;  // in finalTextures once they are packed, -1 untextured
     };
     std::vector<Layer> layer;
-    int tileShift = 0;                      // a texture copy spans 1 << tileShift cells
-    int lodCells = 0;                       // quads of one cell are drawn up to here
-    int quadBudget = 0;                     // quads a frame the engine stays under where it can
-    int maxQuads = 0;                       // most quads a frame
+    int tileShift = 0;   // a texture copy spans 1 << tileShift cells
+    int lodCells = 0;    // quads of one cell are drawn up to here
+    int quadBudget = 0;  // quads a frame the engine stays under where it can
+    int maxQuads = 0;    // most quads a frame
 };
 
 struct ExpObject {
@@ -101,16 +101,16 @@ struct ExpObject {
     const Mesh* mesh;
     std::vector<PsxTexture*> textures;  // per-material list as built, before packing
     std::vector<PsxTri> tris;
-    std::vector<PsxTexture*> finalTextures;  // deduplicated, after packing
-    std::vector<int> vertexBone;             // skinned only: bone per mesh vertex
-    std::vector<uint8_t> triBones;           // skinned only: bone per Tri vertex, Tri order
-    std::vector<Vec3> triPositions;          // mesh-space corners of each Tri, Tri order (BVH input)
-    std::vector<DecalTriangle> drawn;        // each Tri as decals see it, wound as drawn; emptied by addDecals
-    bool dynamicLit = false;                 // runtime point lights are applied on the console
-    bool dynamicLitSmooth = false;           // per vertex instead of per triangle
-    std::optional<Bounds> pieceBounds{};     // streaming cut this object: mesh-space bounds of its part
-    const Shine* shine = nullptr;            // the shine the object draws (its first shiny material's)
-    PsxTexture* shineTexture = nullptr;      // its reflection texture, every texel STP
+    std::vector<PsxTexture*> finalTextures;   // deduplicated, after packing
+    std::vector<int> vertexBone;              // skinned only: bone per mesh vertex
+    std::vector<uint8_t> triBones;            // skinned only: bone per Tri vertex, Tri order
+    std::vector<Vec3> triPositions;           // mesh-space corners of each Tri, Tri order (BVH input)
+    std::vector<DecalTriangle> drawn;         // each Tri as decals see it, wound as drawn; emptied by addDecals
+    bool dynamicLit = false;                  // runtime point lights are applied on the console
+    bool dynamicLitSmooth = false;            // per vertex instead of per triangle
+    std::optional<Bounds> pieceBounds{};      // streaming cut this object: mesh-space bounds of its part
+    const Shine* shine = nullptr;             // the shine the object draws (its first shiny material's)
+    PsxTexture* shineTexture = nullptr;       // its reflection texture, every texel STP
     std::shared_ptr<HeightmapOut> heightmap;  // a terrain the engine draws from its grid; it has no tris
 };
 
@@ -120,12 +120,12 @@ struct RuntimeLight {
     const FlatObject* flat;
     const LightComponent* light;
 };
-constexpr int kMaxSceneTerrains = 4;     // MAX_SCENE_TERRAINS in psxsplash terrain.hh
-constexpr size_t kMaxSceneLights = 16;   // MAX_SCENE_LIGHTS in psxsplash lightmath.hh
+constexpr int kMaxSceneTerrains = 4;    // MAX_SCENE_TERRAINS in psxsplash terrain.hh
+constexpr size_t kMaxSceneLights = 16;  // MAX_SCENE_LIGHTS in psxsplash lightmath.hh
 // psxsplash screenfx.cpp kMaskY: its dither masks (32 words) and CLUT (16) at x 960..1007, rows 456-463.
 constexpr int kScreenFxMaskY = 456;
 constexpr size_t kMaxLightsPerMesh = 4;  // MAX_LIGHTS_PER_MESH
-constexpr size_t kSpuStart = 0x1010;      // SPU_RAM_START in psxsplash audiomanager.hh
+constexpr size_t kSpuStart = 0x1010;     // SPU_RAM_START in psxsplash audiomanager.hh
 
 // One region of the stream table: (object index, triangle count) per part, in
 // .geo order.
@@ -150,7 +150,8 @@ struct BakedAxis {
 
 // ---- cutscenes and animations (cutscene.hh, animation.hh, splashpack.cpp in psxsplash)
 
-constexpr int kMaxCutscenes = 16, kMaxCutsceneTracks = 16, kMaxAnimTracks = 8, kMaxKeyframes = 64, kMaxAudioEvents = 64, kMaxSkinEvents = 16;
+constexpr int kMaxCutscenes = 16, kMaxCutsceneTracks = 16, kMaxAnimTracks = 8, kMaxKeyframes = 64, kMaxAudioEvents = 64,
+              kMaxSkinEvents = 16;
 
 // A cutscene or an animation. The two share the track, keyframe and skin event
 // layouts; an animation has no audio events and a shorter header.
@@ -222,7 +223,8 @@ void buildTris(ExpObject& e, float gte, const std::vector<SceneLight>& lights, C
 // flag 0x2), which leaves its transparent texels alone.
 inline bool foggedByMask(const PsxTexture& tex, const VramLayout& vram) {
     return tex.cutout && tex.hasPalette &&
-           ((tex.bitDepth == BitDepth::Bpp4 && vram.fogMaskClut4 >= 0) || (tex.bitDepth == BitDepth::Bpp8 && vram.fogMaskClut8 >= 0));
+           ((tex.bitDepth == BitDepth::Bpp4 && vram.fogMaskClut4 >= 0) ||
+            (tex.bitDepth == BitDepth::Bpp8 && vram.fogMaskClut8 >= 0));
 }
 
 // Why psxsplash cannot draw the object's terrain from its grid, empty when it
@@ -273,18 +275,19 @@ BakedAxis bakeAxis(float amin, float amax, int pos, int size, int res);
 void writeUi(BinWriter& w, size_t tableOffsetPos, const std::vector<UICanvas>& canvases,
              const std::vector<std::vector<PsxTexture*>>& uiTextures, const std::vector<FontSheet>& sheets,
              const std::vector<std::array<int, 2>>& fontVram, const std::map<std::string, int>& fontIndex,
-             const VramSettings& vs, const std::vector<std::vector<int>>& uiSheets, const std::vector<SpriteSheet>& spriteSheets,
-             const std::vector<PsxTexture*>& spriteTextures, const std::vector<uint32_t>* fontDataOffsets = nullptr);
+             const VramSettings& vs, const std::vector<std::vector<int>>& uiSheets,
+             const std::vector<SpriteSheet>& spriteSheets, const std::vector<PsxTexture*>& spriteTextures,
+             const std::vector<uint32_t>* fontDataOffsets = nullptr);
 
 void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Sequence>& cutscenes, bool animation,
                     const std::vector<std::string>& objectNames, const std::set<std::string>& offObjectNames,
-                    const std::vector<std::string>& clipNames, const std::vector<SkinTarget>& skinTargets, const std::vector<UICanvas>& canvases,
-                    const std::vector<std::string>& lightNames, const std::vector<std::string>& particleNames,
-                    int roomCount, const std::vector<TimelineEvent>& events,
-                    const VramSettings& vs, float gte, ExportResult& res);
+                    const std::vector<std::string>& clipNames, const std::vector<SkinTarget>& skinTargets,
+                    const std::vector<UICanvas>& canvases, const std::vector<std::string>& lightNames,
+                    const std::vector<std::string>& particleNames, int roomCount,
+                    const std::vector<TimelineEvent>& events, const VramSettings& vs, float gte, ExportResult& res);
 
-uint32_t orderingTableNeed(const Scene& scene, const std::vector<ExpObject>& objs, float gte, const std::vector<Vec3>& eyes,
-                                  float eyeAbove);
+uint32_t orderingTableNeed(const Scene& scene, const std::vector<ExpObject>& objs, float gte,
+                           const std::vector<Vec3>& eyes, float eyeAbove);
 
 uint32_t clutCycleBumpBytes(const VramLayout& vram);
 
@@ -293,7 +296,7 @@ struct BumpNeed {
     uint64_t world, ui;
 };
 BumpNeed bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& objs, const std::vector<bool>& streamed,
-                                  uint64_t streamTris, const std::vector<UICanvas>& canvases, const VramLayout& vram);
+                           uint64_t streamTris, const std::vector<UICanvas>& canvases, const VramLayout& vram);
 
 uint32_t screenLayersBumpBytes(const Scene& scene, bool lua, bool screenTracks);
 
@@ -301,10 +304,10 @@ size_t writeSpriteTable(BinWriter& w, size_t tableOffsetPos, const std::vector<S
                         const std::vector<PsxTexture*>& textures);
 
 ExportResult exportSplashpackPaths(const Scene& scene, const fs::path& root, const fs::path& out,
-                                          const ExportOptions& options, const StringsBake& sb);
+                                   const ExportOptions& options, const StringsBake& sb);
 
 ExportResult exportSplashpackBaked(const Scene& scene, const fs::path& root, const fs::path& out,
-                                          const ExportOptions& projectOptions, const GeneratedLua* gen);
+                                   const ExportOptions& projectOptions, const GeneratedLua* gen);
 
 }  // namespace splashpack_detail
 

@@ -33,24 +33,29 @@ std::vector<Row> stackRows(State& st) {
     rows.push_back({Consoles::kPlay, "Play", "play", p.cons[0].emu.running(), false, unread(Consoles::kPlay, printed)});
     const uint64_t hw = p.hw.lineCount();
     if (hw > c.hwGone || p.hw.active())
-        rows.push_back({Consoles::kHardware, "Hardware", "hw", p.hw.active(), !p.hw.active(), unread(Consoles::kHardware, hw)});
+        rows.push_back(
+            {Consoles::kHardware, "Hardware", "hw", p.hw.active(), !p.hw.active(), unread(Consoles::kHardware, hw)});
     if (c.buildTotal > c.buildGone)
-        rows.push_back({Consoles::kBuild, "Build", "build", p.build.valid() || p.hwBuild.valid() || p.disc.valid(), true,
-                        unread(Consoles::kBuild, c.buildTotal)});
+        rows.push_back({Consoles::kBuild, "Build", "build", p.build.valid() || p.hwBuild.valid() || p.disc.valid(),
+                        true, unread(Consoles::kBuild, c.buildTotal)});
     for (const auto& t : c.terminals)
         rows.push_back({t->id, "Terminal " + std::to_string(t->id - Consoles::kTerminals + 1),
                         "term" + std::to_string(t->id - Consoles::kTerminals + 1), t->shell.running(), true,
                         unread(t->id, t->shell.lineCount())});
-    if (std::none_of(rows.begin(), rows.end(), [&](const Row& r) { return r.id == c.selected; })) c.selected = Consoles::kPlay;
+    if (std::none_of(rows.begin(), rows.end(), [&](const Row& r) { return r.id == c.selected; }))
+        c.selected = Consoles::kPlay;
     return rows;
 }
 
 void removeConsole(State& st, int id) {
     State::Play& p = st.play;
     Consoles& c = p.consoles;
-    if (id == Consoles::kHardware) p.hwLog.clearedAt = c.hwGone = p.hw.lineCount();
-    else if (id == Consoles::kBuild) c.buildLog.clearedAt = c.buildGone = c.buildTotal;
-    else std::erase_if(c.terminals, [&](const auto& t) { return t->id == id; });
+    if (id == Consoles::kHardware)
+        p.hwLog.clearedAt = c.hwGone = p.hw.lineCount();
+    else if (id == Consoles::kBuild)
+        c.buildLog.clearedAt = c.buildGone = c.buildTotal;
+    else
+        std::erase_if(c.terminals, [&](const auto& t) { return t->id == id; });
     c.seen.erase(id);
     if (c.selected == id) c.selected = c.terminals.empty() ? Consoles::kPlay : c.terminals.back()->id;
 }
@@ -62,8 +67,10 @@ void addTerminal(State& st, const editor::Document& doc) {
     while (terminalOf(c, t->id)) t->id++;
     std::string error;
     const std::string dir = utf8(doc.projectRoot());
-    if (!t->shell.startShell(dir, &error)) t->shell.note("Cannot start a shell: " + error);
-    else if (!dir.empty()) t->shell.note("In " + dir);
+    if (!t->shell.startShell(dir, &error))
+        t->shell.note("Cannot start a shell: " + error);
+    else if (!dir.empty())
+        t->shell.note("In " + dir);
     t->focus = true;
     c.selected = t->id;
     c.terminals.push_back(std::move(t));
@@ -91,7 +98,8 @@ void terminalPane(State& st, Consoles::Terminal& t, float footH) {
     const float width = ImGui::GetContentRegionAvail().x;
     if (!t.shell.running()) {
         text(dl, ImVec2(at.x, at.y + (rowH - type::body) * 0.5f), f.regular, type::body, color::textFaint,
-             t.shell.exitCode() ? ("The shell ended with code " + std::to_string(*t.shell.exitCode())).c_str() : "The shell is not running");
+             t.shell.exitCode() ? ("The shell ended with code " + std::to_string(*t.shell.exitCode())).c_str()
+                                : "The shell is not running");
         ImGui::Dummy(ImVec2(width, rowH));
         return;
     }
@@ -116,9 +124,9 @@ void terminalPane(State& st, Consoles::Terminal& t, float footH) {
     t.focus = false;
     char buf[1024];
     std::snprintf(buf, sizeof buf, "%s", t.typed.c_str());
-    const bool enter = ImGui::InputTextWithHint(("##" + who + "in").c_str(), "Type a command, Enter runs it", buf,
-                                                sizeof buf, ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackHistory,
-                                                recall, &t);
+    const bool enter = ImGui::InputTextWithHint(
+        ("##" + who + "in").c_str(), "Type a command, Enter runs it", buf, sizeof buf,
+        ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackHistory, recall, &t);
     st.play.consoles.typing = ImGui::IsItemActive();
     nameRect(who + ".input", ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
     t.typed = buf;
@@ -169,7 +177,8 @@ void logBuild(State& st, const std::string& what, size_t scenes, const splash::E
     char at[16] = "";
     if (const std::tm* t = std::localtime(&now)) std::strftime(at, sizeof at, "%H:%M:%S", t);
     line(std::string(at) + " " + what + ", " + std::to_string(scenes) + (scenes == 1 ? " scene: " : " scenes: ") +
-         (r.ok() ? "done" : "failed") + ", " + std::to_string(r.warnings.size()) + (r.warnings.size() == 1 ? " warning" : " warnings"));
+         (r.ok() ? "done" : "failed") + ", " + std::to_string(r.warnings.size()) +
+         (r.warnings.size() == 1 ? " warning" : " warnings"));
     for (const std::string& m : r.warnings) line("warning: " + m);
     for (const std::string& m : r.errors) line("error: " + m);
     if (!r.ok()) c.selected = Consoles::kBuild;
@@ -209,22 +218,31 @@ void consoleStack(State& st, const editor::Document& doc, bool inWindow) {
     std::string line;
     for (size_t i = 0; i < rows.size(); i++) {
         const Row& w = rows[i];
-        const ImRect r(ImVec2(lo.x + space::sm, lo.y + float(i) * rowH), ImVec2(lo.x + lw, lo.y + float(i + 1) * rowH - 2));
+        const ImRect r(ImVec2(lo.x + space::sm, lo.y + float(i) * rowH),
+                       ImVec2(lo.x + lw, lo.y + float(i + 1) * rowH - 2));
         const ImRect bin(ImVec2(r.Max.x - rowH + 2, r.Min.y), r.Max);
         const std::string name = "console." + w.name;
         const Hit h = interact(name.c_str(), w.trash ? ImRect(r.Min, ImVec2(bin.Min.x, r.Max.y)) : r);
         nameRect(name, r);
         const bool on = c.selected == w.id;
-        if (on || h.hover > 0) ldl->AddRectFilled(r.Min, r.Max, on ? color::active : lerpColor(color::panel, color::hover, h.hover), radius::field);
-        ldl->AddCircleFilled(ImVec2(r.Min.x + 12, r.GetCenter().y), 3.5f, w.running ? color::good : w.unread ? color::accent : color::borderStrong, 12);
+        if (on || h.hover > 0)
+            ldl->AddRectFilled(r.Min, r.Max, on ? color::active : lerpColor(color::panel, color::hover, h.hover),
+                               radius::field);
+        ldl->AddCircleFilled(ImVec2(r.Min.x + 12, r.GetCenter().y), 3.5f,
+                             w.running  ? color::good
+                             : w.unread ? color::accent
+                                        : color::borderStrong,
+                             12);
         const std::string shown = cutTo(f.medium, type::caption, w.label, bin.Min.x - r.Min.x - 26);
-        text(ldl, ImVec2(r.Min.x + 22, r.Min.y + (r.GetHeight() - measure(f.medium, type::caption, shown.c_str()).y) * 0.5f), f.medium,
-             type::caption, on || w.unread ? color::text : color::textDim, shown.c_str());
+        text(ldl,
+             ImVec2(r.Min.x + 22, r.Min.y + (r.GetHeight() - measure(f.medium, type::caption, shown.c_str()).y) * 0.5f),
+             f.medium, type::caption, on || w.unread ? color::text : color::textDim, shown.c_str());
         if (w.trash) {
             if (iconButton((name + ".trash").c_str(), bin, icon::trash, false,
-                           w.id < Consoles::kTerminals ? "Remove this console. It comes back when something prints there."
-                           : w.running                 ? "Stop this terminal and what it runs, and remove it"
-                                                       : "Remove this terminal"))
+                           w.id < Consoles::kTerminals
+                               ? "Remove this console. It comes back when something prints there."
+                           : w.running ? "Stop this terminal and what it runs, and remove it"
+                                       : "Remove this terminal"))
                 gone = w.id;
             nameRect(name + ".trash", bin);
         }
@@ -236,7 +254,8 @@ void consoleStack(State& st, const editor::Document& doc, bool inWindow) {
     }
     const ImVec2 plus(lo.x + space::sm, lo.y + float(rows.size()) * rowH + space::xs);
     if (button("console.new", plus, icon::plus, "Terminal", ButtonKind::Ghost, nullptr,
-               "Open a command shell in the project's folder. It runs commands line by line; programs that take over the whole "
+               "Open a command shell in the project's folder. It runs commands line by line; programs that take over "
+               "the whole "
                "terminal do not work in it."))
         addTerminal(st, doc);
     const float bw = buttonWidth(icon::plus, "Terminal");
@@ -252,8 +271,9 @@ void consoleStack(State& st, const editor::Document& doc, bool inWindow) {
     dl->AddLine(ImVec2(list.Min.x, list.Min.y), ImVec2(list.Min.x, list.Max.y), color::border);
 
     ImGui::SetCursorScreenPos(o);
-    ImGui::BeginChild("##consolepane", ImVec2(room.x - listW - space::sm, room.y), ImGuiChildFlags_None,
-                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground);
+    ImGui::BeginChild(
+        "##consolepane", ImVec2(room.x - listW - space::sm, room.y), ImGuiChildFlags_None,
+        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBackground);
     const float footH = size::field + 6 + ImGui::GetStyle().ItemSpacing.y;
     bool footed = false;
     if (c.selected == Consoles::kPlay && (!p.cons[0].emu.output().empty() || p.relay)) {
@@ -274,7 +294,9 @@ void consoleStack(State& st, const editor::Document& doc, bool inWindow) {
     if (!footed) {
         const ImVec2 at(o.x, o.y + room.y - size::field - 6);
         ImGui::SetCursorScreenPos(at);
-        if (c.selected == Consoles::kHardware && p.hw.active() && button("stophw", at, icon::square, "Stop", ButtonKind::Secondary)) p.hw.stop();
+        if (c.selected == Consoles::kHardware && p.hw.active() &&
+            button("stophw", at, icon::square, "Stop", ButtonKind::Secondary))
+            p.hw.stop();
         if (!inWindow) consoleMoveButtons(st, at, true);
         ImGui::SetCursorScreenPos(at);
         ImGui::Dummy(ImVec2(1, size::field + 6));

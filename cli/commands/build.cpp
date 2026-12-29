@@ -1,6 +1,6 @@
 #include <bit>
-#include <cmath>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -10,13 +10,15 @@
 #include <iterator>
 #include <random>
 #include <stdexcept>
-#include <vector>
 #include <string>
+#include <vector>
 
-#include "luacompile.hh"
+#include "../common.h"
+#include "../parser.h"
 #include "audio.hh"
 #include "blocks.hh"
 #include "budget.hh"
+#include "commands.h"
 #include "disc.hh"
 #include "font.hh"
 #include "gpu_raster.hh"
@@ -24,16 +26,13 @@
 #include "import.hh"
 #include "licencesim.hh"
 #include "licencetmd.hh"
+#include "luacompile.hh"
 #include "player.hh"
 #include "project_file.hh"
-#include "webexport.hh"
 #include "splashpack.hh"
 #include "texture.hh"
 #include "unity_import.hh"
-
-#include "../common.h"
-#include "../parser.h"
-#include "commands.h"
+#include "webexport.hh"
 
 namespace fs = std::filesystem;
 
@@ -41,14 +40,15 @@ namespace cli {
 
 // splashpack-cli build <scene>... -o <dir> [--project <dir>] [--lua-bytecode]
 int cmdBuild(int argc, char** argv) {
-    Parser p("build", "Exports the scenes as one build: <dir>/scene_<i>.{splashpack,vram,spu,loading}, the files "
-                      "psxsplash's PCdrv loader opens (the game boots in scene 0), and <dir>/psxsplash.bin, the same "
-                      "files as the image psxsplash's archive loader reads over PCdrv, as Play does, with the "
-                      "songs the project lists.");
+    Parser p("build",
+             "Exports the scenes as one build: <dir>/scene_<i>.{splashpack,vram,spu,loading}, the files "
+             "psxsplash's PCdrv loader opens (the game boots in scene 0), and <dir>/psxsplash.bin, the same "
+             "files as the image psxsplash's archive loader reads over PCdrv, as Play does, with the "
+             "songs the project lists.");
     args::PositionalList<std::string> scenesArg(p.args, "scene", "the scenes, scene 0 first");
     args::ValueFlag<std::string> outArg(p.args, "dir", "the folder to write", {'o'});
-    args::ValueFlag<std::string> projectArg(p.args, "dir", "the project (default: the directory holding the first scene)",
-                                            {"project"});
+    args::ValueFlag<std::string> projectArg(
+        p.args, "dir", "the project (default: the directory holding the first scene)", {"project"});
     // always on: kept so older command lines still work
     args::Flag luaBytecodeArg(p.args, "lua-bytecode", "changes nothing: Lua is always stored compiled here",
                               {"lua-bytecode"});
@@ -78,7 +78,8 @@ int cmdBuild(int argc, char** argv) {
         const std::vector<splash::ExportResult> all = splash::exportBuild(ptrs, root, spk, opt);
         bool ok = true;
         for (size_t i = 0; i < all.size(); i++) {
-            const std::string tag = "scene " + std::to_string(i) + " (" + fs::path(scenePaths[i]).stem().string() + "): ";
+            const std::string tag =
+                "scene " + std::to_string(i) + " (" + fs::path(scenePaths[i]).stem().string() + "): ";
             for (auto& m : all[i].warnings) std::fprintf(stderr, "warning: %s%s\n", tag.c_str(), m.c_str());
             for (auto& m : all[i].errors) std::fprintf(stderr, "error: %s%s\n", tag.c_str(), m.c_str());
             ok = ok && all[i].ok();

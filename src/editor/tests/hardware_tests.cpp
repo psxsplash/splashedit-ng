@@ -204,7 +204,8 @@ void runUnirom(int offer) {
     std::vector<uint8_t> scene(3000);
     for (size_t i = 0; i < scene.size(); ++i) scene[i] = uint8_t(i * 7 + 1);
     {
-        std::ofstream(base / "scene_0.splashpack", std::ios::binary).write(reinterpret_cast<const char*>(scene.data()), scene.size());
+        std::ofstream(base / "scene_0.splashpack", std::ios::binary)
+            .write(reinterpret_cast<const char*>(scene.data()), scene.size());
     }
     // A program of a bit over two chunks.
     std::vector<uint8_t> exe(0x800 + 5000);
@@ -248,8 +249,9 @@ void runUnirom(int offer) {
     std::vector<std::string> lines, events;
     std::atomic<bool> cancel{false};
     editor::PcdrvHost host(base);
-    const bool clean = host.serve(hostEnd, cancel, [&](const std::string& l) { lines.push_back(l); },
-                                  [&](const std::string& e) { events.push_back(e); }, &err);
+    const bool clean = host.serve(
+        hostEnd, cancel, [&](const std::string& l) { lines.push_back(l); },
+        [&](const std::string& e) { events.push_back(e); }, &err);
     console.join();
 
     CHECK(!clean && err == "The connection closed.");  // the console hung up
@@ -423,8 +425,8 @@ void testPsxmon() {
     const std::vector<uint8_t> ping = editor::psxmon::encode(editor::psxmon::Ping, {});
     const std::vector<uint8_t> load = editor::psxmon::encode(editor::psxmon::Load, {0x10, 0x8001, 3, 0, 0x0201, 0x03});
     CHECK(ping == std::vector<uint8_t>({0x00, 0xaa, 0x55, 0x01, 0x00, 0x00, 0x00, 0x01, 0x00, 0x02, 0x00}));
-    CHECK(load == std::vector<uint8_t>({0x00, 0xaa, 0x55, 0x08, 0x00, 0x06, 0x00, 0x10, 0x00, 0x01, 0x80, 0x03, 0x00,
-                                        0x00, 0x00, 0x01, 0x02, 0x03, 0x00, 0x26, 0x82, 0xe2, 0x84}));
+    CHECK(load == std::vector<uint8_t>({0x00, 0xaa, 0x55, 0x08, 0x00, 0x06, 0x00, 0x10, 0x00, 0x01, 0x80, 0x03,
+                                        0x00, 0x00, 0x00, 0x01, 0x02, 0x03, 0x00, 0x26, 0x82, 0xe2, 0x84}));
 
     const fs::path base = g_outDir / "psxmon";
     std::error_code ec;
@@ -432,7 +434,8 @@ void testPsxmon() {
     fs::create_directories(base, ec);
     std::vector<uint8_t> scene(2500);
     for (size_t i = 0; i < scene.size(); ++i) scene[i] = uint8_t(i * 5 + 3);
-    std::ofstream(base / "scene_0.splashpack", std::ios::binary).write(reinterpret_cast<const char*>(scene.data()), scene.size());
+    std::ofstream(base / "scene_0.splashpack", std::ios::binary)
+        .write(reinterpret_cast<const char*>(scene.data()), scene.size());
     // A program over two LOAD frames, odd-sized, with a stack in the header.
     std::vector<uint8_t> exe(0x800 + 9001);
     std::memcpy(exe.data(), "PS-X EXE", 8);
@@ -477,8 +480,9 @@ void testPsxmon() {
     std::vector<std::string> lines, events;
     std::atomic<bool> cancel{false};
     editor::PcdrvHost host(base);
-    const bool exited = editor::psxmonServe(hostEnd, host, cancel, [&](const std::string& l) { lines.push_back(l); },
-                                            [&](const std::string& e) { events.push_back(e); }, &err);
+    const bool exited = editor::psxmonServe(
+        hostEnd, host, cancel, [&](const std::string& l) { lines.push_back(l); },
+        [&](const std::string& e) { events.push_back(e); }, &err);
     if (!err.empty()) std::fprintf(stderr, "psxmon serve: %s\n", err.c_str());
     consoleEnd.close();
     console.join();
@@ -634,10 +638,12 @@ void testHardwareRun() {
     CHECK(run.phase() == editor::HardwareRun::Phase::Stopped && !run.active());
 
     // A port that does not open: Failed, with the reason.
-    run.start([](std::string* err) {
-        *err = "Cannot open COM9";
-        return std::unique_ptr<editor::Link>();
-    }, exePath, dir);
+    run.start(
+        [](std::string* err) {
+            *err = "Cannot open COM9";
+            return std::unique_ptr<editor::Link>();
+        },
+        exePath, dir);
     CHECK(waitFor([&] { return run.phase() == editor::HardwareRun::Phase::Failed; }));
     CHECK(run.error() == "Cannot open COM9");
     // No build on disk.

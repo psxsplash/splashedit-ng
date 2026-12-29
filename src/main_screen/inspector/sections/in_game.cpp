@@ -59,25 +59,32 @@ void inGameSection(ObjectInspector& cx) {
     float& y = cx.y;
     const float x0 = cx.x0, x1 = cx.x1;
     cx.top = y;
-    const bool open = section("s_ingame", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::gamepad, color::good, "In the game", true, true, false);
+    const bool open = section("s_ingame", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::gamepad, color::good,
+                              "In the game", true, true, false);
     nameRect("obj.s_ingame", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)));
     cx.fold(open);
     y += 34 + space::xs;
     const editor::LiveState& s = live.state;
     const float gte = doc.scene().settings.gteScaling;
-    const bool answered = live.want && s.wanted == want->line(), here = answered && s.error.empty() && s.scene == p.reloadIndex;
+    const bool answered = live.want && s.wanted == want->line(),
+               here = answered && s.error.empty() && s.scene == p.reloadIndex;
     std::string says, line;
     std::optional<splash::Vec3> keep;  // a world position the button puts in the scene
-    if (!answered) says = p.paused ? "Waiting for the game." : "Waiting for the game...";
-    else if (!s.error.empty()) says = "The game does not say: this psxsplash build is older than the editor, or still starting.";
-    else if (s.scene != p.reloadIndex) says = "The game is in another scene.";
-    else if (o->player && !s.player) says = "No scene is running yet.";
-    else if (!o->player && !s.object) says = "Not in the running scene.";
+    if (!answered)
+        says = p.paused ? "Waiting for the game." : "Waiting for the game...";
+    else if (!s.error.empty())
+        says = "The game does not say: this psxsplash build is older than the editor, or still starting.";
+    else if (s.scene != p.reloadIndex)
+        says = "The game is in another scene.";
+    else if (o->player && !s.player)
+        says = "No scene is running yet.";
+    else if (!o->player && !s.object)
+        says = "Not in the running scene.";
     if (here && o->player && s.player) {
         splash::Vec3 at = editor::livePosition(*s.player, gte);
         at.y -= o->player->playerHeight;  // the engine keeps the eye, the scene the feet
-        vec3Field("livepos", cx.row("llivepos", "Position", "Where the player stands now, in metres in the world."), fmtFixed(at.x).c_str(),
-                  fmtFixed(at.y).c_str(), fmtFixed(at.z).c_str());
+        vec3Field("livepos", cx.row("llivepos", "Position", "Where the player stands now, in metres in the world."),
+                  fmtFixed(at.x).c_str(), fmtFixed(at.y).c_str(), fmtFixed(at.z).c_str());
         // A little above the floor: the export looks for it from here down.
         keep = splash::Vec3{at.x, at.y + 0.05f, at.z};
         line = "live: player " + fmtFixed(at.x) + " " + fmtFixed(at.y) + " " + fmtFixed(at.z);
@@ -89,12 +96,16 @@ void inGameSection(ObjectInspector& cx) {
         for (size_t i = 0; i < 3; i++) raw[i] = live.held[i].value_or(raw[i]);
         splash::Vec3 at = editor::livePosition(raw, gte);
         float v[3] = {at.x, at.y, at.z};
-        const ImRect pr = cx.row("llivepos", "Position", "Where the object is now, in metres in the world. A change moves it in the game only.");
+        const ImRect pr =
+            cx.row("llivepos", "Position",
+                   "Where the object is now, in metres in the world. A change moves it in the game only.");
         for (int i = 0; i < 3; i++) {
             const float w = (pr.GetWidth() - space::xs * 2) / 3, left = pr.Min.x + float(i) * (w + space::xs);
-            nameRect(std::string("obj.livepos.") + "xyz"[i], ImRect(ImVec2(left, pr.Min.y), ImVec2(left + w, pr.Max.y)));
+            nameRect(std::string("obj.livepos.") + "xyz"[i],
+                     ImRect(ImVec2(left, pr.Min.y), ImVec2(left + w, pr.Max.y)));
         }
-        const FieldEdit fe = vec3Field("livepos", pr, fmtFixed(at.x).c_str(), fmtFixed(at.y).c_str(), fmtFixed(at.z).c_str(), nullptr, v);
+        const FieldEdit fe = vec3Field("livepos", pr, fmtFixed(at.x).c_str(), fmtFixed(at.y).c_str(),
+                                       fmtFixed(at.z).c_str(), nullptr, v);
         if (fe.changed) {
             at = {v[0], v[1], v[2]};
             const size_t axis = size_t(std::clamp(fe.index, 0, 2));
@@ -103,9 +114,11 @@ void inGameSection(ObjectInspector& cx) {
             live.change.position[axis] = live.held[axis];
         }
         const splash::Vec3 e = eulerDegrees(editor::liveRotation(lo.rotation));
-        vec3Field("liverot", cx.row("lliverot", "Rotation", "Which way it is turned now, in degrees in the world."), fmtShort(e.x).c_str(),
-                  fmtShort(e.y).c_str(), fmtShort(e.z).c_str());
-        const ImRect ar = cx.row("lliveactive", "Active", "Whether the object is on in the game now. Its onEnable and onDisable do not run when it is switched here.");
+        vec3Field("liverot", cx.row("lliverot", "Rotation", "Which way it is turned now, in degrees in the world."),
+                  fmtShort(e.x).c_str(), fmtShort(e.y).c_str(), fmtShort(e.z).c_str());
+        const ImRect ar = cx.row("lliveactive", "Active",
+                                 "Whether the object is on in the game now. Its onEnable and onDisable do not run when "
+                                 "it is switched here.");
         const ImRect sw(ImVec2(ar.Min.x, ar.GetCenter().y - 8), ImVec2(ar.Min.x + 30, ar.GetCenter().y + 8));
         nameRect("obj.liveactive", sw);
         if (toggle("liveactive", sw, lo.active())) {
@@ -113,7 +126,8 @@ void inGameSection(ObjectInspector& cx) {
             live.change.flags = lo.active() ? 0 : editor::kLiveActive;
         }
         keep = at;
-        line = "live: " + o->name + " " + fmtFixed(at.x) + " " + fmtFixed(at.y) + " " + fmtFixed(at.z) + (lo.active() ? " active" : " off");
+        line = "live: " + o->name + " " + fmtFixed(at.x) + " " + fmtFixed(at.y) + " " + fmtFixed(at.z) +
+               (lo.active() ? " active" : " off");
     }
     if (!says.empty()) {
         namedCaption(cx.dl, cx.f, x0, x1, y, "obj.livesays", says, color::textDim);
@@ -125,8 +139,10 @@ void inGameSection(ObjectInspector& cx) {
         const float bw = buttonWidth(icon::copy, label);
         nameRect("obj.livekeep", ImRect(at, at + ImVec2(bw, size::field + 6)));
         if (button("livekeep", at, icon::copy, label, ButtonKind::Secondary, nullptr,
-                   o->player ? "Moves the player's start there in the scene, onto the floor below. The game then reloads the scene, as after any edit."
-                             : "Puts the object there in the scene too. The game then reloads the scene with it, as after any edit.")) {
+                   o->player ? "Moves the player's start there in the scene, onto the floor below. The game then "
+                               "reloads the scene, as after any edit."
+                             : "Puts the object there in the scene too. The game then reloads the scene with it, as "
+                               "after any edit.")) {
             for (const splash::FlatObject& fo : splash::flatten(doc.scene())) {
                 if (fo.object != o) continue;
                 const splash::Object* parent = doc.parent(cx.path);
