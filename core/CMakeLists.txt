@@ -120,6 +120,7 @@ add_library(splashcore STATIC
     bvh.cpp
     navpoints.cpp
     navregion.cpp
+    walkin.cpp
     rooms.cpp
     splashpack/agent.cpp
     splashpack/baked.cpp
