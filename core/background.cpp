@@ -340,6 +340,40 @@ std::vector<uint8_t> groundPixels(const std::vector<float>& sz, const BgCamera& 
     return out;
 }
 
+void addTops(std::vector<uint16_t>* depth, const std::vector<uint16_t>& tops, const BgCamera& c, const NavMesh& nav,
+             const std::vector<bool>& standable, float maxStepHeight) {
+    struct Floor {
+        const NavRegion* region;
+        float lo, hi, tolerance;
+    };
+    std::vector<Floor> floors;
+    float lowest = std::numeric_limits<float>::max();
+    for (size_t i = 0; i < nav.regions.size() && i < standable.size(); i++) {
+        const NavRegion& r = nav.regions[i];
+        if (!standable[i] || r.verts.empty()) continue;
+        Floor f{&r, std::numeric_limits<float>::max(), std::numeric_limits<float>::lowest(), maxStepHeight + r.maxPlaneDeviation};
+        for (const Vec2& v : r.verts) {
+            const float y = r.planeA * v.x + r.planeB * v.y + r.planeD;
+            f.lo = std::min(f.lo, y), f.hi = std::max(f.hi, y);
+        }
+        lowest = std::min(lowest, f.lo + f.tolerance);
+        floors.push_back(f);
+    }
+    if (floors.empty() || depth->size() != tops.size() || tops.size() != size_t(kBgWidth) * kBgHeight) return;
+    for (size_t i = 0; i < tops.size(); i++) {
+        if (!tops[i] || tops[i] == 65535 || (*depth)[i]) continue;  // 65535: farther than it can say
+        const float z = float(tops[i]) * c.gte / 4096.f;
+        const float vx = (float(i % kBgWidth) - kBgCenterX) * z / c.h, vy = (float(i / kBgWidth) - kBgCenterY) * z / c.h;
+        const Vec3 p = c.position + c.right * vx - c.up * vy + c.forward * z;
+        if (p.y <= lowest) continue;
+        const bool level = std::any_of(floors.begin(), floors.end(), [&](const Floor& f) {
+            if (p.y < f.lo - f.tolerance || p.y > f.hi + f.tolerance) return false;
+            return std::fabs(nearestFloor(*f.region, {p.x, p.z}) - p.y) <= f.tolerance;
+        });
+        if (!level) (*depth)[i] = tops[i];
+    }
+}
+
 uint32_t bakeHash(const Scene& scene, const std::vector<FlatObject>& flats, const FlatObject& camera, const ScriptNames& named,
                   const std::function<uint32_t(const std::string&)>& fileHash) {
     Fnv f;
@@ -448,9 +482,12 @@ std::string bakePathFor(const std::string& sceneStem, const std::string& objectN
     return "bakes/" + safeName(sceneStem) + "-" + safeName(objectName) + ".bgbake";
 }
 
-void writeBake(const fs::path& file, const BgBake& bake, const std::vector<uint8_t>& rgba, const std::vector<uint16_t>& depth) {
+void writeBake(const fs::path& file, const BgBake& bake, const std::vector<uint8_t>& rgba, const std::vector<uint16_t>& depth,
+               const std::vector<uint16_t>& tops) {
     const int w = bake.width, h = bake.height;
-    if (rgba.size() != size_t(w) * h * 4 || depth.size() != size_t(w) * h) throw std::runtime_error("bake: pixel buffers do not match its size");
+    if (rgba.size() != size_t(w) * h * 4 || depth.size() != size_t(w) * h ||
+        (!bake.tops.empty() && tops.size() != depth.size()))
+        throw std::runtime_error("bake: pixel buffers do not match its size");
     std::error_code ec;
     fs::create_directories(file.parent_path(), ec);
     Image img;
@@ -463,14 +500,16 @@ void writeBake(const fs::path& file, const BgBake& bake, const std::vector<uint8
             img.pixels[size_t(h - 1 - y) * w + x] = {p[0] / 255.f, p[1] / 255.f, p[2] / 255.f, 1.f};
         }
     savePng(img, file.parent_path() / bake.image);
-    {
-        std::ofstream d(file.parent_path() / bake.depth, std::ios::binary);
-        for (uint16_t v : depth) {
+    auto writeDepth = [&](const std::string& name, const std::vector<uint16_t>& values) {
+        std::ofstream d(file.parent_path() / name, std::ios::binary);
+        for (uint16_t v : values) {
             const char b[2] = {char(v & 0xFF), char(v >> 8)};
             d.write(b, 2);
         }
-        if (!d) throw std::runtime_error("cannot write " + (file.parent_path() / bake.depth).string());
-    }
+        if (!d) throw std::runtime_error("cannot write " + (file.parent_path() / name).string());
+    };
+    writeDepth(bake.depth, depth);
+    if (!bake.tops.empty()) writeDepth(bake.tops, tops);
     json j;
     j["format"] = "splashedit-ng/background-bake";
     j["version"] = 1;
@@ -478,6 +517,7 @@ void writeBake(const fs::path& file, const BgBake& bake, const std::vector<uint8
     j["height"] = h;
     j["image"] = bake.image;
     j["depth"] = bake.depth;
+    if (!bake.tops.empty()) j["tops"] = bake.tops;
     j["hash"] = bake.hash;
     j["h"] = bake.h;
     j["occluders"] = bake.occluders;
@@ -503,6 +543,7 @@ BgBake readBake(const fs::path& file) {
     if (b.width != kBgWidth || b.height != kBgHeight) throw std::runtime_error(file.filename().string() + ": a bake is 320x240");
     b.image = j.value("image", "");
     b.depth = j.value("depth", "");
+    b.tops = j.value("tops", "");
     b.hash = j.value("hash", "");
     b.h = j.value("h", 120);
     b.occluders = j.value("occluders", 0);
@@ -514,11 +555,17 @@ BgBakePixels readBakePixels(const fs::path& file, const BgBake& bake) {
     p.image = loadImage(file.parent_path() / bake.image);
     const int w = bake.width, h = bake.height;
     if (p.image.width != w || p.image.height != h) throw std::runtime_error(file.filename().string() + ": its image is not 320x240");
-    std::ifstream d(file.parent_path() / bake.depth, std::ios::binary);
-    const std::string bytes((std::istreambuf_iterator<char>(d)), std::istreambuf_iterator<char>());
-    if (bytes.size() != size_t(w) * h * 2) throw std::runtime_error(file.filename().string() + ": its depth file is missing or not 320x240");
-    p.depth.resize(size_t(w) * h);
-    for (size_t i = 0; i < p.depth.size(); i++) p.depth[i] = uint16_t(uint8_t(bytes[2 * i]) | (uint8_t(bytes[2 * i + 1]) << 8));
+    auto readDepth = [&](const std::string& name) {
+        std::ifstream d(file.parent_path() / name, std::ios::binary);
+        const std::string bytes((std::istreambuf_iterator<char>(d)), std::istreambuf_iterator<char>());
+        if (bytes.size() != size_t(w) * h * 2) throw std::runtime_error(file.filename().string() + ": " + name + " is missing or not 320x240");
+        std::vector<uint16_t> out(size_t(w) * h);
+        for (size_t i = 0; i < out.size(); i++) out[i] = uint16_t(uint8_t(bytes[2 * i]) | (uint8_t(bytes[2 * i + 1]) << 8));
+        return out;
+    };
+    p.depth = readDepth(bake.depth);
+    std::error_code ec;
+    if (!bake.tops.empty() && fs::exists(file.parent_path() / bake.tops, ec)) p.tops = readDepth(bake.tops);
     return p;
 }
 

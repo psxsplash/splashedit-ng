@@ -307,6 +307,9 @@ private:
 // the system font).
 int textWidth(const splash::Scene& scene, Assets& assets, const std::string& font, const std::string& text);
 
+// The screen x that Text element `e`, whose text is `width` wide, starts at.
+int textLeft(const splash::UIElement& e, Screen s, int width);
+
 // `text` in font `font` of `scene`, white, drawn by render() on an image just
 // big enough for it (its size in *size): a font's sample line.
 std::vector<uint32_t> renderSample(const splash::Scene& scene, Assets& assets, const std::string& font, const std::string& text,

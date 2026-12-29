@@ -256,6 +256,7 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
             std::snprintf(info, sizeof info, "%d px wide, %d of %d bytes", tw, int(std::min<size_t>(shownText.size(), 999)), uic::kTextMax);
             text(dl, ImVec2(x0 + space::sm + rows.lw, rows.y - 4), f.regular, type::caption, color::textFaint, info);
             rows.y += 16;
+            alignRow(rows, doc, c, {ei}, e.align);
         }
         if (e.type == UIElementType::Triangle) {
             // The points, in pixels from the rect's top-left corner; they scale with it.

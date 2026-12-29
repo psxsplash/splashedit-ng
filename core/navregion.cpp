@@ -608,6 +608,139 @@ void applyWalkoffZones(NavMesh& nav, const std::vector<Bounds>& boxes) {
     }
 }
 
+namespace {
+
+// The point of the region's outline or inside nearest to `at`, in XZ.
+Vec2 nearestIn(const NavRegion& r, Vec2 at) {
+    const size_t n = r.verts.size();
+    bool inside = n >= 3;
+    float best = std::numeric_limits<float>::max();
+    Vec2 out = at;
+    for (size_t i = 0; i < n; i++) {
+        const Vec2 a = r.verts[i], b = r.verts[(i + 1) % n];
+        const float ex = b.x - a.x, ey = b.y - a.y, px = at.x - a.x, py = at.y - a.y;
+        if (ex * py - ey * px < 0) inside = false;
+        const float len = ex * ex + ey * ey;
+        const float t = len > 0 ? std::clamp((px * ex + py * ey) / len, 0.f, 1.f) : 0.f;
+        const Vec2 q{a.x + ex * t, a.y + ey * t};
+        const float d = (at.x - q.x) * (at.x - q.x) + (at.y - q.y) * (at.y - q.y);
+        if (d < best) best = d, out = q;
+    }
+    return inside ? at : out;
+}
+
+float distance(Vec2 a, Vec2 b) { return std::hypot(a.x - b.x, a.y - b.y); }
+
+// XZ distance between two regions, 0 where one lies over the other.
+float regionGap(const NavRegion& a, const NavRegion& b) {
+    float best = std::numeric_limits<float>::max();
+    for (const Vec2& v : a.verts) best = std::min(best, distance(v, nearestIn(b, v)));
+    for (const Vec2& v : b.verts) best = std::min(best, distance(v, nearestIn(a, v)));
+    auto side = [](Vec2 p, Vec2 q, Vec2 r) { return (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x); };
+    for (size_t i = 0; i < a.verts.size() && best > 0; i++)
+        for (size_t k = 0; k < b.verts.size(); k++) {
+            const Vec2 p = a.verts[i], q = a.verts[(i + 1) % a.verts.size()], r = b.verts[k], s = b.verts[(k + 1) % b.verts.size()];
+            if (side(p, q, r) * side(p, q, s) < 0 && side(r, s, p) * side(r, s, q) < 0) best = 0;
+        }
+    return best;
+}
+
+float regionArea(const NavRegion& r) {
+    float twice = 0;
+    for (size_t i = 0; i < r.verts.size(); i++) {
+        const Vec2 a = r.verts[i], b = r.verts[(i + 1) % r.verts.size()];
+        twice += a.x * b.y - b.x * a.y;
+    }
+    return std::fabs(twice) / 2;
+}
+
+}  // namespace
+
+float nearestFloor(const NavRegion& r, Vec2 at) { return evalY(r, nearestIn(r, at)); }
+
+std::vector<bool> standableRegions(const NavMesh& nav, const std::vector<Vec3>& from, const Mover& by) {
+    const size_t count = nav.regions.size();
+    struct Box {
+        Vec2 lo, hi;
+        float y;  // of the centroid
+    };
+    std::vector<Box> boxes;
+    for (const NavRegion& r : nav.regions) {
+        Box b{r.verts.empty() ? Vec2{} : r.verts[0], r.verts.empty() ? Vec2{} : r.verts[0], centroid(r).y};
+        for (const Vec2& v : r.verts)
+            b.lo = {std::min(b.lo.x, v.x), std::min(b.lo.y, v.y)}, b.hi = {std::max(b.hi.x, v.x), std::max(b.hi.y, v.y)};
+        boxes.push_back(b);
+    }
+    auto within = [&](size_t a, size_t b, float reach) {
+        const Box &p = boxes[a], &q = boxes[b];
+        const float dx = std::max({p.lo.x - q.hi.x, q.lo.x - p.hi.x, 0.f}), dy = std::max({p.lo.y - q.hi.y, q.lo.y - p.hi.y, 0.f});
+        return dx <= reach && dy <= reach && regionGap(nav.regions[a], nav.regions[b]) <= reach;
+    };
+    std::vector<bool> out(count);
+    std::deque<size_t> next;
+    auto reach = [&](size_t i) {
+        if (i < count && !out[i]) out[i] = true, next.push_back(i);
+    };
+    // The region under a start, the one nearest in height; beside them all, the nearest.
+    for (const Vec3& p : from) {
+        size_t best = count;
+        std::pair<float, float> bestKey{};
+        for (size_t i = 0; i < count; i++) {
+            const Vec2 q = nearestIn(nav.regions[i], {p.x, p.z});
+            const std::pair<float, float> key{distance(q, {p.x, p.z}), std::fabs(evalY(nav.regions[i], q) - p.y)};
+            if (best == count || key < bestKey) best = i, bestKey = key;
+        }
+        reach(best);
+    }
+    for (size_t i = 0; i < count; i++)
+        if (nav.regions[i].flags & 1) reach(i);
+    // Off a walk-off edge, as far as a running jump goes until it is back down there.
+    const float g = std::max(by.gravity, 0.1f), up = std::sqrt(2 * std::max(by.jumpHeight, 0.f) / g);
+    while (!next.empty()) {
+        const size_t at = next.front();
+        const NavRegion& r = nav.regions[at];
+        next.pop_front();
+        for (int p = r.portalStart; p < r.portalStart + r.portalCount; p++) reach(size_t(nav.portals[size_t(p)].neighborRegion));
+        if (!r.walkoffEdgeMask) continue;
+        for (size_t i = 0; i < count; i++) {
+            const float drop = boxes[at].y + by.jumpHeight - boxes[i].y;
+            if (!out[i] && drop >= 0 && within(at, i, by.speed * (up + std::sqrt(2 * drop / g)) + 3 * by.radius)) reach(i);
+        }
+    }
+    const std::vector<bool> walked = out;
+    // Two radii of gap from the erosion on both sides, and the bake's cells.
+    const float beside = 3 * by.radius, small = 36 * by.radius * by.radius;
+    std::vector<bool> seen = walked;
+    for (size_t first = 0; first < count; first++) {
+        if (seen[first]) continue;
+        std::vector<size_t> island{first};
+        seen[first] = true;
+        float area = 0;
+        for (size_t k = 0; k < island.size(); k++) {
+            const NavRegion& r = nav.regions[island[k]];
+            area += regionArea(r);
+            for (int p = r.portalStart; p < r.portalStart + r.portalCount; p++) {
+                const size_t n = size_t(nav.portals[size_t(p)].neighborRegion);
+                if (n < count && !seen[n]) seen[n] = true, island.push_back(n);
+            }
+        }
+        // Furniture stands on the floor: with room to walk under it, it is a loft.
+        bool furniture = false, loft = area > small;
+        for (size_t k = 0; k < island.size() && !loft; k++)
+            for (size_t i = 0; i < count && !loft; i++) {
+                const float over = boxes[island[k]].y - boxes[i].y;
+                if (!walked[i] || over <= 0 || !within(island[k], i, beside)) continue;
+                const Vec3 c = centroid(nav.regions[island[k]]);
+                const float rise = c.y - nearestFloor(nav.regions[i], {c.x, c.z});
+                furniture = furniture || (rise > by.stepHeight && rise <= 2 * by.height);
+                loft = regionGap(nav.regions[island[k]], nav.regions[i]) <= 0;
+            }
+        if (!furniture || loft)
+            for (size_t i : island) out[i] = true;
+    }
+    return out;
+}
+
 void writeNavRegions(BinWriter& w, const NavMesh& nav, float gte) {
     w.u16(uint16_t(nav.regions.size()));
     w.u16(uint16_t(nav.portals.size()));

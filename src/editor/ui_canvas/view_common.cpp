@@ -280,6 +280,19 @@ bool colourRow(editor::Document& doc, Rows& rows, const char* id, const char* la
 // with psyqo's font), so for it the row shows Opaque, greyed, and says why. For the elements `idx` of
 // canvas `c` (`can`: they can blend), showing `blend` or, `mixed`, "mixed".
 // Scripted tests: the field is ui.blend, its menu rows ui.blend/<label>.
+// nullopt: the elements differ.
+void alignRow(Rows& rows, editor::Document& doc, int c, const std::vector<int>& idx, std::optional<splash::UITextAlign> align) {
+    static const char* const kLabels[] = {"Left", "Centre", "Right"};
+    ImRect field = rows.row("lalign", "Align",
+                            "Where the text sits between the left and right of its rect. The PS1 measures the text when it "
+                            "draws it, so one that Lua's UI.SetText changes stays aligned.");
+    nameRect("ui.align", field);
+    const int cur = align ? int(*align) : -1;
+    const int picked = dropdownMenu("ui.align", field, nullptr, align ? kLabels[cur] : "mixed", {kLabels[0], kLabels[1], kLabels[2]}, cur);
+    if (picked >= 0 && picked != cur)
+        uic::editElements(doc, c, idx, [picked](UIElement& el, size_t) { el.align = splash::UITextAlign(picked); });
+}
+
 void blendRow(Rows& rows, editor::Document& doc, int c, const std::vector<int>& idx, bool can, splash::UIBlend blend, bool mixed) {
     static const char* const kLabels[] = {"Opaque", "50% (half)", "Add", "Subtract", "Add 25%"};
     const char* tip = can ? "How it mixes with what is behind it. Opaque covers it. 50% (half) averages the two. "

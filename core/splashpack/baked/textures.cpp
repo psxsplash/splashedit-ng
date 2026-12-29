@@ -141,6 +141,7 @@ void bakeBackgrounds(BakedExport& bk) {
         for (size_t i = 0; i < flat.size(); i++)
             if (without[i] && !with[i]) keptForScripts.push_back({flat[i].object->name, scriptNamed.at(flat[i].object->name)});
     }
+    std::vector<bool> standable;  // per nav region, once a bake wants it
     for (const FlatObject& fo : flat) {
         if (!fo.activeInHierarchy || !fo.object->fixedCamera) continue;
         const FixedCameraComponent& fc = *fo.object->fixedCamera;
@@ -179,6 +180,12 @@ void bakeBackgrounds(BakedExport& bk) {
             textureStore.push_back(convert(tiles[i].image, false));
             textureStore.back().source = id + "image" + std::to_string(i);
             b.image.push_back({tiles[i].x, tiles[i].y, tiles[i].image.width, tiles[i].image.height, 0, -1, 0, 0, &textureStore.back()});
+        }
+        if (!px.tops.empty()) {
+            if (standable.empty()) standable = standableRegions(bk.nav, bk.navStarts, bk.mover);
+            addTops(&px.depth, px.tops, bgCameraAsEngine(cam, fo.worldRotation), bk.nav, standable, bk.mover.stepHeight);
+        } else if (!bake.tops.empty()) {
+            res.warnings.push_back(who + ": " + bake.tops + " is missing, so the tops of tables hide nobody; press Bake again");
         }
         std::vector<BgLayerTile> lt = cutLayerTiles(px.depth, fc.layers, layerSpanSZ(gte));
         ExportStats::BackgroundInfo info;

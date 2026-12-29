@@ -673,6 +673,10 @@ enum class UIElementType : uint8_t { Image = 0, Box = 1, Text = 2, Progress = 3,
 // grey font a blended text uses; psxsplash sets it on a binary font's white.
 // Text in the system font always draws opaque (psyqo's chainprintf).
 using UIBlend = Blend;
+// Where a Text element's text sits between the left and right of its rect.
+// psxsplash measures it when it draws, so UI.SetText keeps it. The splashpack
+// stores its value.
+enum class UITextAlign : uint8_t { Left = 0, Centre = 1, Right = 2 };
 struct UICanvas;
 struct UIElement;
 // Whether element `e` of `canvas` draws with its blend: every one but Text in
@@ -697,6 +701,7 @@ struct UIElement {
     // Text
     std::string text;
     std::string font;  // UIFont name, empty = system font
+    UITextAlign align = UITextAlign::Left;
     // A key of the project's string table (strings.json, core/strings.hh):
     // the element shows that key's text in the active language. The export
     // writes the default language's text into the pack; empty = plain text.

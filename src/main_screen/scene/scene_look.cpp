@@ -91,7 +91,7 @@ BakeThumbView bakeThumb(State& st, const editor::Document& doc, const std::strin
 }
 
 // Bake pressed: renders the Fixed camera at `path` and writes its bake files
-// (bakes/<scene>-<object>.bgbake, .png, .depth), then points the
+// (bakes/<scene>-<object>.bgbake, .png, .depth, .tops), then points the
 // component at them (one undo step, only when the path changes).
 void runBake(State& st, editor::Document& doc, viewport::Ps1View& view, const editor::ObjectPath& path) {
     const splash::Object* o = doc.object(path);
@@ -120,7 +120,10 @@ void runBake(State& st, editor::Document& doc, viewport::Ps1View& view, const ed
             }
         });
         if (!view.bake(bc, splash::bakedObjects(scene, flats, named), &shot, fc.quality)) throw std::runtime_error("no scene");
-        const std::vector<uint16_t> depth = splash::occluderDepth(shot.sz, splash::groundPixels(shot.sz, bc));
+        const std::vector<uint8_t> up = splash::groundPixels(shot.sz, bc);
+        std::vector<uint8_t> notUp(up.size());
+        std::transform(up.begin(), up.end(), notUp.begin(), [](uint8_t u) { return uint8_t(!u); });
+        const std::vector<uint16_t> depth = splash::occluderDepth(shot.sz, up), tops = splash::occluderDepth(shot.sz, notUp);
         auto fileHash = [&](const std::string& p) -> uint32_t {
             std::ifstream in(doc.resolve(p), std::ios::binary);
             if (!in) return 0;
@@ -132,10 +135,11 @@ void runBake(State& st, editor::Document& doc, viewport::Ps1View& view, const ed
         const std::string stem = std::filesystem::path(rel).stem().string();
         b.image = stem + ".png";
         b.depth = stem + ".depth";
+        b.tops = stem + ".tops";
         b.hash = splash::hashHex(splash::bakeHash(scene, flats, *cam, named, fileHash));
         b.h = fc.h;
         b.occluders = int(std::count_if(depth.begin(), depth.end(), [](uint16_t d) { return d != 0; }));
-        splash::writeBake(doc.resolve(rel), b, shot.rgba, depth);
+        splash::writeBake(doc.resolve(rel), b, shot.rgba, depth, tops);
         const std::vector<splash::BgLayerTile> tiles =
             splash::cutLayerTiles(depth, fc.layers, splash::layerSpanSZ(scene.settings.gteScaling));
         st.bakeStatus = "baked " + rel + " occluders " + std::to_string(b.occluders) + " layer tiles " + std::to_string(tiles.size());
