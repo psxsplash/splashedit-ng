@@ -5,12 +5,14 @@
 #include <system_error>
 
 #ifdef _WIN32
+// clang-format off: windows.h has to come before the COM headers.
 #include <windows.h>
 #include <objbase.h>
 #include <objectarray.h>
 #include <propidl.h>
 #include <propsys.h>
 #include <shobjidl.h>
+// clang-format on
 #endif
 
 namespace editor {
