@@ -123,11 +123,8 @@ struct ExportStats {
     // Bytes psxsplash allocates for them: two ordering tables of size + 1
     // four-byte entries and two bump allocators.
     size_t rendererBytes() const { return 2 * (size_t(orderingTableSize) + 1) * 4 + 2 * size_t(bumpAllocatorSize); }
-    // Triangle references in the BVH, as the header carries them. psxsplash
-    // sizes its frustum culling output to this, one four-byte TriangleRef each
-    // (Renderer::ReserveVisibleTriangles).
+    // Triangle references in the BVH, as the header carries them.
     uint32_t bvhTriangleRefs = 0;
-    size_t visibleListBytes() const { return 4 * size_t(bvhTriangleRefs); }
     // The BVH's nodes for the viewport, in node order (breadth first, so the
     // root is first and a parent comes before its children): world space
     // bounds, Y up, in the same frame as navOutlines. depth is 0 at the root,
@@ -140,6 +137,9 @@ struct ExportStats {
         int tris = 0;
     };
     std::vector<BvhBox> bvhBoxes;
+    // psxsplash's list of the triangles in view: a four-byte range for each leaf,
+    // of which a tree has at most half its nodes, rounded up (Renderer::ReserveVisibleRanges).
+    size_t visibleListBytes() const { return 4 * ((bvhBoxes.size() + 1) / 2); }
     int bvhDepth = 0;
     // Where each packed texture lands in VRAM (deduplicated, placement
     // order). x and clutX are in 16-bit words, absolute.

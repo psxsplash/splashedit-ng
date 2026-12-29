@@ -119,8 +119,8 @@ void testExportStats() {
     CHECK(clips == 2);
     CHECK(d.stats.spuEnd == end);
     CHECK(splash::spuBudget(d.stats).used == end);
-    // The visible-triangle list is sized from the header's bvhTriangleRefCount
-    // (u16 at offset 34), read back from the written file.
+    // The list of triangles in view is sized from the header's bvhNodeCount
+    // (u16 at offset 32), read back from the written file; bvhTriangleRefCount follows it.
     {
         std::ifstream f(dir / "scene.splashpack", std::ios::binary);
         unsigned char h[36] = {};
@@ -129,7 +129,8 @@ void testExportStats() {
         uint32_t refs = h[34] | h[35] << 8;
         CHECK(refs > 0);
         CHECK(d.stats.bvhTriangleRefs == refs);
-        CHECK(d.stats.visibleListBytes() == 4 * size_t(refs));
+        const uint32_t nodes = h[32] | h[33] << 8;
+        CHECK(nodes > 0 && d.stats.visibleListBytes() == 4 * ((nodes + 1) / 2));
     }
     CHECK(splash::ramBudget(d.stats).used == d.stats.rendererBytes() + d.stats.visibleListBytes() +
                                                  std::max({d.stats.splashpackBytes, d.stats.vramFileBytes,
