@@ -180,6 +180,15 @@ std::optional<ExportResult> buildNavMesh(BakedExport& bk) {
     for (const FlatObject& fo : flat)
         if (fo.activeInHierarchy && fo.object->active && fo.object->agent) bk.navStarts.push_back(fo.worldPosition);
     bk.mover = {np.agentRadius, np.agentHeight, np.maxStepHeight, std::max(bk.moveSpeed, bk.sprintSpeed), bk.jumpHeight, bk.gravity};
+    // Everything a bake would take in stands still.
+    const std::vector<bool> still = bakedObjects(bk.scene, flat, {});
+    std::vector<bool> cover;
+    for (const ExpObject* e : navFrom)
+        cover.push_back(still[size_t(e->flat - flat.data())] && (!e->obj->collider || e->obj->collider->kind == ColliderKind::None));
+    std::vector<WalkIn> open;
+    if (playerObj) open = walkInFurniture(navIn, cover, nav, [&]() { return reachedRegions(nav, {bk.navStarts.front()}, bk.mover); }, bk.mover);
+    if (!open.empty())
+        res.warnings.push_back(walkInWarning(navFrom[open[0].shell]->obj->name, navFrom[open[0].cover]->obj->name, open.size() - 1));
     st.navCellSizeAsked = np.cellSize;
     st.navMaxPlaneError = np.maxPlaneError;
     return std::nullopt;

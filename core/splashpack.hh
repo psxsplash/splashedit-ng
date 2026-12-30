@@ -406,6 +406,14 @@ inline std::string agentNoNavWarning(const std::string& name) {
            "component and give the floor a Static collider.";
 }
 
+// The player walks into furniture `shell` through `cover`, which has no collider;
+// `more` other pieces are the same.
+inline std::string walkInWarning(const std::string& shell, const std::string& cover, size_t more) {
+    return "The player can walk into '" + shell + "' through '" + cover + "', which has no collider" +
+           (more ? ", and into " + std::to_string(more) + " more like it" : std::string()) + ". Give '" + cover +
+           "' a Static collider" + (more ? ", and the others theirs." : ".");
+}
+
 // Set when the bake ran with bigger cells than the scene asks for.
 inline bool navCoarsened(const ExportStats& s) { return s.navCellSize > s.navCellSizeAsked * 1.001f; }
 

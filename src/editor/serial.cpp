@@ -9,9 +9,11 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+// clang-format off: winsock2.h has to come before windows.h.
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
+// clang-format on
 #else
 #include <arpa/inet.h>
 #include <errno.h>

@@ -41,6 +41,7 @@
 #include "texture.hh"
 #include "terrain.hh"
 #include "vrampacker.hh"
+#include "walkin.hh"
 #include "worldstream.hh"
 
 namespace splash {
