@@ -518,11 +518,12 @@ bool parseTagScene(const std::vector<uint8_t>& b, TagScene& out, std::string* er
     };
     if (b.size() < 64 || b[0] != 'S' || b[1] != 'P') return bad("not a splashpack");
     const uint32_t version = rd16(b, 2), luaFiles = rd16(b, 4), objects = rd16(b, 6);
-    // The exporter writes v27 to v37 (core/splashpack/baked/header.cpp). A newer version may
+    // The exporter writes v27 to v38 (core/splashpack/baked/header.cpp). A newer version may
     // grow the header, so it is refused rather than misread: bump this with it.
-    if (version > 37) return bad("splashpack version newer than this reader");
+    if (version > 38) return bad("splashpack version newer than this reader");
     // splashpackHeaderSize (docs/splashpack-format.md, header).
-    const size_t header = version >= 36   ? 184
+    const size_t header = version >= 38   ? 188
+                          : version >= 36 ? 184
                           : version >= 35 ? 180
                           : version >= 33 ? 176
                           : version >= 32 ? 172

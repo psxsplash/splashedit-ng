@@ -20,6 +20,21 @@ ExportResult exportSplashpack(const Scene& scene, const fs::path& root, const fs
         res.errors.push_back(std::move(bad));
         return res;
     }
+    ExportResult lods;
+    if (const std::optional<Scene> expanded = expandLods(scene, root, lods)) {
+        if (!lods.ok()) return lods;
+        ExportResult res = exportSplashpack(*expanded, root, out, options);
+        // Indices into the scene as given, which has no versions in it.
+        const std::vector<FlatObject> flat = flatten(*expanded);
+        const auto inScene = [&](int& index) {
+            index -= int(std::count_if(flat.begin(), flat.begin() + index,
+                                       [](const FlatObject& f) { return isLodVersion(*f.object); }));
+        };
+        for (ExportStats::WalkoffInfo& w : res.stats.walkoffZones) inScene(w.flatIndex);
+        for (ExportStats::AgentInfo& a : res.stats.agents) inScene(a.flatIndex);
+        putFirst(res, lods.warnings);
+        return res;
+    }
     // Localised strings first: keyed UI texts take the default language, and
     // the scene's keys become the strings library.
     const StringTable table = readStringTable(stringTablePath(root));

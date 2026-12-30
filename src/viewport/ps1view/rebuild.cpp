@@ -17,6 +17,7 @@
 #include "editor/pick.hh"
 #include "facing.hh"
 #include "gl.h"
+#include "lod.hh"
 #include "scene.hh"
 #include "splashpack.hh"
 #include "terrain.hh"
@@ -62,6 +63,8 @@ void Ps1View::rebuild() {
     m_facing.clear();
     m_facingFor.reset();
     m_posed.reset();
+    const std::vector<LodShown> lodsBefore = std::move(m_lods);
+    m_lods.clear();
     if (!m_doc) {
         // No scene: the screen-space sky fills the background on its own.
         m_built = true;
@@ -92,6 +95,7 @@ void Ps1View::rebuild() {
                 if (id != m_white && id != m_fallback) glDeleteTextures(1, &id);
         if (m_doc->assetsId() != m_meshCacheAssets) {
             m_texCache.clear();
+            m_averages.clear();
             for (auto& [key, c] : m_cycling)
                 if (c.id) glDeleteTextures(1, &c.id);
             m_cycling.clear();
@@ -99,7 +103,6 @@ void Ps1View::rebuild() {
         m_meshCacheLoad = m_doc->loadId();
         m_meshCacheAssets = m_doc->assetsId();
     }
-    auto meshCacheKey = [](const std::string& p) { return p; };
     m_pick.clear();
     std::set<std::string> uvPosed;
     // Where each facing mesh's triangles went: turned to the camera later.
@@ -117,6 +120,35 @@ void Ps1View::rebuild() {
         m_doc->inPrefabMode() && std::none_of(flats.begin(), flats.end(), [](const splash::FlatObject& fo) {
             return fo.activeInHierarchy && fo.object->light && fo.object->light->enabled;
         });
+    const auto meshAt = [&](const std::string& path) -> const splash::Mesh* {
+        const auto it = meshCache.find(path);
+        if (it != meshCache.end()) return &it->second;
+        try {
+            splash::Mesh m = splash::loadMesh(m_doc->resolve(path));
+            return &(meshCache[path] = std::move(m));
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "viewport: cannot load mesh %s: %s\n", path.c_str(), e.what());
+            return nullptr;
+        }
+    };
+    const auto averageOf = [&](const std::string& texture) {
+        const auto it = m_averages.find(texture);
+        if (it != m_averages.end()) return it->second;
+        std::array<float, 3> average{1, 1, 1};
+        try {
+            average = splash::averageColour(splash::loadImage(m_doc->resolve(texture)));
+        } catch (const std::exception&) {
+        }
+        return m_averages[texture] = average;
+    };
+    // A bake draws the full mesh, and so does the console with a Fixed camera in the scene.
+    const bool useLods =
+        !m_bakeCam && !m_bakeWantAttrs && std::none_of(flats.begin(), flats.end(), [](const splash::FlatObject& fo) {
+            return fo.activeInHierarchy && fo.object->fixedCamera;
+        });
+    const bool hasDecal = std::any_of(flats.begin(), flats.end(), [](const splash::FlatObject& fo) {
+        return fo.activeInHierarchy && fo.object->decal.has_value();
+    });
     for (size_t fi = 0; fi < flats.size(); ++fi) {
         // A bake has its one camera: a mesh that faces it is drawn turned from the start.
         const splash::FlatObject fo =
@@ -128,12 +160,38 @@ void Ps1View::rebuild() {
         // script turns them on; their lights still bake, so only meshes drop out.
         if (!fo.activeInHierarchy || !fo.object->active || !fo.object->mesh) continue;
         if (m_include && (fi >= m_include->size() || !(*m_include)[fi])) continue;
-        const splash::MeshComponent& mc = *fo.object->mesh;
-        if (mc.hidden) continue;  // sceneOverlays outlines it
+        const splash::MeshComponent& own = *fo.object->mesh;
+        if (own.hidden) continue;  // sceneOverlays outlines it
+        // The level of detail for the view's distance, in place of the object's own mesh.
+        splash::Object version;
+        const splash::Mesh* decalMesh = nullptr;  // its own mesh, when that is not the one drawn
+        if (useLods && !own.lods.empty() && !fo.object->terrain && !fo.object->skin) {
+            if (const splash::Mesh* base = meshAt(own.mesh); base && !base->positions.empty()) {
+                LodShown l{fi, fo.localToWorld.point(base->positions[0]), {}, {}, 0};
+                l.hi = l.lo;
+                for (const splash::Vec3& p : base->positions) {
+                    const splash::Vec3 w = fo.localToWorld.point(p);
+                    l.lo = {std::min(l.lo.x, w.x), std::min(l.lo.y, w.y), std::min(l.lo.z, w.z)};
+                    l.hi = {std::max(l.hi.x, w.x), std::max(l.hi.y, w.y), std::max(l.hi.z, w.z)};
+                }
+                for (const splash::LodLevel& level : own.lods) l.from.push_back(level.from);
+                for (const LodShown& b : lodsBefore)
+                    if (b.object == fi && b.from.size() == l.from.size()) l.level = b.level;
+                l.level = lodLevelAt(l);
+                const splash::Mesh* shown = l.level > 0 ? meshAt(own.lods[l.level - 1].mesh) : nullptr;
+                if (shown) {
+                    decalMesh = base;
+                    version.mesh = splash::lodVersion(own, l.level - 1, averageOf);
+                    if (own.vertexColors == splash::VertexColorMode::Painted)
+                        version.mesh->paint = splash::lodPaint(own.paint, *base, *shown);
+                }
+                m_lods.push_back(std::move(l));
+            }
+        }
+        const splash::MeshComponent& mc = version.mesh ? *version.mesh : own;
         if ((mc.mesh.empty() && !fo.object->terrain) || mc.materials.empty()) continue;
         const splash::Mesh* mesh = nullptr;
         splash::Mesh terrainMesh;
-        auto mit = meshCache.find(meshCacheKey(mc.mesh));
         if (fo.object->terrain) {
             // Built from the grid every rebuild (the exporter's builder), so a
             // brush stroke shows as it is painted.
@@ -149,16 +207,8 @@ void Ps1View::rebuild() {
             }
             terrainMesh = splash::buildTerrainMesh(*t, int(mc.materials.size()));
             mesh = &terrainMesh;
-        } else if (mit != meshCache.end()) {
-            mesh = &mit->second;
-        } else {
-            try {
-                splash::Mesh m = splash::loadMesh(m_doc->resolve(mc.mesh));
-                mesh = &(meshCache[meshCacheKey(mc.mesh)] = std::move(m));
-            } catch (const std::exception& e) {
-                std::fprintf(stderr, "viewport: cannot load mesh %s: %s\n", mc.mesh.c_str(), e.what());
-                continue;
-            }
+        } else if (mesh = meshAt(mc.mesh); !mesh) {
+            continue;
         }
         if (mesh->positions.empty() || mesh->normals.size() != mesh->positions.size()) continue;
 
@@ -191,7 +241,9 @@ void Ps1View::rebuild() {
         if (auto pit = m_preview.objects.find(fo.object->name);
             pit != m_preview.objects.end() && pit->second.uvOffset && uvPosed.insert(fo.object->name).second)
             uvOff = pit->second.uvOffset;
-        std::vector<splash::Vec3> colors = splash::exportVertexColors(flats, flats[fi], *mesh, scene.settings.ambient);
+        splash::FlatObject coloured = flats[fi];
+        if (version.mesh) coloured.object = &version;
+        std::vector<splash::Vec3> colors = splash::exportVertexColors(flats, coloured, *mesh, scene.settings.ambient);
         // A prefab edited on its own seldom carries a light, and baked
         // lighting without one is black: drawn at the neutral colour instead.
         if (prefabUnlit) colors.clear();
@@ -283,8 +335,9 @@ void Ps1View::rebuild() {
             };
             auto emitTriangle = [&](const std::array<TileCorner, 3>& t) {
                 for (const TileCorner& c : t) emit(c);
-                splash::addDecalTriangle(
-                    decalOn, {{t[0].pos, t[1].pos, t[2].pos}, {t[0].baked, t[1].baked, t[2].baked}}, mirrored);
+                if (!decalMesh)
+                    splash::addDecalTriangle(
+                        decalOn, {{t[0].pos, t[1].pos, t[2].pos}, {t[0].baked, t[1].baked, t[2].baked}}, mirrored);
             };
             // A texture repeating across a face is cut into the pieces the
             // exporter makes, each drawn affine on its own as the console
@@ -321,6 +374,30 @@ void Ps1View::rebuild() {
                     if (!textured) a.ar = mat.color[0], a.ag = mat.color[1], a.ab = mat.color[2];
                     a.lit = lit ? 1.f : 0.f;
                     ab.push_back(a);
+                }
+            }
+        }
+        // A decal lies on the object's own mesh whatever is drawn, as in the export.
+        if (decalMesh && hasDecal) {
+            std::vector<splash::Vec3> baked = splash::exportVertexColors(flats, fo, *decalMesh, scene.settings.ambient);
+            if (prefabUnlit) baked.clear();
+            const bool uvs = decalMesh->uv.size() == decalMesh->positions.size();
+            for (size_t sub = 0; sub < decalMesh->submeshes.size(); ++sub) {
+                const std::vector<int> tri = editor::exportOrder(*decalMesh, decalMesh->submeshes[sub]);
+                const bool textured = !own.materials[std::min(sub, own.materials.size() - 1)].texture.empty();
+                for (size_t k = 0; k + 2 < tri.size(); k += 3) {
+                    std::array<TileCorner, 3> t;
+                    for (size_t j = 0; j < 3; ++j) {
+                        const size_t i = size_t(tri[k + j]);
+                        t[j].pos = fo.localToWorld.point(decalMesh->positions[i]);
+                        t[j].uv = uvs ? decalMesh->uv[i] : splash::Vec2{};
+                        t[j].baked = i < baked.size() ? baked[i] : splash::Vec3{1, 1, 1};
+                    }
+                    std::vector<std::array<TileCorner, 3>> pieces;
+                    if (!textured || !uvs || !splash::tileTriangle(t, pieces, lerpTileCorner)) pieces = {t};
+                    for (const auto& p : pieces)
+                        splash::addDecalTriangle(
+                            decalOn, {{p[0].pos, p[1].pos, p[2].pos}, {p[0].baked, p[1].baked, p[2].baked}}, mirrored);
                 }
             }
         }

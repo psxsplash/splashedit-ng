@@ -51,6 +51,15 @@ void addDecals(std::vector<ExpObject>& exporters, std::deque<PsxTexture>& textur
             res.warnings.push_back(where + "covers no triangles");
             continue;
         }
+        // Gone with what it lies on, once all of that is.
+        for (const DecalCoverage& c : b.covered) {
+            const float from = exporters[size_t(c.object)].mc->lodHideFrom;
+            if (from <= 0) {
+                e.surfaceHideFrom = 0;
+                break;
+            }
+            e.surfaceHideFrom = std::max(e.surfaceHideFrom, from);
+        }
         PsxTexture* tex = nullptr;
         if (auto it = cache.find(d.texture); it != cache.end()) {
             tex = it->second;

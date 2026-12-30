@@ -81,14 +81,18 @@ void writeHeader(BakedExport& bk) {
     // v35 adds the spawn pool table offset (4 bytes at 176).
     // v36 adds the terrain table offset (4 bytes at 180).
     // v37 changes no layout: some meshes are compact (compactmesh.hh).
+    // v38 adds the offset of the table of levels of detail (4 bytes at 184).
+    bk.hasLods = std::any_of(exporters.begin(), exporters.end(),
+                             [](const ExpObject& e) { return !e.mc->lods.empty() || hideFrom(e) > 0; });
     const bool v37 = st.compactMeshes > 0;
-    const bool v36 = v37 || bk.hasHeightmaps;
+    const bool v36 = bk.hasLods || v37 || bk.hasHeightmaps;
     const bool v35 = v36 || !bk.pools.empty();
     const bool v33 = v35 || v34 || turnRaw != 80 || sprintByte != 0 || threshRaw != 64;
     const bool v30Header = hasShine || manySkinClips || hasParticles || v33;
     w.u8('S');
     w.u8('P');
-    w.u16(v37                    ? kCompactMeshVersion
+    w.u16(bk.hasLods             ? 38
+          : v37                  ? kCompactMeshVersion
           : v36                  ? 36
           : v35                  ? 35
           : v34                  ? 34
@@ -223,6 +227,10 @@ void writeHeader(BakedExport& bk) {
     }
     if (v36) {
         bk.terrainTableOffsetPos = w.pos();
+        w.u32(0);
+    }
+    if (bk.hasLods) {
+        bk.lodTableOffsetPos = w.pos();
         w.u32(0);
     }
 }

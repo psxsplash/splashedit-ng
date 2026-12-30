@@ -161,6 +161,7 @@ add_library(splasheditdoc STATIC
     src/editor/live_export.cpp
     src/editor/song_sizes.cpp
     src/editor/meter_fixes.cpp
+    src/editor/lod_edit.cpp
     src/editor/pivot.cpp
     src/editor/mesh_bounds.cpp
     src/editor/player_view.cpp
@@ -290,6 +291,7 @@ add_executable(editor_tests
     src/editor/tests/particles_tests.cpp
     src/editor/tests/path_tests.cpp
     src/editor/tests/perfmap_tests.cpp
+    src/editor/tests/lod_tests.cpp
     src/editor/tests/pivot_tests.cpp
     src/editor/tests/play_tests.cpp
     src/editor/tests/player_2_tests.cpp
@@ -438,6 +440,7 @@ add_executable(splashedit
     src/main_screen/inspector/sections/collider_light_script.cpp
     src/main_screen/inspector/sections/in_game.cpp
     src/main_screen/inspector/sections/interact_audio_skin.cpp
+    src/main_screen/inspector/sections/levels_of_detail.cpp
     src/main_screen/inspector/sections/mesh.cpp
     src/main_screen/inspector/sections/player_nav_room.cpp
     src/main_screen/inspector/sections/prefab_import.cpp

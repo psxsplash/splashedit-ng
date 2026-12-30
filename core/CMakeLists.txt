@@ -138,6 +138,7 @@ add_library(splashcore STATIC
     splashpack/lighting.cpp
     splashpack/mesh.cpp
     splashpack/sequences.cpp
+    splashpack/lod.cpp
     splashpack/streaming.cpp
     splashpack/ui.cpp
     splashpack/util.cpp
@@ -158,6 +159,7 @@ add_library(splashcore STATIC
     compactmesh.cpp
     decal.cpp
     facing.cpp
+    lod.cpp
     unity_import/yaml.cpp
     unity_import/project.cpp
     unity_import/builtin_meshes.cpp

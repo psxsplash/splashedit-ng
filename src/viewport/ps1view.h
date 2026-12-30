@@ -3,6 +3,7 @@
 #include <imgui.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -190,6 +191,10 @@ class Ps1View {
     // is in the game (#386).
     bool cullBack = true;
     bool wireframe = false;  // meshes as their triangles' edges
+    // Every object with its own mesh, else with the level of detail for where
+    // the view looks from. Nothing goes past MeshComponent::lodHideFrom: what is
+    // not drawn cannot be clicked.
+    bool fullDetail = false;
 
     // Textures drawn through their palette sidecar's cycles (editor/palette_edit.hh), for
     // scripted checks: "<path> <bpp>bpp step <s0>,<s1>..." each, empty when none.
@@ -212,7 +217,18 @@ class Ps1View {
     };
 
     void rebuild();
-    unsigned textureFor(const std::string& projectPath);  // cached; white/fallback on empty/error
+    // The objects with levels of detail as the last rebuild drew them. Unity space, metres.
+    struct LodShown {
+        size_t object;        // flatten order
+        splash::Vec3 lo, hi;  // its world bounds, from its own mesh
+        std::vector<float> from;
+        size_t level;  // 0 = its own mesh
+    };
+    std::vector<LodShown> m_lods;
+    size_t lodLevelAt(const LodShown& l) const;
+    bool lodsChanged() const;
+    std::map<std::string, std::array<float, 3>> m_averages;  // splash::averageColour by texture
+    unsigned textureFor(const std::string& projectPath);     // cached; white/fallback on empty/error
     struct SkinBake;
     const SkinBake& skinBake(const splash::FlatObject& fo, const std::string& meshPath, const splash::MeshSkin& skin);
     // A texture whose sidecar has cycles shows the PS1 image (what export converts), re-uploaded
@@ -336,6 +352,13 @@ class Ps1View {
   public:
     // Shine overlay triangles the last rebuild collected (scripted checks).
     size_t shineTriangles() const { return m_shineSrc.size() / 3; }
+    // The objects with levels of detail (flatten order) and the one each is
+    // drawn at, 0 its own mesh (scripted checks).
+    std::vector<std::pair<size_t, size_t>> lodLevels() const {
+        std::vector<std::pair<size_t, size_t>> out;
+        for (const LodShown& l : m_lods) out.push_back({l.object, l.level});
+        return out;
+    }
 
   private:
     int m_fboW = 0, m_fboH = 0;

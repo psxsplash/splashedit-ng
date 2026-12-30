@@ -112,7 +112,15 @@ struct ExpObject {
     const Shine* shine = nullptr;             // the shine the object draws (its first shiny material's)
     PsxTexture* shineTexture = nullptr;       // its reflection texture, every texel STP
     std::shared_ptr<HeightmapOut> heightmap;  // a terrain the engine draws from its grid; it has no tris
+    float surfaceHideFrom =
+        0;  // a decal's: all it lies on is gone from here on (MeshComponent::lodHideFrom), 0 = never
 };
+
+// From how many metres nothing of e is drawn, 0 = never. A decal without a mesh
+// of its own goes with what it lies on.
+inline float hideFrom(const ExpObject& e) {
+    return e.mc->lodHideFrom > 0 ? e.mc->lodHideFrom : e.mesh->positions.empty() ? e.surfaceHideFrom : 0;
+}
 
 // A runtime point light (light table, v24). Scene order is table order, which
 // decides which four light a crowded mesh (MAX_LIGHTS_PER_MESH).
@@ -173,6 +181,19 @@ struct SkinTarget {
 // the psyqo primitive: GouraudTriangle 6 words, GouraudTexturedTriangle 9,
 // Rectangle 3, Sprite 4, Line 3, TPage 1, TexturedQuad 9, MaskControl 1 and
 // psxsplash screenfx.cpp's one-word TexWindow.
+// The scene with each mesh's levels of detail as nameless children of its object
+// (MeshComponent::lodLevel), or nothing when it has none. Problems go in res.
+std::optional<Scene> expandLods(const Scene& scene, const fs::path& root, ExportResult& res);
+// Whether e is a farther version of another object: drawn in place of it.
+inline bool isLodVersion(const Object& o) { return o.mesh && o.mesh->lodLevel > 0; }
+// Whether e has levels of detail, or is one.
+inline bool hasLods(const ExpObject& e) {
+    return isLodVersion(*e.obj) || (e.mc && (!e.mc->lods.empty() || e.mc->lodHideFrom > 0));
+}
+// Adds up what `cost` says of each object, an object with levels of detail
+// counted once, at its most expensive version.
+uint64_t sumDrawn(const std::vector<ExpObject>& objs, const std::function<uint64_t(size_t)>& cost);
+
 constexpr uint32_t kFragGouraudTri = 28, kFragTexturedTri = 40, kFragRect = 16, kFragSprite = 20, kFragLine = 16,
                    kFragTPage = 8, kFragTexturedQuad = 40, kFragMaskControl = 8, kFragTexWindow = 8;
 // The screen psxsplash draws: the pack's video mode byte is 0, 320x240 progressive

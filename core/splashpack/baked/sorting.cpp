@@ -42,7 +42,7 @@ std::vector<sortcheck::Tri> worldTriangles(const std::vector<ExpObject>& exporte
             o.decal = t.decal;
             // A spawn pool's copies are not where the scene has the object, and one
             // that turns with the camera does not stand still.
-            if (cutout || faces || e.obj->spawnPool > 0 || (e.obj->mesh && e.obj->mesh->hidden))
+            if (cutout || faces || isLodVersion(*e.obj) || e.obj->spawnPool > 0 || (e.obj->mesh && e.obj->mesh->hidden))
                 o.v[1] = o.v[2] = o.v[0];  // kept, empty, for the indices
         }
     }
