@@ -1,8 +1,8 @@
 // splashpack-cli: export a scene file to a splashpack without the editor.
 #include <cstring>
 
-#include "common.h"
 #include "commands/commands.h"
+#include "common.h"
 
 int main(int argc, char** argv) {
     using namespace cli;

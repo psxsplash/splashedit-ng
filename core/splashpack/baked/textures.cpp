@@ -36,8 +36,8 @@ void prepareCanvases(BakedExport& bk) {
     stripUnknownElements(canvases, res);
     uiTextures.resize(canvases.size());
     uiSheets.resize(canvases.size());  // sheet-backed images: the sprite sheet's index, else -1
-    prepareUi(scene, canvases, root, options.vram, imageFor, textureStore, uiTextures, uiSheets, true, fontSheets, fontVram,
-              fontIndex, res);
+    prepareUi(scene, canvases, root, options.vram, imageFor, textureStore, uiTextures, uiSheets, true, fontSheets,
+              fontVram, fontIndex, res);
     for (size_t ci = 0; ci < canvases.size(); ci++)
         for (const UIElement& e : canvases[ci].elements)
             if (const bool tri = e.type == UIElementType::Triangle;
@@ -49,8 +49,8 @@ void prepareCanvases(BakedExport& bk) {
     blendedSheet.assign(scene.spriteSheets.size(), false);
     for (size_t ci = 0; ci < canvases.size(); ci++)
         for (size_t ei = 0; ei < uiSheets[ci].size() && ei < canvases[ci].elements.size(); ei++)
-            if (const int si = uiSheets[ci][ei]; si >= 0 && size_t(si) < blendedSheet.size() &&
-                                                 canvases[ci].elements[ei].blend != UIBlend::Opaque)
+            if (const int si = uiSheets[ci][ei];
+                si >= 0 && size_t(si) < blendedSheet.size() && canvases[ci].elements[ei].blend != UIBlend::Opaque)
                 blendedSheet[size_t(si)] = true;
 }
 
@@ -139,7 +139,8 @@ void bakeBackgrounds(BakedExport& bk) {
     {
         const std::vector<bool> without = bakedObjects(scene, flat, {}), with = bakedObjects(scene, flat, scriptNamed);
         for (size_t i = 0; i < flat.size(); i++)
-            if (without[i] && !with[i]) keptForScripts.push_back({flat[i].object->name, scriptNamed.at(flat[i].object->name)});
+            if (without[i] && !with[i])
+                keptForScripts.push_back({flat[i].object->name, scriptNamed.at(flat[i].object->name)});
     }
     std::vector<bool> standable;  // per nav region, once a bake wants it
     for (const FlatObject& fo : flat) {
@@ -148,7 +149,8 @@ void bakeBackgrounds(BakedExport& bk) {
         const std::string who = "Fixed camera '" + fo.object->name + "'";
         std::error_code ec;
         if (fc.bake.empty() || !fs::exists(root / fc.bake, ec)) {
-            res.warnings.push_back(who + " is not baked" + (fc.bake.empty() ? std::string() : " (" + fc.bake + " is missing)") +
+            res.warnings.push_back(who + " is not baked" +
+                                   (fc.bake.empty() ? std::string() : " (" + fc.bake + " is missing)") +
                                    ": select it and press Bake, or Background.Show cannot show it");
             continue;
         }
@@ -162,8 +164,10 @@ void bakeBackgrounds(BakedExport& bk) {
             continue;
         }
         if (bake.hash != hashHex(bakeHash(scene, flat, fo, scriptNamed, fileHash)))
-            res.warnings.push_back(who + ": the scene changed since the bake (a baked object, a light, the fog, the ambient colour or the camera); "
-                                         "press Bake again or the background shows the old scene");
+            res.warnings.push_back(who +
+                                   ": the scene changed since the bake (a baked object, a light, the fog, the ambient "
+                                   "colour or the camera); "
+                                   "press Bake again or the background shows the old scene");
         BgOut b;
         b.flat = &fo;
         BgCamera cam = bgCamera(fo, gte);
@@ -173,19 +177,23 @@ void bakeBackgrounds(BakedExport& bk) {
         const std::string id = fc.bake + "#";
         const std::vector<uint16_t> palette = quantizeBackground(&px.image, fc.bitDepth);
         auto convert = [&](const Image& img, bool cutout) {
-            return palette.empty() ? convertTexture(img, fc.bitDepth, cutout) : convertTexture(img, fc.bitDepth, cutout, palette);
+            return palette.empty() ? convertTexture(img, fc.bitDepth, cutout)
+                                   : convertTexture(img, fc.bitDepth, cutout, palette);
         };
         const std::vector<BgTileImage> tiles = backgroundTiles(px.image);
         for (size_t i = 0; i < tiles.size(); i++) {
             textureStore.push_back(convert(tiles[i].image, false));
             textureStore.back().source = id + "image" + std::to_string(i);
-            b.image.push_back({tiles[i].x, tiles[i].y, tiles[i].image.width, tiles[i].image.height, 0, -1, 0, 0, &textureStore.back()});
+            b.image.push_back({tiles[i].x, tiles[i].y, tiles[i].image.width, tiles[i].image.height, 0, -1, 0, 0,
+                               &textureStore.back()});
         }
         if (!px.tops.empty()) {
             if (standable.empty()) standable = standableRegions(bk.nav, bk.navStarts, bk.mover);
-            addTops(&px.depth, px.tops, bgCameraAsEngine(cam, fo.worldRotation), bk.nav, standable, bk.mover.stepHeight);
+            addTops(&px.depth, px.tops, bgCameraAsEngine(cam, fo.worldRotation), bk.nav, standable,
+                    bk.mover.stepHeight);
         } else if (!bake.tops.empty()) {
-            res.warnings.push_back(who + ": " + bake.tops + " is missing, so the tops of tables hide nobody; press Bake again");
+            res.warnings.push_back(who + ": " + bake.tops +
+                                   " is missing, so the tops of tables hide nobody; press Bake again");
         }
         std::vector<BgLayerTile> lt = cutLayerTiles(px.depth, fc.layers, layerSpanSZ(gte));
         ExportStats::BackgroundInfo info;
@@ -194,12 +202,14 @@ void bakeBackgrounds(BakedExport& bk) {
         info.keptForScripts = keptForScripts;
         if (int(lt.size()) > kBgMaxLayerTiles) {
             // Keep the tiles that cover the most.
-            std::stable_sort(lt.begin(), lt.end(), [](const BgLayerTile& a, const BgLayerTile& c) { return a.pixels > c.pixels; });
+            std::stable_sort(lt.begin(), lt.end(),
+                             [](const BgLayerTile& a, const BgLayerTile& c) { return a.pixels > c.pixels; });
             info.droppedTiles = int(lt.size()) - kBgMaxLayerTiles;
             lt.resize(size_t(kBgMaxLayerTiles));
-            res.warnings.push_back(who + ": " + std::to_string(info.layerTiles) + " layer tiles, over the " + std::to_string(kBgMaxLayerTiles) +
-                                   " a background draws; the " + std::to_string(info.droppedTiles) +
-                                   " smallest are left out, so characters show through them. Lower Layers or move the camera.");
+            res.warnings.push_back(
+                who + ": " + std::to_string(info.layerTiles) + " layer tiles, over the " +
+                std::to_string(kBgMaxLayerTiles) + " a background draws; the " + std::to_string(info.droppedTiles) +
+                " smallest are left out, so characters show through them. Lower Layers or move the camera.");
         }
         std::vector<BgSheetSpot> spots;
         const std::vector<Image> sheets = layerSheets(px.image, lt, &spots);
@@ -209,8 +219,8 @@ void bakeBackgrounds(BakedExport& bk) {
             b.sheets.push_back(&textureStore.back());
         }
         for (size_t i = 0; i < lt.size(); i++)
-            b.layers.push_back({lt[i].x, lt[i].y, kBgLayerTile, kBgLayerTile, lt[i].nearSZ, spots[i].sheet, spots[i].u, spots[i].v,
-                                b.sheets[size_t(spots[i].sheet)]});
+            b.layers.push_back({lt[i].x, lt[i].y, kBgLayerTile, kBgLayerTile, lt[i].nearSZ, spots[i].sheet, spots[i].u,
+                                spots[i].v, b.sheets[size_t(spots[i].sheet)]});
         res.stats.backgroundInfo.push_back(info);
         backgrounds.push_back(std::move(b));
     }
@@ -277,19 +287,23 @@ void checkBackgroundVram(BakedExport& bk) {
         for (const PsxTexture* t : b.sheets) count(t);
         size_t atlasWords = 0;
         for (const Atlas& a : vram.atlases)
-            if (std::any_of(a.textures.begin(), a.textures.end(), [&](const PsxTexture* t) { return mine.count(t) > 0; }))
+            if (std::any_of(a.textures.begin(), a.textures.end(),
+                            [&](const PsxTexture* t) { return mine.count(t) > 0; }))
                 atlasWords += size_t(a.width) * Atlas::kHeight;
         const size_t bytes = (atlasWords + clutWords) * 2;
         res.stats.backgroundInfo[bi].vramBytes = int(bytes);
         const std::string who = "Fixed camera '" + b.flat->object->name + "'";
         if (unplaced)
-            res.errors.push_back(who + ": the baked background does not fit in VRAM; set its Bit depth to 8, lower Layers, or free VRAM");
+            res.errors.push_back(
+                who +
+                ": the baked background does not fit in VRAM; set its Bit depth to 8, lower Layers, or free VRAM");
         // Half is as much as 16 bpp atlases can take beside the framebuffers.
         else if (bytes * 2 >= size_t(kVramWidth) * kVramHeight * 2)
-            res.warnings.push_back(who + ": the baked background takes " + std::to_string((bytes + 1023) / 1024) + " KB, " +
-                                   std::to_string(bytes * 100 / (size_t(kVramWidth) * kVramHeight * 2)) +
-                                   "% of VRAM" + (b.image.front().tex->bitDepth == BitDepth::Bpp16 ? "; Bit depth 8 takes about half" : "") +
-                                   ", and lower Layers fewer tiles");
+            res.warnings.push_back(
+                who + ": the baked background takes " + std::to_string((bytes + 1023) / 1024) + " KB, " +
+                std::to_string(bytes * 100 / (size_t(kVramWidth) * kVramHeight * 2)) + "% of VRAM" +
+                (b.image.front().tex->bitDepth == BitDepth::Bpp16 ? "; Bit depth 8 takes about half" : "") +
+                ", and lower Layers fewer tiles");
     }
 }
 
@@ -321,13 +335,15 @@ std::optional<ExportResult> buildVramMap(BakedExport& bk) {
         const VramSettings& vs = options.vram;
         const std::string size = "(" + std::to_string(vs.resolutionX) + "x" + std::to_string(vs.resolutionY) + ")";
         if (vs.resolutionY > 256 && !vs.dualBuffering)
-            map.push_back({K::Framebuffer, 0, 0, vs.resolutionX, vs.resolutionY, "Framebuffer " + size + ", interlaced"});
+            map.push_back(
+                {K::Framebuffer, 0, 0, vs.resolutionX, vs.resolutionY, "Framebuffer " + size + ", interlaced"});
         else {
             map.push_back({K::Framebuffer, 0, 0, vs.resolutionX, vs.resolutionY, "Framebuffer 0 " + size});
             if (vs.verticalBuffering)
                 map.push_back({K::Framebuffer, 0, 256, vs.resolutionX, vs.resolutionY, "Framebuffer 1 " + size});
             else
-                map.push_back({K::Framebuffer, vs.resolutionX, 0, vs.resolutionX, vs.resolutionY, "Framebuffer 1 " + size});
+                map.push_back(
+                    {K::Framebuffer, vs.resolutionX, 0, vs.resolutionX, vs.resolutionY, "Framebuffer 1 " + size});
         }
         map.push_back({K::Reserved, 960, 0, 64, kVramHeight, "Font column (x 960, reserved)"});
         map.push_back({K::Reserved, 960, kScreenFxMaskY, 48, 8, "Screen effect dither masks (psxsplash)"});
@@ -339,8 +355,9 @@ std::optional<ExportResult> buildVramMap(BakedExport& bk) {
             K k = a.bitDepth == BitDepth::Bpp16 ? K::Atlas16 : a.bitDepth == BitDepth::Bpp8 ? K::Atlas8 : K::Atlas4;
             const char* bpp = a.bitDepth == BitDepth::Bpp16 ? "16" : a.bitDepth == BitDepth::Bpp8 ? "8" : "4";
             size_t n = a.textures.size();
-            map.push_back({k, a.positionX, a.positionY, a.width, Atlas::kHeight,
-                           std::string(bpp) + " bpp atlas, " + std::to_string(n) + (n == 1 ? " texture" : " textures")});
+            map.push_back(
+                {k, a.positionX, a.positionY, a.width, Atlas::kHeight,
+                 std::string(bpp) + " bpp atlas, " + std::to_string(n) + (n == 1 ? " texture" : " textures")});
         }
         std::set<std::array<int, 3>> cluts;
         for (const Atlas& a : vram.atlases)
@@ -353,15 +370,17 @@ std::optional<ExportResult> buildVramMap(BakedExport& bk) {
                 map.push_back({K::Clut, key[0], key[1], key[2], 1, "CLUT of " + t->source});
             }
         if (vram.fogMaskClut4 >= 0)
-            map.push_back({K::Clut, (vram.fogMaskClut4 & 63) * 16, vram.fogMaskClut4 >> 6, 16, 1, "Fog mask CLUT (4 bpp)"});
+            map.push_back(
+                {K::Clut, (vram.fogMaskClut4 & 63) * 16, vram.fogMaskClut4 >> 6, 16, 1, "Fog mask CLUT (4 bpp)"});
         if (vram.fogMaskClut8 >= 0)
-            map.push_back({K::Clut, (vram.fogMaskClut8 & 63) * 16, vram.fogMaskClut8 >> 6, 256, 1, "Fog mask CLUT (8 bpp)"});
+            map.push_back(
+                {K::Clut, (vram.fogMaskClut8 & 63) * 16, vram.fogMaskClut8 >> 6, 256, 1, "Fog mask CLUT (8 bpp)"});
         std::vector<std::string> fontNames(fontSheets.size());
         for (const auto& [name, idx] : fontIndex)
             if (idx >= 1 && size_t(idx) <= fontNames.size()) fontNames[idx - 1] = name;
         for (size_t i = 0; i < fontSheets.size() && i < fontVram.size(); i++) {
-            map.push_back({K::Font, fontVram[i][0], fontVram[i][1], 64, fontSheets[i].height,
-                           "Font '" + fontNames[i] + "'"});
+            map.push_back(
+                {K::Font, fontVram[i][0], fontVram[i][1], 64, fontSheets[i].height, "Font '" + fontNames[i] + "'"});
             if (fontSheets[i].grey)
                 map.push_back({K::Clut, fontVram[i][0], fontVram[i][1] + fontSheets[i].height, 16, 1,
                                "Font '" + fontNames[i] + "' palette"});
@@ -377,7 +396,8 @@ void remapTextures(BakedExport& bk) {
     // Remap each object's texture list to the packed (deduplicated) textures.
     std::map<std::string, PsxTexture*> packedBySource;
     auto keyOf = [](const PsxTexture& t) {
-        return t.source + "#" + std::to_string(int(t.bitDepth)) + "#" + t.paletteGroup + (t.semiTransparent ? "#stp" : "");
+        return t.source + "#" + std::to_string(int(t.bitDepth)) + "#" + t.paletteGroup +
+               (t.semiTransparent ? "#stp" : "");
     };
     for (Atlas& a : vram.atlases)
         for (PsxTexture* t : a.textures) packedBySource[keyOf(*t)] = t;

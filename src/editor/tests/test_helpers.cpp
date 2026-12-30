@@ -88,7 +88,8 @@ splash::Block blk(const char* op, const char* field, std::vector<splash::Block> 
 
 splash::Block bnum(const char* v) { return blk("number", v); }
 
-splash::BlockScript blockScript(std::vector<splash::BlockVariable> vars, std::vector<std::vector<splash::Block>> stacks) {
+splash::BlockScript blockScript(std::vector<splash::BlockVariable> vars,
+                                std::vector<std::vector<splash::Block>> stacks) {
     splash::BlockScript s;
     s.variables = std::move(vars);
     for (auto& st : stacks) s.stacks.push_back({0, 0, std::move(st)});
@@ -102,8 +103,10 @@ bool blkInside(const editor::blk::Rect& a, const editor::blk::Rect& b) {
 }
 
 std::string robotGltf(float red, bool twoTriangles) {
-    const char* buf = twoTriangles ? "AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAIA/AACAPwAAAAAAAIA/AAAAAAAAgD8AAIA/"
-                                   : "AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAA";
+    const char* buf =
+        twoTriangles
+            ? "AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAIA/AACAPwAAAAAAAIA/AAAAAAAAgD8AAIA/"
+            : "AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAA";
     const int n = twoTriangles ? 6 : 3;
     return std::string(R"({"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],
 "nodes":[{"name":"Body","mesh":0,"translation":[1,0,0],"children":[1]},
@@ -111,18 +114,24 @@ std::string robotGltf(float red, bool twoTriangles) {
 "materials":[{"pbrMetallicRoughness":{"baseColorFactor":[)") +
            std::to_string(red) + R"(,1,1,1]}}],
 "meshes":[{"primitives":[{"attributes":{"POSITION":0},"material":0}]}],
-"accessors":[{"bufferView":0,"componentType":5126,"count":)" + std::to_string(n) +
-           R"(,"type":"VEC3","min":[0,0,0],"max":[1,1,)" + (twoTriangles ? "1" : "0") + R"(]}],
-"bufferViews":[{"buffer":0,"byteLength":)" + std::to_string(n * 12) + R"(}],
-"buffers":[{"byteLength":)" + std::to_string(n * 12) + R"(,"uri":"data:application/octet-stream;base64,)" + buf + R"("}]})";
+"accessors":[{"bufferView":0,"componentType":5126,"count":)" +
+           std::to_string(n) + R"(,"type":"VEC3","min":[0,0,0],"max":[1,1,)" + (twoTriangles ? "1" : "0") + R"(]}],
+"bufferViews":[{"buffer":0,"byteLength":)" +
+           std::to_string(n * 12) + R"(}],
+"buffers":[{"byteLength":)" +
+           std::to_string(n * 12) + R"(,"uri":"data:application/octet-stream;base64,)" + buf + R"("}]})";
 }
 
 splash::NavMesh bakePlane(float size, std::vector<std::string>& errors) {
     const float h = size / 2;
     static std::vector<splash::Vec3> pos;
     pos = {{-h, 0, -h}, {-h, 0, h}, {h, 0, h}, {h, 0, -h}};
-    splash::NavInputObject in{true, false, splash::Mat34::trs({0, 0, 0}, splash::Quat{0, 0, 0, 1}, {1, 1, 1}), &pos,
-                              {0, 1, 2, 0, 2, 3}, splash::Bounds({0, 0, 0}, {size, 0, size})};
+    splash::NavInputObject in{true,
+                              false,
+                              splash::Mat34::trs({0, 0, 0}, splash::Quat{0, 0, 0, 1}, {1, 1, 1}),
+                              &pos,
+                              {0, 1, 2, 0, 2, 3},
+                              splash::Bounds({0, 0, 0}, {size, 0, size})};
     return splash::buildNavRegions({in}, splash::NavBuildParams{}, {0, 0, 0}, errors);
 }
 
@@ -154,8 +163,10 @@ splash::CutsceneTrack trackOf(splash::TrackType type, std::initializer_list<std:
 std::set<std::string> importTemps() {
     std::set<std::string> r;
     std::error_code ec;
-    for (std::filesystem::directory_iterator it(std::filesystem::temp_directory_path(ec), ec), end; !ec && it != end; it.increment(ec))
-        if (it->path().filename().string().rfind("splashedit-import-", 0) == 0) r.insert(it->path().filename().string());
+    for (std::filesystem::directory_iterator it(std::filesystem::temp_directory_path(ec), ec), end; !ec && it != end;
+         it.increment(ec))
+        if (it->path().filename().string().rfind("splashedit-import-", 0) == 0)
+            r.insert(it->path().filename().string());
     return r;
 }
 
@@ -187,12 +198,14 @@ bool samePoints(const std::vector<splash::Vec3>& a, const std::vector<splash::Ve
     for (size_t i = 0; ok && i < a.size(); ++i) ok = nearV(a[i], b[i], 1e-4f);
     if (!ok)
         for (size_t i = 0; i < a.size() && i < b.size(); ++i)
-            std::fprintf(stderr, "  %zu: (%g %g %g) vs (%g %g %g)\n", i, a[i].x, a[i].y, a[i].z, b[i].x, b[i].y, b[i].z);
+            std::fprintf(stderr, "  %zu: (%g %g %g) vs (%g %g %g)\n", i, a[i].x, a[i].y, a[i].z, b[i].x, b[i].y,
+                         b[i].z);
     return ok;
 }
 
 splash::Object* findNamed(splash::Scene& sc, const std::string& name) {
-    std::function<splash::Object*(std::vector<splash::Object>&)> walk = [&](std::vector<splash::Object>& v) -> splash::Object* {
+    std::function<splash::Object*(std::vector<splash::Object>&)> walk =
+        [&](std::vector<splash::Object>& v) -> splash::Object* {
         for (splash::Object& o : v) {
             if (o.name == name) return &o;
             if (splash::Object* c = walk(o.children)) return c;
@@ -212,7 +225,8 @@ splash::Scene spriteTestScene(const std::filesystem::path& project) {
     for (splash::Object& o : scene.objects)
         if (o.mesh) {
             o.mesh->mesh = (src / "examples" / "courtyard" / "meshes" / "crate.mesh").string();
-            for (splash::Material& m : o.mesh->materials) m.texture = (src / "examples" / "courtyard" / "textures" / "crate.png").string();
+            for (splash::Material& m : o.mesh->materials)
+                m.texture = (src / "examples" / "courtyard" / "textures" / "crate.png").string();
         }
     return scene;
 }
@@ -292,18 +306,18 @@ std::vector<uint8_t> gpdBytes(const std::vector<std::vector<uint32_t>>& packets)
 uint32_t gpdXY(int x, int y) { return uint32_t(y & 0xffff) << 16 | uint32_t(x & 0xffff); }
 
 gpudump::CommandList gpdFrame(const std::vector<uint32_t>& frame, std::vector<uint32_t> state) {
-    if (state.empty()) state = {0xe1000000, 0xe2000000, 0xe3000000, 0xe4000000 | 511u << 10 | 1023u, 0xe5000000, 0xe6000000};
+    if (state.empty())
+        state = {0xe1000000, 0xe2000000, 0xe3000000, 0xe4000000 | 511u << 10 | 1023u, 0xe5000000, 0xe6000000};
     gpudump::Dump d;
     std::string err;
-    const bool ok = gpudump::parse(gpdBytes({gpdPacket(1, {0}), gpdPacket(0, state), gpdPacket(5, {}), gpdPacket(0, frame),
-                                             gpdPacket(2, {0, 0})}),
-                                   d, &err);
+    const bool ok = gpudump::parse(
+        gpdBytes({gpdPacket(1, {0}), gpdPacket(0, state), gpdPacket(5, {}), gpdPacket(0, frame), gpdPacket(2, {0, 0})}),
+        d, &err);
     CHECK(ok);
     return gpudump::decode(d);
 }
 
-gpuraster::Gpu gpdRender(const std::vector<uint32_t>& frame, std::vector<uint32_t> state,
-                         gpuraster::Options options) {
+gpuraster::Gpu gpdRender(const std::vector<uint32_t>& frame, std::vector<uint32_t> state, gpuraster::Options options) {
     const gpudump::CommandList list = gpdFrame(frame, std::move(state));
     gpuraster::Gpu gpu;
     gpu.options = options;

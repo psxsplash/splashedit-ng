@@ -1,5 +1,3 @@
-#include "editor/lua_editor_view.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cfloat>
@@ -11,10 +9,11 @@
 #include "blocks.hh"
 #include "editor/blocks_view.hh"
 #include "editor/lua_editor.hh"
+#include "editor/lua_editor_view.hh"
+#include "editor/lua_editor_view/internal.hh"
 #include "ui/icons.h"
 #include "ui/theme.h"
 #include "ui/widgets.h"
-#include "editor/lua_editor_view/internal.hh"
 
 namespace ui {
 
@@ -155,7 +154,8 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
         const bool on = m_bps->toggle(t.chunk, line);
         m_bpChanged = true;
         if (namedRectsOn()) {
-            std::printf("luaeditor: breakpoint %s:%d %s, %d set\n", t.chunk.c_str(), line, on ? "on" : "off", m_bps->count());
+            std::printf("luaeditor: breakpoint %s:%d %s, %d set\n", t.chunk.c_str(), line, on ? "on" : "off",
+                        m_bps->count());
             std::fflush(stdout);
         }
     } else if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
@@ -166,13 +166,16 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
             t.peek = nullptr;
             lua::Pos p = posAt(mouse);
             int clicks = io.MouseClickedCount[0];
-            if (io.KeyCtrl) gotoDefinition(t, p, now);
+            if (io.KeyCtrl)
+                gotoDefinition(t, p, now);
             else if (clicks == 2) {
                 lua::Pos a, e;
                 b.wordAt(p, &a, &e);
                 b.select(a, e);
-            } else if (clicks >= 3) b.select(lua::Pos{p.line, 0}, lua::Pos{p.line + 1, 0});
-            else b.moveTo(p, io.KeyShift);
+            } else if (clicks >= 3)
+                b.select(lua::Pos{p.line, 0}, lua::Pos{p.line + 1, 0});
+            else
+                b.moveTo(p, io.KeyShift);
         } else if (!overPopup && !(t.compOpen && t.compRect.Contains(mouse)) && !diskBar.Contains(mouse)) {
             t.focused = false;
         }
@@ -209,23 +212,33 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
         bool used = false;
         if (t.compOpen) {
             int n = (int)t.comp.items.size();
-            if (key(ImGuiKey_DownArrow)) t.compSel = (t.compSel + 1) % n, used = true;
-            else if (key(ImGuiKey_UpArrow)) t.compSel = (t.compSel + n - 1) % n, used = true;
-            else if (key(ImGuiKey_PageDown)) t.compSel = std::min(n - 1, t.compSel + 8), used = true;
-            else if (key(ImGuiKey_PageUp)) t.compSel = std::max(0, t.compSel - 8), used = true;
-            else if (key(ImGuiKey_Enter) || key(ImGuiKey_KeypadEnter) || key(ImGuiKey_Tab)) acceptCompletion(t), used = true;
-            else if (key(ImGuiKey_Escape)) t.compOpen = false, used = true;
+            if (key(ImGuiKey_DownArrow))
+                t.compSel = (t.compSel + 1) % n, used = true;
+            else if (key(ImGuiKey_UpArrow))
+                t.compSel = (t.compSel + n - 1) % n, used = true;
+            else if (key(ImGuiKey_PageDown))
+                t.compSel = std::min(n - 1, t.compSel + 8), used = true;
+            else if (key(ImGuiKey_PageUp))
+                t.compSel = std::max(0, t.compSel - 8), used = true;
+            else if (key(ImGuiKey_Enter) || key(ImGuiKey_KeypadEnter) || key(ImGuiKey_Tab))
+                acceptCompletion(t), used = true;
+            else if (key(ImGuiKey_Escape))
+                t.compOpen = false, used = true;
         }
         if (!used) {
             if (key(ImGuiKey_LeftArrow)) b.move(ctrl ? M::WordLeft : M::Left, shift);
             if (key(ImGuiKey_RightArrow)) b.move(ctrl ? M::WordRight : M::Right, shift);
             if (key(ImGuiKey_UpArrow)) {
-                if (ctrl) t.scroll.y -= lineH;
-                else b.move(M::Up, shift);
+                if (ctrl)
+                    t.scroll.y -= lineH;
+                else
+                    b.move(M::Up, shift);
             }
             if (key(ImGuiKey_DownArrow)) {
-                if (ctrl) t.scroll.y += lineH;
-                else b.move(M::Down, shift);
+                if (ctrl)
+                    t.scroll.y += lineH;
+                else
+                    b.move(M::Down, shift);
             }
             if (key(ImGuiKey_Home)) b.move(ctrl ? M::Top : M::Home, shift);
             if (key(ImGuiKey_End)) b.move(ctrl ? M::Bottom : M::End, shift);
@@ -248,7 +261,8 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
             }
             if (key(ImGuiKey_F12)) gotoDefinition(t, b.cursor(), now);
             if (key(ImGuiKey_F3) && !t.query.empty()) {
-                if (auto m = b.find(t.query, shift ? b.selStart() : b.selEnd(), !shift, t.opts)) b.select(m->first, m->second);
+                if (auto m = b.find(t.query, shift ? b.selStart() : b.selEnd(), !shift, t.opts))
+                    b.select(m->first, m->second);
             }
             if (ctrl && !alt) {
                 if (key(ImGuiKey_A)) b.selectAll();
@@ -262,8 +276,12 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
                         bool last = c.line + 1 >= b.lineCount();
                         ImGui::SetClipboardText((b.line(c.line) + "\n").c_str());
                         if (cut) {
-                            if (last && c.line > 0) b.select(lua::Pos{c.line - 1, (int)b.line(c.line - 1).size()}, lua::Pos{c.line, (int)b.line(c.line).size()});
-                            else b.select(lua::Pos{c.line, 0}, last ? lua::Pos{c.line, (int)b.line(c.line).size()} : lua::Pos{c.line + 1, 0});
+                            if (last && c.line > 0)
+                                b.select(lua::Pos{c.line - 1, (int)b.line(c.line - 1).size()},
+                                         lua::Pos{c.line, (int)b.line(c.line).size()});
+                            else
+                                b.select(lua::Pos{c.line, 0},
+                                         last ? lua::Pos{c.line, (int)b.line(c.line).size()} : lua::Pos{c.line + 1, 0});
                             b.del();
                         }
                     } else {
@@ -281,7 +299,8 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
                 }
                 if (ImGui::IsKeyPressed(ImGuiKey_S, false)) saveTab(*this, t, &m_saved);
                 // Ctrl+F finds, Ctrl+H finds and replaces.
-                const bool findKey = ImGui::IsKeyPressed(ImGuiKey_F, false), replaceKey = ImGui::IsKeyPressed(ImGuiKey_H, false);
+                const bool findKey = ImGui::IsKeyPressed(ImGuiKey_F, false),
+                           replaceKey = ImGui::IsKeyPressed(ImGuiKey_H, false);
                 if (findKey || replaceKey) {
                     t.findOpen = true;
                     t.replaceOpen = replaceKey;
@@ -315,9 +334,12 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
             ImTextCharToUtf8(buf, c);
             b.type(buf);
             const bool word = c < 128 && (std::isalnum((int)c) || c == '_');
-            if (word && !t.compOpen) openCompletion(t, false, m_blockContext);
-            else if (c == '.' || c == ':') openCompletion(t, false, m_blockContext);
-            else if (!word) t.compOpen = false;
+            if (word && !t.compOpen)
+                openCompletion(t, false, m_blockContext);
+            else if (c == '.' || c == ':')
+                openCompletion(t, false, m_blockContext);
+            else if (!word)
+                t.compOpen = false;
         }
         io.InputQueueCharacters.resize(0);
     }
@@ -330,7 +352,8 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
     // The completion list follows the text; it closes when the cursor leaves the word.
     if (t.compOpen && (b.revision() != t.compRevision || b.cursor() != t.compCursor)) {
         lua::Pos c = b.cursor();
-        if (c.line != t.comp.from.line || c < t.comp.from) t.compOpen = false;
+        if (c.line != t.comp.from.line || c < t.comp.from)
+            t.compOpen = false;
         else {
             std::string keep = t.comp.items[t.compSel].label;
             openCompletion(t, t.compForced, m_blockContext);
@@ -344,11 +367,16 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
     if (t.reveal) {
         lua::Pos c = b.cursor();
         float cy = c.line * lineH, cx = lua::columnOf(b.line(c.line), c.col) * charW;
-        if (t.revealCenter) t.scroll.y = cy - viewH * 0.4f;
-        else if (cy < t.scroll.y) t.scroll.y = cy;
-        else if (cy + lineH > t.scroll.y + viewH) t.scroll.y = cy + lineH - viewH;
-        if (cx < t.scroll.x + charW * 2) t.scroll.x = std::max(0.0f, cx - charW * 6);
-        else if (cx > t.scroll.x + viewW - charW * 4) t.scroll.x = cx - viewW + charW * 8;
+        if (t.revealCenter)
+            t.scroll.y = cy - viewH * 0.4f;
+        else if (cy < t.scroll.y)
+            t.scroll.y = cy;
+        else if (cy + lineH > t.scroll.y + viewH)
+            t.scroll.y = cy + lineH - viewH;
+        if (cx < t.scroll.x + charW * 2)
+            t.scroll.x = std::max(0.0f, cx - charW * 6);
+        else if (cx > t.scroll.x + viewW - charW * 4)
+            t.scroll.x = cx - viewW + charW * 8;
         t.reveal = t.revealCenter = false;
     }
     int widest = 0;
@@ -363,14 +391,17 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
     dl->PushClipRect(ImVec2(body.Min.x, area.Min.y), ImVec2(body.Max.x, area.Max.y), true);
     // Current line, find matches, selection, the line go-to-definition landed on.
     if (!b.hasSelection())
-        dl->AddRectFilled(ImVec2(body.Min.x, yOf(cur.line)), ImVec2(body.Max.x, yOf(cur.line) + lineH), code::currentLine);
+        dl->AddRectFilled(ImVec2(body.Min.x, yOf(cur.line)), ImVec2(body.Max.x, yOf(cur.line) + lineH),
+                          code::currentLine);
     // The line the game is stopped at.
     const int stopLine = !t.chunk.empty() && t.chunk == m_stopChunk ? m_stopLine - 1 : -1;
     if (stopLine >= 0 && stopLine < b.lineCount())
-        dl->AddRectFilled(ImVec2(body.Min.x, yOf(stopLine)), ImVec2(body.Max.x, yOf(stopLine) + lineH), rgb(0xf0a43a, 44));
+        dl->AddRectFilled(ImVec2(body.Min.x, yOf(stopLine)), ImVec2(body.Max.x, yOf(stopLine) + lineH),
+                          rgb(0xf0a43a, 44));
     if (t.flashLine >= 0 && now - t.flashAt < 1.0) {
         int a = (int)(90 * (1.0 - (now - t.flashAt)));
-        dl->AddRectFilled(ImVec2(body.Min.x, yOf(t.flashLine)), ImVec2(body.Max.x, yOf(t.flashLine) + lineH), rgb(0x8b7bff, a));
+        dl->AddRectFilled(ImVec2(body.Min.x, yOf(t.flashLine)), ImVec2(body.Max.x, yOf(t.flashLine) + lineH),
+                          rgb(0x8b7bff, a));
     }
     // The range In selection searches, then the matches.
     if (t.findOpen && t.opts.inSelection && b.findScope()) {
@@ -386,7 +417,8 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
     for (const auto& [ma, mb] : found) {
         if (ma.line < first) continue;
         if (ma.line > last) break;
-        dl->AddRectFilled(ImVec2(xOf(ma.line, ma.col), yOf(ma.line) + 1), ImVec2(xOf(ma.line, mb.col), yOf(ma.line) + lineH - 1), code::match, 2);
+        dl->AddRectFilled(ImVec2(xOf(ma.line, ma.col), yOf(ma.line) + 1),
+                          ImVec2(xOf(ma.line, mb.col), yOf(ma.line) + lineH - 1), code::match, 2);
     }
     if (b.hasSelection()) {
         lua::Pos a = b.selStart(), e = b.selEnd();
@@ -443,13 +475,16 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
         if (diag.line >= first && diag.line <= last) {
             squiggle(dl, x0, x1, y, color::bad);
             float mx = xOf(diag.line, (int)line.size()) + charW * 3;
-            dl->AddRectFilled(ImVec2(mx - charW, yOf(diag.line) + 2), ImVec2(body.Max.x, yOf(diag.line) + lineH - 2), rgb(0xef5a6f, 22), 3);
-            dl->AddText(f.regular, type::label, ImVec2(mx, yOf(diag.line) + (lineH - type::label) * 0.5f - 1), rgb(0xef5a6f, 220),
-                        diag.message.c_str());
+            dl->AddRectFilled(ImVec2(mx - charW, yOf(diag.line) + 2), ImVec2(body.Max.x, yOf(diag.line) + lineH - 2),
+                              rgb(0xef5a6f, 22), 3);
+            dl->AddText(f.regular, type::label, ImVec2(mx, yOf(diag.line) + (lineH - type::label) * 0.5f - 1),
+                        rgb(0xef5a6f, 220), diag.message.c_str());
         }
         // Hovering the squiggle shows the whole message.
-        if (hovered && ImRect(ImVec2(x0, yOf(diag.line)), ImVec2(x1, yOf(diag.line) + lineH)).Contains(mouse) && (errorCard = true))
-            infoCard(ImVec2(mouse.x, yOf(diag.line) + lineH + 2), false, "Line " + std::to_string(diag.line + 1), diag.message);
+        if (hovered && ImRect(ImVec2(x0, yOf(diag.line)), ImVec2(x1, yOf(diag.line) + lineH)).Contains(mouse) &&
+            (errorCard = true))
+            infoCard(ImVec2(mouse.x, yOf(diag.line) + lineH + 2), false, "Line " + std::to_string(diag.line + 1),
+                     diag.message);
     }
     // The caret blinks, solid just after input.
     if (t.focused && std::fmod(now - t.lastInput, 1.06) < 0.62) {
@@ -470,7 +505,8 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
         }
         if ((t.hover.def || t.hover.api) && io.KeyCtrl) {
             float y = yOf(t.hover.start.line) + lineH - 3;
-            dl->AddLine(ImVec2(xOf(t.hover.start.line, t.hover.start.col), y), ImVec2(xOf(t.hover.end.line, t.hover.end.col), y), code::function);
+            dl->AddLine(ImVec2(xOf(t.hover.start.line, t.hover.start.col), y),
+                        ImVec2(xOf(t.hover.end.line, t.hover.end.col), y), code::function);
         }
     } else {
         t.hoverPos = lua::Pos{-1, -1};
@@ -484,7 +520,8 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
     for (int l = first; l <= last; ++l) {
         std::snprintf(num, sizeof num, "%d", l + 1);
         float w = mono->CalcTextSizeA(fs, FLT_MAX, 0, num).x;
-        dl->AddText(mono, fs, ImVec2(body.Min.x - 12 - w, yOf(l) + textOff), l == cur.line ? color::textDim : code::lineNumber, num);
+        dl->AddText(mono, fs, ImVec2(body.Min.x - 12 - w, yOf(l) + textOff),
+                    l == cur.line ? color::textDim : code::lineNumber, num);
     }
     // Breakpoints, a faint one under the pointer, and the stopped line's arrow.
     if (m_bps && !t.chunk.empty()) {
@@ -492,8 +529,8 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
             // Scripted runs: where to click for a line (line 1's top, the line height).
             static std::string last;
             char g[160];
-            std::snprintf(g, sizeof g, "luaeditor: gutter %s x %.0f-%.0f line1 %.0f step %.0f", t.chunk.c_str(), area.Min.x,
-                          body.Min.x, yOf(0), lineH);
+            std::snprintf(g, sizeof g, "luaeditor: gutter %s x %.0f-%.0f line1 %.0f step %.0f", t.chunk.c_str(),
+                          area.Min.x, body.Min.x, yOf(0), lineH);
             if (last != g) {
                 last = g;
                 std::printf("%s\n", g);
@@ -536,7 +573,8 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
             if (ImGui::IsItemActive() && bar.GetHeight() > th)
                 t.scroll.y = std::clamp(t.scroll.y + io.MouseDelta.y * range / (bar.GetHeight() - th), 0.0f, range);
             bool on = ImGui::IsItemHovered() || ImGui::IsItemActive();
-            dl->AddRectFilled(ImVec2(bar.Min.x + 1, ty), ImVec2(bar.Max.x - 1, ty + th), on ? color::borderStrong : color::active, radius::pill);
+            dl->AddRectFilled(ImVec2(bar.Min.x + 1, ty), ImVec2(bar.Max.x - 1, ty + th),
+                              on ? color::borderStrong : color::active, radius::pill);
             // Where the error is, on the bar.
             if (!diag.ok() && b.lineCount() > 1) {
                 float ey = bar.Min.y + bar.GetHeight() * diag.line / (float)(b.lineCount() - 1);
@@ -561,7 +599,8 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
         float px = std::max(r.Min.x + 4, std::min(xOf(t.comp.from.line, t.comp.from.col) - 30, r.Max.x - w - 4));
         float h = rows * rowH + 8;
         bool below = caret.y + lineH + h < std::min(r.Max.y, ImGui::GetIO().DisplaySize.y) - 8;
-        ImRect pr(ImVec2(px, below ? caret.y + lineH + 2 : caret.y - h - 2), ImVec2(px + w, below ? caret.y + lineH + 2 + h : caret.y - 2));
+        ImRect pr(ImVec2(px, below ? caret.y + lineH + 2 : caret.y - h - 2),
+                  ImVec2(px + w, below ? caret.y + lineH + 2 + h : caret.y - 2));
         t.compRect = pr;
         ImDrawList* fg = ImGui::GetForegroundDrawList();
         fg->AddRectFilled(pr.Min + ImVec2(0, 3), pr.Max + ImVec2(0, 6), rgb(0x000000, 80), radius::card);
@@ -573,15 +612,18 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
             int k = t.compTop + i;
             if (k >= n) break;
             const lua::Completion& c = t.comp.items[k];
-            ImRect rr(ImVec2(pr.Min.x + 4, pr.Min.y + 4 + i * rowH), ImVec2(pr.Max.x - 4, pr.Min.y + 4 + (i + 1) * rowH));
+            ImRect rr(ImVec2(pr.Min.x + 4, pr.Min.y + 4 + i * rowH),
+                      ImVec2(pr.Max.x - 4, pr.Min.y + 4 + (i + 1) * rowH));
             if (rr.Contains(mouse) && ImGui::IsMouseClicked(ImGuiMouseButton_Left)) {
                 t.compSel = k;
                 acceptCompletion(t);
                 t.focused = true;
                 break;
             }
-            if (k == t.compSel) fg->AddRectFilled(rr.Min, rr.Max, color::accentSoft, radius::field);
-            else if (rr.Contains(mouse)) fg->AddRectFilled(rr.Min, rr.Max, color::hover, radius::field);
+            if (k == t.compSel)
+                fg->AddRectFilled(rr.Min, rr.Max, color::accentSoft, radius::field);
+            else if (rr.Contains(mouse))
+                fg->AddRectFilled(rr.Min, rr.Max, color::hover, radius::field);
             ImU32 bc;
             const char* badge = kindBadge(c.kind, &bc);
             ImRect br(ImVec2(rr.Min.x + 4, rr.Min.y + 4), ImVec2(rr.Min.x + 20, rr.Max.y - 4));
@@ -604,8 +646,9 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
                     ds = f.regular->CalcTextSizeA(type::caption, FLT_MAX, 0, d.c_str());
                 }
                 if (ds.x <= room)
-                    fg->AddText(f.regular, type::caption, ImVec2(rr.Max.x - 8 - ds.x, rr.Min.y + (rowH - type::caption) * 0.5f - 1), color::textFaint,
-                                d.c_str());
+                    fg->AddText(f.regular, type::caption,
+                                ImVec2(rr.Max.x - 8 - ds.x, rr.Min.y + (rowH - type::caption) * 0.5f - 1),
+                                color::textFaint, d.c_str());
             }
         }
         // The selected item's docs beside the list.
@@ -624,18 +667,20 @@ void ScriptTabs::draw(ImDrawList* dl, ImRect r) {
         }
         std::string sig = signatureOf(t.call);
         if (!sig.empty() && (t.call.api || (t.call.def && !t.call.def->signature.empty())))
-            infoCard(ImVec2(caret.x - 20, caret.y - 4), true, sig, t.compOpen ? std::string() : docOf(t.call), t.call.arg);
+            infoCard(ImVec2(caret.x - 20, caret.y - 4), true, sig, t.compOpen ? std::string() : docOf(t.call),
+                     t.call.arg);
     }
     if (t.peek) {
         lua::Lookup l;
         l.api = t.peek;
-        infoCard(ImVec2(xOf(t.peekAt.line, t.peekAt.col), yOf(t.peekAt.line) + lineH + 2), false, signatureOf(l), docOf(l));
+        infoCard(ImVec2(xOf(t.peekAt.line, t.peekAt.col), yOf(t.peekAt.line) + lineH + 2), false, signatureOf(l),
+                 docOf(l));
     }
     // Resting the mouse on a name shows what it is.
-    if (overText && (t.hover.def || t.hover.api) && now - t.hoverSince > 0.45 && !ImGui::IsMouseDown(ImGuiMouseButton_Left) &&
-        !errorCard)
-        infoCard(ImVec2(xOf(t.hover.start.line, t.hover.start.col), yOf(t.hover.start.line) + lineH + 2), false, signatureOf(t.hover),
-                 docOf(t.hover));
+    if (overText && (t.hover.def || t.hover.api) && now - t.hoverSince > 0.45 &&
+        !ImGui::IsMouseDown(ImGuiMouseButton_Left) && !errorCard)
+        infoCard(ImVec2(xOf(t.hover.start.line, t.hover.start.col), yOf(t.hover.start.line) + lineH + 2), false,
+                 signatureOf(t.hover), docOf(t.hover));
 
     // --- Status line ---
     drawStatusLine(dl, f, t, b, status, diag, cur);

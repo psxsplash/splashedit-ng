@@ -38,7 +38,7 @@
 
 namespace splash::shadow {
 
-constexpr float kFadeHeight = 2.5f;  // metres above the floor at which a blob is gone
+constexpr float kFadeHeight = 2.5f;                 // metres above the floor at which a blob is gone
 constexpr float kMinSize = 0.05f, kMaxSize = 10.f;  // metres
 constexpr int kRimVerts = 8;
 constexpr int kMaxSceneShadows = 32;  // psxsplash MAX_SCENE_SHADOWS; the rest are dropped
@@ -54,9 +54,7 @@ constexpr uint32_t kBumpBytes = 2 * 8 + kRimVerts * 28;
 inline uint32_t silhouetteBumpBytes(size_t triangles) { return uint32_t(triangles) * 20 + 8 * 32; }
 
 // Darkness percent -> the 0..255 the console subtracts at the centre.
-inline uint8_t darknessByte(float percent) {
-    return uint8_t(std::lround(std::clamp(percent, 0.f, 100.f) * 2.55f));
-}
+inline uint8_t darknessByte(float percent) { return uint8_t(std::lround(std::clamp(percent, 0.f, 100.f) * 2.55f)); }
 
 // The Size a blob gets when Shadow is switched to Blob, from the object's
 // world bounds' X and Z extents (full widths, metres): the larger one, so the
@@ -71,16 +69,18 @@ inline float sizeForFootprint(float extentX, float extentZ) {
 
 struct Blob {
     bool visible = false;
-    Vec3 centre;                     // on the floor
+    Vec3 centre;                      // on the floor
     std::array<Vec3, kRimVerts> rim;  // radius from the centre, on the floor plane
-    float radius = 0;                // metres
-    float darkness = 0;              // 0..1 of full black at the centre
-    float height = 0;                // bounds bottom above the floor, metres
-    int region = -1;                 // nav region under it, -1 = bounds bottom
+    float radius = 0;                 // metres
+    float darkness = 0;               // 0..1 of full black at the centre
+    float height = 0;                 // bounds bottom above the floor, metres
+    int region = -1;                  // nav region under it, -1 = bounds bottom
 };
 
 namespace detail {
-inline float planeY(const ExportStats::NavRegionInfo& r, float x, float z) { return r.planeA * x + r.planeB * z + r.planeD; }
+inline float planeY(const ExportStats::NavRegionInfo& r, float x, float z) {
+    return r.planeA * x + r.planeB * z + r.planeD;
+}
 
 inline bool inside(const std::vector<Vec3>& poly, float x, float z) {
     if (poly.size() < 3) return false;
@@ -91,8 +91,10 @@ inline bool inside(const std::vector<Vec3>& poly, float x, float z) {
         float c = (b.x - a.x) * (z - a.z) - (b.z - a.z) * (x - a.x);
         if (c == 0) continue;
         int s = c > 0 ? 1 : -1;
-        if (sign == 0) sign = s;
-        else if (s != sign) return false;
+        if (sign == 0)
+            sign = s;
+        else if (s != sign)
+            return false;
     }
     return true;
 }
@@ -164,8 +166,7 @@ inline Floor floorUnder(Vec3 position, float bottom, float top, const std::vecto
 // no nav). `supports`: the world bounds of the other objects the blob may
 // stand on when there is no nav floor under it, in the splashpack's order.
 inline Blob blobFor(Vec3 position, float bottom, float top, float size, float darknessPercent,
-                    const std::vector<std::vector<Vec3>>& outlines,
-                    const std::vector<ExportStats::NavRegionInfo>& info,
+                    const std::vector<std::vector<Vec3>>& outlines, const std::vector<ExportStats::NavRegionInfo>& info,
                     const std::vector<SupportBox>& supports = {}, float tolerance = 0) {
     Blob b;
     const Floor f = floorUnder(position, bottom, top, outlines, info);
@@ -211,7 +212,8 @@ struct Slopes {
 };
 constexpr float kMaxLightSlope = 2;  // along X and along Z: a lower light casts as if it stood higher
 constexpr float kMaxFloorSlope = 1;
-constexpr float kMinFlattenK = 0.5f;  // where the light grazes the floor it is turned upright until flatten()'s k is this
+constexpr float kMinFlattenK =
+    0.5f;  // where the light grazes the floor it is turned upright until flatten()'s k is this
 constexpr float kLowLight = 1.f / 16;  // a light pulls less from below this share of its range above the caster
 
 // The slopes of light travelling along `forward`; straight down when it does
@@ -293,8 +295,8 @@ struct Silhouette {
 // fades out (silhouetteEdgeFade).
 inline Silhouette silhouetteFor(Vec3 position, float bottom, float top, float edgeFade, float darknessPercent,
                                 const std::vector<std::vector<Vec3>>& outlines,
-                                const std::vector<ExportStats::NavRegionInfo>& info, const std::vector<ShadowLamp>& lamps,
-                                Slopes sun) {
+                                const std::vector<ExportStats::NavRegionInfo>& info,
+                                const std::vector<ShadowLamp>& lamps, Slopes sun) {
     Silhouette s;
     s.floor = floorUnder(position, bottom, top, outlines, info);
     s.on = {position.x, s.floor.y, position.z};
@@ -308,7 +310,8 @@ inline Silhouette silhouetteFor(Vec3 position, float bottom, float top, float ed
     }
     s.light = mixSlopes({position.x, (bottom + top) / 2, position.z}, lamps, sun);
     const float grazing = -(s.a * s.light.x + s.b * s.light.z);
-    if (grazing > 1 - kMinFlattenK) s.light.x *= (1 - kMinFlattenK) / grazing, s.light.z *= (1 - kMinFlattenK) / grazing;
+    if (grazing > 1 - kMinFlattenK)
+        s.light.x *= (1 - kMinFlattenK) / grazing, s.light.z *= (1 - kMinFlattenK) / grazing;
     s.darkness = darknessByte(darknessPercent) / 255.f * s.floor.fade * edge;
     s.visible = s.darkness > 0;
     return s;

@@ -23,9 +23,10 @@ void vramWindow(State& st, ImVec2 size) {
     ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(w, h));
     pushPopupStyle();
-    const bool open = ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove |
-                                                               ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse |
-                                                               ImGuiWindowFlags_NoResize);
+    const bool open = ImGui::BeginPopupModal(id, nullptr,
+                                             ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings |
+                                                 ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar |
+                                                 ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoResize);
     ImGui::PopStyleVar(4);
     ImGui::PopStyleColor(2);
     for (int k = 0; k < editor::kMaxPlayers; ++k) p.cons[size_t(k)].game.setWantVram(open && k == i);
@@ -45,19 +46,24 @@ void vramWindow(State& st, ImVec2 size) {
     bool close = !game.attached();
     {
         const float cw = buttonWidth(icon::x, "Close");
-        if (button("vram.close", ImVec2(o.x + w - pad * 2 - cw, o.y), icon::x, "Close", ButtonKind::Secondary)) close = true;
-        nameRect("vram.close", ImRect(ImVec2(o.x + w - pad * 2 - cw, o.y), ImVec2(o.x + w - pad * 2, o.y + size::field)));
+        if (button("vram.close", ImVec2(o.x + w - pad * 2 - cw, o.y), icon::x, "Close", ButtonKind::Secondary))
+            close = true;
+        nameRect("vram.close",
+                 ImRect(ImVec2(o.x + w - pad * 2 - cw, o.y), ImVec2(o.x + w - pad * 2, o.y + size::field)));
     }
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) close = true;
     const ImRect img(ImVec2(o.x, o.y + headH), ImVec2(o.x + 1024 * scale, o.y + headH + 512 * scale));
     dl->AddRectFilled(img.Min, img.Max, IM_COL32_BLACK);
     if (unsigned tex = game.vramTexture()) ui::addTextureImage(dl, (ImTextureID)(intptr_t)tex, img.Min, img.Max);
     for (int x = 64; x < 1024; x += 64)
-        dl->AddLine(ImVec2(img.Min.x + x * scale, img.Min.y), ImVec2(img.Min.x + x * scale, img.Max.y), IM_COL32(255, 255, 255, 28));
-    dl->AddLine(ImVec2(img.Min.x, img.Min.y + 256 * scale), ImVec2(img.Max.x, img.Min.y + 256 * scale), IM_COL32(255, 255, 255, 28));
+        dl->AddLine(ImVec2(img.Min.x + x * scale, img.Min.y), ImVec2(img.Min.x + x * scale, img.Max.y),
+                    IM_COL32(255, 255, 255, 28));
+    dl->AddLine(ImVec2(img.Min.x, img.Min.y + 256 * scale), ImVec2(img.Max.x, img.Min.y + 256 * scale),
+                IM_COL32(255, 255, 255, 28));
     if (game.width() > 0 && game.height() > 0) {
         // A 24-bit frame takes 3 bytes a pixel: 1.5 words.
-        const float dw = float(game.width()) * (game.depth24() ? 1.5f : 1.0f), dx = float(game.displayX()), dy = float(game.displayY());
+        const float dw = float(game.width()) * (game.depth24() ? 1.5f : 1.0f), dx = float(game.displayX()),
+                    dy = float(game.displayY());
         const ImVec2 a(img.Min.x + dx * scale, img.Min.y + dy * scale);
         dl->AddRect(a, a + ImVec2(dw * scale, float(game.height()) * scale), color::accent, 0, 0, 2.0f);
     }
@@ -65,16 +71,17 @@ void vramWindow(State& st, ImVec2 size) {
     nameRect("vram.image", img);
     const ImVec2 m = ImGui::GetIO().MousePos;
     if (img.Contains(m) && game.vram().size() >= size_t(1024 * 512 * 2)) {
-        const int vx = std::clamp(int((m.x - img.Min.x) / scale), 0, 1023), vy = std::clamp(int((m.y - img.Min.y) / scale), 0, 511);
+        const int vx = std::clamp(int((m.x - img.Min.x) / scale), 0, 1023),
+                  vy = std::clamp(int((m.y - img.Min.y) / scale), 0, 511);
         const size_t at = (size_t(vy) * 1024 + size_t(vx)) * 2;
         const unsigned v = game.vram()[at] | game.vram()[at + 1] << 8;
         char tip[96];
-        std::snprintf(tip, sizeof tip, "x %d, y %d: 0x%04x (r %u g %u b %u%s), texture page %d", vx, vy, v, v & 31, v >> 5 & 31,
-                      v >> 10 & 31, v & 0x8000 ? ", mask" : "", vx / 64 + (vy / 256) * 16);
+        std::snprintf(tip, sizeof tip, "x %d, y %d: 0x%04x (r %u g %u b %u%s), texture page %d", vx, vy, v, v & 31,
+                      v >> 5 & 31, v >> 10 & 31, v & 0x8000 ? ", mask" : "", vx / 64 + (vy / 256) * 16);
         tooltip(tip);
     }
-    scriptLine("vram", std::string("vram: open console ") + std::to_string(i + 1) + " scale " + scaleText + " texture " +
-                           (game.vramTexture() ? "live" : "waiting"));
+    scriptLine("vram", std::string("vram: open console ") + std::to_string(i + 1) + " scale " + scaleText +
+                           " texture " + (game.vramTexture() ? "live" : "waiting"));
     if (close) {
         scriptLine("vram", "vram: closed");
         ImGui::CloseCurrentPopup();
@@ -131,7 +138,8 @@ ImRect splitViewport(State& st, ImDrawList* dl, ImRect r) {
 bool samePose(const splash::FlatObject& a, const splash::FlatObject& b, float gte) {
     for (int i = 0; i < 3; ++i)
         for (int j = 0; j < 4; ++j)
-            if (std::fabs(a.localToWorld.m[i][j] - b.localToWorld.m[i][j]) > (j == 3 ? gte / 4096.0f + 1e-4f : 5e-3f)) return false;
+            if (std::fabs(a.localToWorld.m[i][j] - b.localToWorld.m[i][j]) > (j == 3 ? gte / 4096.0f + 1e-4f : 5e-3f))
+                return false;
     return (a.object->mesh.has_value() == b.object->mesh.has_value());
 }
 
@@ -141,7 +149,8 @@ void previewCamera(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz
     if (!p.cameraPosition && !p.cameraRotation && !p.cameraH) return;
     const splash::Vec3 eye = p.cameraPosition.value_or(splash::Vec3{});
     const splash::Quat q = editor::quatEuler(p.cameraRotation.value_or(splash::Vec3{}));
-    const splash::Vec3 f = splash::rotate(q, {0, 0, 1}), u = splash::rotate(q, {0, 1, 0}), rt = splash::rotate(q, {1, 0, 0});
+    const splash::Vec3 f = splash::rotate(q, {0, 0, 1}), u = splash::rotate(q, {0, 1, 0}),
+                       rt = splash::rotate(q, {1, 0, 0});
     // A Camera H track sets the projection distance: half the 240 lines over H
     // is the half height at distance 1 (camera.cpp projects with H).
     const float d = 1.2f, hh = d * (p.cameraH ? 120.0f / std::max(1.0f, *p.cameraH) : 0.45f), hw = hh * 4.0f / 3.0f;
@@ -157,7 +166,8 @@ void previewCamera(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz
     }
     // The up side, so a rolled camera reads as one.
     ImVec2 top;
-    if (view.project(toGl(eye + f * d + u * (hh * 1.4f)), mn, sz, &top)) dl->AddTriangleFilled(c[0], c[1], top, (col & 0x00ffffffu) | (150u << IM_COL32_A_SHIFT));
+    if (view.project(toGl(eye + f * d + u * (hh * 1.4f)), mn, sz, &top))
+        dl->AddTriangleFilled(c[0], c[1], top, (col & 0x00ffffffu) | (150u << IM_COL32_A_SHIFT));
     ImGui::PushID("previewCamera");
     sceneIcon(dl, view, mn, sz, toGl(eye), icon::camera, col);
     ImGui::PopID();
@@ -181,7 +191,8 @@ void previewScreen(ImDrawList* dl, ImVec2 mn, ImVec2 sz, const editor::Preview& 
     auto byte = [](float v) { return int(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
     const float fade = std::clamp(s.fade.value_or(0.0f), 0.0f, 1.0f);
     if (fade > 0)
-        dl->AddRectFilled(mn, ImVec2(mn.x + sz.x, mn.y + sz.y), IM_COL32(byte(c[0]), byte(c[1]), byte(c[2]), byte(fade)));
+        dl->AddRectFilled(mn, ImVec2(mn.x + sz.x, mn.y + sz.y),
+                          IM_COL32(byte(c[0]), byte(c[1]), byte(c[2]), byte(fade)));
     const float bar = std::clamp(s.letterbox.value_or(0.0f), 0.0f, 120.0f) * sz.y / 240.0f;
     if (bar > 0) {
         dl->AddRectFilled(mn, ImVec2(mn.x + sz.x, mn.y + bar), IM_COL32(0, 0, 0, 255));
@@ -206,8 +217,8 @@ void previewScreen(ImDrawList* dl, ImVec2 mn, ImVec2 sz, const editor::Preview& 
 // selected mesh under the cursor, strokes and Ctrl+click sampling. Scripted
 // checks read "vpaint:" lines: the brush when it changes, each stroke, fill,
 // sample and occlusion bake.
-void paintTool(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ImVec2 at, editor::Document& doc, int chrome,
-                      int scene) {
+void paintTool(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ImVec2 at, editor::Document& doc,
+               int chrome, int scene) {
     Fonts& f = fonts();
     ImGuiContext& g = *GImGui;
     ImGuiIO& io = ImGui::GetIO();
@@ -223,7 +234,8 @@ void paintTool(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ImV
     for (int i = 0; i < 3; ++i) lw[i] = measure(f.medium, type::caption, labels[i]).x;
     const float colW = 92, fillW = buttonWidth(icon::paintBucket, "Fill");
     const char* aoLabels[2] = {"Distance", "Strength"};
-    const float aoLw[2] = {measure(f.medium, type::caption, aoLabels[0]).x, measure(f.medium, type::caption, aoLabels[1]).x};
+    const float aoLw[2] = {measure(f.medium, type::caption, aoLabels[0]).x,
+                           measure(f.medium, type::caption, aoLabels[1]).x};
     const float bakeW = buttonWidth(icon::sun, "Bake occlusion");
     // colour, then a label and field each, then Fill.
     const float barW = pad + colW + pad + (pad * 2 + fw) * 3 + lw[0] + lw[1] + lw[2] + pad * 2 + fillW + pad;
@@ -255,8 +267,9 @@ void paintTool(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ImV
     if (ImGui::BeginPopup("##paintcolpick")) {
         float c[3] = {cf[0], cf[1], cf[2]};
         ImGui::SetNextItemWidth(220);
-        if (ImGui::ColorPicker3("##paintcolwheel", c, ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_DisplayHex |
-                                                          ImGuiColorEditFlags_NoAlpha))
+        if (ImGui::ColorPicker3(
+                "##paintcolwheel", c,
+                ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_DisplayHex | ImGuiColorEditFlags_NoAlpha))
             brush.color = toBytes({c[0], c[1], c[2]});
         nameRect("paint.colorpick", ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
         ImGui::EndPopup();
@@ -269,7 +282,8 @@ void paintTool(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ImV
     const char* names[3] = {"paint.radius", "paint.strength", "paint.falloff"};
     for (int i = 0; i < 3; ++i) {
         x += pad;
-        text(dl, ImVec2(x, bar.Min.y + (h - type::caption) / 2 - 1), f.medium, type::caption, color::textDim, labels[i]);
+        text(dl, ImVec2(x, bar.Min.y + (h - type::caption) / 2 - 1), f.medium, type::caption, color::textDim,
+             labels[i]);
         x += lw[i] + pad;
         const ImRect fr(ImVec2(x, fy), ImVec2(x + fw, fy + size::field));
         nameRect(names[i], fr);
@@ -311,11 +325,13 @@ void paintTool(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ImV
     float* aoValues[2] = {&ao.distance, &ao.strength};
     const char* aoIds[2] = {"paintaodist", "paintaostrength"};
     const char* aoNames[2] = {"paint.aodist", "paint.aostrength"};
-    const char* aoTips[2] = {"Bake occlusion: how far away, in metres, geometry still shades a vertex",
-                             "Bake occlusion: how dark a fully enclosed vertex gets, 0 changes nothing, 1 takes it to black"};
+    const char* aoTips[2] = {
+        "Bake occlusion: how far away, in metres, geometry still shades a vertex",
+        "Bake occlusion: how dark a fully enclosed vertex gets, 0 changes nothing, 1 takes it to black"};
     for (int i = 0; i < 2; ++i) {
         ax += pad;
-        text(dl, ImVec2(ax, aoBar.Min.y + (h - type::caption) / 2 - 1), f.medium, type::caption, color::textDim, aoLabels[i]);
+        text(dl, ImVec2(ax, aoBar.Min.y + (h - type::caption) / 2 - 1), f.medium, type::caption, color::textDim,
+             aoLabels[i]);
         ax += aoLw[i] + pad;
         const ImRect fr(ImVec2(ax, afy), ImVec2(ax + fw, afy + size::field));
         nameRect(aoNames[i], fr);
@@ -328,8 +344,8 @@ void paintTool(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ImV
     if (namedRectsOn()) {
         static std::string last;
         char buf[160];
-        std::snprintf(buf, sizeof buf, "vpaint: brush %s radius %.3f strength %.3f falloff %.3f", hex(brush.color).c_str(),
-                      double(brush.radius), double(brush.strength), double(brush.falloff));
+        std::snprintf(buf, sizeof buf, "vpaint: brush %s radius %.3f strength %.3f falloff %.3f",
+                      hex(brush.color).c_str(), double(brush.radius), double(brush.strength), double(brush.falloff));
         if (last != buf) last = buf, std::printf("%s\n", buf), std::fflush(stdout);
     }
 
@@ -361,7 +377,8 @@ void paintTool(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ImV
     if (r.Contains(io.MousePos) && !bar.Contains(io.MousePos) && !aoBar.Contains(io.MousePos)) {
         viewport::Vec3 ro, rd;
         view.ray(io.MousePos, r.Min, r.GetSize(), &ro, &rd);
-        hit = editor::paintHit(doc, targets, {ro.x, ro.y, -ro.z}, {rd.x, rd.y, -rd.z}, st.cullBack, view.cameraRotation());
+        hit = editor::paintHit(doc, targets, {ro.x, ro.y, -ro.z}, {rd.x, rd.y, -rd.z}, st.cullBack,
+                               view.cameraRotation());
     }
     auto print = [](const std::string& s) {
         if (!namedRectsOn()) return;
@@ -378,7 +395,8 @@ void paintTool(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ImV
         if (lastHit) {
             const splash::Vec3 d = to - *lastHit;
             const int n = std::clamp(int(splash::magnitude(d) / std::max(brush.radius * 0.25f, 0.01f)), 1, 256);
-            for (int i = 1; i <= n; ++i) editor::stepPaintStroke(ps, doc, *lastHit + d * (float(i) / float(n)), view.cameraRotation());
+            for (int i = 1; i <= n; ++i)
+                editor::stepPaintStroke(ps, doc, *lastHit + d * (float(i) / float(n)), view.cameraRotation());
         } else {
             editor::stepPaintStroke(ps, doc, to, view.cameraRotation());
         }
@@ -406,8 +424,9 @@ void paintTool(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ImV
             if (!sampling && ps.active && hit) paintTo(hit->world);
         } else {
             if (!sampling && ps.active) {
-                print("stroke steps " + std::to_string(ps.steps) + " objects " + std::to_string(ps.paths.size()) + " from " +
-                      v3(firstHit) + " to " + v3(lastHit ? *lastHit : firstHit) + " radius " + fmtShort(brush.radius, 3));
+                print("stroke steps " + std::to_string(ps.steps) + " objects " + std::to_string(ps.paths.size()) +
+                      " from " + v3(firstHit) + " to " + v3(lastHit ? *lastHit : firstHit) + " radius " +
+                      fmtShort(brush.radius, 3));
                 editor::endPaintStroke(ps, doc);
             }
             sampling = false;
@@ -422,7 +441,8 @@ void paintTool(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ImV
     if (hit) {
         dl->ChannelsSetCurrent(scene);
         const splash::Vec3 n = hit->normal;
-        const splash::Vec3 u = splash::normalized(std::fabs(n.y) < 0.9f ? splash::cross(n, {0, 1, 0}) : splash::cross(n, {1, 0, 0}));
+        const splash::Vec3 u =
+            splash::normalized(std::fabs(n.y) < 0.9f ? splash::cross(n, {0, 1, 0}) : splash::cross(n, {1, 0, 0}));
         const splash::Vec3 v = splash::cross(n, u);
         const splash::Vec3 c = hit->world + n * 0.02f;
         const ImU32 col = rgb(brush.color[0] << 16 | brush.color[1] << 8 | brush.color[2]);
@@ -431,7 +451,9 @@ void paintTool(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ImV
             ImVec2 pts[64];
             for (int k = 0; k < 64; k++) {
                 const float a = float(k) / 64.f * 6.2831853f;
-                if (!view.project(toGl(c + u * (std::cos(a) * rad) + v * (std::sin(a) * rad)), r.Min, r.GetSize(), &pts[k])) return;
+                if (!view.project(toGl(c + u * (std::cos(a) * rad) + v * (std::sin(a) * rad)), r.Min, r.GetSize(),
+                                  &pts[k]))
+                    return;
             }
             dl->AddPolyline(pts, 64, rc, ImDrawFlags_Closed, thick);
         };

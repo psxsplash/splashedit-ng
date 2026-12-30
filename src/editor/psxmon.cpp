@@ -39,7 +39,7 @@ std::vector<uint8_t> encode(uint16_t type, const std::vector<uint16_t>& payload)
 namespace {
 
 using Clock = std::chrono::steady_clock;
-constexpr size_t kLoadChunk = 8192;   // 4 header words + 4096 data words, under the monitor's cap
+constexpr size_t kLoadChunk = 8192;    // 4 header words + 4096 data words, under the monitor's cap
 constexpr size_t kMaxLen = 4096 + 16;  // a longer header is noise, as on the monitor side
 constexpr uint32_t kDefaultStack = 0x801ffff0;
 
@@ -65,7 +65,7 @@ struct Reader {
     bool closed = false;
     // Read one byte at a time, so nothing past the awaited frame is taken off the link.
     bool exact = false;
-    std::string text;  // console text seen between frames
+    std::string text;        // console text seen between frames
     bool sioEscape = false;  // psxsplash's SIO1 file call (0x00 'p') seen instead of a frame
 
     // Next frame of a type in `types`, or false at the deadline. Frames of
@@ -335,8 +335,8 @@ bool psxmonServe(Link& link, PcdrvHost& files, const std::atomic<bool>& cancel,
             static const char* names[] = {"?", "a breakpoint", "an interrupt", "a data watch", "a fault", "exit"};
             char at[16];
             std::snprintf(at, sizeof at, "%08x", unsigned(epc));
-            *err = std::string("The program stopped on ") + (reason < 6 ? names[reason] : "an unknown event") +
-                   " at " + at + ".";
+            *err = std::string("The program stopped on ") + (reason < 6 ? names[reason] : "an unknown event") + " at " +
+                   at + ".";
             return false;
         }
         if (!s.getRegs(regs)) return false;

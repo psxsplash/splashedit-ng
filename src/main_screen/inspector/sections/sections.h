@@ -9,16 +9,17 @@ struct NumberRow {
     std::function<std::string(const char*, const char*, const char*, float, const char*, const char*, float, float,
                               const std::function<void(splash::Object&, float)>&, int)>
         fn;
-    std::string operator()(const char* id, const char* label, const char* tip, float v, const char* unit, const char* key, float lo,
-                           float hi, const std::function<void(splash::Object&, float)>& set, int decimals = 2) const {
+    std::string operator()(const char* id, const char* label, const char* tip, float v, const char* unit,
+                           const char* key, float lo, float hi, const std::function<void(splash::Object&, float)>& set,
+                           int decimals = 2) const {
         return fn(id, label, tip, v, unit, key, lo, hi, set, decimals);
     }
 };
 
 // A caption under a section's rows, wrapped to the card, named `id` for
 // scripted tests; y moves past it.
-inline void namedCaption(ImDrawList* dl, Fonts& f, float x0, float x1, float& y, const std::string& id, const std::string& t,
-                         ImU32 col) {
+inline void namedCaption(ImDrawList* dl, Fonts& f, float x0, float x1, float& y, const std::string& id,
+                         const std::string& t, ImU32 col) {
     const float tx = x0 + space::sm, w = x1 - space::sm - tx;
     const ImVec2 at(tx, y + space::xs);
     const ImVec2 ts = f.regular->CalcTextSizeA(type::caption, FLT_MAX, w, t.c_str());
@@ -76,9 +77,11 @@ struct ObjectInspector {
     NumberRow number{};
     std::function<void()> navNotes{};
     std::function<void(const char*, const char*, const splash::NavBakeSettings&, float, float,
-                       splash::NavBakeSettings* (*)(splash::Object&))> navCells{};
+                       splash::NavBakeSettings* (*)(splash::Object&))>
+        navCells{};
     std::function<void(const char*, const char*, const splash::NavBakeSettings&,
-                       splash::NavBakeSettings* (*)(splash::Object&))> navBake{};
+                       splash::NavBakeSettings* (*)(splash::Object&))>
+        navBake{};
     std::function<void(const std::string&, ImRect)> nameVec3{};
 };
 

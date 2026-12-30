@@ -28,8 +28,8 @@ enum class AssetStatus { Ok, Missing, Unreadable };
 
 struct MeshInfo {
     AssetStatus status = AssetStatus::Missing;
-    int triangles = 0;  // sum of submesh index counts / 3, valid when Ok
-    int submeshes = 0;  // submesh count (one material each), valid when Ok
+    int triangles = 0;       // sum of submesh index counts / 3, valid when Ok
+    int submeshes = 0;       // submesh count (one material each), valid when Ok
     bool hasColors = false;  // vertex colours cover every vertex, as the exporter requires
     int vertices = 0;        // vertex count, valid when Ok
     // Per submesh: its triangles, and what the export makes of them when it is
@@ -45,7 +45,7 @@ inline int exportedTriangles(const MeshInfo& info, const splash::MeshComponent& 
     int n = 0;
     for (size_t i = 0; i < info.submeshTriangles.size(); i++)
         n += mc.materials[std::min(i, mc.materials.size() - 1)].texture.empty() ? info.submeshTriangles[i]
-                                                                                 : info.submeshTextured[i];
+                                                                                : info.submeshTextured[i];
     return n;
 }
 
@@ -84,7 +84,7 @@ class Document;
 
 // One undoable change. apply() does (and redoes) it, revert() undoes it.
 class Command {
-public:
+  public:
     virtual ~Command() = default;
     virtual void apply(Document& doc) = 0;
     virtual void revert(Document& doc) = 0;
@@ -97,7 +97,7 @@ public:
 };
 
 class Document {
-public:
+  public:
     // Loads `scene` (relative to `project`). On failure the document holds an
     // empty scene, the error is returned and the paths are still recorded.
     std::optional<std::string> load(const std::filesystem::path& project, const std::filesystem::path& scene);
@@ -187,8 +187,8 @@ public:
                  const std::string& mergeKey = {});
     // The same, with `fn` told which object it is editing (a multi-object
     // gizmo drag gives each its own position).
-    int editEach(const std::vector<ObjectPath>& paths, const std::function<void(const ObjectPath&, splash::Object&)>& fn,
-                 const std::string& mergeKey = {});
+    int editEach(const std::vector<ObjectPath>& paths,
+                 const std::function<void(const ObjectPath&, splash::Object&)>& fn, const std::string& mergeKey = {});
     // Renames the object at `path` as one undo step. Portals name their rooms
     // by object name, so when the object is a Room and no other Room still
     // carries the old name, every Portal's roomA/roomB that held the old name
@@ -205,7 +205,8 @@ public:
     // Runs `fn` on a copy of the scene's sprite sheets and applies the result
     // as one undo step (none when nothing changed); merges like editSettings.
     // Returns whether anything changed.
-    bool editSpriteSheets(const std::function<void(std::vector<splash::SpriteSheet>&)>& fn, const std::string& mergeKey = {});
+    bool editSpriteSheets(const std::function<void(std::vector<splash::SpriteSheet>&)>& fn,
+                          const std::string& mergeKey = {});
     // The same for the scene's tilemap (nullopt: the scene has none).
     bool editTilemap(const std::function<void(std::optional<splash::Tilemap>&)>& fn, const std::string& mergeKey = {});
     // Closes the open merge, so the next edit starts a new undo step.
@@ -409,7 +410,7 @@ public:
     void setImportWarnings(const std::filesystem::path& model, std::vector<std::string> warnings);
     const std::vector<std::string>& importWarnings(const std::filesystem::path& model) const;
 
-private:
+  private:
     void cacheAssets(const splash::Object& o);
     // A copy of objects about to go into the scene (duplicate, paste, unpack):
     // each terrain in it whose data file another terrain of the scene uses

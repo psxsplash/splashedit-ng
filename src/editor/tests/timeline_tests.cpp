@@ -87,7 +87,8 @@ void testTimelineEdit() {
     CHECK(d.undo() && editor::seqTracks(d, ref)->size() == 1);
     // A cutscene holds 16 tracks (psxsplash cutscene.hh MAX_TRACKS): the seventeenth is refused,
     // by add and by duplicate alike.
-    for (int i = 0; i < 15; ++i) CHECK(editor::addTrack(d, ref, TrackType::ObjectActive, "o" + std::to_string(i)) == i + 1);
+    for (int i = 0; i < 15; ++i)
+        CHECK(editor::addTrack(d, ref, TrackType::ObjectActive, "o" + std::to_string(i)) == i + 1);
     CHECK(editor::seqTracks(d, ref)->size() == 16);
     CHECK(editor::addTrack(d, ref, TrackType::ObjectActive, "seventeenth") == -1);
     CHECK(editor::duplicateTrack(d, ref, 1, "seventeenth") == -1);
@@ -101,9 +102,11 @@ void testTimelineEdit() {
     const std::vector<std::string> order = names();
     const editor::TrackIds idsBefore = editor::trackIds(*editor::seqTracks(d, ref));
     h = d.historySize();
-    CHECK(editor::moveTrack(d, ref, 0, 2) && (names() == std::vector<std::string>{order[1], order[2], order[0], order[3]}));
+    CHECK(editor::moveTrack(d, ref, 0, 2) &&
+          (names() == std::vector<std::string>{order[1], order[2], order[0], order[3]}));
     CHECK(d.historySize() == h + 1);
-    CHECK(!editor::moveTrack(d, ref, 1, 1) && !editor::moveTrack(d, ref, 0, 16) && !editor::moveTrack(d, ref, -1, 0) && d.historySize() == h + 1);
+    CHECK(!editor::moveTrack(d, ref, 1, 1) && !editor::moveTrack(d, ref, 0, 16) && !editor::moveTrack(d, ref, -1, 0) &&
+          d.historySize() == h + 1);
     // Selected keys follow their track there and back.
     const editor::TrackIds idsAfter = editor::trackIds(*editor::seqTracks(d, ref));
     const editor::Selection picked{{{0, 1}, {1, 0}, {3, 2}}, {4}, {}};
@@ -111,12 +114,16 @@ void testTimelineEdit() {
     CHECK((there == editor::Selection{{{2, 1}, {0, 0}, {3, 2}}, {4}, {}}));
     CHECK(editor::followTracks(there, idsAfter, idsBefore) == picked);
     CHECK(d.undo() && names() == order);
-    // Those of a removed track go, one pointed at another target keeps its own, and one just added keeps the key picked in it.
+    // Those of a removed track go, one pointed at another target keeps its own, and one just added keeps the key picked
+    // in it.
     using Ids = editor::TrackIds;
     const TrackType pos = TrackType::ObjectPosition;
-    CHECK((editor::followTracks({{{0, 0}, {1, 0}}, {}, {}}, Ids{{pos, "a"}, {pos, "b"}}, Ids{{pos, "b"}}) == editor::Selection{{{0, 0}}, {}, {}}));
-    CHECK((editor::followTracks({{{0, 5}}, {}, {}}, Ids{{pos, "a"}, {pos, "b"}}, Ids{{pos, "c"}, {pos, "b"}}) == editor::Selection{{{0, 5}}, {}, {}}));
-    CHECK((editor::followTracks({{{1, 0}}, {}, {}}, Ids{{pos, "a"}}, Ids{{pos, "a"}, {pos, "b"}}) == editor::Selection{{{1, 0}}, {}, {}}));
+    CHECK((editor::followTracks({{{0, 0}, {1, 0}}, {}, {}}, Ids{{pos, "a"}, {pos, "b"}}, Ids{{pos, "b"}}) ==
+           editor::Selection{{{0, 0}}, {}, {}}));
+    CHECK((editor::followTracks({{{0, 5}}, {}, {}}, Ids{{pos, "a"}, {pos, "b"}}, Ids{{pos, "c"}, {pos, "b"}}) ==
+           editor::Selection{{{0, 5}}, {}, {}}));
+    CHECK((editor::followTracks({{{1, 0}}, {}, {}}, Ids{{pos, "a"}}, Ids{{pos, "a"}, {pos, "b"}}) ==
+           editor::Selection{{{1, 0}}, {}, {}}));
     for (int i = 0; i < 15; ++i) CHECK(editor::removeTrack(d, ref, 1));
     CHECK(!editor::removeTrack(d, ref, 5));
     CHECK(editor::seqTracks(d, ref)->size() == 1);
@@ -144,8 +151,8 @@ void testTimelineEdit() {
     CHECK(moved && moved->size() == 1 && (*moved)[0] == (editor::KeyRef{0, 1}));
     CHECK(editor::seqTracks(d, ref)->at(0).keyframes[0].frame == 30);
     CHECK(editor::seqTracks(d, ref)->at(0).keyframes[1].frame == 40);
-    CHECK(!editor::moveKeys(d, ref, {{0, 1}}, 20));  // onto 60
-    CHECK(!editor::moveKeys(d, ref, {{0, 0}}, -31));  // below frame 0
+    CHECK(!editor::moveKeys(d, ref, {{0, 1}}, 20));         // onto 60
+    CHECK(!editor::moveKeys(d, ref, {{0, 0}}, -31));        // below frame 0
     CHECK(editor::moveKeys(d, ref, {{0, 1}, {0, 2}}, 20));  // both move: 40->60 is free while 60 moves
     CHECK(editor::seqTracks(d, ref)->at(0).keyframes[2].frame == 80);
     CHECK(d.undo() && d.undo() && editor::seqTracks(d, ref)->at(0).keyframes[0].frame == 0);
@@ -338,7 +345,8 @@ void testTimelineSelection() {
     }
     d.endMerge();
     CHECK(d.historySize() == h + 2 && frames(0) == std::vector<int>({0, 38, 60}));
-    CHECK(d.undo() && d.undo() && frames(0) == std::vector<int>({0, 30, 60}) && editor::seqAudio(d, ref)->at(0).frame == 20);
+    CHECK(d.undo() && d.undo() && frames(0) == std::vector<int>({0, 30, 60}) &&
+          editor::seqAudio(d, ref)->at(0).frame == 20);
     // An index past the end refuses the move.
     CHECK(!editor::moveSelection(d, ref, {{}, {3}, {}}, 1));
 
@@ -426,7 +434,9 @@ void testTimelineZoomPan() {
 // player's start eye and the project's H for what no track drives, and
 // nothing when the sequence has no camera track.
 void testTimelinePreviewEye() {
-    auto near = [](splash::Vec3 a, splash::Vec3 b) { return std::fabs(a.x - b.x) + std::fabs(a.y - b.y) + std::fabs(a.z - b.z) < 1e-4f; };
+    auto near = [](splash::Vec3 a, splash::Vec3 b) {
+        return std::fabs(a.x - b.x) + std::fabs(a.y - b.y) + std::fabs(a.z - b.z) < 1e-4f;
+    };
     const splash::Vec3 start{1, 2, 3}, look{0, 0, 1};
     editor::Preview p;
     p.objects["Cube"] = {};
@@ -467,8 +477,8 @@ void testTimelinePreviewEye() {
 // value and frame from its own, and each edit is one undo step. Keys across
 // tracks have no shared row.
 void testTimelineMultiKeyEdit() {
-    using splash::TrackType;
     using editor::KeyRef;
+    using splash::TrackType;
     splash::Scene sc;
     splash::Cutscene cs;
     cs.name = "intro";
@@ -480,7 +490,8 @@ void testTimelineMultiKeyEdit() {
     const editor::SeqRef ref{editor::SeqKind::Cutscene, 0};
     const auto& ks = editor::seqTracks(d, ref)->at(0).keyframes;
 
-    CHECK(editor::keysTrack({{0, 0}, {0, 2}}) == 0 && editor::keysTrack({{0, 0}, {1, 0}}) == -1 && editor::keysTrack({}) == -1);
+    CHECK(editor::keysTrack({{0, 0}, {0, 2}}) == 0 && editor::keysTrack({{0, 0}, {1, 0}}) == -1 &&
+          editor::keysTrack({}) == -1);
     CHECK(!editor::keysShown(d, ref, {{0, 0}, {1, 0}}));
     const std::vector<KeyRef> sel{{0, 0}, {0, 2}};
     auto shown = editor::keysShown(d, ref, sel);
@@ -497,24 +508,30 @@ void testTimelineMultiKeyEdit() {
     for (const KeyRef& k : sel) xs.push_back(ui::relativeTo(editor::key(d, ref, k)->value[0], rel, -1e9f, 1e9f, false));
     CHECK(editor::setKeysComponent(d, ref, sel, 0, xs, "timeline.value.0"));
     d.endMerge();
-    CHECK(ks[0].value[0] == 4 && ks[2].value[0] == 6 && ks[1].value[0] == 2 && ks[0].value[1] == 2 && d.historySize() == 1);
+    CHECK(ks[0].value[0] == 4 && ks[2].value[0] == 6 && ks[1].value[0] == 2 && ks[0].value[1] == 2 &&
+          d.historySize() == 1);
     // The same values again: no change, no step.
     CHECK(!editor::setKeysComponent(d, ref, sel, 0, xs));
     CHECK(d.historySize() == 1);
 
     // "+3" into the mixed frame field: 10 and 30 become 13 and 33, one step.
     std::vector<int> fs;
-    for (const KeyRef& k : sel) fs.push_back(int(ui::relativeTo(float(editor::key(d, ref, k)->frame), rel, 0, editor::kMaxTimelineFrame, true)));
+    for (const KeyRef& k : sel)
+        fs.push_back(
+            int(ui::relativeTo(float(editor::key(d, ref, k)->frame), rel, 0, editor::kMaxTimelineFrame, true)));
     auto moved = editor::setKeyFrames(d, ref, sel, fs, "timeline.kframe");
     d.endMerge();
-    CHECK(moved && *moved == sel && ks[0].frame == 13 && ks[2].frame == 33 && ks[1].frame == 20 && d.historySize() == 2);
+    CHECK(moved && *moved == sel && ks[0].frame == 13 && ks[2].frame == 33 && ks[1].frame == 20 &&
+          d.historySize() == 2);
     // A drag merges: frames step by step under one merge key are one step.
-    CHECK(editor::setKeyFrames(d, ref, sel, {14, 34}, "timeline.kframe") && editor::setKeyFrames(d, ref, sel, {15, 35}, "timeline.kframe"));
+    CHECK(editor::setKeyFrames(d, ref, sel, {14, 34}, "timeline.kframe") &&
+          editor::setKeyFrames(d, ref, sel, {15, 35}, "timeline.kframe"));
     d.endMerge();
     CHECK(ks[0].frame == 15 && ks[2].frame == 35 && d.historySize() == 3);
     // Past the key that stays: the order changes, the addresses follow.
     moved = editor::setKeyFrames(d, ref, sel, {25, 35});
-    CHECK(moved && (*moved == std::vector<KeyRef>{{0, 1}, {0, 2}}) && ks[0].frame == 20 && ks[1].frame == 25 && ks[1].value[0] == 4);
+    CHECK(moved && (*moved == std::vector<KeyRef>{{0, 1}, {0, 2}}) && ks[0].frame == 20 && ks[1].frame == 25 &&
+          ks[1].value[0] == 4);
     CHECK(d.historySize() == 4);
     // Refused, no step: onto the key that stays, two on one frame, out of range.
     CHECK(!editor::setKeyFrames(d, ref, *moved, {20, 40}) && !editor::setKeyFrames(d, ref, *moved, {40, 40}));
@@ -523,7 +540,8 @@ void testTimelineMultiKeyEdit() {
 
     // One curve for them all, one step; then not mixed.
     CHECK(editor::setKeysInterp(d, ref, *moved, splash::Interp::Step) && d.historySize() == 5);
-    CHECK(ks[1].interp == splash::Interp::Step && ks[2].interp == splash::Interp::Step && ks[0].interp == splash::Interp::Linear);
+    CHECK(ks[1].interp == splash::Interp::Step && ks[2].interp == splash::Interp::Step &&
+          ks[0].interp == splash::Interp::Linear);
     shown = editor::keysShown(d, ref, *moved);
     CHECK(shown && !shown->interpMixed && shown->interp == splash::Interp::Step);
     const auto mix = editor::keysShown(d, ref, {{0, 0}, {0, 1}});  // Linear and Step
@@ -588,10 +606,12 @@ void testTimelineClipboard() {
     const editor::SeqRef out{editor::SeqKind::Cutscene, 1};
     auto there = editor::pasteClipboard(d, out, clip, 0, &skipped);
     CHECK(there && skipped == 0 && there->keys.size() == 3 && there->audio.size() == 1);
-    CHECK(editor::seqTracks(d, out)->at(0).keyframes.size() == 1 && editor::seqTracks(d, out)->at(0).keyframes[0].frame == 5);
+    CHECK(editor::seqTracks(d, out)->at(0).keyframes.size() == 1 &&
+          editor::seqTracks(d, out)->at(0).keyframes[0].frame == 5);
     CHECK(d.undo());
     // A track at 64 keys takes no more.
-    for (int i = 0; i < editor::kMaxTimelineKeys - 2; ++i) CHECK(editor::addKey(d, ref, 0, 200 + i, editor::KeyValue{0, 0, 0}));
+    for (int i = 0; i < editor::kMaxTimelineKeys - 2; ++i)
+        CHECK(editor::addKey(d, ref, 0, 200 + i, editor::KeyValue{0, 0, 0}));
     h = d.historySize();
     CHECK(!editor::pasteClipboard(d, ref, clip, 1000) && d.historySize() == h);
 }
@@ -632,7 +652,8 @@ void testTimelinePasteAddsTrack() {
     CHECK(tracks->size() == 2);
     if (tracks->size() == 2) {
         CHECK(tracks->at(0).type == TrackType::ObjectPosition && tracks->at(0).target == "A");
-        CHECK(tracks->at(0).keyframes.size() == 2 && tracks->at(0).keyframes[0].frame == 40 && tracks->at(0).keyframes[1].frame == 50);
+        CHECK(tracks->at(0).keyframes.size() == 2 && tracks->at(0).keyframes[0].frame == 40 &&
+              tracks->at(0).keyframes[1].frame == 50);
         CHECK(near3(tracks->at(0).keyframes[1].value, 2, 4, 0));
         CHECK(tracks->at(1).type == TrackType::CameraPosition && tracks->at(1).target.empty());
         CHECK(tracks->at(1).keyframes.size() == 1 && tracks->at(1).keyframes[0].frame == 60);
@@ -648,7 +669,8 @@ void testTimelinePasteAddsTrack() {
     // An animation has no camera tracks: the position track is added, the camera key skipped.
     auto inAnim = editor::pasteClipboard(d, anim, clip, 0, &skipped);
     CHECK(inAnim && skipped == 1 && inAnim->keys.size() == 2);
-    CHECK(editor::seqTracks(d, anim)->size() == 1 && editor::seqTracks(d, anim)->at(0).type == TrackType::ObjectPosition);
+    CHECK(editor::seqTracks(d, anim)->size() == 1 &&
+          editor::seqTracks(d, anim)->at(0).type == TrackType::ObjectPosition);
     CHECK(d.undo());
     // Only a camera key: nothing can land, refused with no step.
     editor::TimelineClipboard camOnly;
@@ -691,7 +713,8 @@ void testTimelineSkinEventProblem() {
     for (splash::Object& o : gone.objects)
         if (o.name == "Arm") o.active = false;
     d.reset(gone, project);
-    CHECK(editor::skinEventProblem(editor::skinTargets(d), e).find("No active skinned object is named 'Arm'") != std::string::npos);
+    CHECK(editor::skinEventProblem(editor::skinTargets(d), e).find("No active skinned object is named 'Arm'") !=
+          std::string::npos);
     // Two of that name: the export cannot tell them apart.
     targets.push_back(targets[0]);
     CHECK(editor::skinEventProblem(targets, e).find("Two skinned objects are named 'Arm'") != std::string::npos);
@@ -727,7 +750,8 @@ void testTimelineEvents() {
     // What the add menus list: the export's clip table and skinned objects' clip names.
     CHECK(editor::audioClips(d) == std::vector<std::string>({"bell"}));
     const std::vector<editor::SkinTarget> skins = editor::skinTargets(d);
-    CHECK(skins.size() == 1 && skins[0].object == "Arm" && skins[0].clips == std::vector<std::string>({"bend", "raise"}));
+    CHECK(skins.size() == 1 && skins[0].object == "Arm" &&
+          skins[0].clips == std::vector<std::string>({"bend", "raise"}));
 
     size_t h = d.historySize();
     CHECK(editor::addAudioEvent(d, ref, 30, "bell") == 0);
@@ -736,14 +760,16 @@ void testTimelineEvents() {
     CHECK(a.frame == 30 && a.clip == "bell" && a.volume == 100 && a.pan == 64);
     CHECK(editor::addAudioEvent(d, ref, 30, "") == -1);
     CHECK(editor::addAudioEvent(d, aref, 30, "bell") == -1);  // animations have no audio
-    CHECK(editor::addAudioEvent(d, ref, 99999, "bell") == 1 && editor::seqAudio(d, ref)->at(1).frame == editor::kMaxTimelineFrame);
+    CHECK(editor::addAudioEvent(d, ref, 99999, "bell") == 1 &&
+          editor::seqAudio(d, ref)->at(1).frame == editor::kMaxTimelineFrame);
     CHECK(d.undo() && editor::seqAudio(d, ref)->size() == 1);
     // Volume and pan are clamped to what the runtime reads; no change, no step.
     splash::CutsceneAudioEvent ev = editor::seqAudio(d, ref)->at(0);
     ev.volume = 500;
     ev.pan = -3;
     CHECK(editor::setAudioEvent(d, ref, 0, ev));
-    CHECK(editor::seqAudio(d, ref)->at(0).volume == editor::kMaxEventVolume && editor::seqAudio(d, ref)->at(0).pan == 0);
+    CHECK(editor::seqAudio(d, ref)->at(0).volume == editor::kMaxEventVolume &&
+          editor::seqAudio(d, ref)->at(0).pan == 0);
     h = d.historySize();
     CHECK(!editor::setAudioEvent(d, ref, 0, editor::seqAudio(d, ref)->at(0)) && d.historySize() == h);
     ev.clip = "";
@@ -761,7 +787,8 @@ void testTimelineEvents() {
     CHECK(se.frame == 12 && se.object == "Arm" && se.clip == "raise" && !se.loop);
     se.loop = true;
     se.clip = "bend";
-    CHECK(editor::setSkinEvent(d, aref, 0, se) && editor::seqSkin(d, aref)->at(0).loop && editor::seqSkin(d, aref)->at(0).clip == "bend");
+    CHECK(editor::setSkinEvent(d, aref, 0, se) && editor::seqSkin(d, aref)->at(0).loop &&
+          editor::seqSkin(d, aref)->at(0).clip == "bend");
     CHECK(!editor::setSkinEvent(d, aref, 0, se));
     CHECK(d.undo() && !editor::seqSkin(d, aref)->at(0).loop);
     for (int i = 0; i < editor::kMaxSkinEvents; ++i) CHECK(editor::addSkinEvent(d, ref, i, "Arm", "bend") == i);
@@ -776,7 +803,8 @@ void testTimelineEvents() {
     splash::Scene back = splash::loadScene(dir / "t.scene");
     CHECK(back.cutscenes[0].audioEvents.size() == size_t(editor::kMaxAudioEvents - 2));
     CHECK(back.cutscenes[0].audioEvents[0].frame == 37 && back.cutscenes[0].audioEvents[0].clip == "bell");
-    CHECK(back.cutscenes[0].skinEvents.size() == size_t(editor::kMaxSkinEvents - 1) && back.cutscenes[0].skinEvents[2].frame == 10);
+    CHECK(back.cutscenes[0].skinEvents.size() == size_t(editor::kMaxSkinEvents - 1) &&
+          back.cutscenes[0].skinEvents[2].frame == 10);
     CHECK(back.animations[0].skinEvents.size() == 1 && back.animations[0].skinEvents[0].clip == "raise");
 }
 

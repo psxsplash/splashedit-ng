@@ -15,7 +15,8 @@ void testEditMany() {
     CHECK(d.editMany({}, [](splash::Object&) {}) == 0);
     // A keyed editMany (an inspector scrub over several objects) merges into one step.
     const size_t hist = d.historySize();
-    for (float y : {1.f, 2.f, 3.f}) d.editMany({{0}, {2}}, [y](splash::Object& o) { o.transform.position.y = y; }, "scrub");
+    for (float y : {1.f, 2.f, 3.f})
+        d.editMany({{0}, {2}}, [y](splash::Object& o) { o.transform.position.y = y; }, "scrub");
     d.endMerge();
     CHECK(d.historySize() == hist + 1);
     CHECK(d.object({0})->transform.position.y == 3 && d.object({2})->transform.position.y == 3);
@@ -27,7 +28,9 @@ void testEditMany() {
     d.endMerge();
     CHECK(d.undo() && d.object({0})->transform.position.y == 7);
     // editEach: each object told which it is.
-    CHECK(d.editEach({{0}, {2}}, [](const editor::ObjectPath& p, splash::Object& o) { o.transform.position.z = float(p[0]); }) == 2);
+    CHECK(d.editEach({{0}, {2}}, [](const editor::ObjectPath& p, splash::Object& o) {
+        o.transform.position.z = float(p[0]);
+    }) == 2);
     CHECK(d.object({0})->transform.position.z == 0 && d.object({2})->transform.position.z == 2);
 }
 
@@ -38,7 +41,8 @@ void testMultiSelection() {
     d.select(editor::ObjectPath{0});
     CHECK(d.selectionCount() == 1 && d.moreSelected().empty());
     d.toggleSelected({2});  // Ctrl+click C: C primary, A kept
-    CHECK(d.selection() == editor::ObjectPath({2}) && d.selectionCount() == 2 && d.isSelected({0}) && d.isSelected({2}));
+    CHECK(d.selection() == editor::ObjectPath({2}) && d.selectionCount() == 2 && d.isSelected({0}) &&
+          d.isSelected({2}));
     CHECK(!d.isSelected({1}));
     CHECK(d.selectedPaths() == std::vector<editor::ObjectPath>({{0}, {2}}));
     d.toggleSelected({1, 0});
@@ -62,7 +66,8 @@ void testMultiSelection() {
     CHECK(d.selectionCount() == 1 && d.selection() == editor::ObjectPath({0}));
     d.selectMany(editor::ObjectPath{3}, {{1}, {2, 0}});  // C, A, B1
     CHECK(d.removeObject({0}));
-    CHECK(d.selection() == editor::ObjectPath({2}) && d.moreSelected() == std::vector<editor::ObjectPath>({{0}, {1, 0}}));
+    CHECK(d.selection() == editor::ObjectPath({2}) &&
+          d.moreSelected() == std::vector<editor::ObjectPath>({{0}, {1, 0}}));
     CHECK(d.object(*d.selection())->name == "C");
     // The primary removed: the one selected before it takes over.
     CHECK(d.removeObject({2}));
@@ -197,7 +202,8 @@ void testMultiObjectCommands() {
     CHECK(d.selectionCount() == 0 && d.historySize() == hist + 1);
     CHECK(d.undo());  // one step: all back, with the selection
     CHECK(d.scene().objects.size() == 3 && d.object({1, 0}) && d.object({1, 0})->name == "B1");
-    CHECK(d.selection() == editor::ObjectPath({2}) && d.moreSelected() == std::vector<editor::ObjectPath>({{0}, {1, 0}}));
+    CHECK(d.selection() == editor::ObjectPath({2}) &&
+          d.moreSelected() == std::vector<editor::ObjectPath>({{0}, {1, 0}}));
     CHECK(d.redo() && d.scene().objects.size() == 1 && d.selectionCount() == 0);
     CHECK(d.undo());
 
@@ -223,7 +229,8 @@ void testMultiObjectCommands() {
     CHECK(last == editor::ObjectPath({4}) && d.historySize() == h3);
     CHECK(d.object({3})->name == "A (2)" && d.object({4})->name == "C (2)");
     CHECK(d.selection() == editor::ObjectPath({4}) && d.moreSelected() == std::vector<editor::ObjectPath>({{3}}));
-    CHECK(d.undo() && d.scene().objects.size() == 3 && d.selection() == editor::ObjectPath({2}) && d.selectionCount() == 1);
+    CHECK(d.undo() && d.scene().objects.size() == 3 && d.selection() == editor::ObjectPath({2}) &&
+          d.selectionCount() == 1);
 
     // Cut two: gone in one step, the text pastes them back.
     const size_t h4 = d.historySize();
@@ -295,14 +302,14 @@ void testClipboard() {
     hist = d.historySize();
     d.select(editor::ObjectPath{0});
     const std::string truncated = text.substr(0, text.size() / 2);
-    for (const std::string& t : {std::string(), std::string("Crate"), std::string("{}"), std::string("[1, 2]"),
-                                 std::string(R"({"splashedit-objects": 2, "objects": [{"name": "X"}]})"),
-                                 std::string(R"({"splashedit-objects": "1", "objects": [{"name": "X"}]})"),
-                                 std::string(R"({"splashedit-objects": 1, "objects": []})"),
-                                 std::string(R"({"splashedit-objects": 1, "objects": [{"nom": "X"}]})"),
-                                 std::string(R"({"splashedit-objects": 1, "objects": [{"name": "X"}, 3]})"),
-                                 std::string(R"({"format": "splashedit-ng/scene", "objects": [{"name": "X"}]})"),
-                                 truncated})
+    for (const std::string& t :
+         {std::string(), std::string("Crate"), std::string("{}"), std::string("[1, 2]"),
+          std::string(R"({"splashedit-objects": 2, "objects": [{"name": "X"}]})"),
+          std::string(R"({"splashedit-objects": "1", "objects": [{"name": "X"}]})"),
+          std::string(R"({"splashedit-objects": 1, "objects": []})"),
+          std::string(R"({"splashedit-objects": 1, "objects": [{"nom": "X"}]})"),
+          std::string(R"({"splashedit-objects": 1, "objects": [{"name": "X"}, 3]})"),
+          std::string(R"({"format": "splashedit-ng/scene", "objects": [{"name": "X"}]})"), truncated})
         CHECK(!d.pasteObjects(t, editor::ObjectPath{0}));
     CHECK(d.revision() == rev && d.historySize() == hist);
     CHECK(d.scene().objects.size() == 3 && d.objectCount() == 4);
@@ -392,7 +399,8 @@ void testPasteOffset() {
     // A second paste of the same text is a copy, and steps off it.
     CHECK(d.cutObject({1}) == text);
     auto back = d.pasteObjects(text, editor::ObjectPath{0});
-    CHECK(back && *back == editor::ObjectPath({1}) && d.object({1})->name == "B" && d.object({1})->transform.position.x == 2);
+    CHECK(back && *back == editor::ObjectPath({1}) && d.object({1})->name == "B" &&
+          d.object({1})->transform.position.x == 2);
     CHECK(d.historySize() == 2);
     auto copy = d.pasteObjects(text, editor::ObjectPath{1});
     CHECK(copy && d.object(*copy)->transform.position.x == 2 + step);

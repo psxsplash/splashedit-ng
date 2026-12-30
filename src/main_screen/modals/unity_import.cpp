@@ -18,8 +18,10 @@ void unityImportModal(State& st, editor::Document& doc, ImVec2 size) {
         std::lock_guard<std::mutex> lock(g_unityPickMutex);
         if (g_unityPicked) {
             const int which = g_unityPicked->first;
-            if (which < 2) (which == 0 ? ui.source : ui.dest) = g_unityPicked->second;
-            else if (size_t(which - 2) < ui.cdTracks.size()) ui.cdTracks[size_t(which - 2)] = g_unityPicked->second;
+            if (which < 2)
+                (which == 0 ? ui.source : ui.dest) = g_unityPicked->second;
+            else if (size_t(which - 2) < ui.cdTracks.size())
+                ui.cdTracks[size_t(which - 2)] = g_unityPicked->second;
             g_unityPicked.reset();
         }
     }
@@ -34,7 +36,10 @@ void unityImportModal(State& st, editor::Document& doc, ImVec2 size) {
             for (const splash::unity::ReportItem& it : r.items) scriptLine(nullptr, "unityimport: report " + it.line());
             ui.resultDest = ui.runningDest;
             if (!r.scenes.empty() && openScene(st, doc, ui.runningDest / fromUtf8(r.scenes.front())))
-                notify(st, "Imported " + std::to_string(r.scenes.size()) + (r.scenes.size() == 1 ? " scene" : " scenes") + " from Unity", false);
+                notify(st,
+                       "Imported " + std::to_string(r.scenes.size()) + (r.scenes.size() == 1 ? " scene" : " scenes") +
+                           " from Unity",
+                       false);
             ui.result = std::move(r);
         }
     }
@@ -59,31 +64,36 @@ void unityImportModal(State& st, editor::Document& doc, ImVec2 size) {
         const splash::unity::ImportReport& r = *ui.result;
         text(dl, ImVec2(o.x, y), f.semibold, type::title, color::text, "Unity project imported");
         y += 28;
-        auto count = [](int n, const char* one, const char* many) { return std::to_string(n) + " " + (n == 1 ? one : many); };
+        auto count = [](int n, const char* one, const char* many) {
+            return std::to_string(n) + " " + (n == 1 ? one : many);
+        };
         const std::string got = "Brought over " + count(int(r.scenes.size()), "scene", "scenes") + " with " +
-                                count(r.objects, "object", "objects") + ", " + count(r.meshes, "mesh", "meshes") + ", " +
-                                count(r.scripts, "script", "scripts") + " and " + count(r.textures, "texture", "textures") + ".";
+                                count(r.objects, "object", "objects") + ", " + count(r.meshes, "mesh", "meshes") +
+                                ", " + count(r.scripts, "script", "scripts") + " and " +
+                                count(r.textures, "texture", "textures") + ".";
         text(dl, ImVec2(o.x, y), f.regular, type::body, color::text, got.c_str());
         y += 22;
         const int skipped = r.skipped();
-        const std::string rest = skipped ? count(skipped, "thing was", "things were") +
-                                               " not brought over; they are listed below and in import-report.txt in the new project."
-                                         : "Everything was brought over.";
+        const std::string rest =
+            skipped ? count(skipped, "thing was", "things were") +
+                          " not brought over; they are listed below and in import-report.txt in the new project."
+                    : "Everything was brought over.";
         text(dl, ImVec2(o.x, y), f.regular, type::caption, color::textDim, rest.c_str());
         y += 26;
         // What each tag means, in the tag's own colour.
         static const char* const tags[] = {"Not yet", "Left out", "Changed", "Missing"};
-        static const char* const tips[] = {"A SplashEdit feature this import does not bring over yet: add it again in SplashEdit",
-                                           "Has no PS1 equivalent, so psxsplash has no use for it",
-                                           "Brought over, but not exactly as it was in Unity",
-                                           "A file the Unity project refers to is not in it"};
+        static const char* const tips[] = {
+            "A SplashEdit feature this import does not bring over yet: add it again in SplashEdit",
+            "Has no PS1 equivalent, so psxsplash has no use for it", "Brought over, but not exactly as it was in Unity",
+            "A file the Unity project refers to is not in it"};
         const ImU32 tones[] = {color::accent, color::textFaint, color::warn, color::bad};
         float lx = o.x;
         for (int k = 0; k < 4; ++k) {
             const ImVec2 ts = measure(f.medium, type::caption, tags[k]);
             const ImRect tr(ImVec2(lx, y), ImVec2(lx + ts.x + 16, y + 20));
             dl->AddRectFilled(tr.Min, tr.Max, (tones[k] & 0x00FFFFFF) | 0x26000000, radius::pill);
-            text(dl, ImVec2(tr.Min.x + 8, centerY(f.medium, type::caption, tr.Min.y, tr.Max.y)), f.medium, type::caption, tones[k], tags[k]);
+            text(dl, ImVec2(tr.Min.x + 8, centerY(f.medium, type::caption, tr.Min.y, tr.Max.y)), f.medium,
+                 type::caption, tones[k], tags[k]);
             interact((std::string("legend") + tags[k]).c_str(), tr);
             tooltip(tips[k]);
             lx = tr.Max.x + space::sm;
@@ -119,8 +129,10 @@ void unityImportModal(State& st, editor::Document& doc, ImVec2 size) {
             const float rowH = std::max(20.0f, bs.y + 4);
             const ImU32 tone = tones[it.kind];
             const ImVec2 ts = measure(f.medium, type::caption, tags[it.kind]);
-            cl->AddRectFilled(ImVec2(p.x, p.y + 1), ImVec2(p.x + ts.x + 12, p.y + 19), (tone & 0x00FFFFFF) | 0x26000000, radius::pill);
-            text(cl, ImVec2(p.x + 6, centerY(f.medium, type::caption, p.y + 1, p.y + 19)), f.medium, type::caption, tone, tags[it.kind]);
+            cl->AddRectFilled(ImVec2(p.x, p.y + 1), ImVec2(p.x + ts.x + 12, p.y + 19), (tone & 0x00FFFFFF) | 0x26000000,
+                              radius::pill);
+            text(cl, ImVec2(p.x + 6, centerY(f.medium, type::caption, p.y + 1, p.y + 19)), f.medium, type::caption,
+                 tone, tags[it.kind]);
             // The place in the text colour, what happened dimmer (one font, so the two line up).
             const ImVec2 tp(p.x + tagW, p.y + 2);
             cl->AddText(f.regular, type::caption, tp, color::textDim, body.c_str(), nullptr, wrap);
@@ -147,11 +159,12 @@ void unityImportModal(State& st, editor::Document& doc, ImVec2 size) {
         text(dl, ImVec2(o.x, y), f.semibold, type::title, color::text, "Import Unity Project");
         y += 26;
         text(dl, ImVec2(o.x, y), f.regular, type::label, color::textDim,
-             "Makes a new project from the scenes of a Unity SplashEdit project. The Unity project is only read, never changed.");
+             "Makes a new project from the scenes of a Unity SplashEdit project. The Unity project is only read, never "
+             "changed.");
         y += 30;
         const float labelW = 120, rowH = size::field + 8;
-        auto field = [&](const char* label, const char* fieldId, const char* ctl, const char* hint, const char* tip, std::string* value,
-                         float right) {
+        auto field = [&](const char* label, const char* fieldId, const char* ctl, const char* hint, const char* tip,
+                         std::string* value, float right) {
             text(dl, ImVec2(o.x, centerY(f.medium, type::body, y, y + rowH)), f.medium, type::body, color::text, label);
             const float fx = o.x + labelW, fw = inner - labelW - right;
             ImGui::SetCursorScreenPos(ImVec2(fx, y + (rowH - size::field) * 0.5f));
@@ -163,7 +176,8 @@ void unityImportModal(State& st, editor::Document& doc, ImVec2 size) {
             ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, radius::field);
             ImGui::BeginDisabled(busy);
             ImGui::InputTextWithHint(fieldId, hint, value->data(), value->capacity() + 1,
-                                     ImGuiInputTextFlags_CallbackResize | ImGuiInputTextFlags_AutoSelectAll, resizePort, value);
+                                     ImGuiInputTextFlags_CallbackResize | ImGuiInputTextFlags_AutoSelectAll, resizePort,
+                                     value);
             ImGui::EndDisabled();
             if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) tooltip(tip);
             const ImRect fr(ImVec2(fx, y), ImVec2(fx + fw, y + rowH));
@@ -174,25 +188,30 @@ void unityImportModal(State& st, editor::Document& doc, ImVec2 size) {
             ImGui::PopFont();
         };
         const float bw = buttonWidth(icon::folderOpen, "Choose folder...");
-        field("Unity project", "##unitysource", "unity.source", "The folder holding Assets and ProjectSettings",
-              "The Unity project's own folder: the one that holds Assets and ProjectSettings. Nothing in it is changed.", &ui.source,
-              bw + space::sm);
-        if (button("unity.sourcebrowse", ImVec2(o.x + inner - bw, y + (rowH - size::field - 6) * 0.5f), icon::folderOpen, "Choose folder...",
-                   ButtonKind::Secondary, nullptr, "Pick the Unity project's folder") &&
+        field(
+            "Unity project", "##unitysource", "unity.source", "The folder holding Assets and ProjectSettings",
+            "The Unity project's own folder: the one that holds Assets and ProjectSettings. Nothing in it is changed.",
+            &ui.source, bw + space::sm);
+        if (button("unity.sourcebrowse", ImVec2(o.x + inner - bw, y + (rowH - size::field - 6) * 0.5f),
+                   icon::folderOpen, "Choose folder...", ButtonKind::Secondary, nullptr,
+                   "Pick the Unity project's folder") &&
             !busy) {
             const std::string loc = trimmedPath(ui.source);
-            ui::showOpenFolderDialog("unity-source", onUnityFolder, reinterpret_cast<void*>(intptr_t(0)), loc.empty() ? nullptr : loc.c_str(), false);
+            ui::showOpenFolderDialog("unity-source", onUnityFolder, reinterpret_cast<void*>(intptr_t(0)),
+                                     loc.empty() ? nullptr : loc.c_str(), false);
         }
         y += rowH + space::sm;
         field("New project", "##unitydest", "unity.dest", "A new or empty folder",
-              "Where the new project goes: a folder that does not exist yet, or an empty one. Its scenes, meshes, textures "
+              "Where the new project goes: a folder that does not exist yet, or an empty one. Its scenes, meshes, "
+              "textures "
               "and scripts are written there.",
               &ui.dest, bw + space::sm);
-        if (button("unity.destbrowse", ImVec2(o.x + inner - bw, y + (rowH - size::field - 6) * 0.5f), icon::folderOpen, "Choose folder...",
-                   ButtonKind::Secondary, nullptr, "Pick an empty folder for the new project") &&
+        if (button("unity.destbrowse", ImVec2(o.x + inner - bw, y + (rowH - size::field - 6) * 0.5f), icon::folderOpen,
+                   "Choose folder...", ButtonKind::Secondary, nullptr, "Pick an empty folder for the new project") &&
             !busy) {
             const std::string loc = trimmedPath(ui.dest);
-            ui::showOpenFolderDialog("unity-dest", onUnityFolder, reinterpret_cast<void*>(intptr_t(1)), loc.empty() ? nullptr : loc.c_str(), false);
+            ui::showOpenFolderDialog("unity-dest", onUnityFolder, reinterpret_cast<void*>(intptr_t(1)),
+                                     loc.empty() ? nullptr : loc.c_str(), false);
         }
         y += rowH + space::md;
 
@@ -226,12 +245,15 @@ void unityImportModal(State& st, editor::Document& doc, ImVec2 size) {
         ImGui::BeginChild("##unityscenes", ImVec2(inner, listH), ImGuiChildFlags_AlwaysUseWindowPadding);
         ImDrawList* cl = ImGui::GetWindowDrawList();
         if (ui.scenes.empty()) {
-            const char* why = source.empty()  ? "Choose the Unity project above to list its scenes."
-                              : !isProject    ? "There is no Assets folder here. Choose the Unity project's own folder, the one holding Assets."
-                                              : "This Unity project has no scenes.";
+            const char* why =
+                source.empty() ? "Choose the Unity project above to list its scenes."
+                : !isProject
+                    ? "There is no Assets folder here. Choose the Unity project's own folder, the one holding Assets."
+                    : "This Unity project has no scenes.";
             const ImVec2 p = ImGui::GetCursorScreenPos();
-            cl->AddText(f.regular, type::body, ImVec2(p.x + space::xs, p.y + 6), source.empty() || isProject ? color::textDim : color::warn, why,
-                        nullptr, inner - space::md * 2);
+            cl->AddText(f.regular, type::body, ImVec2(p.x + space::xs, p.y + 6),
+                        source.empty() || isProject ? color::textDim : color::warn, why, nullptr,
+                        inner - space::md * 2);
             ImGui::Dummy(ImVec2(inner - space::sm * 2, sceneRowH));
         }
         int move = -1, moveBy = 0, number = 0;
@@ -265,7 +287,8 @@ void unityImportModal(State& st, editor::Document& doc, ImVec2 size) {
             text(cl, ImVec2(px, cy), f.regular, type::caption, color::textFaint, row.path.c_str());
             if (!row.exporter) {
                 const float nx2 = px + measure(f.regular, type::caption, row.path.c_str()).x + space::md;
-                text(cl, ImVec2(nx2, cy), f.regular, type::caption, color::warn, "no PSXSceneExporter: default scene settings");
+                text(cl, ImVec2(nx2, cy), f.regular, type::caption, color::warn,
+                     "no PSXSceneExporter: default scene settings");
             }
             ImGui::PopClipRect();
             const ImRect up(ImVec2(rr.Max.x - 2 * bw2 - 2, rr.Min.y + 4), ImVec2(rr.Max.x - bw2 - 2, rr.Max.y - 4));
@@ -273,11 +296,13 @@ void unityImportModal(State& st, editor::Document& doc, ImVec2 size) {
             drag.row(int(i), rr, ImRect(rr.Min, ImVec2(up.Min.x - 2, rr.Max.y)), row.name);
             name("unity.up." + row.name, up);
             name("unity.down." + row.name, down);
-            if (iconButton("up", up, icon::arrowUp, false, "Move up: earlier in the build", color::textDim, i > 0 && !busy)) {
+            if (iconButton("up", up, icon::arrowUp, false, "Move up: earlier in the build", color::textDim,
+                           i > 0 && !busy)) {
                 move = int(i);
                 moveBy = -1;
             }
-            if (iconButton("down", down, icon::arrowDown, false, "Move down: later in the build", color::textDim, i + 1 < ui.scenes.size() && !busy)) {
+            if (iconButton("down", down, icon::arrowDown, false, "Move down: later in the build", color::textDim,
+                           i + 1 < ui.scenes.size() && !busy)) {
                 move = int(i);
                 moveBy = 1;
             }
@@ -291,13 +316,16 @@ void unityImportModal(State& st, editor::Document& doc, ImVec2 size) {
         ImGui::EndChild();
         ImGui::PopStyleVar(3);
         ImGui::PopStyleColor();
-        if (move >= 0) std::swap(ui.scenes[size_t(move)], ui.scenes[size_t(move + moveBy)]);
-        else if (dropped) ui::moveItem(ui.scenes, dropped->first, dropped->second);
+        if (move >= 0)
+            std::swap(ui.scenes[size_t(move)], ui.scenes[size_t(move + moveBy)]);
+        else if (dropped)
+            ui::moveItem(ui.scenes, dropped->first, dropped->second);
         y += listH + space::md;
 
         // CD music: not in the Unity project, so asked for here.
         text(dl, ImVec2(o.x, y), f.medium, type::body, color::text, "CD music");
-        const char* cdNote = "Unity keeps these in its editor preferences, not in the project. Audio.PlayCDDA(2) plays track 2.";
+        const char* cdNote =
+            "Unity keeps these in its editor preferences, not in the project. Audio.PlayCDDA(2) plays track 2.";
         const ImVec2 cdn = measure(f.regular, type::caption, cdNote);
         text(dl, ImVec2(o.x + inner - cdn.x, y + 2), f.regular, type::caption, color::textFaint, cdNote);
         y += 24;
@@ -305,26 +333,32 @@ void unityImportModal(State& st, editor::Document& doc, ImVec2 size) {
         int dropTrack = -1;
         for (size_t k = 0; k < ui.cdTracks.size(); ++k) {
             const std::string n = std::to_string(k + 2), label = "Track " + n;
-            field(label.c_str(), ("##unitycd" + n).c_str(), ("unity.cdtrack." + n).c_str(), "An audio file: WAV, AIFF, MP3, Ogg or FLAC",
-                  ("The file disc track " + n + " plays (Audio.PlayCDDA(" + n + ")). It is copied into the new project.").c_str(),
-                  &ui.cdTracks[k], fw2 + xw + space::sm * 2);
+            field(
+                label.c_str(), ("##unitycd" + n).c_str(), ("unity.cdtrack." + n).c_str(),
+                "An audio file: WAV, AIFF, MP3, Ogg or FLAC",
+                ("The file disc track " + n + " plays (Audio.PlayCDDA(" + n + ")). It is copied into the new project.")
+                    .c_str(),
+                &ui.cdTracks[k], fw2 + xw + space::sm * 2);
             const float by = y + (rowH - size::field - 6) * 0.5f;
-            if (button(("unity.cdbrowse." + n).c_str(), ImVec2(o.x + inner - xw - space::sm - fw2, by), icon::folderOpen, "Choose file...",
-                       ButtonKind::Secondary, nullptr, "Pick the audio file for this track") &&
+            if (button(("unity.cdbrowse." + n).c_str(), ImVec2(o.x + inner - xw - space::sm - fw2, by),
+                       icon::folderOpen, "Choose file...", ButtonKind::Secondary, nullptr,
+                       "Pick the audio file for this track") &&
                 !busy) {
                 const std::string loc = trimmedPath(ui.cdTracks[k]);
-                ui::showOpenFileDialog("unity-cd", onUnityFolder, reinterpret_cast<void*>(intptr_t(2 + k)), kAudioFilter, 1,
-                                       loc.empty() ? nullptr : loc.c_str(), false);
+                ui::showOpenFileDialog("unity-cd", onUnityFolder, reinterpret_cast<void*>(intptr_t(2 + k)),
+                                       kAudioFilter, 1, loc.empty() ? nullptr : loc.c_str(), false);
             }
             const ImRect xr(ImVec2(o.x + inner - xw, by), ImVec2(o.x + inner, by + size::field + 6));
             nameRect("unity.cdremove." + n, xr);
-            if (iconButton(("unity.cdremove." + n).c_str(), xr, icon::x, false, "Remove this track (the later ones move up)", color::textDim, !busy))
+            if (iconButton(("unity.cdremove." + n).c_str(), xr, icon::x, false,
+                           "Remove this track (the later ones move up)", color::textDim, !busy))
                 dropTrack = int(k);
             y += rowH + space::xs;
         }
         if (dropTrack >= 0) ui.cdTracks.erase(ui.cdTracks.begin() + dropTrack);
-        if (button("unity.cdadd", ImVec2(o.x, y), icon::plus, ui.cdTracks.empty() ? "Add a CD track" : "Add another CD track", ButtonKind::Ghost,
-                   nullptr, "A music track for the disc, after the ones above") &&
+        if (button("unity.cdadd", ImVec2(o.x, y), icon::plus,
+                   ui.cdTracks.empty() ? "Add a CD track" : "Add another CD track", ButtonKind::Ghost, nullptr,
+                   "A music track for the disc, after the ones above") &&
             !busy)
             ui.cdTracks.emplace_back();
         y += size::field + 6 + space::md;
@@ -345,24 +379,34 @@ void unityImportModal(State& st, editor::Document& doc, ImVec2 size) {
         for (const auto& row : ui.scenes)
             if (row.on) chosen.push_back(row.path);
         std::string reason;
-        if (source.empty()) reason = "Choose the Unity project";
-        else if (!isProject) reason = "That folder is not a Unity project (it has no Assets folder)";
-        else if (chosen.empty()) reason = "Switch on at least one scene";
-        else if (dest.empty()) reason = "Choose a folder for the new project";
-        else if (fs::exists(fromUtf8(dest), ec) && (!fs::is_directory(fromUtf8(dest), ec) || !fs::is_empty(fromUtf8(dest), ec)))
+        if (source.empty())
+            reason = "Choose the Unity project";
+        else if (!isProject)
+            reason = "That folder is not a Unity project (it has no Assets folder)";
+        else if (chosen.empty())
+            reason = "Switch on at least one scene";
+        else if (dest.empty())
+            reason = "Choose a folder for the new project";
+        else if (fs::exists(fromUtf8(dest), ec) &&
+                 (!fs::is_directory(fromUtf8(dest), ec) || !fs::is_empty(fromUtf8(dest), ec)))
             reason = "The new project's folder is not empty; choose a new or empty one";
         for (size_t k = 0; k < ui.cdTracks.size() && reason.empty(); ++k) {
             const std::string t = trimmedPath(ui.cdTracks[k]), n = std::to_string(k + 2);
-            if (t.empty()) reason = "Choose a file for CD track " + n + ", or remove it";
-            else if (!fs::is_regular_file(fromUtf8(t), ec)) reason = "CD track " + n + ": there is no such file";
-            else if (!splash::isAudioFile(fromUtf8(t))) reason = "CD track " + n + " is not a WAV, AIFF, MP3, Ogg or FLAC file";
+            if (t.empty())
+                reason = "Choose a file for CD track " + n + ", or remove it";
+            else if (!fs::is_regular_file(fromUtf8(t), ec))
+                reason = "CD track " + n + ": there is no such file";
+            else if (!splash::isAudioFile(fromUtf8(t)))
+                reason = "CD track " + n + " is not a WAV, AIFF, MP3, Ogg or FLAC file";
         }
-        const std::string where = busy ? "Importing " + std::to_string(chosen.size()) + (chosen.size() == 1 ? " scene..." : " scenes...")
-                                  : reason.empty() ? "Imports " + std::to_string(chosen.size()) + (chosen.size() == 1 ? " scene" : " scenes") +
-                                                         " into " + dest
-                                                   : reason;
+        const std::string where =
+            busy ? "Importing " + std::to_string(chosen.size()) + (chosen.size() == 1 ? " scene..." : " scenes...")
+            : reason.empty() ? "Imports " + std::to_string(chosen.size()) +
+                                   (chosen.size() == 1 ? " scene" : " scenes") + " into " + dest
+                             : reason;
         ImGui::PushClipRect(ImVec2(o.x, y), ImVec2(o.x + inner, y + 20), true);
-        text(dl, ImVec2(o.x, y), f.regular, type::caption, reason.empty() || busy ? color::textDim : color::warn, where.c_str());
+        text(dl, ImVec2(o.x, y), f.regular, type::caption, reason.empty() || busy ? color::textDim : color::warn,
+             where.c_str());
         ImGui::PopClipRect();
         nameRect("unity.status", ImRect(ImVec2(o.x, y), ImVec2(o.x + inner, y + 20)));
         y += 20;
@@ -397,7 +441,8 @@ void unityImportModal(State& st, editor::Document& doc, ImVec2 size) {
             splash::unity::ImportOptions opt;
             opt.scenes = chosen;
             opt.bakeDetail = ui.bakeDetail;
-            for (size_t k = 0; k < ui.cdTracks.size(); ++k) opt.cdTracks.push_back({int(k) + 2, trimmedPath(ui.cdTracks[k])});
+            for (size_t k = 0; k < ui.cdTracks.size(); ++k)
+                opt.cdTracks.push_back({int(k) + 2, trimmedPath(ui.cdTracks[k])});
             ui.runningDest = fromUtf8(dest);
             ui.running = std::async(std::launch::async, [src = fromUtf8(source), d = ui.runningDest, opt] {
                 try {

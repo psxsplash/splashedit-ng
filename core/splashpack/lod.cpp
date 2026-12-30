@@ -1,8 +1,8 @@
-#include "splashpack/internal.hh"
+#include "lod.hh"
 
 #include <limits>
 
-#include "lod.hh"
+#include "splashpack/internal.hh"
 #include "texture.hh"
 
 namespace splash {
@@ -47,14 +47,16 @@ bool expand(Object& o, const fs::path& root, bool exported, bool leaveOut, float
         return true;
     }
     if (o.skin || o.terrain || o.spawnPool > 0 || leaveOut) {
-        res.warnings.push_back(o.name + (o.skin      ? ": a skinned mesh has no levels of detail; they are left out"
-                                         : o.terrain ? ": a terrain has no levels of detail; they are left out"
-                                         : o.spawnPool > 0 ? ": a spawn pool has no levels of detail; they are left out"
-                                                     : ": a scene with Fixed cameras has no levels of detail; they are left out"));
+        res.warnings.push_back(
+            o.name + (o.skin            ? ": a skinned mesh has no levels of detail; they are left out"
+                      : o.terrain       ? ": a terrain has no levels of detail; they are left out"
+                      : o.spawnPool > 0 ? ": a spawn pool has no levels of detail; they are left out"
+                                        : ": a scene with Fixed cameras has no levels of detail; they are left out"));
         drop();
         return true;
     }
-    if (mc.lods.size() > kMaxLodLevels) res.errors.push_back(o.name + ": at most 3 levels of detail besides the mesh itself");
+    if (mc.lods.size() > kMaxLodLevels)
+        res.errors.push_back(o.name + ": at most 3 levels of detail besides the mesh itself");
     float last = 0;
     int triangles = triangleCount(root, mc.mesh);
     for (size_t i = 0; i < mc.lods.size(); i++) {
@@ -71,11 +73,12 @@ bool expand(Object& o, const fs::path& root, bool exported, bool leaveOut, float
             const Mesh mesh = loadMesh(root / l.mesh);
             const int count = triangleCount(mesh);
             if (count > triangles)
-                res.warnings.push_back(which + " has " + std::to_string(count) + " triangles, more than the " + std::to_string(triangles) +
-                                       " drawn nearer");
+                res.warnings.push_back(which + " has " + std::to_string(count) + " triangles, more than the " +
+                                       std::to_string(triangles) + " drawn nearer");
             triangles = count;
             v.mesh = lodVersion(mc, i, [&](const std::string& t) { return averageColour(loadImage(root / t)); });
-            if (mc.vertexColors == VertexColorMode::Painted) v.mesh->paint = lodPaint(mc.paint, loadMesh(root / mc.mesh), mesh);
+            if (mc.vertexColors == VertexColorMode::Painted)
+                v.mesh->paint = lodPaint(mc.paint, loadMesh(root / mc.mesh), mesh);
         } catch (const std::exception& e) {
             res.errors.push_back(which + ": " + e.what());
             continue;
@@ -93,7 +96,8 @@ bool expand(Object& o, const fs::path& root, bool exported, bool leaveOut, float
 
 bool usesLods(const std::vector<Object>& objects) {
     return std::any_of(objects.begin(), objects.end(), [](const Object& o) {
-        return (o.mesh && o.mesh->lodLevel == 0 && (!o.mesh->lods.empty() || o.mesh->lodHideFrom > 0)) || usesLods(o.children);
+        return (o.mesh && o.mesh->lodLevel == 0 && (!o.mesh->lods.empty() || o.mesh->lodHideFrom > 0)) ||
+               usesLods(o.children);
     });
 }
 

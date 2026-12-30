@@ -83,7 +83,8 @@ namespace splash {
 // How many triangles the exporter emits for one submesh drawn with a texture:
 // a face that fits one copy of the texture counts once, a repeating one
 // counts its pieces. Without UVs nothing is cut.
-inline int tiledTriangleCount(const std::vector<Vec3>& positions, const std::vector<Vec2>& uv, const std::vector<int>& tri) {
+inline int tiledTriangleCount(const std::vector<Vec3>& positions, const std::vector<Vec2>& uv,
+                              const std::vector<int>& tri) {
     struct C {
         Vec3 pos;
         Vec2 uv;
@@ -99,7 +100,8 @@ inline int tiledTriangleCount(const std::vector<Vec3>& positions, const std::vec
             continue;
         }
         std::array<C, 3> t;
-        for (int j = 0; j < 3; j++) t[size_t(j)] = {positions[size_t(tri[i + size_t(j)])], uv[size_t(tri[i + size_t(j)])]};
+        for (int j = 0; j < 3; j++)
+            t[size_t(j)] = {positions[size_t(tri[i + size_t(j)])], uv[size_t(tri[i + size_t(j)])]};
         pieces.clear();
         n += tileTriangle(t, pieces, lerp) ? int(pieces.size()) : 1;
     }

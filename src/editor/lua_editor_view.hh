@@ -20,7 +20,7 @@
 namespace ui {
 
 class ScriptTabs {
-public:
+  public:
     ScriptTabs();
     ~ScriptTabs();
 
@@ -114,7 +114,7 @@ public:
 
     struct Tab;
 
-private:
+  private:
     void close(int i);
     void closePrompt();
     void tabMenu();

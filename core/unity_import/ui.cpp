@@ -1,5 +1,3 @@
-#include "unity_import_internal.h"
-
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -7,6 +5,7 @@
 #include <system_error>
 
 #include "disc.hh"
+#include "unity_import_internal.h"
 
 namespace splash::unity {
 
@@ -72,9 +71,10 @@ std::vector<int> hexBytes(std::string_view hex) {
     }
     return out;
 }
-BitDepth depthOf(long long bpp) { return bpp == 4 ? BitDepth::Bpp4 : bpp == 15 || bpp == 16 ? BitDepth::Bpp16 : BitDepth::Bpp8; }
+BitDepth depthOf(long long bpp) {
+    return bpp == 4 ? BitDepth::Bpp4 : bpp == 15 || bpp == 16 ? BitDepth::Bpp16 : BitDepth::Bpp8;
+}
 }  // namespace
-
 
 // PSXFontAsset: its fontTexture bitmap (256 wide, glyph cells from 0x20, ink
 // = alpha above 0.5, as PSXFontAsset.ConvertTo4BPP reads it) and its stored
@@ -88,19 +88,23 @@ std::string Importer::fontOf(const YNode& refNode, const std::string& path) {
     m_fonts[r.guid] = "";  // tried once per scene
     const YNode* b = assetBody(r, "PSXFontAsset");
     if (!b) {
-        item(ReportItem::Missing, path, "font (guid " + r.guid + ") is not in the project; its text uses the system font");
+        item(ReportItem::Missing, path,
+             "font (guid " + r.guid + ") is not in the project; its text uses the system font");
         return {};
     }
     const fs::path tex = m_index.file(refOf((*b)["fontTexture"]).guid);
     std::error_code ec;
     if (tex.empty() || !fs::is_regular_file(tex, ec)) {
-        item(ReportItem::Missing, path, "font " + asset + " has no bitmap (fontTexture); its text uses the system font");
+        item(ReportItem::Missing, path,
+             "font " + asset + " has no bitmap (fontTexture); its text uses the system font");
         return {};
     }
     UIFont f;
-    f.name = uniqueName((*b)["m_Name"].str().empty() ? fs::path(asset).stem().string() : (*b)["m_Name"].str(), [&](const std::string& n) {
-        return std::any_of(m_out->fonts.begin(), m_out->fonts.end(), [&](const UIFont& x) { return x.name == n; });
-    });
+    f.name = uniqueName((*b)["m_Name"].str().empty() ? fs::path(asset).stem().string() : (*b)["m_Name"].str(),
+                        [&](const std::string& n) {
+                            return std::any_of(m_out->fonts.begin(), m_out->fonts.end(),
+                                               [&](const UIFont& x) { return x.name == n; });
+                        });
     f.glyphWidth = int((*b)["glyphWidth"].integer(8));
     f.glyphHeight = int((*b)["glyphHeight"].integer(16));
     // The bitmap as the exporter samples it: 256 texels wide, rows from the
@@ -118,24 +122,30 @@ std::string Importer::fontOf(const YNode& refNode, const std::string& path) {
             out.pixels.assign(size_t(256 * h), Image::Px{0, 0, 0, 0});
             for (int y = 0; y < h && y < img.height; ++y)
                 for (int x = 0; x < 256 && x < img.width; ++x)
-                    out.pixels[size_t((h - 1 - y) * 256 + x)] = img.pixels[size_t((img.height - 1 - y) * img.width + x)];
+                    out.pixels[size_t((h - 1 - y) * 256 + x)] =
+                        img.pixels[size_t((img.height - 1 - y) * img.width + x)];
             fs::create_directories(m_dest / "fonts", ec);
             std::string rel = "fonts/" + safeStem(tex.stem().string()) + "_256.png";
-            for (int n = 2; m_taken.count(rel); ++n) rel = "fonts/" + safeStem(tex.stem().string()) + "_256_" + std::to_string(n) + ".png";
+            for (int n = 2; m_taken.count(rel); ++n)
+                rel = "fonts/" + safeStem(tex.stem().string()) + "_256_" + std::to_string(n) + ".png";
             savePng(out, m_dest / fromUtf8(rel));
             m_taken.insert(rel);
             f.bitmap = rel;
             item(ReportItem::Changed, path,
-                 "font " + asset + ": its bitmap is " + std::to_string(img.width) + " pixels wide; saved 256 wide as the exporter reads it");
+                 "font " + asset + ": its bitmap is " + std::to_string(img.width) +
+                     " pixels wide; saved 256 wide as the exporter reads it");
         }
     } catch (const std::exception& e) {
-        item(ReportItem::Missing, path, "font " + asset + ": its bitmap cannot be read (" + e.what() + "); its text uses the system font");
+        item(ReportItem::Missing, path,
+             "font " + asset + ": its bitmap cannot be read (" + e.what() + "); its text uses the system font");
         return {};
     }
     // PSXUIExporter: the stored widths, else the cell width for every character.
     const std::vector<int> adv = hexBytes((*b)["storedAdvanceWidths"].str());
-    if (adv.size() >= 96) f.advances.assign(adv.begin(), adv.begin() + 96);
-    else f.advances.assign(96, f.glyphWidth);
+    if (adv.size() >= 96)
+        f.advances.assign(adv.begin(), adv.begin() + 96);
+    else
+        f.advances.assign(96, f.glyphWidth);
     m_out->fonts.push_back(f);
     return m_fonts[r.guid] = f.name;
 }
@@ -161,10 +171,12 @@ std::string Importer::sheetOf(const YNode& refNode, const std::string& path, int
     const YNode* nm = b->find("sheetName");
     const std::string want = nm ? nm->str() : std::string("sheet");
     sh.name = uniqueName(want, [&](const std::string& n) {
-        return std::any_of(m_out->spriteSheets.begin(), m_out->spriteSheets.end(), [&](const SpriteSheet& x) { return x.name == n; });
+        return std::any_of(m_out->spriteSheets.begin(), m_out->spriteSheets.end(),
+                           [&](const SpriteSheet& x) { return x.name == n; });
     });
     if (sh.name != want)
-        item(ReportItem::Changed, path, "sprite sheet " + asset + " is named " + sh.name + ": another sheet of this scene is named " + want);
+        item(ReportItem::Changed, path,
+             "sprite sheet " + asset + " is named " + sh.name + ": another sheet of this scene is named " + want);
     const Ref tex = refOf((*b)["sourceTexture"]);
     if (tex.null()) {
         item(ReportItem::LeftOut, path, "sprite sheet " + asset + " has no texture, so there is nothing to pack");
@@ -198,8 +210,10 @@ std::string Importer::sheetOf(const YNode& refNode, const std::string& path, int
 
 // One UI element, as PSXUIExporter.CollectAllElementsInHierarchyOrder takes
 // it: the first of Sprite, Image, Box, Line, Text, ProgressBar on the object.
-std::optional<UIElement> Importer::elementOf(const UObj& o, const std::string& path, float scaleX, float scaleY, bool& usesCanvasFont) {
-    static const char* const order[] = {"PSXUISprite", "PSXUIImage", "PSXUIBox", "PSXUILine", "PSXUIText", "PSXUIProgressBar"};
+std::optional<UIElement> Importer::elementOf(const UObj& o, const std::string& path, float scaleX, float scaleY,
+                                             bool& usesCanvasFont) {
+    static const char* const order[] = {"PSXUISprite", "PSXUIImage", "PSXUIBox",
+                                        "PSXUILine",   "PSXUIText",  "PSXUIProgressBar"};
     const UComp* pick = nullptr;
     int rank = 99;
     for (const UComp& c : o.comps)
@@ -211,7 +225,8 @@ std::optional<UIElement> Importer::elementOf(const UObj& o, const std::string& p
     if (!pick) return std::nullopt;
     for (const UComp& c : o.comps)
         if (&c != pick && c.classId == 114 && isUiClass(c.cls))
-            item(ReportItem::LeftOut, path, c.cls + " beside a " + pick->cls + ": Unity exports one UI element per object, the " + pick->cls);
+            item(ReportItem::LeftOut, path,
+                 c.cls + " beside a " + pick->cls + ": Unity exports one UI element per object, the " + pick->cls);
     if (!o.rect) {
         item(ReportItem::LeftOut, path, pick->cls + " without a RectTransform: Unity does not export it either");
         return std::nullopt;
@@ -239,7 +254,8 @@ std::optional<UIElement> Importer::elementOf(const UObj& o, const std::string& p
         const int cell = int(b["cell"].integer(0));
         e.cell = e.sheet.empty() ? 0 : cells > 0 ? std::clamp(cell, 0, cells - 1) : std::max(0, cell);
         if (refOf(b["sheet"]).null())
-            item(ReportItem::LeftOut, path, "PSXUISprite without a sheet: it draws nothing recognisable in Unity's export either");
+            item(ReportItem::LeftOut, path,
+                 "PSXUISprite without a sheet: it draws nothing recognisable in Unity's export either");
     } else if (cls == "PSXUIImage") {
         e.type = UIElementType::Image;
         e.name = str("elementName", "image");
@@ -264,8 +280,10 @@ std::optional<UIElement> Importer::elementOf(const UObj& o, const std::string& p
         e.name = str("elementName", "text");
         e.color = col("textColor", {1, 1, 1, 1});
         e.text = str("defaultText", "");
-        if (!refOf(b["fontOverride"]).null()) e.font = fontOf(b["fontOverride"], path);
-        else usesCanvasFont = true;
+        if (!refOf(b["fontOverride"]).null())
+            e.font = fontOf(b["fontOverride"], path);
+        else
+            usesCanvasFont = true;
     } else {
         e.type = UIElementType::Progress;
         e.name = str("elementName", "progress");
@@ -309,9 +327,12 @@ void Importer::convertCanvas(int idx, const std::string& path, std::vector<Objec
                     const size_t before = hoisted->size();
                     convertObject(k, p, *hoisted);
                     bool on = true;
-                    for (int a = i; a >= 0 && a != idx; a = m_objs[size_t(a)].parent) on = on && m_objs[size_t(a)].active;
+                    for (int a = i; a >= 0 && a != idx; a = m_objs[size_t(a)].parent)
+                        on = on && m_objs[size_t(a)].active;
                     if (hoisted->size() > before && !on) hoisted->back().active = false;
-                    item(ReportItem::Changed, op, "a 3D object under the canvas " + path + ": placed where the canvas was, without the UI objects' transforms");
+                    item(ReportItem::Changed, op,
+                         "a 3D object under the canvas " + path +
+                             ": placed where the canvas was, without the UI objects' transforms");
                 } else {
                     item(ReportItem::LeftOut, op, "a 3D object in a loading screen prefab: only its canvas is used");
                 }
@@ -324,14 +345,19 @@ void Importer::convertCanvas(int idx, const std::string& path, std::vector<Objec
             }
             std::vector<std::string> other;
             for (const UComp& k2 : o.comps) {
-                if (k2.classId == 222 || k2.classId == 223 || k2.classId == 225 || (k2.classId == 114 && isUiClass(k2.cls))) continue;
+                if (k2.classId == 222 || k2.classId == 223 || k2.classId == 225 ||
+                    (k2.classId == 114 && isUiClass(k2.cls)))
+                    continue;
                 if (k2.classId == 114 && k2.cls == "PSXCanvas") {
-                    other.push_back("a PSXCanvas inside the canvas " + cv.name + " (its elements are in that canvas, as Unity exports them)");
+                    other.push_back("a PSXCanvas inside the canvas " + cv.name +
+                                    " (its elements are in that canvas, as Unity exports them)");
                     continue;
                 }
                 const char* n = builtinClassName(k2.classId);
-                other.push_back(k2.classId == 114 ? (k2.cls.empty() ? std::string("a script whose class is unknown") : k2.cls)
-                                                  : n ? std::string(n) : "Unity component #" + std::to_string(k2.classId));
+                other.push_back(k2.classId == 114
+                                    ? (k2.cls.empty() ? std::string("a script whose class is unknown") : k2.cls)
+                                : n ? std::string(n)
+                                    : "Unity component #" + std::to_string(k2.classId));
             }
             if (!other.empty()) {
                 std::string list;
@@ -350,7 +376,8 @@ void Importer::convertCanvas(int idx, const std::string& path, std::vector<Objec
 // The scene's PSXTilemapRenderer: its PSXTilemap asset becomes Scene.tilemap.
 void Importer::tilemapOf(const YNode& rb, const std::string& path) {
     if (m_tilemapSeen) {
-        item(ReportItem::LeftOut, path, "a second PSXTilemapRenderer: a scene has one tilemap (Unity refuses to export this scene)");
+        item(ReportItem::LeftOut, path,
+             "a second PSXTilemapRenderer: a scene has one tilemap (Unity refuses to export this scene)");
         return;
     }
     m_tilemapSeen = true;
@@ -363,14 +390,16 @@ void Importer::tilemapOf(const YNode& rb, const std::string& path) {
         return;
     }
     Tilemap t;
-    if (refOf((*b)["tileset"]).null()) item(ReportItem::LeftOut, path, "tilemap " + asset + " has no tileset (Unity refuses to export it)");
+    if (refOf((*b)["tileset"]).null())
+        item(ReportItem::LeftOut, path, "tilemap " + asset + " has no tileset (Unity refuses to export it)");
     t.tileset = sheetOf((*b)["tileset"], path);
     const int w = std::max(1, int((*b)["width"].integer(32))), h = std::max(1, int((*b)["height"].integer(32)));
     t.width = std::min(w, Tilemap::kMaxSide);
     t.height = std::min(h, Tilemap::kMaxSide);
     if (t.width != w || t.height != h)
-        item(ReportItem::Changed, path, "tilemap " + asset + " is " + std::to_string(w) + "x" + std::to_string(h) + "; cut to " +
-                                            std::to_string(t.width) + "x" + std::to_string(t.height) + " (Unity refuses more than 256 a side)");
+        item(ReportItem::Changed, path,
+             "tilemap " + asset + " is " + std::to_string(w) + "x" + std::to_string(h) + "; cut to " +
+                 std::to_string(t.width) + "x" + std::to_string(t.height) + " (Unity refuses more than 256 a side)");
     for (const YNode& bn : (*b)["brushes"].seq) {
         TileBrush br;
         if (const YNode* n = bn.find("name")) br.name = n->str();
@@ -393,8 +422,8 @@ void Importer::tilemapOf(const YNode& rb, const std::string& path) {
     const size_t need = size_t(w) * size_t(h);
     if (hex.size() != need * 8)
         item(ReportItem::Changed, path,
-             "tilemap " + asset + " stores " + std::to_string(hex.size() / 8) + " cells for its " + std::to_string(w) + "x" + std::to_string(h) +
-                 " map; the missing ones are empty and extra ones dropped, as Unity does");
+             "tilemap " + asset + " stores " + std::to_string(hex.size() / 8) + " cells for its " + std::to_string(w) +
+                 "x" + std::to_string(h) + " map; the missing ones are empty and extra ones dropped, as Unity does");
     t.cells.assign(size_t(t.width) * size_t(t.height), -1);
     for (int y = 0; y < t.height; ++y)
         for (int x = 0; x < t.width; ++x) {
@@ -411,7 +440,8 @@ void Importer::loadingScreen(const Ref& prefab) {
     const std::string p = m_index.path(prefab.guid);
     const fs::path file = m_index.file(prefab.guid);
     if (file.empty() || extOf(p) != ".prefab") {
-        item(ReportItem::Missing, "", "loading screen " + (p.empty() ? "(guid " + prefab.guid + ")" : p) + " is not a prefab in the project");
+        item(ReportItem::Missing, "",
+             "loading screen " + (p.empty() ? "(guid " + prefab.guid + ")" : p) + " is not a prefab in the project");
         return;
     }
     std::vector<YDoc>& docs = keep(parsedFile(file));
@@ -443,11 +473,12 @@ void Importer::loadingScreen(const Ref& prefab) {
     };
     if (taken(want)) {
         cv.name = uniqueName(want + "_loading", taken);
-        item(ReportItem::Changed, "", "loading screen " + p + ": its canvas " + want + " is named " + cv.name + " here, the scene has a canvas " + want);
+        item(ReportItem::Changed, "",
+             "loading screen " + p + ": its canvas " + want + " is named " + cv.name +
+                 " here, the scene has a canvas " + want);
     }
     m_out->settings.loadingCanvas = cv.name;
 }
-
 
 }  // namespace detail
 

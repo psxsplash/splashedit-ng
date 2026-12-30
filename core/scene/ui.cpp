@@ -1,13 +1,12 @@
-#include "scene/internal.hh"
-
 #include "gpu_raster.hh"
+#include "scene/internal.hh"
 
 namespace splash::sceneimpl {
 
 namespace {
 
 const std::initializer_list<std::pair<const char*, UIElementType>> kUITypes = {
-    {"image", UIElementType::Image}, {"box", UIElementType::Box},  {"text", UIElementType::Text},
+    {"image", UIElementType::Image},       {"box", UIElementType::Box},   {"text", UIElementType::Text},
     {"progress", UIElementType::Progress}, {"line", UIElementType::Line}, {"triangle", UIElementType::Triangle}};
 const std::initializer_list<std::pair<const char*, UITextAlign>> kTextAligns = {
     {"left", UITextAlign::Left}, {"center", UITextAlign::Centre}, {"right", UITextAlign::Right}};
@@ -99,12 +98,8 @@ SpriteAnim readSpriteAnim(const json& j) {
 json writeSpriteSheet(const SpriteSheet& s) {
     json anims = json::array();
     for (const SpriteAnim& a : s.anims) anims.push_back(writeSpriteAnim(a));
-    json j = {{"name", s.name},
-              {"texture", s.texture},
-              {"bitDepth", int(s.bitDepth)},
-              {"cellWidth", s.cellW},
-              {"cellHeight", s.cellH},
-              {"anims", anims}};
+    json j = {{"name", s.name},       {"texture", s.texture},  {"bitDepth", int(s.bitDepth)},
+              {"cellWidth", s.cellW}, {"cellHeight", s.cellH}, {"anims", anims}};
     if (s.semiTransparent) j["semiTransparent"] = true;
     putExtras(j, s.extra);
     return j;
@@ -128,7 +123,8 @@ SpriteSheet readSpriteSheet(const json& j) {
 namespace {
 
 json writeTileBrush(const TileBrush& b) {
-    json j = {{"name", b.name}, {"cell", b.cell}, {"walkable", b.walkable}, {"kind", b.kind}, {"id", b.id}, {"color", rgb(b.color)}};
+    json j = {{"name", b.name}, {"cell", b.cell}, {"walkable", b.walkable},
+              {"kind", b.kind}, {"id", b.id},     {"color", rgb(b.color)}};
     putExtras(j, b.extra);
     return j;
 }
@@ -167,7 +163,7 @@ json writeTilemap(const Tilemap& t) {
         }
         rows.push_back(row);
     }
-    json j = {{"tileset", t.tileset}, {"width", t.width},     {"height", t.height},
+    json j = {{"tileset", t.tileset}, {"width", t.width},   {"height", t.height},
               {"brushes", brushes},   {"kindNames", kinds}, {"cells", rows}};
     putExtras(j, t.extra);
     return j;
@@ -248,32 +244,34 @@ json writeElement(const UIElement& e) {
     // Written only when not opaque, so scenes without blending keep their bytes.
     if (e.blend != UIBlend::Opaque) j["blend"] = enumTo(e.blend, kBlends);
     switch (e.type) {
-    case UIElementType::Text:
-        j["text"] = e.text;
-        j["font"] = e.font.empty() ? json(nullptr) : json(e.font);
-        // Written only when not left, so older scenes keep their bytes.
-        if (e.align != UITextAlign::Left) j["align"] = enumTo(e.align, kTextAligns);
-        if (!e.textKey.empty()) j["textKey"] = e.textKey;
-        break;
-    case UIElementType::Progress:
-        j["background"] = rgb(e.background);
-        j["value"] = e.value;
-        break;
-    case UIElementType::Image:
-        writeTexture(j, e);
-        break;
-    case UIElementType::Triangle: {
-        j["points"] = pairs(e.points);
-        const auto neutral = [](float c) { return uiColorByte(c) == 128; };
-        bool plain = true;
-        for (const auto& c : e.vertexColors) plain &= std::all_of(c.begin(), c.end(), neutral);
-        if (!plain) j["vertexColors"] = json::array({rgb(e.vertexColors[0]), rgb(e.vertexColors[1]), rgb(e.vertexColors[2])});
-        if (e.uv && *e.uv != e.points) j["uv"] = pairs(*e.uv);
-        writeTexture(j, e);
-        break;
-    }
-    default:
-        break;
+        case UIElementType::Text:
+            j["text"] = e.text;
+            j["font"] = e.font.empty() ? json(nullptr) : json(e.font);
+            // Written only when not left, so older scenes keep their bytes.
+            if (e.align != UITextAlign::Left) j["align"] = enumTo(e.align, kTextAligns);
+            if (!e.textKey.empty()) j["textKey"] = e.textKey;
+            break;
+        case UIElementType::Progress:
+            j["background"] = rgb(e.background);
+            j["value"] = e.value;
+            break;
+        case UIElementType::Image:
+            writeTexture(j, e);
+            break;
+        case UIElementType::Triangle: {
+            j["points"] = pairs(e.points);
+            const auto neutral = [](float c) { return uiColorByte(c) == 128; };
+            bool plain = true;
+            for (const auto& c : e.vertexColors) plain &= std::all_of(c.begin(), c.end(), neutral);
+            if (!plain)
+                j["vertexColors"] =
+                    json::array({rgb(e.vertexColors[0]), rgb(e.vertexColors[1]), rgb(e.vertexColors[2])});
+            if (e.uv && *e.uv != e.points) j["uv"] = pairs(*e.uv);
+            writeTexture(j, e);
+            break;
+        }
+        default:
+            break;
     }
     putExtras(j, e.extra);
     return j;
@@ -311,7 +309,8 @@ UIElement readElement(const json& j, const std::string& canvas) {
     if (e.value < 0 || e.value > 100) fail("canvas '" + canvas + "', element '" + e.name + "': value must be 0..100");
     if (j.contains("texture") && !j["texture"].is_null()) e.texture = j["texture"].get<std::string>();
     int bd = j.value("bitDepth", int(e.bitDepth));
-    if (bd != 4 && bd != 8 && bd != 16) fail("canvas '" + canvas + "', element '" + e.name + "': bitDepth must be 4, 8 or 16");
+    if (bd != 4 && bd != 8 && bd != 16)
+        fail("canvas '" + canvas + "', element '" + e.name + "': bitDepth must be 4, 8 or 16");
     e.bitDepth = BitDepth(bd);
     e.cutout = j.value("cutout", e.cutout);
     if (takesTexture(e) && j.contains("sheet") && !j["sheet"].is_null()) {
@@ -341,8 +340,11 @@ UIElement readElement(const json& j, const std::string& canvas) {
 json writeCanvas(const UICanvas& c) {
     json els = json::array();
     for (const UIElement& e : c.elements) els.push_back(writeElement(e));
-    json j = {{"name", c.name}, {"visible", c.visible}, {"sortOrder", c.sortOrder},
-              {"defaultFont", c.defaultFont.empty() ? json(nullptr) : json(c.defaultFont)}, {"elements", els}};
+    json j = {{"name", c.name},
+              {"visible", c.visible},
+              {"sortOrder", c.sortOrder},
+              {"defaultFont", c.defaultFont.empty() ? json(nullptr) : json(c.defaultFont)},
+              {"elements", els}};
     putExtras(j, c.extra);
     return j;
 }
@@ -383,7 +385,8 @@ uint8_t uiColorByte(float c) { return uint8_t(clampv(roundToInt(c * 255.f), 0, 2
 std::array<std::array<int, 2>, 3> uiTrianglePoints(const UIElement& e, int x, int y, int w, int h) {
     std::array<std::array<int, 2>, 3> out{};
     for (size_t i = 0; i < 3; i++)
-        out[i] = {x + ((uiFraction12(e.points[i][0]) * w + 2048) >> 12), y + ((uiFraction12(e.points[i][1]) * h + 2048) >> 12)};
+        out[i] = {x + ((uiFraction12(e.points[i][0]) * w + 2048) >> 12),
+                  y + ((uiFraction12(e.points[i][1]) * h + 2048) >> 12)};
     return out;
 }
 
@@ -404,7 +407,8 @@ std::array<std::array<int, 2>, 3> uiTriangleDrawnTexels(const UIElement& e, int 
     const UiTexels t = uiTriangleTexels(e, texW, texH);
     const auto p = uiTrianglePoints(e, 0, 0, w, h);
     gpuraster::Point q[3];
-    for (size_t i = 0; i < 3; i++) q[i] = {p[i][0], p[i][1], 0, 0, 0, t.at[i][0] + t.end[i][0], t.at[i][1] + t.end[i][1]};
+    for (size_t i = 0; i < 3; i++)
+        q[i] = {p[i][0], p[i][1], 0, 0, 0, t.at[i][0] + t.end[i][0], t.at[i][1] + t.end[i][1]};
     bool past[2] = {texW < 256, texH < 256};
     gpuraster::triangle(q[0], q[1], q[2], false, true, w + 1, h + 1, [&](int, int, int, int, int, int u, int v) {
         past[0] &= u < texW;
@@ -433,7 +437,8 @@ std::optional<std::vector<UIElement>> readUIElementsText(const std::string& text
     json j = json::parse(text, nullptr, false);
     if (j.is_discarded() || !j.is_object()) return std::nullopt;
     auto marker = j.find(kUIElementsMarker);
-    if (marker == j.end() || !marker->is_number_integer() || marker->get<std::int64_t>() != kUIElementsVersion) return std::nullopt;
+    if (marker == j.end() || !marker->is_number_integer() || marker->get<std::int64_t>() != kUIElementsVersion)
+        return std::nullopt;
     auto els = j.find("elements");
     if (els == j.end() || !els->is_array() || els->empty()) return std::nullopt;
     std::vector<UIElement> out;

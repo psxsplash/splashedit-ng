@@ -2,27 +2,26 @@
 
 // Shared internals of the scene reader and writer (core/scene/*.cpp). Not public API.
 
-#include "scene.hh"
-#include "reverb.hh"
-
 #include <algorithm>
-#include <cmath>
 #include <cctype>
 #include <charconv>
+#include <cmath>
 #include <fstream>
 #include <functional>
 #include <map>
+#include <nlohmann/json.hpp>
 #include <sstream>
 #include <stdexcept>
 
-#include <nlohmann/json.hpp>
+#include "reverb.hh"
+#include "scene.hh"
 
 namespace splash {
 
 // Floats parse with strtof and print as the shortest 32-bit round trip, so a
 // value goes file -> float without passing through double (no double rounding).
-using json = nlohmann::basic_json<nlohmann::ordered_map, std::vector, std::string, bool, std::int64_t,
-                                  std::uint64_t, float>;
+using json =
+    nlohmann::basic_json<nlohmann::ordered_map, std::vector, std::string, bool, std::int64_t, std::uint64_t, float>;
 namespace fs = std::filesystem;
 
 namespace sceneimpl {

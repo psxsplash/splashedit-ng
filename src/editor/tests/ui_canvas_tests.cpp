@@ -41,14 +41,14 @@ void testUiHitTest() {
     using H = Handle;
     const Screen s;
     const splash::UICanvas cv = uiScene().canvases[0];
-    CHECK(hitTest(cv, s, 10, 10) == 0);    // only the back box
-    CHECK(hitTest(cv, s, 60, 30) == 1);    // both: the front one wins
+    CHECK(hitTest(cv, s, 10, 10) == 0);  // only the back box
+    CHECK(hitTest(cv, s, 60, 30) == 1);  // both: the front one wins
     CHECK(hitTest(cv, s, 99.5f, 49.5f) == 1);
-    CHECK(hitTest(cv, s, 160, 30) == -1);  // only the hidden box: hidden ones do not count
+    CHECK(hitTest(cv, s, 160, 30) == -1);        // only the hidden box: hidden ones do not count
     CHECK(hitTest(cv, s, 250.5f, 151.5f) == 3);  // on the line
     CHECK(hitTest(cv, s, 250, 160) == -1);       // 8 px off it
     CHECK(hitTest(cv, s, 250, 160, 10) == 3);    // within a wider slop
-    CHECK(hitTest(cv, s, 150, 20) == -1);  // right edge is exclusive
+    CHECK(hitTest(cv, s, 150, 20) == -1);        // right edge is exclusive
     // Handles: corners first, then edges, inside moves.
     const Rect r{10, 10, 40, 20};
     CHECK(hitHandle(r, 10, 10, 2) == H::TopLeft);
@@ -159,7 +159,8 @@ void testUiUndo() {
     d.reset(uiScene());
     d.selectUi({0, 1});
     // A drag: many edits under one key, one undo step.
-    for (int i = 1; i <= 10; i++) editElement(d, 0, 1, [&](splash::UIElement& e) { place(e, Rect{50 + i, 20 + i, 100, 50}, s); }, "drag");
+    for (int i = 1; i <= 10; i++)
+        editElement(d, 0, 1, [&](splash::UIElement& e) { place(e, Rect{50 + i, 20 + i, 100, 50}, s); }, "drag");
     d.endMerge();
     CHECK((layout(d.scene().canvases[0].elements[1], s) == Rect{60, 30, 100, 50}));
     CHECK(d.historySize() == 1 && d.dirty());
@@ -180,7 +181,8 @@ void testUiUndo() {
     CHECK(added == 1 && d.scene().canvases[1].elements[1].name == "Text");
     CHECK((d.uiSelection() == editor::Document::UiSelection{1, 1}));
     CHECK((layout(d.scene().canvases[1].elements[1], s) == Rect{100, 112, 120, 16}));
-    CHECK(addElement(d, 1, splash::UIElementType::Text, s) == 2 && d.scene().canvases[1].elements[2].name == "Text (2)");
+    CHECK(addElement(d, 1, splash::UIElementType::Text, s) == 2 &&
+          d.scene().canvases[1].elements[2].name == "Text (2)");
     int dup = duplicateElement(d, 0, 0);
     CHECK(dup == 1 && d.scene().canvases[0].elements[1].name == "back (2)");
     CHECK((layout(d.scene().canvases[0].elements[1], s) == Rect{0, 0, 100, 50}));
@@ -194,7 +196,8 @@ void testUiUndo() {
     CHECK(d.undo() && d.undo() && d.scene().canvases[1].elements.size() == 1);
     // Canvases.
     int c = addCanvas(d);
-    CHECK(c == 2 && d.scene().canvases[2].name == "Canvas" && (d.uiSelection() == editor::Document::UiSelection{2, -1}));
+    CHECK(c == 2 && d.scene().canvases[2].name == "Canvas" &&
+          (d.uiSelection() == editor::Document::UiSelection{2, -1}));
     CHECK(addCanvas(d) == 3 && d.scene().canvases[3].name == "Canvas (2)");
     CHECK(editCanvas(d, 0, [](splash::UICanvas& cv) { cv.visible = false; }) && !d.scene().canvases[0].visible);
     CHECK(deleteCanvas(d, 3) && d.scene().canvases.size() == 3 && d.uiSelection().canvas == 2);
@@ -221,8 +224,10 @@ void testUiLoadingRename() {
     CHECK(d.scene().settings.loadingCanvas == "Loading" && d.historySize() == 1);
     CHECK(d.undo() && d.scene().canvases[1].name == "menu" && d.scene().settings.loadingCanvas == "menu");
     CHECK(d.redo() && d.scene().settings.loadingCanvas == "Loading");
-    CHECK(editCanvas(d, 0, [](splash::UICanvas& cv) { cv.name = "hud2"; }) && d.scene().settings.loadingCanvas == "Loading");
-    CHECK(editCanvas(d, 1, [](splash::UICanvas& cv) { cv.visible = false; }) && d.scene().settings.loadingCanvas == "Loading");
+    CHECK(editCanvas(d, 0, [](splash::UICanvas& cv) { cv.name = "hud2"; }) &&
+          d.scene().settings.loadingCanvas == "Loading");
+    CHECK(editCanvas(d, 1, [](splash::UICanvas& cv) { cv.visible = false; }) &&
+          d.scene().settings.loadingCanvas == "Loading");
     CHECK(deleteCanvas(d, 1) && d.scene().canvases.size() == 1 && d.scene().settings.loadingCanvas == "Loading");
     CHECK(d.undo() && d.scene().canvases.size() == 2 && d.scene().settings.loadingCanvas == "Loading");
     // A setting changed after a UI edit comes back on undo, the UI edit's own name with it.
@@ -250,30 +255,42 @@ void testUiFonts() {
     sc.canvases[0].elements.push_back(t0);
     sc.canvases[1].elements.push_back(t1);
     d.reset(sc);
-    CHECK(addFont(d, "fonts/a.ttf") == 0 && d.scene().fonts[0].name == "font" && d.scene().fonts[0].source == "fonts/a.ttf");
-    CHECK(addFont(d, "fonts/b.png") == 1 && d.scene().fonts[1].name == "font (2)" && d.scene().fonts[1].bitmap == "fonts/b.png" &&
-          d.scene().fonts[1].source.empty());
+    CHECK(addFont(d, "fonts/a.ttf") == 0 && d.scene().fonts[0].name == "font" &&
+          d.scene().fonts[0].source == "fonts/a.ttf");
+    CHECK(addFont(d, "fonts/b.png") == 1 && d.scene().fonts[1].name == "font (2)" &&
+          d.scene().fonts[1].bitmap == "fonts/b.png" && d.scene().fonts[1].source.empty());
     CHECK(addFont(d, "") == 2 && d.scene().fonts[2].name == "font (3)" && d.scene().fonts[2].source.empty());
     CHECK(d.historySize() == 3);
     CHECK(addFont(d, "fonts/a.ttf") == -1 && d.scene().fonts.size() == 3 && d.historySize() == 3);
     CHECK(d.undo() && d.scene().fonts.size() == 2 && d.redo() && d.scene().fonts.size() == 3);
     // Edits: the name stays; one merge key is one step.
-    CHECK(editFont(d, 0, [](splash::UIFont& f) { f.size = 20; f.name = "sneaky"; }, "k") && d.scene().fonts[0].name == "font");
-    CHECK(editFont(d, 0, [](splash::UIFont& f) { f.size = 24; }, "k") && d.scene().fonts[0].size == 24 && d.historySize() == 4);
+    CHECK(editFont(
+              d, 0,
+              [](splash::UIFont& f) {
+                  f.size = 20;
+                  f.name = "sneaky";
+              },
+              "k") &&
+          d.scene().fonts[0].name == "font");
+    CHECK(editFont(
+              d, 0, [](splash::UIFont& f) { f.size = 24; }, "k") &&
+          d.scene().fonts[0].size == 24 && d.historySize() == 4);
     d.endMerge();
     CHECK(!editFont(d, 0, [](splash::UIFont& f) { f.size = 24; }) && !editFont(d, 7, [](splash::UIFont&) {}));
     setFontFile(d.sceneMut().fonts[2], "x.ttf");
     CHECK(d.scene().fonts[2].source == "x.ttf" && d.scene().fonts[2].bitmap.empty());
     // Rename: both canvases' text elements follow, in the same step.
     CHECK(renameFont(d, 0, "title") && d.scene().fonts[0].name == "title");
-    CHECK(d.scene().canvases[0].elements.back().font == "title" && d.scene().canvases[1].elements.back().font == "title");
+    CHECK(d.scene().canvases[0].elements.back().font == "title" &&
+          d.scene().canvases[1].elements.back().font == "title");
     CHECK(d.historySize() == 5);
     CHECK(d.undo() && d.scene().fonts[0].name == "font" && d.scene().canvases[0].elements.back().font == "font" &&
           d.scene().canvases[1].elements.back().font == "font");
     CHECK(d.redo() && d.scene().canvases[1].elements.back().font == "title");
     // Refused: a name another font has, an empty one; nothing changes.
     std::string why;
-    CHECK(!renameFont(d, 1, "title", &why) && why.find("already") != std::string::npos && d.scene().fonts[1].name == "font (2)");
+    CHECK(!renameFont(d, 1, "title", &why) && why.find("already") != std::string::npos &&
+          d.scene().fonts[1].name == "font (2)");
     why.clear();
     CHECK(!renameFont(d, 1, "", &why) && !why.empty() && d.historySize() == 5);
     CHECK(!renameFont(d, 0, "title", &why));  // unchanged: no step
@@ -282,7 +299,8 @@ void testUiFonts() {
     CHECK(deleteFont(d, 0) && d.scene().fonts.size() == 2 && d.scene().fonts[0].name == "font (2)");
     CHECK(d.scene().canvases[0].elements.back().font.empty() && d.scene().canvases[1].elements.back().font.empty());
     CHECK(d.undo() && d.scene().fonts.size() == 3 && d.scene().fonts[0].name == "title" &&
-          d.scene().canvases[0].elements.back().font == "title" && d.scene().canvases[1].elements.back().font == "title");
+          d.scene().canvases[0].elements.back().font == "title" &&
+          d.scene().canvases[1].elements.back().font == "title");
     CHECK(!deleteFont(d, 5));
     // Undo puts the selection back too, and a UI element edit keeps the fonts.
     CHECK(editElement(d, 0, 0, [](splash::UIElement& e) { e.name = "b2"; }) && d.scene().fonts.size() == 3);
@@ -308,19 +326,22 @@ void testUiFonts() {
     CHECK(editFont(e, 0, [](splash::UIFont& f) { f.size = 32; }));
     const splash::FontSheet* b = assets.font(e.scene(), "font");
     CHECK(b && b->glyphHeight > h12);
-    CHECK(renameFont(e, 0, "big") && assets.font(e.scene(), "font") == nullptr && assets.font(e.scene(), "big") != nullptr);
+    CHECK(renameFont(e, 0, "big") && assets.font(e.scene(), "font") == nullptr &&
+          assets.font(e.scene(), "big") != nullptr);
     CHECK(e.scene().canvases[0].elements.back().font == "big");
     CHECK(deleteFont(e, 0) && addFont(e, "inter.ttf") == 0 && renameFont(e, 0, "big"));
     const splash::FontSheet* c = assets.font(e.scene(), "big");
     CHECK(c && e.scene().fonts[0].size == 16);
     CHECK(c && b && c->glyphHeight < 32 && c->glyphHeight != b->glyphHeight);
     std::string err;
-    CHECK(editFont(e, 0, [](splash::UIFont& f) { f.source = "missing.ttf"; }) && !assets.font(e.scene(), "big", &err) && !err.empty());
+    CHECK(editFont(e, 0, [](splash::UIFont& f) { f.source = "missing.ttf"; }) && !assets.font(e.scene(), "big", &err) &&
+          !err.empty());
     // The sample line: drawn by render(), as wide as the text, some of it lit.
     CHECK(editFont(e, 0, [](splash::UIFont& f) { f.source = "inter.ttf"; }));
     Screen size;
     std::vector<uint32_t> px = renderSample(e.scene(), assets, "big", "AaBb", 0, &size);
-    CHECK(size.w == textWidth(e.scene(), assets, "big", "AaBb") && size.w > 8 && px.size() == size_t(size.w) * size_t(size.h));
+    CHECK(size.w == textWidth(e.scene(), assets, "big", "AaBb") && size.w > 8 &&
+          px.size() == size_t(size.w) * size_t(size.h));
     CHECK(std::count(px.begin(), px.end(), 0xffffffffu) > 10);
 }
 
@@ -461,7 +482,8 @@ void testUiCanvasDefaultFont() {
     CHECK(text.find("\"defaultFont\": \"font (2)\"") != std::string::npos);
     CHECK(text.find("\"defaultFont\": null") != std::string::npos);  // the second canvas: the system font
     const splash::Scene back = splash::loadScene(dir / "rt.scene");
-    CHECK(back.canvases.size() == 2 && back.canvases[0].defaultFont == "font (2)" && back.canvases[1].defaultFont.empty());
+    CHECK(back.canvases.size() == 2 && back.canvases[0].defaultFont == "font (2)" &&
+          back.canvases[1].defaultFont.empty());
     CHECK(back.canvases[0].extra.empty() && back.canvases[1].extra.empty());
     // An unknown key still goes to the extras, and back out.
     {
@@ -493,11 +515,14 @@ void testUiCanvasDefaultFont() {
     sc.canvases[0].elements.push_back(t0);
     d.reset(sc);
     CHECK(addFont(d, "fonts/a.ttf") == 0 && addFont(d, "fonts/b.ttf") == 1 && d.scene().fonts[1].name == "font (2)");
-    CHECK(editCanvas(d, 0, [](splash::UICanvas& c) { c.defaultFont = "font (2)"; }) && d.scene().canvases[0].defaultFont == "font (2)");
+    CHECK(editCanvas(d, 0, [](splash::UICanvas& c) { c.defaultFont = "font (2)"; }) &&
+          d.scene().canvases[0].defaultFont == "font (2)");
     const size_t h0 = d.historySize();
     CHECK(fontUses(d.scene(), "font (2)") == 1 && fontUses(d.scene(), "font") == 0);
-    CHECK(d.undo() && d.scene().canvases[0].defaultFont.empty() && d.redo() && d.scene().canvases[0].defaultFont == "font (2)");
-    CHECK(renameFont(d, 1, "body") && d.scene().canvases[0].defaultFont == "body" && d.scene().canvases[1].defaultFont.empty());
+    CHECK(d.undo() && d.scene().canvases[0].defaultFont.empty() && d.redo() &&
+          d.scene().canvases[0].defaultFont == "font (2)");
+    CHECK(renameFont(d, 1, "body") && d.scene().canvases[0].defaultFont == "body" &&
+          d.scene().canvases[1].defaultFont.empty());
     CHECK(d.historySize() == h0 + 1);
     CHECK(d.undo() && d.scene().canvases[0].defaultFont == "font (2)" && d.scene().fonts[1].name == "font (2)");
     CHECK(d.redo() && d.scene().canvases[0].defaultFont == "body");
@@ -507,7 +532,8 @@ void testUiCanvasDefaultFont() {
     // A default font the scene does not have: the canvas says so.
     CHECK(editCanvas(d, 0, [](splash::UICanvas& c) { c.defaultFont = "gone"; }));
     bool reported = false;
-    for (const Problem& p : canvasProblems(d, 0)) reported |= p.title == "No such default font" && p.body.find("'gone'") != std::string::npos;
+    for (const Problem& p : canvasProblems(d, 0))
+        reported |= p.title == "No such default font" && p.body.find("'gone'") != std::string::npos;
     CHECK(reported);
     CHECK(canvasProblems(d, 1).empty());
 
@@ -562,7 +588,8 @@ void testUiClipboard() {
     CHECK(pasteElements(d, 0, 2, text, s) == 3 && d.scene().canvases[0].elements[3].name == "front (3)");
     CHECK((layout(d.scene().canvases[0].elements[3], s) == Rect{66, 36, 100, 50}));
     // One undo takes back one paste.
-    CHECK(d.undo() && d.scene().canvases[0].elements.size() == 5 && d.scene().canvases[0].elements[2].name == "front (2)");
+    CHECK(d.undo() && d.scene().canvases[0].elements.size() == 5 &&
+          d.scene().canvases[0].elements[2].name == "front (2)");
     CHECK(d.undo() && d.scene().canvases[0].elements.size() == 4);
     // Cut (copy, then delete) and paste: back where it was, under its own name.
     const std::string cut = copyElementText(d, 0, 0);
@@ -643,7 +670,8 @@ void testUiMultiSelect() {
     // The selection: sorted, primary kept apart, stale indices dropped.
     const editor::Document::UiSelection sel = selectionOf(0, {3, 0, 1, 1}, 1);
     CHECK(sel.canvas == 0 && sel.element == 1 && sel.more == std::vector<int>({0, 3}));
-    CHECK(selectionOf(0, {2, 0}).element == 2 && selectionOf(0, {}).element == -1 && selectionOf(0, {4}, 9).element == 4);
+    CHECK(selectionOf(0, {2, 0}).element == 2 && selectionOf(0, {}).element == -1 &&
+          selectionOf(0, {4}, 9).element == 4);
     d.selectUi(selectionOf(0, {0, 1, 3, 9, -2}));
     CHECK(selectedElements(d) == std::vector<int>({0, 1, 3}));
     d.selectUi(selectionOf(5, {0}));
@@ -662,7 +690,9 @@ void testUiMultiSelect() {
 
     // One edit on several elements is one step.
     d.selectUi(selectionOf(0, {0, 1}));
-    CHECK(editElements(d, 0, {0, 1}, [&](splash::UIElement& e, size_t k) { place(e, Rect{layout(e, s).x + 10, layout(e, s).y + int(k), 100, 50}, s); }));
+    CHECK(editElements(d, 0, {0, 1}, [&](splash::UIElement& e, size_t k) {
+        place(e, Rect{layout(e, s).x + 10, layout(e, s).y + int(k), 100, 50}, s);
+    }));
     CHECK((layout(d.scene().canvases[0].elements[0], s) == Rect{10, 0, 100, 50}));
     CHECK((layout(d.scene().canvases[0].elements[1], s) == Rect{60, 21, 100, 50}));
     CHECK(d.historySize() == 1 && selectedElements(d) == std::vector<int>({0, 1}));
@@ -673,7 +703,9 @@ void testUiMultiSelect() {
 
     // Drag merging: many frames under one key, one step.
     for (int i = 1; i <= 5; i++)
-        editElements(d, 0, {0, 1}, [&](splash::UIElement& e, size_t k) { place(e, Rect{i * 2 + int(k) * 50, i, 100, 50}, s); }, "drag");
+        editElements(
+            d, 0, {0, 1}, [&](splash::UIElement& e, size_t k) { place(e, Rect{i * 2 + int(k) * 50, i, 100, 50}, s); },
+            "drag");
     d.endMerge();
     CHECK(d.historySize() == 1 && d.scene().canvases[0].elements[0].rect[0] == 10);
     CHECK(d.undo() && d.scene().canvases[0].elements[0].rect[0] == 0);
@@ -681,9 +713,12 @@ void testUiMultiSelect() {
     // Delete: one step, undo brings them all back with the selection.
     d.selectUi(selectionOf(0, {0, 2}));
     CHECK(deleteElements(d, 0, {0, 2}));
-    CHECK(names(0) == Names({"front", "line"}) && d.historySize() == 1 && d.uiSelection().element == -1 && d.uiSelection().more.empty());
-    CHECK(d.undo() && names(0) == Names({"back", "front", "hidden", "line"}) && selectedElements(d) == std::vector<int>({0, 2}));
-    CHECK(!deleteElements(d, 0, {}) && !deleteElements(d, 0, {1, 9}) && !deleteElements(d, 7, {0}) && !d.canUndo() && d.canRedo());
+    CHECK(names(0) == Names({"front", "line"}) && d.historySize() == 1 && d.uiSelection().element == -1 &&
+          d.uiSelection().more.empty());
+    CHECK(d.undo() && names(0) == Names({"back", "front", "hidden", "line"}) &&
+          selectedElements(d) == std::vector<int>({0, 2}));
+    CHECK(!deleteElements(d, 0, {}) && !deleteElements(d, 0, {1, 9}) && !deleteElements(d, 7, {0}) && !d.canUndo() &&
+          d.canRedo());
 
     // Duplicate: each copy right in front of its original, in the same place (#339), the copies selected.
     CHECK(duplicateElements(d, 0, {0, 1}) == 2);
@@ -692,17 +727,20 @@ void testUiMultiSelect() {
     CHECK((layout(d.scene().canvases[0].elements[3], s) == Rect{50, 20, 100, 50}));
     CHECK(selectedElements(d) == std::vector<int>({1, 3}));
     CHECK(d.undo() && names(0).size() == 4);
-    CHECK(duplicateElements(d, 0, {3}) == 1 && d.scene().canvases[0].elements[4].from == (std::array<int, 2>{200, 100}));
+    CHECK(duplicateElements(d, 0, {3}) == 1 &&
+          d.scene().canvases[0].elements[4].from == (std::array<int, 2>{200, 100}));
     CHECK(d.undo());
 
     // Copy and paste of a group: both in order, the pasted ones selected, one step.
     const std::string two = copyElementsText(d, 0, {1, 0});
     CHECK(!two.empty() && copyElementsText(d, 0, {0, 9}).empty() && copyElementsText(d, 0, {}).empty());
     CHECK(pasteElements(d, 1, -1, two, s) == 2);
-    CHECK(names(1) == Names({"panel", "back", "front"}) && selectedElements(d) == std::vector<int>({1, 2}) && d.historySize() == 1);
+    CHECK(names(1) == Names({"panel", "back", "front"}) && selectedElements(d) == std::vector<int>({1, 2}) &&
+          d.historySize() == 1);
     CHECK(d.undo() && names(1) == Names({"panel"}));
     // In front of an element, the group stays together.
-    CHECK(pasteElements(d, 0, 0, two, s) == 2 && names(0) == Names({"back", "back (2)", "front (2)", "front", "hidden", "line"}));
+    CHECK(pasteElements(d, 0, 0, two, s) == 2 &&
+          names(0) == Names({"back", "back (2)", "front (2)", "front", "hidden", "line"}));
     CHECK(selectedElements(d) == std::vector<int>({1, 2}));
     CHECK(d.undo());
 
@@ -743,7 +781,8 @@ void testUiMultiSelect() {
     CHECK(pasteElements(full, 1, -1, two, s) == -2);  // 254 + 2
     CHECK(duplicateElements(full, 1, {0, 1}) == -2);
     CHECK(full.historySize() == 0 && !full.dirty() && full.scene().canvases[1].elements.size() == before);
-    CHECK(pasteElements(full, 1, -1, one, s) >= 0 && int(full.scene().canvases[1].elements.size()) == kMaxCanvasElements);
+    CHECK(pasteElements(full, 1, -1, one, s) >= 0 &&
+          int(full.scene().canvases[1].elements.size()) == kMaxCanvasElements);
     CHECK(pasteElements(full, 1, -1, one, s) == -2 && pasteElements(full, 1, -1, one, s, &at) == -2);
     CHECK(duplicateElements(full, 1, {0}) == -2 && full.historySize() == 1);
     CHECK(pasteElements(full, 0, -1, one, s) >= 0);  // another canvas still takes it

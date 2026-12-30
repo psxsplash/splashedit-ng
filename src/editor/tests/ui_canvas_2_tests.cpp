@@ -18,14 +18,14 @@ void testUiMultiEdit() {
         e.color = col;
         cv.elements.push_back(e);
     };
-    add(UIElementType::Text, "t0", {1, 1, 1});    // 0
-    add(UIElementType::Text, "t1", {1, 0, 0});    // 1
-    add(UIElementType::Text, "t2", {1, 1, 1});    // 2
-    add(UIElementType::Box, "box", {1, 1, 1});    // 3
-    add(UIElementType::Progress, "bar", {0, 1, 0});  // 4
-    add(UIElementType::Image, "img", {.5f, .5f, .5f});  // 5
+    add(UIElementType::Text, "t0", {1, 1, 1});           // 0
+    add(UIElementType::Text, "t1", {1, 0, 0});           // 1
+    add(UIElementType::Text, "t2", {1, 1, 1});           // 2
+    add(UIElementType::Box, "box", {1, 1, 1});           // 3
+    add(UIElementType::Progress, "bar", {0, 1, 0});      // 4
+    add(UIElementType::Image, "img", {.5f, .5f, .5f});   // 5
     add(UIElementType::Image, "img2", {.5f, .5f, .5f});  // 6
-    add(UIElementType::Line, "line", {1, 1, 0});  // 7
+    add(UIElementType::Line, "line", {1, 1, 0});         // 7
     cv.elements[1].font = "big";
     cv.elements[2].visible = false;
     cv.elements[6].sheet = "walk";
@@ -47,7 +47,8 @@ void testUiMultiEdit() {
     CHECK(texts.look && texts.text && texts.size && !texts.blend && !texts.image && !texts.progress);
     CHECK(std::string(texts.colourLabel) == "Colour");
     const SharedFields mixedTypes = sharedFields(cv, {0, 3});  // a text and a box
-    CHECK(mixedTypes.look && mixedTypes.size && !mixedTypes.text && !mixedTypes.blend && std::string(mixedTypes.colourLabel) == "Colour");
+    CHECK(mixedTypes.look && mixedTypes.size && !mixedTypes.text && !mixedTypes.blend &&
+          std::string(mixedTypes.colourLabel) == "Colour");
     const SharedFields blends = sharedFields(cv, {3, 4, 7});  // box, bar, line: all blend; the line has no size
     CHECK(blends.blend && !blends.size && !blends.progress);
     const SharedFields bars = sharedFields(cv, {4});
@@ -68,7 +69,8 @@ void testUiMultiEdit() {
     CHECK(editElements(d, 0, sel, [](UIElement& e, size_t) { e.color = {0, 0, 1}; }));
     const splash::UICanvas& now = d.scene().canvases[0];
     CHECK((sharedValue(now, sel, colourOf) == std::array<float, 3>{0, 0, 1}));
-    CHECK(now.elements[3].color == (std::array<float, 3>{1, 1, 1}) && d.historySize() == 1 && selectedElements(d) == sel);
+    CHECK(now.elements[3].color == (std::array<float, 3>{1, 1, 1}) && d.historySize() == 1 &&
+          selectedElements(d) == sel);
     CHECK(d.undo() && !sharedValue(d.scene().canvases[0], sel, colourOf));
     CHECK(d.scene().canvases[0].elements[1].color == (std::array<float, 3>{1, 0, 0}) && !d.canUndo());
     // A mixed switch: one click shows all; a font pick sets every one.
@@ -158,12 +160,13 @@ void testUiRender() {
     std::vector<uint32_t> px = render(sc, {true, false}, s, assets, bg, &cov);
     auto at = [&](int x, int y) { return px[size_t(y) * 320 + size_t(x)]; };
     CHECK(px.size() == 320u * 240u && cov.size() == px.size());
-    CHECK(at(10, 10) == 0xff0000ffu);   // red back box (0xAABBGGRR)
-    CHECK(at(60, 30) == 0xff00ff00u);   // green front box over it
+    CHECK(at(10, 10) == 0xff0000ffu);                  // red back box (0xAABBGGRR)
+    CHECK(at(60, 30) == 0xff00ff00u);                  // green front box over it
     CHECK(at(160, 30) == bg && !cov[30 * 320 + 160]);  // hidden box not drawn
-    CHECK(at(200, 100) == 0xffffffffu && at(300, 200) == 0xffffffffu && at(250, 150) == 0xffffffffu);  // line, both ends
+    CHECK(at(200, 100) == 0xffffffffu && at(300, 200) == 0xffffffffu &&
+          at(250, 150) == 0xffffffffu);                               // line, both ends
     CHECK(at(29, 101) == 0xffff0000u && at(30, 101) == 0xff848484u);  // 30% fill, 0.5 grey as 5-bit
-    CHECK(at(15, 175) == bg);  // the menu canvas is not shown
+    CHECK(at(15, 175) == bg);                                         // the menu canvas is not shown
     // System font 'A': the left stroke at column 1 from row 2, the hole at 3..4.
     CHECK(at(1, 152) == 0xffffffffu && at(3, 154) == bg);
     std::vector<uint32_t> both = render(sc, {true, true}, s, assets, bg);
@@ -364,11 +367,11 @@ void testUiTextAlign() {
     const std::vector<splash::UIElement>& els = sc.canvases[0].elements;
     const Screen s;
     CHECK(textLeft(els[0], s, 16) == 10 && textLeft(els[1], s, 16) == 52 && textLeft(els[2], s, 16) == 94);
-    CHECK(textLeft(els[1], s, 17) == 51);                // rounds as psxsplash does
-    CHECK(textLeft(els[1], s, 200) == -40);              // too long: over both ends
+    CHECK(textLeft(els[1], s, 17) == 51);    // rounds as psxsplash does
+    CHECK(textLeft(els[1], s, 200) == -40);  // too long: over both ends
     splash::UIElement off = els[1];
     off.rect[0] = -20;
-    CHECK(textLeft(off, s, 16) == 22);                   // of the whole rect, not of what is on the screen
+    CHECK(textLeft(off, s, 16) == 22);  // of the whole rect, not of what is on the screen
     splash::UIElement wide = els[2];
     wide.rect = {0, 0, -10, 16};
     wide.anchorMax = {1, 0};
@@ -392,7 +395,8 @@ void testUiTextAlign() {
     // Setting it is an edit.
     editor::Document d;
     d.reset(sc);
-    CHECK(editElement(d, 0, 0, [](splash::UIElement& e) { e.align = splash::UITextAlign::Right; }) && d.historySize() == 1);
+    CHECK(editElement(d, 0, 0, [](splash::UIElement& e) { e.align = splash::UITextAlign::Right; }) &&
+          d.historySize() == 1);
 
     // Drawn there: the columns with ink, for each.
     Assets assets;
@@ -409,10 +413,13 @@ void testUiTextAlign() {
 
     splash::saveScene(sc, dir / "align.scene");
     const std::string text = fileBytes(dir / "align.scene");
-    CHECK(text.find("\"align\": \"center\"") != std::string::npos && text.find("\"align\": \"right\"") != std::string::npos);
+    CHECK(text.find("\"align\": \"center\"") != std::string::npos &&
+          text.find("\"align\": \"right\"") != std::string::npos);
     CHECK(text.find("\"left\"") == std::string::npos);
     const splash::Scene back = splash::loadScene(dir / "align.scene");
-    for (size_t i = 0; i < 3; i++) CHECK(back.canvases[0].elements[i].align == splash::UITextAlign(i) && back.canvases[0].elements[i].extra.empty());
+    for (size_t i = 0; i < 3; i++)
+        CHECK(back.canvases[0].elements[i].align == splash::UITextAlign(i) &&
+              back.canvases[0].elements[i].extra.empty());
 
     const splash::ExportResult r = splash::exportSplashpack(sc, project, dir / "align.splashpack");
     CHECK(r.ok());
@@ -519,8 +526,7 @@ void testLoaderPack() {
     splash::Image img;
     img.width = img.height = 16;
     for (int y = 0; y < 16; y++)
-        for (int x = 0; x < 16; x++)
-            img.pixels.push_back({float((x / 4) & 1), float((y / 4) & 1), 0.5f, 1});
+        for (int x = 0; x < 16; x++) img.pixels.push_back({float((x / 4) & 1), float((y / 4) & 1), 0.5f, 1});
     splash::savePng(img, project / "logo.png");
 
     splash::Scene scene = splash::loadScene(project / "courtyard.scene");
@@ -571,7 +577,9 @@ void testLoaderPack() {
     if (!r.ok() || b.size() <= 16) return;
     auto in = [&](size_t off, size_t n) { return off != 0 && off % 2 == 0 && off + n <= b.size(); };
     auto fb = [](int x, int y, int w, int h) {
-        auto hit = [&](int ax, int ay, int aw, int ah) { return ax < x + w && x < ax + aw && ay < y + h && y < ay + ah; };
+        auto hit = [&](int ax, int ay, int aw, int ah) {
+            return ax < x + w && x < ax + aw && ay < y + h && y < ay + ah;
+        };
         return hit(0, 0, 320, 240) || hit(0, 256, 320, 240);
     };
     CHECK(b[0] == 'L' && b[1] == 'P' && rd16(b, 2) == 2);
@@ -608,15 +616,15 @@ void testLoaderPack() {
         const size_t off = size_t(rd32(b, at + 8)), size = size_t(rd32(b, at + 12));
         CHECK(off != 0);
         CHECK(off == 0 || (in(off, size) && size == sheet.size() && size == size_t(th) * 128 &&
-              std::memcmp(b.data() + off, sheet.data(), sheet.size()) == 0));
+                           std::memcmp(b.data() + off, sheet.data(), sheet.size()) == 0));
         CHECK(!fb(vx, vy, 64, th) && vx + 64 <= 1024 && vy + th <= 464);
     }
     // The canvas descriptor follows the font descriptors with no gap.
     const size_t cv = table + fontCount * 112;
     const size_t elems = size_t(rd32(b, cv)), nameLen = uint8_t(b[cv + 4]), count = uint8_t(b[cv + 6]);
     const size_t nameOff = size_t(rd32(b, cv + 8));
-    CHECK(nameLen == 7 && count == 4 && in(elems, count * 48) && (uint8_t(b[cv + 7]) & 1) &&
-          nameOff + 8 <= b.size() && b.compare(nameOff, 8, std::string("Loading\0", 8)) == 0);
+    CHECK(nameLen == 7 && count == 4 && in(elems, count * 48) && (uint8_t(b[cv + 7]) & 1) && nameOff + 8 <= b.size() &&
+          b.compare(nameOff, 8, std::string("Loading\0", 8)) == 0);
     if (!in(elems, count * 48)) return;
     auto nameOf = [&](size_t e) {
         const size_t off = size_t(rd32(b, e + 4)), len = uint8_t(b[e + 2]);

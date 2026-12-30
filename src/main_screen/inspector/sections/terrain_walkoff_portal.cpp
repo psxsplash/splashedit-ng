@@ -41,20 +41,26 @@ void terrainSection(ObjectInspector& cx) {
                     color::bad, "obj.terrainmissing");
         } else {
             {
-                const ImRect fr = row("ltdata", "Data file", "Where the height grid and painted layers are saved, with the scene.");
+                const ImRect fr =
+                    row("ltdata", "Data file", "Where the height grid and painted layers are saved, with the scene.");
                 nameRect("obj.tdata", fr);
-                text(dl, ImVec2(fr.Min.x, centerY(f.regular, type::body, fr.Min.y, fr.Max.y)), f.regular, type::body, color::textDim,
-                     tc.data.c_str());
+                text(dl, ImVec2(fr.Min.x, centerY(f.regular, type::body, fr.Min.y, fr.Max.y)), f.regular, type::body,
+                     color::textDim, tc.data.c_str());
             }
-            number("tsizex", "Size X", "Width of the terrain along X, centred on the object.", tc.sizeX, "m", "tsizex", 0.5f, 4000.f,
-                   [](splash::Object& ob, float v) { if (ob.terrain) ob.terrain->sizeX = v; });
-            number("tsizez", "Size Z", "Depth of the terrain along Z, centred on the object.", tc.sizeZ, "m", "tsizez", 0.5f, 4000.f,
-                   [](splash::Object& ob, float v) { if (ob.terrain) ob.terrain->sizeZ = v; });
+            number("tsizex", "Size X", "Width of the terrain along X, centred on the object.", tc.sizeX, "m", "tsizex",
+                   0.5f, 4000.f, [](splash::Object& ob, float v) {
+                       if (ob.terrain) ob.terrain->sizeX = v;
+                   });
+            number("tsizez", "Size Z", "Depth of the terrain along Z, centred on the object.", tc.sizeZ, "m", "tsizez",
+                   0.5f, 4000.f, [](splash::Object& ob, float v) {
+                       if (ob.terrain) ob.terrain->sizeZ = v;
+                   });
             {
                 // Resolution: changing it resamples the heights and layers (one undo step).
-                const ImRect fr = row("ltres", "Resolution",
-                                      tc.asMesh ? "Cells per side, 1 to 64. Two triangles a cell; changing it resamples the heights."
-                                                : "Cells per side: 16, or 32 to 256 in steps of 32. Changing it resamples the heights.");
+                const ImRect fr = row(
+                    "ltres", "Resolution",
+                    tc.asMesh ? "Cells per side, 1 to 64. Two triangles a cell; changing it resamples the heights."
+                              : "Cells per side: 16, or 32 to 256 in steps of 32. Changing it resamples the heights.");
                 nameRect("obj.tres", fr);
                 float nv = float(tc.resolution);
                 const std::string shown = std::to_string(tc.resolution);
@@ -62,24 +68,35 @@ void terrainSection(ObjectInspector& cx) {
                 if (fe.changed && editableHere) editor::setTerrainResolution(doc, path, int(std::lround(nv)));
                 if (fe.done) doc.endMerge();
             }
-            number("ttile", "Texture repeat",
-                   tc.asMesh ? "The layer textures repeat every this many cells."
-                             : "The layer textures repeat every this many cells: 1, 2, 4, 8 or 16.",
-                   float(tc.tileCells), "cells", "ttile", 1, tc.asMesh ? 256.f : 16.f,
-                   [](splash::Object& ob, float v) {
-                       if (ob.terrain) ob.terrain->tileCells = editor::terrainTileCells(*ob.terrain, int(std::lround(v)));
-                   }, 0);
+            number(
+                "ttile", "Texture repeat",
+                tc.asMesh ? "The layer textures repeat every this many cells."
+                          : "The layer textures repeat every this many cells: 1, 2, 4, 8 or 16.",
+                float(tc.tileCells), "cells", "ttile", 1, tc.asMesh ? 256.f : 16.f,
+                [](splash::Object& ob, float v) {
+                    if (ob.terrain) ob.terrain->tileCells = editor::terrainTileCells(*ob.terrain, int(std::lround(v)));
+                },
+                0);
             if (!tc.asMesh)
-                number("tdetail", "Detail distance",
-                       "Ground this many cells around the camera is drawn at full detail, 12 to 64; farther out the cells double in size, "
-                       "again and again. More costs triangles.",
-                       float(tc.detailCells), "cells", "tdetail", 12, 64,
-                       [](splash::Object& ob, float v) { if (ob.terrain) ob.terrain->detailCells = int(std::lround(v)); }, 0);
+                number(
+                    "tdetail", "Detail distance",
+                    "Ground this many cells around the camera is drawn at full detail, 12 to 64; farther out the cells "
+                    "double in size, "
+                    "again and again. More costs triangles.",
+                    float(tc.detailCells), "cells", "tdetail", 12, 64,
+                    [](splash::Object& ob, float v) {
+                        if (ob.terrain) ob.terrain->detailCells = int(std::lround(v));
+                    },
+                    0);
             cx.toggleRow("ttasmesh", "Export as a mesh",
-                         "Off, the console keeps the height grid and builds the ground around the camera every frame. On, every triangle is "
-                         "exported and drawn: far more RAM, 64 cells a side at most. For a small terrain that is rotated, shiny or lit by "
+                         "Off, the console keeps the height grid and builds the ground around the camera every frame. "
+                         "On, every triangle is "
+                         "exported and drawn: far more RAM, 64 cells a side at most. For a small terrain that is "
+                         "rotated, shiny or lit by "
                          "lights that change in the game.",
-                         tc.asMesh, [](splash::Object& ob) { if (ob.terrain) ob.terrain->asMesh = !ob.terrain->asMesh; });
+                         tc.asMesh, [](splash::Object& ob) {
+                             if (ob.terrain) ob.terrain->asMesh = !ob.terrain->asMesh;
+                         });
             const std::optional<splash::ExportResult>& res = st.live.result();
             // How the last export wrote it: from its grid, or as a mesh and why.
             const splash::ExportStats::TerrainInfo* grid = nullptr;
@@ -91,7 +108,8 @@ void terrainSection(ObjectInspector& cx) {
                 for (const splash::ExportStats::TerrainInfo& t : res->stats.terrains)
                     if (t.object == at) grid = &t;
                 for (const splash::ExportStats::TerrainMesh& t : res->stats.terrainMeshes)
-                    if (t.object == at) asMeshWhy = "Exported as a mesh, which costs far more RAM and time to draw: " + t.why;
+                    if (t.object == at)
+                        asMeshWhy = "Exported as a mesh, which costs far more RAM and time to draw: " + t.why;
             }
             const bool mesh = tc.asMesh || !asMeshWhy.empty();
             // What it costs: triangles, stream regions, and the measured frame rate.
@@ -105,53 +123,69 @@ void terrainSection(ObjectInspector& cx) {
                     if (fo.object == doc.object(path)) {
                         float mnx = 1e30f, mnz = 1e30f, mxx = -1e30f, mxz = -1e30f;
                         for (int k = 0; k < 4; k++) {
-                            const splash::Vec3 c = fo.localToWorld.point({(k & 1 ? 0.5f : -0.5f) * tc.sizeX, 0, (k & 2 ? 0.5f : -0.5f) * tc.sizeZ});
-                            mnx = std::min(mnx, c.x), mxx = std::max(mxx, c.x), mnz = std::min(mnz, c.z), mxz = std::max(mxz, c.z);
+                            const splash::Vec3 c = fo.localToWorld.point(
+                                {(k & 1 ? 0.5f : -0.5f) * tc.sizeX, 0, (k & 2 ? 0.5f : -0.5f) * tc.sizeZ});
+                            mnx = std::min(mnx, c.x), mxx = std::max(mxx, c.x), mnz = std::min(mnz, c.z),
+                            mxz = std::max(mxz, c.z);
                         }
                         for (const auto& b : res->stats.streamRegionBounds) {
-                            const float x0r = b[0] * gte / 4096.f, z0r = b[1] * gte / 4096.f, x1r = b[2] * gte / 4096.f, z1r = b[3] * gte / 4096.f;
+                            const float x0r = b[0] * gte / 4096.f, z0r = b[1] * gte / 4096.f, x1r = b[2] * gte / 4096.f,
+                                        z1r = b[3] * gte / 4096.f;
                             if (x1r > mnx && x0r < mxx && z1r > mnz && z0r < mxz) regions++;
                         }
                     }
             }
-            std::string info = mesh ? editor::terrainInfoLine(tris, regions) : editor::terrainGridLine(grid ? int(grid->bytes) : -1, grid ? grid->quads : 0);
-            if (mesh && regions < 0) info += doc.scene().settings.streamWorld ? "" : " (not streamed: World streaming is off)";
+            std::string info = mesh ? editor::terrainInfoLine(tris, regions)
+                                    : editor::terrainGridLine(grid ? int(grid->bytes) : -1, grid ? grid->quads : 0);
+            if (mesh && regions < 0)
+                info += doc.scene().settings.streamWorld ? "" : " (not streamed: World streaming is off)";
             if (!info.empty()) caption(info + ".", color::textDim, "obj.tinfo");
             if (mesh && tc.resolution >= 48)
-                caption("Measured on a 100 m terrain in Redux with all of it in view: 64 x 64 cells ran at about 12 fps, 32 x 32 at about 24 fps.",
-                        color::warn, "obj.tfps");
+                caption(
+                    "Measured on a 100 m terrain in Redux with all of it in view: 64 x 64 cells ran at about 12 fps, "
+                    "32 x 32 at about 24 fps.",
+                    color::warn, "obj.tfps");
             const float cellX = tc.sizeX / float(tc.resolution), cellZ = tc.sizeZ / float(tc.resolution);
             std::vector<std::string> warns;
             if (!asMeshWhy.empty()) warns.push_back(asMeshWhy + ".");
             if (mesh && std::min(cellX, cellZ) < 0.5f)
-                warns.push_back("Cells are " + fmtShort(cellX, 2) + " x " + fmtShort(cellZ, 2) +
-                                " m, under 0.5 m: that spends triangles on detail the PS1 cannot show. Lower the resolution.");
+                warns.push_back(
+                    "Cells are " + fmtShort(cellX, 2) + " x " + fmtShort(cellZ, 2) +
+                    " m, under 0.5 m: that spends triangles on detail the PS1 cannot show. Lower the resolution.");
             if (mesh && tris > int(splash::kVisibleTriangleGuide))
-                warns.push_back(std::to_string(tris) + " triangles is over the " + std::to_string(splash::kVisibleTriangleGuide) +
+                warns.push_back(std::to_string(tris) + " triangles is over the " +
+                                std::to_string(splash::kVisibleTriangleGuide) +
                                 " a frame can draw at 30 fps when the whole terrain is in view.");
             if (mesh && res && res->ok()) {
                 const splash::Budget ram = splash::ramBudget(res->stats);
                 // Is this terrain the scene's biggest triangle source?
                 int biggestOther = 0;
-                std::function<void(const std::vector<splash::Object>&)> walk = [&](const std::vector<splash::Object>& objs) {
-                    for (const splash::Object& ob : objs) {
-                        if (&ob != doc.object(path)) {
-                            int t = 0;
-                            if (ob.terrain) t = splash::terrainTriangles(*ob.terrain);
-                            else if (ob.mesh)
-                                if (const editor::MeshInfo* mi = doc.mesh(ob.mesh->mesh); mi && mi->status == editor::AssetStatus::Ok) t = mi->triangles;
-                            biggestOther = std::max(biggestOther, t);
+                std::function<void(const std::vector<splash::Object>&)> walk =
+                    [&](const std::vector<splash::Object>& objs) {
+                        for (const splash::Object& ob : objs) {
+                            if (&ob != doc.object(path)) {
+                                int t = 0;
+                                if (ob.terrain)
+                                    t = splash::terrainTriangles(*ob.terrain);
+                                else if (ob.mesh)
+                                    if (const editor::MeshInfo* mi = doc.mesh(ob.mesh->mesh);
+                                        mi && mi->status == editor::AssetStatus::Ok)
+                                        t = mi->triangles;
+                                biggestOther = std::max(biggestOther, t);
+                            }
+                            walk(ob.children);
                         }
-                        walk(ob.children);
-                    }
-                };
+                    };
                 walk(doc.scene().objects);
                 if (ram.used > ram.capacity && tris >= biggestOther)
-                    warns.push_back("The scene needs " + std::to_string(ram.used / 1024) + " of " + std::to_string(ram.capacity / 1024) +
-                                    " KB of RAM and this terrain is its biggest triangle source: lower the resolution, or turn on fog "
+                    warns.push_back("The scene needs " + std::to_string(ram.used / 1024) + " of " +
+                                    std::to_string(ram.capacity / 1024) +
+                                    " KB of RAM and this terrain is its biggest triangle source: lower the resolution, "
+                                    "or turn on fog "
                                     "(a shorter draw distance) with World streaming so far regions can unload.");
             }
-            for (size_t i = 0; i < warns.size(); i++) caption(warns[i], color::warn, ("obj.twarn." + std::to_string(i)).c_str());
+            for (size_t i = 0; i < warns.size(); i++)
+                caption(warns[i], color::warn, ("obj.twarn." + std::to_string(i)).c_str());
 
             // Layers: the mesh component's materials, one texture each.
             int painted[splash::kTerrainMaxLayers] = {};
@@ -163,7 +197,8 @@ void terrainSection(ObjectInspector& cx) {
                 const editor::TextureInfo* mt = tp.empty() ? nullptr : doc.texture(tp);
                 const std::string label = "Layer " + std::to_string(i + 1);
                 const ImRect lr = row(("ltlayer." + is).c_str(), label.c_str(),
-                                      "This layer's texture (the Mesh section's material). Click to pick an image; click the dot to paint with it.");
+                                      "This layer's texture (the Mesh section's material). Click to pick an image; "
+                                      "click the dot to paint with it.");
                 // The paint pick: a dot left of the slot.
                 const ImRect dot(ImVec2(lr.Min.x, lr.Min.y + 6), ImVec2(lr.Min.x + 20, lr.Max.y - 6));
                 const ImRect slot(ImVec2(dot.Max.x + space::xs, lr.Min.y), lr.Max);
@@ -177,19 +212,23 @@ void terrainSection(ObjectInspector& cx) {
                 if (on) dl->AddCircleFilled(dot.GetCenter(), 3.5f, kind::terrain);
                 nameRect("obj.tlayer." + is, slot);
                 const std::string meta = std::to_string(painted[i]) + " cells";
-                if (slotField(st, doc, static_cast<int>(AssetSlot::Texture), path, ("tlayer." + is).c_str(), ("obj.tlayer." + is).c_str(), slot, icon::grid, color::textDim,
+                if (slotField(st, doc, static_cast<int>(AssetSlot::Texture), path, ("tlayer." + is).c_str(),
+                              ("obj.tlayer." + is).c_str(), slot, icon::grid, color::textDim,
                               tp.empty() ? "None" : fileName(tp).c_str(), meta.c_str(), int(i)))
                     pickAsset(AssetSlot::Texture, path, int(i));
                 (void)mt;
             }
             if (mats.size() < size_t(splash::kTerrainMaxLayers) && editableHere) {
                 float bw = 0;
-                if (button("taddlayer", ImVec2(x0 + space::sm + lw, y + space::xxs), icon::plus, "Add layer", ButtonKind::Secondary, &bw,
+                if (button("taddlayer", ImVec2(x0 + space::sm + lw, y + space::xxs), icon::plus, "Add layer",
+                           ButtonKind::Secondary, &bw,
                            "A new texture layer to paint with (a new material on the Mesh)."))
                     doc.edit(path, [](splash::Object& ob) {
-                        if (ob.mesh && ob.mesh->materials.size() < size_t(splash::kTerrainMaxLayers)) ob.mesh->materials.emplace_back();
+                        if (ob.mesh && ob.mesh->materials.size() < size_t(splash::kTerrainMaxLayers))
+                            ob.mesh->materials.emplace_back();
                     });
-                nameRect("obj.taddlayer", ImRect(ImVec2(x0 + space::sm + lw, y + space::xxs), ImVec2(x0 + space::sm + lw + bw, y + size::field)));
+                nameRect("obj.taddlayer", ImRect(ImVec2(x0 + space::sm + lw, y + space::xxs),
+                                                 ImVec2(x0 + space::sm + lw + bw, y + size::field)));
                 y += size::field + space::sm;
             }
             // Brush settings for the Scene view's terrain tools (not saved).
@@ -202,7 +241,9 @@ void terrainSection(ObjectInspector& cx) {
                     st.terrainRadiusSet = true;
                 }
             }
-            const ImRect sr = row("ltstrength", "Brush strength", "Raise and Lower: metres a second at the centre. Smooth and Flatten: how fast they pull.");
+            const ImRect sr =
+                row("ltstrength", "Brush strength",
+                    "Raise and Lower: metres a second at the centre. Smooth and Flatten: how fast they pull.");
             nameRect("obj.tstrength", sr);
             {
                 float nv = st.terrainBrush.strength;
@@ -227,12 +268,14 @@ void terrainSection(ObjectInspector& cx) {
             for (size_t i = 0; i < mats.size() && i < size_t(splash::kTerrainMaxLayers); i++)
                 layerCounts += (i ? "," : "") + std::to_string(painted[i]);
             char buf[256];
-            std::snprintf(buf, sizeof buf, "terrain: %s res %d size %g %g tris %d hmin %.3f hmax %.3f hsum %.2f layers %s brush %d", name.c_str(),
-                          tc.resolution, double(tc.sizeX), double(tc.sizeZ), tris, double(hmin), double(hmax), hsum, layerCounts.c_str(),
-                          st.terrainBrush.layer);
+            std::snprintf(buf, sizeof buf,
+                          "terrain: %s res %d size %g %g tris %d hmin %.3f hmax %.3f hsum %.2f layers %s brush %d",
+                          name.c_str(), tc.resolution, double(tc.sizeX), double(tc.sizeZ), tris, double(hmin),
+                          double(hmax), hsum, layerCounts.c_str(), st.terrainBrush.layer);
             report("terrain", buf);
-            report("terrainas", mesh ? "terrain: as a mesh" : "terrain: as a grid, detail " + std::to_string(tc.detailCells) +
-                                                                  (grid ? ", " + std::to_string(grid->quads) + " quads a frame" : ""));
+            report("terrainas", mesh ? "terrain: as a mesh"
+                                     : "terrain: as a grid, detail " + std::to_string(tc.detailCells) +
+                                           (grid ? ", " + std::to_string(grid->quads) + " quads a frame" : ""));
             report("terrainwarn", warns.empty() ? std::string() : "terrain: warnings " + std::to_string(warns.size()));
         }
         sectionEnd(top);
@@ -267,8 +310,11 @@ void walkoffSection(ObjectInspector& cx) {
         float sz[3] = {wk.size.x, wk.size.y, wk.size.z};
         const ImRect szr = row("lwsize", "Size", "Box that opens nav edges whose midpoint is inside it.");
         nameVec3("obj.wsize", szr);
-        commit(vec3Field("wsize", szr, fmtFixed(wk.size.x).c_str(), fmtFixed(wk.size.y).c_str(), fmtFixed(wk.size.z).c_str(), nullptr, sz),
-               "wsize", [&](splash::Object& ob) { ob.walkoff->size = {std::max(0.0f, sz[0]), std::max(0.0f, sz[1]), std::max(0.0f, sz[2])}; });
+        commit(vec3Field("wsize", szr, fmtFixed(wk.size.x).c_str(), fmtFixed(wk.size.y).c_str(),
+                         fmtFixed(wk.size.z).c_str(), nullptr, sz),
+               "wsize", [&](splash::Object& ob) {
+                   ob.walkoff->size = {std::max(0.0f, sz[0]), std::max(0.0f, sz[1]), std::max(0.0f, sz[2])};
+               });
         // What the last live export made of this zone, matched by its place
         // in flatten order and its name.
         int flatIndex = -1;
@@ -306,11 +352,14 @@ void walkoffSection(ObjectInspector& cx) {
             nameRect("obj.wstats", ImRect(at, at + ts));
             y += ts.y + space::xs + space::sm;
         } else {
-            const ImRect sr = row("lwstats", "Exported", "From the last export: the nav edges this box lets the player walk off.");
+            const ImRect sr =
+                row("lwstats", "Exported", "From the last export: the nav edges this box lets the player walk off.");
             nameRect("obj.wstats", sr);
-            text(dl, ImVec2(sr.Min.x, centerY(f.regular, type::body, sr.Min.y, sr.Max.y)), f.regular, type::body, tone, line.c_str());
+            text(dl, ImVec2(sr.Min.x, centerY(f.regular, type::body, sr.Min.y, sr.Max.y)), f.regular, type::body, tone,
+                 line.c_str());
         }
-        report("walkoff", "walkoff: " + name + (edges >= 0 ? " edges " + std::to_string(edges) : std::string(" no export")));
+        report("walkoff",
+               "walkoff: " + name + (edges >= 0 ? " edges " + std::to_string(edges) : std::string(" no export")));
         sectionEnd(top);
     }
 }
@@ -341,7 +390,8 @@ void portalSection(ObjectInspector& cx) {
         for (const splash::FlatObject& fo : splash::flatten(doc.scene())) {
             if (!fo.object->room) continue;
             const bool on = fo.activeInHierarchy && fo.object->active;
-            auto it = std::find_if(roomNames.begin(), roomNames.end(), [&](const auto& r) { return r.first == fo.object->name; });
+            auto it = std::find_if(roomNames.begin(), roomNames.end(),
+                                   [&](const auto& r) { return r.first == fo.object->name; });
             if (it == roomNames.end())
                 roomNames.push_back({fo.object->name, on});
             else
@@ -361,7 +411,9 @@ void portalSection(ObjectInspector& cx) {
             }
             std::vector<const char*> items;
             for (const std::string& l : labels) items.push_back(l.c_str());
-            const std::string shown = cur.empty() ? std::string("None") : at < 0 ? cur + "  (no such Room)" : labels[size_t(at)];
+            const std::string shown = cur.empty() ? std::string("None")
+                                      : at < 0    ? cur + "  (no such Room)"
+                                                  : labels[size_t(at)];
             const std::string lid = std::string("l") + id;
             const ImRect rr = row(lid.c_str(), label, tip);
             nameRect(std::string("obj.") + id, rr);
@@ -371,12 +423,14 @@ void portalSection(ObjectInspector& cx) {
                 doc.edit(path, [name, isA](splash::Object& ob) { (isA ? ob.portal->roomA : ob.portal->roomB) = name; });
             }
         };
-        roomPicker("pa", "Room A", "One side of the opening. The camera in either room sees into the other through it.", pc.roomA, true);
-        roomPicker("pb", "Room B", "The other side. The viewport's arrow points from Room A into Room B.", pc.roomB, false);
-        number("pw", "Width", "The opening's width along the object's X axis, before scale.", pc.width, "m", "pw", 0.01f, 1000,
-               [](splash::Object& ob, float v) { ob.portal->width = v; });
-        number("ph", "Height", "The opening's height along the object's Y axis, before scale.", pc.height, "m", "ph", 0.01f, 1000,
-               [](splash::Object& ob, float v) { ob.portal->height = v; });
+        roomPicker("pa", "Room A", "One side of the opening. The camera in either room sees into the other through it.",
+                   pc.roomA, true);
+        roomPicker("pb", "Room B", "The other side. The viewport's arrow points from Room A into Room B.", pc.roomB,
+                   false);
+        number("pw", "Width", "The opening's width along the object's X axis, before scale.", pc.width, "m", "pw",
+               0.01f, 1000, [](splash::Object& ob, float v) { ob.portal->width = v; });
+        number("ph", "Height", "The opening's height along the object's Y axis, before scale.", pc.height, "m", "ph",
+               0.01f, 1000, [](splash::Object& ob, float v) { ob.portal->height = v; });
         // The exporter's own complaints about this portal, below the fields so they never move them.
         const std::vector<splash::FlatObject> flat = splash::flatten(doc.scene());
         std::vector<const splash::FlatObject*> rooms;
@@ -402,8 +456,8 @@ void portalSection(ObjectInspector& cx) {
         }
         char dims[64];
         std::snprintf(dims, sizeof dims, " %gx%g", double(pc.width), double(pc.height));
-        report("portal", "portal: " + o->name + " a=" + pc.roomA + (roomOff(pc.roomA) ? "(off)" : "") + " b=" + pc.roomB +
-                             (roomOff(pc.roomB) ? "(off)" : "") + dims +
+        report("portal", "portal: " + o->name + " a=" + pc.roomA + (roomOff(pc.roomA) ? "(off)" : "") +
+                             " b=" + pc.roomB + (roomOff(pc.roomB) ? "(off)" : "") + dims +
                              (problems ? " problems " + std::to_string(problems) : std::string()));
         sectionEnd(top);
     }

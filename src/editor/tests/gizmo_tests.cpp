@@ -70,7 +70,8 @@ void testPlayerViewFov() {
     CHECK(editor::projectionHLabel(240) == "H 240  \xc2\xb7  67.4\xc2\xb0");
     // The slider round-trips and clamps to its span.
     CHECK(editor::sliderToProjectionH(editor::projectionHToSlider(120)) == 120);
-    CHECK(editor::sliderToProjectionH(0) == editor::kSliderMinH && editor::sliderToProjectionH(1) == editor::kSliderMaxH);
+    CHECK(editor::sliderToProjectionH(0) == editor::kSliderMinH &&
+          editor::sliderToProjectionH(1) == editor::kSliderMaxH);
     CHECK(editor::sliderToProjectionH(-3) == editor::kSliderMinH && editor::projectionHToSlider(5000) == 1.f);
     // A 4:3 panel shows the game's frame exactly; the view's vertical FOV is
     // the engine's (90 degrees at H 120).
@@ -120,9 +121,9 @@ void testPlayerViewCamera() {
     CHECK(pl && pl->object->name == "Player");
     if (pl) {
         const editor::PlayerEye e = editor::playerEye(*pl);
-        CHECK(nearV(e.eye, {2, 2.5f, -3}, 1e-4f));      // position + eye height
+        CHECK(nearV(e.eye, {2, 2.5f, -3}, 1e-4f));  // position + eye height
         CHECK(nearF(e.yawDegrees, 90));
-        CHECK(nearV(e.forward, {1, 0, 0}, 1e-4f));      // yaw 90 faces +X, as Unity's forward
+        CHECK(nearV(e.forward, {1, 0, 0}, 1e-4f));  // yaw 90 faces +X, as Unity's forward
         // Pitch and roll do not tilt the start camera's look on the plane.
         splash::FlatObject tilted = *pl;
         tilted.worldRotation = editor::quatEuler({30, 180, 0});
@@ -153,9 +154,9 @@ void testPlayerMarkers() {
     CHECK((editor::lightMarkerTint({1, 1, 1}) == T{255, 255, 255}));
     CHECK((editor::lightMarkerTint({1, 0.5f, 0}) == T{255, 128, 0}));
     CHECK((editor::lightMarkerTint({0.2f, 0.4f, 1}) == T{51, 102, 255}));
-    CHECK((editor::lightMarkerTint({0, 0, 0}) == T{102, 102, 102}));        // black: grey at the floor
-    CHECK((editor::lightMarkerTint({0.1f, 0, 0.2f}) == T{51, 0, 102}));      // dark: hue kept, lifted
-    CHECK((editor::lightMarkerTint({4, -1, 0.5f}) == T{255, 0, 128}));       // out of range: clamped
+    CHECK((editor::lightMarkerTint({0, 0, 0}) == T{102, 102, 102}));     // black: grey at the floor
+    CHECK((editor::lightMarkerTint({0.1f, 0, 0.2f}) == T{51, 0, 102}));  // dark: hue kept, lifted
+    CHECK((editor::lightMarkerTint({4, -1, 0.5f}) == T{255, 0, 128}));   // out of range: clamped
 
     auto figureOf = [](float height, splash::Vec3 pos, float yaw) {
         splash::Scene sc;
@@ -179,8 +180,8 @@ void testPlayerMarkers() {
             hi = std::max({hi, a.y, b.y});
         }
         hi = std::max(hi, fig.head.y + fig.headRadius);
-        CHECK(std::fabs(lo - pos.y) < 1e-4f);                // feet on its position
-        CHECK(std::fabs(hi - (pos.y + height)) < 1e-4f);     // top of the head at the player height
+        CHECK(std::fabs(lo - pos.y) < 1e-4f);             // feet on its position
+        CHECK(std::fabs(hi - (pos.y + height)) < 1e-4f);  // top of the head at the player height
         CHECK(std::fabs(fig.head.x - pos.x) < 1e-4f && std::fabs(fig.head.z - pos.z) < 1e-4f);
     }
     // Facing its yaw: at yaw 0 the feet spread along X, at yaw 90 along Z.
@@ -304,7 +305,8 @@ void testGizmoUndo() {
     splash::Quat last;
     for (int f = 1; f <= 8; ++f) {
         float deg = editor::rotateDragDegrees(f * 0.05f, 15);
-        last = editor::quatNormalize(editor::quatMul(editor::quatAxisAngle({0, 1, 0}, deg * editor::kPi / 180), before.rotation));
+        last = editor::quatNormalize(
+            editor::quatMul(editor::quatAxisAngle({0, 1, 0}, deg * editor::kPi / 180), before.rotation));
         d.edit({0}, [&](splash::Object& o) { o.transform.rotation = last; }, "gizmo.rotate");
     }
     d.endMerge();

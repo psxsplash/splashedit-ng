@@ -3,10 +3,10 @@
 // The stages of exportSplashpackBaked (splashpack/baked.cpp), in the order it
 // runs them, and the state they share.
 
+#include <functional>
+
 #include "compactmesh.hh"
 #include "splashpack/internal.hh"
-
-#include <functional>
 
 namespace splash {
 
@@ -24,9 +24,9 @@ struct SkinOut {
 
 struct BgSprite {
     int x, y, w, h;
-    int nearSZ;    // 0 for the image
-    int sheet;     // index into sheets, -1 for the image's own texture
-    int u, v;      // inside the sheet
+    int nearSZ;  // 0 for the image
+    int sheet;   // index into sheets, -1 for the image's own texture
+    int u, v;    // inside the sheet
     PsxTexture* tex;
 };
 struct BgOut {
@@ -68,7 +68,7 @@ struct BakedExport {
     std::vector<FlatObject> flat;
 
     std::map<std::string, std::unique_ptr<Mesh>> meshes;
-    std::deque<Mesh> terrainMeshes;  // built from terrain grids, one per terrain object
+    std::deque<Mesh> terrainMeshes;                          // built from terrain grids, one per terrain object
     std::map<const Object*, TerrainComponent> terrainGrids;  // the grids they were built from
     bool hasHeightmaps = false;
     std::map<std::string, Image> images;
@@ -115,8 +115,8 @@ struct BakedExport {
     int clutCount = 0;
     int colliderCount = 0;
     NavMesh nav;
-    Mover mover;                     // who it was built for
-    std::vector<Vec3> navStarts;     // where the player and the agents start
+    Mover mover;                  // who it was built for
+    std::vector<Vec3> navStarts;  // where the player and the agents start
     std::vector<ShadowOut> shadows;
     bool hasShadows = false;
     std::vector<size_t> shiny;
@@ -151,7 +151,7 @@ struct BakedExport {
     std::vector<size_t> meshOffsetPos;
     std::function<void(BinWriter&, const ExpObject&, const PsxTri&)> writeTri;
     std::vector<std::vector<uint8_t>> meshData;  // each object's mesh data as the pack holds it, by index
-    std::vector<char> compact;                 // ... which of them are compact meshes (compactmesh.hh)
+    std::vector<char> compact;                   // ... which of them are compact meshes (compactmesh.hh)
     fs::path outPath;
 };
 

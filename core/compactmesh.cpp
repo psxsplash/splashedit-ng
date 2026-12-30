@@ -64,7 +64,8 @@ std::vector<uint8_t> compactMesh(const uint8_t* tris, size_t count, bool normals
         const uint8_t* t = tris + kTriBytes * i;
         if (std::any_of(kSpare.begin(), kSpare.end(), [t](size_t b) { return t[b] != 0; })) return {};
         for (size_t c = 0; c < 3; c++)
-            refs[i][c] = corners.add({take<kPosition>(t + kPosition * c), colours.add(take<kColour>(t + kColours + kColour * c))});
+            refs[i][c] = corners.add(
+                {take<kPosition>(t + kPosition * c), colours.add(take<kColour>(t + kColours + kColour * c))});
         refs[i][3] = faces.add({take<kUvBytes>(t + kUvs), materials.add(take<kRecord>(t + kMaterial))});
     }
     const size_t cornersAt = kHeader + kRecord * count, facesAt = cornersAt + kRecord * corners.size(),
@@ -74,7 +75,8 @@ std::vector<uint8_t> compactMesh(const uint8_t* tris, size_t count, bool normals
     std::vector<uint8_t> out;
     out.reserve(size);
     const auto ref = [&out](size_t array, size_t record, size_t index) { u16(out, (array + record * index) / kWord); };
-    for (size_t n : {count, corners.size(), faces.size(), materials.size(), colours.size(), normals ? count : 0}) u16(out, n);
+    for (size_t n : {count, corners.size(), faces.size(), materials.size(), colours.size(), normals ? count : 0})
+        u16(out, n);
     for (const auto& r : refs) {
         for (size_t c = 0; c < 3; c++) ref(cornersAt, kRecord, r[c]);
         ref(facesAt, kRecord, r[3]);

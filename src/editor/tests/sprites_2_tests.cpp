@@ -64,7 +64,8 @@ void testUiBlendTexturedExport() {
         std::vector<std::vector<uint16_t>> fontPalettes;  // a grey font's 16 entries, else empty
     };
     auto run = [&](const splash::Scene& s, const char* name) {
-        const fs::path pack = project / (std::string(name) + ".splashpack"), vf = project / (std::string(name) + ".vram");
+        const fs::path pack = project / (std::string(name) + ".splashpack"),
+                       vf = project / (std::string(name) + ".vram");
         splash::ExportResult r = splash::exportSplashpack(s, project, pack);
         for (const std::string& e : r.errors) std::fprintf(stderr, "uiblend tex export: %s\n", e.c_str());
         CHECK(r.ok());
@@ -75,7 +76,8 @@ void testUiBlendTexturedExport() {
         auto u16 = [&](size_t p) { return p + 1 < d.size() ? int(uint8_t(d[p]) | uint8_t(d[p + 1]) << 8) : 0; };
         if (d.size() < 8) return o;
         size_t p = 8;
-        for (int i = 0, n = u16(2); i < n; i++) p = (p + 8 + size_t(u16(p + 4)) * size_t(u16(p + 6)) * 2 + 3) & ~size_t(3);
+        for (int i = 0, n = u16(2); i < n; i++)
+            p = (p + 8 + size_t(u16(p + 4)) * size_t(u16(p + 6)) * 2 + 3) & ~size_t(3);
         for (int i = 0, n = u16(4); i < n; i++) p = (p + 8 + size_t(u16(p + 4)) * 2 + 3) & ~size_t(3);
         for (int i = 0, n = uint8_t(d[6]); i < n && p + 12 <= d.size(); i++) {
             const size_t h = size_t(u16(p + 6)), size = size_t(u16(p + 8)) | size_t(u16(p + 10)) << 16;
@@ -208,7 +210,8 @@ void testSpriteDirectionSets() {
     const fs::path project = g_outDir / "spritedirs";
     splash::Scene scene = spriteTestScene(project);
     // hero: walk 0+4, jump 4+4 on 8 cells; fx: spark 2+5 on 8 cells.
-    CHECK(scene.spriteSheets.size() == 2 && scene.spriteSheets[0].anims.size() == 2 && scene.spriteSheets[1].anims.size() == 1);
+    CHECK(scene.spriteSheets.size() == 2 && scene.spriteSheets[0].anims.size() == 2 &&
+          scene.spriteSheets[1].anims.size() == 1);
 
     // The suffixes, in the order yaw increases from 0.
     CHECK(splash::spriteDirectionSuffixes(4) == (std::vector<std::string>{"n", "e", "s", "w"}));
@@ -234,13 +237,14 @@ void testSpriteDirectionSets() {
         const char* names[4] = {"zap_n", "zap_e", "zap_s", "zap_w"};
         CHECK(fa.size() == 5);
         for (int k = 0; k < 4 && fa.size() == 5; k++)
-            CHECK(fa[size_t(1 + k)].name == names[k] && fa[size_t(1 + k)].firstFrame == 2 * k && fa[size_t(1 + k)].frameCount == 2 &&
-                  fa[size_t(1 + k)].frameDuration == 5 && !fa[size_t(1 + k)].loop);
+            CHECK(fa[size_t(1 + k)].name == names[k] && fa[size_t(1 + k)].firstFrame == 2 * k &&
+                  fa[size_t(1 + k)].frameCount == 2 && fa[size_t(1 + k)].frameDuration == 5 && !fa[size_t(1 + k)].loop);
         const std::vector<editor::DirectionSet> sets = editor::directionSets(d.scene().spriteSheets[1]);
         CHECK(sets.size() == 1 && sets[0].base == "zap" && sets[0].count == 4 && sets[0].first == 1);
-        CHECK(editor::directionSetOf(sets, 0) == nullptr && editor::directionSetOf(sets, 1) && editor::directionSetOf(sets, 4) &&
-              editor::directionSetOf(sets, 5) == nullptr);
-        if (!sets.empty()) CHECK(editor::facingLuaLine(sets[0]) == "Sprite.SetFacingFromYaw(sprite, \"zap_n\", 4, yaw)");
+        CHECK(editor::directionSetOf(sets, 0) == nullptr && editor::directionSetOf(sets, 1) &&
+              editor::directionSetOf(sets, 4) && editor::directionSetOf(sets, 5) == nullptr);
+        if (!sets.empty())
+            CHECK(editor::facingLuaLine(sets[0]) == "Sprite.SetFacingFromYaw(sprite, \"zap_n\", 4, yaw)");
     }
     CHECK(d.undo() && d.scene().spriteSheets == scene.spriteSheets);  // one Ctrl+Z takes all four
     CHECK(d.redo() && d.scene().spriteSheets[1].anims.size() == 5);
@@ -256,7 +260,8 @@ void testSpriteDirectionSets() {
         const char* names[8] = {"run_n", "run_ne", "run_e", "run_se", "run_s", "run_sw", "run_w", "run_nw"};
         CHECK(ha.size() == 10);
         for (int k = 0; k < 8 && ha.size() == 10; k++)
-            CHECK(ha[size_t(2 + k)].name == names[k] && ha[size_t(2 + k)].firstFrame == k && ha[size_t(2 + k)].frameCount == 1);
+            CHECK(ha[size_t(2 + k)].name == names[k] && ha[size_t(2 + k)].firstFrame == k &&
+                  ha[size_t(2 + k)].frameCount == 1);
         const std::vector<editor::DirectionSet> sets = editor::directionSets(d.scene().spriteSheets[0]);
         CHECK(sets.size() == 1 && sets[0].base == "run" && sets[0].count == 8 && sets[0].first == 2);
     }
@@ -276,11 +281,13 @@ void testSpriteDirectionSets() {
     CHECK(refused(0, s4, 8).find("'zap_n' is already an animation in sheet 'fx'") != std::string::npos);  // any sheet
     d.editSpriteSheets([](std::vector<splash::SpriteSheet>& sh) { sh[0].anims[0].name = "fly_s"; });
     s4.base = "fly";
-    CHECK(refused(1, s4, 8).find("'fly_s' is already an animation in sheet 'hero'") != std::string::npos);  // not just _n
+    CHECK(refused(1, s4, 8).find("'fly_s' is already an animation in sheet 'hero'") !=
+          std::string::npos);  // not just _n
     CHECK(d.undo());
     s4.base = "hop";
     s4.firstCell = 1;
-    CHECK(refused(0, s4, 8).find("4 x 2 frames from cell 1 end on cell 8, past the sheet's 8 cells (0..7)") != std::string::npos);
+    CHECK(refused(0, s4, 8).find("4 x 2 frames from cell 1 end on cell 8, past the sheet's 8 cells (0..7)") !=
+          std::string::npos);
     s4.firstCell = 0;
     s4.framesPerDirection = 3;
     CHECK(refused(0, s4, 8).find("end on cell 11") != std::string::npos);
@@ -315,7 +322,8 @@ void testSpriteDirectionSets() {
         }
     });
     eight.base = "dash";
-    CHECK(refused(0, eight, 8).find("8 more animations would make 68, psxsplash loads at most 64") != std::string::npos);
+    CHECK(refused(0, eight, 8).find("8 more animations would make 68, psxsplash loads at most 64") !=
+          std::string::npos);
     CHECK(editor::addDirectionSet(d, 0, s4, 8, &err) >= 0 && d.undo());  // 64 exactly
     CHECK(d.undo() && d.scene().spriteSheets[1].anims.size() == 5);
 
@@ -327,7 +335,7 @@ void testSpriteDirectionSets() {
         CHECK(def.base == "walk" && def.directions == 4 && def.framesPerDirection == 8 && def.firstCell == 8);
         def = editor::defaultDirectionSet(s, 8, 8, 8);
         CHECK(def.directions == 8 && def.framesPerDirection == 8 && def.firstCell == 0);  // 8 + 64 > 64: from the top
-        def = editor::defaultDirectionSet(s, 8, 0, 0);  // grid unknown
+        def = editor::defaultDirectionSet(s, 8, 0, 0);                                    // grid unknown
         CHECK(def.framesPerDirection == 1 && def.firstCell == 1);
     }
 
@@ -349,14 +357,15 @@ void testSpriteDirectionSets() {
         return o;
     };
     CHECK(setsOf({"idle", "walk_n", "walk_e", "walk_s", "walk_w"}) == "walk:4@1 ");
-    CHECK(setsOf({"a_n", "a_ne", "a_e", "a_se", "a_s", "a_sw", "a_w", "a_nw", "b_n", "b_e", "b_s", "b_w"}) == "a:8@0 b:4@8 ");
+    CHECK(setsOf({"a_n", "a_ne", "a_e", "a_se", "a_s", "a_sw", "a_w", "a_nw", "b_n", "b_e", "b_s", "b_w"}) ==
+          "a:8@0 b:4@8 ");
     CHECK(setsOf({"my_walk_n", "my_walk_e", "my_walk_s", "my_walk_w"}) == "my_walk:4@0 ");
-    CHECK(setsOf({"walk_n", "walk_s", "walk_e", "walk_w"}).empty());           // out of order
-    CHECK(setsOf({"walk_n", "walk_e", "walk_s"}).empty());                      // missing w
-    CHECK(setsOf({"walk_n", "walk_e", "idle", "walk_s", "walk_w"}).empty());    // not one after another
+    CHECK(setsOf({"walk_n", "walk_s", "walk_e", "walk_w"}).empty());          // out of order
+    CHECK(setsOf({"walk_n", "walk_e", "walk_s"}).empty());                    // missing w
+    CHECK(setsOf({"walk_n", "walk_e", "idle", "walk_s", "walk_w"}).empty());  // not one after another
     CHECK(setsOf({"walk_n", "walk_ne", "walk_e", "walk_se", "walk_s", "walk_sw", "walk_w"}).empty());  // 7 of 8
-    CHECK(setsOf({"walk_n", "run_e", "run_s", "run_w"}).empty());               // bases differ
-    CHECK(setsOf({"_n", "_e", "_s", "_w"}).empty());                            // no base
+    CHECK(setsOf({"walk_n", "run_e", "run_s", "run_w"}).empty());                                      // bases differ
+    CHECK(setsOf({"_n", "_e", "_s", "_w"}).empty());                                                   // no base
 
     // The Problems warning, from checkSpriteSheets (export and the inspector).
     auto warned = [&](std::vector<splash::SpriteSheet> sh) {
@@ -370,17 +379,21 @@ void testSpriteDirectionSets() {
     CHECK(warned({sheetOf({"idle", "walk_n", "walk_e", "walk_s", "walk_w"})}).empty());
     CHECK(warned({sheetOf({"door_s", "idle"})}).empty());  // one direction-like name is just a name
     std::string w = warned({sheetOf({"walk_n", "walk_s", "walk_e", "walk_w"})});
-    CHECK(w.find("sprite animations walk_*: listed in the order n s e w") != std::string::npos &&
-          w.find("Sprite.SetFacingFromYaw(sprite, \"walk_n\", 4, yaw) would play the wrong animation: list them n e s w") !=
-              std::string::npos);
+    CHECK(
+        w.find("sprite animations walk_*: listed in the order n s e w") != std::string::npos &&
+        w.find(
+            "Sprite.SetFacingFromYaw(sprite, \"walk_n\", 4, yaw) would play the wrong animation: list them n e s w") !=
+            std::string::npos);
     w = warned({sheetOf({"walk_n", "walk_e", "walk_s"})});
     CHECK(w.find("no walk_w, so Sprite.SetFacingFromYaw") != std::string::npos);
     w = warned({sheetOf({"walk_n", "walk_ne", "walk_e", "walk_s", "walk_sw", "walk_w", "walk_nw"})});
     CHECK(w.find("no walk_se") != std::string::npos && w.find("\", 8, yaw)") != std::string::npos);
     w = warned({sheetOf({"walk_n", "walk_e", "idle", "walk_s", "walk_w"})});
-    CHECK(w.find("other animations sit between them") != std::string::npos && w.find("wrong animation") != std::string::npos);
+    CHECK(w.find("other animations sit between them") != std::string::npos &&
+          w.find("wrong animation") != std::string::npos);
     w = warned({sheetOf({"walk_n", "walk_e", "idle"}), sheetOf({"walk_s", "walk_w"})});
-    CHECK(w.find("other animations sit between them in the table (they are split across sprite sheets)") != std::string::npos);
+    CHECK(w.find("other animations sit between them in the table (they are split across sprite sheets)") !=
+          std::string::npos);
     {
         std::vector<splash::SpriteSheet> two = {sheetOf({"walk_n", "walk_e"}), sheetOf({"walk_s", "walk_w"})};
         two[1].name = "u";
@@ -412,7 +425,8 @@ void testSpriteDirectionSets() {
         for (int k = 0; k < animsN && off + 40 + 12 * size_t(k) + 12 <= b.size(); k++) {
             const size_t rec = off + 20 * size_t(sheetsN) + 12 * size_t(k);
             const size_t nameAt = size_t(rd32(b, rec));
-            got.push_back({int(uint8_t(b[rec + 4])), nameAt < b.size() ? std::string(b.c_str() + nameAt) : std::string()});
+            got.push_back(
+                {int(uint8_t(b[rec + 4])), nameAt < b.size() ? std::string(b.c_str() + nameAt) : std::string()});
             firsts.push_back(int(uint8_t(b[rec + 5])));
         }
         CHECK(got == want);

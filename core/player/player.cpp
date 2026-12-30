@@ -4,16 +4,15 @@
 #include <cctype>
 #include <fstream>
 #include <iterator>
+#include <nlohmann/json.hpp>
 #include <stdexcept>
 #include <string_view>
 #include <system_error>
 
-#include <nlohmann/json.hpp>
-
-#include "stb_image_write.h"
-#include "texture.hh"
 #include "player/internal.hh"
 #include "settings_json.hh"
+#include "stb_image_write.h"
+#include "texture.hh"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -75,9 +74,12 @@ std::string shQuoted(const std::string& s) {
 std::string batQuoted(const std::string& rel) {
     std::string q = "\"%~dp0";
     for (char c : rel) {
-        if (c == '/') q += '\\';
-        else if (c == '%') q += "%%";
-        else q += c;
+        if (c == '/')
+            q += '\\';
+        else if (c == '%')
+            q += "%%";
+        else
+            q += c;
     }
     return q + "\"";
 }
@@ -139,8 +141,11 @@ void writeIconPng(const ExeIcon& ic, const fs::path& file) {
             for (int k = 0; k < 4; ++k) rgba.push_back(uint8_t(c >> (8 * k)));
         }
     std::string png;
-    auto put = [](void* to, void* data, int size) { static_cast<std::string*>(to)->append(static_cast<const char*>(data), size_t(size)); };
-    if (!stbi_write_png_to_func(put, &png, n, n, 4, rgba.data(), n * 4)) throw std::runtime_error("cannot encode " + utf8(file));
+    auto put = [](void* to, void* data, int size) {
+        static_cast<std::string*>(to)->append(static_cast<const char*>(data), size_t(size));
+    };
+    if (!stbi_write_png_to_func(put, &png, n, n, 4, rgba.data(), n * 4))
+        throw std::runtime_error("cannot encode " + utf8(file));
     writeText(file, png);
 }
 
@@ -190,7 +195,8 @@ bool findReduxInstall(const fs::path& redux, ReduxInstall& out, std::string& err
         out.root = real.parent_path();
         // pcsx-redux.main is what pcsx-redux.exe starts (editor::withDefaults
         // runs it directly); a launcher starts the .exe beside it, as a user would.
-        out.exe = name == "pcsx-redux.main" && fs::is_regular_file(out.root / "pcsx-redux.exe", ec) ? "pcsx-redux.exe" : name;
+        out.exe =
+            name == "pcsx-redux.main" && fs::is_regular_file(out.root / "pcsx-redux.exe", ec) ? "pcsx-redux.exe" : name;
         out.os = PlayerOs::Windows;
         return true;
     }
@@ -267,15 +273,15 @@ std::string launcherText(PlayerOs os, const std::string& exe, const std::string&
            "here=$(cd \"$(dirname \"$0\")\" && pwd)\n"
            "cd \"$here\" || exit 1\n"
            "exec \"$here\"/" +
-           shQuoted("redux/" + exe) + flags + "\"$here\"/" + shQuoted(cue) + " -portable \"$here\"/" + shQuoted(config) + extra +
-           "\n";
+           shQuoted("redux/" + exe) + flags + "\"$here\"/" + shQuoted(cue) + " -portable \"$here\"/" +
+           shQuoted(config) + extra + "\n";
 }
 
-std::string launchConfig(const std::string& exe, const std::string& cue, const std::string& config, const std::string& args) {
+std::string launchConfig(const std::string& exe, const std::string& cue, const std::string& config,
+                         const std::string& args) {
     const std::string more = emulatorArgsLine(args);
     return "redux/" + exe + "\n" + cue + "\n" + config + "\n" + (more.empty() ? std::string() : more + "\n");
 }
-
 
 ExeIcon squareIcon(const std::vector<uint32_t>& rgba, int w, int h) {
     ExeIcon ic;
@@ -284,7 +290,8 @@ ExeIcon squareIcon(const std::vector<uint32_t>& rgba, int w, int h) {
     ic.rgba.assign(size_t(ic.size) * size_t(ic.size), 0);
     const int ox = (ic.size - w) / 2, oy = (ic.size - h) / 2;
     for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) ic.rgba[size_t(y + oy) * size_t(ic.size) + size_t(x + ox)] = rgba[size_t(y) * size_t(w) + size_t(x)];
+        for (int x = 0; x < w; ++x)
+            ic.rgba[size_t(y + oy) * size_t(ic.size) + size_t(x + ox)] = rgba[size_t(y) * size_t(w) + size_t(x)];
     return ic;
 }
 
@@ -295,7 +302,10 @@ std::string reduxConfig(const PlayerOptions& opt, std::string& error) {
     const int scale = clampScale(opt.windowScale);
     nlohmann::json j = {
         {"emulator",
-         {{"ShownAutoUpdateConfig", true}, {"AutoUpdate", false}, {"LinearFiltering", opt.linearFiltering}, {"FastBoot", opt.fastBoot}}},
+         {{"ShownAutoUpdateConfig", true},
+          {"AutoUpdate", false},
+          {"LinearFiltering", opt.linearFiltering},
+          {"FastBoot", opt.fastBoot}}},
         {"gui", {{"WindowSizeX", 320 * scale}, {"WindowSizeY", 240 * scale}}},
     };
     if (!opt.windowTitle.empty()) j["gui"]["WindowTitle"] = opt.windowTitle;
@@ -317,7 +327,9 @@ std::string seededReduxConfig() {
 }
 
 PlayerSettings readPlayerSettings(const fs::path& file) { return playerSettingsFromJson(readSettingsJson(file)); }
-bool writePlayerSettings(const fs::path& file, const PlayerSettings& s) { return writeSettingsJson(file, playerSettingsToJson(s)); }
+bool writePlayerSettings(const fs::path& file, const PlayerSettings& s) {
+    return writeSettingsJson(file, playerSettingsToJson(s));
+}
 
 PlayerSettings playerSettingsFromJson(const nlohmann::json& j) {
     PlayerSettings s;
@@ -336,7 +348,8 @@ PlayerSettings playerSettingsFromJson(const nlohmann::json& j) {
     str("extraFiles", s.extraFiles);
     if (auto it = j.find("linearFiltering"); it != j.end() && it->is_boolean()) s.linearFiltering = it->get<bool>();
     if (auto it = j.find("fastBoot"); it != j.end() && it->is_boolean()) s.fastBoot = it->get<bool>();
-    if (auto it = j.find("windowScale"); it != j.end() && it->is_number_integer()) s.windowScale = clampScale(it->get<int>());
+    if (auto it = j.find("windowScale"); it != j.end() && it->is_number_integer())
+        s.windowScale = clampScale(it->get<int>());
     return s;
 }
 
@@ -360,7 +373,8 @@ nlohmann::json playerSettingsToJson(const PlayerSettings& s) {
     return j;
 }
 
-std::string playerOptions(const PlayerSettings& s, const fs::path& projectRoot, const std::string& title, PlayerOptions& out) {
+std::string playerOptions(const PlayerSettings& s, const fs::path& projectRoot, const std::string& title,
+                          PlayerOptions& out) {
     out = PlayerOptions();
     out.exeName = s.exe;
     out.details.product = title;
@@ -387,7 +401,8 @@ std::string playerOptions(const PlayerSettings& s, const fs::path& projectRoot, 
                 for (int x = 0; x < img.width; ++x) {
                     // Image rows are bottom up; the icon's top down.
                     const Image::Px& p = img.pixels[size_t(img.height - 1 - y) * size_t(img.width) + size_t(x)];
-                    rgba[size_t(y) * size_t(img.width) + size_t(x)] = byte(p.r) | byte(p.g) << 8 | byte(p.b) << 16 | byte(p.a) << 24;
+                    rgba[size_t(y) * size_t(img.width) + size_t(x)] =
+                        byte(p.r) | byte(p.g) << 8 | byte(p.b) << 16 | byte(p.a) << 24;
                 }
             out.icon = squareIcon(rgba, img.width, img.height);
             out.windowIcon = out.icon;
@@ -399,15 +414,18 @@ std::string playerOptions(const PlayerSettings& s, const fs::path& projectRoot, 
         std::ifstream in(resolve(s.pcsxJson), std::ios::binary);
         std::string text((std::istreambuf_iterator<char>(in)), {});
         std::string e;
-        if (text.empty()) e = "it cannot be read or is empty";
+        if (text.empty())
+            e = "it cannot be read or is empty";
         else {
             PlayerOptions probe;
             probe.reduxConfig = text;
             reduxConfig(probe, e);
         }
         if (!e.empty()) {
-            if (error.empty()) error = "the player's pcsx.json " + s.pcsxJson + " is not used: " + e;
-            else error += "; the player's pcsx.json " + s.pcsxJson + " is not used: " + e;
+            if (error.empty())
+                error = "the player's pcsx.json " + s.pcsxJson + " is not used: " + e;
+            else
+                error += "; the player's pcsx.json " + s.pcsxJson + " is not used: " + e;
         } else {
             out.reduxConfig = std::move(text);
         }
@@ -432,7 +450,8 @@ std::string exportDirError(const fs::path& out, const char* marker, const std::s
     if (fs::is_regular_file(out / marker, ec)) return {};
     fs::directory_iterator it(out, ec);
     if (ec) return "cannot read " + utf8(out) + ": " + ec.message();
-    if (it != fs::directory_iterator()) return utf8(out) + " is not empty and holds no " + what + ": pick an empty folder";
+    if (it != fs::directory_iterator())
+        return utf8(out) + " is not empty and holds no " + what + ": pick an empty folder";
     return {};
 }
 
@@ -516,8 +535,8 @@ PlayerResult writePlayer(const fs::path& bin, const fs::path& redux, const fs::p
                 const fs::path n = e.path().filename();
                 const std::string ns = utf8(n);
                 const bool ours = ns == "game" || ns == "redux" || ns == "config";
-                if ((ours && !e.is_directory()) || (!ours && fs::exists(fs::symlink_status(out / n))) || ns == launcher ||
-                    ns == kPlayerMarker)
+                if ((ours && !e.is_directory()) || (!ours && fs::exists(fs::symlink_status(out / n))) ||
+                    ns == launcher || ns == kPlayerMarker)
                     throw std::runtime_error("the extra file " + ns + " would replace " + utf8(out / n));
                 if (!ours) marker += ns + "\n";
                 extras.push_back(e.path());
@@ -555,12 +574,13 @@ PlayerResult writePlayer(const fs::path& bin, const fs::path& redux, const fs::p
             fs::copy_file(launcherStub, r.launcher, fs::copy_options::overwrite_existing);
             writeText(out / "config" / "launch.txt", launchConfig(ri.exe, cueRel, "config", opt.emulatorArgs));
             const ExeDetails& d = opt.details;
-            const bool details = !(d.description.empty() && d.product.empty() && d.company.empty() && d.version.empty() &&
-                                   d.copyright.empty());
-            if (std::string e; (opt.icon.size || details) &&
-                               !setExeResources(r.launcher, opt.icon.size ? &opt.icon : nullptr, details ? &d : nullptr, e))
-                r.warnings.push_back(std::string("the player keeps the default ") + (opt.icon.size ? "icon" : "details") +
-                                     ": " + e);
+            const bool details = !(d.description.empty() && d.product.empty() && d.company.empty() &&
+                                   d.version.empty() && d.copyright.empty());
+            if (std::string e;
+                (opt.icon.size || details) &&
+                !setExeResources(r.launcher, opt.icon.size ? &opt.icon : nullptr, details ? &d : nullptr, e))
+                r.warnings.push_back(std::string("the player keeps the default ") +
+                                     (opt.icon.size ? "icon" : "details") + ": " + e);
         } else {
             writeText(r.launcher, launcherText(ri.os, ri.exe, cueRel, "config", opt.emulatorArgs));
         }

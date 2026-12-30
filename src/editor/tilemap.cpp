@@ -76,8 +76,10 @@ bool deleteTileBrush(Document& doc, int brush) {
     return editTilemap(doc, [&](splash::Tilemap& t) {
         t.brushes.erase(t.brushes.begin() + brush);
         for (int& c : t.cells)
-            if (c == brush) c = -1;
-            else if (c > brush) c--;
+            if (c == brush)
+                c = -1;
+            else if (c > brush)
+                c--;
     });
 }
 
@@ -101,7 +103,8 @@ bool paintTiles(Document& doc, const std::vector<std::array<int, 2>>& cells, int
         doc,
         [&](splash::Tilemap& t) {
             for (const std::array<int, 2>& c : cells)
-                if (c[0] >= 0 && c[1] >= 0 && c[0] < t.width && c[1] < t.height) t.cells[size_t(c[1] * t.width + c[0])] = brush;
+                if (c[0] >= 0 && c[1] >= 0 && c[0] < t.width && c[1] < t.height)
+                    t.cells[size_t(c[1] * t.width + c[0])] = brush;
         },
         strokeKey);
 }
@@ -139,7 +142,8 @@ int floodTiles(Document& doc, int x, int y, int brush) {
             todo.pop_back();
             for (const auto& s : step) {
                 const int nx = c[0] + s[0], ny = c[1] + s[1];
-                if (nx < 0 || ny < 0 || nx >= t.width || ny >= t.height || size_t(ny * t.width + nx) >= t.cells.size()) continue;
+                if (nx < 0 || ny < 0 || nx >= t.width || ny >= t.height || size_t(ny * t.width + nx) >= t.cells.size())
+                    continue;
                 int& v = t.cells[size_t(ny * t.width + nx)];
                 if (v != from) continue;
                 v = brush;

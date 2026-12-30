@@ -19,7 +19,8 @@ std::string triggerBoxesLua(const std::vector<const FlatObject*>& triggers) {
     for (size_t i = 0; i < triggers.size(); i++) {
         const std::string& name = triggers[i]->object->name;
         if (!named.insert(name).second) continue;
-        L += "    " + (isLuaName(name) ? name : "[" + blocks_detail::luaString(name) + "]") + " = " + std::to_string(i) + ",\n";
+        L += "    " + (isLuaName(name) ? name : "[" + blocks_detail::luaString(name) + "]") + " = " +
+             std::to_string(i) + ",\n";
     }
     return L + "}\n";
 }
@@ -39,10 +40,12 @@ std::vector<std::string> triggerBoxRefWarnings(const std::string& script, const 
         if (count == 1) continue;
         const std::string at = script + " line " + std::to_string(r.line) + ": " + triggerBoxExpr(r.name);
         if (!count)
-            out.push_back(at + ": the scene has no Trigger box on an object named '" + r.name + "' (or it is off), so this is nil");
+            out.push_back(at + ": the scene has no Trigger box on an object named '" + r.name +
+                          "' (or it is off), so this is nil");
         else
             out.push_back(at + ": " + std::to_string(count) + " Trigger boxes are on objects named '" + r.name +
-                          "', and this is the first, index " + std::to_string(first) + ". Rename the others to reach them");
+                          "', and this is the first, index " + std::to_string(first) +
+                          ". Rename the others to reach them");
     }
     return out;
 }

@@ -1,4 +1,7 @@
-#include "editor/ui_canvas_view.hh"
+#include <SDL3/SDL_clipboard.h>
+#include <SDL3/SDL_dialog.h>
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_stdinc.h>
 
 #include <algorithm>
 #include <cctype>
@@ -8,26 +11,21 @@
 #include <cstdio>
 #include <functional>
 #include <map>
-
-#include <SDL3/SDL_clipboard.h>
-#include <SDL3/SDL_dialog.h>
-#include <SDL3/SDL_error.h>
-#include <SDL3/SDL_stdinc.h>
-
 #include <mutex>
 
 #include "editor/document.hh"
 #include "editor/project.hh"
 #include "editor/strings_edit.hh"
 #include "editor/ui_canvas/view_internal.hh"
+#include "editor/ui_canvas_view.hh"
 #include "font.hh"
 #include "gl.h"
-#include "ui/file_dialog.h"
 #include "ui/colour_hex.hh"
+#include "ui/file_dialog.h"
 #include "ui/icons.h"
+#include "ui/scrub.hh"
 #include "ui/texture_image.h"
 #include "ui/theme.h"
-#include "ui/scrub.hh"
 #include "ui/widgets.h"
 
 namespace ui {
@@ -38,7 +36,6 @@ namespace uic = editor::uic;
 using splash::UICanvas;
 using splash::UIElement;
 using splash::UIElementType;
-
 
 void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Document& doc) {
     Fonts& f = fonts();
@@ -60,12 +57,13 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
     const ImU32 tc = typeColor(e.type);
     dl->AddRectFilled(ic.Min, ic.Max, (tc & 0x00ffffffu) | (34u << IM_COL32_A_SHIFT), radius::card);
     textCentered(dl, ic, f.medium, type::icon + 3, tc, typeIcon(e.type));
-    textField("uiname", ImRect(ImVec2(ic.Max.x + space::md, rows.y), ImVec2(x1 - 30 - space::md, rows.y + 22)), e.name, "(unnamed)",
-              forElement(doc, c, ei, [c, ei](editor::Document& d, const std::string& name) {
+    textField("uiname", ImRect(ImVec2(ic.Max.x + space::md, rows.y), ImVec2(x1 - 30 - space::md, rows.y + 22)), e.name,
+              "(unnamed)", forElement(doc, c, ei, [c, ei](editor::Document& d, const std::string& name) {
                   uic::editElement(d, c, ei, [&](UIElement& el) { el.name = name; });
               }));
     char where[128];
-    std::snprintf(where, sizeof where, "%s in %s, %d of %d", uic::typeName(e.type), cv.name.c_str(), ei + 1, int(cv.elements.size()));
+    std::snprintf(where, sizeof where, "%s in %s, %d of %d", uic::typeName(e.type), cv.name.c_str(), ei + 1,
+                  int(cv.elements.size()));
     text(dl, ImVec2(ic.Max.x + space::md, rows.y + 25), f.regular, type::caption, color::textFaint, where);
     if (toggle("uivisible", ImRect(ImVec2(x1 - 30, rows.y + 12), ImVec2(x1, rows.y + 28)), e.visible))
         uic::editElement(doc, c, ei, [](UIElement& el) { el.visible = !el.visible; });
@@ -97,24 +95,31 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
         float v = float(value);
         nameRect(std::string("ui.") + id, field);  // scripted tests: ui.posa, ui.sizeb, ...
         FieldEdit fe = numberField(id, field, std::to_string(value).c_str(), unit, axis, axisLabel, &v, true);
-        if (fe.changed) uic::editElement(doc, c, ei, [&](UIElement& el) { set(el, int(std::lround(v))); }, std::string("uinum") + id);
+        if (fe.changed)
+            uic::editElement(
+                doc, c, ei, [&](UIElement& el) { set(el, int(std::lround(v))); }, std::string("uinum") + id);
         if (fe.done) doc.endMerge();
     };
     auto pair = [&](const char* id, const char* label, const char* tip, int a, int b, const char* la, const char* lb,
-                    const std::function<void(UIElement&, int)>& setA, const std::function<void(UIElement&, int)>& setB) {
+                    const std::function<void(UIElement&, int)>& setA,
+                    const std::function<void(UIElement&, int)>& setB) {
         ImRect field = rows.row((std::string("l") + id).c_str(), label, tip);
         const float half = (field.GetWidth() - space::xs) * 0.5f;
-        number((std::string(id) + "a").c_str(), ImRect(field.Min, ImVec2(field.Min.x + half, field.Max.y)), a, nullptr, color::axisX, la, setA);
-        number((std::string(id) + "b").c_str(), ImRect(ImVec2(field.Max.x - half, field.Min.y), field.Max), b, nullptr, color::axisY, lb, setB);
+        number((std::string(id) + "a").c_str(), ImRect(field.Min, ImVec2(field.Min.x + half, field.Max.y)), a, nullptr,
+               color::axisX, la, setA);
+        number((std::string(id) + "b").c_str(), ImRect(ImVec2(field.Max.x - half, field.Min.y), field.Max), b, nullptr,
+               color::axisY, lb, setB);
     };
 
     // Layout.
     if (rows.sectionHead("uilayout", icon::move, color::textDim, "Layout")) {
         if (e.type == UIElementType::Line) {
-            pair("from", "From", "One end of the line, in screen pixels.", e.from[0], e.from[1], "X", "Y",
-                 [](UIElement& el, int v) { el.from[0] = v; }, [](UIElement& el, int v) { el.from[1] = v; });
-            pair("to", "To", "The other end, in screen pixels.", e.to[0], e.to[1], "X", "Y", [](UIElement& el, int v) { el.to[0] = v; },
-                 [](UIElement& el, int v) { el.to[1] = v; });
+            pair(
+                "from", "From", "One end of the line, in screen pixels.", e.from[0], e.from[1], "X", "Y",
+                [](UIElement& el, int v) { el.from[0] = v; }, [](UIElement& el, int v) { el.from[1] = v; });
+            pair(
+                "to", "To", "The other end, in screen pixels.", e.to[0], e.to[1], "X", "Y",
+                [](UIElement& el, int v) { el.to[0] = v; }, [](UIElement& el, int v) { el.to[1] = v; });
         } else {
             const uic::Rect lr = uic::layout(e, s);
             auto setRect = [&](int which) {
@@ -124,11 +129,13 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
                     uic::place(el, q, m_screen);
                 };
             };
-            pair("pos", "Position", "Top-left corner on the screen, in pixels. The scene stores it as an offset from the anchor.",
-                 lr.x, lr.y, "X", "Y", setRect(0), setRect(1));
+            pair("pos", "Position",
+                 "Top-left corner on the screen, in pixels. The scene stores it as an offset from the anchor.", lr.x,
+                 lr.y, "X", "Y", setRect(0), setRect(1));
             pair("size", "Size", "Width and height in pixels.", lr.w, lr.h, "W", "H", setRect(2), setRect(3));
-            ImRect af = rows.row("lanchor", "Anchor",
-                                 "What the position is kept relative to if the screen size changes. Stretched sides follow both edges.");
+            ImRect af = rows.row(
+                "lanchor", "Anchor",
+                "What the position is kept relative to if the screen size changes. Stretched sides follow both edges.");
             const std::string al = anchorLabel(e);
             if (pickField("anchor", af, nullptr, 0, al.c_str())) ImGui::OpenPopup("##anchormenu");
             ImGui::SetNextWindowPos(ImVec2(af.Min.x, af.Max.y + space::xs));
@@ -150,9 +157,12 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
     }
 
     // Appearance, per type.
-    const char* title = e.type == UIElementType::Text ? "Text" : e.type == UIElementType::Image ? "Image"
-                      : e.type == UIElementType::Progress ? "Progress bar" : e.type == UIElementType::Line ? "Line"
-                      : e.type == UIElementType::Triangle ? "Triangle" : "Box";
+    const char* title = e.type == UIElementType::Text       ? "Text"
+                        : e.type == UIElementType::Image    ? "Image"
+                        : e.type == UIElementType::Progress ? "Progress bar"
+                        : e.type == UIElementType::Line     ? "Line"
+                        : e.type == UIElementType::Triangle ? "Triangle"
+                                                            : "Box";
     if (rows.sectionHead("uilook", typeIcon(e.type), tc, title)) {
         if (e.type == UIElementType::Text) {
             // Text key: a key of the project's string table (View > Strings).
@@ -163,12 +173,14 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
             auto isKeyed = [&] { return !e.textKey.empty() && stab.find(e.textKey) && !stab.languages.empty(); };
             bool keyed = isKeyed();
             {
-                ImRect kf = rows.row("ltextkey", "Text key",
-                                     "None, or a key of the project's string table (View > Strings): the element then shows the "
-                                     "key's text in the language the game shows, and the export writes the default language's.");
+                ImRect kf = rows.row(
+                    "ltextkey", "Text key",
+                    "None, or a key of the project's string table (View > Strings): the element then shows the "
+                    "key's text in the language the game shows, and the export writes the default language's.");
                 nameRect("ui.textkey", kf);
                 const std::string kl = e.textKey.empty() ? std::string("None") : e.textKey;
-                if (pickField("textkey", kf, icon::type, e.textKey.empty() || keyed ? rgb(0x9a8b2a) : color::warn, kl.c_str())) {
+                if (pickField("textkey", kf, icon::type, e.textKey.empty() || keyed ? rgb(0x9a8b2a) : color::warn,
+                              kl.c_str())) {
                     m_keyQuery.clear();
                     ImGui::OpenPopup("##textkeys");
                 }
@@ -187,32 +199,38 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
                 }
                 std::vector<PickerItem> items;
                 for (int i : shown)
-                    items.push_back({i == 0 ? icon::x : icon::type, i == 0 ? color::textDim : rgb(0x9a8b2a), labels[size_t(i)].c_str(),
-                                     blurbs[size_t(i)].c_str(), nullptr});
-                const int pick = picker("##textkeys", ImVec2(kf.Min.x, kf.Max.y + space::xs), 280, "Key", &m_keyQuery, items);
+                    items.push_back({i == 0 ? icon::x : icon::type, i == 0 ? color::textDim : rgb(0x9a8b2a),
+                                     labels[size_t(i)].c_str(), blurbs[size_t(i)].c_str(), nullptr});
+                const int pick =
+                    picker("##textkeys", ImVec2(kf.Min.x, kf.Max.y + space::xs), 280, "Key", &m_keyQuery, items);
                 if (pick >= 0 && size_t(pick) < shown.size()) {
-                    const std::string k = shown[size_t(pick)] == 0 ? std::string() : labels[size_t(shown[size_t(pick)])];
+                    const std::string k =
+                        shown[size_t(pick)] == 0 ? std::string() : labels[size_t(shown[size_t(pick)])];
                     uic::editElement(doc, c, ei, [&](UIElement& el) { el.textKey = k; });
                     keyed = isKeyed();  // the rows below already see the new key
                 }
             }
-            const char* tip = keyed ? "The key's text in the preview language (the canvas header picks it); typing here edits "
-                                      "the string table (View > Strings)."
-                                    : "ASCII, at most 63 bytes. Lua's UI.SetText changes it while playing.";
-            ImRect tf = rows.row("ltext", keyed ? ("Text (" + stab.languages[size_t(plang)].id + ")").c_str() : "Text", tip);
+            const char* tip =
+                keyed ? "The key's text in the preview language (the canvas header picks it); typing here edits "
+                        "the string table (View > Strings)."
+                      : "ASCII, at most 63 bytes. Lua's UI.SetText changes it while playing.";
+            ImRect tf =
+                rows.row("ltext", keyed ? ("Text (" + stab.languages[size_t(plang)].id + ")").c_str() : "Text", tip);
             nameRect("ui.text", tf);  // scripted tests
             const std::string shownText = keyed ? *stab.text(e.textKey, plang) : e.text;
             if (keyed) {
                 // The key's text: only while the element still uses that key.
-                textField("text", tf, shownText, "(empty)",
-                          forElement(doc, c, ei, [c, ei, key = e.textKey, plang](editor::Document& d, const std::string& t) {
-                              if (d.scene().canvases[size_t(c)].elements[size_t(ei)].textKey != key) return;
-                              editor::StringsDoc& sd = editor::projectStrings();
-                              if (plang < 0 || size_t(plang) >= sd.table().languages.size()) return;
-                              sd.setText(key, plang, t);
-                          }));
+                textField(
+                    "text", tf, shownText, "(empty)",
+                    forElement(doc, c, ei, [c, ei, key = e.textKey, plang](editor::Document& d, const std::string& t) {
+                        if (d.scene().canvases[size_t(c)].elements[size_t(ei)].textKey != key) return;
+                        editor::StringsDoc& sd = editor::projectStrings();
+                        if (plang < 0 || size_t(plang) >= sd.table().languages.size()) return;
+                        sd.setText(key, plang, t);
+                    }));
             } else {
-                textField("text", tf, e.text, "(empty)", forElement(doc, c, ei, [c, ei](editor::Document& d, const std::string& t) {
+                textField("text", tf, e.text, "(empty)",
+                          forElement(doc, c, ei, [c, ei](editor::Document& d, const std::string& t) {
                               uic::editElement(d, c, ei, [&](UIElement& el) { el.text = t; });
                           }));
             }
@@ -220,22 +238,26 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
             // font. With a canvas default there is no way to pick the system
             // font for one element (as in Unity's PSXCanvas).
             const UICanvas& ecv = doc.scene().canvases[size_t(c)];
-            const std::string own = ecv.defaultFont.empty() ? std::string("System (8 x 16)") : "Canvas default (" + ecv.defaultFont + ")";
-            ImRect ff = rows.row("lfont", "Font",
-                                 "The system font (8 x 16, fixed width) or one of the scene's fonts. Without one of its own, "
-                                 "a text element uses its canvas's default font.");
+            const std::string own =
+                ecv.defaultFont.empty() ? std::string("System (8 x 16)") : "Canvas default (" + ecv.defaultFont + ")";
+            ImRect ff =
+                rows.row("lfont", "Font",
+                         "The system font (8 x 16, fixed width) or one of the scene's fonts. Without one of its own, "
+                         "a text element uses its canvas's default font.");
             nameRect("ui.font", ff);
             const std::string fl = e.font.empty() ? own : e.font;
             if (pickField("font", ff, icon::type, rgb(0xf2c25c), fl.c_str())) ImGui::OpenPopup("##fontmenu");
             ImGui::SetNextWindowPos(ImVec2(ff.Min.x, ff.Max.y + space::xs));
             pushMenuStyle();
             if (ImGui::BeginPopup("##fontmenu")) {
-                const bool pickOwn = menuItem(e.font.empty() ? icon::chevronRight : nullptr, color::accent, own.c_str());
+                const bool pickOwn =
+                    menuItem(e.font.empty() ? icon::chevronRight : nullptr, color::accent, own.c_str());
                 nameRect("ui.font/" + own, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
                 if (pickOwn) uic::editElement(doc, c, ei, [](UIElement& el) { el.font.clear(); });
                 for (const splash::UIFont& uf : doc.scene().fonts) {
                     std::string meta = uf.bitmap.empty() ? std::to_string(uf.size) + " px" : "bitmap";
-                    const bool picked = menuItem(e.font == uf.name ? icon::chevronRight : nullptr, color::accent, uf.name.c_str(), meta.c_str());
+                    const bool picked = menuItem(e.font == uf.name ? icon::chevronRight : nullptr, color::accent,
+                                                 uf.name.c_str(), meta.c_str());
                     nameRect("ui.font/" + uf.name, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
                     if (picked) uic::editElement(doc, c, ei, [&](UIElement& el) { el.font = uf.name; });
                 }
@@ -243,7 +265,8 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
             }
             popMenuStyle();
             // The width of the font it draws with (its own or its canvas's default).
-            const int tw = uic::textWidth(doc.scene(), m_assets, splash::effectiveFont(doc.scene().canvases[size_t(c)], e), shownText);
+            const int tw = uic::textWidth(doc.scene(), m_assets,
+                                          splash::effectiveFont(doc.scene().canvases[size_t(c)], e), shownText);
             if (reportLayout) {
                 // Scripted tests: what the Font field shows and the width it resolves to.
                 const std::string line = fl + " width " + std::to_string(tw);
@@ -253,7 +276,8 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
                 }
             }
             char info[96];
-            std::snprintf(info, sizeof info, "%d px wide, %d of %d bytes", tw, int(std::min<size_t>(shownText.size(), 999)), uic::kTextMax);
+            std::snprintf(info, sizeof info, "%d px wide, %d of %d bytes", tw,
+                          int(std::min<size_t>(shownText.size(), 999)), uic::kTextMax);
             text(dl, ImVec2(x0 + space::sm + rows.lw, rows.y - 4), f.regular, type::caption, color::textFaint, info);
             rows.y += 16;
             alignRow(rows, doc, c, {ei}, e.align);
@@ -271,7 +295,8 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
                     };
                 };
                 pair(("pt" + std::to_string(i)).c_str(), kPoint[i],
-                     "In pixels from the top-left corner of the triangle's rect, kept inside it. Resizing the rect scales it. "
+                     "In pixels from the top-left corner of the triangle's rect, kept inside it. Resizing the rect "
+                     "scales it. "
                      "Drag the round handle on the canvas, or type.",
                      pts[size_t(i)][0], pts[size_t(i)][1], "X", "Y", setPoint(0), setPoint(1));
             }
@@ -281,11 +306,12 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
             // Sheet: a scene sprite sheet this image shows one cell of (its
             // texture, bit depth and cutout then stand in for the image's own).
             const auto& sheets = doc.scene().spriteSheets;
-            ImRect shf = rows.row("lsheet", "Sheet",
-                                  tri ? "None, or a scene sprite sheet: the triangle then shows one of its cells, from the sheet's "
-                                        "texture (packed once for both)."
-                                      : "None, or a scene sprite sheet: the image then shows one of its cells, from the sheet's "
-                                  "texture (packed once for both). Lua's UI.SetFrame steps through the cells while playing.");
+            ImRect shf = rows.row(
+                "lsheet", "Sheet",
+                tri ? "None, or a scene sprite sheet: the triangle then shows one of its cells, from the sheet's "
+                      "texture (packed once for both)."
+                    : "None, or a scene sprite sheet: the image then shows one of its cells, from the sheet's "
+                      "texture (packed once for both). Lua's UI.SetFrame steps through the cells while playing.");
             nameRect("ui.sheet", shf);
             {
                 std::vector<const char*> items{"None"};
@@ -294,16 +320,22 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
                     items.push_back(sheets[k].name.c_str());
                     if (sheets[k].name == e.sheet) cur = int(k) + 1;
                 }
-                const std::string shown = e.sheet.empty() ? std::string("None") : cur ? e.sheet : e.sheet + " (missing)";
-                const int picked = dropdownMenu("ui.sheet", shf, icon::image, shown.c_str(), items, e.sheet.empty() ? 0 : cur);
-                if (picked == 0) uic::setImageSheet(doc, c, ei, "");
-                else if (picked > 0) uic::setImageSheet(doc, c, ei, sheets[size_t(picked - 1)].name);
+                const std::string shown = e.sheet.empty() ? std::string("None")
+                                          : cur           ? e.sheet
+                                                          : e.sheet + " (missing)";
+                const int picked =
+                    dropdownMenu("ui.sheet", shf, icon::image, shown.c_str(), items, e.sheet.empty() ? 0 : cur);
+                if (picked == 0)
+                    uic::setImageSheet(doc, c, ei, "");
+                else if (picked > 0)
+                    uic::setImageSheet(doc, c, ei, sheets[size_t(picked - 1)].name);
             }
             const splash::SpriteSheet* sheet = uic::imageSheet(doc.scene(), e);
             std::string sheetLine = "none";
             if (!e.sheet.empty() && sheet) {
                 static const uic::Assets::Texture none;
-                const uic::Assets::Texture& t = sheet->texture.empty() ? none : m_assets.texture(sheet->texture, sheet->bitDepth, true);
+                const uic::Assets::Texture& t =
+                    sheet->texture.empty() ? none : m_assets.texture(sheet->texture, sheet->bitDepth, true);
                 const int cw = std::max(1, sheet->cellW), ch = std::max(1, sheet->cellH);
                 const int cols = t.width / cw, rows_ = t.height / ch, cells = cols * rows_;
                 const uic::Rect lr = uic::layout(e, s);
@@ -313,24 +345,33 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
                     std::snprintf(info, sizeof info, "cell %d of %d, %d x %d texels%s", e.cell, cells, cw, ch,
                                   e.cell >= cells ? ": outside the sheet" : "");
                 else
-                    std::snprintf(info, sizeof info, "%s", sheet->texture.empty() ? "The sheet has no texture" : "The sheet's texture cannot be read");
-                text(dl, ImVec2(x0 + space::sm + rows.lw, rows.y - 4), f.regular, type::caption, e.cell >= cells ? color::bad : color::textFaint, info);
-                if (button("ui.snapsize", ImVec2(x1 - space::sm - 100, rows.y - 8), nullptr, "Snap size", ButtonKind::Ghost, nullptr,
+                    std::snprintf(
+                        info, sizeof info, "%s",
+                        sheet->texture.empty() ? "The sheet has no texture" : "The sheet's texture cannot be read");
+                text(dl, ImVec2(x0 + space::sm + rows.lw, rows.y - 4), f.regular, type::caption,
+                     e.cell >= cells ? color::bad : color::textFaint, info);
+                if (button("ui.snapsize", ImVec2(x1 - space::sm - 100, rows.y - 8), nullptr, "Snap size",
+                           ButtonKind::Ghost, nullptr,
                            "Sets the size to one cell of the sheet, one texel per screen pixel."))
                     uic::snapImageToCell(doc, c, ei, m_screen);
                 rows.y += 26;
-                sheetLine = e.sheet + " cell " + std::to_string(e.cell) + " of " + std::to_string(cells) + " grid " + std::to_string(cols) +
-                            "x" + std::to_string(rows_) + " size " + std::to_string(lr.w) + "x" + std::to_string(lr.h);
+                sheetLine = e.sheet + " cell " + std::to_string(e.cell) + " of " + std::to_string(cells) + " grid " +
+                            std::to_string(cols) + "x" + std::to_string(rows_) + " size " + std::to_string(lr.w) + "x" +
+                            std::to_string(lr.h);
                 if (t.error.empty() && cells > 0) {
                     // The cell picker: the whole sheet as the PS1 shows it, the
                     // grid over it and the image's cell outlined. Click a cell.
-                    if (m_sheetKey != sheet->texture + "|" + std::to_string(int(sheet->bitDepth)) + "|" + std::to_string(doc.assetsId()) || !m_sheetTex) {
-                        m_sheetKey = sheet->texture + "|" + std::to_string(int(sheet->bitDepth)) + "|" + std::to_string(doc.assetsId());
+                    if (m_sheetKey != sheet->texture + "|" + std::to_string(int(sheet->bitDepth)) + "|" +
+                                          std::to_string(doc.assetsId()) ||
+                        !m_sheetTex) {
+                        m_sheetKey = sheet->texture + "|" + std::to_string(int(sheet->bitDepth)) + "|" +
+                                     std::to_string(doc.assetsId());
                         std::vector<uint32_t> px(size_t(t.width) * size_t(t.height), 0);
                         auto ex = [](int c5) { return uint32_t((c5 << 3) | (c5 >> 2)); };
                         for (size_t k = 0; k < px.size(); k++)
                             if (const uint16_t w = t.words[k])
-                                px[k] = 0xff000000u | (ex((w >> 10) & 31) << 16) | (ex((w >> 5) & 31) << 8) | ex(w & 31);
+                                px[k] =
+                                    0xff000000u | (ex((w >> 10) & 31) << 16) | (ex((w >> 5) & 31) << 8) | ex(w & 31);
                         if (!m_sheetTex) glGenTextures(1, &m_sheetTex);
                         glBindTexture(GL_TEXTURE_2D, m_sheetTex);
                         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
@@ -338,7 +379,8 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
                         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
                         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
                         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-                        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, t.width, t.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, px.data());
+                        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, t.width, t.height, 0, GL_RGBA, GL_UNSIGNED_BYTE,
+                                     px.data());
                         glBindTexture(GL_TEXTURE_2D, 0);
                     }
                     const float pad = space::sm, availW = x1 - x0 - 2 * space::sm - 2 * pad, maxH = 240;
@@ -356,18 +398,23 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
                     for (float cy = sr.Min.y; cy < sr.Max.y; cy += sq)
                         for (float cx = sr.Min.x; cx < sr.Max.x; cx += sq)
                             dl->AddRectFilled(ImVec2(cx, cy), ImVec2(cx + sq, cy + sq),
-                                              (int((cx - sr.Min.x) / sq) + int((cy - sr.Min.y) / sq)) % 2 ? rgb(0x2a2f39) : rgb(0x1f232b));
+                                              (int((cx - sr.Min.x) / sq) + int((cy - sr.Min.y) / sq)) % 2
+                                                  ? rgb(0x2a2f39)
+                                                  : rgb(0x1f232b));
                     dl->PopClipRect();
                     ui::addTextureImage(dl, (ImTextureID)(intptr_t)m_sheetTex, sr.Min, sr.Max);
                     for (int k = 1; k < cols; k++)
-                        dl->AddLine(ImVec2(sr.Min.x + k * cw * z, sr.Min.y), ImVec2(sr.Min.x + k * cw * z, sr.Max.y), rgb(0xffffff, 70));
+                        dl->AddLine(ImVec2(sr.Min.x + k * cw * z, sr.Min.y), ImVec2(sr.Min.x + k * cw * z, sr.Max.y),
+                                    rgb(0xffffff, 70));
                     for (int k = 1; k < rows_; k++)
-                        dl->AddLine(ImVec2(sr.Min.x, sr.Min.y + k * ch * z), ImVec2(sr.Max.x, sr.Min.y + k * ch * z), rgb(0xffffff, 70));
+                        dl->AddLine(ImVec2(sr.Min.x, sr.Min.y + k * ch * z), ImVec2(sr.Max.x, sr.Min.y + k * ch * z),
+                                    rgb(0xffffff, 70));
                     auto cellRect = [&](int k) {
                         const ImVec2 m(sr.Min.x + (k % cols) * cw * z, sr.Min.y + (k / cols) * ch * z);
                         return ImRect(m, m + ImVec2(cw * z, ch * z));
                     };
-                    for (int k = 0; k < cells && k < 256; k++) nameRect("ui.sheetcell/" + std::to_string(k), cellRect(k));
+                    for (int k = 0; k < cells && k < 256; k++)
+                        nameRect("ui.sheetcell/" + std::to_string(k), cellRect(k));
                     const Hit h = interact("ui.sheetcells", sr);
                     if (h.hovered) {
                         const ImVec2 m = ImGui::GetIO().MousePos;
@@ -395,10 +442,11 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
                 std::fflush(stdout);
             }
             if (e.sheet.empty()) {
-                ImRect pf = rows.row("ltex", "Texture",
-                                     tri ? "Empty for a plain colour, or a project-relative image file. Browse copies one from outside "
-                                           "into textures/."
-                                         : "A project-relative image file. Browse copies one from outside into textures/.");
+                ImRect pf = rows.row(
+                    "ltex", "Texture",
+                    tri ? "Empty for a plain colour, or a project-relative image file. Browse copies one from outside "
+                          "into textures/."
+                        : "A project-relative image file. Browse copies one from outside into textures/.");
                 std::string p;
                 ImRect tfield(pf.Min, ImVec2(pf.Max.x - size::field - space::xs, pf.Max.y));
                 const ImRect browse(ImVec2(pf.Max.x - size::field, pf.Min.y), pf.Max);
@@ -407,7 +455,8 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
                 textureField.rect.ClipWith(ImRect(dl->GetClipRectMin(), dl->GetClipRectMax()));
                 textureField.canvas = c, textureField.element = ei;
                 nameRect("ui.texbrowse", browse);
-                textField("tex", tfield, e.texture, "textures/hud.png", forElement(doc, c, ei, [c, ei](editor::Document& d, const std::string& p) {
+                textField("tex", tfield, e.texture, "textures/hud.png",
+                          forElement(doc, c, ei, [c, ei](editor::Document& d, const std::string& p) {
                               uic::editElement(d, c, ei, [&](UIElement& el) { el.texture = p; });
                           }));
                 if (iconButton("texbrowse", browse, icon::folderOpen, false, "Pick an image")) {
@@ -419,17 +468,20 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
                     // It opens in the project, where the textures are (#160).
                     const std::u8string root8 = doc.projectRoot().u8string();
                     const std::string root(root8.begin(), root8.end());
-                    ui::showOpenFileDialog("ui-texture", onTexturePicked, nullptr, images, 1, root.empty() ? nullptr : root.c_str(), false);
+                    ui::showOpenFileDialog("ui-texture", onTexturePicked, nullptr, images, 1,
+                                           root.empty() ? nullptr : root.c_str(), false);
                 }
                 if (!e.texture.empty()) {
                     const uic::Assets::Texture& t = m_assets.texture(e.texture, e.bitDepth, e.cutout);
                     if (t.error.empty() && t.width > 0) {
                         char info[64];
                         std::snprintf(info, sizeof info, "%d x %d texels", t.width, t.height);
-                        text(dl, ImVec2(x0 + space::sm + rows.lw, rows.y - 4), f.regular, type::caption, color::textFaint, info);
+                        text(dl, ImVec2(x0 + space::sm + rows.lw, rows.y - 4), f.regular, type::caption,
+                             color::textFaint, info);
                         const uic::Rect lr = uic::layout(e, s);
                         if ((lr.w != t.width || lr.h != t.height) &&
-                            button("native", ImVec2(x1 - space::sm - 120, rows.y - 8), nullptr, "Native size", ButtonKind::Ghost, nullptr,
+                            button("native", ImVec2(x1 - space::sm - 120, rows.y - 8), nullptr, "Native size",
+                                   ButtonKind::Ghost, nullptr,
                                    "Sets the size to the texture's, one texel per screen pixel."))
                             uic::editElement(doc, c, ei, [&](UIElement& el) {
                                 uic::Rect q = uic::layout(el, m_screen);
@@ -441,21 +493,35 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
                     }
                 }
                 if (!tri || !e.texture.empty()) {
-                    ImRect bf = rows.row("lbpp", "Bit depth", "4 and 8 bpp use a palette (16 and 256 colours) and less VRAM.");
-                    const int cur = e.bitDepth == splash::BitDepth::Bpp4 ? 0 : e.bitDepth == splash::BitDepth::Bpp8 ? 1 : 2;
-                    const int picked = dropdownMenu("bpp", bf, nullptr, cur == 0 ? "4 bpp" : cur == 1 ? "8 bpp" : "16 bpp", {"4 bpp", "8 bpp", "16 bpp"}, cur);
+                    ImRect bf =
+                        rows.row("lbpp", "Bit depth", "4 and 8 bpp use a palette (16 and 256 colours) and less VRAM.");
+                    const int cur = e.bitDepth == splash::BitDepth::Bpp4   ? 0
+                                    : e.bitDepth == splash::BitDepth::Bpp8 ? 1
+                                                                           : 2;
+                    const int picked = dropdownMenu("bpp", bf, nullptr,
+                                                    cur == 0   ? "4 bpp"
+                                                    : cur == 1 ? "8 bpp"
+                                                               : "16 bpp",
+                                                    {"4 bpp", "8 bpp", "16 bpp"}, cur);
                     if (picked >= 0 && picked != cur)
                         uic::editElement(doc, c, ei, [&](UIElement& el) {
-                            el.bitDepth = picked == 0 ? splash::BitDepth::Bpp4 : picked == 1 ? splash::BitDepth::Bpp8 : splash::BitDepth::Bpp16;
+                            el.bitDepth = picked == 0   ? splash::BitDepth::Bpp4
+                                          : picked == 1 ? splash::BitDepth::Bpp8
+                                                        : splash::BitDepth::Bpp16;
                         });
-                    ImRect cf = rows.row("lcut", "Cutout", "Transparent texels (alpha under half) are left out instead of drawn black.");
-                    if (toggle("cut", ImRect(ImVec2(cf.Min.x, cf.GetCenter().y - 8), ImVec2(cf.Min.x + 30, cf.GetCenter().y + 8)), e.cutout))
+                    ImRect cf = rows.row("lcut", "Cutout",
+                                         "Transparent texels (alpha under half) are left out instead of drawn black.");
+                    if (toggle(
+                            "cut",
+                            ImRect(ImVec2(cf.Min.x, cf.GetCenter().y - 8), ImVec2(cf.Min.x + 30, cf.GetCenter().y + 8)),
+                            e.cutout))
                         uic::editElement(doc, c, ei, [](UIElement& el) { el.cutout = !el.cutout; });
                 }
                 if (!e.texture.empty()) {
                     // What the console will show, next to the source, at the bit depth
                     // and cutout above: like the mesh inspector, after its settings.
-                    rows.y += texturePreview(m_texPreview, dl, x0 + space::sm, x1 - space::sm, rows.y, doc, e.texture, e.bitDepth, e.cutout) +
+                    rows.y += texturePreview(m_texPreview, dl, x0 + space::sm, x1 - space::sm, rows.y, doc, e.texture,
+                                             e.bitDepth, e.cutout) +
                               space::sm;
                     if (reportLayout && m_texPreview.shown != m_texPreviewReported) {
                         // Scripted tests: what the preview shows when that changes.
@@ -489,13 +555,15 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
                         };
                     };
                     pair(("uv" + std::to_string(i)).c_str(), kUv[i],
-                         "The texel of the texture under this point. Until one is set, the texture lies over the rect and the points cut "
+                         "The texel of the texture under this point. Until one is set, the texture lies over the rect "
+                         "and the points cut "
                          "their triangle out of it.",
-                         int(std::lround(uv[size_t(i)][0] * float(tw))), int(std::lround(uv[size_t(i)][1] * float(th))), "U", "V",
-                         setUv(0, tw), setUv(1, th));
+                         int(std::lround(uv[size_t(i)][0] * float(tw))), int(std::lround(uv[size_t(i)][1] * float(th))),
+                         "U", "V", setUv(0, tw), setUv(1, th));
                 }
                 if (e.uv) {
-                    if (button("ui.uvreset", ImVec2(x1 - space::sm - 140, rows.y), nullptr, "Lay over the rect", ButtonKind::Ghost, nullptr,
+                    if (button("ui.uvreset", ImVec2(x1 - space::sm - 140, rows.y), nullptr, "Lay over the rect",
+                               ButtonKind::Ghost, nullptr,
                                "The texture lies over the rect again and the points cut their triangle out of it."))
                         uic::editElement(doc, c, ei, [](UIElement& el) { el.uv.reset(); });
                     rows.y += 30;
@@ -503,21 +571,26 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
             }
             static const char* const kColour[] = {"Colour A", "Colour B", "Colour C"};
             for (int i = 0; i < 3; i++)
-                m_colourOpen |= colourRow(doc, rows, ("vc" + std::to_string(i)).c_str(), kColour[i],
-                                          "Multiplies the colour below by this / 128 at the point: #808080 leaves it as it is, white doubles "
-                                          "it. Different ones shade across the triangle.",
-                                          e.vertexColors[size_t(i)],
-                                          [i](UIElement& el, const std::array<float, 3>& v) { el.vertexColors[size_t(i)] = v; }, c, {ei});
+                m_colourOpen |= colourRow(
+                    doc, rows, ("vc" + std::to_string(i)).c_str(), kColour[i],
+                    "Multiplies the colour below by this / 128 at the point: #808080 leaves it as it is, white doubles "
+                    "it. Different ones shade across the triangle.",
+                    e.vertexColors[size_t(i)],
+                    [i](UIElement& el, const std::array<float, 3>& v) { el.vertexColors[size_t(i)] = v; }, c, {ei});
         }
         if (e.type == UIElementType::Progress) {
-            ImRect vf = rows.row("lval", "Value", "How full the bar is, 0 to 100. Lua's UI.SetProgress changes it while playing.");
+            ImRect vf = rows.row("lval", "Value",
+                                 "How full the bar is, 0 to 100. Lua's UI.SetProgress changes it while playing.");
             number("val", vf, e.value, "%", 0, nullptr, [](UIElement& el, int v) { el.value = v; });
             m_colourOpen |= colourRow(doc, rows, "bg", "Background", "The empty part of the bar.", e.background,
                                       [](UIElement& el, const std::array<float, 3>& v) { el.background = v; }, c, {ei});
         }
         const bool tinted = e.type == UIElementType::Image ||
                             (e.type == UIElementType::Triangle && !(e.texture.empty() && e.sheet.empty()));
-        m_colourOpen |= colourRow(doc, rows, "col", tinted ? "Tint" : e.type == UIElementType::Progress ? "Fill" : "Colour",
+        m_colourOpen |= colourRow(doc, rows, "col",
+                                  tinted                              ? "Tint"
+                                  : e.type == UIElementType::Progress ? "Fill"
+                                                                      : "Colour",
                                   tinted ? "Multiplies the texture by colour/128: #808080 shows it as it is."
                                          : "Cut to 15-bit colour on the PS1, as the preview shows.",
                                   e.color, [](UIElement& el, const std::array<float, 3>& v) { el.color = v; }, c, {ei});

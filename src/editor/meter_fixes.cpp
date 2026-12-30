@@ -22,18 +22,24 @@ namespace editor {
 
 size_t meterUsed(FixMeter m, const splash::ExportStats& s) {
     switch (m) {
-        case FixMeter::Vram: return splash::vramBudget(s).used;
-        case FixMeter::Ram: return splash::ramBudget(s).used;
-        case FixMeter::Tris: return splash::triangleBudget(s).used;
+        case FixMeter::Vram:
+            return splash::vramBudget(s).used;
+        case FixMeter::Ram:
+            return splash::ramBudget(s).used;
+        case FixMeter::Tris:
+            return splash::triangleBudget(s).used;
     }
     return 0;
 }
 
 const char* meterName(FixMeter m) {
     switch (m) {
-        case FixMeter::Vram: return "vram";
-        case FixMeter::Ram: return "ram";
-        case FixMeter::Tris: return "tris";
+        case FixMeter::Vram:
+            return "vram";
+        case FixMeter::Ram:
+            return "ram";
+        case FixMeter::Tris:
+            return "tris";
     }
     return "";
 }
@@ -194,8 +200,8 @@ int nodeShare(int target, int own, long long nodeTotal) {
 // the Triangles target that brings it to half, and what the importer's
 // simplifier then leaves of every mesh of the model in view. Otherwise
 // `model` stays empty and `detail` says why.
-void planSimplify(MeterFix& f, const fs::path& root, const std::map<std::string, size_t>& drawn, bool skinned, bool terrain,
-                  bool streamed) {
+void planSimplify(MeterFix& f, const fs::path& root, const std::map<std::string, size_t>& drawn, bool skinned,
+                  bool terrain, bool streamed) {
     const std::string& path = f.mesh;
     const int tris = f.triangles;
     f.simplified = tris;
@@ -212,7 +218,8 @@ void planSimplify(MeterFix& f, const fs::path& root, const std::map<std::string,
     };
     auto refuse = [&](const std::string& why) {
         halfOfDisk();
-        f.detail = (f.simplified < tris ? "Half keeps " + std::to_string(f.simplified) + " \xc2\xb7 " : std::string()) + why;
+        f.detail =
+            (f.simplified < tris ? "Half keeps " + std::to_string(f.simplified) + " \xc2\xb7 " : std::string()) + why;
     };
     if (tris < 8) {
         f.detail = "Too few to simplify";
@@ -268,7 +275,8 @@ void planSimplify(MeterFix& f, const fs::path& root, const std::map<std::string,
     // Simplified already: the next import starts from the file's triangles,
     // which the project does not hold, so what it keeps is estimated from
     // the meshes as they are.
-    f.approximate = settings.targetTriangles > 0 && (settings.sourceTriangles <= 0 || settings.targetTriangles < settings.sourceTriangles);
+    f.approximate = settings.targetTriangles > 0 &&
+                    (settings.sourceTriangles <= 0 || settings.targetTriangles < settings.sourceTriangles);
     size_t cut = 0;
     int others = 0;
     for (Part& p : parts) {
@@ -277,21 +285,25 @@ void planSimplify(MeterFix& f, const fs::path& root, const std::map<std::string,
         if (it == drawn.end() && !mine) continue;
         const int t = &p == &parts[0] ? target : nodeShare(target, p.tris, nodeTotal);
         const int left = t < p.tris ? splash::simplifyToTriangles(p.mesh, t).after : p.tris;
-        if (mine) f.simplified = left;
-        else if (left < p.tris) others++;
+        if (mine)
+            f.simplified = left;
+        else if (left < p.tris)
+            others++;
         if (it != drawn.end()) cut += size_t(p.tris - left) * it->second;
     }
     if (!streamed) f.after[int(FixMeter::Tris)] = cutBase - std::min(cut, cutBase);
     if (f.simplified >= tris) {
-        f.detail = "Simplifying keeps all " + std::to_string(tris) + ": UV seams, material edges and open borders hold them";
+        f.detail =
+            "Simplifying keeps all " + std::to_string(tris) + ": UV seams, material edges and open borders hold them";
         return;
     }
     f.model = projectPath(root, model);
     f.target = target;
-    f.detail = (f.approximate ? "Keeps about " : "Keeps ") + std::to_string(f.simplified) + " at Triangles " +
-               std::to_string(target) + " in " + utf8(model.filename()) +
-               (others > 0 ? ", and " + std::to_string(others) + (others == 1 ? " other mesh" : " other meshes") + " in view"
-                           : std::string());
+    f.detail =
+        (f.approximate ? "Keeps about " : "Keeps ") + std::to_string(f.simplified) + " at Triangles " +
+        std::to_string(target) + " in " + utf8(model.filename()) +
+        (others > 0 ? ", and " + std::to_string(others) + (others == 1 ? " other mesh" : " other meshes") + " in view"
+                    : std::string());
 }
 
 // Every file importing `model` again can write, as the project has them:
@@ -306,12 +318,14 @@ std::map<fs::path, std::optional<std::string>> modelFiles(const fs::path& root, 
     for (fs::directory_iterator it(root / "models", ec), end; !ec && it != end; it.increment(ec)) {
         const std::string f = utf8(it->path().filename()), ext = utf8(it->path().extension());
         std::error_code sec;
-        if (f.size() > name.size() && f.compare(0, name.size(), name) == 0 && (f[name.size()] == '.' || f[name.size()] == '_') &&
-            (ext == ".mesh" || ext == ".png") && it->is_regular_file(sec))
+        if (f.size() > name.size() && f.compare(0, name.size(), name) == 0 &&
+            (f[name.size()] == '.' || f[name.size()] == '_') && (ext == ".mesh" || ext == ".png") &&
+            it->is_regular_file(sec))
             out[it->path()];
     }
     ec.clear();
-    for (fs::recursive_directory_iterator it(root / "models" / fromUtf8(name), ec), end; !ec && it != end; it.increment(ec)) {
+    for (fs::recursive_directory_iterator it(root / "models" / fromUtf8(name), ec), end; !ec && it != end;
+         it.increment(ec)) {
         std::error_code sec;
         if (it->is_regular_file(sec)) out[it->path()];
     }
@@ -370,7 +384,9 @@ bool reimportWithSettings(Document& doc, const fs::path& model, const splash::Im
         }
         for (const auto& [p, bytes] : before)
             if (bytes) writeBytes(p, *bytes);
-        std::erase_if(recheck, [](const std::string& r) { return !r.ends_with(".mesh") && !r.ends_with(".png") && !r.ends_with(".anim"); });
+        std::erase_if(recheck, [](const std::string& r) {
+            return !r.ends_with(".mesh") && !r.ends_with(".png") && !r.ends_with(".anim");
+        });
         doc.refreshAssets(recheck);
     };
     auto warnings = std::make_unique<ImportWarningsCommand>();
@@ -424,7 +440,8 @@ void applyFix(splash::Scene& scene, const MeterFix& fix) {
     for (const ObjectPath& p : fix.objects)
         if (splash::Object* o = objectAt(scene, p)) fixObject(*o, fix);
     for (const auto& [c, e] : fix.uiImages)
-        if (c >= 0 && size_t(c) < scene.canvases.size() && e >= 0 && size_t(e) < scene.canvases[size_t(c)].elements.size())
+        if (c >= 0 && size_t(c) < scene.canvases.size() && e >= 0 &&
+            size_t(e) < scene.canvases[size_t(c)].elements.size())
             fixImage(scene.canvases[size_t(c)].elements[size_t(e)], fix);
     fixSheets(scene.spriteSheets, fix);
 }
@@ -438,13 +455,15 @@ bool applyFix(Document& doc, const MeterFix& fix, std::string* error) {
             for (const auto& [c, e] : fix.uiImages) byCanvas[c].push_back(e);
             std::vector<ObjectPath> objects;  // editMany makes a step for each it is given, changed or not
             for (const ObjectPath& p : fix.objects)
-                if (const splash::Object* o = doc.object(p); o && o->mesh && fixChanges(*o->mesh, fix)) objects.push_back(p);
+                if (const splash::Object* o = doc.object(p); o && o->mesh && fixChanges(*o->mesh, fix))
+                    objects.push_back(p);
             bool changed = false;
             doc.beginBatch();
             if (!objects.empty()) changed |= doc.editMany(objects, [&](splash::Object& o) { fixObject(o, fix); }) > 0;
             for (const auto& [c, idx] : byCanvas)
                 changed |= uic::editElements(doc, c, idx, [&](splash::UIElement& e, size_t) { fixImage(e, fix); });
-            if (!fix.sheets.empty()) changed |= doc.editSpriteSheets([&](std::vector<splash::SpriteSheet>& ss) { fixSheets(ss, fix); });
+            if (!fix.sheets.empty())
+                changed |= doc.editSpriteSheets([&](std::vector<splash::SpriteSheet>& ss) { fixSheets(ss, fix); });
             doc.endBatch();
             return changed;
         }
@@ -458,14 +477,15 @@ bool applyFix(Document& doc, const MeterFix& fix, std::string* error) {
             doc.editSettings([&](splash::SceneSettings& s) { fixSettings(s, fix); });
             return true;
         }
-        case MeterFix::Kind::SimplifyMesh: return applySimplify(doc, fix, error);
+        case MeterFix::Kind::SimplifyMesh:
+            return applySimplify(doc, fix, error);
     }
     return false;
 }
 
-MeterFixResult findMeterFixes(const splash::Scene& scene, const std::filesystem::path& root, const splash::VramSettings& vram,
-                              const std::function<bool()>& stop, const std::function<void(int, int)>& progress,
-                              int maxTextureTries) {
+MeterFixResult findMeterFixes(const splash::Scene& scene, const std::filesystem::path& root,
+                              const splash::VramSettings& vram, const std::function<bool()>& stop,
+                              const std::function<void(int, int)>& progress, int maxTextureTries) {
     MeterFixResult out;
     // The meters count the project's songs, and what a smaller .vram file saves depends on them.
     const std::vector<splash::SongSize> songs = splash::songSizes(root, loadDiscSettings(root).songs);
@@ -589,9 +609,10 @@ MeterFixResult findMeterFixes(const splash::Scene& scene, const std::filesystem:
             for (size_t m : g.objects) f.objects.push_back(objs[m].path);
             f.uiImages = g.images;
             f.sheets = g.sheets;
-            f.title = baseName(f.textures[0]) +
-                      (f.textures.size() > 1 ? " and " + std::to_string(f.textures.size() - 1) + " more" : std::string()) + ": " +
-                      std::to_string(bits(f.from)) + " \xe2\x86\x92 " + std::to_string(bits(f.to)) + " bpp";
+            f.title =
+                baseName(f.textures[0]) +
+                (f.textures.size() > 1 ? " and " + std::to_string(f.textures.size() - 1) + " more" : std::string()) +
+                ": " + std::to_string(bits(f.from)) + " \xe2\x86\x92 " + std::to_string(bits(f.to)) + " bpp";
             const int fits = 1 << bits(to);
             std::string who;
             auto count = [&](size_t n, const char* one, const char* many) {
@@ -600,12 +621,14 @@ MeterFixResult findMeterFixes(const splash::Scene& scene, const std::filesystem:
             count(f.objects.size(), "object", "objects");
             count(f.uiImages.size(), "UI image", "UI images");
             count(f.sheets.size(), "sprite sheet", "sprite sheets");
-            f.detail = who + (colors > 0 && colors <= fits ? std::to_string(colors) + " colours, fits " + std::to_string(fits) + " exactly"
-                                                           : std::to_string(colors) + " colours reduced to " + std::to_string(fits));
+            f.detail = who + (colors > 0 && colors <= fits
+                                  ? std::to_string(colors) + " colours, fits " + std::to_string(fits) + " exactly"
+                                  : std::to_string(colors) + " colours reduced to " + std::to_string(fits));
             texCands.push_back({std::move(f), double(texels) * (bits(g.depth) - bits(to))});
         }
     }
-    std::stable_sort(texCands.begin(), texCands.end(), [](const TexCand& a, const TexCand& b) { return a.guess > b.guess; });
+    std::stable_sort(texCands.begin(), texCands.end(),
+                     [](const TexCand& a, const TexCand& b) { return a.guess > b.guess; });
     if (int(texCands.size()) > maxTextureTries) texCands.resize(size_t(std::max(maxTextureTries, 0)));
     for (TexCand& c : texCands) cands.push_back(std::move(c.fix));
 
@@ -680,8 +703,9 @@ MeterFixResult findMeterFixes(const splash::Scene& scene, const std::filesystem:
         } catch (const std::exception&) {
         }
     }
-    std::stable_sort(meshes.begin(), meshes.end(),
-                     [](const MeshCand& a, const MeshCand& b) { return size_t(a.tris) * a.drawn > size_t(b.tris) * b.drawn; });
+    std::stable_sort(meshes.begin(), meshes.end(), [](const MeshCand& a, const MeshCand& b) {
+        return size_t(a.tris) * a.drawn > size_t(b.tris) * b.drawn;
+    });
     if (meshes.size() > 5) meshes.resize(5);
     // A streamed world's view count is not the sum of its meshes.
     const bool streamed = scene.settings.streamWorld;
@@ -711,10 +735,12 @@ MeterFixResult findMeterFixes(const splash::Scene& scene, const std::filesystem:
 std::vector<const MeterFix*> fixesFor(const MeterFixResult& r, FixMeter m) {
     std::vector<const MeterFix*> v;
     for (const MeterFix& f : r.fixes) {
-        if (m == FixMeter::Tris ? f.kind == MeterFix::Kind::SimplifyMesh : f.saving(m) > 0 && f.kind != MeterFix::Kind::SimplifyMesh)
+        if (m == FixMeter::Tris ? f.kind == MeterFix::Kind::SimplifyMesh
+                                : f.saving(m) > 0 && f.kind != MeterFix::Kind::SimplifyMesh)
             v.push_back(&f);
     }
-    std::stable_sort(v.begin(), v.end(), [m](const MeterFix* a, const MeterFix* b) { return a->saving(m) > b->saving(m); });
+    std::stable_sort(v.begin(), v.end(),
+                     [m](const MeterFix* a, const MeterFix* b) { return a->saving(m) > b->saving(m); });
     return v;
 }
 

@@ -1,13 +1,12 @@
 #include "audio.hh"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstring>
-#include <stdexcept>
-
-#include <cctype>
 #include <fstream>
 #include <iterator>
+#include <stdexcept>
 
 #define DR_WAV_IMPLEMENTATION
 #include "dr_wav.h"
@@ -18,7 +17,6 @@
 // The implementation is compiled in vorbis.c.
 #define STB_VORBIS_HEADER_ONLY
 #include "stb_vorbis.c"
-
 #include "supportpsx/adpcm.h"
 
 namespace splash {
@@ -39,11 +37,16 @@ AudioFormat formatOf(const std::filesystem::path& file) {
 
 const char* formatName(AudioFormat f) {
     switch (f) {
-        case AudioFormat::Wav: return "WAV or AIFF";
-        case AudioFormat::Mp3: return "MP3";
-        case AudioFormat::Flac: return "FLAC";
-        case AudioFormat::Vorbis: return "Ogg Vorbis";
-        default: return "audio";
+        case AudioFormat::Wav:
+            return "WAV or AIFF";
+        case AudioFormat::Mp3:
+            return "MP3";
+        case AudioFormat::Flac:
+            return "FLAC";
+        case AudioFormat::Vorbis:
+            return "Ogg Vorbis";
+        default:
+            return "audio";
     }
 }
 
@@ -105,7 +108,8 @@ Interleaved decodeInterleaved(const std::filesystem::path& file) {
         drmp3_free(d, nullptr);
     } else if (fmt == AudioFormat::Flac) {
         drflac_uint64 n = 0;
-        float* d = drflac_open_memory_and_read_pcm_frames_f32(bytes.data(), bytes.size(), &channels, &rate, &n, nullptr);
+        float* d =
+            drflac_open_memory_and_read_pcm_frames_f32(bytes.data(), bytes.size(), &channels, &rate, &n, nullptr);
         if (!d) unreadable(file, fmt);
         frames = n;
         interleaved.assign(d, d + size_t(n) * channels);
@@ -285,7 +289,7 @@ std::vector<uint8_t> encodeSpuAdpcm(const std::vector<int16_t>& pcm, bool loop) 
 
 size_t spuAdpcmBytes(size_t samples, bool loop) {
     size_t bytes = kBlockSize + (samples + kSamplesPerBlock - 1) / kSamplesPerBlock * kBlockSize;  // silent lead + data
-    if (!loop) bytes += kBlockSize;                                                             // trap
+    if (!loop) bytes += kBlockSize;                                                                // trap
     return (bytes + 63) / 64 * 64;
 }
 

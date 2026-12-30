@@ -13,7 +13,7 @@
 namespace editor {
 
 class SongSizes {
-public:
+  public:
     // Looks at the files, starts a reading when they changed and takes in one that is done. Call it
     // about once a second. True when sizes() changed.
     bool update(const std::filesystem::path& projectRoot);
@@ -21,7 +21,7 @@ public:
     const std::vector<splash::SongSize>& sizes() const { return m_sizes; }
     void wait();  // for a reading that runs (tests)
 
-private:
+  private:
     using Stamps = std::vector<std::pair<std::filesystem::path, FileStamp>>;
     Stamps m_stamps;
     std::vector<splash::SongSize> m_sizes;

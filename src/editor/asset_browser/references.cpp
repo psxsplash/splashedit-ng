@@ -1,5 +1,3 @@
-#include "editor/asset_browser.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <chrono>
@@ -11,8 +9,9 @@
 
 #include "audio.hh"
 #include "blocks.hh"
-#include "editor/document.hh"
+#include "editor/asset_browser.hh"
 #include "editor/asset_browser/internal.hh"
+#include "editor/document.hh"
 #include "import.hh"
 #include "project_file.hh"
 
@@ -76,7 +75,6 @@ void visitScenePaths(SceneT& scene, Fn fn) {
     }
 }
 
-
 }  // namespace
 
 namespace assets::detail {
@@ -103,7 +101,8 @@ void saveReferrer(const splash::Scene& s, const fs::path& file, AssetType t, con
 
 std::vector<AssetRef> sceneReferences(const splash::Scene& scene, const std::string& sceneFile) {
     std::vector<AssetRef> out;
-    visitScenePaths(scene, [&](const char* field, const std::string& names, const std::vector<int>& path, const std::string& asset) {
+    visitScenePaths(scene, [&](const char* field, const std::string& names, const std::vector<int>& path,
+                               const std::string& asset) {
         if (!asset.empty()) out.push_back({sceneFile, names, field, normal(asset), path});
     });
     return out;
@@ -135,7 +134,8 @@ int updateReferences(splash::Scene& scene, const std::vector<std::pair<std::stri
     return n;
 }
 
-void AssetReferences::update(const AssetIndex& index, const splash::Scene& open, const std::string& openFile, unsigned openRevision) {
+void AssetReferences::update(const AssetIndex& index, const splash::Scene& open, const std::string& openFile,
+                             unsigned openRevision) {
     bool changed = false;
     const std::string of = normal(openFile);
     if (openRevision != m_openRevision || of != m_openFile) {
@@ -146,7 +146,8 @@ void AssetReferences::update(const AssetIndex& index, const splash::Scene& open,
     }
     // The fonts the project shares, whether or not a scene has them: looked at
     // every second, read again when the project file changed.
-    if (const auto now = std::chrono::steady_clock::now(); index.project() != m_projectOf || now - m_projectAt > std::chrono::seconds(1)) {
+    if (const auto now = std::chrono::steady_clock::now();
+        index.project() != m_projectOf || now - m_projectAt > std::chrono::seconds(1)) {
         m_projectOf = index.project();
         m_projectAt = now;
         std::error_code ec;
@@ -212,7 +213,8 @@ std::vector<AssetRef> AssetReferences::to(const AssetIndex& index, const std::st
         for (auto it = lo; it != hi; ++it) out.push_back(*it->second);
     };
     if (e && e->type == AssetType::Folder) {
-        for (auto it = m_byAsset.lower_bound(asset + "/"); it != m_byAsset.end() && startsWith(it->first, asset + "/"); ++it)
+        for (auto it = m_byAsset.lower_bound(asset + "/"); it != m_byAsset.end() && startsWith(it->first, asset + "/");
+             ++it)
             out.push_back(*it->second);
         return out;
     }

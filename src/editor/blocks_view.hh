@@ -48,7 +48,7 @@
 namespace ui {
 
 class BlocksView {
-public:
+  public:
     // Shows `s` with nothing to undo.
     void reset(splash::BlockScript s);
     // `s` as one undoable step (the file reloaded or rewritten); false when
@@ -82,7 +82,7 @@ public:
     // While set, the text is not a block script: the tab says why instead.
     std::string error;
 
-private:
+  private:
     using Path = editor::blk::Path;
     struct Drag {
         bool on = false;
@@ -94,9 +94,9 @@ private:
     struct Press {
         bool on = false;
         bool palette = false;
-        splash::Block block;    // palette: the block as the palette shows it
-        ImVec2 blockMin;        // palette: the block's top left on screen
-        editor::blk::Hit hit;   // canvas: what it was on
+        splash::Block block;   // palette: the block as the palette shows it
+        ImVec2 blockMin;       // palette: the block's top left on screen
+        editor::blk::Hit hit;  // canvas: what it was on
         ImVec2 at;
         bool pan = false;
         ImVec2 scrollAt;
@@ -113,10 +113,10 @@ private:
     Drag m_drag;
     Press m_press;
     Path m_selected;
-    Path m_editing;   // a field being typed into
-    Path m_picking;   // a field with its list open
+    Path m_editing;             // a field being typed into
+    Path m_picking;             // a field with its list open
     bool m_pickPlayer = false;  // the list is its block's player's
-    Path m_colouring; // a colour field with its picker open
+    Path m_colouring;           // a colour field with its picker open
     std::string m_pickQuery;
     ImVec2 m_scroll{0, 0};
     float m_paletteScroll = 0;
@@ -125,7 +125,7 @@ private:
     splash::BlockScript m_checked;
     bool m_checkedAny = false;
     splash::LuaGen m_gen;
-    std::string m_luaReported;  // the scripted line last printed for it
+    std::string m_luaReported;            // the scripted line last printed for it
     std::string m_helpReported = "none";  // the op whose help the status line last showed, for scripted runs
     // Why the last rename was refused; empty when it was not.
     std::string m_varNote;

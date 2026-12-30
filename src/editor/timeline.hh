@@ -19,8 +19,8 @@ class Document;
 
 // psxsplash's limits (cutscene.hh, animation.hh) and frame rate.
 constexpr int kTimelineFps = 30;
-constexpr int kMaxCutsceneTracks = 16;   // cutscene.hh MAX_TRACKS
-constexpr int kMaxAnimationTracks = 8;   // animation.hh MAX_ANIM_TRACKS
+constexpr int kMaxCutsceneTracks = 16;  // cutscene.hh MAX_TRACKS
+constexpr int kMaxAnimationTracks = 8;  // animation.hh MAX_ANIM_TRACKS
 constexpr int kMaxTimelineKeys = 64;
 constexpr int kMaxTimelineFrame = 8191;  // 13 bits of the packed key
 // The exporter's name check (splashpack.cpp writeSequences): 1..24 UTF-16
@@ -191,9 +191,9 @@ std::string renameSeqInBlocks(const std::string& text, SeqKind kind, const std::
 std::vector<std::string> sceneScripts(const Document& doc);
 // What a rename did to the scene's scripts on disk.
 struct ScriptRenames {
-    int refs = 0;                      // calls rewritten
-    std::vector<std::string> files;    // project paths rewritten
-    std::vector<std::string> failed;   // project paths that could not be read or written
+    int refs = 0;                     // calls rewritten
+    std::vector<std::string> files;   // project paths rewritten
+    std::vector<std::string> failed;  // project paths that could not be read or written
     // Each string literal still spelling the old name in the scripts scanned,
     // "path:line" (line from 1): what the rename could not tie to a call.
     std::vector<std::string> leftovers;
@@ -211,8 +211,10 @@ bool renameTimelineEvent(Document& doc, int id, const std::string& name, ScriptR
 // `lua` with TimelineEvents.<from> and TimelineEvents["<from>"] naming `to`,
 // and a block script with its "when timeline event fires" blocks of `from`
 // changed to `to`. `count` gets how many.
-std::string renameEventInLua(const std::string& lua, const std::string& from, const std::string& to, int* count = nullptr);
-std::string renameEventInBlocks(const std::string& text, const std::string& from, const std::string& to, int* count = nullptr);
+std::string renameEventInLua(const std::string& lua, const std::string& from, const std::string& to,
+                             int* count = nullptr);
+std::string renameEventInBlocks(const std::string& text, const std::string& from, const std::string& to,
+                                int* count = nullptr);
 // Removes the sequence; the ones after it move down an index.
 bool removeSequence(Document& doc, SeqRef ref);
 // What a view that had `open` shows once `removed` is gone (call after
@@ -264,9 +266,10 @@ int duplicateTrack(Document& doc, SeqRef ref, int track, const std::string& targ
 std::vector<std::string> targetsFor(const Document& doc, splash::TrackType type);
 // Adds a key at `frame` (clamped to 0..kMaxTimelineFrame). Without `value`
 // it takes what the track's curve gives there (sample(), before the runtime's
-// rounding), so adding a key leaves the motion as it was. Returns the key, or nullopt when the frame already has one or the
-// track is full.
-std::optional<KeyRef> addKey(Document& doc, SeqRef ref, int track, int frame, std::optional<KeyValue> value = std::nullopt);
+// rounding), so adding a key leaves the motion as it was. Returns the key, or nullopt when the frame already has one or
+// the track is full.
+std::optional<KeyRef> addKey(Document& doc, SeqRef ref, int track, int frame,
+                             std::optional<KeyValue> value = std::nullopt);
 // The key on `track` at `frame`: the one there, or one added there as
 // addKey() does. nullopt for a bad track or a full one.
 std::optional<KeyRef> keyAtOrAdd(Document& doc, SeqRef ref, int track, int frame);
@@ -303,10 +306,12 @@ std::optional<Selection> pasteClipboard(Document& doc, SeqRef ref, const Timelin
 int addAudioEvent(Document& doc, SeqRef ref, int frame, const std::string& clip);
 // Replaces event `index`: frame clamped as above, volume to 0..kMaxEventVolume,
 // pan to 0..kMaxEventPan. Refused for an empty clip or no change.
-bool setAudioEvent(Document& doc, SeqRef ref, int index, splash::CutsceneAudioEvent ev, const std::string& mergeKey = {});
+bool setAudioEvent(Document& doc, SeqRef ref, int index, splash::CutsceneAudioEvent ev,
+                   const std::string& mergeKey = {});
 // A skin clip event: plays `clip` on skinned object `object` from `frame`.
 // Its index, or -1: an empty object or clip, or kMaxSkinEvents already.
-int addSkinEvent(Document& doc, SeqRef ref, int frame, const std::string& object, const std::string& clip, bool loop = false);
+int addSkinEvent(Document& doc, SeqRef ref, int frame, const std::string& object, const std::string& clip,
+                 bool loop = false);
 // Replaces skin event `index`, frame clamped. Refused for an empty object or clip or no change.
 bool setSkinEvent(Document& doc, SeqRef ref, int index, splash::SkinAnimEvent ev, const std::string& mergeKey = {});
 bool setKeyValue(Document& doc, SeqRef ref, KeyRef k, KeyValue value, const std::string& mergeKey = {});
@@ -332,11 +337,11 @@ std::optional<KeysShown> keysShown(const Document& doc, SeqRef ref, const std::v
 // 0..kMaxTimelineFrame, two would share a frame, or one would land on a key
 // that stays. Returns the keys' new addresses in the order given. Merges as
 // moveKeys() does.
-std::optional<std::vector<KeyRef>> setKeyFrames(Document& doc, SeqRef ref, const std::vector<KeyRef>& keys, const std::vector<int>& frames,
-                                                const std::string& mergeKey = {});
+std::optional<std::vector<KeyRef>> setKeyFrames(Document& doc, SeqRef ref, const std::vector<KeyRef>& keys,
+                                                const std::vector<int>& frames, const std::string& mergeKey = {});
 // Value component `c` (0..2) of each of `keys` to its own entry of `values`, one step (merging by `mergeKey`).
-bool setKeysComponent(Document& doc, SeqRef ref, const std::vector<KeyRef>& keys, int c, const std::vector<float>& values,
-                      const std::string& mergeKey = {});
+bool setKeysComponent(Document& doc, SeqRef ref, const std::vector<KeyRef>& keys, int c,
+                      const std::vector<float>& values, const std::string& mergeKey = {});
 // Every key's curve to `interp`, one step.
 bool setKeysInterp(Document& doc, SeqRef ref, const std::vector<KeyRef>& keys, splash::Interp interp);
 // Clamped to 1..kMaxTimelineFrame. Keys past the end stay (the runtime stops
@@ -415,9 +420,9 @@ struct ObjectPose {
     // SkinnedAnim.Play started the clip (the fade frame k is min(frames, N)).
     // The Scene view draws the mesh bent by the bones the engine computes.
     struct Skin {
-        int clip = 0;        // index into the skin's clips
-        uint16_t frames = 0;  // 30 fps frames since the clip started
-        int fromClip = -1;   // -1: no crossfade
+        int clip = 0;             // index into the skin's clips
+        uint16_t frames = 0;      // 30 fps frames since the clip started
+        int fromClip = -1;        // -1: no crossfade
         uint16_t fromFrames = 0;  // how long the clip faded from had played when this one started
         uint16_t fadeFrames = 0;  // N, 30 fps frames
         bool operator==(const Skin&) const = default;
@@ -427,26 +432,26 @@ struct ObjectPose {
 };
 // A runtime point light's tracks.
 struct LightPose {
-    std::optional<splash::Vec3> position;        // world units, world space
-    std::optional<std::array<float, 3>> color;   // 0..1
+    std::optional<splash::Vec3> position;       // world units, world space
+    std::optional<std::array<float, 3>> color;  // 0..1
     std::optional<float> intensity;
-    std::optional<float> radius;                 // world units: the light's range
+    std::optional<float> radius;  // world units: the light's range
     std::optional<bool> enabled;
     bool operator==(const LightPose&) const = default;
 };
 // The screen effect tracks: what the console draws over the picture.
 struct ScreenPose {
-    std::optional<float> fade;                       // 0..1 of the fade colour
-    std::optional<std::array<float, 3>> fadeColor;   // 0..1
-    std::optional<float> letterbox;                  // bar height, screen pixels
-    std::optional<float> shake;                      // amplitude, screen pixels
+    std::optional<float> fade;                      // 0..1 of the fade colour
+    std::optional<std::array<float, 3>> fadeColor;  // 0..1
+    std::optional<float> letterbox;                 // bar height, screen pixels
+    std::optional<float> shake;                     // amplitude, screen pixels
     std::optional<bool> trail;
     bool empty() const { return !fade && !fadeColor && !letterbox && !shake && !trail; }
     bool operator==(const ScreenPose&) const = default;
 };
 struct Preview {
-    std::map<std::string, ObjectPose> objects;  // by track target (object name)
-    std::map<std::string, LightPose> lights;    // by track target (the light's object name)
+    std::map<std::string, ObjectPose> objects;   // by track target (object name)
+    std::map<std::string, LightPose> lights;     // by track target (the light's object name)
     std::optional<splash::Vec3> cameraPosition;  // world units
     std::optional<splash::Vec3> cameraRotation;  // degrees
     std::optional<float> cameraH;                // projection H, 1..1024

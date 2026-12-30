@@ -73,8 +73,8 @@ void testRelayMixedRoom() {
     for (auto& [c, bytes] : out) (c == cs ? sio : raw).encode(bytes.data(), bytes.size(), c == cs ? toSio : toRaw);
     fs = readSio(toSio);
     fr = readRaw(toRaw);
-    CHECK(fs.size() == 1 && fs[0].type == rl::Snapshot && fr.size() == 1 && fr[0].type == rl::Snapshot && fs[0].payload == fr[0].payload &&
-          !fs[0].payload.empty() && fs[0].payload[0] == 2);  // 2 avatars
+    CHECK(fs.size() == 1 && fs[0].type == rl::Snapshot && fr.size() == 1 && fr[0].type == rl::Snapshot &&
+          fs[0].payload == fr[0].payload && !fs[0].payload.empty() && fs[0].payload[0] == 2);  // 2 avatars
 }
 
 // The server on a socket: three clients speaking redux's wire get slots 1, 2
@@ -123,17 +123,19 @@ void testRelaySocket() {
     }
     const std::vector<rl::Connection> conns = relay.connections();
     CHECK(conns.size() == 3);
-    for (size_t i = 0; i < conns.size(); ++i) CHECK(conns[i].index == int(i + 1) && conns[i].slot == i + 1 && conns[i].joined);
+    for (size_t i = 0; i < conns.size(); ++i)
+        CHECK(conns[i].index == int(i + 1) && conns[i].slot == i + 1 && conns[i].joined);
     CHECK(relay.packetCount() >= 6);
     for (int s : socks) close(s);
     relay.stop();
     CHECK(!relay.running() && relay.packets().size() >= 6);  // kept for the Network view
-    CHECK(relay.rawPort() == 0);  // not asked for
+    CHECK(relay.rawPort() == 0);                             // not asked for
 
     // The raw port too: a SIO1 client and a raw PSNL stream share one room.
     // One another server holds is reported, and the relay runs without it.
     std::string rawErr;
-    CHECK(relay.start(&err, uint16_t(0), &rawErr) && relay.rawPort() != 0 && relay.rawPort() != relay.port() && rawErr.empty());
+    CHECK(relay.start(&err, uint16_t(0), &rawErr) && relay.rawPort() != 0 && relay.rawPort() != relay.port() &&
+          rawErr.empty());
     auto dial = [](uint16_t port) {
         const int s = socket(AF_INET, SOCK_STREAM, 0);
         sockaddr_in a{};
@@ -149,7 +151,8 @@ void testRelaySocket() {
     CHECK(send(ss, wire.data(), wire.size(), 0) == ssize_t(wire.size()));
     const int rs = dial(relay.rawPort());
     const std::vector<uint8_t> hello = helloFrame(0xBEEF);
-    CHECK(send(rs, hello.data(), 5, 0) == 5 && send(rs, hello.data() + 5, hello.size() - 5, 0) == ssize_t(hello.size() - 5));
+    CHECK(send(rs, hello.data(), 5, 0) == 5 &&
+          send(rs, hello.data() + 5, hello.size() - 5, 0) == ssize_t(hello.size() - 5));
     std::optional<rl::HelloAckPayload> rawAck;
     {
         rl::FrameParser p;

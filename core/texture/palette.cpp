@@ -1,8 +1,8 @@
 #include <cctype>
 #include <cstdlib>
 #include <fstream>
-#include <sstream>
 #include <nlohmann/json.hpp>
+#include <sstream>
 #include <stdexcept>
 
 #include "texture/internal.hh"
@@ -94,7 +94,8 @@ PaletteSidecar parsePaletteSidecar(const std::string& text, const std::filesyste
         for (auto& [key, v] : j["entries"].items()) {
             char* end = nullptr;
             long idx = std::strtol(key.c_str(), &end, 10);
-            if (key.empty() || *end || idx < 0 || idx > 255) paletteError(sidecar, "entry \"" + key + "\" is not an index 0..255");
+            if (key.empty() || *end || idx < 0 || idx > 255)
+                paletteError(sidecar, "entry \"" + key + "\" is not an index 0..255");
             std::string hex;
             bool stp = false;
             if (v.is_string()) {
@@ -102,11 +103,13 @@ PaletteSidecar parsePaletteSidecar(const std::string& text, const std::filesyste
             } else if (v.is_object() && v.contains("color") && v["color"].is_string()) {
                 hex = v["color"].get<std::string>();
                 if (v.contains("stp")) {
-                    if (!v["stp"].is_boolean()) paletteError(sidecar, "entry " + key + ": \"stp\" must be true or false");
+                    if (!v["stp"].is_boolean())
+                        paletteError(sidecar, "entry " + key + ": \"stp\" must be true or false");
                     stp = v["stp"].get<bool>();
                 }
             } else {
-                paletteError(sidecar, "entry " + key + " must be \"#rrggbb\" or {\"color\": \"#rrggbb\", \"stp\": bool}");
+                paletteError(sidecar,
+                             "entry " + key + " must be \"#rrggbb\" or {\"color\": \"#rrggbb\", \"stp\": bool}");
             }
             int r, g, b;
             if (!parseHex(hex, r, g, b)) paletteError(sidecar, "entry " + key + ": \"" + hex + "\" is not #rrggbb");
@@ -145,7 +148,8 @@ std::vector<ClutCycle> resolveCycles(const std::vector<PaletteCycleSpec>& specs,
                                  std::to_string(s.count) + ")";
         if (s.first < 0 || s.count < 2) throw std::runtime_error(what + ": needs first >= 0 and count >= 2");
         if (size_t(s.first) + size_t(s.count) > paletteSize)
-            throw std::runtime_error(what + ": runs past the palette, which has " + std::to_string(paletteSize) + " entries");
+            throw std::runtime_error(what + ": runs past the palette, which has " + std::to_string(paletteSize) +
+                                     " entries");
         if (s.direction != 1 && s.direction != -1) throw std::runtime_error(what + ": direction must be 1 or -1");
         if (!(s.stepSeconds > 0)) throw std::runtime_error(what + ": stepSeconds must be above 0");
         const double units = std::round(s.stepSeconds * kClutCyclePeriodHz);
@@ -171,11 +175,13 @@ std::vector<uint16_t> readPaletteFile(const std::filesystem::path& f) {
     std::vector<uint16_t> out;
     if (ext == ".act") {
         std::string d = readText(f);
-        if (d.size() != 768 && d.size() != 772) paletteError(f, "an .act palette is 768 or 772 bytes, not " + std::to_string(d.size()));
+        if (d.size() != 768 && d.size() != 772)
+            paletteError(f, "an .act palette is 768 or 772 bytes, not " + std::to_string(d.size()));
         size_t n = 256;
         if (d.size() == 772) n = size_t((uint8_t(d[768]) << 8) | uint8_t(d[769]));
         if (n == 0 || n > 256) n = 256;
-        for (size_t i = 0; i < n; i++) out.push_back(rgbWord(uint8_t(d[i * 3]), uint8_t(d[i * 3 + 1]), uint8_t(d[i * 3 + 2])));
+        for (size_t i = 0; i < n; i++)
+            out.push_back(rgbWord(uint8_t(d[i * 3]), uint8_t(d[i * 3 + 1]), uint8_t(d[i * 3 + 2])));
     } else if (ext == ".pal") {
         auto ls = lines(readText(f));
         if (ls.size() < 3 || ls[0] != "JASC-PAL") paletteError(f, "not a JASC palette (first line JASC-PAL)");
@@ -185,7 +191,8 @@ std::vector<uint16_t> readPaletteFile(const std::filesystem::path& f) {
         if (ls.size() < size_t(3 + n)) paletteError(f, "says " + std::to_string(n) + " colours but has fewer lines");
         for (long i = 0; i < n; i++) {
             int r, g, b;
-            if (!rgbLine(ls[size_t(3 + i)], r, g, b)) paletteError(f, "line " + std::to_string(4 + i) + " is not \"r g b\"");
+            if (!rgbLine(ls[size_t(3 + i)], r, g, b))
+                paletteError(f, "line " + std::to_string(4 + i) + " is not \"r g b\"");
             out.push_back(rgbWord(r, g, b));
         }
     } else if (ext == ".gpl") {
@@ -204,8 +211,10 @@ std::vector<uint16_t> readPaletteFile(const std::filesystem::path& f) {
         for (size_t i = 0; i < d.size(); i += 2) out.push_back(uint16_t(uint8_t(d[i]) | (uint8_t(d[i + 1]) << 8)));
     } else if (ext == ".png") {
         Image img = loadImage(f);
-        if (img.height != 1) paletteError(f, "a PNG palette is a strip one pixel high, not " + std::to_string(img.height));
-        for (const Image::Px& p : img.pixels) out.push_back(p.a < kCutoutAlpha ? uint16_t(0) : opaqueWord(p.r, p.g, p.b));
+        if (img.height != 1)
+            paletteError(f, "a PNG palette is a strip one pixel high, not " + std::to_string(img.height));
+        for (const Image::Px& p : img.pixels)
+            out.push_back(p.a < kCutoutAlpha ? uint16_t(0) : opaqueWord(p.r, p.g, p.b));
     } else {
         paletteError(f, "unknown palette format (.act, .pal, .gpl, .bin or .png)");
     }
@@ -250,7 +259,8 @@ void applyPaletteSidecar(PsxTexture& t, const PaletteSidecar& side, const std::f
     }
 }
 
-PsxTexture convertTextureWithSidecar(const Image& img, BitDepth depth, bool cutout, const std::filesystem::path& imagePath) {
+PsxTexture convertTextureWithSidecar(const Image& img, BitDepth depth, bool cutout,
+                                     const std::filesystem::path& imagePath) {
     const std::filesystem::path sc = paletteSidecarPath(imagePath);
     std::error_code ec;
     if (!std::filesystem::exists(sc, ec)) return convertTexture(img, depth, cutout);
@@ -277,15 +287,18 @@ std::string paletteSidecarJson(const PaletteSidecar& side) {
         for (const auto& [idx, word] : side.entries) {
             // Black is 0x8000 whatever "stp" says (rgbWord), so only a coloured word spells it out.
             const bool stp = (word & 0x8000) && (word & 0x7fff);
-            if (stp) e[std::to_string(idx)] = {{"color", paletteWordHex(word)}, {"stp", true}};
-            else e[std::to_string(idx)] = paletteWordHex(word);
+            if (stp)
+                e[std::to_string(idx)] = {{"color", paletteWordHex(word)}, {"stp", true}};
+            else
+                e[std::to_string(idx)] = paletteWordHex(word);
         }
         j["entries"] = e;
     }
     if (!side.cycles.empty()) {
         nlohmann::ordered_json c = nlohmann::ordered_json::array();
         for (const PaletteCycleSpec& s : side.cycles)
-            c.push_back({{"first", s.first}, {"count", s.count}, {"stepSeconds", s.stepSeconds}, {"direction", s.direction}});
+            c.push_back(
+                {{"first", s.first}, {"count", s.count}, {"stepSeconds", s.stepSeconds}, {"direction", s.direction}});
         j["cycles"] = c;
     }
     return j.dump(2) + "\n";
@@ -297,7 +310,8 @@ int clutCycleStepAt(const ClutCycle& c, double seconds) {
     return int(std::fmod(steps, double(c.count)));
 }
 
-std::vector<uint16_t> cycledPalette(const std::vector<uint16_t>& base, const std::vector<ClutCycle>& cycles, double seconds) {
+std::vector<uint16_t> cycledPalette(const std::vector<uint16_t>& base, const std::vector<ClutCycle>& cycles,
+                                    double seconds) {
     std::vector<uint16_t> out = base;
     for (const ClutCycle& c : cycles) {
         if (c.count < 2 || size_t(c.first) + c.count > base.size()) continue;
@@ -308,6 +322,5 @@ std::vector<uint16_t> cycledPalette(const std::vector<uint16_t>& base, const std
     }
     return out;
 }
-
 
 }  // namespace splash

@@ -38,7 +38,8 @@ SimplerMesh makeSimplerMesh(const fs::path& project, const std::string& path, in
         out.before = r.before, out.after = r.after;
         if (r.after == 0 || r.after * 10 > r.before * 9) {
             out.error = "Simplifying keeps " + std::to_string(r.after) + " of its " + std::to_string(r.before) +
-                        " triangles: texture seams, material edges and open borders hold them. Model a simpler one and pick it instead.";
+                        " triangles: texture seams, material edges and open borders hold them. Model a simpler one and "
+                        "pick it instead.";
             return out;
         }
         splash::recomputeNormals(mesh, 60);
@@ -70,7 +71,8 @@ std::string lodBlocker(const Document& doc, const ObjectPath& path) {
     if (!o || !o->mesh) return "The object draws no mesh";
     if (o->terrain) return "A terrain has no levels of detail";
     if (o->skin) return "A skinned mesh has no levels of detail";
-    if (o->mesh->lods.size() >= splash::kMaxLodLevels) return "At most " + std::to_string(splash::kMaxLodLevels) + " levels";
+    if (o->mesh->lods.size() >= splash::kMaxLodLevels)
+        return "At most " + std::to_string(splash::kMaxLodLevels) + " levels";
     const std::string& last = o->mesh->lods.empty() ? o->mesh->mesh : o->mesh->lods.back().mesh;
     const MeshInfo* mi = doc.mesh(last);
     if (!mi || mi->status != AssetStatus::Ok) return "Its mesh could not be read";

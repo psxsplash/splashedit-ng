@@ -1,5 +1,3 @@
-#include "editor/asset_browser.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -10,9 +8,10 @@
 
 #include "audio.hh"
 #include "blocks.hh"
+#include "editor/asset_browser.hh"
+#include "editor/asset_browser/internal.hh"
 #include "editor/document.hh"
 #include "editor/file_swaps.hh"
-#include "editor/asset_browser/internal.hh"
 #include "import.hh"
 #include "project_file.hh"
 
@@ -32,8 +31,10 @@ std::string moveAll(const fs::path& root, const std::vector<std::pair<std::strin
         fs::create_directories(to.parent_path(), ec);
         ec.clear();
         const fs::path from = root / fromUtf8(moves[i].first);
-        if (fs::exists(to, ec) && !fs::equivalent(from, to, ec)) ec = std::make_error_code(std::errc::file_exists);
-        else fs::rename(from, to, ec);
+        if (fs::exists(to, ec) && !fs::equivalent(from, to, ec))
+            ec = std::make_error_code(std::errc::file_exists);
+        else
+            fs::rename(from, to, ec);
         if (ec) {
             const std::string why = "could not move " + moves[i].first + " to " + moves[i].second + ": " + ec.message();
             for (size_t j = i; j-- > 0;) {
@@ -46,7 +47,8 @@ std::string moveAll(const fs::path& root, const std::vector<std::pair<std::strin
     return {};
 }
 
-std::vector<std::pair<std::string, std::string>> reversed(const std::vector<std::pair<std::string, std::string>>& moves) {
+std::vector<std::pair<std::string, std::string>> reversed(
+    const std::vector<std::pair<std::string, std::string>>& moves) {
     std::vector<std::pair<std::string, std::string>> r;
     for (size_t i = moves.size(); i-- > 0;) r.push_back({moves[i].second, moves[i].first});
     return r;
@@ -100,7 +102,8 @@ class AssetFilesCommand : public Command {
         if (!m_first) {
             if (std::string why = moveAll(root, moves); !why.empty()) g_historyError = "Redo: " + why;
             if (moveProjectFonts(root, moves) < 0) g_historyError = "Redo: could not write the project file";
-            if (swap && !writeBytes(root / fromUtf8(swap->path), swap->after)) g_historyError = "Redo: could not write " + swap->path;
+            if (swap && !writeBytes(root / fromUtf8(swap->path), swap->after))
+                g_historyError = "Redo: could not write " + swap->path;
             for (const SceneFile& s : scenes)
                 if (!writeBytes(root / fromUtf8(s.path), s.after)) g_historyError = "Redo: could not write " + s.path;
         }
@@ -114,7 +117,8 @@ class AssetFilesCommand : public Command {
     void revert(Document& doc) override {
         for (const SceneFile& s : scenes)
             if (!writeBytes(root / fromUtf8(s.path), s.before)) g_historyError = "Undo: could not write " + s.path;
-        if (swap && !writeBytes(root / fromUtf8(swap->path), swap->before)) g_historyError = "Undo: could not write " + swap->path;
+        if (swap && !writeBytes(root / fromUtf8(swap->path), swap->before))
+            g_historyError = "Undo: could not write " + swap->path;
         if (std::string why = moveAll(root, reversed(moves)); !why.empty()) g_historyError = "Undo: " + why;
         if (moveProjectFonts(root, reversed(moves)) < 0) g_historyError = "Undo: could not write the project file";
         // A trashed file back home leaves its trash folder empty.
@@ -124,6 +128,7 @@ class AssetFilesCommand : public Command {
         if (!recheck.empty()) doc.refreshAssets(recheck);
         log(reversed(moves));
     }
+
   private:
     void log(const std::vector<std::pair<std::string, std::string>>& m) {
         for (const auto& [from, to] : m) g_movedLog.push_back({root / fromUtf8(from), root / fromUtf8(to)});
@@ -244,7 +249,8 @@ AssetOp applyAssetPlan(Document& doc, const AssetIndex& index, const std::string
     return applyPlan(doc, index, openScene, plan, std::nullopt);
 }
 
-AssetOp convertBlocksToLua(Document& doc, const AssetIndex& index, const std::string& openScene, const std::string& blocksPath) {
+AssetOp convertBlocksToLua(Document& doc, const AssetIndex& index, const std::string& openScene,
+                           const std::string& blocksPath) {
     AssetOp r;
     const std::string from = normal(blocksPath);
     const fs::path root = index.project();
@@ -252,7 +258,8 @@ AssetOp convertBlocksToLua(Document& doc, const AssetIndex& index, const std::st
         r.error = "Can't convert: " + why;
         return r;
     };
-    if (lower(fs::path(fromUtf8(from)).extension().string()) != ".blocks") return refuse(from + " is not a blocks script");
+    if (lower(fs::path(fromUtf8(from)).extension().string()) != ".blocks")
+        return refuse(from + " is not a blocks script");
     const AssetEntry* e = index.find(from);
     if (!e) return refuse(from + " is not in the project any more");
     AssetFilesCommand::Swap swap;
@@ -270,7 +277,8 @@ AssetOp convertBlocksToLua(Document& doc, const AssetIndex& index, const std::st
     std::error_code ec;
     auto taken = [&](const std::string& st) {
         return fs::exists(root / fromUtf8(join(e->folder, st + ".lua")), ec) ||
-               (join(e->folder, st + ".blocks") != from && fs::exists(root / fromUtf8(join(e->folder, st + ".blocks")), ec));
+               (join(e->folder, st + ".blocks") != from &&
+                fs::exists(root / fromUtf8(join(e->folder, st + ".blocks")), ec));
     };
     std::string name = stem;
     for (int n = 2; taken(name); ++n) name = stem + "_" + std::to_string(n);

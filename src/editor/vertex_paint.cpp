@@ -1,7 +1,5 @@
 #include "editor/vertex_paint.hh"
 
-#include "facing.hh"
-
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -10,6 +8,7 @@
 #include "editor/flat_object.hh"
 #include "editor/pick.hh"
 #include "editor/vertex_ao.hh"
+#include "facing.hh"
 #include "splashpack.hh"
 #include "terrain.hh"
 
@@ -127,12 +126,13 @@ std::vector<Rgb> currentPaint(const Document& doc, const ObjectPath& path) {
     const splash::FlatObject* fo = flatOf(flats, o);
     if (!fo) return {};
     std::vector<Rgb> out;
-    for (const splash::Vec3& c : splash::exportVertexColors(flats, *fo, *m, doc.scene().settings.ambient)) out.push_back(toBytes(c));
+    for (const splash::Vec3& c : splash::exportVertexColors(flats, *fo, *m, doc.scene().settings.ambient))
+        out.push_back(toBytes(c));
     return out;
 }
 
-std::optional<PaintHit> paintHit(const Document& doc, const std::vector<ObjectPath>& paths, splash::Vec3 origin, splash::Vec3 dir,
-                                 bool cullBack, splash::Quat camera) {
+std::optional<PaintHit> paintHit(const Document& doc, const std::vector<ObjectPath>& paths, splash::Vec3 origin,
+                                 splash::Vec3 dir, bool cullBack, splash::Quat camera) {
     const std::vector<splash::FlatObject> flats = splash::flatten(doc.scene());
     const Ray ray{origin, dir};
     std::optional<PaintHit> best;
@@ -221,23 +221,28 @@ bool stepPaintStroke(PaintStroke& s, Document& doc, splash::Vec3 worldHit, splas
             const Rgb before{mix(a[0], s.brush.color[0], s.weight[i][v]), mix(a[1], s.brush.color[1], s.weight[i][v]),
                              mix(a[2], s.brush.color[2], s.weight[i][v])};
             s.weight[i][v] = w;
-            const Rgb after{mix(a[0], s.brush.color[0], w), mix(a[1], s.brush.color[1], w), mix(a[2], s.brush.color[2], w)};
+            const Rgb after{mix(a[0], s.brush.color[0], w), mix(a[1], s.brush.color[1], w),
+                            mix(a[2], s.brush.color[2], w)};
             if (before != after) changed = true, s.touched[i] = 1;
         }
     }
     if (!changed) return false;
-    doc.editEach(s.paths, [&](const ObjectPath& p, splash::Object& ob) {
-        const size_t i = size_t(std::find(s.paths.begin(), s.paths.end(), p) - s.paths.begin());
-        if (i >= s.paths.size() || !s.touched[i] || !ob.mesh) return;
-        std::vector<Rgb> layer(s.start[i].size());
-        for (size_t v = 0; v < layer.size(); v++) {
-            const Rgb& a = s.start[i][v];
-            const float w = s.weight[i][v];
-            layer[v] = {mix(a[0], s.brush.color[0], w), mix(a[1], s.brush.color[1], w), mix(a[2], s.brush.color[2], w)};
-        }
-        ob.mesh->paint = std::move(layer);
-        ob.mesh->vertexColors = splash::VertexColorMode::Painted;
-    }, kPaintStrokeKey);
+    doc.editEach(
+        s.paths,
+        [&](const ObjectPath& p, splash::Object& ob) {
+            const size_t i = size_t(std::find(s.paths.begin(), s.paths.end(), p) - s.paths.begin());
+            if (i >= s.paths.size() || !s.touched[i] || !ob.mesh) return;
+            std::vector<Rgb> layer(s.start[i].size());
+            for (size_t v = 0; v < layer.size(); v++) {
+                const Rgb& a = s.start[i][v];
+                const float w = s.weight[i][v];
+                layer[v] = {mix(a[0], s.brush.color[0], w), mix(a[1], s.brush.color[1], w),
+                            mix(a[2], s.brush.color[2], w)};
+            }
+            ob.mesh->paint = std::move(layer);
+            ob.mesh->vertexColors = splash::VertexColorMode::Painted;
+        },
+        kPaintStrokeKey);
     s.steps++;
     return true;
 }
@@ -254,7 +259,8 @@ int fillPaint(Document& doc, const std::vector<ObjectPath>& paths, Rgb color) {
         if (!paintRefusal(doc, p).empty()) continue;
         const splash::Object* o = doc.object(p);
         const size_t n = paintMesh(doc, o->mesh->mesh)->positions.size();
-        if (o->mesh->vertexColors == splash::VertexColorMode::Painted && o->mesh->paint == std::vector<Rgb>(n, color)) continue;
+        if (o->mesh->vertexColors == splash::VertexColorMode::Painted && o->mesh->paint == std::vector<Rgb>(n, color))
+            continue;
         targets.push_back(p);
         counts.push_back(n);
     }
@@ -296,7 +302,8 @@ int bakeOcclusion(Document& doc, const std::vector<ObjectPath>& paths, const Occ
         base.push_back(std::move(c));
     }
     if (targets.empty()) return 0;
-    const std::vector<float> ao = ambientOcclusion(occluderTriangles(doc, flats), positions, normals, o.distance, o.rays);
+    const std::vector<float> ao =
+        ambientOcclusion(occluderTriangles(doc, flats), positions, normals, o.distance, o.rays);
     const float strength = std::clamp(o.strength, 0.f, 1.f);
     std::vector<ObjectPath> go;
     std::vector<std::vector<Rgb>> layers;
@@ -366,11 +373,13 @@ int setPaintedModes(Document& doc, const std::vector<ObjectPath>& paths) {
 
 bool clearPaint(Document& doc, const ObjectPath& path) {
     const splash::Object* o = doc.object(path);
-    if (!o || !o->mesh || (o->mesh->paint.empty() && o->mesh->vertexColors != splash::VertexColorMode::Painted)) return false;
+    if (!o || !o->mesh || (o->mesh->paint.empty() && o->mesh->vertexColors != splash::VertexColorMode::Painted))
+        return false;
     return doc.edit(path, [](splash::Object& ob) {
         if (!ob.mesh) return;
         ob.mesh->paint.clear();
-        if (ob.mesh->vertexColors == splash::VertexColorMode::Painted) ob.mesh->vertexColors = splash::VertexColorMode::Baked;
+        if (ob.mesh->vertexColors == splash::VertexColorMode::Painted)
+            ob.mesh->vertexColors = splash::VertexColorMode::Baked;
     });
 }
 

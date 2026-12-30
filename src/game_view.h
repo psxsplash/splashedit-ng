@@ -9,11 +9,11 @@
 #include <vector>
 
 #include "editor/frame_rate.hh"
-#include "editor/tv_preview.hh"
 #include "editor/host_input.hh"
+#include "editor/tv_preview.hh"
 
 class GameView {
-public:
+  public:
     GameView() = default;
     GameView(const GameView&) = delete;
     GameView& operator=(const GameView&) = delete;
@@ -71,7 +71,7 @@ public:
         if (m_mem) editor::writeShmInput(m_mem, m_size, in);
     }
 
-private:
+  private:
     bool buildFrame(const void* header);
 
     uint8_t* m_mem = nullptr;

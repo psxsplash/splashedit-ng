@@ -1,16 +1,14 @@
-#include "editor/document.hh"
-
-#include <optional>
-
 #include <algorithm>
 #include <cmath>
 #include <exception>
 #include <functional>
+#include <optional>
 #include <system_error>
 #include <unordered_set>
 
 #include "audio.hh"
 #include "editor/catalog.hh"
+#include "editor/document.hh"
 #include "editor/document/internal.hh"
 #include "terrain.hh"
 #include "texture.hh"
@@ -60,7 +58,8 @@ bool usesPrefab(const splash::Object& o, const std::string& key) {
 // A file name made of `name`: characters a file name cannot hold become '_'.
 std::string fileStem(const std::string& name) {
     std::string s;
-    for (char c : name) s += std::string("/\\:*?\"<>|").find(c) != std::string::npos || static_cast<unsigned char>(c) < 32 ? '_' : c;
+    for (char c : name)
+        s += std::string("/\\:*?\"<>|").find(c) != std::string::npos || static_cast<unsigned char>(c) < 32 ? '_' : c;
     while (!s.empty() && (s.back() == ' ' || s.back() == '.')) s.pop_back();
     while (!s.empty() && s.front() == ' ') s.erase(s.begin());
     return s.empty() ? std::string("Prefab") : s;
@@ -130,7 +129,8 @@ std::string Document::createPrefab(const ObjectPath& path, std::string* error) {
     return rel;
 }
 
-bool Document::insertPrefab(const ObjectPath& at, const std::string& prefab, splash::Vec3 position, std::string* error) {
+bool Document::insertPrefab(const ObjectPath& at, const std::string& prefab, splash::Vec3 position,
+                            std::string* error) {
     auto failed = [&](const std::string& why) {
         if (error) *error = why;
         return false;

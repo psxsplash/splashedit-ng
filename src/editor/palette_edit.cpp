@@ -47,7 +47,8 @@ std::string range(int first, int count) { return std::to_string(first) + "-" + s
 // The sidecar file before and after one inspector edit (nullopt: no file).
 class PaletteSidecarCommand : public Command {
   public:
-    PaletteSidecarCommand(fs::path file, std::optional<std::string> before, std::optional<std::string> after, std::string key)
+    PaletteSidecarCommand(fs::path file, std::optional<std::string> before, std::optional<std::string> after,
+                          std::string key)
         : m_file(std::move(file)), m_before(std::move(before)), m_after(std::move(after)), m_key(std::move(key)) {}
     void apply(Document&) override { putFile(m_file, m_after); }
     void revert(Document&) override { putFile(m_file, m_before); }
@@ -89,8 +90,8 @@ bool paletteSidecarIsDefault(const splash::PaletteSidecar& side) {
     return !side.fromFile && side.entries.empty() && side.cycles.empty();
 }
 
-bool setPaletteSidecar(Document& doc, const fs::path& image, const splash::PaletteSidecar& side, const std::string& mergeKey,
-                       std::string* error) {
+bool setPaletteSidecar(Document& doc, const fs::path& image, const splash::PaletteSidecar& side,
+                       const std::string& mergeKey, std::string* error) {
     const fs::path sc = splash::paletteSidecarPath(image);
     std::optional<std::string> before = readFile(sc);
     std::optional<std::string> after;
@@ -128,17 +129,19 @@ CycleTiming cycleTiming(double stepSeconds) {
     return t;
 }
 
-std::string cycleProblem(const std::vector<splash::PaletteCycleSpec>& cycles, const splash::PaletteCycleSpec& c, size_t paletteSize,
-                         int replace) {
+std::string cycleProblem(const std::vector<splash::PaletteCycleSpec>& cycles, const splash::PaletteCycleSpec& c,
+                         size_t paletteSize, int replace) {
     if (replace < 0 && cycles.size() >= size_t(splash::kMaxClutCycles))
         return "A palette holds at most " + std::to_string(splash::kMaxClutCycles) + " cycles";
     if (c.count < 2) return "A cycle needs at least two entries";
     if (c.first < 0 || size_t(c.first) + size_t(c.count) > paletteSize)
-        return "Entries " + range(c.first, c.count) + " run past the palette, which has " + std::to_string(paletteSize) + " entries";
+        return "Entries " + range(c.first, c.count) + " run past the palette, which has " +
+               std::to_string(paletteSize) + " entries";
     if (c.direction != 1 && c.direction != -1) return "The direction must be forward or back";
     if (cycleTiming(c.stepSeconds).period == 0) {
         char buf[96];
-        std::snprintf(buf, sizeof buf, "The step time must be above 0 and at most %.2f s", 65535 / splash::kClutCyclePeriodHz);
+        std::snprintf(buf, sizeof buf, "The step time must be above 0 and at most %.2f s",
+                      65535 / splash::kClutCyclePeriodHz);
         return buf;
     }
     for (size_t i = 0; i < cycles.size(); i++) {

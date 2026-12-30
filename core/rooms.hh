@@ -34,7 +34,7 @@ struct RoomInputObject {
 };
 
 struct RoomCellOut {
-    Vec3 min, max;  // world, tight over the cell's triangles
+    Vec3 min, max;                              // world, tight over the cell's triangles
     uint32_t firstTriRef = 0, triRefCount = 0;  // global index into refs
 };
 

@@ -27,7 +27,7 @@ World worldOf(const Document& doc, const ObjectPath& path);
 splash::Transform localUnder(const World& p, const World& w);
 
 class EditCommand : public Command {
-public:
+  public:
     EditCommand(ObjectPath path, splash::Object before, splash::Object after, std::string key)
         : m_path(std::move(path)), m_before(std::move(before)), m_after(std::move(after)), m_key(std::move(key)) {}
     void apply(Document& doc) override { set(doc, m_after); }
@@ -39,7 +39,7 @@ public:
         return true;
     }
 
-private:
+  private:
     void set(Document& doc, const splash::Object& v) {
         if (splash::Object* o = doc.objectMut(m_path)) assignShallow(*o, v);
     }
@@ -50,7 +50,7 @@ private:
 
 // Several commands that undo and redo as one step.
 class GroupCommand : public Command {
-public:
+  public:
     explicit GroupCommand(std::vector<std::unique_ptr<Command>> parts) : m_parts(std::move(parts)) {}
     // A keyed group of edits (editMany with a merge key) on `paths`: a later
     // one with the same key on the same paths folds into it, part by part.
@@ -64,14 +64,15 @@ public:
     }
     bool merge(const Command& next) override {
         auto* n = dynamic_cast<const GroupCommand*>(&next);
-        if (!n || m_key.empty() || n->m_key != m_key || n->m_paths != m_paths || n->m_parts.size() != m_parts.size()) return false;
+        if (!n || m_key.empty() || n->m_key != m_key || n->m_paths != m_paths || n->m_parts.size() != m_parts.size())
+            return false;
         // Every part is an EditCommand with this key on the same path, so each merges.
         for (size_t i = 0; i < m_parts.size(); ++i)
             if (!m_parts[i]->merge(*n->m_parts[i])) return false;
         return true;
     }
 
-private:
+  private:
     std::vector<std::unique_ptr<Command>> m_parts;
     std::string m_key;
     std::vector<ObjectPath> m_paths;
@@ -80,7 +81,7 @@ private:
 // The selection as part of a batch: with `restore` (at the batch's front)
 // undo puts it back; without (at the end) do and redo set it.
 class SelectionCommand : public Command {
-public:
+  public:
     SelectionCommand(std::optional<ObjectPath> primary, std::vector<ObjectPath> more, bool restore)
         : m_primary(std::move(primary)), m_more(std::move(more)), m_restore(restore) {}
     void apply(Document& doc) override {
@@ -90,14 +91,14 @@ public:
         if (m_restore) doc.selectMany(m_primary, m_more);
     }
 
-private:
+  private:
     std::optional<ObjectPath> m_primary;
     std::vector<ObjectPath> m_more;
     bool m_restore;
 };
 
 class SettingsCommand : public Command {
-public:
+  public:
     SettingsCommand(splash::SceneSettings before, splash::SceneSettings after, std::string key)
         : m_before(std::move(before)), m_after(std::move(after)), m_key(std::move(key)) {}
     void apply(Document& doc) override { doc.settingsMut() = m_after; }
@@ -109,20 +110,24 @@ public:
         return true;
     }
 
-private:
+  private:
     splash::SceneSettings m_before, m_after;
     std::string m_key;
 };
 
 class SpriteSheetsCommand : public Command {
-public:
+  public:
     // `canvases`: the UI canvases before and after when a rename carried the
     // sheet field of the UI images that name the sheet (else not touched);
     // `tileset`: the tilemap's tileset name before and after, the same way.
-    SpriteSheetsCommand(std::vector<splash::SpriteSheet> before, std::vector<splash::SpriteSheet> after, std::string key,
+    SpriteSheetsCommand(std::vector<splash::SpriteSheet> before, std::vector<splash::SpriteSheet> after,
+                        std::string key,
                         std::optional<std::pair<std::vector<splash::UICanvas>, std::vector<splash::UICanvas>>> canvases,
                         std::optional<std::pair<std::string, std::string>> tileset = {})
-        : m_before(std::move(before)), m_after(std::move(after)), m_key(std::move(key)), m_canvases(std::move(canvases)),
+        : m_before(std::move(before)),
+          m_after(std::move(after)),
+          m_key(std::move(key)),
+          m_canvases(std::move(canvases)),
           m_tileset(std::move(tileset)) {}
     void apply(Document& doc) override {
         doc.sceneMut().spriteSheets = m_after;
@@ -139,17 +144,21 @@ public:
         if (!n || m_key.empty() || n->m_key != m_key) return false;
         m_after = n->m_after;
         if (n->m_canvases) {
-            if (m_canvases) m_canvases->second = n->m_canvases->second;
-            else m_canvases = n->m_canvases;
+            if (m_canvases)
+                m_canvases->second = n->m_canvases->second;
+            else
+                m_canvases = n->m_canvases;
         }
         if (n->m_tileset) {
-            if (m_tileset) m_tileset->second = n->m_tileset->second;
-            else m_tileset = n->m_tileset;
+            if (m_tileset)
+                m_tileset->second = n->m_tileset->second;
+            else
+                m_tileset = n->m_tileset;
         }
         return true;
     }
 
-private:
+  private:
     std::vector<splash::SpriteSheet> m_before, m_after;
     std::string m_key;
     std::optional<std::pair<std::vector<splash::UICanvas>, std::vector<splash::UICanvas>>> m_canvases;
@@ -158,7 +167,7 @@ private:
 
 // The scene's tilemap before and after (nullopt: none).
 class TilemapCommand : public Command {
-public:
+  public:
     TilemapCommand(std::optional<splash::Tilemap> before, std::optional<splash::Tilemap> after, std::string key)
         : m_before(std::move(before)), m_after(std::move(after)), m_key(std::move(key)) {}
     void apply(Document& doc) override { doc.sceneMut().tilemap = m_after; }
@@ -170,19 +179,20 @@ public:
         return true;
     }
 
-private:
+  private:
     std::optional<splash::Tilemap> m_before, m_after;
     std::string m_key;
 };
 
 // Inserts (forward) or removes (inverse) one object with its subtree.
 class StructureCommand : public Command {
-public:
-    StructureCommand(ObjectPath path, splash::Object obj, bool insert) : m_path(std::move(path)), m_obj(std::move(obj)), m_insert(insert) {}
+  public:
+    StructureCommand(ObjectPath path, splash::Object obj, bool insert)
+        : m_path(std::move(path)), m_obj(std::move(obj)), m_insert(insert) {}
     void apply(Document& doc) override { m_insert ? insert(doc) : remove(doc); }
     void revert(Document& doc) override { m_insert ? remove(doc) : insert(doc); }
 
-private:
+  private:
     void insert(Document& doc) {
         std::vector<splash::Object>* level = doc.childrenMut(ObjectPath(m_path.begin(), m_path.end() - 1));
         if (!level) return;
@@ -208,19 +218,21 @@ private:
 
 // Swaps one object with its subtree for another.
 class TreeCommand : public Command {
-public:
+  public:
     TreeCommand(ObjectPath path, splash::Object before, splash::Object after)
         : m_path(std::move(path)), m_before(std::move(before)), m_after(std::move(after)) {}
     void apply(Document& doc) override { set(doc, m_after); }
     void revert(Document& doc) override { set(doc, m_before); }
 
-private:
+  private:
     void set(Document& doc, const splash::Object& v) {
         splash::Object* o = doc.objectMut(m_path);
         if (!o) return;
         *o = v;
         for (std::optional<ObjectPath> p : {doc.selection(), doc.pinned()}) {
-            if (!p || p->size() <= m_path.size() || !std::equal(m_path.begin(), m_path.end(), p->begin()) || doc.object(*p)) continue;
+            if (!p || p->size() <= m_path.size() || !std::equal(m_path.begin(), m_path.end(), p->begin()) ||
+                doc.object(*p))
+                continue;
             if (p == doc.selection()) doc.selectMany(m_path, doc.moreSelected());
             if (p == doc.pinned()) doc.pin(m_path);
         }
@@ -233,13 +245,13 @@ private:
 // Moves one object with its subtree from `from` to `to` (a path in the tree
 // as it is once the object has been taken out), swapping its transform.
 class MoveCommand : public Command {
-public:
+  public:
     MoveCommand(ObjectPath from, ObjectPath to, splash::Transform before, splash::Transform after)
         : m_from(std::move(from)), m_to(std::move(to)), m_before(before), m_after(after) {}
     void apply(Document& doc) override { move(doc, m_from, m_to, m_after); }
     void revert(Document& doc) override { move(doc, m_to, m_from, m_before); }
 
-private:
+  private:
     static void move(Document& doc, const ObjectPath& a, const ObjectPath& b, const splash::Transform& t) {
         std::vector<splash::Object>* src = doc.childrenMut(ObjectPath(a.begin(), a.end() - 1));
         if (!src || static_cast<size_t>(a.back()) >= src->size()) return;

@@ -66,7 +66,8 @@ Host hostOf(const fs::path& project, const std::string& mesh) {
     try {
         h.settings = splash::loadImportSettings(h.model);
         const splash::Mesh m = splash::loadMesh(project / fromUtf8(mesh));
-        if (!m.skin) h.error = mesh + " has no skeleton";
+        if (!m.skin)
+            h.error = mesh + " has no skeleton";
         else
             for (const splash::Joint& j : m.skin->joints) h.target.joints.push_back(j.name);
     } catch (const std::exception& e) {
@@ -92,8 +93,8 @@ fs::path readPath(const fs::path& copy) {
 // skeleton and puts them in the skin's list where that source's clips were
 // (at the end when it had none), the list cut at 32 (`left` counts what fell
 // off). Throws std::runtime_error, leaving `skin` as it was.
-splash::ImportedClips importSource(const fs::path& project, const Host& h, splash::SkinComponent& skin, const std::string& source,
-                                   int& left) {
+splash::ImportedClips importSource(const fs::path& project, const Host& h, splash::SkinComponent& skin,
+                                   const std::string& source, int& left) {
     splash::ClipTarget t = h.target;
     t.folder = splash::clipFolder(fromUtf8(source));
     const std::string prefix = "models/" + t.model + "/" + t.folder + "/";
@@ -233,7 +234,8 @@ int refreshClipSources(Document& doc, const fs::path& model, std::vector<std::st
     std::vector<std::string> written;
     std::function<bool(splash::Object&)> walk = [&](splash::Object& o) {
         bool changed = false;
-        if (o.skin && std::find(o.skin->clipSources.begin(), o.skin->clipSources.end(), rel) != o.skin->clipSources.end()) {
+        if (o.skin &&
+            std::find(o.skin->clipSources.begin(), o.skin->clipSources.end(), rel) != o.skin->clipSources.end()) {
             const Host h = hostOf(project, o.mesh ? o.mesh->mesh : std::string());
             if (!h.error.empty()) {
                 if (problems) problems->push_back(o.name + ": " + h.error);
@@ -265,7 +267,8 @@ int refreshClipSources(Document& doc, const fs::path& model, std::vector<std::st
     return n;
 }
 
-bool refreshSkinSources(const fs::path& project, const std::string& mesh, splash::SkinComponent& skin, std::vector<std::string>* problems) {
+bool refreshSkinSources(const fs::path& project, const std::string& mesh, splash::SkinComponent& skin,
+                        std::vector<std::string>* problems) {
     if (skin.clipSources.empty()) return false;
     const Host h = hostOf(project, mesh);
     if (!h.error.empty()) {
@@ -291,7 +294,8 @@ bool pruneClipSources(const fs::path& project, const std::string& mesh, splash::
     const size_t was = skin.clipSources.size();
     std::erase_if(skin.clipSources, [&](const std::string& source) {
         const std::string prefix = base + splash::clipFolder(fromUtf8(source)) + "/";
-        return std::none_of(skin.clips.begin(), skin.clips.end(), [&](const std::string& c) { return c.rfind(prefix, 0) == 0; });
+        return std::none_of(skin.clips.begin(), skin.clips.end(),
+                            [&](const std::string& c) { return c.rfind(prefix, 0) == 0; });
     });
     return skin.clipSources.size() != was;
 }
@@ -367,8 +371,10 @@ std::string renameSkinClip(Document& doc, const ObjectPath& object, size_t index
     }
     if (!writeBytes(file, *anim.after)) {
         if (sidecar) {
-            if (sidecar->before) writeBytes(sidecar->path, *sidecar->before);
-            else fs::remove(sidecar->path, ec);
+            if (sidecar->before)
+                writeBytes(sidecar->path, *sidecar->before);
+            else
+                fs::remove(sidecar->path, ec);
         }
         return "could not write " + path;
     }

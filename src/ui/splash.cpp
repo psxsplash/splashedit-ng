@@ -65,7 +65,8 @@ bool load(const char* assetDir, bool sound) {
         g_done = true;
         return false;
     }
-    if (w != kAtlasWidth || h != kAtlasHeight) std::fprintf(stderr, "splash: %s is %dx%d, expected %dx%d\n", png.c_str(), w, h, kAtlasWidth, kAtlasHeight);
+    if (w != kAtlasWidth || h != kAtlasHeight)
+        std::fprintf(stderr, "splash: %s is %dx%d, expected %dx%d\n", png.c_str(), w, h, kAtlasWidth, kAtlasHeight);
     glGenTextures(1, &g_atlas);
     glBindTexture(GL_TEXTURE_2D, g_atlas);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
@@ -92,8 +93,10 @@ bool load(const char* assetDir, bool sound) {
     const int frameBytes = SDL_AUDIO_FRAMESIZE(spec);
     if (frameBytes > 0 && spec.freq > 0) g_end = std::max(2700.0, 1000.0 * len / frameBytes / spec.freq);
     g_stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
-    if (g_stream) SDL_PutAudioStreamData(g_stream, data, int(len));
-    else std::fprintf(stderr, "splash: no audio device: %s\n", SDL_GetError());
+    if (g_stream)
+        SDL_PutAudioStreamData(g_stream, data, int(len));
+    else
+        std::fprintf(stderr, "splash: no audio device: %s\n", SDL_GetError());
     SDL_free(data);
     return true;
 }
@@ -112,7 +115,8 @@ bool draw(ImVec2 display, double clockMs) {
     // Any click or key skips to a short fade.
     bool skip = false;
     for (int b = 0; b < ImGuiMouseButton_COUNT; ++b) skip |= ImGui::IsMouseClicked(b);
-    for (int k = ImGuiKey_NamedKey_BEGIN; k < ImGuiKey_NamedKey_END; ++k) skip |= ImGui::IsKeyPressed(ImGuiKey(k), false);
+    for (int k = ImGuiKey_NamedKey_BEGIN; k < ImGuiKey_NamedKey_END; ++k)
+        skip |= ImGui::IsKeyPressed(ImGuiKey(k), false);
     if (g_fadeFrom < 0 && (skip || ms >= g_end - kFade)) {
         g_fadeFrom = ms;
         g_fadeLength = skip ? kSkipFade : kFade;

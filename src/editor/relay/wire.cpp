@@ -1,9 +1,9 @@
-#include "editor/relay.hh"
-#include "editor/relay/internal.hh"
-
 #include <algorithm>
 #include <chrono>
 #include <cstring>
+
+#include "editor/relay.hh"
+#include "editor/relay/internal.hh"
 
 namespace editor::relay {
 
@@ -17,10 +17,12 @@ static void put32(std::vector<uint8_t>& b, uint32_t v) {
     for (int i = 0; i < 4; ++i) b.push_back(uint8_t(v >> (8 * i)));
 }
 uint16_t get16(const uint8_t* p) { return uint16_t(p[0] | (p[1] << 8)); }
-uint32_t get32(const uint8_t* p) { return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24; }
+uint32_t get32(const uint8_t* p) {
+    return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24;
+}
 
 std::string packetTypeName(uint8_t type) {
-    static const char* names[] = {"Hello", "HelloAck", "Snapshot", "Event", "EventAck",
+    static const char* names[] = {"Hello", "HelloAck", "Snapshot",    "Event",   "EventAck",
                                   "Ping",  "Bye",      "ObjectState", "AppData", "Pong"};
     if (type >= 1 && type <= kPacketTypes) return names[type - 1];
     return "Type " + std::to_string(type);
@@ -132,11 +134,22 @@ struct Reader {
     bool skip(unsigned wire) {
         uint64_t v;
         switch (wire) {
-            case 0: return varint(&v);
-            case 1: if (end - p < 8) return false; p += 8; return true;
-            case 2: if (!varint(&v) || uint64_t(end - p) < v) return false; p += v; return true;
-            case 5: if (end - p < 4) return false; p += 4; return true;
-            default: return false;
+            case 0:
+                return varint(&v);
+            case 1:
+                if (end - p < 8) return false;
+                p += 8;
+                return true;
+            case 2:
+                if (!varint(&v) || uint64_t(end - p) < v) return false;
+                p += v;
+                return true;
+            case 5:
+                if (end - p < 4) return false;
+                p += 4;
+                return true;
+            default:
+                return false;
         }
     }
 };
@@ -156,22 +169,35 @@ void SioDecoder::feed(const uint8_t* data, size_t n, std::vector<uint8_t>& out) 
         bool ok = true, flow = false;
         while (ok && r.p < r.end) {
             uint64_t key;
-            if (!r.varint(&key)) { ok = false; break; }
+            if (!r.varint(&key)) {
+                ok = false;
+                break;
+            }
             const unsigned field = unsigned(key >> 3), wire = unsigned(key & 7);
             if (field == 1 && wire == 2) {  // DataTransfer
                 uint64_t len;
-                if (!r.varint(&len) || uint64_t(r.end - r.p) < len) { ok = false; break; }
+                if (!r.varint(&len) || uint64_t(r.end - r.p) < len) {
+                    ok = false;
+                    break;
+                }
                 Reader in{r.p, r.p + len};
                 r.p += len;
                 while (ok && in.p < in.end) {
                     uint64_t ik;
-                    if (!in.varint(&ik)) { ok = false; break; }
+                    if (!in.varint(&ik)) {
+                        ok = false;
+                        break;
+                    }
                     if ((ik >> 3) == 1 && (ik & 7) == 2) {
                         uint64_t dl;
-                        if (!in.varint(&dl) || uint64_t(in.end - in.p) < dl) { ok = false; break; }
+                        if (!in.varint(&dl) || uint64_t(in.end - in.p) < dl) {
+                            ok = false;
+                            break;
+                        }
                         got.insert(got.end(), in.p, in.p + dl);
                         in.p += dl;
-                    } else if (!in.skip(unsigned(ik & 7))) ok = false;
+                    } else if (!in.skip(unsigned(ik & 7)))
+                        ok = false;
                 }
             } else {
                 if (field == 2) flow = true;
@@ -193,13 +219,17 @@ void SioDecoder::feed(const uint8_t* data, size_t n, std::vector<uint8_t>& out) 
 const char* wireName(Wire w) { return w == Wire::Raw ? "tcp" : "sio1"; }
 
 void WireCodec::decode(const uint8_t* data, size_t n, std::vector<uint8_t>& psnl) {
-    if (m_wire == Wire::Raw) psnl.insert(psnl.end(), data, data + n);
-    else m_sio.feed(data, n, psnl);
+    if (m_wire == Wire::Raw)
+        psnl.insert(psnl.end(), data, data + n);
+    else
+        m_sio.feed(data, n, psnl);
 }
 
 void WireCodec::encode(const uint8_t* data, size_t n, std::vector<uint8_t>& out) const {
-    if (m_wire == Wire::Raw) out.insert(out.end(), data, data + n);
-    else encodeSio(data, n, out);
+    if (m_wire == Wire::Raw)
+        out.insert(out.end(), data, data + n);
+    else
+        encodeSio(data, n, out);
 }
 
 // ---- payloads ----
@@ -331,6 +361,5 @@ std::vector<uint8_t> buildSnapshot(std::vector<std::pair<uint8_t, Avatar>> membe
     }
     return b;
 }
-
 
 }  // namespace editor::relay

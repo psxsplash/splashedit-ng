@@ -46,7 +46,7 @@ enum class ShineBlend : uint8_t { Add = 0, Half = 1 };
 // from the vertex normals as the camera sees them (the top of the image is
 // what faces up), at `strength`. Off while `texture` is empty.
 struct Shine {
-    std::string texture;  // project-relative path, empty = no shine
+    std::string texture;    // project-relative path, empty = no shine
     float strength = 0.5f;  // 0..1, the overlay at full is the image as is
     ShineBlend blend = ShineBlend::Add;
 };
@@ -95,7 +95,7 @@ struct SkinComponent {
     // models/<model>/clips/<file>/ (see editor::addClipSources), and imported
     // again when either file is. Written only when there are any.
     std::vector<std::string> clipSources;
-    int fps = 15;                    // bake rate, 1..30
+    int fps = 15;  // bake rate, 1..30
     ExtraKeys extra;
 };
 
@@ -127,8 +127,8 @@ struct MeshComponent {
     // Auto: lit by runtime lights whose range reaches the mesh bounds.
     DynamicLighting dynamicLighting = DynamicLighting::Auto;
     ShadowMode shadow = ShadowMode::Off;
-    float shadowSize = 0.5f;     // blob radius on the floor, metres
-    float shadowDarkness = 60;   // percent taken off the floor at the centre
+    float shadowSize = 0.5f;    // blob radius on the floor, metres
+    float shadowDarkness = 60;  // percent taken off the floor at the centre
     // A static mesh is baked into every Fixed camera's background and not
     // drawn while one shows; on, it stays 3D (it moves, or must sort with
     // the characters).
@@ -255,8 +255,8 @@ enum class RoomStart : uint8_t {
 
 // A hit box: a shape on an object that other objects' hit boxes touch, for
 // onCollision(self, other). Eight bits, psxsplash's HitBox::groups and ::hits.
-constexpr int kHitGroups = 7;             // A to G, bits 0 to 6
-constexpr uint8_t kHitsPlayer = 0x80;     // in `hits` only
+constexpr int kHitGroups = 7;          // A to G, bits 0 to 6
+constexpr uint8_t kHitsPlayer = 0x80;  // in `hits` only
 struct HitBoxComponent {
     TriggerShape shape = TriggerShape::Box;
     Vec3 center{0, 0, 0};  // before the object's transform, as size (TriggerComponent)
@@ -350,7 +350,8 @@ struct InteractableComponent {
 // per AgentState (-1 = none).
 constexpr int kAgentStates = 8;
 constexpr int kAgentMaxWaypoints = 8;
-extern const char* const kAgentStateNames[kAgentStates];  // Idle, Patrol, Seek, Flee, Attack, Wander, Investigate, Custom
+extern const char* const
+    kAgentStateNames[kAgentStates];  // Idle, Patrol, Seek, Flee, Attack, Wander, Investigate, Custom
 struct AgentComponent {
     bool startEnabled = true;
     float moveSpeed = 2.0f;     // units per second
@@ -373,10 +374,10 @@ struct AgentComponent {
 // at most kTerrainMaxLayers) and how they export; core/terrain.hh builds the
 // mesh both the exporter and the scene view use.
 constexpr int kTerrainMaxLayers = 4;
-constexpr int kTerrainMaxResolution = 256;      // cells per side
-constexpr int kTerrainMaxMeshResolution = 64;   // exported as a mesh: 64 x 64 runs at about 12 fps
+constexpr int kTerrainMaxResolution = 256;     // cells per side
+constexpr int kTerrainMaxMeshResolution = 64;  // exported as a mesh: 64 x 64 runs at about 12 fps
 struct TerrainComponent {
-    std::string data;  // project-relative .terrain file
+    std::string data;              // project-relative .terrain file
     float sizeX = 32, sizeZ = 32;  // metres, centred on the object
     int tileCells = 4;             // layer textures repeat every this many cells
     int detailCells = 12;          // full detail this many cells around the camera (heightmap only)
@@ -428,12 +429,12 @@ constexpr int kFixedCameraMaxLayers = 8;
 // down to 320x240 (src/viewport/ps1view/bake.cpp).
 enum class BakeQuality : uint8_t { Ps1, Full };
 struct FixedCameraComponent {
-    int h = 120;                         // projection distance (GTE H): 120 = 90 degrees tall
-    int layers = 4;                      // most layer tiles per 16x16 cell (depth slices), 0..8; 0 = image only
-    BitDepth bitDepth = BitDepth::Bpp16; // 16 or 8
+    int h = 120;                          // projection distance (GTE H): 120 = 90 degrees tall
+    int layers = 4;                       // most layer tiles per 16x16 cell (depth slices), 0..8; 0 = image only
+    BitDepth bitDepth = BitDepth::Bpp16;  // 16 or 8
     bool showAtStart = false;
     BakeQuality quality = BakeQuality::Full;
-    std::string bake;                    // project-relative bake file (.bgbake), empty = not baked
+    std::string bake;  // project-relative bake file (.bgbake), empty = not baked
     ExtraKeys extra;
 };
 
@@ -450,8 +451,8 @@ struct ParticleEmitterComponent {
     std::string sheet;  // sprite sheet name
     std::string anim;   // an animation of that sheet, played over each particle's life; empty = `cell`
     int cell = 0;
-    float rate = 10;      // particles per second
-    int burst = 0;        // spawned at once by Play
+    float rate = 10;        // particles per second
+    int burst = 0;          // spawned at once by Play
     float lifetime = 1.5f;  // seconds
     Vec3 velocity{0, 2, 0};
     Vec3 spread{0.5f, 0.5f, 0.5f};
@@ -475,7 +476,7 @@ struct DecalComponent {
     std::string texture;  // project-relative path, empty = nothing to draw
     float width = 1.0f;   // metres
     float height = 1.0f;
-    float depth = 0.5f;   // box thickness: surfaces within depth / 2 of the object's plane
+    float depth = 0.5f;                   // box thickness: surfaces within depth / 2 of the object's plane
     std::array<float, 3> color{1, 1, 1};  // times the surface's lighting under it
     ExtraKeys extra;
 };
@@ -548,8 +549,8 @@ struct FogSettings {
 // scene are not found from another.
 struct MemCardSettings {
     bool enabled = false;
-    std::string region = "BA";           // exactly 2 ASCII characters: BA America, BE Europe, BI Japan
-    std::string product = "SLUS-00000";  // 1..10 ASCII characters
+    std::string region = "BA";             // exactly 2 ASCII characters: BA America, BE Europe, BI Japan
+    std::string product = "SLUS-00000";    // 1..10 ASCII characters
     std::string title = "PSXSPLASH SAVE";  // printable ASCII, at most 32 characters
     // Project-relative 16x16 images, 1..3 frames (2 or 3 animate). The frames
     // share one 16-colour palette; alpha below 0.5 is transparent. Empty = a
@@ -643,10 +644,10 @@ VramSettings vramForScene(const VramSettings& project, VideoMode mode);
 // rasterised at `size` pixels per em) or `bitmap` (a 256-wide PNG of glyph
 // cells from 0x20 in ASCII order, ink = alpha above 0.5) is set.
 struct UIFont {
-    std::string name;    // what text elements refer to it by
-    std::string source;  // project-relative TTF/OTF
-    int size = 16;       // pixels per em
-    std::string bitmap;  // project-relative PNG
+    std::string name;                      // what text elements refer to it by
+    std::string source;                    // project-relative TTF/OTF
+    int size = 16;                         // pixels per em
+    std::string bitmap;                    // project-relative PNG
     int glyphWidth = 8, glyphHeight = 16;  // bitmap cells
     // Bitmap fonts without `advances`: every glyph a full cell wide, or else
     // each one's ink plus `gap` columns (0..16) of spacing.
@@ -738,7 +739,7 @@ struct UIElement {
 struct UICanvas {
     std::string name;
     bool visible = true;
-    int sortOrder = 0;  // 0 = back, 255 = front
+    int sortOrder = 0;        // 0 = back, 255 = front
     std::string defaultFont;  // UIFont name, empty = system font
     std::vector<UIElement> elements;
     ExtraKeys extra;
@@ -775,10 +776,10 @@ struct SpriteSheet {
 // Cells store brush indices, so changing a brush changes every cell painted with it.
 struct TileBrush {
     std::string name = "floor";
-    int cell = 0;           // tileset cell drawn, row by row from 0; -1 draws nothing (a hole)
-    bool walkable = true;   // off: a wall
-    int kind = 0;           // 0: a plain tile; else an object Lua finds with Tile.ObjectAt
-    int id = -1;            // the object's id; -1 numbers each kind 1, 2, 3 in reading order
+    int cell = 0;                         // tileset cell drawn, row by row from 0; -1 draws nothing (a hole)
+    bool walkable = true;                 // off: a wall
+    int kind = 0;                         // 0: a plain tile; else an object Lua finds with Tile.ObjectAt
+    int id = -1;                          // the object's id; -1 numbers each kind 1, 2, 3 in reading order
     std::array<float, 3> color{1, 1, 1};  // the painter's tint, not exported
     ExtraKeys extra;
     bool operator==(const TileBrush&) const = default;
@@ -789,10 +790,10 @@ struct TileBrush {
 // the tile size.
 struct Tilemap {
     static constexpr int kMaxSide = 256;
-    std::string tileset;  // a scene sprite sheet's name
+    std::string tileset;          // a scene sprite sheet's name
     int width = 32, height = 32;  // 1..kMaxSide
     std::vector<TileBrush> brushes;
-    std::vector<std::string> kindNames{"(none)"};  // labels for kind values, authoring only
+    std::vector<std::string> kindNames{"(none)"};                    // labels for kind values, authoring only
     std::vector<int> cells = std::vector<int>(size_t(32 * 32), -1);  // row-major brush indices, -1 = empty
     ExtraKeys extra;
     bool operator==(const Tilemap&) const = default;
@@ -818,7 +819,9 @@ int uiFraction12(float f);
 // Where the points of `e` land when its rect is x, y, w, h.
 std::array<std::array<int, 2>, 3> uiTrianglePoints(const UIElement& e, int x, int y, int w, int h);
 // A point's colour channel as drawn: the element's times the point's / 128.
-inline uint8_t uiVertexColor(uint8_t element, uint8_t vertex) { return uint8_t(std::min(255, (int(element) * vertex) >> 7)); }
+inline uint8_t uiVertexColor(uint8_t element, uint8_t vertex) {
+    return uint8_t(std::min(255, (int(element) * vertex) >> 7));
+}
 // A colour channel 0..1 as the byte the export writes.
 uint8_t uiColorByte(float c);
 // The texel under each point, from the corner of a texture (or cell) texW x
@@ -837,12 +840,31 @@ std::array<std::array<int, 2>, 3> uiTriangleDrawnTexels(const UIElement& e, int 
 
 // Cutscene track types, numbered as psxsplash's TrackType.
 enum class TrackType : uint8_t {
-    CameraPosition = 0, CameraRotation = 1, ObjectPosition = 2, ObjectRotation = 3, ObjectActive = 4,
-    UICanvasVisible = 5, UIElementVisible = 6, UIProgress = 7, UIPosition = 8, UIColor = 9, CameraH = 10,
-    RumbleSmall = 11, RumbleLarge = 12, ObjectUVOffset = 13, LightPosition = 14, LightColor = 15,
-    LightIntensity = 16, LightRadius = 17, LightEnabled = 18,
+    CameraPosition = 0,
+    CameraRotation = 1,
+    ObjectPosition = 2,
+    ObjectRotation = 3,
+    ObjectActive = 4,
+    UICanvasVisible = 5,
+    UIElementVisible = 6,
+    UIProgress = 7,
+    UIPosition = 8,
+    UIColor = 9,
+    CameraH = 10,
+    RumbleSmall = 11,
+    RumbleLarge = 12,
+    ObjectUVOffset = 13,
+    LightPosition = 14,
+    LightColor = 15,
+    LightIntensity = 16,
+    LightRadius = 17,
+    LightEnabled = 18,
     // Screen effects, cutscenes only, no target.
-    ScreenFade = 19, ScreenFadeColor = 20, Letterbox = 21, Shake = 22, Trail = 23,
+    ScreenFade = 19,
+    ScreenFadeColor = 20,
+    Letterbox = 21,
+    Shake = 22,
+    Trail = 23,
     // Particle emitter commands: targets an emitter by its object's name, as
     // light tracks target a light; the export writes its particle table index.
     // Each key fires once: value[0] the action (ParticleAction), value[1] the
@@ -991,7 +1013,8 @@ struct FlatObject {
 // A Trigger's or Hit box's shape in world space: the axis-aligned bounds of it
 // after the object's transform, which is what the splashpack stores.
 inline Vec3 axisScale(const Mat34& m);
-inline void shapeWorldBox(const FlatObject& fo, TriggerShape shape, const Vec3& center, const Vec3& size, Vec3* mn, Vec3* mx) {
+inline void shapeWorldBox(const FlatObject& fo, TriggerShape shape, const Vec3& center, const Vec3& size, Vec3* mn,
+                          Vec3* mx) {
     if (shape != TriggerShape::Box) {
         // Round shapes ignore the rotation; a sphere takes the largest scale,
         // a cylinder the larger of its two sideways ones.

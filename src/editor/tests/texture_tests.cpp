@@ -47,12 +47,14 @@ void testQuantizer() {
     // cbrt/pow or FMA moved none of them in the 4th decimal); a quantizer that
     // stops early or skips a centre it should not have lands 0.02+ away.
     splash::TextureError e8 = splash::measureTexture(img, t8);
-    std::fprintf(stderr, "quantizer: 8 bpp deltaE %.4f blur %.4f, %d colours\n", e8.deltaE, e8.deltaEBlur, e8.colorsUsed);
+    std::fprintf(stderr, "quantizer: 8 bpp deltaE %.4f blur %.4f, %d colours\n", e8.deltaE, e8.deltaEBlur,
+                 e8.colorsUsed);
     CHECK(e8.colorsUsed == 256);
     CHECK(e8.deltaE < 1.7163 + 0.005);
     CHECK(e8.deltaEBlur < 0.4621 + 0.005);
     splash::TextureError e4 = splash::measureTexture(img, splash::convertTexture(img, splash::BitDepth::Bpp4));
-    std::fprintf(stderr, "quantizer: 4 bpp deltaE %.4f blur %.4f, %d colours\n", e4.deltaE, e4.deltaEBlur, e4.colorsUsed);
+    std::fprintf(stderr, "quantizer: 4 bpp deltaE %.4f blur %.4f, %d colours\n", e4.deltaE, e4.deltaEBlur,
+                 e4.colorsUsed);
     CHECK(e4.colorsUsed == 16);
     CHECK(e4.deltaE < 4.8265 + 0.005);
     CHECK(e4.deltaEBlur < 2.1287 + 0.005);
@@ -63,15 +65,19 @@ void testQuantizer() {
 
 // What the GPU samples for a placed texture, RGBA top-down, the 5-bit levels
 // expanded as decodeTexture does.
-static std::vector<uint8_t> sampleVram(const std::vector<uint16_t>& vram, const splash::ExportStats::TexturePlacement& t) {
+static std::vector<uint8_t> sampleVram(const std::vector<uint16_t>& vram,
+                                       const splash::ExportStats::TexturePlacement& t) {
     std::vector<uint8_t> out(size_t(t.width) * t.height * 4);
     auto at = [&](int x, int y) { return vram[size_t(y) * 1024 + x]; };
     for (int y = 0; y < t.height; y++)
         for (int x = 0; x < t.width; x++) {
             uint16_t w;
-            if (t.bitDepth == 16) w = at(t.x + x, t.y + y);
-            else if (t.bitDepth == 8) w = at(t.clutX + ((at(t.x + x / 2, t.y + y) >> ((x & 1) * 8)) & 0xff), t.clutY);
-            else w = at(t.clutX + ((at(t.x + x / 4, t.y + y) >> ((x & 3) * 4)) & 0xf), t.clutY);
+            if (t.bitDepth == 16)
+                w = at(t.x + x, t.y + y);
+            else if (t.bitDepth == 8)
+                w = at(t.clutX + ((at(t.x + x / 2, t.y + y) >> ((x & 1) * 8)) & 0xff), t.clutY);
+            else
+                w = at(t.clutX + ((at(t.x + x / 4, t.y + y) >> ((x & 3) * 4)) & 0xf), t.clutY);
             auto e = [](unsigned v) { return uint8_t((v * 255 + 15) / 31); };
             uint8_t* o = &out[(size_t(y) * t.width + x) * 4];
             o[0] = e(w & 31), o[1] = e((w >> 5) & 31), o[2] = e((w >> 10) & 31), o[3] = w ? 255 : 0;
@@ -118,10 +124,11 @@ void testTexturePreview() {
         if (vram.empty()) continue;
         std::vector<uint8_t> exported = sampleVram(vram, t);
         size_t differ = 0;
-        for (size_t i = 0; i < exported.size(); i += 4)
-            differ += std::memcmp(&exported[i], &p.ps1[i], 4) != 0;
+        for (size_t i = 0; i < exported.size(); i += 4) differ += std::memcmp(&exported[i], &p.ps1[i], 4) != 0;
         CHECK(differ == 0);
-        if (differ) std::fprintf(stderr, "texture preview: %zu of %d texels differ from the export at %d bpp\n", differ, 64 * 64, int(depth));
+        if (differ)
+            std::fprintf(stderr, "texture preview: %zu of %d texels differ from the export at %d bpp\n", differ,
+                         64 * 64, int(depth));
     }
 
     // Few colours: exact palette, nothing dithered, every colour kept.

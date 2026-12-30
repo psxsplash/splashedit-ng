@@ -1,5 +1,3 @@
-#include "editor/lua_editor.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -14,8 +12,9 @@
 #include <system_error>
 #include <unordered_map>
 
-#include "luacompile.hh"
+#include "editor/lua_editor.hh"
 #include "editor/lua_editor/internal.hh"
+#include "luacompile.hh"
 
 namespace editor::lua {
 
@@ -91,7 +90,8 @@ std::vector<Token> tokenizeLine(const std::string& s, int* longLevel, bool* long
             ++i;
             bool closed = false;
             while (i < n) {
-                if (s[i] == '\\') i += 2;
+                if (s[i] == '\\')
+                    i += 2;
                 else if (s[i++] == c) {
                     closed = true;
                     break;
@@ -290,19 +290,21 @@ size_t statementEnd(const std::vector<Lex>& t, size_t k) {
         }
         if (blocks > 0) continue;
         if (t[k].kind == Tok::Operator) {
-            if (s == "(" || s == "[" || s == "{") ++depth;
+            if (s == "(" || s == "[" || s == "{")
+                ++depth;
             else if (s == ")" || s == "]" || s == "}") {
                 if (depth == 0) return k;
                 --depth;
                 operand = true;
                 continue;
-            } else if (s == ";" && depth == 0) return k;
+            } else if (s == ";" && depth == 0)
+                return k;
             operand = false;
             continue;
         }
         if (depth > 0) continue;
         bool op = kw && (s == "and" || s == "or" || s == "not");
-        if (kw && !op) return k;  // return, local, if, ...
+        if (kw && !op) return k;                                   // return, local, if, ...
         if (operand && !op && t[k].kind != Tok::String) return k;  // a name after an operand: a new statement
         operand = !op;
     }
@@ -387,8 +389,10 @@ std::vector<Definition> definitions(const std::vector<std::string>& lines) {
             size_t j = k + 1;
             while (j < t.size() && isName(t[j])) {
                 names.push_back(j);
-                if (j + 1 < t.size() && isOp(t[j + 1], ",")) j += 2;
-                else break;
+                if (j + 1 < t.size() && isOp(t[j + 1], ","))
+                    j += 2;
+                else
+                    break;
             }
             // `local x = x`: the right side's x is the outer one.
             size_t next = names.empty() ? k + 1 : names.back() + 1;
@@ -426,8 +430,10 @@ std::vector<Definition> definitions(const std::vector<std::string>& lines) {
             while (j < t.size() && isName(t[j])) {
                 loopVars.push_back(defs.size());
                 defs.push_back(def(t[j].text, t[j].pos, DefKind::Local));
-                if (j + 1 < t.size() && isOp(t[j + 1], ",")) j += 2;
-                else break;
+                if (j + 1 < t.size() && isOp(t[j + 1], ","))
+                    j += 2;
+                else
+                    break;
             }
             continue;
         }
@@ -485,8 +491,10 @@ Lookup lookup(const std::vector<std::string>& lines, Pos p) {
         std::replace(dn.begin(), dn.end(), ':', '.');
         if (dn != full || !d.visibleAt(r.start)) continue;
         // In scope: the last one at or before p, else the first one after.
-        if (d.pos <= r.start) best = &d;
-        else if (!best) best = &d;
+        if (d.pos <= r.start)
+            best = &d;
+        else if (!best)
+            best = &d;
     }
     // A local shadows the API; the API's own names otherwise.
     if (best && !(q.empty() && best->kind == DefKind::Global && findApi("", name))) r.def = *best;
@@ -499,7 +507,8 @@ Lookup callAt(const std::vector<std::string>& lines, Pos p) {
     int depth = 0, arg = 0;
     for (size_t k = t.size(); k-- > 0;) {
         if (t[k].pos.line < p.line - 30) break;
-        if (isOp(t[k], ")") || isOp(t[k], "}") || isOp(t[k], "]")) ++depth;
+        if (isOp(t[k], ")") || isOp(t[k], "}") || isOp(t[k], "]"))
+            ++depth;
         else if (isOp(t[k], "{") || isOp(t[k], "[")) {
             if (depth == 0) return Lookup();
             --depth;
@@ -512,7 +521,8 @@ Lookup callAt(const std::vector<std::string>& lines, Pos p) {
                 return r;
             }
             --depth;
-        } else if (depth == 0 && isOp(t[k], ",")) ++arg;
+        } else if (depth == 0 && isOp(t[k], ","))
+            ++arg;
         else if (depth == 0 && t[k].kind == Tok::Keyword && t[k].text != "function" && t[k].text != "nil" &&
                  t[k].text != "not" && t[k].text != "and" && t[k].text != "or")
             return Lookup();
@@ -521,4 +531,3 @@ Lookup callAt(const std::vector<std::string>& lines, Pos p) {
 }
 
 }  // namespace editor::lua
-

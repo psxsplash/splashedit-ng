@@ -36,9 +36,12 @@ inline BudgetBand budgetBandOf(float fraction) {
 }
 inline const char* budgetBand(float fraction) {
     switch (budgetBandOf(fraction)) {
-        case BudgetBand::Good: return "good";
-        case BudgetBand::Warn: return "warn";
-        default: return "bad";
+        case BudgetBand::Good:
+            return "good";
+        case BudgetBand::Warn:
+            return "warn";
+        default:
+            return "bad";
     }
 }
 
@@ -61,7 +64,9 @@ inline size_t spuTopBytes(const ExportStats& s) { return s.songs.empty() ? s.rev
 inline Budget spuBudget(const ExportStats& s) { return {s.spuEnd + songSpuBytes(s) + spuTopBytes(s), kSpuRamCapacity}; }
 // The clips and the reverb work area above them do not both fit: psxsplash
 // would refuse the clips that reach into the work area.
-inline bool reverbOverflowsSpu(const ExportStats& s) { return s.reverbBytes && s.spuEnd + s.reverbBytes > kSpuRamCapacity; }
+inline bool reverbOverflowsSpu(const ExportStats& s) {
+    return s.reverbBytes && s.spuEnd + s.reverbBytes > kSpuRamCapacity;
+}
 inline std::string reverbSpuWarning(const ExportStats& s) {
     const ReverbPreset& p = kReverbPresets[s.reverbPreset];
     int fits = 0;  // the largest preset that would fit
@@ -69,8 +74,8 @@ inline std::string reverbSpuWarning(const ExportStats& s) {
         if (s.spuEnd + kReverbPresets[i].workAreaBytes <= kSpuRamCapacity &&
             kReverbPresets[i].workAreaBytes > kReverbPresets[fits].workAreaBytes)
             fits = i;
-    return std::string("SPU RAM: the sound clips end at ") + std::to_string(s.spuEnd / 1024) + " KB and the " + p.label +
-           " reverb needs " + std::to_string(p.workAreaBytes / 1024) + " KB above them, " +
+    return std::string("SPU RAM: the sound clips end at ") + std::to_string(s.spuEnd / 1024) + " KB and the " +
+           p.label + " reverb needs " + std::to_string(p.workAreaBytes / 1024) + " KB above them, " +
            std::to_string((s.spuEnd + p.workAreaBytes) / 1024) + " of " + std::to_string(kSpuRamCapacity / 1024) +
            " KB: psxsplash would drop the clips that reach into it. Shrink the " + p.label + " reverb" +
            (fits ? " to " + std::string(kReverbPresets[fits].label) + " or smaller, or shorten the clips."
@@ -141,8 +146,8 @@ inline size_t collisionBytes(const ExportStats& s) {
     const int colliders = std::clamp(s.colliders, 0, kEngineColliders);
     const int boxes = std::clamp(s.triggerBoxes, 0, kEngineTriggerBoxes);
     const size_t hits = size_t(std::clamp(s.hitBoxes, 0, kEngineHitBoxes));
-    return (colliders ? kCollisionGridBytes + size_t(colliders) * kColliderBytes : 0) + size_t(boxes) * kTriggerBoxBytes +
-           hits * (56 + 8 + 2 * 4 * ((hits + 31) / 32));  // HitBoxes::bytesFor
+    return (colliders ? kCollisionGridBytes + size_t(colliders) * kColliderBytes : 0) +
+           size_t(boxes) * kTriggerBoxBytes + hits * (56 + 8 + 2 * 4 * ((hits + 31) / 32));  // HitBoxes::bytesFor
 }
 inline size_t memCardBytes(const ExportStats& s) { return s.memCardUse.empty() ? 0 : kMemCardBufferBytes; }
 
@@ -217,7 +222,9 @@ inline bool objectsBindRam(const ExportStats& s) {
 // The problem and its fix, for the inspector and the export's warnings.
 inline std::string objectRamWarning(const ExportStats& s) {
     const Budget b = ramBudget(s);
-    std::string cut = s.streamSplitObjects ? " (" + std::to_string(s.streamSplitObjects) + " of them pieces streaming cut from big meshes)" : "";
+    std::string cut = s.streamSplitObjects ? " (" + std::to_string(s.streamSplitObjects) +
+                                                 " of them pieces streaming cut from big meshes)"
+                                           : "";
     return std::to_string(s.gameObjects) + " objects" + cut + " take " + std::to_string(objectLoadBytes(s) / 1024) +
            " KB of RAM when the scene loads, about 0.4 KB each however small, and the scene needs " +
            std::to_string(b.used / 1024) + " of " + std::to_string(b.capacity / 1024) +

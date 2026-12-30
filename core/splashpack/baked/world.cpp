@@ -55,8 +55,10 @@ std::optional<ExportResult> loadScriptsAndAudio(BakedExport& bk) {
         const float most = maxSoundDistance(scene.settings.gteScaling);
         // An untouched Far is cut to that at a small scaling.
         const AudioComponent untouched;
-        if (a.farDistance > most && (a.farDistance != untouched.farDistance || a.nearDistance != untouched.nearDistance))
-            res.errors.push_back("object '" + fo->object->name + "': its sound is heard up to " + std::to_string(std::lround(a.farDistance)) +
+        if (a.farDistance > most &&
+            (a.farDistance != untouched.farDistance || a.nearDistance != untouched.nearDistance))
+            res.errors.push_back("object '" + fo->object->name + "': its sound is heard up to " +
+                                 std::to_string(std::lround(a.farDistance)) +
                                  " m, at this GTE scaling Far can be at most " + std::to_string(int(most)) + " m");
         std::vector<uint8_t> data;
         if (!a.clip.empty()) {
@@ -130,11 +132,14 @@ std::optional<ExportResult> loadScriptsAndAudio(BakedExport& bk) {
                     break;
                 }
             // A literal sheet name the scene does not have: magenta or -1 on the console.
-            for (std::string& w : spriteSheetRefWarnings(p, spriteSheetRefs(src), sheetNames)) res.warnings.push_back(std::move(w));
+            for (std::string& w : spriteSheetRefWarnings(p, spriteSheetRefs(src), sheetNames))
+                res.warnings.push_back(std::move(w));
             if (p != kTriggerBoxesPath)
-                for (std::string& w : triggerBoxRefWarnings(p, tableRefs(src, "TriggerBoxes"), triggers)) res.warnings.push_back(std::move(w));
+                for (std::string& w : triggerBoxRefWarnings(p, tableRefs(src, "TriggerBoxes"), triggers))
+                    res.warnings.push_back(std::move(w));
             if (p != kTimelineEventsPath)
-                for (std::string& w : timelineEventRefWarnings(p, tableRefs(src, "TimelineEvents"), scene.timelineEvents))
+                for (std::string& w :
+                     timelineEventRefWarnings(p, tableRefs(src, "TimelineEvents"), scene.timelineEvents))
                     res.warnings.push_back(std::move(w));
             luaSources.push_back(src);
             if (options.luaBytecode) {
@@ -182,8 +187,8 @@ std::optional<ExportResult> findPlayer(BakedExport& bk) {
         navSpawn = navObj->worldPosition;
         const std::string& anchor = navObj->object->navigation->spawnAnchor;
         if (!anchor.empty()) {
-            auto it = std::find_if(flat.begin(), flat.end(),
-                                   [&](const FlatObject& fo) { return fo.object->name == anchor; });
+            auto it =
+                std::find_if(flat.begin(), flat.end(), [&](const FlatObject& fo) { return fo.object->name == anchor; });
             if (it == flat.end()) {
                 res.errors.push_back(navObj->object->name + ": spawnAnchor '" + anchor + "' not found");
                 return res;
@@ -228,7 +233,9 @@ void sizeOrderingTable(BakedExport& bk) {
     // any floor as the player's eye (plus a jump), and every cutscene camera key.
     std::vector<Vec3> eyes;
     if (playerObj || navObj) eyes.push_back(playerPos);
-    const float eyeAbove = playerObj ? playerHeight + std::max(0.f, playerObj->object->player->jumpHeight) : navObj ? playerHeight : 0.f;
+    const float eyeAbove = playerObj ? playerHeight + std::max(0.f, playerObj->object->player->jumpHeight)
+                           : navObj  ? playerHeight
+                                     : 0.f;
     st.orderingTableNeed = orderingTableNeed(scene, exporters, gte, eyes, eyeAbove);
     st.orderingTableSize = scene.settings.orderingTableSize > 0
                                ? uint32_t(std::clamp(scene.settings.orderingTableSize, int(kOtMin), int(kOtMax)))
@@ -270,7 +277,8 @@ void buildSceneBvh(BakedExport& bk) {
     }
     bvh = buildBvh(bvhIn);
     if (bvh.refs.size() > 65535)
-        res.errors.push_back("the scene has " + std::to_string(bvh.refs.size()) + " triangles that stand still and a splashpack holds 65535: "
+        res.errors.push_back("the scene has " + std::to_string(bvh.refs.size()) +
+                             " triangles that stand still and a splashpack holds 65535: "
                              "turn world streaming on, or split the scene");
     st.bvhBoxes.clear();
     st.bvhDepth = 0;
@@ -301,8 +309,9 @@ std::optional<ExportResult> buildRoomsAndReverb(BakedExport& bk) {
     // Rooms and portals, over the same triangles as the BVH.
     roomObjs = collectRoomObjects(flat, res.errors);
     if (!roomObjs.rooms.empty() && scene.settings.streamWorld)
-        res.errors.push_back("Rooms and world streaming cannot be used together: remove the Room objects or turn "
-                             "streaming off");
+        res.errors.push_back(
+            "Rooms and world streaming cannot be used together: remove the Room objects or turn "
+            "streaming off");
     if (!res.ok()) return res;
     std::vector<RoomInputObject> roomIn;
     std::deque<std::vector<Vec3>> store;
@@ -317,7 +326,8 @@ std::optional<ExportResult> buildRoomsAndReverb(BakedExport& bk) {
     // asks for. psxsplash keeps that much free at the top of SPU RAM.
     {
         auto use = [&](int id) {
-            if (reverbWorkAreaBytes(id) > st.reverbBytes) st.reverbPreset = id, st.reverbBytes = reverbWorkAreaBytes(id);
+            if (reverbWorkAreaBytes(id) > st.reverbBytes)
+                st.reverbPreset = id, st.reverbBytes = reverbWorkAreaBytes(id);
         };
         use(scene.settings.reverb);
         for (const RoomOut& r : rooms.rooms) use(r.reverb);
@@ -351,12 +361,16 @@ void prepareTableCounts(BakedExport& bk) {
     ExportStats& st = bk.res.stats;
     st.colliders = colliderCount;
     if (colliderCount > kEngineColliders)
-        bk.res.warnings.push_back("the scene has " + std::to_string(colliderCount) + " dynamic colliders (spawn pool copies included) and "
-                                  "psxsplash holds " + std::to_string(kEngineColliders) + ": the player walks through the ones after that");
+        bk.res.warnings.push_back("the scene has " + std::to_string(colliderCount) +
+                                  " dynamic colliders (spawn pool copies included) and "
+                                  "psxsplash holds " +
+                                  std::to_string(kEngineColliders) + ": the player walks through the ones after that");
     st.hitBoxes = hitBoxes;
     if (hitBoxes > kEngineHitBoxes)
-        bk.res.warnings.push_back("the scene has " + std::to_string(hitBoxes) + " hit boxes (spawn pool copies included) and psxsplash holds " +
-                                  std::to_string(kEngineHitBoxes) + ": the ones after that, in tree order, touch nothing");
+        bk.res.warnings.push_back("the scene has " + std::to_string(hitBoxes) +
+                                  " hit boxes (spawn pool copies included) and psxsplash holds " +
+                                  std::to_string(kEngineHitBoxes) +
+                                  ": the ones after that, in tree order, touch nothing");
     colliderCount += hitBoxes;  // records of the same table
     st.triggerBoxes = int(bk.triggers.size());
     st.uiCanvases = int(bk.canvases.size());

@@ -79,7 +79,8 @@ TEST(EngineInfo, stampedStackReserve) {
 }
 
 TEST(EngineInfo, stampedNewestSplashpack) {
-    const EngineInfo info = splash::engineInfo(stamped(0, 0, "Scene is newer than this engine (splashpack v31 newest)"));
+    const EngineInfo info =
+        splash::engineInfo(stamped(0, 0, "Scene is newer than this engine (splashpack v31 newest)"));
     CHECK(info.newestSplashpack == 31);
 }
 
@@ -127,8 +128,8 @@ TEST(EngineInfo, unrecognisedBlockReadsAsUnstamped) {
 // exe, and none of the block is taken.
 TEST(EngineInfo, truncated) {
     const std::vector<uint8_t> whole = stamped(2, kPcdrvNetBit);
-    for (size_t size : {size_t(0), size_t(7), size_t(8), kBlock, kBlock + 4, kBlock + 0x20, kBlock + 0x34,
-         size_t(2047)}) {
+    for (size_t size :
+         {size_t(0), size_t(7), size_t(8), kBlock, kBlock + 4, kBlock + 0x20, kBlock + 0x34, size_t(2047)}) {
         SCOPED_TRACE(size);
         // A copy of just that many bytes, so reading past them is out of bounds.
         const std::vector<uint8_t> cut(whole.begin(), whole.begin() + size);

@@ -1,8 +1,8 @@
+#include "parser.h"
+
 #include <cstdio>
 #include <sstream>
 #include <vector>
-
-#include "parser.h"
 
 namespace cli {
 

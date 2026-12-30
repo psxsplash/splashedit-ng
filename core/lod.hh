@@ -27,6 +27,7 @@ inline float lodFarthest(float gteScaling) { return 0x7fff * gteScaling / 4096.f
 
 // The colours painted on `base` (one per vertex) carried over to `version`: each
 // vertex takes that of the nearest one, on the same side of a hard edge.
-std::vector<std::array<uint8_t, 3>> lodPaint(const std::vector<std::array<uint8_t, 3>>& paint, const Mesh& base, const Mesh& version);
+std::vector<std::array<uint8_t, 3>> lodPaint(const std::vector<std::array<uint8_t, 3>>& paint, const Mesh& base,
+                                             const Mesh& version);
 
 }  // namespace splash

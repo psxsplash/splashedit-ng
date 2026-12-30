@@ -9,17 +9,23 @@ namespace {
 // The field's file on one object, or null when the object lacks the component.
 const std::string* objectFile(const splash::Object& o, AssetField f, int index) {
     switch (f) {
-        case AssetField::Model: return o.mesh ? &o.mesh->mesh : nullptr;
+        case AssetField::Model:
+            return o.mesh ? &o.mesh->mesh : nullptr;
         case AssetField::Texture: {
             const size_t i = size_t(std::max(index, 0));
             return o.mesh && i < o.mesh->materials.size() ? &o.mesh->materials[i].texture : nullptr;
         }
-        case AssetField::Lua: return o.script ? &o.script->lua : nullptr;
-        case AssetField::TriggerLua: return o.trigger ? &o.trigger->lua : nullptr;
-        case AssetField::Clip: return o.audio ? &o.audio->clip : nullptr;
-        case AssetField::SkinClips: return o.skin && !o.skin->clips.empty() ? &o.skin->clips.front() : nullptr;
+        case AssetField::Lua:
+            return o.script ? &o.script->lua : nullptr;
+        case AssetField::TriggerLua:
+            return o.trigger ? &o.trigger->lua : nullptr;
+        case AssetField::Clip:
+            return o.audio ? &o.audio->clip : nullptr;
+        case AssetField::SkinClips:
+            return o.skin && !o.skin->clips.empty() ? &o.skin->clips.front() : nullptr;
         case AssetField::SceneLua:
-        case AssetField::MemCardIcon: break;
+        case AssetField::MemCardIcon:
+            break;
     }
     return nullptr;
 }
@@ -42,7 +48,8 @@ void clearObject(splash::Object& o, AssetField f, int index) {
         case AssetField::Model:
         case AssetField::SkinClips:
         case AssetField::SceneLua:
-        case AssetField::MemCardIcon: break;
+        case AssetField::MemCardIcon:
+            break;
     }
 }
 
@@ -60,7 +67,8 @@ std::string assetFieldFile(const Document& doc, AssetField f, const ObjectPath& 
 
 bool assetFieldClearable(AssetField f) { return f != AssetField::Model && f != AssetField::SkinClips; }
 
-bool clearAssetField(Document& doc, AssetField f, const ObjectPath& target, int index, const std::vector<ObjectPath>& many) {
+bool clearAssetField(Document& doc, AssetField f, const ObjectPath& target, int index,
+                     const std::vector<ObjectPath>& many) {
     if (!assetFieldClearable(f)) return false;
     if (f == AssetField::SceneLua) {
         if (doc.scene().settings.script.empty()) return false;

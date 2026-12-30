@@ -72,9 +72,10 @@ TEST(UiCanvas, testUiTriangleSaveLoad) {
     const auto& els = back.canvases[0].elements;
     CHECK(els.size() == 4);
     if (els.size() != 4) return;
-    CHECK(els[0].type == UIElementType::Triangle && els[0].points == plain.points && !els[0].uv && els[0].vertexColors == plain.vertexColors);
-    CHECK(els[1].points == full.points && els[1].vertexColors == full.vertexColors && els[1].uv == full.uv && els[1].texture == "a.png" &&
-          els[1].bitDepth == splash::BitDepth::Bpp4 && els[1].blend == UIBlend::Half);
+    CHECK(els[0].type == UIElementType::Triangle && els[0].points == plain.points && !els[0].uv &&
+          els[0].vertexColors == plain.vertexColors);
+    CHECK(els[1].points == full.points && els[1].vertexColors == full.vertexColors && els[1].uv == full.uv &&
+          els[1].texture == "a.png" && els[1].bitDepth == splash::BitDepth::Bpp4 && els[1].blend == UIBlend::Half);
     CHECK(els[2].sheet == "hero" && els[2].cell == 3);
     for (const UIElement& e : els) CHECK(e.unknown.empty() && e.extra.empty());
     // A second save is the same file.
@@ -89,8 +90,8 @@ TEST(UiCanvas, testUiTriangleSaveLoad) {
         R"({"splashedit-ui-elements": 1, "elements": [{"type": "triangle", "name": "h", "points": [[0, 0], [1.5, 0], [0, 1]]}]})"));
     // The clipboard carries every field.
     const auto copy = splash::readUIElementsText(splash::writeUIElementsText({full}));
-    CHECK(copy && copy->size() == 1 && copy->at(0).points == full.points && copy->at(0).vertexColors == full.vertexColors &&
-          copy->at(0).uv == full.uv);
+    CHECK(copy && copy->size() == 1 && copy->at(0).points == full.points &&
+          copy->at(0).vertexColors == full.vertexColors && copy->at(0).uv == full.uv);
 }
 
 TEST(UiCanvas, testUiTriangleMath) {
@@ -110,7 +111,8 @@ TEST(UiCanvas, testUiTriangleMath) {
     CHECK((splash::uiPositionTrackStart(uiBox("b", -20, 7, 32, 32)) == std::array<int, 2>{0, 7}));
     // Outside the rect it stops at the edge.
     CHECK((editor::uic::setTrianglePoint(e, 0, 90, -4, s) == std::array<int, 2>{32, 0}));
-    CHECK(splash::uiVertexColor(200, 128) == 200 && splash::uiVertexColor(200, 255) == 255 && splash::uiVertexColor(200, 64) == 100);
+    CHECK(splash::uiVertexColor(200, 128) == 200 && splash::uiVertexColor(200, 255) == 255 &&
+          splash::uiVertexColor(200, 64) == 100);
     // The pack holds the last texel at the far edge, and which they are.
     using Texels = std::array<std::array<int, 2>, 3>;
     e = triangle("t", 0, 0, 32, 32);
@@ -265,8 +267,10 @@ TEST(UiCanvas, testUiTriangleSheet) {
     CHECK(hasError(splash::exportSplashpack(sc, project, project / "s.splashpack"), "outside sprite sheet 'hero'"));
     editor::Document d;
     d.reset(sc);
-    CHECK(d.editSpriteSheets([](std::vector<splash::SpriteSheet>& v) { v[0].name = "villain"; }) && d.scene().canvases[0].elements[0].sheet == "villain");
-    CHECK(editor::uic::setImageCell(d, 0, 0, 2) && editor::uic::imageSheet(d.scene(), d.scene().canvases[0].elements[0]));
+    CHECK(d.editSpriteSheets([](std::vector<splash::SpriteSheet>& v) { v[0].name = "villain"; }) &&
+          d.scene().canvases[0].elements[0].sheet == "villain");
+    CHECK(editor::uic::setImageCell(d, 0, 0, 2) &&
+          editor::uic::imageSheet(d.scene(), d.scene().canvases[0].elements[0]));
 }
 
 TEST(UiCanvas, testUiTriangleEdit) {
@@ -300,7 +304,8 @@ TEST(UiCanvas, testUiTriangleEdit) {
     CHECK(hitTriangleHandle(e, r, float(r.right()), float(r.bottom()), 2.5f, 0, 3.5f, 20) == Handle::BottomRight);
     // A drag of a point is one undo step.
     for (int x = 1; x <= 5; x++)
-        CHECK(editElement(d, 0, 0, [&](UIElement& el) { setTrianglePoint(el, 1, r.right() - x, r.bottom(), s); }, "drag"));
+        CHECK(editElement(
+            d, 0, 0, [&](UIElement& el) { setTrianglePoint(el, 1, r.right() - x, r.bottom(), s); }, "drag"));
     d.endMerge();
     CHECK(splash::uiTrianglePoints(d.scene().canvases[0].elements[0], r.x, r.y, r.w, r.h)[1][0] == r.right() - 5);
     CHECK(d.undo() && d.scene().canvases[0].elements[0].points == UIElement().points);
@@ -412,14 +417,15 @@ TEST(UiCanvas, testUiTriangleMatchesRuntime) {
             for (int x = x0; x < x0 + w; x++) {
                 const splash::Image::Px& p = ref.pixels[size_t(239 - y) * 320 + size_t(x)];  // rows bottom-up
                 const uint32_t e = px[size_t(y) * 320 + size_t(x)];
-                const std::array<int, 3> want{int(std::lround(p.r * 31)), int(std::lround(p.g * 31)), int(std::lround(p.b * 31))};
+                const std::array<int, 3> want{int(std::lround(p.r * 31)), int(std::lround(p.g * 31)),
+                                              int(std::lround(p.b * 31))};
                 const std::array<int, 3> got{int(e & 0xff) >> 3, int((e >> 8) & 0xff) >> 3, int((e >> 16) & 0xff) >> 3};
                 differ += outline ? (want == back) != (got == back) : want != got;
             }
         return differ;
     };
-    CHECK(count(0, 0, 220, 100, false) == 0);    // flat, gouraud
-    CHECK(count(0, 100, 100, 140, false) == 0);  // textured, edge
+    CHECK(count(0, 0, 220, 100, false) == 0);       // flat, gouraud
+    CHECK(count(0, 100, 100, 140, false) == 0);     // textured, edge
     CHECK(count(100, 100, 120, 140, false) <= 20);  // half
-    CHECK(count(220, 0, 100, 240, true) == 0);   // shaded
+    CHECK(count(220, 0, 100, 240, true) == 0);      // shaded
 }

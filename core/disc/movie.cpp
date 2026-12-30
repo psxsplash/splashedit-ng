@@ -1,5 +1,3 @@
-#include "disc_internal.h"
-
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -10,6 +8,8 @@
 #include <map>
 #include <stdexcept>
 #include <system_error>
+
+#include "disc_internal.h"
 
 namespace fs = std::filesystem;
 

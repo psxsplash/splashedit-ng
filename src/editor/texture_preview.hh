@@ -57,7 +57,7 @@ struct TexturePreview {
     // it, top-down like `ps1`, so the palette can be edited and cycled without converting again.
     std::vector<uint16_t> basePalette;
     std::vector<uint8_t> indices;
-    int vramBytes = 0;  // image + CLUT
+    int vramBytes = 0;     // image + CLUT
     double convertMs = 0;  // load + convert + decode + measure, wall time
 };
 
@@ -73,7 +73,7 @@ bool saveTexturePreviewPng(const TexturePreview& p, const std::filesystem::path&
 // Converts on a worker thread, newest request wins, so the UI never waits on
 // a k-means: 8 bpp on a 256 x 256 photo takes far longer than a frame.
 class TexturePreviewer {
-public:
+  public:
     TexturePreviewer();
     ~TexturePreviewer();
     TexturePreviewer(const TexturePreviewer&) = delete;
@@ -93,7 +93,7 @@ public:
     // Blocks until the requested key is done (tests, screenshot runs).
     void wait() const;
 
-private:
+  private:
     void run();
     mutable std::mutex m_mutex;
     mutable std::condition_variable m_cv;

@@ -1,10 +1,9 @@
-#include "path.hh"
-
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <set>
 
+#include "path.hh"
 #include "path/internal.hh"
 
 namespace splash {
@@ -20,7 +19,9 @@ Vec3 crPoint(Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3, float u01) {
     auto knot = [](Vec3 a, Vec3 b) { return std::max(std::sqrt(magnitude(b - a)), 1e-4f); };
     const float t0 = 0, t1 = t0 + knot(p0, p1), t2 = t1 + knot(p1, p2), t3 = t2 + knot(p2, p3);
     const float u = t1 + (t2 - t1) * u01;
-    auto mix = [](Vec3 a, Vec3 b, float ta, float tb, float t) { return a * ((tb - t) / (tb - ta)) + b * ((t - ta) / (tb - ta)); };
+    auto mix = [](Vec3 a, Vec3 b, float ta, float tb, float t) {
+        return a * ((tb - t) / (tb - ta)) + b * ((t - ta) / (tb - ta));
+    };
     const Vec3 a1 = mix(p0, p1, t0, t1, u), a2 = mix(p1, p2, t1, t2, u), a3 = mix(p2, p3, t2, t3, u);
     const Vec3 b1 = mix(a1, a2, t0, t2, u), b2 = mix(a2, a3, t1, t3, u);
     return mix(b1, b2, t1, t2, u);
@@ -110,8 +111,10 @@ PathCurve worldCurve(const FlatObject& fo) {
 float modeProgress(PathMode m, float laps) {
     if (!(laps > 0)) return 0;
     switch (m) {
-        case PathMode::Once: return std::min(laps, 1.f);
-        case PathMode::Loop: return laps - std::floor(laps);
+        case PathMode::Once:
+            return std::min(laps, 1.f);
+        case PathMode::Loop:
+            return laps - std::floor(laps);
         case PathMode::PingPong: {
             const float x = std::fmod(laps, 2.f);
             return x <= 1.f ? x : 2.f - x;
@@ -160,11 +163,16 @@ static float curveAt(const std::vector<Keyframe>& ks, float frame) {
     // timeline.cpp sample(): between keys the later key's curve, after the last it holds.
     auto curve = [](float t, Interp m) {
         switch (m) {
-            case Interp::Linear: return t;
-            case Interp::Step: return 0.f;
-            case Interp::EaseIn: return t * t;
-            case Interp::EaseOut: return t * (2 - t);
-            case Interp::EaseInOut: return t * t * (3 - 2 * t);
+            case Interp::Linear:
+                return t;
+            case Interp::Step:
+                return 0.f;
+            case Interp::EaseIn:
+                return t * t;
+            case Interp::EaseOut:
+                return t * (2 - t);
+            case Interp::EaseInOut:
+                return t * t * (3 - 2 * t);
         }
         return t;
     };
@@ -224,7 +232,8 @@ bool sceneUsesPaths(const Scene& scene) {
     for (const Object& o : scene.objects)
         if (any(o)) return true;
     auto hasTrack = [](const std::vector<CutsceneTrack>& ts) {
-        return std::any_of(ts.begin(), ts.end(), [](const CutsceneTrack& t) { return t.type == TrackType::FollowPath; });
+        return std::any_of(ts.begin(), ts.end(),
+                           [](const CutsceneTrack& t) { return t.type == TrackType::FollowPath; });
     };
     for (const Cutscene& c : scene.cutscenes)
         if (hasTrack(c.tracks)) return true;

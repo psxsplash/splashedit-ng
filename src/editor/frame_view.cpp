@@ -65,7 +65,8 @@ bool transportButton(const char* id, ImRect r, int glyph, const char* tip) {
     const float s = 5;
     const bool left = glyph < 2;
     const float dir = left ? -1.f : 1.f;
-    dl->AddTriangleFilled(ImVec2(c.x + dir * s, c.y), ImVec2(c.x - dir * s * 0.7f, c.y - s), ImVec2(c.x - dir * s * 0.7f, c.y + s), col);
+    dl->AddTriangleFilled(ImVec2(c.x + dir * s, c.y), ImVec2(c.x - dir * s * 0.7f, c.y - s),
+                          ImVec2(c.x - dir * s * 0.7f, c.y + s), col);
     if (glyph == 0 || glyph == 3) {
         const float bx = c.x + dir * (s + 2);
         dl->AddRectFilled(ImVec2(bx - 1, c.y - s), ImVec2(bx + 1, c.y + s), col);
@@ -101,8 +102,10 @@ bool FramePanel::load(const std::filesystem::path& file, std::string* error, con
     // The frame image: the drawing area of the frame's last primitive (a game
     // draws into the buffer it shows next), else the display area.
     const gpudump::GpuState* st = nullptr;
-    if (!m_list.drawn.empty()) st = &m_list.commands[size_t(m_list.drawn.back())].state;
-    else if (!m_list.commands.empty()) st = &m_list.commands.back().state;
+    if (!m_list.drawn.empty())
+        st = &m_list.commands[size_t(m_list.drawn.back())].state;
+    else if (!m_list.commands.empty())
+        st = &m_list.commands.back().state;
     if (st && !m_list.drawn.empty() && st->areaX2 >= st->areaX1 && st->areaY2 >= st->areaY1) {
         m_areaX = st->areaX1;
         m_areaY = st->areaY1;
@@ -123,10 +126,10 @@ bool FramePanel::load(const std::filesystem::path& file, std::string* error, con
     m_step = int(m_list.drawn.size());
     open = true;
     ++shows;
-    say(nullptr, "frame: loaded " + utf8(file.filename()) + " prims " + std::to_string(m_list.drawn.size()) + " commands " +
-                     std::to_string(m_list.commands.size()) + " frames " + std::to_string(m_list.frames) + " image " +
-                     std::to_string(m_areaW) + "x" + std::to_string(m_areaH) + " at " + std::to_string(m_areaX) + "," +
-                     std::to_string(m_areaY));
+    say(nullptr, "frame: loaded " + utf8(file.filename()) + " prims " + std::to_string(m_list.drawn.size()) +
+                     " commands " + std::to_string(m_list.commands.size()) + " frames " +
+                     std::to_string(m_list.frames) + " image " + std::to_string(m_areaW) + "x" +
+                     std::to_string(m_areaH) + " at " + std::to_string(m_areaX) + "," + std::to_string(m_areaY));
     say(nullptr, "frame: prims " + std::to_string(m_list.drawn.size()));
     findTagScene(packs.empty() ? file.parent_path() : packs);
     if (m_list.tagged) say(nullptr, "frame: tagged " + std::to_string(m_list.tagged) + " " + m_tagNote);
@@ -152,8 +155,9 @@ void FramePanel::findTagScene(const std::filesystem::path& dir) {
     }
     const int at = gpudump::matchTagScene(m_list, scenes);
     if (at < 0) {
-        m_tagNote = scenes.size() == 1 ? "the tags do not fit " + utf8(scenes[0].pack.filename()) + ": object indices only"
-                                       : "no single scene pack fits the tags: object indices only";
+        m_tagNote = scenes.size() == 1
+                        ? "the tags do not fit " + utf8(scenes[0].pack.filename()) + ": object indices only"
+                        : "no single scene pack fits the tags: object indices only";
         return;
     }
     m_tagScene = std::make_unique<gpudump::TagScene>(std::move(scenes[size_t(at)]));
@@ -183,7 +187,7 @@ void FramePanel::sync() {
     if (m_uploaded == target && m_tex && m_vramTex) return;
     ui::uploadNearest(m_tex, m_areaW, m_areaH, gpuraster::rgba(m_gpu, m_areaX, m_areaY, m_areaW, m_areaH));
     ui::uploadNearest(m_vramTex, gpuraster::kVramWidth, gpuraster::kVramHeight,
-           gpuraster::rgba(m_gpu, 0, 0, gpuraster::kVramWidth, gpuraster::kVramHeight));
+                      gpuraster::rgba(m_gpu, 0, 0, gpuraster::kVramWidth, gpuraster::kVramHeight));
     m_uploaded = target;
 }
 
@@ -218,8 +222,8 @@ void FramePanel::pick(int x, int y) {
             what = "#" + std::to_string(prim) + " " + gpudump::typeName(c);
             if (c.tag.present) {
                 const bool named = m_tagScene && c.tag.obj < m_tagScene->objects.size();
-                what += " obj " + (named ? m_tagScene->objects[c.tag.obj].name : "#" + std::to_string(c.tag.obj)) + " tri " +
-                        std::to_string(c.tag.tri) + " slot " + std::to_string(c.tag.slot);
+                what += " obj " + (named ? m_tagScene->objects[c.tag.obj].name : "#" + std::to_string(c.tag.obj)) +
+                        " tri " + std::to_string(c.tag.tri) + " slot " + std::to_string(c.tag.slot);
                 if (c.tag.kind == gpudump::kTagFog) what += " fog";
             }
         }
@@ -285,7 +289,8 @@ void FramePanel::draw(ImDrawList* dl) {
     const ImRect body(ImVec2(r.Min.x + kPad, r.Min.y + kHeaderH + kPad), ImVec2(r.Max.x - kPad, r.Max.y - kPad));
     if (!m_loaded) {
         textCentered(dl, body, fonts().regular, type::body, color::textDim,
-                     "No frame yet. While the game plays, Capture frame on the Game view (or Build > Capture Frame), or Open a .gpd file.");
+                     "No frame yet. While the game plays, Capture frame on the Game view (or Build > Capture Frame), "
+                     "or Open a .gpd file.");
     } else {
         sync();
         // Image | details | list; the image takes what the other two leave.
@@ -305,8 +310,10 @@ void FramePanel::draw(ImDrawList* dl) {
             char b[200];
             int n = std::snprintf(b, sizeof b, "frame: selected #%d %s", m_selected, gpudump::typeName(c).c_str());
             if (c.textured())
-                n += std::snprintf(b + n, sizeof b - size_t(n), " page %d,%d depth %d", c.state.pageX(), c.state.pageY(), c.state.depth());
-            if (c.textured() && c.state.depth() < 2) n += std::snprintf(b + n, sizeof b - size_t(n), " clut %d,%d", c.clutX(), c.clutY());
+                n += std::snprintf(b + n, sizeof b - size_t(n), " page %d,%d depth %d", c.state.pageX(),
+                                   c.state.pageY(), c.state.depth());
+            if (c.textured() && c.state.depth() < 2)
+                n += std::snprintf(b + n, sizeof b - size_t(n), " clut %d,%d", c.clutX(), c.clutY());
             if (c.semiTransparent()) std::snprintf(b + n, sizeof b - size_t(n), " blend %d", c.state.blendMode());
             say("frame.sel", b);
         }
@@ -334,18 +341,20 @@ void FramePanel::header(ImDrawList* dl, ImRect r) {
     }
     // Right: Open, Save as, close.
     float rx = r.Max.x - space::md - 26;
-    if (iconButton("frame.close", ImRect(ImVec2(rx, cy - 13), ImVec2(rx + 26, cy + 13)), icon::x, false, "Close the Frame tab")) open = false;
+    if (iconButton("frame.close", ImRect(ImVec2(rx, cy - 13), ImVec2(rx + 26, cy + 13)), icon::x, false,
+                   "Close the Frame tab"))
+        open = false;
     nameRect("frame.close", ImRect(ImVec2(rx, cy - 13), ImVec2(rx + 26, cy + 13)));
     static const SDL_DialogFileFilter filter[] = {{"GPU dump", "gpd"}};
     const float saveW = buttonWidth(icon::hardDrive, "Save as");
     rx -= space::sm + saveW;
-    if (m_loaded && button("frame.save", ImVec2(rx, cy - (size::field + 6) / 2), icon::hardDrive, "Save as", ButtonKind::Ghost, nullptr,
-                           "Save this capture as a .gpd file"))
+    if (m_loaded && button("frame.save", ImVec2(rx, cy - (size::field + 6) / 2), icon::hardDrive, "Save as",
+                           ButtonKind::Ghost, nullptr, "Save this capture as a .gpd file"))
         showSaveFileDialog("frame-save", onSavePicked, this, filter, 1, nullptr);
     const float openW = buttonWidth(icon::folderOpen, "Open");
     rx -= space::sm + openW;
-    if (button("frame.open", ImVec2(rx, cy - (size::field + 6) / 2), icon::folderOpen, "Open", ButtonKind::Ghost, nullptr,
-               "Open a GPU dump (.gpd)"))
+    if (button("frame.open", ImVec2(rx, cy - (size::field + 6) / 2), icon::folderOpen, "Open", ButtonKind::Ghost,
+               nullptr, "Open a GPU dump (.gpd)"))
         showOpenFileDialog("frame-open", onOpenPicked, this, filter, 1, nullptr, false);
 }
 
@@ -372,11 +381,14 @@ void FramePanel::imageColumn(ImDrawList* dl, ImRect r) {
     ImVec2 room(std::max(0.f, (size.x - view.GetWidth()) * 0.5f), std::max(0.f, (size.y - view.GetHeight()) * 0.5f));
     m_pan.x = std::clamp(m_pan.x, -room.x, room.x);
     m_pan.y = std::clamp(m_pan.y, -room.y, room.y);
-    const ImVec2 origin(std::floor(view.GetCenter().x - size.x * 0.5f + m_pan.x), std::floor(view.GetCenter().y - size.y * 0.5f + m_pan.y));
+    const ImVec2 origin(std::floor(view.GetCenter().x - size.x * 0.5f + m_pan.x),
+                        std::floor(view.GetCenter().y - size.y * 0.5f + m_pan.y));
     const ImRect image(origin, origin + size);
     ImGui::PushClipRect(view.Min, view.Max, true);
     addTextureImage(dl, (ImTextureID)(intptr_t)m_tex, image.Min, image.Max);
-    auto toScreen = [&](float vx, float vy) { return ImVec2(origin.x + (vx - m_areaX) * scale, origin.y + (vy - m_areaY) * scale); };
+    auto toScreen = [&](float vx, float vy) {
+        return ImVec2(origin.x + (vx - m_areaX) * scale, origin.y + (vy - m_areaY) * scale);
+    };
     // The selected primitive's outline (dark under light, so it reads on any picture).
     if (m_selected >= 0) {
         const Command& c = m_list.commands[size_t(m_list.drawn[size_t(m_selected)])];
@@ -404,16 +416,19 @@ void FramePanel::imageColumn(ImDrawList* dl, ImRect r) {
         Hit h = interact("frame.image", hitR);
         const ImGuiIO& io = ImGui::GetIO();
         if (h.clicked) {
-            const int px = int(std::floor((io.MousePos.x - origin.x) / scale)), py = int(std::floor((io.MousePos.y - origin.y) / scale));
+            const int px = int(std::floor((io.MousePos.x - origin.x) / scale)),
+                      py = int(std::floor((io.MousePos.y - origin.y) / scale));
             if (px >= 0 && py >= 0 && px < m_areaW && py < m_areaH) pick(m_areaX + px, m_areaY + py);
         }
         if (h.hovered) {
-            const int px = int(std::floor((io.MousePos.x - origin.x) / scale)), py = int(std::floor((io.MousePos.y - origin.y) / scale));
+            const int px = int(std::floor((io.MousePos.x - origin.x) / scale)),
+                      py = int(std::floor((io.MousePos.y - origin.y) / scale));
             if (px >= 0 && py >= 0 && px < m_areaW && py < m_areaH) {
                 char b[64];
                 std::snprintf(b, sizeof b, "%d, %d", m_areaX + px, m_areaY + py);
                 const ImVec2 ts = measure(f.regular, type::caption, b);
-                const ImRect chip(ImVec2(view.Max.x - ts.x - 18, view.Max.y - 24), ImVec2(view.Max.x - 4, view.Max.y - 4));
+                const ImRect chip(ImVec2(view.Max.x - ts.x - 18, view.Max.y - 24),
+                                  ImVec2(view.Max.x - 4, view.Max.y - 4));
                 dl->AddRectFilled(chip.Min, chip.Max, rgb(0x0e1014, 210), radius::pill);
                 textCentered(dl, chip, f.regular, type::caption, color::textDim, b);
             }
@@ -422,7 +437,8 @@ void FramePanel::imageColumn(ImDrawList* dl, ImRect r) {
                 m_zoom = std::clamp(z + (io.MouseWheel > 0 ? 1 : -1), 1, 4);
             }
         }
-        if (h.hovered && (ImGui::IsMouseDragging(ImGuiMouseButton_Right) || ImGui::IsMouseDragging(ImGuiMouseButton_Middle)))
+        if (h.hovered &&
+            (ImGui::IsMouseDragging(ImGuiMouseButton_Right) || ImGui::IsMouseDragging(ImGuiMouseButton_Middle)))
             m_pan = m_pan + io.MouseDelta;
     }
     transport(dl, ImRect(ImVec2(r.Min.x, r.Max.y - kTransportH + 6), r.Max));
@@ -444,7 +460,8 @@ void FramePanel::transport(ImDrawList* dl, ImRect r) {
     if (transportButton("frame.last", at(bw), 3, "Whole frame")) setStep(n);
     char label[48];
     std::snprintf(label, sizeof label, "%d / %d", m_step, n);
-    const float lw = std::max(measure(f.medium, type::label, "0000 / 0000").x, measure(f.medium, type::label, label).x) + space::md;
+    const float lw =
+        std::max(measure(f.medium, type::label, "0000 / 0000").x, measure(f.medium, type::label, label).x) + space::md;
     const ImRect slider(ImVec2(x + space::sm, r.Min.y), ImVec2(r.Max.x - lw, r.Max.y));
     text(dl, ImVec2(slider.Max.x + space::md, r.GetCenter().y - 8), f.medium, type::label, color::text, label);
     if (slider.GetWidth() < 20) return;
@@ -478,34 +495,42 @@ void FramePanel::details(ImDrawList* dl, ImRect r) {
     if (!c) {
         text(dl, ImVec2(text_.Min.x, y), f.semibold, type::label, color::textDim, "No primitive selected");
         y += 22;
-        text(dl, ImVec2(text_.Min.x, y), f.regular, type::caption, color::textFaint, "Click the image to find what drew a pixel,");
+        text(dl, ImVec2(text_.Min.x, y), f.regular, type::caption, color::textFaint,
+             "Click the image to find what drew a pixel,");
         y += lineH;
-        text(dl, ImVec2(text_.Min.x, y), f.regular, type::caption, color::textFaint, "or step through the draw order below it.");
+        text(dl, ImVec2(text_.Min.x, y), f.regular, type::caption, color::textFaint,
+             "or step through the draw order below it.");
     } else {
         char b[160];
         std::snprintf(b, sizeof b, "#%d  %s", m_selected, gpudump::typeName(*c).c_str());
         text(dl, ImVec2(text_.Min.x, y), f.semibold, type::label, color::text, b);
         y += 22;
-        std::snprintf(b, sizeof b, "#%d, %zu words (file words %u..%u)", m_list.drawn[size_t(m_selected)], c->words.size(), c->firstWord,
-                      c->lastWord);
+        std::snprintf(b, sizeof b, "#%d, %zu words (file words %u..%u)", m_list.drawn[size_t(m_selected)],
+                      c->words.size(), c->firstWord, c->lastWord);
         row("Command", b, color::textDim);
         if (c->tag.present) {
             // psxsplash's capture tag: the scene object and triangle that drew it.
             const gpudump::PrimTag& t = c->tag;
             std::string obj;
-            if (t.obj == gpudump::kTagNoObject) obj = "? (index past 4094)";
-            else if (m_tagScene && t.obj < m_tagScene->objects.size()) obj = m_tagScene->objects[t.obj].name + "  (#" + std::to_string(t.obj) + ")";
-            else obj = "#" + std::to_string(t.obj) + "  (no scene pack names it)";
+            if (t.obj == gpudump::kTagNoObject)
+                obj = "? (index past 4094)";
+            else if (m_tagScene && t.obj < m_tagScene->objects.size())
+                obj = m_tagScene->objects[t.obj].name + "  (#" + std::to_string(t.obj) + ")";
+            else
+                obj = "#" + std::to_string(t.obj) + "  (no scene pack names it)";
             row("Object", obj, rgb(0x7fc8ff));
             std::snprintf(b, sizeof b, "triangle %u, OT slot %s%s", unsigned(t.tri),
-                          t.slot == gpudump::kTagNoSlot ? "?" : std::to_string(t.slot).c_str(), t.kind == gpudump::kTagFog ? ", fog pass" : "");
+                          t.slot == gpudump::kTagNoSlot ? "?" : std::to_string(t.slot).c_str(),
+                          t.kind == gpudump::kTagFog ? ", fog pass" : "");
             row("Source", b);
         }
         const gpudump::GpuState& st = c->state;
-        row("Blend", c->semiTransparent() ? std::string(blendName(st.blendMode())) + " (mode " + std::to_string(st.blendMode()) + ")"
-                                          : std::string("opaque"));
+        row("Blend", c->semiTransparent()
+                         ? std::string(blendName(st.blendMode())) + " (mode " + std::to_string(st.blendMode()) + ")"
+                         : std::string("opaque"));
         if (c->textured()) {
-            std::snprintf(b, sizeof b, "page %d,%d  %s%s", st.pageX(), st.pageY(), depthName(st.depth()), c->raw() ? "  raw" : "  modulated");
+            std::snprintf(b, sizeof b, "page %d,%d  %s%s", st.pageX(), st.pageY(), depthName(st.depth()),
+                          c->raw() ? "  raw" : "  modulated");
             row("Texture", b);
             if (st.depth() < 2) {
                 std::snprintf(b, sizeof b, "%d,%d  (%d entries)", c->clutX(), c->clutY(), st.depth() == 0 ? 16 : 256);
@@ -513,19 +538,25 @@ void FramePanel::details(ImDrawList* dl, ImRect r) {
             }
             const int mx = int(st.texWindow & 31) * 8, my = int((st.texWindow >> 5) & 31) * 8;
             const int ox = int((st.texWindow >> 10) & 31) * 8, oy = int((st.texWindow >> 15) & 31) * 8;
-            if (mx || my) std::snprintf(b, sizeof b, "mask %d,%d  offset %d,%d", mx, my, ox, oy);
-            else std::snprintf(b, sizeof b, "none");
+            if (mx || my)
+                std::snprintf(b, sizeof b, "mask %d,%d  offset %d,%d", mx, my, ox, oy);
+            else
+                std::snprintf(b, sizeof b, "none");
             row("Tex window", b);
         } else if (c->kind == Kind::Fill || c->kind == Kind::CopyIn || c->kind == Kind::CopyVram) {
-            if (c->kind == Kind::CopyVram) std::snprintf(b, sizeof b, "%d,%d -> %d,%d  %dx%d", c->srcX, c->srcY, c->dstX, c->dstY, c->width, c->height);
-            else std::snprintf(b, sizeof b, "%d,%d  %dx%d", c->dstX, c->dstY, c->width, c->height);
+            if (c->kind == Kind::CopyVram)
+                std::snprintf(b, sizeof b, "%d,%d -> %d,%d  %dx%d", c->srcX, c->srcY, c->dstX, c->dstY, c->width,
+                              c->height);
+            else
+                std::snprintf(b, sizeof b, "%d,%d  %dx%d", c->dstX, c->dstY, c->width, c->height);
             row("Rect", b);
         }
         if (c->kind != Kind::Fill && c->kind != Kind::CopyIn && c->kind != Kind::CopyVram) {
-            std::snprintf(b, sizeof b, "%d,%d - %d,%d   offset %d,%d", st.areaX1, st.areaY1, st.areaX2, st.areaY2, st.offsetX, st.offsetY);
+            std::snprintf(b, sizeof b, "%d,%d - %d,%d   offset %d,%d", st.areaX1, st.areaY1, st.areaX2, st.areaY2,
+                          st.offsetX, st.offsetY);
             row("Area", b);
-            std::snprintf(b, sizeof b, "dither %s   mask set %s, check %s", st.dither() ? "on" : "off", st.setMask ? "on" : "off",
-                          st.checkMask ? "on" : "off");
+            std::snprintf(b, sizeof b, "dither %s   mask set %s, check %s", st.dither() ? "on" : "off",
+                          st.setMask ? "on" : "off", st.checkMask ? "on" : "off");
             row("Mode", b, color::textDim);
         }
         if (c->kind == Kind::Rect) {
@@ -622,7 +653,8 @@ void FramePanel::primitiveList(ImDrawList* dl, ImRect r) {
         if (top + kRowH > m_listScroll + rows.GetHeight()) m_listScroll = top + kRowH - rows.GetHeight();
         m_scrollToSelection = false;
     }
-    if (rows.Contains(ImGui::GetIO().MousePos) && ImGui::GetIO().MouseWheel != 0 && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId))
+    if (rows.Contains(ImGui::GetIO().MousePos) && ImGui::GetIO().MouseWheel != 0 &&
+        !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId))
         m_listScroll -= ImGui::GetIO().MouseWheel * kRowH * 3;
     m_listScroll = std::clamp(m_listScroll, 0.f, maxScroll);
     ImGui::PushClipRect(rows.Min, rows.Max, true);
@@ -634,13 +666,16 @@ void FramePanel::primitiveList(ImDrawList* dl, ImRect r) {
         const std::string id = "frame.row/" + std::to_string(i);
         Hit h = interact(id.c_str(), ImRect(ImMax(rr.Min, rows.Min), ImMin(rr.Max, rows.Max)));
         nameRect(id, rr);
-        if (i == m_selected) dl->AddRectFilled(rr.Min, rr.Max, color::accentSoft, radius::field);
-        else if (h.hover > 0) dl->AddRectFilled(rr.Min, rr.Max, color::hover, radius::field);
+        if (i == m_selected)
+            dl->AddRectFilled(rr.Min, rr.Max, color::accentSoft, radius::field);
+        else if (h.hover > 0)
+            dl->AddRectFilled(rr.Min, rr.Max, color::hover, radius::field);
         const Command& c = m_list.commands[size_t(m_list.drawn[size_t(i)])];
         const bool drawn = i < m_step;
         std::snprintf(b, sizeof b, "%d", i);
         text(dl, ImVec2(rr.Min.x + 8, y + 1), f.regular, type::caption, color::textFaint, b);
-        text(dl, ImVec2(rr.Min.x + 50, y + 1), f.regular, type::caption, drawn ? color::text : color::textFaint, gpudump::typeName(c).c_str());
+        text(dl, ImVec2(rr.Min.x + 50, y + 1), f.regular, type::caption, drawn ? color::text : color::textFaint,
+             gpudump::typeName(c).c_str());
         if (h.clicked) {
             select(i, false);
             m_step = i + 1;

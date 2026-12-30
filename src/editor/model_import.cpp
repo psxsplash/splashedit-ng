@@ -1,8 +1,8 @@
 #include "editor/model_import.hh"
 
 #include <cctype>
-#include <cstdlib>
 #include <condition_variable>
+#include <cstdlib>
 #include <exception>
 #include <mutex>
 #include <thread>
@@ -104,7 +104,8 @@ ModelImports::~ModelImports() {
     for (std::unique_ptr<Item>& it : m_queue)
         if (it->build) m_abandoned.push_back(std::move(it->build));
     for (const std::unique_ptr<StagedBuild>& b : m_abandoned) {
-        const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(until - std::chrono::steady_clock::now());
+        const auto left =
+            std::chrono::duration_cast<std::chrono::milliseconds>(until - std::chrono::steady_clock::now());
         if (left.count() <= 0 || !b->wait(left)) break;
     }
 }
@@ -175,7 +176,8 @@ std::vector<ModelImports::Outcome> ModelImports::update(const Document& doc) {
         o.error = std::move(error);
         o.staged = std::move(staged);
         out.push_back(std::move(o));
-        if (m_queue.front()->build && !m_queue.front()->build->done()) m_abandoned.push_back(std::move(m_queue.front()->build));
+        if (m_queue.front()->build && !m_queue.front()->build->done())
+            m_abandoned.push_back(std::move(m_queue.front()->build));
         m_queue.pop_front();  // a running Blender is already being killed; its thread is waited for
     };
     // Imports asked for in a scene that is no longer open are dropped.
@@ -199,7 +201,8 @@ std::vector<ModelImports::Outcome> ModelImports::update(const Document& doc) {
         Item& it = *m_queue.front();
         const Request& rq = it.request;
         auto stageFor = [&](const fs::path& converted) {
-            return rq.reimport.empty() ? stagePlace(doc, rq.file, converted) : stageReimport(doc, rq.reimport, converted);
+            return rq.reimport.empty() ? stagePlace(doc, rq.file, converted)
+                                       : stageReimport(doc, rq.reimport, converted);
         };
         if (!it.blender && !it.build) {
             // A cancelled build stops at its next step; the next import

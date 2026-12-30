@@ -1,6 +1,6 @@
 #include <bit>
-#include <cmath>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -10,13 +10,15 @@
 #include <iterator>
 #include <random>
 #include <stdexcept>
-#include <vector>
 #include <string>
+#include <vector>
 
-#include "luacompile.hh"
+#include "../common.h"
+#include "../parser.h"
 #include "audio.hh"
 #include "blocks.hh"
 #include "budget.hh"
+#include "commands.h"
 #include "disc.hh"
 #include "font.hh"
 #include "gpu_raster.hh"
@@ -24,15 +26,12 @@
 #include "import.hh"
 #include "licencesim.hh"
 #include "licencetmd.hh"
+#include "luacompile.hh"
 #include "player.hh"
-#include "webexport.hh"
 #include "splashpack.hh"
 #include "texture.hh"
 #include "unity_import.hh"
-
-#include "../common.h"
-#include "../parser.h"
-#include "commands.h"
+#include "webexport.hh"
 
 namespace fs = std::filesystem;
 
@@ -43,9 +42,10 @@ namespace cli {
 // settings, into models/<x>/clips/<file>/, as the editor's Add clips from
 // model does. The model's own clips' names are taken.
 int cmdImportClips(int argc, char** argv) {
-    Parser p("import-clips", "Writes the file's animations for the skeleton of models/<name>.mesh, by joint name and "
-                             "with the model's import settings, into models/<name>/clips/<file>/, as the editor's Add "
-                             "clips does.");
+    Parser p("import-clips",
+             "Writes the file's animations for the skeleton of models/<name>.mesh, by joint name and "
+             "with the model's import settings, into models/<name>/clips/<file>/, as the editor's Add "
+             "clips does.");
     args::Positional<std::string> sourceArg(p.args, "file", "the model file holding the animations");
     args::ValueFlag<std::string> projectArg(p.args, "dir", "the project", {"project"});
     args::ValueFlag<std::string> modelArg(p.args, "models/name.ext", "the model whose skeleton takes the clips",
@@ -72,7 +72,8 @@ int cmdImportClips(int argc, char** argv) {
                 t.taken.insert(n);
             }
         splash::ImportedClips c = splash::importClips(source, project, s, t);
-        for (size_t i = 0; i < c.clips.size(); i++) std::printf("clip %s take %s\n", c.clips[i].c_str(), c.clipTakes[i].c_str());
+        for (size_t i = 0; i < c.clips.size(); i++)
+            std::printf("clip %s take %s\n", c.clips[i].c_str(), c.clipTakes[i].c_str());
         std::printf("dropped %d\n", c.droppedJoints);
         for (const std::string& w : c.warnings) std::printf("warning: %s\n", w.c_str());
         return 0;

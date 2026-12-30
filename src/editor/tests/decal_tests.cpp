@@ -34,11 +34,13 @@ void testDecalClip() {
     splash::DecalComponent d;  // 1 x 1, depth 0.5, white
     // One big triangle under the whole box: one covered triangle, exactly the 1 m^2 square.
     const splash::DecalSurface big = floorSurface(7, {{-10, 0, -10}, {-10, 0, 30}, {30, 0, -10}});
-    CHECK(splash::dot(splash::cross(big.positions[1] - big.positions[0], big.positions[2] - big.positions[0]), {0, 1, 0}) > 0);
+    CHECK(splash::dot(splash::cross(big.positions[1] - big.positions[0], big.positions[2] - big.positions[0]),
+                      {0, 1, 0}) > 0);
     splash::DecalBuild b = splash::buildDecal(d, {0, 0, 0}, kDown, {1, 1, 1}, {big});
     CHECK(!b.pieces.empty());
     CHECK(dnear(totalArea(b), 1.0f));
-    CHECK(b.covered.size() == 1 && b.covered[0].object == 7 && b.covered[0].triangles == 1 && b.coveredTriangles() == 1);
+    CHECK(b.covered.size() == 1 && b.covered[0].object == 7 && b.covered[0].triangles == 1 &&
+          b.coveredTriangles() == 1);
     CHECK(b.excludedHit.empty());
     bool inside = true, flat = true, wound = true;
     for (const auto& p : b.pieces) {
@@ -65,7 +67,8 @@ void testDecalClip() {
     CHECK(corners >= 2 && linear);
 
     // Over the edge between two triangles of a unit quad's diagonal: both covered, still 1 m^2.
-    const splash::DecalSurface quad = floorSurface(3, {{-2, 0, -2}, {-2, 0, 2}, {2, 0, -2}, {2, 0, -2}, {-2, 0, 2}, {2, 0, 2}});
+    const splash::DecalSurface quad =
+        floorSurface(3, {{-2, 0, -2}, {-2, 0, 2}, {2, 0, -2}, {2, 0, -2}, {-2, 0, 2}, {2, 0, 2}});
     b = splash::buildDecal(d, {0, 0, 0}, kDown, {1, 1, 1}, {quad});
     CHECK(b.covered.size() == 1 && b.covered[0].triangles == 2);
     CHECK(dnear(totalArea(b), 1.0f));
@@ -107,17 +110,21 @@ void testDecalClip() {
     CHECK(col);
     // Placement on a drop: +Z out of the surface; on a wall the top up, on a
     // floor the top away from the viewer.
-    auto same = [](Vec3 a, Vec3 b) { return dnear(a.x, b.x, 1e-4f) && dnear(a.y, b.y, 1e-4f) && dnear(a.z, b.z, 1e-4f); };
+    auto same = [](Vec3 a, Vec3 b) {
+        return dnear(a.x, b.x, 1e-4f) && dnear(a.y, b.y, 1e-4f) && dnear(a.z, b.z, 1e-4f);
+    };
     splash::Quat q = splash::decalPlacement({0, 1, 0}, splash::normalized(Vec3{0, -0.5f, 1}));
     CHECK(same(splash::rotate(q, {0, 0, 1}), {0, 1, 0}) && same(splash::rotate(q, {0, 1, 0}), {0, 0, 1}));
     q = splash::decalPlacement({0, 0, -1}, {0, 0, 1});
     CHECK(same(splash::rotate(q, {0, 0, 1}), {0, 0, -1}) && same(splash::rotate(q, {0, 1, 0}), {0, 1, 0}) &&
           same(splash::rotate(q, {1, 0, 0}), {-1, 0, 0}));
     q = splash::decalPlacement(splash::normalized(Vec3{1, 0.2f, -0.3f}), {0, 0, 1});
-    CHECK(same(splash::rotate(q, {0, 0, 1}), splash::normalized(Vec3{1, 0.2f, -0.3f})) && splash::rotate(q, {0, 1, 0}).y > 0.9f &&
-          dnear(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w, 1.0f));
+    CHECK(same(splash::rotate(q, {0, 0, 1}), splash::normalized(Vec3{1, 0.2f, -0.3f})) &&
+          splash::rotate(q, {0, 1, 0}).y > 0.9f && dnear(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w, 1.0f));
     // A decal placed that way on a floor covers it.
-    CHECK(dnear(totalArea(splash::buildDecal(d, {0, 0, 0}, splash::decalPlacement({0, 1, 0}, {0, 0, 1}), {1, 1, 1}, {quad})), 1.0f));
+    CHECK(dnear(
+        totalArea(splash::buildDecal(d, {0, 0, 0}, splash::decalPlacement({0, 1, 0}, {0, 0, 1}), {1, 1, 1}, {quad})),
+        1.0f));
     // Exclusions.
     splash::Object o;
     CHECK(splash::decalExclusion(o).empty());
@@ -202,8 +209,9 @@ void testDecalExport() {
             if (std::memcmp(&pack[at], want, 18) == 0) found.push_back(uint16_t(pack[at + 50] | pack[at + 51] << 8));
         return found;
     };
-    const splash::DecalBuild b = splash::buildDecal(*dec.decal, {0, 0, 0}, kDown, {1, 1, 1},
-                                                    {floorSurface(0, {{-2, 0, -2}, {-2, 0, 2}, {2, 0, -2}, {2, 0, -2}, {-2, 0, 2}, {2, 0, 2}})});
+    const splash::DecalBuild b =
+        splash::buildDecal(*dec.decal, {0, 0, 0}, kDown, {1, 1, 1},
+                           {floorSurface(0, {{-2, 0, -2}, {-2, 0, 2}, {2, 0, -2}, {2, 0, -2}, {-2, 0, 2}, {2, 0, 2}})});
     CHECK(b.pieces.size() >= 2);
     int decalTris = 0;
     for (const auto& p : b.pieces) {
@@ -264,7 +272,8 @@ void testDecalExport() {
     CHECK(r.ok());
     std::ifstream tin(dir / "out" / "scene.splashpack", std::ios::binary);
     const std::vector<uint8_t> tiled((std::istreambuf_iterator<char>(tin)), std::istreambuf_iterator<char>());
-    // Both objects stand at the origin; the decal's is turned to face up, so its pieces are (x, z) in the first two axes.
+    // Both objects stand at the origin; the decal's is turned to face up, so its pieces are (x, z) in the first two
+    // axes.
     struct Flat {
         double x[3], z[3];
     };

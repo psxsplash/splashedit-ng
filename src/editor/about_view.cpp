@@ -49,7 +49,8 @@ void aboutModal(AboutPage& page, ImVec2 size) {
     ImGui::PushStyleVar(ImGuiStyleVar_PopupRounding, radius::card);
     ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 1.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(space::sm, space::sm));
-    const bool open = ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove);
+    const bool open = ImGui::BeginPopupModal(
+        id, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove);
     ImGui::PopStyleVar(4);
     ImGui::PopStyleColor(2);
     page.shown = open;
@@ -108,11 +109,14 @@ void aboutModal(AboutPage& page, ImVec2 size) {
         text(dl, ImVec2(o.x + kPad, y), f.semibold, type::body, color::text, "Community and Resources");
         y += 24;
         float bx = o.x + kPad, bw = 0;
-        if (button("about/discord", ImVec2(bx, y), icon::users, "Discord", ButtonKind::Secondary, &bw, kDiscordUrl)) SDL_OpenURL(kDiscordUrl);
+        if (button("about/discord", ImVec2(bx, y), icon::users, "Discord", ButtonKind::Secondary, &bw, kDiscordUrl))
+            SDL_OpenURL(kDiscordUrl);
         bx += bw + space::sm;
-        if (button("about/docs", ImVec2(bx, y), icon::help, "Documentation", ButtonKind::Secondary, &bw, kDocsUrl)) SDL_OpenURL(kDocsUrl);
+        if (button("about/docs", ImVec2(bx, y), icon::help, "Documentation", ButtonKind::Secondary, &bw, kDocsUrl))
+            SDL_OpenURL(kDocsUrl);
         bx += bw + space::sm;
-        if (button("about/website", ImVec2(bx, y), icon::globe, "Website", ButtonKind::Secondary, &bw, kWebsiteUrl)) SDL_OpenURL(kWebsiteUrl);
+        if (button("about/website", ImVec2(bx, y), icon::globe, "Website", ButtonKind::Secondary, &bw, kWebsiteUrl))
+            SDL_OpenURL(kWebsiteUrl);
         y += size::field + 6 + kPad;
         card(top, y);
         y += kGap;
@@ -142,7 +146,8 @@ void aboutModal(AboutPage& page, ImVec2 size) {
         dl->AddText(f.regular, type::label, ImVec2(o.x + kPad, y), color::textDim, kJoinLine, nullptr, cardInner);
         nameRect("about/join-line", ImRect(ImVec2(o.x + kPad, y), ImVec2(o.x + kPad + js.x, y + js.y)));
         y += js.y + space::sm;
-        if (button("about/join", ImVec2(o.x + kPad, y), nullptr, "Join The PlayStation Tier", ButtonKind::Primary, nullptr, kJoinTierUrl))
+        if (button("about/join", ImVec2(o.x + kPad, y), nullptr, "Join The PlayStation Tier", ButtonKind::Primary,
+                   nullptr, kJoinTierUrl))
             SDL_OpenURL(kJoinTierUrl);
         y += size::field + 6 + kPad;
         card(top, y);
@@ -153,12 +158,15 @@ void aboutModal(AboutPage& page, ImVec2 size) {
     bool close = ImGui::IsKeyPressed(ImGuiKey_Escape, false);
     {
         const float lw = buttonWidth(nullptr, "Licences");
-        if (button("about/licences", ImVec2(o.x + inner - buttonWidth(nullptr, "Close") - space::sm - lw, y), nullptr, "Licences", ButtonKind::Secondary)) {
+        if (button("about/licences", ImVec2(o.x + inner - buttonWidth(nullptr, "Close") - space::sm - lw, y), nullptr,
+                   "Licences", ButtonKind::Secondary)) {
             page.licencesOpen = true;  // licencesModal, drawn after this one
             close = true;
         }
     }
-    if (button("about/close", ImVec2(o.x + inner - buttonWidth(nullptr, "Close"), y), nullptr, "Close", ButtonKind::Secondary)) close = true;
+    if (button("about/close", ImVec2(o.x + inner - buttonWidth(nullptr, "Close"), y), nullptr, "Close",
+               ButtonKind::Secondary))
+        close = true;
     y += size::field + 6;
     dl->ChannelsMerge();
     ImGui::SetCursorScreenPos(o);

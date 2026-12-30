@@ -1,4 +1,7 @@
-#include "editor/ui_canvas_view.hh"
+#include <SDL3/SDL_clipboard.h>
+#include <SDL3/SDL_dialog.h>
+#include <SDL3/SDL_error.h>
+#include <SDL3/SDL_stdinc.h>
 
 #include <algorithm>
 #include <cctype>
@@ -8,26 +11,21 @@
 #include <cstdio>
 #include <functional>
 #include <map>
-
-#include <SDL3/SDL_clipboard.h>
-#include <SDL3/SDL_dialog.h>
-#include <SDL3/SDL_error.h>
-#include <SDL3/SDL_stdinc.h>
-
 #include <mutex>
 
 #include "editor/document.hh"
 #include "editor/project.hh"
 #include "editor/strings_edit.hh"
 #include "editor/ui_canvas/view_internal.hh"
+#include "editor/ui_canvas_view.hh"
 #include "font.hh"
 #include "gl.h"
-#include "ui/file_dialog.h"
 #include "ui/colour_hex.hh"
+#include "ui/file_dialog.h"
 #include "ui/icons.h"
+#include "ui/scrub.hh"
 #include "ui/texture_image.h"
 #include "ui/theme.h"
-#include "ui/scrub.hh"
 #include "ui/widgets.h"
 
 namespace ui {
@@ -38,7 +36,6 @@ namespace uic = editor::uic;
 using splash::UICanvas;
 using splash::UIElement;
 using splash::UIElementType;
-
 
 // Several elements selected: what they share (#364). A field shows its value
 // when every one of them has it, else "mixed"; an edit sets it on all of them
@@ -51,7 +48,8 @@ void CanvasView::multiInspector(ImDrawList* dl, ImRect r, float y, editor::Docum
     const int c = doc.uiSelection().canvas;
     const std::vector<int> sels = uic::selectedElements(doc);
     const UICanvas cv = doc.scene().canvases[size_t(c)];  // a copy: an edit below replaces the canvases
-    const int pi = std::binary_search(sels.begin(), sels.end(), doc.uiSelection().element) ? doc.uiSelection().element : sels.back();
+    const int pi = std::binary_search(sels.begin(), sels.end(), doc.uiSelection().element) ? doc.uiSelection().element
+                                                                                           : sels.back();
     const UIElement& prim = cv.elements[size_t(pi)];  // what a mixed field starts from
     const uic::SharedFields sf = uic::sharedFields(cv, sels);
     // Scripted tests: what each field shows, once per change.
@@ -77,7 +75,8 @@ void CanvasView::multiInspector(ImDrawList* dl, ImRect r, float y, editor::Docum
     char head[64];
     std::snprintf(head, sizeof head, "%d elements", int(sels.size()));
     text(dl, ImVec2(ic.Max.x + space::md, rows.y + 2), f.medium, type::body, color::text, head);
-    text(dl, ImVec2(ic.Max.x + space::md, rows.y + 25), f.regular, type::caption, color::textFaint, ("in " + cv.name).c_str());
+    text(dl, ImVec2(ic.Max.x + space::md, rows.y + 25), f.regular, type::caption, color::textFaint,
+         ("in " + cv.name).c_str());
     {
         // Visible: on when all are; mixed, a click shows them all.
         const std::optional<bool> vis = uic::sharedValue(cv, sels, [](const UIElement& e) { return e.visible; });
@@ -100,8 +99,9 @@ void CanvasView::multiInspector(ImDrawList* dl, ImRect r, float y, editor::Docum
         std::vector<int> from;  // per element, as `sels`
     };
     static MixedScrub scrub;
-    auto number = [&](const char* id, ImRect fr, const std::function<int(const UIElement&)>& get, const char* unit, ImU32 axis,
-                      const char* axisLabel, int lo, int hi, const std::function<void(UIElement&, int)>& set) {
+    auto number = [&](const char* id, ImRect fr, const std::function<int(const UIElement&)>& get, const char* unit,
+                      ImU32 axis, const char* axisLabel, int lo, int hi,
+                      const std::function<void(UIElement&, int)>& set) {
         const std::optional<int> shared = uic::sharedValue(cv, sels, get);
         const std::string shown = shared ? std::to_string(*shared) : std::string("mixed");
         report(id, shown);
@@ -115,9 +115,12 @@ void CanvasView::multiInspector(ImDrawList* dl, ImRect r, float y, editor::Docum
                 scrub = {key, sels, {}};
                 for (int i : sels) scrub.from.push_back(get(cv.elements[size_t(i)]));
             }
-            uic::editElements(doc, c, sels, [&](UIElement& el, size_t k) {
-                set(el, int(ui::eachValue(fe, float(scrub.from[k]), v, float(lo), float(hi), true)));
-            }, key);
+            uic::editElements(
+                doc, c, sels,
+                [&](UIElement& el, size_t k) {
+                    set(el, int(ui::eachValue(fe, float(scrub.from[k]), v, float(lo), float(hi), true)));
+                },
+                key);
         } else if (fe.changed) {
             const int nv = std::clamp(int(std::lround(v)), lo, hi);
             editAll([&](UIElement& el) { set(el, nv); }, key);
@@ -134,7 +137,9 @@ void CanvasView::multiInspector(ImDrawList* dl, ImRect r, float y, editor::Docum
         x = std::min(x, b.x), yy = std::min(yy, b.y);
     }
     if (rows.sectionHead("uilayout", icon::move, color::textDim, "Layout")) {
-        ImRect field = rows.row("lpos", "Position", "Top-left corner of the box around all of them, in pixels. Changing it moves them together.");
+        ImRect field =
+            rows.row("lpos", "Position",
+                     "Top-left corner of the box around all of them, in pixels. Changing it moves them together.");
         const float half = (field.GetWidth() - space::xs) * 0.5f;
         auto moveBy = [&](const char* id, ImRect fr, int value, ImU32 axis, const char* axisLabel, bool isX) {
             float v = float(value);
@@ -142,12 +147,17 @@ void CanvasView::multiInspector(ImDrawList* dl, ImRect r, float y, editor::Docum
             FieldEdit fe = numberField(id, fr, std::to_string(value).c_str(), nullptr, axis, axisLabel, &v, true);
             if (fe.changed) {
                 const int d = int(std::lround(v)) - value;
-                uic::editElements(doc, c, sels, [&](UIElement& el, size_t) {
-                    uic::Rect q = uic::boundsOf(el, m_screen);
-                    if (isX) q.x += d;
-                    else q.y += d;
-                    uic::place(el, q, m_screen);
-                }, std::string("uinum") + id);
+                uic::editElements(
+                    doc, c, sels,
+                    [&](UIElement& el, size_t) {
+                        uic::Rect q = uic::boundsOf(el, m_screen);
+                        if (isX)
+                            q.x += d;
+                        else
+                            q.y += d;
+                        uic::place(el, q, m_screen);
+                    },
+                    std::string("uinum") + id);
             }
             if (fe.done) doc.endMerge();
         };
@@ -155,7 +165,9 @@ void CanvasView::multiInspector(ImDrawList* dl, ImRect r, float y, editor::Docum
         moveBy("mposb", ImRect(ImVec2(field.Max.x - half, field.Min.y), field.Max), yy, color::axisY, "Y", false);
         if (sf.size) {
             // Size and anchor: lines have neither (their ends are their layout).
-            ImRect sz = rows.row("lsize", "Size", "Width and height in pixels. Typed, every one gets it; dragging a mixed one grows each by the drag.");
+            ImRect sz = rows.row(
+                "lsize", "Size",
+                "Width and height in pixels. Typed, every one gets it; dragging a mixed one grows each by the drag.");
             auto setSize = [this](bool w) {
                 return [this, w](UIElement& el, int v) {
                     uic::Rect q = uic::layout(el, m_screen);
@@ -163,22 +175,30 @@ void CanvasView::multiInspector(ImDrawList* dl, ImRect r, float y, editor::Docum
                     uic::place(el, q, m_screen);
                 };
             };
-            number("sizea", ImRect(sz.Min, ImVec2(sz.Min.x + half, sz.Max.y)), [this](const UIElement& e) { return uic::layout(e, m_screen).w; },
-                   nullptr, color::axisX, "W", 1, 100000, setSize(true));
-            number("sizeb", ImRect(ImVec2(sz.Max.x - half, sz.Min.y), sz.Max), [this](const UIElement& e) { return uic::layout(e, m_screen).h; },
-                   nullptr, color::axisY, "H", 1, 100000, setSize(false));
+            number(
+                "sizea", ImRect(sz.Min, ImVec2(sz.Min.x + half, sz.Max.y)),
+                [this](const UIElement& e) { return uic::layout(e, m_screen).w; }, nullptr, color::axisX, "W", 1,
+                100000, setSize(true));
+            number(
+                "sizeb", ImRect(ImVec2(sz.Max.x - half, sz.Min.y), sz.Max),
+                [this](const UIElement& e) { return uic::layout(e, m_screen).h; }, nullptr, color::axisY, "H", 1,
+                100000, setSize(false));
             ImRect af = rows.row("lanchor", "Anchor",
-                                 "What the positions are kept relative to if the screen size changes. Each stays where it is on screen.");
+                                 "What the positions are kept relative to if the screen size changes. Each stays where "
+                                 "it is on screen.");
             nameRect("ui.anchor", af);
-            const std::optional<std::string> al = uic::sharedValue(cv, sels, [](const UIElement& e) { return anchorLabel(e); });
+            const std::optional<std::string> al =
+                uic::sharedValue(cv, sels, [](const UIElement& e) { return anchorLabel(e); });
             report("anchor", al.value_or("mixed"));
             if (pickField("anchor", af, nullptr, 0, al ? al->c_str() : "mixed")) ImGui::OpenPopup("##anchormenu");
             ImGui::SetNextWindowPos(ImVec2(af.Min.x, af.Max.y + space::xs));
             pushMenuStyle();
             if (ImGui::BeginPopup("##anchormenu")) {
                 for (const AnchorPreset& a : kAnchors) {
-                    const bool picked = menuItem(al && *al == a.label ? icon::chevronRight : nullptr, color::accent, a.label);
-                    nameRect(std::string("ui.anchor/") + a.label, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
+                    const bool picked =
+                        menuItem(al && *al == a.label ? icon::chevronRight : nullptr, color::accent, a.label);
+                    nameRect(std::string("ui.anchor/") + a.label,
+                             ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
                     if (picked)
                         editAll([&](UIElement& el) {
                             const uic::Rect keep = uic::layout(el, m_screen);
@@ -197,14 +217,21 @@ void CanvasView::multiInspector(ImDrawList* dl, ImRect r, float y, editor::Docum
 
     // Appearance: the colour and blend all have, and the fields of their one type.
     const std::optional<UIElementType> one = uic::sharedValue(cv, sels, [](const UIElement& e) { return e.type; });
-    const char* title = !one ? "Appearance" : *one == UIElementType::Text ? "Text" : *one == UIElementType::Image ? "Image"
-                      : *one == UIElementType::Progress ? "Progress bar" : *one == UIElementType::Line ? "Line"
-                      : *one == UIElementType::Triangle ? "Triangle" : "Box";
-    if (rows.sectionHead("uilook", one ? typeIcon(*one) : icon::layers, one ? typeColor(*one) : color::textDim, title)) {
+    const char* title = !one                              ? "Appearance"
+                        : *one == UIElementType::Text     ? "Text"
+                        : *one == UIElementType::Image    ? "Image"
+                        : *one == UIElementType::Progress ? "Progress bar"
+                        : *one == UIElementType::Line     ? "Line"
+                        : *one == UIElementType::Triangle ? "Triangle"
+                                                          : "Box";
+    if (rows.sectionHead("uilook", one ? typeIcon(*one) : icon::layers, one ? typeColor(*one) : color::textDim,
+                         title)) {
         if (sf.text) {
             const UICanvas& ecv = cv;
-            const std::string own = ecv.defaultFont.empty() ? std::string("System (8 x 16)") : "Canvas default (" + ecv.defaultFont + ")";
-            const std::optional<std::string> font = uic::sharedValue(cv, sels, [](const UIElement& e) { return e.font; });
+            const std::string own =
+                ecv.defaultFont.empty() ? std::string("System (8 x 16)") : "Canvas default (" + ecv.defaultFont + ")";
+            const std::optional<std::string> font =
+                uic::sharedValue(cv, sels, [](const UIElement& e) { return e.font; });
             const std::string fl = !font ? std::string("mixed") : font->empty() ? own : *font;
             report("font", fl);
             ImRect ff = rows.row("lfont", "Font", "The system font or one of the scene's fonts, for all of them.");
@@ -213,12 +240,14 @@ void CanvasView::multiInspector(ImDrawList* dl, ImRect r, float y, editor::Docum
             ImGui::SetNextWindowPos(ImVec2(ff.Min.x, ff.Max.y + space::xs));
             pushMenuStyle();
             if (ImGui::BeginPopup("##fontmenu")) {
-                const bool pickOwn = menuItem(font && font->empty() ? icon::chevronRight : nullptr, color::accent, own.c_str());
+                const bool pickOwn =
+                    menuItem(font && font->empty() ? icon::chevronRight : nullptr, color::accent, own.c_str());
                 nameRect("ui.font/" + own, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
                 if (pickOwn) editAll([](UIElement& el) { el.font.clear(); });
                 for (const splash::UIFont& uf : doc.scene().fonts) {
                     std::string meta = uf.bitmap.empty() ? std::to_string(uf.size) + " px" : "bitmap";
-                    const bool picked = menuItem(font && *font == uf.name ? icon::chevronRight : nullptr, color::accent, uf.name.c_str(), meta.c_str());
+                    const bool picked = menuItem(font && *font == uf.name ? icon::chevronRight : nullptr, color::accent,
+                                                 uf.name.c_str(), meta.c_str());
                     nameRect("ui.font/" + uf.name, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
                     if (picked) {
                         const std::string name = uf.name;  // a copy: the edit replaces the scene
@@ -229,7 +258,8 @@ void CanvasView::multiInspector(ImDrawList* dl, ImRect r, float y, editor::Docum
                 ImGui::EndPopup();
             }
             popMenuStyle();
-            const std::optional<splash::UITextAlign> align = uic::sharedValue(cv, sels, [](const UIElement& e) { return e.align; });
+            const std::optional<splash::UITextAlign> align =
+                uic::sharedValue(cv, sels, [](const UIElement& e) { return e.align; });
             static const char* const kAlign[] = {"Left", "Centre", "Right"};
             report("align", align ? kAlign[int(*align)] : "mixed");
             alignRow(rows, doc, c, sels, align);
@@ -237,16 +267,20 @@ void CanvasView::multiInspector(ImDrawList* dl, ImRect r, float y, editor::Docum
         if (sf.image) {
             ImRect bf = rows.row("lbpp", "Bit depth", "4 and 8 bpp use a palette (16 and 256 colours) and less VRAM.");
             nameRect("ui.bpp", bf);
-            const std::optional<splash::BitDepth> bd = uic::sharedValue(cv, sels, [](const UIElement& e) { return e.bitDepth; });
+            const std::optional<splash::BitDepth> bd =
+                uic::sharedValue(cv, sels, [](const UIElement& e) { return e.bitDepth; });
             const int cur = !bd ? -1 : *bd == splash::BitDepth::Bpp4 ? 0 : *bd == splash::BitDepth::Bpp8 ? 1 : 2;
             const char* bl = cur < 0 ? "mixed" : cur == 0 ? "4 bpp" : cur == 1 ? "8 bpp" : "16 bpp";
             report("bpp", bl);
             const int picked = dropdownMenu("bpp", bf, nullptr, bl, {"4 bpp", "8 bpp", "16 bpp"}, cur);
             if (picked >= 0 && picked != cur)
                 editAll([&](UIElement& el) {
-                    el.bitDepth = picked == 0 ? splash::BitDepth::Bpp4 : picked == 1 ? splash::BitDepth::Bpp8 : splash::BitDepth::Bpp16;
+                    el.bitDepth = picked == 0   ? splash::BitDepth::Bpp4
+                                  : picked == 1 ? splash::BitDepth::Bpp8
+                                                : splash::BitDepth::Bpp16;
                 });
-            ImRect cf = rows.row("lcut", "Cutout", "Transparent texels (alpha under half) are left out instead of drawn black.");
+            ImRect cf = rows.row("lcut", "Cutout",
+                                 "Transparent texels (alpha under half) are left out instead of drawn black.");
             const std::optional<bool> cut = uic::sharedValue(cv, sels, [](const UIElement& e) { return e.cutout; });
             report("cutout", onOff(cut));
             const ImRect sw(ImVec2(cf.Min.x, cf.GetCenter().y - 8), ImVec2(cf.Min.x + 30, cf.GetCenter().y + 8));
@@ -254,27 +288,32 @@ void CanvasView::multiInspector(ImDrawList* dl, ImRect r, float y, editor::Docum
             const bool allCut = cut.value_or(false);
             if (toggle("cut", sw, allCut, !cut)) editAll([allCut](UIElement& el) { el.cutout = !allCut; });
             if (!cut)
-                text(dl, ImVec2(sw.Max.x + space::sm, centerY(f.regular, type::caption, cf.Min.y, cf.Max.y)), f.regular, type::caption,
-                     color::textFaint, "mixed");
+                text(dl, ImVec2(sw.Max.x + space::sm, centerY(f.regular, type::caption, cf.Min.y, cf.Max.y)), f.regular,
+                     type::caption, color::textFaint, "mixed");
         }
         auto colour = [&](const char* id, const char* label, const char* tip, std::array<float, 3> UIElement::*field) {
-            const std::optional<std::string> hex = uic::sharedValue(cv, sels, [field](const UIElement& e) { return ui::colourHex(e.*field); });
+            const std::optional<std::string> hex =
+                uic::sharedValue(cv, sels, [field](const UIElement& e) { return ui::colourHex(e.*field); });
             report(id, hex.value_or("mixed"));
-            colourRow(doc, rows, id, label, tip, prim.*field, [field](UIElement& el, const std::array<float, 3>& v) { el.*field = v; }, c, sels,
-                      !hex);
+            colourRow(
+                doc, rows, id, label, tip, prim.*field,
+                [field](UIElement& el, const std::array<float, 3>& v) { el.*field = v; }, c, sels, !hex);
         };
         if (sf.progress) {
-            ImRect vf = rows.row("lval", "Value", "How full the bars are, 0 to 100. Lua's UI.SetProgress changes it while playing.");
-            number("val", vf, [](const UIElement& e) { return e.value; }, "%", 0, nullptr, -1000000, 1000000,
-                   [](UIElement& el, int v) { el.value = v; });
+            ImRect vf = rows.row("lval", "Value",
+                                 "How full the bars are, 0 to 100. Lua's UI.SetProgress changes it while playing.");
+            number(
+                "val", vf, [](const UIElement& e) { return e.value; }, "%", 0, nullptr, -1000000, 1000000,
+                [](UIElement& el, int v) { el.value = v; });
             colour("bg", "Background", "The empty part of the bars.", &UIElement::background);
         }
         colour("col", sf.colourLabel,
                one && *one == UIElementType::Image ? "Multiplies the texture by colour/128: #808080 shows it as it is."
-                                                    : "Cut to 15-bit colour on the PS1, as the preview shows.",
+                                                   : "Cut to 15-bit colour on the PS1, as the preview shows.",
                &UIElement::color);
         if (sf.blend) {
-            const std::optional<splash::UIBlend> b = uic::sharedValue(cv, sels, [](const UIElement& e) { return e.blend; });
+            const std::optional<splash::UIBlend> b =
+                uic::sharedValue(cv, sels, [](const UIElement& e) { return e.blend; });
             static const char* const kBlend[] = {"Opaque", "50% (half)", "Add", "Subtract", "Add 25%"};
             report("blend", !b ? "mixed" : kBlend[int(*b) <= 4 ? int(*b) : 0]);
             blendRow(rows, doc, c, sels, true, b.value_or(splash::UIBlend::Opaque), !b);
@@ -303,21 +342,27 @@ void CanvasView::canvasInspector(ImDrawList* dl, ImRect r, float y, editor::Docu
                   uic::editCanvas(doc, c, [&](UICanvas& x) { x.name = name; });
               });
     char where[96];
-    std::snprintf(where, sizeof where, "UI canvas %d of %d, %d elements", c + 1, int(doc.scene().canvases.size()), int(cv.elements.size()));
+    std::snprintf(where, sizeof where, "UI canvas %d of %d, %d elements", c + 1, int(doc.scene().canvases.size()),
+                  int(cv.elements.size()));
     text(dl, ImVec2(ic.Max.x + space::md, rows.y + 25), f.regular, type::caption, color::textFaint, where);
     rows.y += 40 + space::lg;
 
-    for (const uic::Problem& p : uic::canvasProblems(doc, c)) rows.y += problem(dl, "cvfix", ImVec2(x0, rows.y), x1 - x0, p, nullptr) + space::sm;
+    for (const uic::Problem& p : uic::canvasProblems(doc, c))
+        rows.y += problem(dl, "cvfix", ImVec2(x0, rows.y), x1 - x0, p, nullptr) + space::sm;
 
     if (rows.sectionHead("cvsec", icon::layoutTemplate, rgb(0x5ccfe0), "Canvas")) {
-        ImRect vf = rows.row("lcvvis", "Visible", "Shown when the scene starts. UI.SetCanvasVisible switches it while playing.");
-        if (toggle("cvvis", ImRect(ImVec2(vf.Min.x, vf.GetCenter().y - 8), ImVec2(vf.Min.x + 30, vf.GetCenter().y + 8)), cv.visible))
+        ImRect vf = rows.row("lcvvis", "Visible",
+                             "Shown when the scene starts. UI.SetCanvasVisible switches it while playing.");
+        if (toggle("cvvis", ImRect(ImVec2(vf.Min.x, vf.GetCenter().y - 8), ImVec2(vf.Min.x + 30, vf.GetCenter().y + 8)),
+                   cv.visible))
             uic::editCanvas(doc, c, [](UICanvas& x) { x.visible = !x.visible; });
-        ImRect sf = rows.row("lcvsort", "Sort order", "0 is at the back, 255 in front; canvases with higher orders draw over lower ones.");
+        ImRect sf = rows.row("lcvsort", "Sort order",
+                             "0 is at the back, 255 in front; canvases with higher orders draw over lower ones.");
         float v = float(cv.sortOrder);
         FieldEdit fe = numberField("cvsort", sf, std::to_string(cv.sortOrder).c_str(), nullptr, 0, nullptr, &v, true);
         if (fe.changed)
-            uic::editCanvas(doc, c, [&](UICanvas& x) { x.sortOrder = std::clamp(int(std::lround(v)), 0, 255); }, "uicvsort");
+            uic::editCanvas(
+                doc, c, [&](UICanvas& x) { x.sortOrder = std::clamp(int(std::lround(v)), 0, 255); }, "uicvsort");
         if (fe.done) doc.endMerge();
 
         // Default font: what its text elements without a font of their own draw with.
@@ -340,7 +385,8 @@ void CanvasView::canvasInspector(ImDrawList* dl, ImRect r, float y, editor::Docu
             if (pickSys) uic::editCanvas(doc, c, [](UICanvas& x) { x.defaultFont.clear(); });
             for (const splash::UIFont& uf : doc.scene().fonts) {
                 std::string meta = uf.bitmap.empty() ? std::to_string(uf.size) + " px" : "bitmap";
-                const bool picked = menuItem(dfont == uf.name ? icon::chevronRight : nullptr, color::accent, uf.name.c_str(), meta.c_str());
+                const bool picked = menuItem(dfont == uf.name ? icon::chevronRight : nullptr, color::accent,
+                                             uf.name.c_str(), meta.c_str());
                 nameRect("cv.font/" + uf.name, ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
                 if (picked) uic::editCanvas(doc, c, [&](UICanvas& x) { x.defaultFont = uf.name; });
             }
@@ -360,7 +406,8 @@ void CanvasView::canvasInspector(ImDrawList* dl, ImRect r, float y, editor::Docu
 void CanvasView::scrollInspector(ImDrawList* dl, ImRect r, float top0, float bottom, float& scroll) {
     const float content = bottom - (top0 - scroll), view = r.Max.y - top0;
     const float maxScroll = std::max(0.0f, content - view);
-    if (maxScroll > 0 && ImGui::IsMouseHoveringRect(r.Min, r.Max) && !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId))
+    if (maxScroll > 0 && ImGui::IsMouseHoveringRect(r.Min, r.Max) &&
+        !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId))
         scroll -= ImGui::GetIO().MouseWheel * 48.0f;
     scroll = std::clamp(scroll, 0.0f, maxScroll);
     if (maxScroll > 0) {
@@ -368,6 +415,5 @@ void CanvasView::scrollInspector(ImDrawList* dl, ImRect r, float top0, float bot
         dl->AddRectFilled(ImVec2(r.Max.x - 5, t + 2), ImVec2(r.Max.x - 2, t + h - 2), rgb(0xffffff, 40), 2);
     }
 }
-
 
 }  // namespace ui

@@ -10,26 +10,42 @@ namespace editor {
 const std::vector<ComponentInfo>& components() {
     static const std::vector<ComponentInfo> list = {
         {ComponentKind::Mesh, "Mesh", "model geometry renderer", "Draws a model with its textures."},
-        {ComponentKind::Collider, "Collider", "physics collision solid static dynamic", "Makes the mesh solid to the player."},
+        {ComponentKind::Collider, "Collider", "physics collision solid static dynamic",
+         "Makes the mesh solid to the player."},
         {ComponentKind::Script, "Script", "lua code behaviour", "Runs a Lua file for this object."},
         {ComponentKind::Light, "Light", "lamp point spot directional", "Lights the meshes around it."},
         {ComponentKind::Player, "Player", "character controller spawn", "Where the player starts, and how it moves."},
         {ComponentKind::Navigation, "Navigation", "navmesh walkable bake", "Bakes walkable ground without a player."},
-        {ComponentKind::Trigger, "Trigger box", "zone volume area enter exit", "Calls Lua when the player walks in or out."},
-        {ComponentKind::HitBox, "Hit box", "collision hit hurt projectile bullet shot enemy damage touch group overlap", "Calls Lua when this object touches another one."},
-        {ComponentKind::Interactable, "Interactable", "button press use prompt", "Calls Lua when the player presses a button nearby."},
+        {ComponentKind::Trigger, "Trigger box", "zone volume area enter exit",
+         "Calls Lua when the player walks in or out."},
+        {ComponentKind::HitBox, "Hit box", "collision hit hurt projectile bullet shot enemy damage touch group overlap",
+         "Calls Lua when this object touches another one."},
+        {ComponentKind::Interactable, "Interactable", "button press use prompt",
+         "Calls Lua when the player presses a button nearby."},
         {ComponentKind::Audio, "Audio clip", "sound sfx wav mp3 ogg music", "A sound Lua can play by name."},
-        {ComponentKind::Skin, "Skinned animation", "skeleton bones clips anim", "Plays animation clips on a skinned mesh."},
-        {ComponentKind::Room, "Room", "portal culling interior zone visibility", "A box whose geometry draws only when it can be seen."},
-        {ComponentKind::Portal, "Portal", "door doorway opening room link culling", "An opening between two Rooms the camera can see through."},
-        {ComponentKind::Walkoff, "Nav walk-off zone", "ledge pit drop edge fall navigation", "Lets the player walk off nav edges inside this box."},
-        {ComponentKind::Agent, "Agent (NPC)", "npc enemy guard ai patrol waypoint vision hearing chase", "A character that walks the nav regions, patrols and senses the player."},
-        {ComponentKind::Terrain, "Terrain", "landscape ground heightmap height field hills sculpt paint", "Ground you sculpt and paint in the Scene view."},
-        {ComponentKind::Path, "Path", "curve route rail track spline waypoints moving platform patrol camera dolly", "A curve that objects, agents and the camera ride."},
-        {ComponentKind::FollowPath, "Follow path", "ride move along curve route platform patrol", "Moves this object along a Path."},
-        {ComponentKind::FixedCamera, "Fixed camera", "baked background prerendered resident evil camera angle view", "A camera angle baked into a 2D background the characters walk in front of and behind."},
-        {ComponentKind::Particles, "Particle emitter", "particles fx effect smoke fire sparks dust rain snow fountain billboard", "Sprite sheet particles: rate, lifetime, velocity, gravity, colour over life."},
-        {ComponentKind::Decal, "Decal", "sticker graffiti crack poster blood splat projector texture", "Projects a texture onto the walls and floors under it."},
+        {ComponentKind::Skin, "Skinned animation", "skeleton bones clips anim",
+         "Plays animation clips on a skinned mesh."},
+        {ComponentKind::Room, "Room", "portal culling interior zone visibility",
+         "A box whose geometry draws only when it can be seen."},
+        {ComponentKind::Portal, "Portal", "door doorway opening room link culling",
+         "An opening between two Rooms the camera can see through."},
+        {ComponentKind::Walkoff, "Nav walk-off zone", "ledge pit drop edge fall navigation",
+         "Lets the player walk off nav edges inside this box."},
+        {ComponentKind::Agent, "Agent (NPC)", "npc enemy guard ai patrol waypoint vision hearing chase",
+         "A character that walks the nav regions, patrols and senses the player."},
+        {ComponentKind::Terrain, "Terrain", "landscape ground heightmap height field hills sculpt paint",
+         "Ground you sculpt and paint in the Scene view."},
+        {ComponentKind::Path, "Path", "curve route rail track spline waypoints moving platform patrol camera dolly",
+         "A curve that objects, agents and the camera ride."},
+        {ComponentKind::FollowPath, "Follow path", "ride move along curve route platform patrol",
+         "Moves this object along a Path."},
+        {ComponentKind::FixedCamera, "Fixed camera", "baked background prerendered resident evil camera angle view",
+         "A camera angle baked into a 2D background the characters walk in front of and behind."},
+        {ComponentKind::Particles, "Particle emitter",
+         "particles fx effect smoke fire sparks dust rain snow fountain billboard",
+         "Sprite sheet particles: rate, lifetime, velocity, gravity, colour over life."},
+        {ComponentKind::Decal, "Decal", "sticker graffiti crack poster blood splat projector texture",
+         "Projects a texture onto the walls and floors under it."},
     };
     return list;
 }
@@ -42,27 +58,48 @@ const ComponentInfo& info(ComponentKind k) {
 
 bool hasComponent(const splash::Object& o, ComponentKind k) {
     switch (k) {
-        case ComponentKind::Mesh: return o.mesh.has_value();
-        case ComponentKind::Collider: return o.collider.has_value();
-        case ComponentKind::Script: return o.script.has_value();
-        case ComponentKind::Light: return o.light.has_value();
-        case ComponentKind::Player: return o.player.has_value();
-        case ComponentKind::Navigation: return o.navigation.has_value();
-        case ComponentKind::Trigger: return o.trigger.has_value();
-        case ComponentKind::HitBox: return o.hitBox.has_value();
-        case ComponentKind::Interactable: return o.interactable.has_value();
-        case ComponentKind::Audio: return o.audio.has_value();
-        case ComponentKind::Skin: return o.skin.has_value();
-        case ComponentKind::Room: return o.room.has_value();
-        case ComponentKind::Portal: return o.portal.has_value();
-        case ComponentKind::Walkoff: return o.walkoff.has_value();
-        case ComponentKind::Agent: return o.agent.has_value();
-        case ComponentKind::Terrain: return o.terrain.has_value();
-        case ComponentKind::Path: return o.path.has_value();
-        case ComponentKind::FollowPath: return o.followPath.has_value();
-        case ComponentKind::FixedCamera: return o.fixedCamera.has_value();
-        case ComponentKind::Particles: return o.particles.has_value();
-        case ComponentKind::Decal: return o.decal.has_value();
+        case ComponentKind::Mesh:
+            return o.mesh.has_value();
+        case ComponentKind::Collider:
+            return o.collider.has_value();
+        case ComponentKind::Script:
+            return o.script.has_value();
+        case ComponentKind::Light:
+            return o.light.has_value();
+        case ComponentKind::Player:
+            return o.player.has_value();
+        case ComponentKind::Navigation:
+            return o.navigation.has_value();
+        case ComponentKind::Trigger:
+            return o.trigger.has_value();
+        case ComponentKind::HitBox:
+            return o.hitBox.has_value();
+        case ComponentKind::Interactable:
+            return o.interactable.has_value();
+        case ComponentKind::Audio:
+            return o.audio.has_value();
+        case ComponentKind::Skin:
+            return o.skin.has_value();
+        case ComponentKind::Room:
+            return o.room.has_value();
+        case ComponentKind::Portal:
+            return o.portal.has_value();
+        case ComponentKind::Walkoff:
+            return o.walkoff.has_value();
+        case ComponentKind::Agent:
+            return o.agent.has_value();
+        case ComponentKind::Terrain:
+            return o.terrain.has_value();
+        case ComponentKind::Path:
+            return o.path.has_value();
+        case ComponentKind::FollowPath:
+            return o.followPath.has_value();
+        case ComponentKind::FixedCamera:
+            return o.fixedCamera.has_value();
+        case ComponentKind::Particles:
+            return o.particles.has_value();
+        case ComponentKind::Decal:
+            return o.decal.has_value();
     }
     return false;
 }
@@ -84,21 +121,51 @@ std::string cannotAdd(const splash::Object& o, ComponentKind k) {
 bool addComponent(splash::Object& o, ComponentKind k) {
     if (!cannotAdd(o, k).empty()) return false;
     switch (k) {
-        case ComponentKind::Mesh: o.mesh.emplace(); break;
-        case ComponentKind::Collider: o.collider.emplace().kind = splash::ColliderKind::Static; break;
-        case ComponentKind::Script: o.script.emplace(); break;
-        case ComponentKind::Light: o.light.emplace(); break;
-        case ComponentKind::Player: o.player.emplace(); break;
-        case ComponentKind::Navigation: o.navigation.emplace(); break;
-        case ComponentKind::Trigger: o.trigger.emplace(); break;
-        case ComponentKind::HitBox: o.hitBox.emplace().groups = 1; break;  // A: something can hit it
-        case ComponentKind::Interactable: o.interactable.emplace(); break;
-        case ComponentKind::Audio: o.audio.emplace().clipName = o.name; break;
-        case ComponentKind::Skin: o.skin.emplace(); break;
-        case ComponentKind::Room: o.room.emplace(); break;
-        case ComponentKind::Portal: o.portal.emplace(); break;
-        case ComponentKind::Walkoff: o.walkoff.emplace(); break;
-        case ComponentKind::Agent: o.agent.emplace(); break;
+        case ComponentKind::Mesh:
+            o.mesh.emplace();
+            break;
+        case ComponentKind::Collider:
+            o.collider.emplace().kind = splash::ColliderKind::Static;
+            break;
+        case ComponentKind::Script:
+            o.script.emplace();
+            break;
+        case ComponentKind::Light:
+            o.light.emplace();
+            break;
+        case ComponentKind::Player:
+            o.player.emplace();
+            break;
+        case ComponentKind::Navigation:
+            o.navigation.emplace();
+            break;
+        case ComponentKind::Trigger:
+            o.trigger.emplace();
+            break;
+        case ComponentKind::HitBox:
+            o.hitBox.emplace().groups = 1;
+            break;  // A: something can hit it
+        case ComponentKind::Interactable:
+            o.interactable.emplace();
+            break;
+        case ComponentKind::Audio:
+            o.audio.emplace().clipName = o.name;
+            break;
+        case ComponentKind::Skin:
+            o.skin.emplace();
+            break;
+        case ComponentKind::Room:
+            o.room.emplace();
+            break;
+        case ComponentKind::Portal:
+            o.portal.emplace();
+            break;
+        case ComponentKind::Walkoff:
+            o.walkoff.emplace();
+            break;
+        case ComponentKind::Agent:
+            o.agent.emplace();
+            break;
         case ComponentKind::Terrain: {
             // A flat grid, its layers in a mesh component's materials, solid and walkable.
             splash::TerrainComponent& t = o.terrain.emplace();
@@ -114,10 +181,18 @@ bool addComponent(splash::Object& o, ComponentKind k) {
             // Something to see and drag: a 4 m line through the object.
             o.path.emplace().points = {{-2, 0, 0}, {2, 0, 0}};
             break;
-        case ComponentKind::FollowPath: o.followPath.emplace(); break;
-        case ComponentKind::FixedCamera: o.fixedCamera.emplace(); break;
-        case ComponentKind::Particles: o.particles.emplace(); break;
-        case ComponentKind::Decal: o.decal.emplace(); break;
+        case ComponentKind::FollowPath:
+            o.followPath.emplace();
+            break;
+        case ComponentKind::FixedCamera:
+            o.fixedCamera.emplace();
+            break;
+        case ComponentKind::Particles:
+            o.particles.emplace();
+            break;
+        case ComponentKind::Decal:
+            o.decal.emplace();
+            break;
     }
     return true;
 }
@@ -131,26 +206,66 @@ bool removeComponent(splash::Object& o, ComponentKind k) {
             o.skin.reset();
             o.terrain.reset();  // its layers are the mesh's materials
             break;
-        case ComponentKind::Collider: o.collider.reset(); break;
-        case ComponentKind::Script: o.script.reset(); break;
-        case ComponentKind::Light: o.light.reset(); break;
-        case ComponentKind::Player: o.player.reset(); break;
-        case ComponentKind::Navigation: o.navigation.reset(); break;
-        case ComponentKind::Trigger: o.trigger.reset(); break;
-        case ComponentKind::HitBox: o.hitBox.reset(); break;
-        case ComponentKind::Interactable: o.interactable.reset(); break;
-        case ComponentKind::Audio: o.audio.reset(); break;
-        case ComponentKind::Skin: o.skin.reset(); break;
-        case ComponentKind::Room: o.room.reset(); break;
-        case ComponentKind::Portal: o.portal.reset(); break;
-        case ComponentKind::Walkoff: o.walkoff.reset(); break;
-        case ComponentKind::Agent: o.agent.reset(); break;
-        case ComponentKind::Terrain: o.terrain.reset(); break;
-        case ComponentKind::Path: o.path.reset(); break;
-        case ComponentKind::FollowPath: o.followPath.reset(); break;
-        case ComponentKind::FixedCamera: o.fixedCamera.reset(); break;
-        case ComponentKind::Particles: o.particles.reset(); break;
-        case ComponentKind::Decal: o.decal.reset(); break;
+        case ComponentKind::Collider:
+            o.collider.reset();
+            break;
+        case ComponentKind::Script:
+            o.script.reset();
+            break;
+        case ComponentKind::Light:
+            o.light.reset();
+            break;
+        case ComponentKind::Player:
+            o.player.reset();
+            break;
+        case ComponentKind::Navigation:
+            o.navigation.reset();
+            break;
+        case ComponentKind::Trigger:
+            o.trigger.reset();
+            break;
+        case ComponentKind::HitBox:
+            o.hitBox.reset();
+            break;
+        case ComponentKind::Interactable:
+            o.interactable.reset();
+            break;
+        case ComponentKind::Audio:
+            o.audio.reset();
+            break;
+        case ComponentKind::Skin:
+            o.skin.reset();
+            break;
+        case ComponentKind::Room:
+            o.room.reset();
+            break;
+        case ComponentKind::Portal:
+            o.portal.reset();
+            break;
+        case ComponentKind::Walkoff:
+            o.walkoff.reset();
+            break;
+        case ComponentKind::Agent:
+            o.agent.reset();
+            break;
+        case ComponentKind::Terrain:
+            o.terrain.reset();
+            break;
+        case ComponentKind::Path:
+            o.path.reset();
+            break;
+        case ComponentKind::FollowPath:
+            o.followPath.reset();
+            break;
+        case ComponentKind::FixedCamera:
+            o.fixedCamera.reset();
+            break;
+        case ComponentKind::Particles:
+            o.particles.reset();
+            break;
+        case ComponentKind::Decal:
+            o.decal.reset();
+            break;
     }
     return true;
 }
@@ -168,13 +283,34 @@ const std::vector<ObjectPreset>& presets() {
         {"Script", "lua code", "An object that only runs a Lua file.", {K::Script}},
         {"Navigation", "navmesh walkable", "Bakes walkable ground without a player.", {K::Navigation}},
         {"Room", "portal culling interior zone", "A box whose geometry draws only when it can be seen.", {K::Room}},
-        {"Portal", "door doorway opening room link", "An opening between two Rooms the camera can see through.", {K::Portal}},
-        {"Nav walk-off zone", "ledge pit drop edge fall navigation", "Lets the player walk off nav edges inside this box.", {K::Walkoff}},
-        {"Agent (NPC)", "npc enemy guard ai patrol waypoint", "A character that walks the nav regions, patrols and senses the player.", {K::Agent}},
-        {"Terrain", "landscape ground heightmap hills sculpt paint", "Ground you sculpt and paint in the Scene view.", {K::Terrain}},
-        {"Path", "curve route rail track spline moving platform patrol camera dolly", "A curve that objects, agents and the camera ride.", {K::Path}},
-        {"Fixed camera", "baked background prerendered camera angle", "A camera angle baked into a 2D background.", {K::FixedCamera}},
-        {"Decal", "sticker graffiti crack poster blood splat", "Projects a texture onto the walls and floors under it.", {K::Decal}},
+        {"Portal",
+         "door doorway opening room link",
+         "An opening between two Rooms the camera can see through.",
+         {K::Portal}},
+        {"Nav walk-off zone",
+         "ledge pit drop edge fall navigation",
+         "Lets the player walk off nav edges inside this box.",
+         {K::Walkoff}},
+        {"Agent (NPC)",
+         "npc enemy guard ai patrol waypoint",
+         "A character that walks the nav regions, patrols and senses the player.",
+         {K::Agent}},
+        {"Terrain",
+         "landscape ground heightmap hills sculpt paint",
+         "Ground you sculpt and paint in the Scene view.",
+         {K::Terrain}},
+        {"Path",
+         "curve route rail track spline moving platform patrol camera dolly",
+         "A curve that objects, agents and the camera ride.",
+         {K::Path}},
+        {"Fixed camera",
+         "baked background prerendered camera angle",
+         "A camera angle baked into a 2D background.",
+         {K::FixedCamera}},
+        {"Decal",
+         "sticker graffiti crack poster blood splat",
+         "Projects a texture onto the walls and floors under it.",
+         {K::Decal}},
     };
     return list;
 }

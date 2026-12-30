@@ -1,22 +1,20 @@
-#include "editor/project.hh"
-
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <cctype>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 #include <exception>
 #include <fstream>
 #include <iterator>
 #include <mutex>
+#include <nlohmann/json.hpp>
 #include <set>
 #include <system_error>
 
-#include <nlohmann/json.hpp>
-
 #include "blocks.hh"
 #include "editor/catalog.hh"
+#include "editor/project.hh"
 #include "editor/project/internal.hh"
 #include "editor/skin_clips.hh"
 #include "scene.hh"
@@ -31,7 +29,7 @@ namespace project_detail {
 
 // A mesh component for an object made from a model.
 splash::MeshComponent modelMesh(const std::string& mesh, const std::vector<splash::Material>& materials,
-                                       const splash::ImportSettings& settings) {
+                                const splash::ImportSettings& settings) {
     splash::MeshComponent m;
     m.mesh = mesh;
     m.materials = materials;
@@ -45,7 +43,8 @@ splash::MeshComponent modelMesh(const std::string& mesh, const std::vector<splas
 std::optional<splash::SkinComponent> modelSkin(const splash::ImportedModel& model) {
     if (model.clips.empty()) return std::nullopt;
     splash::SkinComponent s;
-    s.clips.assign(model.clips.begin(), model.clips.begin() + static_cast<std::ptrdiff_t>(std::min<size_t>(model.clips.size(), size_t(splash::kSkinMaxClips))));
+    s.clips.assign(model.clips.begin(), model.clips.begin() + static_cast<std::ptrdiff_t>(std::min<size_t>(
+                                                                  model.clips.size(), size_t(splash::kSkinMaxClips))));
     return s;
 }
 
@@ -66,7 +65,8 @@ std::vector<splash::Object> nodeObjects(const splash::ImportedModel& model, cons
     for (size_t i = objs.size(); i-- > 0;) {
         const int p = model.nodes[i].parent;
         if (p >= 0 && static_cast<size_t>(p) < i)
-            objs[static_cast<size_t>(p)].children.insert(objs[static_cast<size_t>(p)].children.begin(), std::move(objs[i]));
+            objs[static_cast<size_t>(p)].children.insert(objs[static_cast<size_t>(p)].children.begin(),
+                                                         std::move(objs[i]));
     }
     std::vector<splash::Object> top;
     for (size_t i = 0; i < objs.size(); ++i) {
@@ -129,7 +129,8 @@ const splash::ImportedNode* soleNode(const splash::ImportedModel& model) {
 
 }  // namespace project_detail
 
-splash::Object modelObject(const splash::ImportedModel& model, const std::string& name, const splash::ImportSettings& settings) {
+splash::Object modelObject(const splash::ImportedModel& model, const std::string& name,
+                           const splash::ImportSettings& settings) {
     splash::Object root;
     root.name = name;
     if (const splash::ImportedNode* n = settings.mergeMeshes ? nullptr : soleNode(model)) {
@@ -218,7 +219,8 @@ StagedModel stageReimport(const Document& doc, const fs::path& model, const fs::
         s.settings = splash::loadImportSettings(s.file);
         s.read = s.file;
         std::error_code ec;
-        if (!s.settings.source.empty() && fs::is_regular_file(fromUtf8(s.settings.source), ec)) s.read = fromUtf8(s.settings.source);
+        if (!s.settings.source.empty() && fs::is_regular_file(fromUtf8(s.settings.source), ec))
+            s.read = fromUtf8(s.settings.source);
         if (!converted.empty()) s.read = converted;
     } catch (const std::exception& e) {
         s.error = e.what();
@@ -306,7 +308,6 @@ int sweepStaleImportFolders(std::chrono::seconds age, const fs::path& dir) {
 
 void discardStaged(StagedModel& s) { s.staging.reset(); }
 
-
 namespace project_detail {
 
 // Moves a built import's outputs into the project, replacing an earlier
@@ -385,7 +386,8 @@ static std::string takeFreeName(StagedModel& s, std::string& renamed) {
     fs::path copy;
     for (int n = 2;; ++n) {
         copy = dir / fromUtf8(stem + "_" + std::to_string(n) + ext);
-        if (!fs::exists(copy, ec) && !outputsAt(s.project, copy) && !fs::exists(splash::importSettingsPath(copy), ec)) break;
+        if (!fs::exists(copy, ec) && !outputsAt(s.project, copy) && !fs::exists(splash::importSettingsPath(copy), ec))
+            break;
     }
     if (std::string e = restage(s, copy); !e.empty()) return e;
     fs::copy_file(s.file, copy, ec);
@@ -464,7 +466,8 @@ PlacedModel applyPlace(Document& doc, StagedModel& s, const std::optional<Object
         r.error = "there is no object to put it in";
         return r;
     }
-    splash::Object obj = modelObject(r.model, uniqueName(utf8(file.stem()), parent ? parent->children : doc.scene().objects), settings);
+    splash::Object obj =
+        modelObject(r.model, uniqueName(utf8(file.stem()), parent ? parent->children : doc.scene().objects), settings);
     // At `position`: a node's transform the object carries goes on top of it.
     obj.transform.position = obj.transform.position + position;
     doc.insertObject(at, std::move(obj));
@@ -472,8 +475,8 @@ PlacedModel applyPlace(Document& doc, StagedModel& s, const std::optional<Object
     return r;
 }
 
-PlacedModel placeModel(Document& doc, const fs::path& file, const std::optional<ObjectPath>& replace, const ObjectPath& at,
-                       splash::Vec3 position, const fs::path& converted) {
+PlacedModel placeModel(Document& doc, const fs::path& file, const std::optional<ObjectPath>& replace,
+                       const ObjectPath& at, splash::Vec3 position, const fs::path& converted) {
     StagedModel s = stagePlace(doc, file, converted);
     buildStaged(s);
     return applyPlace(doc, s, replace, at, position);

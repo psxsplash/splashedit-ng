@@ -19,7 +19,8 @@ namespace {
 constexpr size_t kTmdMax = 14336, kTmdHead = 12 + 28;
 
 // The shell's camera (licencesim.cpp: RT, TR, H, OFX/OFY) in floats.
-constexpr float kRT[3][3] = {{0x0ffb / 4096.f, 0, -188 / 4096.f}, {-73 / 4096.f, 0x0ebc / 4096.f, -1590 / 4096.f},
+constexpr float kRT[3][3] = {{0x0ffb / 4096.f, 0, -188 / 4096.f},
+                             {-73 / 4096.f, 0x0ebc / 4096.f, -1590 / 4096.f},
                              {0xad / 4096.f, 0x637 / 4096.f, 0x0eb7 / 4096.f}};
 constexpr float kTR[3] = {0, -340, 5888}, kH = 1024, kOFX = 320, kOFY = 240;
 // The stock logo's box on the 640 x 480 screen.
@@ -119,7 +120,8 @@ struct Encoded {
 void put16(std::vector<uint8_t>& b, uint16_t v) { b.push_back(uint8_t(v)), b.push_back(uint8_t(v >> 8)); }
 void put32(std::vector<uint8_t>& b, uint32_t v) { put16(b, uint16_t(v)), put16(b, uint16_t(v >> 16)); }
 
-Encoded encode(const Mesh& mesh, const Fit& fit, const std::vector<Material>& materials, const std::vector<Texture>& textures) {
+Encoded encode(const Mesh& mesh, const Fit& fit, const std::vector<Material>& materials,
+               const std::vector<Texture>& textures) {
     Encoded e;
     using Key = std::array<int16_t, 3>;
     std::map<Key, int> vertIndex, normalIndex;
@@ -162,9 +164,11 @@ Encoded encode(const Mesh& mesh, const Fit& fit, const std::vector<Material>& ma
             if (colours)
                 for (int i = 0; i < 3; i++)
                     rgb[i] *= (mesh.colors[size_t(idx[t])][size_t(i)] + mesh.colors[size_t(idx[t + 1])][size_t(i)] +
-                               mesh.colors[size_t(idx[t + 2])][size_t(i)]) / 3;
+                               mesh.colors[size_t(idx[t + 2])][size_t(i)]) /
+                              3;
             if (tex && uvs && tex->width > 0 && tex->height > 0) {
-                const Vec2 a = mesh.uv[size_t(idx[t])], b = mesh.uv[size_t(idx[t + 1])], c = mesh.uv[size_t(idx[t + 2])];
+                const Vec2 a = mesh.uv[size_t(idx[t])], b = mesh.uv[size_t(idx[t + 1])],
+                           c = mesh.uv[size_t(idx[t + 2])];
                 const float u = (a.x + b.x + c.x) / 3, v = (a.y + b.y + c.y) / 3;
                 const int x = int(std::floor((u - std::floor(u)) * float(tex->width))) % tex->width;
                 const int y = int(std::floor((v - std::floor(v)) * float(tex->height))) % tex->height;
@@ -185,8 +189,10 @@ Encoded encode(const Mesh& mesh, const Fit& fit, const std::vector<Material>& ma
     b.reserve(size);
     put32(b, 0x41), put32(b, 0), put32(b, 1);
     // The stock logo's order: primitives, vertices, normals (offsets from the object table).
-    const uint32_t primTop = 28, vertTop = primTop + 16 * uint32_t(prims.size()), normalTop = vertTop + 8 * uint32_t(verts.size());
-    for (uint32_t v : {vertTop, uint32_t(verts.size()), normalTop, uint32_t(normals.size()), primTop, uint32_t(prims.size()), kObjectScale})
+    const uint32_t primTop = 28, vertTop = primTop + 16 * uint32_t(prims.size()),
+                   normalTop = vertTop + 8 * uint32_t(verts.size());
+    for (uint32_t v : {vertTop, uint32_t(verts.size()), normalTop, uint32_t(normals.size()), primTop,
+                       uint32_t(prims.size()), kObjectScale})
         put32(b, v);
     for (const Prim& p : prims) {
         b.insert(b.end(), {4, 3, kPrimFlag, 0x20, p.rgb[0], p.rgb[1], p.rgb[2], 0x20});
@@ -194,7 +200,8 @@ Encoded encode(const Mesh& mesh, const Fit& fit, const std::vector<Material>& ma
         for (int c = 0; c < 3; c++) put16(b, uint16_t(p.v[c]));
     }
     for (const auto* list : {&verts, &normals})
-        for (const Key& k : *list) put16(b, uint16_t(k[0])), put16(b, uint16_t(k[1])), put16(b, uint16_t(k[2])), put16(b, 0);
+        for (const Key& k : *list)
+            put16(b, uint16_t(k[0])), put16(b, uint16_t(k[1])), put16(b, uint16_t(k[2])), put16(b, 0);
     return e;
 }
 
@@ -206,8 +213,9 @@ int triangleCount(const Mesh& mesh) {
 
 }  // namespace
 
-bool meshToLicenceTmd(const Mesh& mesh, const std::vector<Material>& materials, const std::filesystem::path& textureRoot,
-                      const LicenceTmdOptions& options, std::vector<uint8_t>& out, LicenceTmdReport& report, std::string& error) {
+bool meshToLicenceTmd(const Mesh& mesh, const std::vector<Material>& materials,
+                      const std::filesystem::path& textureRoot, const LicenceTmdOptions& options,
+                      std::vector<uint8_t>& out, LicenceTmdReport& report, std::string& error) {
     report = {};
     report.trianglesIn = triangleCount(mesh);
     if (report.trianglesIn == 0 || mesh.positions.empty()) {
@@ -254,9 +262,10 @@ bool meshToLicenceTmd(const Mesh& mesh, const std::vector<Material>& materials, 
         return false;
     }
     if (report.simplified)
-        report.warnings.push_back("simplified from " + std::to_string(report.trianglesIn) + " to " + std::to_string(e.triangles) +
-                                  " triangles to fit in 14336 bytes");
-    if (e.degenerate > 0) report.warnings.push_back(std::to_string(e.degenerate) + " triangles too small to show were left out");
+        report.warnings.push_back("simplified from " + std::to_string(report.trianglesIn) + " to " +
+                                  std::to_string(e.triangles) + " triangles to fit in 14336 bytes");
+    if (e.degenerate > 0)
+        report.warnings.push_back(std::to_string(e.degenerate) + " triangles too small to show were left out");
     report.trianglesOut = e.triangles;
     report.bytes = e.bytes.size();
     out = std::move(e.bytes);

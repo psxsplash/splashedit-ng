@@ -7,10 +7,10 @@ namespace splashpack_detail {
 
 void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Sequence>& cutscenes, bool animation,
                     const std::vector<std::string>& objectNames, const std::set<std::string>& offObjectNames,
-                    const std::vector<std::string>& clipNames, const std::vector<SkinTarget>& skinTargets, const std::vector<UICanvas>& canvases,
-                    const std::vector<std::string>& lightNames, const std::vector<std::string>& particleNames,
-                    int roomCount, const std::vector<TimelineEvent>& events,
-                    const VramSettings& vs, float gte, ExportResult& res) {
+                    const std::vector<std::string>& clipNames, const std::vector<SkinTarget>& skinTargets,
+                    const std::vector<UICanvas>& canvases, const std::vector<std::string>& lightNames,
+                    const std::vector<std::string>& particleNames, int roomCount,
+                    const std::vector<TimelineEvent>& events, const VramSettings& vs, float gte, ExportResult& res) {
     const std::string kind = animation ? "animation" : "cutscene";
     if (cutscenes.size() > size_t(kMaxCutscenes))
         res.errors.push_back(std::to_string(cutscenes.size()) + " " + kind + "s, psxsplash loads at most " +
@@ -69,11 +69,13 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
         std::string where = kind + " '" + c.name + "'";
         if (c.name.empty() || truncateUtf16(c.name, 24) != c.name)
             res.errors.push_back(where + ": the name must be 1..24 characters (Lua plays it by name)");
-        if (std::find(seen.begin(), seen.end(), c.name) != seen.end()) res.errors.push_back("two " + kind + "s are named '" + c.name + "'");
+        if (std::find(seen.begin(), seen.end(), c.name) != seen.end())
+            res.errors.push_back("two " + kind + "s are named '" + c.name + "'");
         seen.push_back(c.name);
         const int maxTracks = animation ? kMaxAnimTracks : kMaxCutsceneTracks;  // MAX_ANIM_TRACKS, MAX_TRACKS
         if (c.tracks.size() > size_t(maxTracks))
-            res.errors.push_back(where + ": " + std::to_string(c.tracks.size()) + " tracks, at most " + std::to_string(maxTracks));
+            res.errors.push_back(where + ": " + std::to_string(c.tracks.size()) + " tracks, at most " +
+                                 std::to_string(maxTracks));
         if (c.audioEvents && c.audioEvents->size() > size_t(kMaxAudioEvents))
             res.errors.push_back(where + ": more than " + std::to_string(kMaxAudioEvents) + " audio events");
         if (c.skinEvents.size() > size_t(kMaxSkinEvents))
@@ -92,12 +94,12 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
             int ty = int(t.type);
             bool camera = t.type == TrackType::CameraPosition || t.type == TrackType::CameraRotation ||
                           t.type == TrackType::CameraH;
-            if (animation && camera)
-                res.errors.push_back(where + ": camera tracks only play in cutscenes");
+            if (animation && camera) res.errors.push_back(where + ": camera tracks only play in cutscenes");
             if (animation && isScreenTrack(t.type))
                 res.errors.push_back(where + ": screen effect tracks only play in cutscenes");
             bool object = (ty >= 2 && ty <= 4) || t.type == TrackType::ObjectUVOffset;
-            if (object && std::find(objectNames.begin(), objectNames.end(), truncateUtf16(t.target, 24)) == objectNames.end()) {
+            if (object &&
+                std::find(objectNames.begin(), objectNames.end(), truncateUtf16(t.target, 24)) == objectNames.end()) {
                 if (offObjectNames.count(truncateUtf16(t.target, 24)))
                     res.errors.push_back(where + ": '" + t.target +
                                          "' is switched off (or under an off parent), so it is not exported");
@@ -119,8 +121,9 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
             if (isParticle(t.type)) {
                 if (particleIndex(t.target) < 0) {
                     if (offObjectNames.count(truncateUtf16(t.target, 24)))
-                        res.errors.push_back(where + ": '" + t.target +
-                                             "' is switched off (or under an off parent), so its particle emitter is not exported");
+                        res.errors.push_back(
+                            where + ": '" + t.target +
+                            "' is switched off (or under an off parent), so its particle emitter is not exported");
                     else
                         res.errors.push_back(where + ": no particle emitter named '" + t.target +
                                              "' (an active object with a Particle Emitter)");
@@ -131,7 +134,8 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
                     const int a = roundToInt(k.value[0]);
                     if (a < 0 || a > int(ParticleAction::Clear))
                         res.errors.push_back(where + ": a particle key at frame " + std::to_string(k.frame) +
-                                             " has action " + std::to_string(a) + " (0 stop, 1 play, 2 burst, 3 clear)");
+                                             " has action " + std::to_string(a) +
+                                             " (0 stop, 1 play, 2 burst, 3 clear)");
                 }
             }
             if (t.type == TrackType::RoomVisible)
@@ -139,10 +143,11 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
                     // psxsplash ignores a room past its rooms (Room.SetVisible does too): the key would do nothing.
                     const int r = roundToInt(k.value[0]);
                     if (r < 0 || r >= roomCount)
-                        res.errors.push_back(where + ": a room key at frame " + std::to_string(k.frame) + " names room " +
-                                             std::to_string(r) +
-                                             (roomCount == 0 ? std::string(", but the scene has no rooms")
-                                                             : ", the scene's rooms are 0.." + std::to_string(roomCount - 1)));
+                        res.errors.push_back(where + ": a room key at frame " + std::to_string(k.frame) +
+                                             " names room " + std::to_string(r) +
+                                             (roomCount == 0
+                                                  ? std::string(", but the scene has no rooms")
+                                                  : ", the scene's rooms are 0.." + std::to_string(roomCount - 1)));
                 }
             if (t.type == TrackType::LuaEvent)
                 for (const Keyframe& k : t.keyframes) {
@@ -151,8 +156,9 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
                     if (!int16Ok(id))
                         res.errors.push_back(at + " has id " + std::to_string(id) + ", outside -32768..32767");
                     else if (!findTimelineEvent(events, id))
-                        res.errors.push_back(at + " fires event id " + std::to_string(id) +
-                                             ", which is not one of the scene's timeline events (name it, or pick one)");
+                        res.errors.push_back(
+                            at + " fires event id " + std::to_string(id) +
+                            ", which is not one of the scene's timeline events (name it, or pick one)");
                     if (!int16Ok(arg))
                         res.errors.push_back(at + " has arg " + std::to_string(arg) + ", outside -32768..32767");
                 }
@@ -206,7 +212,8 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
         for (const CutsceneTrack& t : c.tracks) {
             int ty = int(t.type);
             bool named = (ty >= 2 && ty <= 9) || t.type == TrackType::ObjectUVOffset;
-            std::string n = named ? (ty >= 5 && ty <= 9 ? truncateBytes(t.target, 255) : truncateUtf16(t.target, 24)) : "";
+            std::string n =
+                named ? (ty >= 5 && ty <= 9 ? truncateBytes(t.target, 255) : truncateUtf16(t.target, 24)) : "";
             w.u8(uint8_t(t.type));
             w.u8(uint8_t(t.keyframes.size()));
             w.u8(uint8_t(n.size()));
@@ -234,7 +241,8 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
         for (size_t ti = 0; ti < c.tracks.size(); ti++) {
             const CutsceneTrack& t = c.tracks[ti];
             std::vector<Keyframe> keys = t.keyframes;
-            std::stable_sort(keys.begin(), keys.end(), [](const Keyframe& a, const Keyframe& b) { return a.frame < b.frame; });
+            std::stable_sort(keys.begin(), keys.end(),
+                             [](const Keyframe& a, const Keyframe& b) { return a.frame < b.frame; });
             // UI positions are offsets from the element's anchor: the same
             // anchor rounding correction as the element itself.
             int dx = 0, dy = 0;
@@ -252,85 +260,85 @@ void writeSequences(BinWriter& w, size_t tableOffsetPos, const std::vector<Seque
                 const auto& v = k.value;
                 int16_t o[3] = {0, 0, 0};
                 switch (t.type) {
-                case TrackType::CameraPosition:
-                case TrackType::ObjectPosition:
-                    o[0] = coord(v[0]), o[1] = coord(-v[1]), o[2] = coord(v[2]);
-                    break;
-                case TrackType::CameraRotation:
-                case TrackType::ObjectRotation:
-                    o[0] = angle(-v[0]), o[1] = angle(v[1]), o[2] = angle(-v[2]);
-                    break;
-                case TrackType::ObjectActive:
-                case TrackType::UICanvasVisible:
-                case TrackType::UIElementVisible:
-                case TrackType::RumbleSmall:
-                    o[0] = v[0] > 0.5f ? 1 : 0;
-                    break;
-                case TrackType::UIProgress:
-                    o[0] = byteOf(v[0], 0, 100);
-                    break;
-                case TrackType::UIPosition:
-                    o[0] = int16_t(clampv(roundToInt(v[0]) + dx, -32768, 32767));
-                    o[1] = int16_t(clampv(roundToInt(v[1]) + dy, -32768, 32767));
-                    break;
-                case TrackType::UIColor:
-                    for (int i = 0; i < 3; i++) o[i] = byteOf(v[size_t(i)] * 255.f, 0, 255);
-                    break;
-                case TrackType::CameraH:
-                    o[0] = byteOf(v[0], 1, 1024);
-                    break;
-                case TrackType::RumbleLarge:
-                    o[0] = byteOf(v[0], 0, 255);
-                    break;
-                case TrackType::ObjectUVOffset:
-                    o[0] = byteOf(v[0], 0, 255), o[1] = byteOf(v[1], 0, 255);
-                    break;
-                case TrackType::LightPosition:
-                    o[0] = coord(v[0]), o[1] = coord(-v[1]), o[2] = coord(v[2]);
-                    break;
-                case TrackType::LightColor:
-                    for (int i = 0; i < 3; i++) o[i] = byteOf(v[size_t(i)] * 255.f, 0, 255);
-                    break;
-                case TrackType::LightIntensity:
-                    if (roundToInt(v[0] * 4096.f) > 32767) brightClamped = true;
-                    o[0] = byteOf(v[0] * 4096.f, 0, 32767);
-                    break;
-                case TrackType::LightRadius:
-                    o[0] = std::max<int16_t>(0, coord(v[0]));
-                    break;
-                case TrackType::LightEnabled:
-                    o[0] = v[0] > 0.5f ? 1 : 0;
-                    break;
-                case TrackType::ScreenFade:
-                    o[0] = byteOf(v[0] * 255.f, 0, 255);
-                    break;
-                case TrackType::ScreenFadeColor:
-                    for (int i = 0; i < 3; i++) o[i] = byteOf(v[size_t(i)] * 255.f, 0, 255);
-                    break;
-                case TrackType::Letterbox:
-                    o[0] = byteOf(v[0], 0, vs.resolutionY / 2);
-                    break;
-                case TrackType::Shake:
-                    o[0] = byteOf(v[0], 0, 64);
-                    break;
-                case TrackType::Trail:
-                    o[0] = v[0] > 0.5f ? 1 : 0;
-                    break;
-                case TrackType::ParticleEvent: {
-                    const int a = roundToInt(v[0]);
-                    o[0] = int16_t(a);
-                    o[1] = a == int(ParticleAction::Burst) ? byteOf(v[1], 0, 32767) : 0;
-                    break;
-                }
-                case TrackType::RoomVisible:
-                    o[0] = int16_t(roundToInt(v[0]));
-                    o[1] = v[1] > 0.5f ? 1 : 0;
-                    o[2] = v[2] > 0.5f ? 1 : 0;
-                    break;
-                case TrackType::LuaEvent:
-                    o[0] = int16_t(roundToInt(v[0]));
-                    o[1] = int16_t(roundToInt(v[1]));
-                    break;
+                    case TrackType::CameraPosition:
+                    case TrackType::ObjectPosition:
+                        o[0] = coord(v[0]), o[1] = coord(-v[1]), o[2] = coord(v[2]);
+                        break;
+                    case TrackType::CameraRotation:
+                    case TrackType::ObjectRotation:
+                        o[0] = angle(-v[0]), o[1] = angle(v[1]), o[2] = angle(-v[2]);
+                        break;
+                    case TrackType::ObjectActive:
+                    case TrackType::UICanvasVisible:
+                    case TrackType::UIElementVisible:
+                    case TrackType::RumbleSmall:
+                        o[0] = v[0] > 0.5f ? 1 : 0;
+                        break;
+                    case TrackType::UIProgress:
+                        o[0] = byteOf(v[0], 0, 100);
+                        break;
+                    case TrackType::UIPosition:
+                        o[0] = int16_t(clampv(roundToInt(v[0]) + dx, -32768, 32767));
+                        o[1] = int16_t(clampv(roundToInt(v[1]) + dy, -32768, 32767));
+                        break;
+                    case TrackType::UIColor:
+                        for (int i = 0; i < 3; i++) o[i] = byteOf(v[size_t(i)] * 255.f, 0, 255);
+                        break;
+                    case TrackType::CameraH:
+                        o[0] = byteOf(v[0], 1, 1024);
+                        break;
+                    case TrackType::RumbleLarge:
+                        o[0] = byteOf(v[0], 0, 255);
+                        break;
+                    case TrackType::ObjectUVOffset:
+                        o[0] = byteOf(v[0], 0, 255), o[1] = byteOf(v[1], 0, 255);
+                        break;
+                    case TrackType::LightPosition:
+                        o[0] = coord(v[0]), o[1] = coord(-v[1]), o[2] = coord(v[2]);
+                        break;
+                    case TrackType::LightColor:
+                        for (int i = 0; i < 3; i++) o[i] = byteOf(v[size_t(i)] * 255.f, 0, 255);
+                        break;
+                    case TrackType::LightIntensity:
+                        if (roundToInt(v[0] * 4096.f) > 32767) brightClamped = true;
+                        o[0] = byteOf(v[0] * 4096.f, 0, 32767);
+                        break;
+                    case TrackType::LightRadius:
+                        o[0] = std::max<int16_t>(0, coord(v[0]));
+                        break;
+                    case TrackType::LightEnabled:
+                        o[0] = v[0] > 0.5f ? 1 : 0;
+                        break;
+                    case TrackType::ScreenFade:
+                        o[0] = byteOf(v[0] * 255.f, 0, 255);
+                        break;
+                    case TrackType::ScreenFadeColor:
+                        for (int i = 0; i < 3; i++) o[i] = byteOf(v[size_t(i)] * 255.f, 0, 255);
+                        break;
+                    case TrackType::Letterbox:
+                        o[0] = byteOf(v[0], 0, vs.resolutionY / 2);
+                        break;
+                    case TrackType::Shake:
+                        o[0] = byteOf(v[0], 0, 64);
+                        break;
+                    case TrackType::Trail:
+                        o[0] = v[0] > 0.5f ? 1 : 0;
+                        break;
+                    case TrackType::ParticleEvent: {
+                        const int a = roundToInt(v[0]);
+                        o[0] = int16_t(a);
+                        o[1] = a == int(ParticleAction::Burst) ? byteOf(v[1], 0, 32767) : 0;
+                        break;
+                    }
+                    case TrackType::RoomVisible:
+                        o[0] = int16_t(roundToInt(v[0]));
+                        o[1] = v[1] > 0.5f ? 1 : 0;
+                        o[2] = v[2] > 0.5f ? 1 : 0;
+                        break;
+                    case TrackType::LuaEvent:
+                        o[0] = int16_t(roundToInt(v[0]));
+                        o[1] = int16_t(roundToInt(v[1]));
+                        break;
                 }
                 for (int16_t x : o) w.i16(x);
             }
@@ -393,7 +401,8 @@ std::array<int, 2> uiPositionTrackStart(const UIElement& e, const VramSettings& 
     std::array<int, 2> out{};
     for (int i = 0; i < 2; i++) {
         BakedAxis b = line ? BakedAxis{0, 0, int16_t(e.from[size_t(i)]), 0}
-                           : bakeAxis(e.anchorMin[size_t(i)], e.anchorMax[size_t(i)], e.rect[size_t(i)], e.rect[size_t(i) + 2], res[i]);
+                           : bakeAxis(e.anchorMin[size_t(i)], e.anchorMax[size_t(i)], e.rect[size_t(i)],
+                                      e.rect[size_t(i) + 2], res[i]);
         int resolved = int16_t(((b.amin * res[i]) >> 8) + b.pos);
         if (e.type != UIElementType::Triangle) resolved = std::max(resolved, 0);
         // writeSequences adds this to every key of the track.

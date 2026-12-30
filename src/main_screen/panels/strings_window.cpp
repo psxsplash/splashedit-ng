@@ -24,8 +24,8 @@ static void stringsLines(State& st, const editor::StringsDoc& sd) {
     const splash::StringTable& t = sd.table();
     std::string langs;
     for (const splash::StringLanguage& l : t.languages) langs += (langs.empty() ? "" : ",") + l.id + "=" + l.name;
-    std::printf("strings: table languages %s keys %zu card %d undo %d redo %d\n", langs.empty() ? "-" : langs.c_str(), t.entries.size(),
-                t.rememberOnCard ? 1 : 0, sd.canUndo() ? 1 : 0, sd.canRedo() ? 1 : 0);
+    std::printf("strings: table languages %s keys %zu card %d undo %d redo %d\n", langs.empty() ? "-" : langs.c_str(),
+                t.entries.size(), t.rememberOnCard ? 1 : 0, sd.canUndo() ? 1 : 0, sd.canRedo() ? 1 : 0);
     for (const splash::StringEntry& e : t.entries) {
         std::string row = "strings: key " + e.key;
         for (const std::string& x : e.text) row += " [" + x + "]";
@@ -56,15 +56,20 @@ void stringsWindow(State& st, editor::Document& doc, ImVec2 size) {
                 std::ifstream in(fromUtf8(file), std::ios::binary);
                 const std::string csv((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
                 std::string err;
-                if (!in.good() && csv.empty()) say("cannot read " + file, true);
-                else if (sd.importCsv(csv, &err)) say("imported " + file, false);
-                else say(file + ": " + err, true);
+                if (!in.good() && csv.empty())
+                    say("cannot read " + file, true);
+                else if (sd.importCsv(csv, &err))
+                    say("imported " + file, false);
+                else
+                    say(file + ": " + err, true);
             } else {
                 std::ofstream out(fromUtf8(file), std::ios::binary | std::ios::trunc);
                 out << sd.exportCsv();
                 out.close();
-                if (out.fail()) say("cannot write " + file, true);
-                else say("exported " + file, false);
+                if (out.fail())
+                    say("cannot write " + file, true);
+                else
+                    say("exported " + file, false);
             }
         }
     }
@@ -78,8 +83,10 @@ void stringsWindow(State& st, editor::Document& doc, ImVec2 size) {
     ImGui::SetNextWindowPos(ImVec2(size.x * 0.5f, size.y * 0.5f), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(w, h));
     pushPopupStyle();
-    const bool open = ImGui::BeginPopupModal(id, nullptr, ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove |
-                                                               ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+    const bool open = ImGui::BeginPopupModal(id, nullptr,
+                                             ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoSavedSettings |
+                                                 ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar |
+                                                 ImGuiWindowFlags_NoScrollWithMouse);
     ImGui::PopStyleVar(4);
     ImGui::PopStyleColor(2);
     sw.shown = open;
@@ -100,7 +107,8 @@ void stringsWindow(State& st, editor::Document& doc, ImVec2 size) {
     text(dl, o, f.semibold, type::title, color::text, "Strings");
     const std::string sub = "strings.json in the project: " + std::to_string(t.entries.size()) +
                             (t.entries.size() == 1 ? " key, " : " keys, ") + std::to_string(t.languages.size()) +
-                            (t.languages.size() == 1 ? " language" : " languages") + ". The first language is the default; the export writes it.";
+                            (t.languages.size() == 1 ? " language" : " languages") +
+                            ". The first language is the default; the export writes it.";
     text(dl, ImVec2(o.x, o.y + 28), f.regular, type::caption, color::textDim, sub.c_str());
     {
         const float cw = buttonWidth(icon::x, "Close");
@@ -110,7 +118,8 @@ void stringsWindow(State& st, editor::Document& doc, ImVec2 size) {
     }
     float bx = o.x;
     const float by = o.y + 54;
-    auto actButton = [&](const char* bid, const char* name, const char* ic, const char* label, bool enabled, const char* tip) {
+    auto actButton = [&](const char* bid, const char* name, const char* ic, const char* label, bool enabled,
+                         const char* tip) {
         const float bw = buttonWidth(ic, label);
         nameRect(name, ImRect(ImVec2(bx, by), ImVec2(bx + bw, by + size::field + 6)));
         ImGui::BeginDisabled(!enabled);
@@ -126,7 +135,8 @@ void stringsWindow(State& st, editor::Document& doc, ImVec2 size) {
             std::string err;
             if (!sd.addKey(sd.freeKey("new.key"), &err)) say(err, true);
         };
-    if (actButton("straddlang", "strings.addlang", icon::plus, "Add language", haveProject, "A new language column; type its id (\"fr\") and name"))
+    if (actButton("straddlang", "strings.addlang", icon::plus, "Add language", haveProject,
+                  "A new language column; type its id (\"fr\") and name"))
         act = [&] {
             std::string lid = t.languages.empty() ? "en" : "lang";
             for (int i = 2; t.languageIndex(lid) >= 0; i++) lid = "lang" + std::to_string(i);
@@ -135,15 +145,20 @@ void stringsWindow(State& st, editor::Document& doc, ImVec2 size) {
         };
     static const SDL_DialogFileFilter kCsv[] = {{"CSV", "csv"}};
     const std::string folder = utf8(doc.projectRoot());
-    if (actButton("strimport", "strings.import", icon::folderOpen, "Import CSV", haveProject,
-                  "Replaces the table with a CSV file: a header \"key,<id>,<id>...\" then a row per key (one undo step)"))
-        ui::showOpenFileDialog("strings-import", onStringsCsv, reinterpret_cast<void*>(intptr_t(0)), kCsv, 1, folder.c_str(), false);
+    if (actButton(
+            "strimport", "strings.import", icon::folderOpen, "Import CSV", haveProject,
+            "Replaces the table with a CSV file: a header \"key,<id>,<id>...\" then a row per key (one undo step)"))
+        ui::showOpenFileDialog("strings-import", onStringsCsv, reinterpret_cast<void*>(intptr_t(0)), kCsv, 1,
+                               folder.c_str(), false);
     if (actButton("strexport", "strings.export", icon::hardDrive, "Export CSV", haveProject && !t.languages.empty(),
                   "Writes the table as a CSV file for translators or a spreadsheet"))
         ui::showSaveFileDialog("strings-export", onStringsCsv, reinterpret_cast<void*>(intptr_t(1)), kCsv, 1,
                                utf8(doc.projectRoot() / "strings.csv").c_str());
-    if (actButton("strundo", "strings.undo", icon::undo, "Undo", sd.canUndo(), "Undo the last change to the table (Ctrl+Z)")) act = [&] { sd.undo(); };
-    if (actButton("strredo", "strings.redo", icon::redo, "Redo", sd.canRedo(), "Redo (Ctrl+Y)")) act = [&] { sd.redo(); };
+    if (actButton("strundo", "strings.undo", icon::undo, "Undo", sd.canUndo(),
+                  "Undo the last change to the table (Ctrl+Z)"))
+        act = [&] { sd.undo(); };
+    if (actButton("strredo", "strings.redo", icon::redo, "Redo", sd.canRedo(), "Redo (Ctrl+Y)"))
+        act = [&] { sd.redo(); };
     if (actButton("strsort", "strings.sort", icon::arrowDown, "Sort by key", haveProject && t.entries.size() > 1,
                   "Puts the rows in order of their keys (one undo step); drag a row to move one key"))
         act = [&] {
@@ -155,15 +170,16 @@ void stringsWindow(State& st, editor::Document& doc, ImVec2 size) {
         const float lw = measure(f.regular, type::body, lab).x;
         const ImRect tg(ImVec2(o.x + inner - 36, by + 4), ImVec2(o.x + inner, by + 24));
         nameRect("strings.card", tg);
-        text(dl, ImVec2(tg.Min.x - space::sm - lw, centerY(f.regular, type::body, tg.Min.y, tg.Max.y)), f.regular, type::body,
-             color::textDim, lab);
+        text(dl, ImVec2(tg.Min.x - space::sm - lw, centerY(f.regular, type::body, tg.Min.y, tg.Max.y)), f.regular,
+             type::body, color::textDim, lab);
         if (toggle("strcard", tg, t.rememberOnCard) && haveProject) {
             const bool on = !t.rememberOnCard;
             act = [&sd, on] { sd.setRememberOnCard(on); };
         }
         if (ImGui::IsItemHovered())
-            tooltip("At boot the game reads the language Strings.Save() wrote (about 0.5 s on a card without the save). "
-                    "Off: every boot starts in the default language.");
+            tooltip(
+                "At boot the game reads the language Strings.Save() wrote (about 0.5 s on a card without the save). "
+                "Off: every boot starts in the default language.");
     }
     const ImRect search(ImVec2(o.x, by + size::field + 18), ImVec2(o.x + 320, by + size::field + 18 + size::field + 4));
     nameRect("strings.search", search);
@@ -173,7 +189,8 @@ void stringsWindow(State& st, editor::Document& doc, ImVec2 size) {
         const splash::SceneSettings& set = doc.scene().settings;
         const std::string lab = "Prefixes " + doc.sceneStem() + " reads by computed names";
         const float lx = search.Max.x + space::lg;
-        text(dl, ImVec2(lx, centerY(f.regular, type::body, search.Min.y, search.Max.y)), f.regular, type::body, color::textDim, lab.c_str());
+        text(dl, ImVec2(lx, centerY(f.regular, type::body, search.Min.y, search.Max.y)), f.regular, type::body,
+             color::textDim, lab.c_str());
         const float fx = lx + measure(f.regular, type::body, lab.c_str()).x + space::sm;
         const ImRect pr(ImVec2(fx, search.Min.y), ImVec2(std::max(fx + 160, o.x + inner), search.Max.y));
         nameRect("strings.prefixes", pr);
@@ -195,8 +212,11 @@ void stringsWindow(State& st, editor::Document& doc, ImVec2 size) {
             doc.editSettings([list](splash::SceneSettings& s) { s.stringPrefixes = list; });
         }
         if (ImGui::IsItemHovered())
-            tooltip("The scene carries the keys it names (keyed UI texts, Strings.Get(\"key\"), Text blocks) plus every key "
-                    "starting with one of these, comma separated. A scene setting, saved with the scene (one undo step there).");
+            tooltip(
+                "The scene carries the keys it names (keyed UI texts, Strings.Get(\"key\"), Text blocks) plus every "
+                "key "
+                "starting with one of these, comma separated. A scene setting, saved with the scene (one undo step "
+                "there).");
         scriptLine("strings.prefixes", "strings: scene prefixes " + (joined.empty() ? std::string("-") : joined));
     }
 
@@ -228,10 +248,11 @@ void stringsWindow(State& st, editor::Document& doc, ImVec2 size) {
                 std::string err;
                 if (!sd.setLanguage(l, lid, typed, &err) && !err.empty()) say(err, true);
             };
-        if (iconButton(("strdellang/" + lang.id).c_str(), delR, icon::x, false, "Delete this language and its texts (Ctrl+Z brings it back)"))
+        if (iconButton(("strdellang/" + lang.id).c_str(), delR, icon::x, false,
+                       "Delete this language and its texts (Ctrl+Z brings it back)"))
             act = [&, l] { sd.deleteLanguage(l, nullptr); };
-        text(dl, ImVec2(x + space::xs, gy + size::field + 8), f.regular, type::caption, l == 0 ? color::accent : color::textFaint,
-             l == 0 ? "default" : "falls back on the default");
+        text(dl, ImVec2(x + space::xs, gy + size::field + 8), f.regular, type::caption,
+             l == 0 ? color::accent : color::textFaint, l == 0 ? "default" : "falls back on the default");
     }
     const ImRect rowsR(ImVec2(o.x, gy + headH), ImVec2(o.x + inner, bottom - 30));
     dl->AddLine(ImVec2(rowsR.Min.x, rowsR.Min.y - 4), ImVec2(rowsR.Max.x, rowsR.Min.y - 4), color::border);
@@ -266,7 +287,8 @@ void stringsWindow(State& st, editor::Document& doc, ImVec2 size) {
                 for (size_t c = 0; c < cvs.size(); c++)
                     for (size_t k = 0; k < cvs[c].elements.size(); k++)
                         if (cvs[c].elements[k].textKey == from)
-                            editor::uic::editElement(doc, int(c), int(k), [&](splash::UIElement& el) { el.textKey = typed; });
+                            editor::uic::editElement(doc, int(c), int(k),
+                                                     [&](splash::UIElement& el) { el.textKey = typed; });
             };
         for (int l = 0; l < nl; l++) {
             const std::string& lid = t.languages[size_t(l)].id;
@@ -275,8 +297,8 @@ void stringsWindow(State& st, editor::Document& doc, ImVec2 size) {
             const std::string& v = size_t(l) < e.text.size() ? e.text[size_t(l)] : std::string();
             // Counted against what a UI text keeps (63 bytes, the warning colour past it); Lua-only
             // strings may be longer, so the field takes up to 255.
-            if (textField(("strcell/" + e.key + "/" + lid).c_str(), cr, v, &typed, l == 0 ? "(empty)" : "(default)", 255, nullptr,
-                          splash::kStringUiTextMax))
+            if (textField(("strcell/" + e.key + "/" + lid).c_str(), cr, v, &typed, l == 0 ? "(empty)" : "(default)",
+                          255, nullptr, splash::kStringUiTextMax))
                 act = [&, k = e.key, l, typed] { sd.setText(k, l, typed); };
             if (ImGui::IsItemHovered() && v.size() > splash::kStringUiTextMax)
                 tooltip("A UI text shows the first 63 bytes; Strings.Get returns it whole.");
@@ -298,15 +320,18 @@ void stringsWindow(State& st, editor::Document& doc, ImVec2 size) {
         text(dl, ImVec2(rowsR.Min.x + space::xs, rowsR.Min.y + space::sm), f.regular, type::body, color::textFaint,
              t.entries.empty() ? "No keys yet. Add key makes one." : "No key or text matches the search.");
     // ---- Footer ----
-    const std::string foot = !sw.message.empty() ? sw.message
-                                                 : "Each edit is saved to strings.json at once; Ctrl+Z / Ctrl+Y undo and redo here. "
-                                                   "UI texts pick a key in their inspector; Lua reads Strings.Get(\"key\").";
-    text(dl, ImVec2(o.x, bottom - 18), f.regular, type::caption, sw.messageBad ? color::bad : color::textFaint, foot.c_str());
+    const std::string foot = !sw.message.empty()
+                                 ? sw.message
+                                 : "Each edit is saved to strings.json at once; Ctrl+Z / Ctrl+Y undo and redo here. "
+                                   "UI texts pick a key in their inspector; Lua reads Strings.Get(\"key\").";
+    text(dl, ImVec2(o.x, bottom - 18), f.regular, type::caption, sw.messageBad ? color::bad : color::textFaint,
+         foot.c_str());
     ImGui::Dummy(ImVec2(inner, h - space::lg * 2));
 
     if (!io.WantTextInput) {
         if (io.KeyCtrl && !io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_Z, true)) act = [&] { sd.undo(); };
-        if (io.KeyCtrl && ((io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_Z, true)) || ImGui::IsKeyPressed(ImGuiKey_Y, true)))
+        if (io.KeyCtrl &&
+            ((io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_Z, true)) || ImGui::IsKeyPressed(ImGuiKey_Y, true)))
             act = [&] { sd.redo(); };
         if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) && !rowDragging()) close = true;
     }
@@ -330,12 +355,16 @@ void shortcuts(State& st, editor::Document& doc, std::optional<editor::DetachPan
         if (!ctrl && !shift && pressed(ImGuiKey_F10)) debuggerAction(st, doc, ui::DebuggerPanel::Action::Step);
     }
     if (st.scripts.hasKeyboard() || (st.play.consoles.typing && io.WantTextInput)) {
-        if (st.unsavedShown || st.newProject.shown || st.newScene.shown || st.unityImport.shown || st.strings.shown || st.about.shown || st.menuOpen >= 0) return;
+        if (st.unsavedShown || st.newProject.shown || st.newScene.shown || st.unityImport.shown || st.strings.shown ||
+            st.about.shown || st.menuOpen >= 0)
+            return;
         if (!shift && pressed(ImGuiKey_F5)) ctrl ? toggleRun(st, doc) : togglePlay(st, doc);
         if (ctrl && shift && pressed(ImGuiKey_F5)) restartPlay(st, doc);
         return;
     }
-    if (io.WantTextInput || st.unsavedShown || st.newProject.shown || st.newScene.shown || st.unityImport.shown || st.strings.shown || st.about.shown || st.menuOpen >= 0) return;
+    if (io.WantTextInput || st.unsavedShown || st.newProject.shown || st.newScene.shown || st.unityImport.shown ||
+        st.strings.shown || st.about.shown || st.menuOpen >= 0)
+        return;
     // While the game has the viewport its keys are the controller; only Play/Stop stays.
     if (st.play.gameFocus && st.play.cons[0].game.attached()) {
         if (!ctrl && pressed(ImGuiKey_F5)) togglePlay(st, doc);

@@ -1,28 +1,27 @@
-#include "viewport/ps1view.h"
-#include "viewport/ps1view/internal.hh"
+#include <stb_image.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
-#include <filesystem>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <set>
 
-#include <stb_image.h>
-
+#include "decal.hh"
 #include "editor/document.hh"
 #include "editor/palette_edit.hh"
 #include "editor/pick.hh"
 #include "gl.h"
 #include "scene.hh"
-#include "decal.hh"
 #include "splashpack.hh"
 #include "terrain.hh"
 #include "unitymath.hh"
+#include "viewport/ps1view.h"
+#include "viewport/ps1view/internal.hh"
 
 namespace viewport {
 
@@ -68,7 +67,8 @@ const Ps1View::SkinBake& Ps1View::skinBake(const splash::FlatObject& fo, const s
         return ec ? std::string("-") : std::to_string(static_cast<long long>(t.time_since_epoch().count()));
     };
     char nums[96];
-    std::snprintf(nums, sizeof nums, "%d %.9g %.9g %.9g %.9g", sc.fps, fo.lossyScale.x, fo.lossyScale.y, fo.lossyScale.z, gte);
+    std::snprintf(nums, sizeof nums, "%d %.9g %.9g %.9g %.9g", sc.fps, fo.lossyScale.x, fo.lossyScale.y,
+                  fo.lossyScale.z, gte);
     std::string key = meshPath + "@" + stamp(meshPath) + " " + nums;
     for (const std::string& c : sc.clips) key += "|" + c + "@" + stamp(c);
     SkinBake& b = m_skinCache[fo.object->name];
@@ -79,7 +79,8 @@ const Ps1View::SkinBake& Ps1View::skinBake(const splash::FlatObject& fo, const s
     bool clamped = false;
     for (const std::string& c : sc.clips) {
         try {
-            b.clips.push_back(splash::bakeClip(skin, splash::loadAnim(m_doc->resolve(c)), sc.fps, fo.lossyScale, gte, errors, clamped));
+            b.clips.push_back(splash::bakeClip(skin, splash::loadAnim(m_doc->resolve(c)), sc.fps, fo.lossyScale, gte,
+                                               errors, clamped));
         } catch (const std::exception& e) {
             errors.push_back(e.what());
         }
@@ -87,7 +88,8 @@ const Ps1View::SkinBake& Ps1View::skinBake(const splash::FlatObject& fo, const s
     b.bind = splash::bindPositions(skin, fo.lossyScale, gte, errors, clamped);
     b.vertexBone = splash::dominantJoints(skin);
     b.ok = errors.empty() && !b.clips.empty();
-    if (!errors.empty()) std::fprintf(stderr, "viewport: skin preview of %s: %s\n", fo.object->name.c_str(), errors[0].c_str());
+    if (!errors.empty())
+        std::fprintf(stderr, "viewport: skin preview of %s: %s\n", fo.object->name.c_str(), errors[0].c_str());
     return b;
 }
 
@@ -133,7 +135,8 @@ unsigned Ps1View::cyclingTextureLoad(const std::string& key, const std::string& 
     if (side.cycles.empty()) return drop();
     CyclingTex& c = m_cycling[key];
     try {
-        const std::string baseKey = std::to_string(int(depth)) + (side.fromFile ? " file " + side.file.string() : " quantize");
+        const std::string baseKey =
+            std::to_string(int(depth)) + (side.fromFile ? " file " + side.file.string() : " quantize");
         if (c.baseKey != baseKey || c.base.imageData.empty()) {
             const splash::Image img = splash::loadImage(file);
             c.base = splash::convertTextureForSidecar(img, depth, splash::hasCutoutTexels(img), side, scPath);
@@ -158,7 +161,8 @@ unsigned Ps1View::cyclingTextureLoad(const std::string& key, const std::string& 
     c.sidecarText = text;
     c.used = true;
     c.steps.clear();
-    const std::vector<uint8_t> rgba = editor::palettedRgba(c.indices, splash::cycledPalette(c.palette, c.cycles, editor::paletteClockSeconds()));
+    const std::vector<uint8_t> rgba =
+        editor::palettedRgba(c.indices, splash::cycledPalette(c.palette, c.cycles, editor::paletteClockSeconds()));
     if (!c.id) glGenTextures(1, &c.id);
     glBindTexture(GL_TEXTURE_2D, c.id);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -167,7 +171,8 @@ unsigned Ps1View::cyclingTextureLoad(const std::string& key, const std::string& 
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glBindTexture(GL_TEXTURE_2D, 0);
     m_texSize[c.id] = {c.w, c.h};
-    for (const splash::ClutCycle& cy : c.cycles) c.steps.push_back(splash::clutCycleStepAt(cy, editor::paletteClockSeconds()));
+    for (const splash::ClutCycle& cy : c.cycles)
+        c.steps.push_back(splash::clutCycleStepAt(cy, editor::paletteClockSeconds()));
     return c.id;
 }
 
@@ -180,7 +185,8 @@ void Ps1View::tickCycles() {
         for (const splash::ClutCycle& cy : c.cycles) steps.push_back(splash::clutCycleStepAt(cy, now));
         if (steps == c.steps) continue;
         c.steps = steps;
-        const std::vector<uint8_t> rgba = editor::palettedRgba(c.indices, splash::cycledPalette(c.palette, c.cycles, now));
+        const std::vector<uint8_t> rgba =
+            editor::palettedRgba(c.indices, splash::cycledPalette(c.palette, c.cycles, now));
         glBindTexture(GL_TEXTURE_2D, c.id);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
         glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, c.w, c.h, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());

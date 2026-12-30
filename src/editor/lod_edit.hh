@@ -9,7 +9,7 @@
 namespace editor {
 
 struct SimplerMesh {
-    std::string mesh;  // project-relative; empty when `error` says why not
+    std::string mesh;           // project-relative; empty when `error` says why not
     int before = 0, after = 0;  // triangles
     std::string error;
 };

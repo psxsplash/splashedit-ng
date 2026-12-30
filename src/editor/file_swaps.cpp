@@ -17,8 +17,10 @@ fs::path fromUtf8(const std::string& s) { return fs::path(std::u8string(s.begin(
 
 void put(const fs::path& path, const std::optional<std::string>& bytes) {
     std::error_code ec;
-    if (bytes) writeBytes(path, *bytes);
-    else fs::remove(path, ec);
+    if (bytes)
+        writeBytes(path, *bytes);
+    else
+        fs::remove(path, ec);
 }
 
 }  // namespace

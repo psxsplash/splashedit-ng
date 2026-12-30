@@ -1,8 +1,8 @@
-#include "player.hh"
-
 #include <algorithm>
 #include <stdexcept>
 #include <string_view>
+
+#include "player.hh"
 
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -76,8 +76,10 @@ struct ResId {
     WORD id = 0;
     std::wstring name;
     explicit ResId(LPCWSTR s) {
-        if (IS_INTRESOURCE(s)) id = WORD(reinterpret_cast<ULONG_PTR>(s));
-        else name = s;
+        if (IS_INTRESOURCE(s))
+            id = WORD(reinterpret_cast<ULONG_PTR>(s));
+        else
+            name = s;
     }
     LPCWSTR get() const { return name.empty() ? MAKEINTRESOURCEW(id) : name.c_str(); }
 };
@@ -95,7 +97,8 @@ struct KeptList {
 BOOL CALLBACK keptLanguage(HMODULE m, LPCWSTR type, LPCWSTR name, WORD lang, LONG_PTR p) {
     HRSRC r = FindResourceExW(m, type, name, lang);
     const auto* d = r ? static_cast<const uint8_t*>(LockResource(LoadResource(m, r))) : nullptr;
-    if (d) reinterpret_cast<KeptList*>(p)->kept.push_back({ResId(type), ResId(name), lang, {d, d + SizeofResource(m, r)}});
+    if (d)
+        reinterpret_cast<KeptList*>(p)->kept.push_back({ResId(type), ResId(name), lang, {d, d + SizeofResource(m, r)}});
     return TRUE;
 }
 BOOL CALLBACK keptName(HMODULE m, LPCWSTR type, LPWSTR name, LONG_PTR p) {
@@ -151,7 +154,8 @@ bool setExeResources(const fs::path& exe, const ExeIcon* icon, const ExeDetails*
         ok = ok && UpdateResourceW(h, k.type.get(), k.name.get(), k.lang, k.data.data(), DWORD(k.data.size()));
     if (icon) {
         const WORD lang = MAKELANGID(LANG_NEUTRAL, SUBLANG_NEUTRAL);
-        const std::vector<int> sizes = icon->size == 16 ? std::vector<int>{16, 32, 48} : std::vector<int>{16, 32, 48, 256};
+        const std::vector<int> sizes =
+            icon->size == 16 ? std::vector<int>{16, 32, 48} : std::vector<int>{16, 32, 48, 256};
         // GRPICONDIR then a GRPICONDIRENTRY per image, naming its RT_ICON id.
         std::vector<uint8_t> group;
         put16(group, 0);
@@ -174,13 +178,13 @@ bool setExeResources(const fs::path& exe, const ExeIcon* icon, const ExeDetails*
     }
     if (details) {
         std::vector<uint8_t> v = versionResource(*details, utf8(exe.filename()));
-        ok = ok && UpdateResourceW(h, kRtVersion, MAKEINTRESOURCEW(1), MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US), v.data(),
-                                   DWORD(v.size()));
+        ok = ok && UpdateResourceW(h, kRtVersion, MAKEINTRESOURCEW(1), MAKELANGID(LANG_ENGLISH, SUBLANG_ENGLISH_US),
+                                   v.data(), DWORD(v.size()));
     }
     const DWORD failed = ok ? 0 : GetLastError();
     if (!EndUpdateResourceW(h, ok ? FALSE : TRUE) || !ok) {
-        error = "cannot set the icon and details of " + utf8(exe) + " (error " + std::to_string(ok ? GetLastError() : failed) +
-                ")";
+        error = "cannot set the icon and details of " + utf8(exe) + " (error " +
+                std::to_string(ok ? GetLastError() : failed) + ")";
         return false;
     }
     return true;
@@ -201,10 +205,14 @@ std::u16string utf16(const std::string& s) {
         const unsigned char c = static_cast<unsigned char>(s[i]);
         uint32_t cp = 0xfffd;
         size_t len = 1;
-        if (c < 0x80) cp = c;
-        else if ((c >> 5) == 6) cp = c & 0x1f, len = 2;
-        else if ((c >> 4) == 14) cp = c & 0x0f, len = 3;
-        else if ((c >> 3) == 30) cp = c & 0x07, len = 4;
+        if (c < 0x80)
+            cp = c;
+        else if ((c >> 5) == 6)
+            cp = c & 0x1f, len = 2;
+        else if ((c >> 4) == 14)
+            cp = c & 0x0f, len = 3;
+        else if ((c >> 3) == 30)
+            cp = c & 0x07, len = 4;
         if (len > 1) {
             if (i + len > s.size()) len = 1, cp = 0xfffd;
             for (size_t k = 1; k < len; ++k) {
@@ -302,9 +310,9 @@ std::vector<uint8_t> versionResource(const ExeDetails& d, const std::string& exe
     const size_t sfi = w.begin(u"StringFileInfo", 0, 1);
     const size_t table = w.begin(u"040904b0", 0, 1);  // US English, Unicode
     const std::pair<const char16_t*, std::string> strings[] = {
-        {u"CompanyName", d.company},  {u"FileDescription", d.description}, {u"FileVersion", d.version},
-        {u"InternalName", exe},       {u"LegalCopyright", d.copyright},    {u"OriginalFilename", exe},
-        {u"ProductName", d.product},  {u"ProductVersion", d.version},
+        {u"CompanyName", d.company}, {u"FileDescription", d.description}, {u"FileVersion", d.version},
+        {u"InternalName", exe},      {u"LegalCopyright", d.copyright},    {u"OriginalFilename", exe},
+        {u"ProductName", d.product}, {u"ProductVersion", d.version},
     };
     for (const auto& [key, value] : strings) {
         if (value.empty()) continue;

@@ -100,7 +100,9 @@ class AssetBrowser {
     bool holdsOpenScene(const editor::AssetEntry& e) const;
     unsigned thumbnail(const editor::AssetEntry& e, int* w, int* h);
     void dropThumbnails();
-    void notice(const std::string& text, bool bad) { m_requests.push_back({Request::Notice, {}, {}, {}, {}, text, bad}); }
+    void notice(const std::string& text, bool bad) {
+        m_requests.push_back({Request::Notice, {}, {}, {}, {}, text, bad});
+    }
 
     editor::AssetIndex m_index;
     editor::AssetReferences m_refs;
@@ -117,7 +119,7 @@ class AssetBrowser {
     std::map<std::string, bool> m_collapsed;  // folder tree rows closed by the user
     float m_scroll = 0, m_treeScroll = 0;
     std::string m_selected;
-    std::string m_reveal;       // reveal(): the file to show at the next draw
+    std::string m_reveal;  // reveal(): the file to show at the next draw
     bool m_scrollToSelected = false;
     std::vector<std::string> m_shown;
 

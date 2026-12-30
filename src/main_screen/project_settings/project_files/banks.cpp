@@ -98,9 +98,11 @@ void soundBanksSection(ProjectSettings& cx) {
         if (picked && !root.empty()) {
             // As disc.json keeps files: relative inside the project, absolute outside it.
             std::error_code ec;
-            const fs::path abs = fs::weakly_canonical(fs::path(std::u8string(picked->second.begin(), picked->second.end())), ec);
+            const fs::path abs =
+                fs::weakly_canonical(fs::path(std::u8string(picked->second.begin(), picked->second.end())), ec);
             const fs::path rel = abs.lexically_relative(fs::weakly_canonical(root, ec));
-            const std::u8string u = (!rel.empty() && *rel.begin() != "..") ? rel.generic_u8string() : abs.generic_u8string();
+            const std::u8string u =
+                (!rel.empty() && *rel.begin() != "..") ? rel.generic_u8string() : abs.generic_u8string();
             addClip(picked->first, std::string(u.begin(), u.end()));
         }
     }
@@ -152,16 +154,21 @@ void soundBanksSection(ProjectSettings& cx) {
             else
                 unknown = true;
         }
-        std::string info = std::to_string(bank.clips.size()) + (bank.clips.size() == 1 ? " clip, " : " clips, ") + fmtKB(int(bytes));
+        std::string info =
+            std::to_string(bank.clips.size()) + (bank.clips.size() == 1 ? " clip, " : " clips, ") + fmtKB(int(bytes));
         const bool bad = bank.clips.empty() || unknown;
-        if (bank.clips.empty()) info = "no clips yet";
-        else if (unknown) info += ", file missing";
+        if (bank.clips.empty())
+            info = "no clips yet";
+        else if (unknown)
+            info += ", file missing";
         const float ty = centerY(f.regular, type::body, hr.Min.y, hr.Max.y);
-        text(dl, ImVec2(nr.Max.x + space::sm, ty), f.regular, type::body, bad ? color::warn : color::textDim, info.c_str());
+        text(dl, ImVec2(nr.Max.x + space::sm, ty), f.regular, type::body, bad ? color::warn : color::textDim,
+             info.c_str());
         const float bw = 22;
         const ImRect del(ImVec2(hr.Max.x - bw, hr.Min.y + 3), ImVec2(hr.Max.x, hr.Max.y - 3));
         nameRect(bid + ".remove", del);
-        if (iconButton("bremove", del, icon::x, false, "Remove bank (its audio files stay in the project)")) removeBank = int(b);
+        if (iconButton("bremove", del, icon::x, false, "Remove bank (its audio files stay in the project)"))
+            removeBank = int(b);
         y += 28;
         report += "\nsound banks: " + bank.name + " " + std::to_string(bank.clips.size()) + " clips";
 
@@ -174,8 +181,10 @@ void soundBanksSection(ProjectSettings& cx) {
             const ImRect rr(ImVec2(x0 + space::sm + 16, y), ImVec2(x1 - space::sm, y + 28));
             const float rx = rr.Max.x - bw;
             const ImRect cdel(ImVec2(rx, rr.Min.y + 3), ImVec2(rr.Max.x, rr.Max.y - 3));
-            const ImRect sw(ImVec2(rx - space::sm - 30, rr.GetCenter().y - 8), ImVec2(rx - space::sm, rr.GetCenter().y + 8));
-            const ImRect rate(ImVec2(sw.Min.x - space::sm - 92, rr.Min.y + 2), ImVec2(sw.Min.x - space::sm, rr.Max.y - 2));
+            const ImRect sw(ImVec2(rx - space::sm - 30, rr.GetCenter().y - 8),
+                            ImVec2(rx - space::sm, rr.GetCenter().y + 8));
+            const ImRect rate(ImVec2(sw.Min.x - space::sm - 92, rr.Min.y + 2),
+                              ImVec2(sw.Min.x - space::sm, rr.Max.y - 2));
             const ImRect cn(ImVec2(rr.Min.x, rr.Min.y + 2), ImVec2(rate.Min.x - space::sm, rr.Max.y - 2));
             nameRect(cid + ".name", cn);
             std::string typedClip;
@@ -199,8 +208,8 @@ void soundBanksSection(ProjectSettings& cx) {
             const std::string file = utf8(fp.filename()) + (cb ? "  " + fmtKB(int(*cb)) : std::string("  missing"));
             // Its file under it, in the caption size.
             dl->PushClipRect(ImVec2(rr.Min.x, rr.Max.y), ImVec2(rr.Max.x, rr.Max.y + 18), true);
-            text(dl, ImVec2(rr.Min.x + space::xs, rr.Max.y + 1), f.regular, type::caption, cb ? color::textFaint : color::warn,
-                 file.c_str());
+            text(dl, ImVec2(rr.Min.x + space::xs, rr.Max.y + 1), f.regular, type::caption,
+                 cb ? color::textFaint : color::warn, file.c_str());
             dl->PopClipRect();
             nameRect(cid + ".rate", rate);
             std::vector<const char*> rates = {"11025 Hz", "22050 Hz", "32000 Hz", "44100 Hz"};
@@ -215,7 +224,9 @@ void soundBanksSection(ProjectSettings& cx) {
                 save(std::move(next));
             }
             if (ImGui::IsMouseHoveringRect(rate.Min, rate.Max))
-                tooltip("The clip is resampled to this at export. Lower takes less sound RAM and sounds duller; 22050 is a good middle.");
+                tooltip(
+                    "The clip is resampled to this at export. Lower takes less sound RAM and sounds duller; 22050 is a "
+                    "good middle.");
             nameRect(cid + ".loop", sw);
             if (toggle("cliploop", sw, c.loop)) {
                 std::vector<splash::SoundBank> next = banks;
@@ -223,7 +234,8 @@ void soundBanksSection(ProjectSettings& cx) {
                 save(std::move(next));
             }
             if (ImGui::IsMouseHoveringRect(sw.Min, sw.Max))
-                tooltip(c.loop ? "Loops: plays again from the start when it ends, until stopped." : "Plays once. Switch on to loop.");
+                tooltip(c.loop ? "Loops: plays again from the start when it ends, until stopped."
+                               : "Plays once. Switch on to loop.");
             nameRect(cid + ".remove", cdel);
             if (iconButton("cremove", cdel, icon::x, false, "Remove clip")) removeClip = int(i);
             report += "\nsound banks: " + bank.name + "/" + c.name + " " + c.clip + " " + std::to_string(c.sampleRate) +
@@ -240,7 +252,8 @@ void soundBanksSection(ProjectSettings& cx) {
         std::vector<const char*> add;
         for (const std::string& a : audioFiles) add.push_back(a.c_str());
         add.push_back("Choose file...");
-        const ImRect addRow(ImVec2(x0 + space::sm + 16, y + space::xs), ImVec2(x0 + space::sm + 16 + 180, y + space::xs + size::field));
+        const ImRect addRow(ImVec2(x0 + space::sm + 16, y + space::xs),
+                            ImVec2(x0 + space::sm + 16 + 180, y + space::xs + size::field));
         nameRect(bid + ".addclip", addRow);
         const int clipPick = dropdownMenu((bid + ".addclip").c_str(), addRow, icon::plus, "Add clip", add, -1);
         if (clipPick >= 0 && clipPick < int(audioFiles.size())) {
@@ -270,9 +283,10 @@ void soundBanksSection(ProjectSettings& cx) {
     }
     nameRect("banks.add", ImRect(ImVec2(x0 + space::sm, y), ImVec2(x0 + space::sm + addW, y + size::field)));
     y += size::field + space::sm;
-    caption("A scene loads banks with it (its Sound banks section); Lua: Audio.LoadBank(\"forest\"), "
-            "Audio.Play(\"forest/bird\"), Audio.UnloadBank(\"forest\").",
-            color::textFaint);
+    caption(
+        "A scene loads banks with it (its Sound banks section); Lua: Audio.LoadBank(\"forest\"), "
+        "Audio.Play(\"forest/bird\"), Audio.UnloadBank(\"forest\").",
+        color::textFaint);
     if (namedRectsOn() && ImGui::GetFrameCount() > 1 && !root.empty())
         scriptLine("soundbanks", "sound banks: " + std::to_string(banks.size()) + " banks" + report);
     endSectionCard(dl, sOpen, x0, x1, stop, y);

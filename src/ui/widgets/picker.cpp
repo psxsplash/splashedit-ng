@@ -1,5 +1,5 @@
-#include "ui/widgets.h"
-#include "ui/widgets/internal.hh"
+#include <SDL3/SDL_clipboard.h>
+#include <SDL3/SDL_stdinc.h>
 
 #include <algorithm>
 #include <cfloat>
@@ -12,9 +12,6 @@
 #include <string>
 #include <unordered_map>
 
-#include <SDL3/SDL_clipboard.h>
-#include <SDL3/SDL_stdinc.h>
-
 #include "budget.hh"
 #include "editor/tv_preview.hh"
 #include "ui/colour_hex.hh"
@@ -22,6 +19,8 @@
 #include "ui/list_scroll.hh"
 #include "ui/popup_place.hh"
 #include "ui/scrub.hh"
+#include "ui/widgets.h"
+#include "ui/widgets/internal.hh"
 
 using namespace theme;
 
@@ -41,7 +40,8 @@ static PickerState& pickerState() {
     return s;
 }
 
-int picker(const char* id, ImVec2 pos, float width, const char* placeholder, std::string* query, const std::vector<PickerItem>& items) {
+int picker(const char* id, ImVec2 pos, float width, const char* placeholder, std::string* query,
+           const std::vector<PickerItem>& items) {
     Fonts& f = fonts();
     const float pad = space::xs, searchH = 36, rowH = 40, chrome = pad * 2 + searchH + space::xs;
     ImVec2 disp = ImGui::GetIO().DisplaySize;
@@ -89,10 +89,11 @@ int picker(const char* id, ImVec2 pos, float width, const char* placeholder, std
     dl->AddRectFilled(sr.Min, sr.Max, color::field, radius::field + 1);
     dl->AddRect(sr.Min, sr.Max, color::accent, radius::field + 1);
     float tx = sr.Min.x + space::sm + 22;
-    text(dl, ImVec2(sr.Min.x + space::sm, centerY(f.medium, type::icon, sr.Min.y, sr.Max.y)), f.medium, type::icon - 1, color::textDim,
-         icon::search);
+    text(dl, ImVec2(sr.Min.x + space::sm, centerY(f.medium, type::icon, sr.Min.y, sr.Max.y)), f.medium, type::icon - 1,
+         color::textDim, icon::search);
     if (!s.buf[0])
-        text(dl, ImVec2(tx, centerY(f.regular, type::body, sr.Min.y, sr.Max.y)), f.regular, type::body, color::textFaint, placeholder);
+        text(dl, ImVec2(tx, centerY(f.regular, type::body, sr.Min.y, sr.Max.y)), f.regular, type::body,
+             color::textFaint, placeholder);
     float padY = centerY(f.regular, type::body, sr.Min.y, sr.Max.y) - sr.Min.y;
     ImGui::SetCursorScreenPos(ImVec2(tx, sr.Min.y));
     pushBareInputStyle(f.regular, type::body, padY);
@@ -136,12 +137,14 @@ int picker(const char* id, ImVec2 pos, float width, const char* placeholder, std
     }
     s.first = std::clamp(s.first, 0, std::max(0, n - rows));
     // Matches past the rows show a thumb (#378); dragged, it moves the list by whole rows.
-    const ImRect list(ImVec2(box.Min.x, sr.Max.y + space::xs), ImVec2(box.Max.x, sr.Max.y + space::xs + rowH * static_cast<float>(rows)));
+    const ImRect list(ImVec2(box.Min.x, sr.Max.y + space::xs),
+                      ImVec2(box.Max.x, sr.Max.y + space::xs + rowH * static_cast<float>(rows)));
     const float content = rowH * static_cast<float>(n);
-    const Hit thumb = scrollThumb("##thumb", list, rowH * static_cast<float>(s.first), content, std::string(id) + "/thumb");
+    const Hit thumb =
+        scrollThumb("##thumb", list, rowH * static_cast<float>(s.first), content, std::string(id) + "/thumb");
     if (thumb.held) {
-        s.drag = ui::clampScroll(s.drag + ui::thumbDragScroll(ImGui::GetIO().MouseDelta.y, content, list.GetHeight()), content,
-                                 list.GetHeight());
+        s.drag = ui::clampScroll(s.drag + ui::thumbDragScroll(ImGui::GetIO().MouseDelta.y, content, list.GetHeight()),
+                                 content, list.GetHeight());
         s.first = std::clamp(static_cast<int>(std::lround(s.drag / rowH)), 0, std::max(0, n - rows));
         keepHi();
     } else {
@@ -152,8 +155,8 @@ int picker(const char* id, ImVec2 pos, float width, const char* placeholder, std
     // Rows.
     float y = sr.Max.y + space::xs;
     if (n == 0)
-        textCentered(dl, ImRect(ImVec2(box.Min.x, y), ImVec2(box.Max.x, y + rowH)), f.regular, type::body, color::textFaint,
-                     "No matches");
+        textCentered(dl, ImRect(ImVec2(box.Min.x, y), ImVec2(box.Max.x, y + rowH)), f.regular, type::body,
+                     color::textFaint, "No matches");
     const bool mouseMoved = ImGui::GetIO().MouseDelta.x != 0 || ImGui::GetIO().MouseDelta.y != 0;
     for (int i = s.first; i < std::min(n, s.first + rows); ++i, y += rowH) {
         const PickerItem& it = items[i];
@@ -169,7 +172,8 @@ int picker(const char* id, ImVec2 pos, float width, const char* placeholder, std
             dl->AddRectFilled(ir.Min + ImVec2(0, 8), ImVec2(ir.Min.x + 2, ir.Max.y - 8), color::accent, 1);
         }
         ImRect ic(ImVec2(ir.Min.x + space::sm, ir.Min.y + 6), ImVec2(ir.Min.x + space::sm + 28, ir.Max.y - 6));
-        dl->AddRectFilled(ic.Min, ic.Max, ok ? (it.iconColor & 0x00ffffffu) | (34u << IM_COL32_A_SHIFT) : color::field, radius::field);
+        dl->AddRectFilled(ic.Min, ic.Max, ok ? (it.iconColor & 0x00ffffffu) | (34u << IM_COL32_A_SHIFT) : color::field,
+                          radius::field);
         textCentered(dl, ic, f.medium, type::icon - 1, ok ? it.iconColor : color::textFaint, it.icon);
         float lx = ic.Max.x + space::md;
         dl->PushClipRect(ir.Min, ImVec2(ir.Max.x - space::sm, ir.Max.y), true);
@@ -237,8 +241,8 @@ AssetAction assetField(const char* id, ImRect r, const char* ic, ImU32 iconColor
     text(dl, ImVec2(x, centerY(f.regular, type::body, r.Min.y, r.Max.y)), f.regular, type::body, color::text, name);
     if (meta) {
         ImVec2 s = measure(f.regular, type::caption, meta);
-        text(dl, ImVec2(r.Max.x - space::sm - s.x, centerY(f.regular, type::caption, r.Min.y, r.Max.y)), f.regular, type::caption,
-             color::textFaint, meta);
+        text(dl, ImVec2(r.Max.x - space::sm - s.x, centerY(f.regular, type::caption, r.Min.y, r.Max.y)), f.regular,
+             type::caption, color::textFaint, meta);
     }
     const AssetAction menu = menuName ? assetMenu(id, r, h.hovered, menuName, hasFile, clearable) : AssetAction::None;
     return h.clicked ? AssetAction::Clicked : menu;

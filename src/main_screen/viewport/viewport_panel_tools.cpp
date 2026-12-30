@@ -3,7 +3,7 @@
 namespace mainscreen {
 
 void agentWaypointDrag(State& st, editor::Document& doc, viewport::Ps1View& view, ImRect r, ImVec2 mn, ImVec2 sz,
-                              const splash::Object* sel, bool previewing) {
+                       const splash::Object* sel, bool previewing) {
     if (sel && sel->agent && st.gizmos && !previewing && doc.selection()) {
         ImGuiContext& g = *GImGui;
         ImGuiIO& io = ImGui::GetIO();
@@ -44,9 +44,13 @@ void agentWaypointDrag(State& st, editor::Document& doc, viewport::Ps1View& view
                         nw.x = editor::snapTo(nw.x, step), nw.z = editor::snapTo(nw.z, step);
                     const int i = d.index;
                     if (!(nw == wps[size_t(i)]))
-                        doc.edit(*doc.selection(), [i, nw](splash::Object& ob) {
-                            if (ob.agent && size_t(i) < ob.agent->waypoints.size()) ob.agent->waypoints[size_t(i)] = nw;
-                        }, "agent.waypoint");
+                        doc.edit(
+                            *doc.selection(),
+                            [i, nw](splash::Object& ob) {
+                                if (ob.agent && size_t(i) < ob.agent->waypoints.size())
+                                    ob.agent->waypoints[size_t(i)] = nw;
+                            },
+                            "agent.waypoint");
                 }
                 ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
             } else {
@@ -59,7 +63,7 @@ void agentWaypointDrag(State& st, editor::Document& doc, viewport::Ps1View& view
 }
 
 void pathPointDrag(State& st, editor::Document& doc, viewport::Ps1View& view, ImRect r, ImVec2 mn, ImVec2 sz,
-                          const splash::Object* sel, bool previewing) {
+                   const splash::Object* sel, bool previewing) {
     if (sel && sel->path && st.gizmos && !previewing && doc.selection()) {
         ImGuiContext& g = *GImGui;
         ImGuiIO& io = ImGui::GetIO();
@@ -110,9 +114,12 @@ void pathPointDrag(State& st, editor::Document& doc, viewport::Ps1View& view, Im
                     const splash::Vec3 local{dv(rl.x, sc.x), dv(rl.y, sc.y), dv(rl.z, sc.z)};
                     const int i = d.index;
                     if (!(nw == wps[size_t(i)]))
-                        doc.edit(*doc.selection(), [i, local](splash::Object& ob) {
-                            if (ob.path && size_t(i) < ob.path->points.size()) ob.path->points[size_t(i)] = local;
-                        }, "path.point");
+                        doc.edit(
+                            *doc.selection(),
+                            [i, local](splash::Object& ob) {
+                                if (ob.path && size_t(i) < ob.path->points.size()) ob.path->points[size_t(i)] = local;
+                            },
+                            "path.point");
                 }
                 ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
             } else {
@@ -125,8 +132,8 @@ void pathPointDrag(State& st, editor::Document& doc, viewport::Ps1View& view, Im
 }
 
 void terrainBrushes(State& st, ImDrawList* dl, editor::Document& doc, viewport::Ps1View& view, ImRect r, ImVec2 mn,
-                           ImVec2 sz, ImVec2 p, const splash::Object* sel, bool previewing,
-                           const std::vector<splash::FlatObject>& flats, int kScene, int kChrome) {
+                    ImVec2 sz, ImVec2 p, const splash::Object* sel, bool previewing,
+                    const std::vector<splash::FlatObject>& flats, int kScene, int kChrome) {
     if (sel && sel->terrain && !previewing && doc.selection()) {
         const editor::ObjectPath tpath = *doc.selection();
         dl->ChannelsSetCurrent(kChrome);
@@ -146,7 +153,8 @@ void terrainBrushes(State& st, ImDrawList* dl, editor::Document& doc, viewport::
             ImGui::PushID(100 + i);
             const ImRect br(ImVec2(tp.x + 2 + i * 30, tp.y + 2), ImVec2(tp.x + 2 + i * 30 + 30, tp.y + 30));
             nameRect(std::string("vp.terrain.") + kToolNames[i], br);
-            if (iconButton("ttool", br, bIcons[i], st.terrainTool == i, bTips[i])) st.terrainTool = st.terrainTool == i ? -1 : i;
+            if (iconButton("ttool", br, bIcons[i], st.terrainTool == i, bTips[i]))
+                st.terrainTool = st.terrainTool == i ? -1 : i;
             ImGui::PopID();
         }
         static int lastTool = -2;
@@ -213,7 +221,8 @@ void terrainBrushes(State& st, ImDrawList* dl, editor::Document& doc, viewport::
                     for (int k = 0; k < 64; k++) {
                         const float a = float(k) / 64.f * 6.2831853f;
                         const float lx = lc.x + std::cos(a) * rad, lz = lc.z + std::sin(a) * rad;
-                        const splash::Vec3 wp = sfo->localToWorld.point({lx, splash::terrainHeightAt(*so->terrain, lx, lz) + 0.02f, lz});
+                        const splash::Vec3 wp =
+                            sfo->localToWorld.point({lx, splash::terrainHeightAt(*so->terrain, lx, lz) + 0.02f, lz});
                         ImVec2 sp;
                         if (!view.project(toGl(wp), mn, sz, &sp)) return;
                         pts[n++] = sp;
@@ -224,7 +233,8 @@ void terrainBrushes(State& st, ImDrawList* dl, editor::Document& doc, viewport::
                 ring(brush.radius, bc, 2.5f);
                 ImVec2 cp;
                 if (view.project(toGl(*hit), mn, sz, &cp)) dl->AddCircleFilled(cp, 3.f, bc);
-                ring(brush.radius * (1 - std::clamp(brush.falloff, 0.f, 1.f)), (bc & 0x00ffffffu) | (110u << IM_COL32_A_SHIFT), 1.2f);
+                ring(brush.radius * (1 - std::clamp(brush.falloff, 0.f, 1.f)),
+                     (bc & 0x00ffffffu) | (110u << IM_COL32_A_SHIFT), 1.2f);
             }
         }
     } else if (st.terrainStroke.active) {

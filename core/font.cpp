@@ -15,7 +15,7 @@ namespace {
 
 constexpr int kSheetW = 256;
 constexpr int kFirst = 0x20, kGlyphs = 95;  // 0x20..0x7E
-constexpr int kInk = 96;  // coverage out of 255 that counts as ink
+constexpr int kInk = 96;                    // coverage out of 255 that counts as ink
 
 [[noreturn]] void fail(const UIFont& f, const std::string& what) {
     throw std::runtime_error("font '" + f.name + "': " + what);
@@ -42,7 +42,8 @@ FontSheet fromTrueType(const UIFont& f, const std::filesystem::path& file) {
     std::vector<unsigned char> data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     stbtt_fontinfo info;
     int offset = stbtt_GetFontOffsetForIndex(data.data(), 0);
-    if (offset < 0 || !stbtt_InitFont(&info, data.data(), offset)) fail(f, file.string() + " is not a TrueType/OpenType font");
+    if (offset < 0 || !stbtt_InitFont(&info, data.data(), offset))
+        fail(f, file.string() + " is not a TrueType/OpenType font");
     float scale = stbtt_ScaleForMappingEmToPixels(&info, float(f.size));
 
     // A 1-bit glyph is sharpest when its strokes sit on whole pixels, so
@@ -133,13 +134,15 @@ FontSheet fromTrueType(const UIFont& f, const std::filesystem::path& file) {
     }
     s.advances[95] = uint8_t(s.glyphWidth);
     if (!clipped.empty())
-        s.warnings.push_back("font '" + f.name + "': ink past the advance or the cell is not drawn for \"" + clipped + "\"");
+        s.warnings.push_back("font '" + f.name + "': ink past the advance or the cell is not drawn for \"" + clipped +
+                             "\"");
     return s;
 }
 
 FontSheet fromBitmap(const UIFont& f, const std::filesystem::path& file) {
     Image img = loadImage(file);
-    if (img.width != kSheetW) fail(f, "bitmap must be 256 pixels wide, " + file.string() + " is " + std::to_string(img.width));
+    if (img.width != kSheetW)
+        fail(f, "bitmap must be 256 pixels wide, " + file.string() + " is " + std::to_string(img.width));
     FontSheet s;
     s.glyphWidth = f.glyphWidth;
     s.glyphHeight = f.glyphHeight;
@@ -166,7 +169,8 @@ FontSheet fromBitmap(const UIFont& f, const std::filesystem::path& file) {
             for (int y = 0; y < s.glyphHeight; y++)
                 for (int x = 0; x < s.glyphWidth; x++)
                     if (s.texels[size_t(cellY(s, i) + y) * kSheetW + cellX(s, i) + x]) last = std::max(last, x);
-            s.advances[size_t(i)] = uint8_t(last < 0 ? std::max(1, (s.glyphWidth + 1) / 2) : std::clamp(last + 1 + f.gap, 1, 255));
+            s.advances[size_t(i)] =
+                uint8_t(last < 0 ? std::max(1, (s.glyphWidth + 1) / 2) : std::clamp(last + 1 + f.gap, 1, 255));
         }
         s.advances[95] = uint8_t(s.glyphWidth);
     }

@@ -42,11 +42,11 @@ struct AssetEntry {
 // Where an asset is used: one field of one object (or the scene's settings)
 // in one scene file.
 struct AssetRef {
-    std::string scene;   // the scene file, project-relative ("courtyard.scene")
-    std::string object;  // the object's path of names ("Crates/Crate (2)"); empty for the scene itself
-    std::string field;   // "Texture", "Mesh", "Script", "Trigger script", "Audio clip", "Skin clip", "Scene script",
-                         // "UI font", "UI image", "Sprite sheet", "Memory card icon", "Prefab"
-    std::string asset;   // the path the field holds
+    std::string scene;      // the scene file, project-relative ("courtyard.scene")
+    std::string object;     // the object's path of names ("Crates/Crate (2)"); empty for the scene itself
+    std::string field;      // "Texture", "Mesh", "Script", "Trigger script", "Audio clip", "Skin clip", "Scene script",
+                            // "UI font", "UI image", "Sprite sheet", "Memory card icon", "Prefab"
+    std::string asset;      // the path the field holds
     std::vector<int> path;  // the object's ObjectPath in that scene; empty for the scene itself
 };
 
@@ -142,7 +142,7 @@ struct AssetPlan {
     std::string error;  // empty when it can go ahead
     std::string path;   // the asset's new path (a delete: where it lies in the trash)
     std::vector<std::pair<std::string, std::string>> moves;  // (from, to), project-relative
-    bool trash = false;                                       // a delete into the project's .trash/
+    bool trash = false;                                      // a delete into the project's .trash/
 };
 
 // Renames `asset` to `newName` (a file name in the same folder). A file keeps
@@ -153,20 +153,21 @@ struct AssetPlan {
 // document keeps that file's name: Save As), or when a scene that cannot be
 // read names it (its reference could not be updated). A model takes its
 // sidecar and outputs along.
-AssetPlan planRename(const AssetIndex& index, const AssetReferences& refs, const std::string& asset, const std::string& newName,
-                     const std::string& openScene);
+AssetPlan planRename(const AssetIndex& index, const AssetReferences& refs, const std::string& asset,
+                     const std::string& newName, const std::string& openScene);
 // Moves `asset` into `folder` (a project folder, "" for the root), keeping
 // its name; the rules of planRename. A model whose import wrote outputs
 // stays in models/, where imports write them.
-AssetPlan planMove(const AssetIndex& index, const AssetReferences& refs, const std::string& asset, const std::string& folder,
-                   const std::string& openScene);
+AssetPlan planMove(const AssetIndex& index, const AssetReferences& refs, const std::string& asset,
+                   const std::string& folder, const std::string& openScene);
 // What deleting `asset` would remove: the asset, and for a model its sidecar
 // and outputs, for a folder everything inside. Project-relative paths.
 std::vector<std::string> deletionSet(const AssetIndex& index, const std::string& asset);
 // Deletes `asset` and its deletionSet into .trash/<n>/ in the project (hidden
 // from the panel), keeping their paths. Refused while anything references it
 // (nothing could stand in for it), or when it is or holds `openScene`.
-AssetPlan planDelete(const AssetIndex& index, const AssetReferences& refs, const std::string& asset, const std::string& openScene);
+AssetPlan planDelete(const AssetIndex& index, const AssetReferences& refs, const std::string& asset,
+                     const std::string& openScene);
 // How long a delete stays in .trash/ (see emptyOldTrash): 30 days.
 constexpr std::chrono::hours kTrashKeep{24 * 30};
 
@@ -198,7 +199,8 @@ AssetOp applyAssetPlan(Document& doc, const AssetIndex& index, const std::string
 // exporter makes of it, as one undo step: the file is renamed and rewritten,
 // and every reference follows (see applyAssetPlan). Undo brings the blocks
 // back byte for byte. Refused, untouched, when the blocks have an error.
-AssetOp convertBlocksToLua(Document& doc, const AssetIndex& index, const std::string& openScene, const std::string& blocksPath);
+AssetOp convertBlocksToLua(Document& doc, const AssetIndex& index, const std::string& openScene,
+                           const std::string& blocksPath);
 // Sets the loop flag of the clip file `animPath` (project-relative) as one
 // undo step of `doc`: the file is read, its loop set and written back, and
 // undo puts the old bytes back. Every edit bumps the revision, so the live

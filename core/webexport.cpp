@@ -24,12 +24,23 @@ std::string htmlEscaped(const std::string& s) {
     std::string o;
     for (char c : s) {
         switch (c) {
-            case '&': o += "&amp;"; break;
-            case '<': o += "&lt;"; break;
-            case '>': o += "&gt;"; break;
-            case '"': o += "&quot;"; break;
-            case '\'': o += "&#39;"; break;
-            default: o += c;
+            case '&':
+                o += "&amp;";
+                break;
+            case '<':
+                o += "&lt;";
+                break;
+            case '>':
+                o += "&gt;";
+                break;
+            case '"':
+                o += "&quot;";
+                break;
+            case '\'':
+                o += "&#39;";
+                break;
+            default:
+                o += c;
         }
     }
     return o;
@@ -67,7 +78,8 @@ std::string webPage(const std::string& title, const std::string& cue) {
 <head>
 <meta charset="utf-8">
 <script src="enable-threads.js"></script>
-<title>)html" + htmlEscaped(title) +
+<title>)html" +
+           htmlEscaped(title) +
            R"html(</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -80,7 +92,8 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; displa
 <canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
 <div id="note">Loading...</div>
 <script>
-var cue = )html" + jsString(cue) +
+var cue = )html" +
+           jsString(cue) +
            R"html(;
 var note = document.getElementById('note');
 function fail(why) { note.hidden = false; note.textContent = why; }
@@ -170,8 +183,8 @@ std::string webLinkPath(const std::string& cue) {
     std::string o = "game/";
     for (char ch : cue) {
         const unsigned char c = static_cast<unsigned char>(ch);
-        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == '_' ||
-            c == '~') {
+        if ((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-' || c == '.' ||
+            c == '_' || c == '~') {
             o += ch;
         } else {
             char b[4];
@@ -187,7 +200,8 @@ std::string webLinkPage(const std::string& title, const std::string& cue) {
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>)html" + htmlEscaped(title) +
+<title>)html" +
+           htmlEscaped(title) +
            R"html(</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
@@ -198,13 +212,16 @@ a { color: #fff; }
 </head>
 <body>
 <p id="note">Starting the game in pcsx-redux...</p>
-<p><a id="go" href=")html" + htmlEscaped(kReduxLinkBase) +
+<p><a id="go" href=")html" +
+           htmlEscaped(kReduxLinkBase) +
            R"html(">Play it in pcsx-redux</a></p>
-<p>pcsx-redux at )html" + htmlEscaped(kReduxLinkBase) +
+<p>pcsx-redux at )html" +
+           htmlEscaped(kReduxLinkBase) +
            R"html( loads the game from this site, which has to send Access-Control-Allow-Origin (GitHub Pages does).</p>
 <noscript><p>This page needs JavaScript to start the game.</p></noscript>
 <script>
-var redux = )html" + jsString(kReduxLinkBase) +
+var redux = )html" +
+           jsString(kReduxLinkBase) +
            R"html(;
 var to = redux + '?cue=' + encodeURIComponent(new URL()html" +
            jsString(webLinkPath(cue)) + R"html(, location.href).href);

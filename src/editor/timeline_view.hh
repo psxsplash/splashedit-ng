@@ -30,7 +30,7 @@ class Document;
 namespace ui {
 
 class TimelinePanel {
-public:
+  public:
     bool open = false;
     // The bottom dock's tab strip, drawn at the left of the header in place
     // of the panel's own title when set (`tabsWidth` wide).
@@ -84,7 +84,7 @@ public:
     };
     std::optional<Renamed> takeRenamed() { return std::exchange(m_renamed, std::nullopt); }
 
-private:
+  private:
     void header(ImDrawList* dl, ImRect r, editor::Document& doc);
     void ruler(ImDrawList* dl, ImRect r, int length);
     void lanes(ImDrawList* dl, ImRect labels, ImRect body, editor::Document& doc);

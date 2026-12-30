@@ -25,8 +25,10 @@ void buildListSection(ProjectSettings& cx) {
         }
         const std::vector<fs::path>& scenes = projectFileLists(root, now).scenes;
         auto save = [&](std::vector<fs::path> next) {
-            if (editor::saveBuildList(root, next)) list = std::move(next);
-            else notify(st, "Cannot write " + utf8(splash::projectSettingsFile(root, "scenes.list")), true);
+            if (editor::saveBuildList(root, next))
+                list = std::move(next);
+            else
+                notify(st, "Cannot write " + utf8(splash::projectSettingsFile(root, "scenes.list")), true);
             readAt = now;
         };
         const fs::path open = openSceneFile(doc);
@@ -42,8 +44,8 @@ void buildListSection(ProjectSettings& cx) {
         };
 
         const float stop = y;
-        const bool sOpen = section("s_build", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::layers, color::textDim, "Build scenes",
-                                   true, true, false);
+        const bool sOpen = section("s_build", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::layers, color::textDim,
+                                   "Build scenes", true, true, false);
         if (!sOpen) ImGui::PushClipRect(ImVec2(0, 0), ImVec2(0, 0), false);
         y += 34 + space::xs;
         int move = -1, moveBy = 0, remove = -1, shown = 0, openPick = -1;
@@ -59,10 +61,11 @@ void buildListSection(ProjectSettings& cx) {
             text(dl, ImVec2(rr.Min.x + space::xs, ty), f.medium, type::body, color::textFaint, num.c_str());
             // The scene's name; its project-relative path is the tooltip.
             const std::string rel = utf8(list[i].generic_u8string());
-            const std::string shownName = list[i].extension() == ".scene" ? utf8(list[i].stem()) : utf8(list[i].filename());
+            const std::string shownName =
+                list[i].extension() == ".scene" ? utf8(list[i].stem()) : utf8(list[i].filename());
             const std::string label = shownName + (there ? (isOpen ? "  (open)" : "") : "  (missing)");
-            dl->AddText(f.regular, type::body, ImVec2(rr.Min.x + 28, ty), there ? (isOpen ? color::text : color::textDim) : color::warn,
-                        label.c_str(), nullptr);
+            dl->AddText(f.regular, type::body, ImVec2(rr.Min.x + 28, ty),
+                        there ? (isOpen ? color::text : color::textDim) : color::warn, label.c_str(), nullptr);
             ImGui::PushID(int(i));
             const float bw = 22;
             const ImRect up(ImVec2(rr.Max.x - 3 * bw - 4, rr.Min.y + 3), ImVec2(rr.Max.x - 2 * bw - 4, rr.Max.y - 3));
@@ -108,16 +111,17 @@ void buildListSection(ProjectSettings& cx) {
             next.erase(next.begin() + remove);
             save(std::move(next));
         }
-        if (list.empty())
-            note("Empty: Play and Export write the open scene alone.");
+        if (list.empty()) note("Empty: Play and Export write the open scene alone.");
         std::vector<std::string> names;
         for (const fs::path& p : scenes)
             if (!listed(p)) names.push_back(utf8(p.generic_u8string()));
         std::vector<const char*> items;
         for (const std::string& n : names) items.push_back(n.c_str());
-        const ImRect addRow(ImVec2(x0 + space::sm, y + space::xs), ImVec2(x0 + space::sm + 220, y + space::xs + size::field));
+        const ImRect addRow(ImVec2(x0 + space::sm, y + space::xs),
+                            ImVec2(x0 + space::sm + 220, y + space::xs + size::field));
         nameRect("build.add", addRow);
-        const int pick = dropdownMenu("build.add", addRow, icon::plus, names.empty() ? "Every scene is listed" : "Add scene", items, -1);
+        const int pick = dropdownMenu("build.add", addRow, icon::plus,
+                                      names.empty() ? "Every scene is listed" : "Add scene", items, -1);
         if (pick >= 0) {
             std::vector<fs::path> next = list;
             const fs::path picked = fromUtf8(names[size_t(pick)]);
@@ -146,7 +150,6 @@ void buildListSection(ProjectSettings& cx) {
         }
         endSectionCard(dl, sOpen, x0, x1, stop, y);
     }
-
 }
 
 void vramLayoutSection(ProjectSettings& cx) {
@@ -203,8 +206,8 @@ void vramLayoutSection(ProjectSettings& cx) {
         };
 
         const float stop = y;
-        const bool sOpen = section("s_vram", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::grid, color::textDim, "VRAM layout",
-                                   true, true, false);
+        const bool sOpen = section("s_vram", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::grid, color::textDim,
+                                   "VRAM layout", true, true, false);
         if (!sOpen) ImGui::PushClipRect(ImVec2(0, 0), ImVec2(0, 0), false);
         y += 34 + space::xs;
 
@@ -228,14 +231,22 @@ void vramLayoutSection(ProjectSettings& cx) {
         }
         auto kindColor = [](K k) -> ImU32 {
             switch (k) {
-                case K::Framebuffer: return rgb(0x4f9bef);
-                case K::Reserved: return rgb(0x7d8496);
-                case K::Prohibited: return color::bad;
-                case K::Atlas4: return rgb(0x5ccfe0);
-                case K::Atlas8: return color::good;
-                case K::Atlas16: return color::accent;
-                case K::Clut: return color::warn;
-                case K::Font: return rgb(0xe8d36a);
+                case K::Framebuffer:
+                    return rgb(0x4f9bef);
+                case K::Reserved:
+                    return rgb(0x7d8496);
+                case K::Prohibited:
+                    return color::bad;
+                case K::Atlas4:
+                    return rgb(0x5ccfe0);
+                case K::Atlas8:
+                    return color::good;
+                case K::Atlas16:
+                    return color::accent;
+                case K::Clut:
+                    return color::warn;
+                case K::Font:
+                    return rgb(0xe8d36a);
             }
             return color::textDim;
         };
@@ -264,14 +275,15 @@ void vramLayoutSection(ProjectSettings& cx) {
         for (int gx = 64; gx < splash::kVramWidth; gx += 64)
             dl->AddLine(ImVec2(mapR.Min.x + std::floor(gx * scale), mapR.Min.y),
                         ImVec2(mapR.Min.x + std::floor(gx * scale), mapR.Max.y), rgb(0xffffff, 10));
-        dl->AddLine(ImVec2(mapR.Min.x, mapR.Min.y + std::floor(256 * scale)), ImVec2(mapR.Max.x, mapR.Min.y + std::floor(256 * scale)),
-                    rgb(0xffffff, 22));
+        dl->AddLine(ImVec2(mapR.Min.x, mapR.Min.y + std::floor(256 * scale)),
+                    ImVec2(mapR.Max.x, mapR.Min.y + std::floor(256 * scale)), rgb(0xffffff, 22));
 
         const Hit mh = interact("vram.map", mapR);
         const ImVec2 mouse = ImGui::GetIO().MousePos;
         int hovered = -1;
         // Drawn back to front: prohibited areas last, over what they cover.
-        const K order[] = {K::Framebuffer, K::Reserved, K::Atlas16, K::Atlas8, K::Atlas4, K::Font, K::Clut, K::Prohibited};
+        const K order[] = {K::Framebuffer, K::Reserved, K::Atlas16, K::Atlas8,
+                           K::Atlas4,      K::Font,     K::Clut,    K::Prohibited};
         for (K k : order)
             for (size_t i = 0; i < map.size(); ++i) {
                 const auto& m = map[i];
@@ -304,7 +316,8 @@ void vramLayoutSection(ProjectSettings& cx) {
                 const ImRect rr = toScreen(ax, ay, std::max(aw, 1), std::max(ah, 1));
                 dl->AddRectFilled(rr.Min, rr.Max, withAlpha(color::bad, 90u));
                 dl->AddRect(rr.Min, rr.Max, color::text);
-                const std::string t = std::to_string(ax) + "," + std::to_string(ay) + "  " + std::to_string(aw) + "x" + std::to_string(ah);
+                const std::string t = std::to_string(ax) + "," + std::to_string(ay) + "  " + std::to_string(aw) + "x" +
+                                      std::to_string(ah);
                 text(dl, ImVec2(rr.Max.x + 4, rr.Max.y + 2), f.regular, type::caption, color::text, t.c_str());
             } else {
                 dragging = false;
@@ -319,8 +332,8 @@ void vramLayoutSection(ProjectSettings& cx) {
             const auto& m = map[size_t(hovered)];
             const ImRect rr = toScreen(m.x, m.y, m.w, m.h);
             dl->AddRect(rr.Min - ImVec2(1, 1), rr.Max + ImVec2(1, 1), color::text);
-            const std::string t = m.label + "\n" + std::to_string(m.x) + ", " + std::to_string(m.y) + "   " + std::to_string(m.w) + " x " +
-                                  std::to_string(m.h);
+            const std::string t = m.label + "\n" + std::to_string(m.x) + ", " + std::to_string(m.y) + "   " +
+                                  std::to_string(m.w) + " x " + std::to_string(m.h);
             tooltip(t.c_str());
         } else if (mh.hovered && !dragging) {
             tooltip("Drag to mark an area textures and CLUTs must stay out of.");
@@ -330,9 +343,14 @@ void vramLayoutSection(ProjectSettings& cx) {
 
         // Legend: the kinds on the map, wrapping.
         {
-            const std::pair<K, const char*> kinds[] = {{K::Framebuffer, "Framebuffer"}, {K::Reserved, "Reserved"}, {K::Atlas16, "16 bpp"},
-                                                       {K::Atlas8, "8 bpp"},           {K::Atlas4, "4 bpp"},     {K::Clut, "CLUT"},
-                                                       {K::Font, "Font"},              {K::Prohibited, "Prohibited"}};
+            const std::pair<K, const char*> kinds[] = {{K::Framebuffer, "Framebuffer"},
+                                                       {K::Reserved, "Reserved"},
+                                                       {K::Atlas16, "16 bpp"},
+                                                       {K::Atlas8, "8 bpp"},
+                                                       {K::Atlas4, "4 bpp"},
+                                                       {K::Clut, "CLUT"},
+                                                       {K::Font, "Font"},
+                                                       {K::Prohibited, "Prohibited"}};
             float lx = mx0;
             const float lh = 16;
             for (const auto& [k, name] : kinds) {
@@ -342,9 +360,10 @@ void vramLayoutSection(ProjectSettings& cx) {
                     y += lh;
                 }
                 const float cy = y + lh * 0.5f;
-                dl->AddRectFilled(ImVec2(lx, cy - 5), ImVec2(lx + 10, cy + 5), withAlpha(kindColor(k), k == K::Prohibited ? 160u : 140u), 2);
-                text(dl, ImVec2(lx + 10 + space::xs, centerY(f.regular, type::caption, y, y + lh)), f.regular, type::caption, color::textDim,
-                     name);
+                dl->AddRectFilled(ImVec2(lx, cy - 5), ImVec2(lx + 10, cy + 5),
+                                  withAlpha(kindColor(k), k == K::Prohibited ? 160u : 140u), 2);
+                text(dl, ImVec2(lx + 10 + space::xs, centerY(f.regular, type::caption, y, y + lh)), f.regular,
+                     type::caption, color::textDim, name);
                 lx += w + space::md;
             }
             y += lh + space::sm;
@@ -366,7 +385,8 @@ void vramLayoutSection(ProjectSettings& cx) {
                     note(e, color::bad);
 
         // One row per area: x, y, w, h and a remove button.
-        text(dl, ImVec2(mx0, centerY(f.medium, type::label, y, y + 22)), f.medium, type::label, color::textDim, "Prohibited areas");
+        text(dl, ImVec2(mx0, centerY(f.medium, type::label, y, y + 22)), f.medium, type::label, color::textDim,
+             "Prohibited areas");
         y += 22;
         int remove = -1;
         for (size_t i = 0; i < vs.prohibited.size(); ++i) {
@@ -377,14 +397,15 @@ void vramLayoutSection(ProjectSettings& cx) {
             const float fx0 = rr.Min.x + numW, fx1 = rr.Max.x - bw - gap;
             const float fw = (fx1 - fx0 - 3 * gap) / 4;
             const std::string num = std::to_string(i + 1);
-            text(dl, ImVec2(rr.Min.x + 2, centerY(f.medium, type::body, rr.Min.y, rr.Max.y)), f.medium, type::body, color::textFaint,
-                 num.c_str());
+            text(dl, ImVec2(rr.Min.x + 2, centerY(f.medium, type::body, rr.Min.y, rr.Max.y)), f.medium, type::body,
+                 color::textFaint, num.c_str());
             const char* ids[4] = {"x", "y", "w", "h"};
             const char* labels[4] = {"X", "Y", "W", "H"};
             const ImU32 axes[4] = {color::axisX, color::axisY, color::axisZ, color::accent};
             const int vals[4] = {a.x, a.y, a.w, a.h};
             for (int k = 0; k < 4; ++k) {
-                const ImRect fr(ImVec2(fx0 + k * (fw + gap), rr.Min.y + 2), ImVec2(fx0 + k * (fw + gap) + fw, rr.Max.y - 2));
+                const ImRect fr(ImVec2(fx0 + k * (fw + gap), rr.Min.y + 2),
+                                ImVec2(fx0 + k * (fw + gap) + fw, rr.Max.y - 2));
                 nameRect("vram." + std::string(ids[k]) + "." + std::to_string(i), fr);
                 float v = float(vals[k]);
                 const std::string shown = std::to_string(vals[k]);
@@ -408,7 +429,8 @@ void vramLayoutSection(ProjectSettings& cx) {
             next.prohibited.erase(next.prohibited.begin() + remove);
             save(std::move(next));
         }
-        if (vs.prohibited.empty()) note("None: the packer may use all of VRAM but the framebuffers and x 960.", color::textFaint);
+        if (vs.prohibited.empty())
+            note("None: the packer may use all of VRAM but the framebuffers and x 960.", color::textFaint);
 
         // Add area: 64 x 64 at the first spot clear of the framebuffers, the
         // font column and the other areas.
@@ -417,7 +439,9 @@ void vramLayoutSection(ProjectSettings& cx) {
         if (button("vram.add", addAt, icon::plus, "Add area", ButtonKind::Secondary, &addW,
                    "A 64 x 64 area at the first free spot; drag on the map for any size")) {
             auto clear = [&](int ax, int ay) {
-                auto hit = [&](int bx, int by, int bw2, int bh) { return ax < bx + bw2 && bx < ax + 64 && ay < by + bh && by < ay + 64; };
+                auto hit = [&](int bx, int by, int bw2, int bh) {
+                    return ax < bx + bw2 && bx < ax + 64 && ay < by + bh && by < ay + 64;
+                };
                 if (hit(0, 0, 320, 240) || hit(0, 256, 320, 240) || hit(960, 0, 64, 512)) return false;
                 for (const auto& p : vs.prohibited)
                     if (hit(p.x, p.y, p.w, p.h)) return false;
@@ -431,21 +455,25 @@ void vramLayoutSection(ProjectSettings& cx) {
                         next.prohibited.push_back({ax, ay, 64, 64});
                         found = true;
                     }
-            if (found) save(std::move(next));
-            else notify(st, "No free 64 x 64 spot left in VRAM", true);
+            if (found)
+                save(std::move(next));
+            else
+                notify(st, "No free 64 x 64 spot left in VRAM", true);
         }
         nameRect("vram.add", ImRect(addAt, addAt + ImVec2(addW, size::field + 6)));
         y += size::field + 6 + space::xs + space::sm;
-        note("Areas are in 16-bit words and lines (VRAM is 1024 x 512). Textures and CLUTs stay out of them, in every scene of "
-             "the project.",
-             color::textFaint);
+        note(
+            "Areas are in 16-bit words and lines (VRAM is 1024 x 512). Textures and CLUTs stay out of them, in every "
+            "scene of "
+            "the project.",
+            color::textFaint);
         if (namedRectsOn()) {
             // Scripted tests: the areas after every change.
             std::string now2 = "vram:";
             for (size_t i = 0; i < vs.prohibited.size(); ++i) {
                 const auto& a = vs.prohibited[i];
-                now2 += std::string(i ? " | " : " ") + std::to_string(a.x) + "," + std::to_string(a.y) + "," + std::to_string(a.w) + "," +
-                        std::to_string(a.h);
+                now2 += std::string(i ? " | " : " ") + std::to_string(a.x) + "," + std::to_string(a.y) + "," +
+                        std::to_string(a.w) + "," + std::to_string(a.h);
             }
             if (vs.prohibited.empty()) now2 += " none";
             static std::string reported;
@@ -457,7 +485,6 @@ void vramLayoutSection(ProjectSettings& cx) {
         }
         endSectionCard(dl, sOpen, x0, x1, stop, y);
     }
-
 }
 
 }  // namespace mainscreen

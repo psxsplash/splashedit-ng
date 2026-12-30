@@ -14,7 +14,6 @@ namespace kit {
 
 using splash::Vec3;
 
-
 // Appends an axis-aligned box with outward faces to submesh 0. Each face is
 // split into a grid of roughly kCell-metre cells so baked vertex lighting has some
 // resolution. `tile` > 0 repeats the texture every 1/tile metres along the
@@ -40,7 +39,8 @@ inline void addBox(splash::Mesh& m, Vec3 mn, Vec3 mx, float tile = 0) {
     for (const Face& f : faces) {
         Vec3 du = f.c[1] - f.c[0], dv = f.c[3] - f.c[0];
         float lu = splash::magnitude(du), lv = splash::magnitude(dv);
-        int su = std::max(1, static_cast<int>(std::lround(lu / kCell))), sv = std::max(1, static_cast<int>(std::lround(lv / kCell)));
+        int su = std::max(1, static_cast<int>(std::lround(lu / kCell))),
+            sv = std::max(1, static_cast<int>(std::lround(lv / kCell)));
         float tu = tile > 0 ? lu * tile : 1, tv = tile > 0 ? lv * tile : 1;
         int base = static_cast<int>(m.positions.size());
         for (int j = 0; j <= sv; ++j)
@@ -99,7 +99,7 @@ inline splash::Image crateTexture() {
         int gy = static_cast<int>(rnd() % n), gx = static_cast<int>(rnd() % n), len = 6 + static_cast<int>(rnd() % 14);
         for (int k = 0; k < len && gx + k < n; ++k) grainAt[size_t(gy) * n + gx + k] = 1;
     }
-    for (int y = 0; y < n; ++y)      // y = 0 is the top row here
+    for (int y = 0; y < n; ++y)  // y = 0 is the top row here
         for (int x = 0; x < n; ++x) {
             splash::Image::Px c;
             bool edge = x < 5 || x >= n - 5 || y < 5 || y >= n - 5;
@@ -110,9 +110,12 @@ inline splash::Image crateTexture() {
                 c = (d == -4 || d == 4) ? gap : brace;
             } else {
                 int plank = (y - 5) / 9, py = (y - 5) % 9;
-                if (py == 8) c = gap;
-                else if (grainAt[size_t(y) * n + x]) c = grain;
-                else c = (plank % 2) ? boardLight : board;
+                if (py == 8)
+                    c = gap;
+                else if (grainAt[size_t(y) * n + x])
+                    c = grain;
+                else
+                    c = (plank % 2) ? boardLight : board;
             }
             bool nailHere = (x == 2 || x == n - 3) && (y == 2 || y == n - 3);
             if (nailHere) c = nail;

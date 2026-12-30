@@ -40,7 +40,8 @@ Object readObject(const json& j) {
                 if (mj.contains("blend")) mat.blend = enumFrom(mj["blend"], kBlends);
                 if (mj.contains("shine") && mj["shine"].is_object()) {
                     const json& sj = mj["shine"];
-                    if (sj.contains("texture") && !sj["texture"].is_null()) mat.shine.texture = sj["texture"].get<std::string>();
+                    if (sj.contains("texture") && !sj["texture"].is_null())
+                        mat.shine.texture = sj["texture"].get<std::string>();
                     if (sj.contains("strength")) mat.shine.strength = std::clamp(f(sj["strength"]), 0.f, 1.f);
                     const std::string blend = sj.value("blend", "add");
                     if (blend != "add" && blend != "half") fail("shine blend must be add or half");
@@ -62,7 +63,8 @@ Object readObject(const json& j) {
             m.shadowSize = c.value("shadowSize", m.shadowSize);
             m.shadowDarkness = c.value("shadowDarkness", m.shadowDarkness);
             if (c.contains("paintColors")) {
-                std::optional<std::vector<std::array<uint8_t, 3>>> p = decodeVertexPaint(c["paintColors"].get<std::string>());
+                std::optional<std::vector<std::array<uint8_t, 3>>> p =
+                    decodeVertexPaint(c["paintColors"].get<std::string>());
                 if (!p) fail("paintColors must be rrggbb hex digits per vertex");
                 m.paint = std::move(*p);
             }
@@ -84,7 +86,9 @@ Object readObject(const json& j) {
                 // The shadow keys are the mesh's own even when they hold the default;
                 // keep3dInFixedCameras, hidden and facing are written only when on, so an explicit off is known too.
                 json written = writeMesh(m);
-                for (const char* k : {"shadow", "shadowSize", "shadowDarkness", "keep3dInFixedCameras", "hidden", "facing", "lods", "lodHideFrom"}) written[k] = nullptr;
+                for (const char* k : {"shadow", "shadowSize", "shadowDarkness", "keep3dInFixedCameras", "hidden",
+                                      "facing", "lods", "lodHideFrom"})
+                    written[k] = nullptr;
                 m.extra = extrasOf(c, written);
             }
             o.mesh = m;
@@ -174,7 +178,8 @@ Object readObject(const json& j) {
                 const std::string start = c["start"].get<std::string>();
                 size_t k = 0;
                 while (k < 3 && start != kRoomStarts[k]) k++;
-                if (k == 3) fail("object '" + o.name + "': room start must be portals, hidden or always, not '" + start + "'");
+                if (k == 3)
+                    fail("object '" + o.name + "': room start must be portals, hidden or always, not '" + start + "'");
                 r.start = RoomStart(k);
                 written["start"] = nullptr;
             }
@@ -185,14 +190,16 @@ Object readObject(const json& j) {
             fc.h = c.value("h", fc.h);
             if (fc.h < 1 || fc.h > 1024) fail("object '" + o.name + "': fixed camera h must be 1..1024");
             fc.layers = c.value("layers", fc.layers);
-            if (fc.layers < 0 || fc.layers > kFixedCameraMaxLayers) fail("object '" + o.name + "': fixed camera layers must be 0..8");
+            if (fc.layers < 0 || fc.layers > kFixedCameraMaxLayers)
+                fail("object '" + o.name + "': fixed camera layers must be 0..8");
             int bd = c.value("bitDepth", 16);
             if (bd != 8 && bd != 16) fail("object '" + o.name + "': fixed camera bitDepth must be 8 or 16");
             fc.bitDepth = BitDepth(bd);
             fc.showAtStart = c.value("showAtStart", false);
             // A camera saved before the option has a bake made the PS1 way.
             const std::string q = c.value("bakeQuality", std::string("ps1"));
-            if (q != "ps1" && q != "full") fail("object '" + o.name + "': fixed camera bakeQuality must be ps1 or full");
+            if (q != "ps1" && q != "full")
+                fail("object '" + o.name + "': fixed camera bakeQuality must be ps1 or full");
             fc.quality = q == "full" ? BakeQuality::Full : BakeQuality::Ps1;
             if (c.contains("bake") && !c["bake"].is_null()) fc.bake = c["bake"].get<std::string>();
             fc.extra = extrasOf(c, writeFixedCamera(fc));
@@ -236,7 +243,8 @@ Object readObject(const json& j) {
             if (c.contains("clip") && !c["clip"].is_null()) a.clip = c["clip"].get<std::string>();
             a.clipName = c.value("clipName", a.clipName);
             a.sampleRate = c.value("sampleRate", a.sampleRate);
-            if (a.sampleRate < 1 || a.sampleRate > 65535) fail("object '" + o.name + "': audio sampleRate must be 1..65535");
+            if (a.sampleRate < 1 || a.sampleRate > 65535)
+                fail("object '" + o.name + "': audio sampleRate must be 1..65535");
             a.loop = c.value("loop", a.loop);
             a.defaultVolume = c.value("defaultVolume", a.defaultVolume);
             a.trimLeadingSilence = c.value("trimLeadingSilence", a.trimLeadingSilence);
@@ -244,7 +252,8 @@ Object readObject(const json& j) {
             a.nearDistance = c.value("nearDistance", a.nearDistance);
             a.farDistance = c.value("farDistance", a.farDistance);
             if (!(a.nearDistance >= 0)) fail("object '" + o.name + "': audio nearDistance must be 0 or more");
-            if (!(a.farDistance > a.nearDistance)) fail("object '" + o.name + "': audio farDistance must be more than nearDistance");
+            if (!(a.farDistance > a.nearDistance))
+                fail("object '" + o.name + "': audio farDistance must be more than nearDistance");
             a.extra = extrasOf(c, writeAudio(a));
             o.audio = a;
         } else if (type == "agent") {
@@ -363,7 +372,8 @@ Object readObject(const json& j) {
         } else if (type == "skin") {
             SkinComponent sk;
             for (const json& cj : c.value("clips", json::array())) sk.clips.push_back(cj.get<std::string>());
-            for (const json& cj : c.value("clipSources", json::array())) sk.clipSources.push_back(cj.get<std::string>());
+            for (const json& cj : c.value("clipSources", json::array()))
+                sk.clipSources.push_back(cj.get<std::string>());
             sk.fps = c.value("fps", sk.fps);
             if (sk.fps < 1 || sk.fps > 30) fail("object '" + o.name + "': skin fps must be 1..30");
             sk.extra = extrasOf(c, writeSkin(sk));
@@ -374,7 +384,13 @@ Object readObject(const json& j) {
     }
     for (const json& cj : j.value("children", json::array())) o.children.push_back(readObject(cj));
     if (j.contains("prefab") && !j["prefab"].is_null()) o.prefab = j["prefab"].get<std::string>();
-    o.extra = extrasOf(j, json{{"name", 0}, {"active", 0}, {"startActive", 0}, {"spawnPool", 0}, {"transform", 0}, {"prefab", 0}, {"components", 0},
+    o.extra = extrasOf(j, json{{"name", 0},
+                               {"active", 0},
+                               {"startActive", 0},
+                               {"spawnPool", 0},
+                               {"transform", 0},
+                               {"prefab", 0},
+                               {"components", 0},
                                {"children", 0}});
     return o;
 }
@@ -390,8 +406,8 @@ json writeObject(const Object& o) {
         j["spawnPool"] = sp;
     }
     j["transform"] = {{"position", vec3(o.transform.position)},
-                      {"rotation", json::array({o.transform.rotation.x, o.transform.rotation.y,
-                                                o.transform.rotation.z, o.transform.rotation.w})},
+                      {"rotation", json::array({o.transform.rotation.x, o.transform.rotation.y, o.transform.rotation.z,
+                                                o.transform.rotation.w})},
                       {"scale", vec3(o.transform.scale)}};
     // An instance is its link: the content comes from the prefab file.
     if (!o.prefab.empty()) {

@@ -1,6 +1,8 @@
+#include "player.hh"
+
 #include <bit>
-#include <cmath>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -11,13 +13,15 @@
 #include <optional>
 #include <random>
 #include <stdexcept>
-#include <vector>
 #include <string>
+#include <vector>
 
-#include "luacompile.hh"
+#include "../common.h"
+#include "../parser.h"
 #include "audio.hh"
 #include "blocks.hh"
 #include "budget.hh"
+#include "commands.h"
 #include "disc.hh"
 #include "font.hh"
 #include "gpu_raster.hh"
@@ -25,16 +29,12 @@
 #include "import.hh"
 #include "licencesim.hh"
 #include "licencetmd.hh"
-#include "player.hh"
+#include "luacompile.hh"
 #include "project_file.hh"
-#include "webexport.hh"
 #include "splashpack.hh"
 #include "texture.hh"
 #include "unity_import.hh"
-
-#include "../common.h"
-#include "../parser.h"
-#include "commands.h"
+#include "webexport.hh"
 
 namespace fs = std::filesystem;
 
@@ -42,25 +42,29 @@ namespace cli {
 
 // player, or web with `web`: the same arguments but --redux-web for --redux.
 int cmdPlayer(int argc, char** argv, bool web) {
-    Parser p(web ? "web" : "player",
-             web ? "Writes the game for a web host: <dir>/game holds the disc image (built as player does), beside the "
-                   "files of the pcsx-redux web build and an index.html that plays it in the browser."
-                 : "Writes a standalone player to hand out: <dir>/game holds the disc image (built as disc does, "
-                   "its settings from --project), <dir>/redux a copy of the pcsx-redux install, and a launcher that starts "
-                   "the game in pcsx-redux's kiosk mode.");
+    Parser p(
+        web ? "web" : "player",
+        web ? "Writes the game for a web host: <dir>/game holds the disc image (built as player does), beside the "
+              "files of the pcsx-redux web build and an index.html that plays it in the browser."
+            : "Writes a standalone player to hand out: <dir>/game holds the disc image (built as disc does, "
+              "its settings from --project), <dir>/redux a copy of the pcsx-redux install, and a launcher that starts "
+              "the game in pcsx-redux's kiosk mode.");
     args::PositionalList<std::string> scenesArg(p.args, "scene", "the scenes, the first one first");
     args::ValueFlag<std::string> engineArg(p.args, "psxsplash.ps-exe", "the engine", {"engine"});
-    args::ValueFlag<std::string> reduxArg(p.args, web ? "dir" : "pcsx-redux",
-                                          web ? "the pcsx-redux web build (pcsx-redux.js, .wasm, .data, enable-threads.js)"
-                                              : "the pcsx-redux install (the folder of a .exe, the .app, the AppDir of an "
-                                                "AppRun, or an AppImage on its own)",
-                                          {web ? "redux-web" : "redux"});
-    args::ValueFlag<std::string> outArg(p.args, "dir", "the folder to write: empty, missing or an earlier export", {'o'});
-    args::ValueFlag<std::string> titleArg(p.args, "name", "names the launcher or page and the disc (default: the first "
-                                                          "scene's file name)",
+    args::ValueFlag<std::string> reduxArg(
+        p.args, web ? "dir" : "pcsx-redux",
+        web ? "the pcsx-redux web build (pcsx-redux.js, .wasm, .data, enable-threads.js)"
+            : "the pcsx-redux install (the folder of a .exe, the .app, the AppDir of an "
+              "AppRun, or an AppImage on its own)",
+        {web ? "redux-web" : "redux"});
+    args::ValueFlag<std::string> outArg(p.args, "dir", "the folder to write: empty, missing or an earlier export",
+                                        {'o'});
+    args::ValueFlag<std::string> titleArg(p.args, "name",
+                                          "names the launcher or page and the disc (default: the first "
+                                          "scene's file name)",
                                           {"title"});
-    args::ValueFlag<std::string> projectArg(p.args, "dir", "the project (default: the directory holding the first scene)",
-                                            {"project"});
+    args::ValueFlag<std::string> projectArg(
+        p.args, "dir", "the project (default: the directory holding the first scene)", {"project"});
     // web only: --link instead of --redux-web.
     std::optional<args::Flag> linkArg;
     if (web)
@@ -94,7 +98,8 @@ int cmdPlayer(int argc, char** argv, bool web) {
     if (title.empty()) title = names.front();
     // The disc is built in a scratch folder, then copied into the player.
     std::error_code ec;
-    const fs::path scratch = fs::temp_directory_path(ec) / ("splashedit-player-" + std::to_string(std::random_device()()));
+    const fs::path scratch =
+        fs::temp_directory_path(ec) / ("splashedit-player-" + std::to_string(std::random_device()()));
     try {
         fs::create_directories(scratch);
         std::vector<const splash::Scene*> ptrs;
@@ -104,8 +109,8 @@ int cmdPlayer(int argc, char** argv, bool web) {
         if (!project.empty()) disc = splash::readProjectDisc(root);
         const std::string file = splash::playerFileName(title, true) + ".bin";
         const fs::path bin = scratch / fs::path(std::u8string(file.begin(), file.end()));
-        splash::DiscResult r = splash::exportDisc(ptrs, root, engine, bin, title, names,
-                                                  splash::readProjectVram(root), disc);
+        splash::DiscResult r =
+            splash::exportDisc(ptrs, root, engine, bin, title, names, splash::readProjectVram(root), disc);
         for (auto& m : r.exported.warnings) std::fprintf(stderr, "warning: %s\n", m.c_str());
         for (auto& m : r.exported.errors) std::fprintf(stderr, "error: %s\n", m.c_str());
         if (!r.exported.ok()) {
@@ -113,7 +118,8 @@ int cmdPlayer(int argc, char** argv, bool web) {
             return 1;
         }
         if (web) {
-            const std::string e = link ? splash::writeWebLink(bin, outPath, title) : splash::writeWeb(bin, redux, outPath, title);
+            const std::string e =
+                link ? splash::writeWebLink(bin, outPath, title) : splash::writeWeb(bin, redux, outPath, title);
             fs::remove_all(scratch, ec);
             if (!e.empty()) {
                 std::fprintf(stderr, "error: %s\n", e.c_str());

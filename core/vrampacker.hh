@@ -31,11 +31,10 @@ struct VramLayout {
 
 // `textures` in collection order (object textures in object order, then UI and
 // sprite textures). Duplicates (same source, depth and cutout) receive the
-// placement of the first copy; the palette group is part of that identity. Errors (does not fit) are appended to `errors`.
-// `fogMask4` / `fogMask8` also place the fog mask CLUT of that depth (16 or 256
-// words) after the texture CLUTs; one that does not fit is left out (-1) and
-// psxsplash draws the fog over those textures the old way.
-VramLayout packVram(std::vector<PsxTexture*>& textures, const VramSettings& settings,
-                    std::vector<std::string>& errors, bool fogMask4 = false, bool fogMask8 = false);
+// placement of the first copy; the palette group is part of that identity. Errors (does not fit) are appended to
+// `errors`. `fogMask4` / `fogMask8` also place the fog mask CLUT of that depth (16 or 256 words) after the texture
+// CLUTs; one that does not fit is left out (-1) and psxsplash draws the fog over those textures the old way.
+VramLayout packVram(std::vector<PsxTexture*>& textures, const VramSettings& settings, std::vector<std::string>& errors,
+                    bool fogMask4 = false, bool fogMask8 = false);
 
 }  // namespace splash

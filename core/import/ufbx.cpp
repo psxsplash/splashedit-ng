@@ -68,7 +68,8 @@ std::optional<std::vector<unsigned char>> textureBytes(const ufbx_texture& t, co
 
 }  // namespace
 
-ImportedModel importUfbx(const fs::path& source, const fs::path& project, const ImportSettings& settings, const std::string& stem) {
+ImportedModel importUfbx(const fs::path& source, const fs::path& project, const ImportSettings& settings,
+                         const std::string& stem) {
     const std::string what = projectPath(source.filename());
     ufbx_load_opts opts{};
     // Let ufbx turn the file's axes and units into glTF's: right-handed, +X
@@ -139,8 +140,9 @@ ImportedModel importUfbx(const fs::path& source, const fs::path& project, const 
                 continue;
             }
             size_t slot = me->face_material.count ? me->face_material.data[fi] : 0;
-            const ufbx_material* material = slot < n->materials.count ? n->materials.data[slot]
-                                            : slot < me->materials.count ? me->materials.data[slot] : nullptr;
+            const ufbx_material* material = slot < n->materials.count    ? n->materials.data[slot]
+                                            : slot < me->materials.count ? me->materials.data[slot]
+                                                                         : nullptr;
             auto it = materialIndex.find(material);
             if (it == materialIndex.end()) {
                 it = materialIndex.emplace(material, int(materialOf.size())).first;
@@ -153,10 +155,12 @@ ImportedModel importUfbx(const fs::path& source, const fs::path& project, const 
             // where the .mesh has it, so UVs are kept as they are.
             auto vertex = [&](uint32_t ix, bool flat) {
                 Vec3 w = {}, nn = {};
-                ufbx_vec3 p = ufbx_transform_position(&toSpace, me->vertex_position.values.data[me->vertex_position.indices.data[ix]]);
+                ufbx_vec3 p = ufbx_transform_position(
+                    &toSpace, me->vertex_position.values.data[me->vertex_position.indices.data[ix]]);
                 w = {float(p.x), float(p.y), float(p.z)};
                 if (!flat) {
-                    ufbx_vec3 q = ufbx_transform_direction(&forNormals, me->vertex_normal.values.data[me->vertex_normal.indices.data[ix]]);
+                    ufbx_vec3 q = ufbx_transform_direction(
+                        &forNormals, me->vertex_normal.values.data[me->vertex_normal.indices.data[ix]]);
                     nn = unit({float(q.x), float(q.y), float(q.z)});
                 }
                 Vec2 uv{0, 0};
@@ -187,8 +191,10 @@ ImportedModel importUfbx(const fs::path& source, const fs::path& project, const 
                 uint32_t i0 = tri[t * 3], i1 = tri[t * 3 + 1], i2 = tri[t * 3 + 2];
                 bool flat = !me->vertex_normal.exists;
                 int c0 = vertex(i0, flat), c1 = vertex(i1, flat), c2 = vertex(i2, flat);
-                if (flat) addFlatTriangle(mesh, sm, c0, c1, c2, reverse);
-                else addTriangle(sm, c0, c1, c2, reverse);
+                if (flat)
+                    addFlatTriangle(mesh, sm, c0, c1, c2, reverse);
+                else
+                    addTriangle(sm, c0, c1, c2, reverse);
             }
         }
     };
@@ -246,7 +252,8 @@ ImportedModel importUfbx(const fs::path& source, const fs::path& project, const 
         const Aff toGeometry = inverse(affOf(n->geometry_to_world));
         for (const ufbx_skin_cluster* c : n->mesh->skin_deformers.data[0]->clusters) {
             if (!c->bone_node || treeOf[c->bone_node->typed_id] < 0) continue;
-            for (const ufbx_node* b = c->bone_node; b && treeOf[b->typed_id] >= 0 && (b == c->bone_node || b->bone); b = b->parent)
+            for (const ufbx_node* b = c->bone_node; b && treeOf[b->typed_id] >= 0 && (b == c->bone_node || b->bone);
+                 b = b->parent)
                 tree[size_t(treeOf[b->typed_id])].joint = true;
             src.inverseBind[treeOf[c->bone_node->typed_id]] = mul(affOf(c->geometry_to_bone), toGeometry);
         }
@@ -255,7 +262,8 @@ ImportedModel importUfbx(const fs::path& source, const fs::path& project, const 
     clipJoints(tree, what);
     auto remap = [&](Sink& sink) {
         for (Influence& inf : sink.influences)
-            for (auto& w : inf.weights) w.first = w.first >= 0 && size_t(w.first) < treeOf.size() ? treeOf[size_t(w.first)] : -1;
+            for (auto& w : inf.weights)
+                w.first = w.first >= 0 && size_t(w.first) < treeOf.size() ? treeOf[size_t(w.first)] : -1;
     };
     remap(baked);
     for (NodeBuild& nb : tree)
@@ -270,8 +278,9 @@ ImportedModel importUfbx(const fs::path& source, const fs::path& project, const 
             ufbx_error berr;
             ufbx_baked_anim* bakedAnim = ufbx_bake_anim(scene.get(), stack->anim, &bo, &berr);
             if (!bakedAnim) {
-                out.warnings.push_back("animation '" + std::string(stack->name.data, stack->name.length) +
-                                       "' could not be read: " + std::string(berr.description.data, berr.description.length));
+                out.warnings.push_back(
+                    "animation '" + std::string(stack->name.data, stack->name.length) +
+                    "' could not be read: " + std::string(berr.description.data, berr.description.length));
                 continue;
             }
             std::unique_ptr<ufbx_baked_anim, void (*)(ufbx_baked_anim*)> guard(bakedAnim, ufbx_free_baked_anim);
@@ -289,7 +298,8 @@ ImportedModel importUfbx(const fs::path& source, const fs::path& project, const 
                     src.channel.property = prop;
                     for (const ufbx_baked_vec3& k : keys) {
                         src.channel.times.push_back(float(std::max(0.0, k.time)));
-                        src.channel.values.insert(src.channel.values.end(), {float(k.value.x), float(k.value.y), float(k.value.z)});
+                        src.channel.values.insert(src.channel.values.end(),
+                                                  {float(k.value.x), float(k.value.y), float(k.value.z)});
                     }
                     if (!src.channel.times.empty()) clip.channels.push_back(std::move(src));
                 };
@@ -323,12 +333,14 @@ ImportedModel importUfbx(const fs::path& source, const fs::path& project, const 
             if (t && t->type != UFBX_TEXTURE_FILE && t->file_textures.count) t = t->file_textures.data[0];
             if (t && t->type == UFBX_TEXTURE_FILE) {
                 sm.image = t;
-                sm.load = [t, dir = source.parent_path(), &warnings = out.warnings]() -> std::optional<std::vector<unsigned char>> {
+                sm.load = [t, dir = source.parent_path(),
+                           &warnings = out.warnings]() -> std::optional<std::vector<unsigned char>> {
                     auto bytes = textureBytes(*t, dir);
                     if (!bytes) {
                         std::string rel(t->relative_filename.data, t->relative_filename.length);
                         if (rel.empty()) rel.assign(t->absolute_filename.data, t->absolute_filename.length);
-                        warnings.push_back("texture " + projectPath(pathFrom(rel).filename()) + " was not found, the material is left untextured");
+                        warnings.push_back("texture " + projectPath(pathFrom(rel).filename()) +
+                                           " was not found, the material is left untextured");
                     }
                     return bytes;
                 };
@@ -341,7 +353,8 @@ ImportedModel importUfbx(const fs::path& source, const fs::path& project, const 
                 load = [d, dir = source.parent_path()] { return textureBytes(*d, dir); };
                 return true;
             };
-            if (!detail(mat->pbr.normal_map, sm.normal, sm.loadNormal)) detail(mat->fbx.normal_map, sm.normal, sm.loadNormal);
+            if (!detail(mat->pbr.normal_map, sm.normal, sm.loadNormal))
+                detail(mat->fbx.normal_map, sm.normal, sm.loadNormal);
             detail(mat->pbr.ambient_occlusion, sm.occlusion, sm.loadOcclusion);
         }
         mats.push_back(std::move(sm));
@@ -349,6 +362,5 @@ ImportedModel importUfbx(const fs::path& source, const fs::path& project, const 
     finishImport(out, baked, tree, mats, rig, source, project, scaled, stem);
     return out;
 }
-
 
 }  // namespace splash::importimpl

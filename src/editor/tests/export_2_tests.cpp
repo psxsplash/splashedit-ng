@@ -171,8 +171,10 @@ void testVramLayout() {
     const splash::VramSettings back = editor::loadVramSettings(project);
     CHECK(back.prohibited.size() == 2);
     if (back.prohibited.size() == 2) {
-        CHECK(back.prohibited[0].x == 512 && back.prohibited[0].y == 0 && back.prohibited[0].w == 64 && back.prohibited[0].h == 64);
-        CHECK(back.prohibited[1].x == 8 && back.prohibited[1].y == 300 && back.prohibited[1].w == 16 && back.prohibited[1].h == 24);
+        CHECK(back.prohibited[0].x == 512 && back.prohibited[0].y == 0 && back.prohibited[0].w == 64 &&
+              back.prohibited[0].h == 64);
+        CHECK(back.prohibited[1].x == 8 && back.prohibited[1].y == 300 && back.prohibited[1].w == 16 &&
+              back.prohibited[1].h == 24);
     }
 
     // Malformed entries are skipped, the rest clamped into VRAM; a file that
@@ -185,8 +187,10 @@ void testVramLayout() {
     const splash::VramSettings odd = editor::loadVramSettings(project);
     CHECK(odd.prohibited.size() == 3);
     if (odd.prohibited.size() == 3) {
-        CHECK(odd.prohibited[0].x == 64 && odd.prohibited[0].y == 8 && odd.prohibited[0].w == 32 && odd.prohibited[0].h == 16);
-        CHECK(odd.prohibited[1].x == 1000 && odd.prohibited[1].y == 500 && odd.prohibited[1].w == 24 && odd.prohibited[1].h == 1);
+        CHECK(odd.prohibited[0].x == 64 && odd.prohibited[0].y == 8 && odd.prohibited[0].w == 32 &&
+              odd.prohibited[0].h == 16);
+        CHECK(odd.prohibited[1].x == 1000 && odd.prohibited[1].y == 500 && odd.prohibited[1].w == 24 &&
+              odd.prohibited[1].h == 1);
         CHECK(odd.prohibited[2].x == 0 && odd.prohibited[2].w == 16);
     }
     { std::ofstream(project / "vram.json", std::ios::binary) << "not json"; }
@@ -230,7 +234,8 @@ void testVramLayout() {
     auto clean = [&](const splash::ExportResult& r) {
         bool ok = true;
         for (const auto& m : r.stats.vramMap) {
-            if (m.kind == K::Prohibited || m.kind == K::Framebuffer || m.kind == K::Reserved || m.kind == K::Font) continue;
+            if (m.kind == K::Prohibited || m.kind == K::Framebuffer || m.kind == K::Reserved || m.kind == K::Font)
+                continue;
             if (m.x < area.x + area.w && area.x < m.x + m.w && m.y < area.y + area.h && area.y < m.y + m.h) ok = false;
         }
         return ok;

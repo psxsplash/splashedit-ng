@@ -40,14 +40,14 @@ namespace editor::relay {
 // ---- PSNL frames (psxsplash src/netprotocol.hh) ----
 
 inline constexpr uint8_t kSync = 0xA5;
-inline constexpr size_t kHeaderSize = 8;    // <BBBBHH type, srcSlot, flags, reserved, seq, length
-inline constexpr size_t kMaxPayload = 512;  // longer is a mis-sync
+inline constexpr size_t kHeaderSize = 8;        // <BBBBHH type, srcSlot, flags, reserved, seq, length
+inline constexpr size_t kMaxPayload = 512;      // longer is a mis-sync
 inline constexpr uint32_t kMagic = 0x4C4E5350;  // "PSNL"
 inline constexpr uint16_t kProtoVersion = 1;
-inline constexpr uint8_t kRelaySlot = 0;    // the relay: a sender and receiver in the log, never the authority
+inline constexpr uint8_t kRelaySlot = 0;  // the relay: a sender and receiver in the log, never the authority
 inline constexpr uint8_t kNoSlot = 0xFF;
 inline constexpr uint8_t kFirstPlayerSlot = 1;
-inline constexpr uint8_t kMaxSlots = 11;    // slots 0..10; players 1..10
+inline constexpr uint8_t kMaxSlots = 11;  // slots 0..10; players 1..10
 
 enum PacketType : uint8_t {
     Hello = 1,
@@ -181,7 +181,8 @@ struct WorldObject {
 // applyPendingSnapshot): legacy [u16 actorId][u8 flags][u8 0][i32 x y z yaw],
 // compact [u16 actorId][u8 flags][u16 dx dy dz yaw], counted in the origin and
 // spread, compact from 2 records in all. Objects past kMaxPayload are left out.
-std::vector<uint8_t> buildSnapshot(std::vector<std::pair<uint8_t, Avatar>> members, std::vector<WorldObject> objects = {});
+std::vector<uint8_t> buildSnapshot(std::vector<std::pair<uint8_t, Avatar>> members,
+                                   std::vector<WorldObject> objects = {});
 
 // ---- the relay's rules, without sockets ----
 
@@ -211,7 +212,7 @@ struct Connection {
     int index = 0;
     Wire wire = Wire::Sio;  // how it reached the relay
     uint8_t slot = kNoSlot;
-    int room = 0;  // 0: none
+    int room = 0;                 // 0: none
     uint8_t authority = kNoSlot;  // its room's authority slot
     bool isAuthority() const { return joined && slot != kNoSlot && authority == slot; }
     uint32_t sceneHash = 0;

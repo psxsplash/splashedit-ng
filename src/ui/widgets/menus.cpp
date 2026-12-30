@@ -1,5 +1,5 @@
-#include "ui/widgets.h"
-#include "ui/widgets/internal.hh"
+#include <SDL3/SDL_clipboard.h>
+#include <SDL3/SDL_stdinc.h>
 
 #include <algorithm>
 #include <cfloat>
@@ -12,9 +12,6 @@
 #include <string>
 #include <unordered_map>
 
-#include <SDL3/SDL_clipboard.h>
-#include <SDL3/SDL_stdinc.h>
-
 #include "budget.hh"
 #include "editor/tv_preview.hh"
 #include "ui/colour_hex.hh"
@@ -22,6 +19,8 @@
 #include "ui/list_scroll.hh"
 #include "ui/popup_place.hh"
 #include "ui/scrub.hh"
+#include "ui/widgets.h"
+#include "ui/widgets/internal.hh"
 
 using namespace theme;
 
@@ -37,21 +36,25 @@ void dropdown(const char* id, ImRect r, const char* ic, const char* value) {
     dl->AddRect(r.Min, r.Max, color::borderStrong, radius::field);
     float x = r.Min.x + space::sm;
     if (ic) {
-        text(dl, ImVec2(x, centerY(f.medium, type::icon, r.Min.y, r.Max.y)), f.medium, type::icon - 2, color::textDim, ic);
+        text(dl, ImVec2(x, centerY(f.medium, type::icon, r.Min.y, r.Max.y)), f.medium, type::icon - 2, color::textDim,
+             ic);
         x += 20;
     }
     const std::string shown = fit(f.regular, type::body, value, r.Max.x - 20 - space::xs - x);
-    text(dl, ImVec2(x, centerY(f.regular, type::body, r.Min.y, r.Max.y)), f.regular, type::body, color::text, shown.c_str());
+    text(dl, ImVec2(x, centerY(f.regular, type::body, r.Min.y, r.Max.y)), f.regular, type::body, color::text,
+         shown.c_str());
     if (shown != value) tooltip(value);
-    text(dl, ImVec2(r.Max.x - 20, centerY(f.medium, type::label, r.Min.y, r.Max.y)), f.medium, type::label, color::textDim,
-         icon::chevronDown);
+    text(dl, ImVec2(r.Max.x - 20, centerY(f.medium, type::label, r.Min.y, r.Max.y)), f.medium, type::label,
+         color::textDim, icon::chevronDown);
 }
 
-int dropdownMenu(const char* id, ImRect r, const char* ic, const char* value, std::initializer_list<const char*> items, int current) {
+int dropdownMenu(const char* id, ImRect r, const char* ic, const char* value, std::initializer_list<const char*> items,
+                 int current) {
     return dropdownMenu(id, r, ic, value, std::vector<const char*>(items), current);
 }
 
-int dropdownMenu(const char* id, ImRect r, const char* ic, const char* value, const std::vector<const char*>& items, int current) {
+int dropdownMenu(const char* id, ImRect r, const char* ic, const char* value, const std::vector<const char*>& items,
+                 int current) {
     Fonts& f = fonts();
     dropdown(id, r, ic, value);
     std::string popupId = std::string(id) + "#menu";
@@ -80,8 +83,8 @@ int dropdownMenu(const char* id, ImRect r, const char* ic, const char* value, co
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
     ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0f);
     int picked = -1;
-    if (ImGui::BeginPopup(popupId.c_str(), ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
-                                               ImGuiWindowFlags_NoSavedSettings)) {
+    if (ImGui::BeginPopup(popupId.c_str(), ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoDecoration |
+                                               ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings)) {
         // Drawn like the tooltip card: a raised surface with a soft shadow.
         ImDrawList* dl = ImGui::GetWindowDrawList();
         ImRect box(ImGui::GetWindowPos(), ImGui::GetWindowPos() + size);
@@ -124,7 +127,8 @@ int dropdownMenu(const char* id, ImRect r, const char* ic, const char* value, co
             // The bottom padding as content, then a thin thumb where the rows are.
             ImGui::SetCursorScreenPos(ImVec2(box.Min.x, box.Min.y + full - pad - scroll));
             ImGui::Dummy(ImVec2(0, pad));
-            const float th = std::max(24.0f, size.y * size.y / full), ty = box.Min.y + (size.y - th) * scroll / (full - size.y);
+            const float th = std::max(24.0f, size.y * size.y / full),
+                        ty = box.Min.y + (size.y - th) * scroll / (full - size.y);
             dl->AddRectFilled(ImVec2(box.Max.x - 5, ty + 2), ImVec2(box.Max.x - 2, ty + th - 2), color::active, 2);
         }
         if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) ImGui::CloseCurrentPopup();
@@ -149,7 +153,8 @@ Hit scrollThumb(const char* id, ImRect view, float scroll, float content, const 
 void drawScrollThumb(ImDrawList* dl, ImRect view, float scroll, float content, bool hot) {
     if (ui::maxScroll(content, view.GetHeight()) <= 0) return;
     const ImRect r = thumbRect(view, scroll, content);
-    dl->AddRectFilled(ImVec2(r.Max.x - 4, r.Min.y + 2), ImVec2(r.Max.x - 1, r.Max.y - 2), hot ? color::textDim : color::textFaint, 2);
+    dl->AddRectFilled(ImVec2(r.Max.x - 4, r.Min.y + 2), ImVec2(r.Max.x - 1, r.Max.y - 2),
+                      hot ? color::textDim : color::textFaint, 2);
 }
 
 MenuScroll menuScroll(ImRect track, float content, const std::string& name) {
@@ -164,8 +169,9 @@ MenuScroll menuScroll(ImRect track, float content, const std::string& name) {
         // From where the press was, so the thumb stays under the pointer.
         if (ImGui::IsMouseClicked(ImGuiMouseButton_Left)) store->SetFloat(pressKey, scroll);
         const float dy = io.MousePos.y - io.MouseClickedPos[ImGuiMouseButton_Left].y;
-        scroll = ui::clampScroll(store->GetFloat(pressKey, scroll) + ui::thumbDragScroll(dy, content, track.GetHeight()), content,
-                                 track.GetHeight());
+        scroll =
+            ui::clampScroll(store->GetFloat(pressKey, scroll) + ui::thumbDragScroll(dy, content, track.GetHeight()),
+                            content, track.GetHeight());
     }
     store->SetFloat(scrollKey, scroll);
     return {scroll, thumb.hovered || thumb.held};

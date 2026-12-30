@@ -1,6 +1,8 @@
+#include "gpudump.hh"
+
 #include <bit>
-#include <cmath>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -10,49 +12,48 @@
 #include <iterator>
 #include <random>
 #include <stdexcept>
-#include <vector>
 #include <string>
-
-#include "luacompile.hh"
-#include "audio.hh"
-#include "blocks.hh"
-#include "budget.hh"
-#include "disc.hh"
-#include "font.hh"
-#include "gpu_raster.hh"
-#include "gpudump.hh"
-#include "import.hh"
-#include "licencesim.hh"
-#include "licencetmd.hh"
-#include "player.hh"
-#include "webexport.hh"
-#include "splashpack.hh"
-#include "texture.hh"
-#include "unity_import.hh"
+#include <vector>
 
 #include "../common.h"
 #include "../parser.h"
+#include "audio.hh"
+#include "blocks.hh"
+#include "budget.hh"
 #include "commands.h"
+#include "disc.hh"
+#include "font.hh"
+#include "gpu_raster.hh"
+#include "import.hh"
+#include "licencesim.hh"
+#include "licencetmd.hh"
+#include "luacompile.hh"
+#include "player.hh"
+#include "splashpack.hh"
+#include "texture.hh"
+#include "unity_import.hh"
+#include "webexport.hh"
 
 namespace fs = std::filesystem;
 
 namespace cli {
 
 int cmdGpudump(int argc, char** argv) {
-    Parser p("gpudump", "Replays a GPU dump in the frame debugger's rasterizer and prints its packet, command and "
-                        "primitive counts.");
+    Parser p("gpudump",
+             "Replays a GPU dump in the frame debugger's rasterizer and prints its packet, command and "
+             "primitive counts.");
     args::Positional<std::string> inArg(p.args, "capture.gpd", "the GPU dump");
     args::ValueFlag<std::string> vramArg(p.args, "out.raw", "writes the final 1024x512 VRAM (16-bit little endian)",
                                          {"vram"});
-    args::ValueFlag<std::string> ownerArg(p.args, "out.raw", "writes the command index that last wrote each pixel (32-bit)",
-                                          {"owner"});
+    args::ValueFlag<std::string> ownerArg(p.args, "out.raw",
+                                          "writes the command index that last wrote each pixel (32-bit)", {"owner"});
     args::Flag listArg(p.args, "list", "prints one line per drawing command, with psxsplash capture tags", {"list"});
     args::Flag reduxArg(p.args, "redux",
                         "renders as pcsx-redux's software GPU does instead of as psx-spx describes the hardware",
                         {"redux"});
-    args::ValueFlag<std::string> namesArg(p.args, "scene.splashpack",
-                                          "takes the tags' object names from the pack the captured scene was exported to",
-                                          {"names"});
+    args::ValueFlag<std::string> namesArg(
+        p.args, "scene.splashpack", "takes the tags' object names from the pack the captured scene was exported to",
+        {"names"});
     if (const int rc = p.parse(argc, argv); rc >= 0) return rc;
     const std::string in = args::get(inArg), vramOut = args::get(vramArg), ownerOut = args::get(ownerArg),
                       namesFrom = args::get(namesArg);
@@ -75,7 +76,8 @@ int cmdGpudump(int argc, char** argv) {
                 std::fprintf(stderr, "%s: %s\n", namesFrom.c_str(), err.c_str());
                 return 1;
             }
-            if (gpudump::matchTagScene(cl, {scene}) < 0) std::printf("warning: the tags do not fit %s\n", namesFrom.c_str());
+            if (gpudump::matchTagScene(cl, {scene}) < 0)
+                std::printf("warning: the tags do not fit %s\n", namesFrom.c_str());
         }
     }
     if (list)

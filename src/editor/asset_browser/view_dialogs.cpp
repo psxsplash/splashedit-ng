@@ -1,5 +1,3 @@
-#include "editor/asset_browser_view.hh"
-
 #include <SDL3/SDL.h>
 #include <stb_image.h>
 
@@ -9,15 +7,16 @@
 #include <optional>
 #include <set>
 
+#include "editor/asset_browser/view_internal.hh"
+#include "editor/asset_browser_view.hh"
 #include "editor/document.hh"
 #include "editor/project.hh"
+#include "editor/prompt_modal.hh"
 #include "gl.h"
 #include "ui/icons.h"
 #include "ui/texture_image.h"
 #include "ui/theme.h"
 #include "ui/widgets.h"
-#include "editor/prompt_modal.hh"
-#include "editor/asset_browser/view_internal.hh"
 
 namespace ui {
 
@@ -41,10 +40,10 @@ void AssetBrowser::menu(editor::Document& doc) {
         const std::string path = e->path;
         const AssetType t = e->type;
         const std::vector<editor::AssetRef> refs = m_refs.to(m_index, path);
-        const char* openLabel = t == AssetType::Folder   ? "Open"
-                                : t == AssetType::Script ? "Edit script"
-                                : t == AssetType::Scene  ? "Open scene"
-                                : t == AssetType::Prefab ? "Open prefab"
+        const char* openLabel = t == AssetType::Folder                          ? "Open"
+                                : t == AssetType::Script                        ? "Edit script"
+                                : t == AssetType::Scene                         ? "Open scene"
+                                : t == AssetType::Prefab                        ? "Open prefab"
                                 : t == AssetType::Model || t == AssetType::Mesh ? "Add to scene"
                                                                                 : "Open in default app";
         items.push_back({openLabel, "Enter", t != AssetType::Scene || path != m_openScene, [this, path] {
@@ -63,7 +62,9 @@ void AssetBrowser::menu(editor::Document& doc) {
         }
         std::error_code ec;
         if (t == AssetType::Model && e->folder == "models" && fs::exists(absPath(project, path + ".import.json"), ec))
-            items.push_back({"Reimport", "", true, [this, path] { m_requests.push_back({Request::Reimport, path, AssetType::Model, {}, {}, {}, false}); }});
+            items.push_back({"Reimport", "", true, [this, path] {
+                                 m_requests.push_back({Request::Reimport, path, AssetType::Model, {}, {}, {}, false});
+                             }});
         items.push_back({});
         const bool generated = !e->madeBy.empty();
         const bool holdsOpen = holdsOpenScene(*e);
@@ -93,9 +94,8 @@ void AssetBrowser::menu(editor::Document& doc) {
                          }});
         items.push_back({});
         const std::string folder = e->folder;
-        items.push_back({"Reveal in file manager", "", true, [project, folder] {
-                             SDL_OpenURL(editor::fileUrl(absPath(project, folder)).c_str());
-                         }});
+        items.push_back({"Reveal in file manager", "", true,
+                         [project, folder] { SDL_OpenURL(editor::fileUrl(absPath(project, folder)).c_str()); }});
         items.push_back({"Copy path", "", true, [path] { SDL_SetClipboardText(path.c_str()); }});
     } else {
         // The grid's folder, or the root's from the tree: what is made there shows in the grid.
@@ -103,7 +103,8 @@ void AssetBrowser::menu(editor::Document& doc) {
         items.push_back({"New folder", "", m_query.empty() && !m_types, [this, &doc, project, folder] {
                              std::string name = "New Folder";
                              std::error_code ec;
-                             for (int n = 2; fs::exists(absPath(project, folder.empty() ? name : folder + "/" + name), ec); ++n)
+                             for (int n = 2;
+                                  fs::exists(absPath(project, folder.empty() ? name : folder + "/" + name), ec); ++n)
                                  name = "New Folder " + std::to_string(n);
                              const std::string rel = folder.empty() ? name : folder + "/" + name;
                              fs::create_directory(absPath(project, rel), ec);
@@ -139,9 +140,8 @@ void AssetBrowser::menu(editor::Document& doc) {
                          [newScript] { newScript(editor::ScriptLanguage::Blocks); }});
         items.push_back({"New Lua script", "", m_query.empty() && !m_types,
                          [newScript] { newScript(editor::ScriptLanguage::Lua); }});
-        items.push_back({"Reveal in file manager", "", true, [project, folder] {
-                             SDL_OpenURL(editor::fileUrl(absPath(project, folder)).c_str());
-                         }});
+        items.push_back({"Reveal in file manager", "", true,
+                         [project, folder] { SDL_OpenURL(editor::fileUrl(absPath(project, folder)).c_str()); }});
         items.push_back({"Refresh", "", true, [this] { m_scannedAt = -1; }});
     }
     float w, h;
@@ -195,16 +195,19 @@ void AssetBrowser::prompt(editor::Document& doc) {
         title = "Cannot " + std::string(m_ask == Ask::CannotRename ? "rename " : "delete ") + e->name;
         if (holdsOpenScene(*e)) {
             body = std::string(e->type == AssetType::Folder ? "It holds the open scene" : "It is the open scene") +
-                   (m_ask == Ask::CannotRename ? ", whose file the editor keeps open. Use Save As to give the scene another name."
-                                               : ", whose file the editor keeps open. Open another scene first.");
+                   (m_ask == Ask::CannotRename
+                        ? ", whose file the editor keeps open. Use Save As to give the scene another name."
+                        : ", whose file the editor keeps open. Open another scene first.");
         } else if (!e->madeBy.empty() && m_ask == Ask::CannotRename) {
-            body = "The import of " + e->madeBy + " wrote it and writes it again on every import. Rename the model instead.";
+            body = "The import of " + e->madeBy +
+                   " wrote it and writes it again on every import. Rename the model instead.";
         } else {
             body = std::string("Deleting it would break ") +
-                   (refs.size() == 1 ? "this reference" : "these references") + ". Point " + (refs.size() == 1 ? "it" : "them") +
-                   " at another file first.";
+                   (refs.size() == 1 ? "this reference" : "these references") + ". Point " +
+                   (refs.size() == 1 ? "it" : "them") + " at another file first.";
             for (const editor::AssetRef& r : refs)
-                lines.push_back((r.object.empty() ? std::string("Scene settings") : r.object) + "  \xc2\xb7  " + r.field + "  \xc2\xb7  " + r.scene);
+                lines.push_back((r.object.empty() ? std::string("Scene settings") : r.object) + "  \xc2\xb7  " +
+                                r.field + "  \xc2\xb7  " + r.scene);
         }
     }
     text(dl, ImVec2(o.x, y), f.semibold, type::title, color::text, fit(f.semibold, type::title, title, inner).c_str());
@@ -214,11 +217,14 @@ void AssetBrowser::prompt(editor::Document& doc) {
     if (!lines.empty()) {
         y += space::xs;
         const size_t maxLines = 6;
-        const float boxH = static_cast<float>(std::min(lines.size(), maxLines + (lines.size() > maxLines ? 1 : 0))) * 20.0f + space::sm * 2;
+        const float boxH =
+            static_cast<float>(std::min(lines.size(), maxLines + (lines.size() > maxLines ? 1 : 0))) * 20.0f +
+            space::sm * 2;
         dl->AddRectFilled(ImVec2(o.x, y), ImVec2(o.x + inner, y + boxH), color::field, radius::field);
         float ly = y + space::sm;
         for (size_t i = 0; i < lines.size() && i < maxLines; ++i, ly += 20)
-            text(dl, ImVec2(o.x + space::sm, ly), f.regular, type::label, color::text, fit(f.regular, type::label, lines[i], inner - space::md).c_str());
+            text(dl, ImVec2(o.x + space::sm, ly), f.regular, type::label, color::text,
+                 fit(f.regular, type::label, lines[i], inner - space::md).c_str());
         if (lines.size() > maxLines)
             text(dl, ImVec2(o.x + space::sm, ly), f.regular, type::label, color::textFaint,
                  ("and " + std::to_string(lines.size() - maxLines) + " more").c_str());
@@ -230,12 +236,16 @@ void AssetBrowser::prompt(editor::Document& doc) {
     float bx = o.x + inner;
     if (m_ask == Ask::Delete) {
         bx -= width("Delete");
-        if (button("delete", ImVec2(bx, y), nullptr, "Delete", ButtonKind::Primary) || ImGui::IsKeyPressed(ImGuiKey_Enter, false)) done = 1;
-        if (button("cancel", ImVec2(o.x, y), nullptr, "Cancel", ButtonKind::Ghost) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) done = 2;
+        if (button("delete", ImVec2(bx, y), nullptr, "Delete", ButtonKind::Primary) ||
+            ImGui::IsKeyPressed(ImGuiKey_Enter, false))
+            done = 1;
+        if (button("cancel", ImVec2(o.x, y), nullptr, "Cancel", ButtonKind::Ghost) ||
+            ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+            done = 2;
     } else {
         bx -= width("OK");
-        if (button("ok", ImVec2(bx, y), nullptr, "OK", ButtonKind::Primary) || ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
-            ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+        if (button("ok", ImVec2(bx, y), nullptr, "OK", ButtonKind::Primary) ||
+            ImGui::IsKeyPressed(ImGuiKey_Enter, false) || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
             done = 2;
         const editor::AssetRef* inScene = nullptr;
         for (const editor::AssetRef& r : refs)
@@ -255,7 +265,8 @@ void AssetBrowser::prompt(editor::Document& doc) {
         ImGui::CloseCurrentPopup();
         if (done == 1) {
             const std::string name = e->name;
-            editor::AssetOp op = editor::applyAssetPlan(doc, m_index, m_openScene, editor::planDelete(m_index, m_refs, e->path, m_openScene));
+            editor::AssetOp op = editor::applyAssetPlan(doc, m_index, m_openScene,
+                                                        editor::planDelete(m_index, m_refs, e->path, m_openScene));
             if (!op.error.empty()) op.error = "Could not delete " + name + ": " + op.error;
             after(doc, op, "Moved " + name + " to the project's .trash folder (Ctrl+Z brings it back)");
             if (op.error.empty()) m_selected.clear();

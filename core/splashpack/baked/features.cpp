@@ -13,7 +13,8 @@ std::optional<float> terrainFloor(const ExpObject& e, float gte, float x, float 
     const HeightmapOut& h = *e.heightmap;
     const Vec3 at = e.flat->worldPosition;
     const double unit = gte / 4096.0;
-    const double gx = ((x - at.x) / unit - h.originX) * 65536.0 / h.cellX, gz = ((z - at.z) / unit - h.originZ) * 65536.0 / h.cellZ;
+    const double gx = ((x - at.x) / unit - h.originX) * 65536.0 / h.cellX,
+                 gz = ((z - at.z) / unit - h.originZ) * 65536.0 / h.cellZ;
     if (!(gx >= 0) || !(gz >= 0) || gx > h.cells || gz > h.cells) return std::nullopt;
     const int cx = std::min(int(gx), h.cells - 1), cz = std::min(int(gz), h.cells - 1);
     const double fx = gx - cx, fz = gz - cz;
@@ -26,8 +27,8 @@ std::optional<float> terrainFloor(const ExpObject& e, float gte, float x, float 
 // reads their floor from the grid. A region with anything else to walk on just
 // over the terrain (a slab, a rug, a ramp's foot) keeps its plane. What is an
 // agent's height above the ground is a roof, unless the plane is nearer to it.
-void flagTerrainRegions(BakedExport& bk, const std::vector<NavInputObject>& navIn, const std::vector<const ExpObject*>& from,
-                        float agentHeight) {
+void flagTerrainRegions(BakedExport& bk, const std::vector<NavInputObject>& navIn,
+                        const std::vector<const ExpObject*>& from, float agentHeight) {
     const float roof = agentHeight * 0.9f;
     std::vector<const ExpObject*> terrains;
     struct Tri {
@@ -60,7 +61,8 @@ void flagTerrainRegions(BakedExport& bk, const std::vector<NavInputObject>& navI
         auto add = [&](Vec2 p) { points.push_back({p.x + (mid.x - p.x) * 0.02f, p.y + (mid.y - p.y) * 0.02f}); };
         for (const Vec2& v : r.verts) add(v);
         for (int i = 0; i < 144; i++) {
-            const Vec2 p{lo.x + (hi.x - lo.x) * (float(i % 12) + 0.5f) / 12, lo.y + (hi.y - lo.y) * (float(i / 12) + 0.5f) / 12};
+            const Vec2 p{lo.x + (hi.x - lo.x) * (float(i % 12) + 0.5f) / 12,
+                         lo.y + (hi.y - lo.y) * (float(i / 12) + 0.5f) / 12};
             bool in = true;
             for (size_t k = 0; k < r.verts.size() && in; k++) {
                 const Vec2 &a = r.verts[k], &b = r.verts[(k + 1) % r.verts.size()];
@@ -80,7 +82,8 @@ void flagTerrainRegions(BakedExport& bk, const std::vector<NavInputObject>& navI
             const float plane = r.planeA * p.x + r.planeB * p.y + r.planeD;
             std::optional<float> ground;
             for (const ExpObject* e : terrains)
-                if (const auto y = terrainFloor(*e, bk.gte, p.x, p.y); y && (!ground || std::fabs(*y - plane) < std::fabs(*ground - plane)))
+                if (const auto y = terrainFloor(*e, bk.gte, p.x, p.y);
+                    y && (!ground || std::fabs(*y - plane) < std::fabs(*ground - plane)))
                     ground = y;
             const float gap = ground ? std::fabs(*ground - plane) : 0;
             onTerrain = ground && gap <= roof;
@@ -169,26 +172,36 @@ std::optional<ExportResult> buildNavMesh(BakedExport& bk) {
         walkoffBoxes.push_back(b);
         st.walkoffZones.push_back({fo.object->name, int(i), 0});
     }
-    nav = buildNavRegions(navIn, np, playerObj ? playerPos : navObj ? navSpawn : playerPos, res.errors,
-                          {}, walkoffBoxes);
+    nav = buildNavRegions(navIn, np,
+                          playerObj ? playerPos
+                          : navObj  ? navSpawn
+                                    : playerPos,
+                          res.errors, {}, walkoffBoxes);
     for (size_t z = 0; z < st.walkoffZones.size() && z < nav.walkoffEdgesPerZone.size(); z++)
         st.walkoffZones[z].edges = nav.walkoffEdgesPerZone[z];
     if (!res.ok()) return res;
     flagTerrainRegions(bk, navIn, navFrom, np.agentHeight);
-    if (playerObj) bk.navStarts.push_back(playerObj->worldPosition);
-    else if (navObj) bk.navStarts.push_back(navSpawn);
+    if (playerObj)
+        bk.navStarts.push_back(playerObj->worldPosition);
+    else if (navObj)
+        bk.navStarts.push_back(navSpawn);
     for (const FlatObject& fo : flat)
         if (fo.activeInHierarchy && fo.object->active && fo.object->agent) bk.navStarts.push_back(fo.worldPosition);
-    bk.mover = {np.agentRadius, np.agentHeight, np.maxStepHeight, std::max(bk.moveSpeed, bk.sprintSpeed), bk.jumpHeight, bk.gravity};
+    bk.mover = {np.agentRadius, np.agentHeight, np.maxStepHeight, std::max(bk.moveSpeed, bk.sprintSpeed),
+                bk.jumpHeight,  bk.gravity};
     // Everything a bake would take in stands still.
     const std::vector<bool> still = bakedObjects(bk.scene, flat, {});
     std::vector<bool> cover;
     for (const ExpObject* e : navFrom)
-        cover.push_back(still[size_t(e->flat - flat.data())] && (!e->obj->collider || e->obj->collider->kind == ColliderKind::None));
+        cover.push_back(still[size_t(e->flat - flat.data())] &&
+                        (!e->obj->collider || e->obj->collider->kind == ColliderKind::None));
     std::vector<WalkIn> open;
-    if (playerObj) open = walkInFurniture(navIn, cover, nav, [&]() { return reachedRegions(nav, {bk.navStarts.front()}, bk.mover); }, bk.mover);
+    if (playerObj)
+        open = walkInFurniture(
+            navIn, cover, nav, [&]() { return reachedRegions(nav, {bk.navStarts.front()}, bk.mover); }, bk.mover);
     if (!open.empty())
-        res.warnings.push_back(walkInWarning(navFrom[open[0].shell]->obj->name, navFrom[open[0].cover]->obj->name, open.size() - 1));
+        res.warnings.push_back(
+            walkInWarning(navFrom[open[0].shell]->obj->name, navFrom[open[0].cover]->obj->name, open.size() - 1));
     st.navCellSizeAsked = np.cellSize;
     st.navMaxPlaneError = np.maxPlaneError;
     return std::nullopt;
@@ -236,15 +249,15 @@ std::optional<ExportResult> buildNavigation(BakedExport& bk) {
         info.planeDeviation = r.maxPlaneDeviation;
         for (int p = r.portalStart; p < r.portalStart + r.portalCount; p++) {
             const NavPortal& np2 = nav.portals[size_t(p)];
-            info.portals.push_back({np2.neighborRegion, np2.heightDelta,
+            info.portals.push_back({np2.neighborRegion,
+                                    np2.heightDelta,
                                     {np2.a.x, r.planeA * np2.a.x + r.planeB * np2.a.y + r.planeD, np2.a.y},
                                     {np2.b.x, r.planeA * np2.b.x + r.planeB * np2.b.y + r.planeD, np2.b.y}});
         }
     }
     st.navPortals = int(nav.portals.size());
     st.navIslands = roomBoxes(roomObjs).empty();
-    if (st.navWanted && nav.regions.empty())
-        res.warnings.push_back(navEmptyWarning());
+    if (st.navWanted && nav.regions.empty()) res.warnings.push_back(navEmptyWarning());
     if (!agents.empty() && nav.regions.empty())
         res.warnings.push_back(agentNoNavWarning(agents.size() == 1 ? agents[0]->object->name : std::string()));
     return std::nullopt;
@@ -266,8 +279,10 @@ static bool closedMesh(const ExpObject& e) {
         }
         for (int k = 0; k < 3; k++) {
             const Corner &a = c[k], &b = c[(k + 1) % 3];
-            if (a < b) edges[{a, b}]++;
-            else if (b < a) edges[{b, a}]--;
+            if (a < b)
+                edges[{a, b}]++;
+            else if (b < a)
+                edges[{b, a}]--;
         }
     }
     return std::all_of(edges.begin(), edges.end(), [](const auto& edge) { return edge.second == 0; });
@@ -301,13 +316,15 @@ void collectShadows(BakedExport& bk) {
             bool silhouette = e.mc->shadow == ShadowMode::Silhouette;
             if (silhouette && !pooled && parts[e.flat] > 1) {
                 silhouette = false;
-                res.warnings.push_back(e.obj->name +
-                                       ": world streaming cuts it into parts, so it gets a Blob shadow instead of a Silhouette");
+                res.warnings.push_back(
+                    e.obj->name +
+                    ": world streaming cuts it into parts, so it gets a Blob shadow instead of a Silhouette");
             }
             const auto [toWorld, lb] = drawnBounds(e);
             Vec3 lo, hi;
             for (int c = 0; c < 8; c++) {
-                const Vec3 p = toWorld.point(lb.center + Vec3{c & 1 ? lb.extents.x : -lb.extents.x, c & 2 ? lb.extents.y : -lb.extents.y,
+                const Vec3 p = toWorld.point(lb.center + Vec3{c & 1 ? lb.extents.x : -lb.extents.x,
+                                                              c & 2 ? lb.extents.y : -lb.extents.y,
                                                               c & 4 ? lb.extents.z : -lb.extents.z});
                 lo = c == 0 ? p : vmin(lo, p);
                 hi = c == 0 ? p : vmax(hi, p);
@@ -315,9 +332,10 @@ void collectShadows(BakedExport& bk) {
             const float bottom = lo.y, top = hi.y;
             const float size = silhouette ? shadow::silhouetteEdgeFade(hi.x - lo.x, hi.z - lo.z)
                                           : std::clamp(e.mc->shadowSize, shadow::kMinSize, shadow::kMaxSize);
-            const uint8_t mode = !silhouette ? shadow::kModeBlob : closedMesh(e) ? shadow::kModeSilhouetteClosed : shadow::kModeSilhouette;
-            shadows.push_back({uint16_t(oi), mode,
-                               shadow::darknessByte(e.mc->shadowDarkness),
+            const uint8_t mode = !silhouette     ? shadow::kModeBlob
+                                 : closedMesh(e) ? shadow::kModeSilhouetteClosed
+                                                 : shadow::kModeSilhouette;
+            shadows.push_back({uint16_t(oi), mode, shadow::darknessByte(e.mc->shadowDarkness),
                                uint16_t(clampv(roundToInt(size / gte * 4096.f), 1, 65535)),
                                silhouette ? shadow::silhouetteBumpBytes(e.tris.size()) : shadow::kBumpBytes});
             // On a scene with nav, a shadow off it lies flat under the object.
@@ -325,14 +343,17 @@ void collectShadows(BakedExport& bk) {
             // ground, where that is right.
             // Without nav it lies at the bottom of the bounds, which for a Full mesh is a ball's.
             if (st.navOutlines.empty() && facingOf(*e.obj) == Facing::Full)
-                res.warnings.push_back(e.obj->name + ": it faces the camera (Full) and the scene has no navigation floor, so its "
-                                                     "shadow lies under the ball it turns in, which can be below the ground");
+                res.warnings.push_back(e.obj->name +
+                                       ": it faces the camera (Full) and the scene has no navigation floor, so its "
+                                       "shadow lies under the ball it turns in, which can be below the ground");
             const bool staticProp = e.obj->collider && e.obj->collider->kind == ColliderKind::Static;
             if (!st.navOutlines.empty() && !staticProp && !pooled) {
-                if (shadow::floorUnder(e.flat->localToWorld.position(), bottom, top, st.navOutlines, st.navInfo).region < 0)
-                    res.warnings.push_back(e.obj->name + ": its " + (silhouette ? "Silhouette" : "Blob") +
-                                           " shadow has no navigation floor under it where the scene starts, so "
-                                           "it lies flat under the object's bounds until the object moves over the floor");
+                if (shadow::floorUnder(e.flat->localToWorld.position(), bottom, top, st.navOutlines, st.navInfo)
+                        .region < 0)
+                    res.warnings.push_back(
+                        e.obj->name + ": its " + (silhouette ? "Silhouette" : "Blob") +
+                        " shadow has no navigation floor under it where the scene starts, so "
+                        "it lies flat under the object's bounds until the object moves over the floor");
             }
         }
         if (!dropped.empty())
@@ -369,8 +390,8 @@ void collectShine(BakedExport& bk) {
             shiny.push_back(oi);
         }
         if (!dropped.empty())
-            res.warnings.push_back("the scene has more shiny objects than the PS1 draws (" + std::to_string(kMaxSceneShines) +
-                                   "); left out: " + dropped);
+            res.warnings.push_back("the scene has more shiny objects than the PS1 draws (" +
+                                   std::to_string(kMaxSceneShines) + "); left out: " + dropped);
     }
     hasShine = !shiny.empty();
     st.shinyObjects = int(shiny.size());
@@ -401,7 +422,8 @@ std::optional<ExportResult> collectParticles(BakedExport& bk) {
             const ParticleEmitterComponent& pe = *fo.object->particles;
             const std::string where = fo.object->name + ": Particle Emitter";
             const auto& ss = scene.spriteSheets;
-            const auto sit = std::find_if(ss.begin(), ss.end(), [&](const SpriteSheet& s) { return s.name == pe.sheet; });
+            const auto sit =
+                std::find_if(ss.begin(), ss.end(), [&](const SpriteSheet& s) { return s.name == pe.sheet; });
             if (pe.sheet.empty()) {
                 res.errors.push_back(where + " has no sprite sheet: pick the sheet its particles are cut from");
                 continue;
@@ -415,27 +437,32 @@ std::optional<ExportResult> collectParticles(BakedExport& bk) {
             if (!pe.anim.empty()) {
                 size_t global = 0;
                 for (size_t i = 0; i < si; i++) global += ss[i].anims.size();
-                const auto ait = std::find_if(sit->anims.begin(), sit->anims.end(), [&](const SpriteAnim& a) { return a.name == pe.anim; });
+                const auto ait = std::find_if(sit->anims.begin(), sit->anims.end(),
+                                              [&](const SpriteAnim& a) { return a.name == pe.anim; });
                 if (ait == sit->anims.end()) {
-                    res.errors.push_back(where + ": sprite sheet '" + pe.sheet + "' has no animation named '" + pe.anim + "'");
+                    res.errors.push_back(where + ": sprite sheet '" + pe.sheet + "' has no animation named '" +
+                                         pe.anim + "'");
                     continue;
                 }
                 anim = uint8_t(global + size_t(ait - sit->anims.begin()));
             } else if (spriteTextures[si] && sit->cellW > 0 && sit->cellH > 0) {
                 const int cells = (spriteTextures[si]->width / sit->cellW) * (spriteTextures[si]->height / sit->cellH);
                 if (pe.cell >= cells)
-                    res.errors.push_back(where + ": cell " + std::to_string(pe.cell) + " is outside sprite sheet '" + pe.sheet +
-                                         "' (" + std::to_string(cells) + " cells)");
+                    res.errors.push_back(where + ": cell " + std::to_string(pe.cell) + " is outside sprite sheet '" +
+                                         pe.sheet + "' (" + std::to_string(cells) + " cells)");
             }
             if (pe.maxParticles > particles::kMaxPerEmitter)
-                res.errors.push_back(where + ": " + std::to_string(pe.maxParticles) + " particles, psxsplash holds at most " +
+                res.errors.push_back(where + ": " + std::to_string(pe.maxParticles) +
+                                     " particles, psxsplash holds at most " +
                                      std::to_string(particles::kMaxPerEmitter) + " per emitter");
             if (!names.insert(fo.object->name).second)
                 res.warnings.push_back("two particle emitters are on objects named '" + fo.object->name +
                                        "': Particles.Find and the Blocks reach only the first");
-            const auto ex = std::find_if(exporters.begin(), exporters.end(), [&](const ExpObject& e) { return e.obj == fo.object; });
+            const auto ex = std::find_if(exporters.begin(), exporters.end(),
+                                         [&](const ExpObject& e) { return e.obj == fo.object; });
             const uint16_t go = ex == exporters.end() ? particles::kNoObject : uint16_t(ex - exporters.begin());
-            emitters.push_back(particles::particleRecord(fo.object->name, pe, fo.localToWorld, gte, uint8_t(si), anim, go));
+            emitters.push_back(
+                particles::particleRecord(fo.object->name, pe, fo.localToWorld, gte, uint8_t(si), anim, go));
             const particles::Record& r = emitters.back();
             if (double(pe.rate) * pe.lifetime > double(r.maxParticles) + 0.5 && pe.loop)
                 res.warnings.push_back(where + ": " + gnum(pe.rate) + " a second for " + gnum(pe.lifetime) +
@@ -505,13 +532,17 @@ void sizeBumpAllocator(BakedExport& bk) {
     uint32_t terrainBytes = 0;
     for (const ExpObject& e : exporters)
         if (e.heightmap) {
-            const bool masked = std::any_of(e.heightmap->layer.begin(), e.heightmap->layer.end(), [&](const HeightmapOut::Layer& l) {
-                return l.texture >= 0 && foggedByMask(*e.finalTextures[size_t(l.texture)], vram);
-            });
+            const bool masked =
+                std::any_of(e.heightmap->layer.begin(), e.heightmap->layer.end(), [&](const HeightmapOut::Layer& l) {
+                    return l.texture >= 0 && foggedByMask(*e.finalTextures[size_t(l.texture)], vram);
+                });
             terrainQuads += e.heightmap->maxQuads;
-            const bool plain = std::any_of(e.heightmap->layer.begin(), e.heightmap->layer.end(), [](const HeightmapOut::Layer& l) { return l.texture < 0; });
-            terrainBytes += uint32_t(e.heightmap->maxQuads) *
-                            (!fades ? 52 : masked ? 4 * kFragTexturedTri : plain ? 2 * (kFragTexturedTri + kFragGouraudTri) : 88);
+            const bool plain = std::any_of(e.heightmap->layer.begin(), e.heightmap->layer.end(),
+                                           [](const HeightmapOut::Layer& l) { return l.texture < 0; });
+            terrainBytes += uint32_t(e.heightmap->maxQuads) * (!fades   ? 52
+                                                               : masked ? 4 * kFragTexturedTri
+                                                               : plain  ? 2 * (kFragTexturedTri + kFragGouraudTri)
+                                                                        : 88);
         }
     // It stops at the last eighth of the buffer (Renderer::renderTerrainPatch).
     // maxQuads is what a view can show, so Auto keeps room for all of it.
@@ -537,7 +568,7 @@ void sizeBumpAllocator(BakedExport& bk) {
         if (streamTotal > 0) st.trianglesInView += (st.streamDrawTris * streamShiny + streamTotal - 1) / streamTotal;
     }
     st.bumpAllocatorSize = scene.settings.bumpAllocatorSize > 0 ? (uint32_t(scene.settings.bumpAllocatorSize) + 3) & ~3u
-                                                                 : st.bumpAllocatorAuto;
+                                                                : st.bumpAllocatorAuto;
 }
 
 }  // namespace baked_export

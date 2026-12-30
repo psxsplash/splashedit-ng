@@ -1,5 +1,3 @@
-#include "editor/timeline_view.hh"
-
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -8,8 +6,9 @@
 #include <set>
 
 #include "editor/document.hh"
-#include "timelineevents.hh"
 #include "editor/timeline/view_internal.hh"
+#include "editor/timeline_view.hh"
+#include "timelineevents.hh"
 #include "ui/icons.h"
 #include "ui/theme.h"
 #include "ui/widgets.h"
@@ -20,7 +19,8 @@ namespace timeline_detail {
 
 ImU32 trackColor(TrackType t) {
     const int v = int(t);
-    if (t == TrackType::CameraPosition || t == TrackType::CameraRotation || t == TrackType::CameraH) return rgb(0x5ccfe0);
+    if (t == TrackType::CameraPosition || t == TrackType::CameraRotation || t == TrackType::CameraH)
+        return rgb(0x5ccfe0);
     if (v >= 5 && v <= 9) return rgb(0xd98ad2);
     if (splash::isScreenTrack(t)) return rgb(0xe8a33c);
     if (t == TrackType::ParticleEvent) return rgb(0xf0d060);
@@ -38,7 +38,8 @@ std::string fmtValue(const editor::Document& doc, TrackType t, const KeyValue& v
     if (t == TrackType::RoomVisible) {
         const int r = int(std::lround(v[0]));
         const std::vector<std::string> rooms = editor::roomNames(doc);
-        std::string s = (r >= 0 && r < int(rooms.size()) ? rooms[size_t(r)] : "Room " + std::to_string(r)) + (v[1] > 0.5f ? " shown" : " hidden");
+        std::string s = (r >= 0 && r < int(rooms.size()) ? rooms[size_t(r)] : "Room " + std::to_string(r)) +
+                        (v[1] > 0.5f ? " shown" : " hidden");
         return v[2] > 0.5f ? s + ", forced" : s;
     }
     if (t == TrackType::LuaEvent) {
@@ -109,7 +110,8 @@ bool transport(const char* id, ImRect r, int shape, const char* tip, bool on) {
     ImDrawList* dl = ImGui::GetWindowDrawList();
     Hit h = interact(id, r);
     if (on || h.hover > 0)
-        dl->AddRectFilled(r.Min, r.Max, on ? color::active : withAlpha(color::hover, int(255 * h.hover)), radius::button);
+        dl->AddRectFilled(r.Min, r.Max, on ? color::active : withAlpha(color::hover, int(255 * h.hover)),
+                          radius::button);
     if (tip) tooltip(tip);
     const ImVec2 c = r.GetCenter();
     const ImU32 col = lerpColor(color::textDim, color::text, std::max(h.hover, on ? 1.0f : 0.0f));
@@ -130,7 +132,6 @@ void diamond(ImDrawList* dl, ImVec2 c, float s, ImU32 fill, ImU32 edge, float th
     dl->AddConvexPolyFilled(p, 4, fill);
     dl->AddPolyline(p, 4, edge, ImDrawFlags_Closed, thick);
 }
-
 
 std::vector<int>& eventsOf(editor::Selection& s, Item::Kind k) { return k == Item::Audio ? s.audio : s.skin; }
 

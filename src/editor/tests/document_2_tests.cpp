@@ -41,7 +41,8 @@ void testClearAssetField() {
     CHECK(editor::assetFieldFile(d, F::Lua, {2}).empty());
 
     // Clear `f`, then undo and redo: `get` reads the field.
-    auto cycle = [&](F f, const editor::ObjectPath& p, int index, const std::function<std::string()>& get, const std::string& was) {
+    auto cycle = [&](F f, const editor::ObjectPath& p, int index, const std::function<std::string()>& get,
+                     const std::string& was) {
         const size_t steps = d.historySize();
         CHECK(get() == was);
         CHECK(editor::clearAssetField(d, f, p, index));
@@ -184,8 +185,10 @@ void testPick() {
     // Without the cull both faces pick, as before.
     hit = editor::pickNearest({{-0.5f, -0.5f, 1}, {0, 0, 1}}, tri);
     CHECK(hit && hit->object == 4 && near(hit->t, 1));
-    CHECK(editor::rayTriangle({{-0.5f, -0.5f, -5}, {0, 0, 1}}, tri.positions[0], tri.positions[1], tri.positions[2], true));
-    CHECK(!editor::rayTriangle({{-0.5f, -0.5f, 5}, {0, 0, -1}}, tri.positions[0], tri.positions[1], tri.positions[2], true));
+    CHECK(editor::rayTriangle({{-0.5f, -0.5f, -5}, {0, 0, 1}}, tri.positions[0], tri.positions[1], tri.positions[2],
+                              true));
+    CHECK(!editor::rayTriangle({{-0.5f, -0.5f, 5}, {0, 0, -1}}, tri.positions[0], tri.positions[1], tri.positions[2],
+                               true));
 
     // Nearest of two: a second box behind the first along the ray, added
     // first and last so the order in the soup cannot decide.
@@ -213,8 +216,12 @@ void testTriggerWorldBox() {
     o.trigger = splash::TriggerComponent{};
     o.trigger->size = {2, 4, 6};
     const float s45 = std::sqrt(0.5f);
-    splash::FlatObject fo{&o, {1, 2, 3}, splash::Quat{0, s45, 0, s45}, {1, 1, 1},
-                          splash::Mat34::trs({1, 2, 3}, splash::Quat{0, s45, 0, s45}, {1, 1, 1}), true};
+    splash::FlatObject fo{&o,
+                          {1, 2, 3},
+                          splash::Quat{0, s45, 0, s45},
+                          {1, 1, 1},
+                          splash::Mat34::trs({1, 2, 3}, splash::Quat{0, s45, 0, s45}, {1, 1, 1}),
+                          true};
     splash::Vec3 mn, mx;
     splash::triggerWorldBox(fo, &mn, &mx);
     auto near = [](splash::Vec3 a, splash::Vec3 b) {
@@ -269,12 +276,12 @@ void testTriggerIndexMatchesExport() {
     editor::Document d;
     d.reset(sc);
     auto shown = [&](const editor::ObjectPath& p) { return splash::exportedTriggerIndex(d.scene(), d.object(p)); };
-    CHECK(shown({0, 0}) == 0);  // Door
-    CHECK(shown({3}) == 1);     // Gate
-    CHECK(shown({4}) == 2);     // Pit
-    CHECK(shown({1}) == -1);    // Off: not exported
-    CHECK(shown({2, 0}) == -1); // Hidden: its parent is off
-    CHECK(shown({0}) == -1);    // Hall: no Trigger
+    CHECK(shown({0, 0}) == 0);   // Door
+    CHECK(shown({3}) == 1);      // Gate
+    CHECK(shown({4}) == 2);      // Pit
+    CHECK(shown({1}) == -1);     // Off: not exported
+    CHECK(shown({2, 0}) == -1);  // Hidden: its parent is off
+    CHECK(shown({0}) == -1);     // Hall: no Trigger
 
     // What the export writes: the trigger records after the header, the Lua
     // table, the game objects and the colliders (tests/splashdiff.py's walk).
@@ -297,7 +304,8 @@ void testTriggerIndexMatchesExport() {
     // Each record's box centre on X tells its object: Gate -40, Pit 0, Door +40.
     std::vector<std::string> written;
     int64_t far = 0;
-    for (unsigned i = 0; i < count; i++) far = std::max<int64_t>(far, std::abs(int64_t(i32(start + i * 32)) + i32(start + i * 32 + 12)));
+    for (unsigned i = 0; i < count; i++)
+        far = std::max<int64_t>(far, std::abs(int64_t(i32(start + i * 32)) + i32(start + i * 32 + 12)));
     for (unsigned i = 0; i < count; i++) {
         const size_t at = start + i * 32;
         CHECK(int16_t(u16(at + 24)) == -1 && u16(at + 26) == 0 && i32(at + 28) == 0);  // no script, the pad
@@ -306,9 +314,9 @@ void testTriggerIndexMatchesExport() {
     }
     CHECK((written == std::vector<std::string>{"Door", "Gate", "Pit"}));
     for (const char* name : {"Door", "Gate", "Pit"}) {
-        const editor::ObjectPath p = std::string(name) == "Door" ? editor::ObjectPath{0, 0}
+        const editor::ObjectPath p = std::string(name) == "Door"   ? editor::ObjectPath{0, 0}
                                      : std::string(name) == "Gate" ? editor::ObjectPath{3}
-                                                                    : editor::ObjectPath{4};
+                                                                   : editor::ObjectPath{4};
         const int i = shown(p);
         CHECK(i >= 0 && size_t(i) < written.size() && written[size_t(i)] == name);
     }
@@ -375,12 +383,12 @@ void testFileCache() {
     CHECK(cache.get(f, read) == "missing" && cache.reads() == 1);
     CHECK(cache.get(f, read) == "missing" && cache.reads() == 1);  // still not there: not read again
     write("abc");
-    CHECK(cache.get(f, read) == "abc" && cache.reads() == 2);      // it appeared
+    CHECK(cache.get(f, read) == "abc" && cache.reads() == 2);  // it appeared
     for (int i = 0; i < 5; i++) CHECK(cache.get(f, read) == "abc");
-    CHECK(cache.reads() == 2);                                       // unchanged: kept
+    CHECK(cache.reads() == 2);  // unchanged: kept
     write("abcdef");
-    CHECK(cache.get(f, read) == "abcdef" && cache.reads() == 3);   // written: read again
-    write("ABCDEF");                                                 // same size: the time tells
+    CHECK(cache.get(f, read) == "abcdef" && cache.reads() == 3);  // written: read again
+    write("ABCDEF");                                              // same size: the time tells
     fs::last_write_time(f, fs::last_write_time(f) + std::chrono::seconds(2));
     CHECK(cache.get(f, read) == "ABCDEF" && cache.reads() == 4);
     fs::remove(f);

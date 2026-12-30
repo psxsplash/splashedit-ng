@@ -1,6 +1,6 @@
 #include <bit>
-#include <cmath>
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -10,13 +10,15 @@
 #include <iterator>
 #include <random>
 #include <stdexcept>
-#include <vector>
 #include <string>
+#include <vector>
 
-#include "luacompile.hh"
+#include "../common.h"
+#include "../parser.h"
 #include "audio.hh"
 #include "blocks.hh"
 #include "budget.hh"
+#include "commands.h"
 #include "disc.hh"
 #include "font.hh"
 #include "gpu_raster.hh"
@@ -24,15 +26,12 @@
 #include "import.hh"
 #include "licencesim.hh"
 #include "licencetmd.hh"
+#include "luacompile.hh"
 #include "player.hh"
-#include "webexport.hh"
 #include "splashpack.hh"
 #include "texture.hh"
 #include "unity_import.hh"
-
-#include "../common.h"
-#include "../parser.h"
-#include "commands.h"
+#include "webexport.hh"
 
 namespace fs = std::filesystem;
 
@@ -49,10 +48,14 @@ int cmdTexstats(int argc, char** argv) {
     splash::BitDepth depth = splash::BitDepth::Bpp8;
     if (bppArg) {
         std::string v = args::get(bppArg);
-        if (v == "4") depth = splash::BitDepth::Bpp4;
-        else if (v == "8") depth = splash::BitDepth::Bpp8;
-        else if (v == "16") depth = splash::BitDepth::Bpp16;
-        else return usage();
+        if (v == "4")
+            depth = splash::BitDepth::Bpp4;
+        else if (v == "8")
+            depth = splash::BitDepth::Bpp8;
+        else if (v == "16")
+            depth = splash::BitDepth::Bpp16;
+        else
+            return usage();
     }
     const bool cutout = cutoutArg;
     const std::string outPng = args::get(outArg);

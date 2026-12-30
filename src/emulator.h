@@ -11,7 +11,7 @@
 struct SDL_Process;
 
 class Emulator {
-public:
+  public:
     Emulator() = default;
     Emulator(const Emulator&) = delete;
     Emulator& operator=(const Emulator&) = delete;
@@ -51,7 +51,7 @@ public:
     // Adds a line of the editor's own to the output, as if printed (start() clears it).
     void note(const std::string& line);
 
-private:
+  private:
     bool launch(const std::vector<std::string>& cmd, const char* dir, bool shell, std::string* error);
     void killTree(bool force);
     void hangUp();

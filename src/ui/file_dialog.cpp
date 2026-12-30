@@ -39,7 +39,8 @@ void SDLCALL answered(void*, const char* const* files, int filter) {
 }
 
 // Takes the gate and settles the folder; false when another dialog is open.
-bool begin(const char* kind, SDL_DialogFileCallback callback, void* userdata, const char* defaultLocation, std::string* folder) {
+bool begin(const char* kind, SDL_DialogFileCallback callback, void* userdata, const char* defaultLocation,
+           std::string* folder) {
     if (!g_gate.enter()) {
         std::printf("file dialog: refused %s, one is open\n", kind);
         std::fflush(stdout);
@@ -73,8 +74,9 @@ void setFileDialogFolder(const std::string& utf8Folder) {
 
 bool fileDialogOpen() { return g_gate.open(); }
 
-bool showOpenFileDialog(const char* kind, SDL_DialogFileCallback callback, void* userdata, const SDL_DialogFileFilter* filters,
-                        int nfilters, const char* defaultLocation, bool allowMany) {
+bool showOpenFileDialog(const char* kind, SDL_DialogFileCallback callback, void* userdata,
+                        const SDL_DialogFileFilter* filters, int nfilters, const char* defaultLocation,
+                        bool allowMany) {
     std::string folder;
     if (!begin(kind, callback, userdata, defaultLocation, &folder)) return false;
     if (const char* file = picked()) {
@@ -88,15 +90,16 @@ bool showOpenFileDialog(const char* kind, SDL_DialogFileCallback callback, void*
     return true;
 }
 
-bool showSaveFileDialog(const char* kind, SDL_DialogFileCallback callback, void* userdata, const SDL_DialogFileFilter* filters,
-                        int nfilters, const char* defaultLocation) {
+bool showSaveFileDialog(const char* kind, SDL_DialogFileCallback callback, void* userdata,
+                        const SDL_DialogFileFilter* filters, int nfilters, const char* defaultLocation) {
     std::string folder;
     if (!begin(kind, callback, userdata, defaultLocation, &folder)) return false;
     if (!held()) SDL_ShowSaveFileDialog(answered, nullptr, g_window, filters, nfilters, orNull(folder));
     return true;
 }
 
-bool showOpenFolderDialog(const char* kind, SDL_DialogFileCallback callback, void* userdata, const char* defaultLocation, bool allowMany) {
+bool showOpenFolderDialog(const char* kind, SDL_DialogFileCallback callback, void* userdata,
+                          const char* defaultLocation, bool allowMany) {
     std::string folder;
     if (!begin(kind, callback, userdata, defaultLocation, &folder)) return false;
     if (const char* file = picked()) {

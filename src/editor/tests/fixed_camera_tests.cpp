@@ -81,7 +81,8 @@ void testFixedCameraModel() {
     const splash::Scene back = splash::loadScene(dir / "a.scene");
     CHECK(back.objects.size() == 3);
     const splash::FixedCameraComponent& fc = *back.objects[0].fixedCamera;
-    CHECK(fc.h == 150 && fc.layers == 6 && fc.bitDepth == splash::BitDepth::Bpp8 && fc.showAtStart && fc.bake == "bakes/x-Hall_cam.bgbake");
+    CHECK(fc.h == 150 && fc.layers == 6 && fc.bitDepth == splash::BitDepth::Bpp8 && fc.showAtStart &&
+          fc.bake == "bakes/x-Hall_cam.bgbake");
     CHECK(back.objects[1].mesh->keep3dInFixedCameras);
     CHECK(!back.objects[2].mesh->keep3dInFixedCameras);
     CHECK(text.find("\"hidden\": true") != std::string::npos && text.find("\"hidden\": false") == std::string::npos);
@@ -110,8 +111,9 @@ void testFixedCameraModel() {
 
     splash::Object fresh;
     CHECK(editor::cannotAdd(fresh, editor::ComponentKind::FixedCamera).empty());
-    CHECK(editor::addComponent(fresh, editor::ComponentKind::FixedCamera) && fresh.fixedCamera && fresh.fixedCamera->h == 120 &&
-          fresh.fixedCamera->layers == 4 && fresh.fixedCamera->bitDepth == splash::BitDepth::Bpp16 && !fresh.fixedCamera->showAtStart);
+    CHECK(editor::addComponent(fresh, editor::ComponentKind::FixedCamera) && fresh.fixedCamera &&
+          fresh.fixedCamera->h == 120 && fresh.fixedCamera->layers == 4 &&
+          fresh.fixedCamera->bitDepth == splash::BitDepth::Bpp16 && !fresh.fixedCamera->showAtStart);
     CHECK(editor::hasComponent(fresh, editor::ComponentKind::FixedCamera));
     CHECK(std::string(editor::info(editor::ComponentKind::FixedCamera).label) == "Fixed camera");
     CHECK(editor::removeComponent(fresh, editor::ComponentKind::FixedCamera) && !fresh.fixedCamera);
@@ -129,27 +131,27 @@ void testFixedCameraBakedSet() {
         o.mesh->mesh = "meshes/m.mesh";
         return o;
     };
-    s.objects.push_back(mesh("Wall"));                                  // 0 baked
-    s.objects.push_back(mesh("Kept"));                                  // 1 keep 3D
+    s.objects.push_back(mesh("Wall"));  // 0 baked
+    s.objects.push_back(mesh("Kept"));  // 1 keep 3D
     s.objects.back().mesh->keep3dInFixedCameras = true;
-    s.objects.push_back(mesh("Scripted"));                              // 2 script
+    s.objects.push_back(mesh("Scripted"));  // 2 script
     s.objects.back().script.emplace();
-    s.objects.push_back(mesh("Pushed"));                                // 3 dynamic collider
+    s.objects.push_back(mesh("Pushed"));  // 3 dynamic collider
     s.objects.back().collider = splash::ColliderComponent{splash::ColliderKind::Dynamic, false, {}};
-    s.objects.push_back(mesh("Door"));                                  // 4 cutscene target
-    s.objects.push_back(mesh("Hidden"));                                // 5 starts off
+    s.objects.push_back(mesh("Door"));    // 4 cutscene target
+    s.objects.push_back(mesh("Hidden"));  // 5 starts off
     s.objects.back().startActive = false;
-    s.objects.push_back(mesh("Guard"));                                 // 6 agent
+    s.objects.push_back(mesh("Guard"));  // 6 agent
     s.objects.back().agent.emplace();
-    s.objects.push_back(mesh("Floor"));                                 // 7 static collider, baked
+    s.objects.push_back(mesh("Floor"));  // 7 static collider, baked
     s.objects.back().collider = splash::ColliderComponent{splash::ColliderKind::Static, false, {}};
-    splash::Object off = mesh("Off");                                   // 8 not exported
+    splash::Object off = mesh("Off");  // 8 not exported
     off.active = false;
     s.objects.push_back(off);
-    splash::Object empty;                                               // 9 no mesh
+    splash::Object empty;  // 9 no mesh
     empty.name = "Empty";
     s.objects.push_back(empty);
-    s.objects.push_back(mesh("Barrier"));                               // 10 hidden
+    s.objects.push_back(mesh("Barrier"));  // 10 hidden
     s.objects.back().mesh->hidden = true;
     splash::Cutscene cs;
     cs.name = "open";
@@ -217,11 +219,14 @@ void testFixedCameraProjection() {
         // The point itself rounds to 20.12 on the console as well (a mesh
         // vertex does): compare against where that rounded point projects.
         splash::BgScreenPoint spq;
-        CHECK(splash::bgProject(cq, {float(P[0] * 100 / 4096), float(-P[1] * 100 / 4096), float(P[2] * 100 / 4096)}, &spq));
+        CHECK(splash::bgProject(cq, {float(P[0] * 100 / 4096), float(-P[1] * 100 / 4096), float(P[2] * 100 / 4096)},
+                                &spq));
         const double ex = 160 + e.h * v[0] / v[2], ey = 120 + e.h * v[1] / v[2];
         if (std::abs(ex - spq.x) >= 0.05 || std::abs(ey - spq.y) >= 0.05)
-            std::fprintf(stderr, "projection: point %g,%g,%g engine %.4f,%.4f (z %.1f) bake %.4f,%.4f (z %.1f) unrounded %.4f,%.4f\n", p.x, p.y,
-                         p.z, ex, ey, v[2], spq.x, spq.y, spq.sz, sp.x, sp.y);
+            std::fprintf(
+                stderr,
+                "projection: point %g,%g,%g engine %.4f,%.4f (z %.1f) bake %.4f,%.4f (z %.1f) unrounded %.4f,%.4f\n",
+                p.x, p.y, p.z, ex, ey, v[2], spq.x, spq.y, spq.sz, sp.x, sp.y);
         CHECK(std::abs(ex - spq.x) < 0.05);
         CHECK(std::abs(ey - spq.y) < 0.05);
         CHECK(std::abs(v[2] - spq.sz) < 1.0);
@@ -265,7 +270,8 @@ void testFixedCameraProjection() {
     splash::Object po;
     po.name = "p";
     const splash::BgFixedObject fpo = splash::bgFixedObject(bgtest::flatAt(po, {3, 1.8f, 4}, {}), 100);
-    CHECK((fpo.pos == std::array<int32_t, 3>{123, -74, 164}) && fpo.rot[0] == 4096 && fpo.rot[4] == 4096 && fpo.rot[1] == 0);
+    CHECK((fpo.pos == std::array<int32_t, 3>{123, -74, 164}) && fpo.rot[0] == 4096 && fpo.rot[4] == 4096 &&
+          fpo.rot[1] == 0);
 }
 
 // Layers: equal-count bands over the pixels that are neither sky nor ground,
@@ -303,7 +309,8 @@ void testFixedCameraLayers() {
     }
     // A cap of 2: the closest neighbours merge (the three wall runs), at the nearer depth.
     const std::vector<splash::BgLayerTile> two = splash::cutLayerTiles(d, 2, 20);
-    CHECK(two.size() == 2 && two[0].nearSZ == 300 && two[1].nearSZ == 360 && two[1].farSZ == 420 && two[1].pixels == 8 * T);
+    CHECK(two.size() == 2 && two[0].nearSZ == 300 && two[1].nearSZ == 360 && two[1].farSZ == 420 &&
+          two[1].pixels == 8 * T);
     CHECK(splash::cutLayerTiles(d, 0, 20).empty());
     CHECK(splash::cutLayerTiles(std::vector<uint16_t>(d.size(), 0), 4, 20).empty());
     // A character 0.3 m deep standing 0.2 m in front of the wall (SZ 352..364 at
@@ -320,7 +327,8 @@ void testFixedCameraLayers() {
     CHECK(sheets.size() == 1 && sheets[0].width == 256 && sheets[0].height == 32);
     CHECK(at[17].sheet == 0 && at[17].u == 16 && at[17].v == 16);
     // Spot (16,16), texel (0,0) is the pillar's (opaque), texel (8,0) is not this tile's.
-    CHECK(sheets[0].pixels[size_t(32 - 1 - 16) * 256 + 16].a == 1.f && sheets[0].pixels[size_t(32 - 1 - 16) * 256 + 24].a == 0.f);
+    CHECK(sheets[0].pixels[size_t(32 - 1 - 16) * 256 + 16].a == 1.f &&
+          sheets[0].pixels[size_t(32 - 1 - 16) * 256 + 24].a == 0.f);
     std::vector<splash::BgLayerTile> lots(300, tiles[0]);
     CHECK(splash::layerSheets(img, lots, &at).size() == 2 && at[299].sheet == 1 && at[299].v == 32);
 
@@ -334,7 +342,8 @@ void testFixedCameraLayers() {
         for (int y = 0; y < H; y++)
             for (int x = 0; x < W; x++) {
                 const float a = (x + 0.5f - 160) / c.h, b = -(y + 0.5f - 120) / c.h;
-                const splash::Vec3 dir{c.forward.x + c.right.x * a + c.up.x * b, c.forward.y + c.right.y * a + c.up.y * b,
+                const splash::Vec3 dir{c.forward.x + c.right.x * a + c.up.x * b,
+                                       c.forward.y + c.right.y * a + c.up.y * b,
                                        c.forward.z + c.right.z * a + c.up.z * b};
                 const float t = hit(c.position, dir);
                 if (t > 0) d[size_t(y) * W + x] = t * 4096 / c.gte;  // forward.dir == 1: t is the view depth
@@ -342,14 +351,16 @@ void testFixedCameraLayers() {
         return d;
     };
     const splash::BgCamera down = splash::bgCamera(bgtest::flatAt(o, {0, 2, 0}, bgtest::yawPitch(0, 30)), 100);
-    const std::vector<float> floorSz = render(down, [](splash::Vec3 p, splash::Vec3 d) { return d.y < 0 ? -p.y / d.y : -1.f; });
+    const std::vector<float> floorSz =
+        render(down, [](splash::Vec3 p, splash::Vec3 d) { return d.y < 0 ? -p.y / d.y : -1.f; });
     const std::vector<uint8_t> g1 = splash::groundPixels(floorSz, down);
     int seen = 0, up = 0;
     for (size_t i = 0; i < floorSz.size(); i++)
         if (floorSz[i] >= 0) seen++, up += g1[i];
     CHECK(seen > 1000 && up > seen * 9 / 10);
     const splash::BgCamera level = splash::bgCamera(bgtest::flatAt(o, {0, 1, 0}, {}), 100);
-    const std::vector<float> wallSz = render(level, [](splash::Vec3 p, splash::Vec3 d) { return d.z > 0 ? (6 - p.z) / d.z : -1.f; });
+    const std::vector<float> wallSz =
+        render(level, [](splash::Vec3 p, splash::Vec3 d) { return d.z > 0 ? (6 - p.z) / d.z : -1.f; });
     const std::vector<uint8_t> g2 = splash::groundPixels(wallSz, level);
     CHECK(std::count(g2.begin(), g2.end(), uint8_t(1)) == 0);
 }
@@ -382,13 +393,15 @@ void testFixedCameraBakeFiles() {
     std::error_code ec;
     CHECK(fs::exists(dir / "t.png") && fs::file_size(dir / "t.depth", ec) == size_t(W) * H * 2);
     const splash::BgBake r = splash::readBake(dir / "t.bgbake");
-    CHECK(r.hash == "0badf00d" && r.h == 130 && r.occluders == b.occluders && r.image == "t.png" && r.depth == "t.depth");
+    CHECK(r.hash == "0badf00d" && r.h == 130 && r.occluders == b.occluders && r.image == "t.png" &&
+          r.depth == "t.depth");
     const splash::BgBakePixels px = splash::readBakePixels(dir / "t.bgbake", r);
     CHECK(px.depth == depth && r.tops == "t.tops" && px.tops == tops);
     // Image rows are bottom-up: the top-left pixel is the last row's first.
     CHECK(std::lround(px.image.pixels[size_t(H - 1) * W + 3].r * 255) == 3);
     const std::vector<splash::BgTileImage> cols = splash::backgroundTiles(px.image);
-    CHECK(cols.size() == 2 && cols[0].image.width == 256 && cols[1].x == 256 && cols[1].image.width == 64 && cols[1].image.height == 240);
+    CHECK(cols.size() == 2 && cols[0].image.width == 256 && cols[1].x == 256 && cols[1].image.width == 64 &&
+          cols[1].image.height == 240);
     CHECK(splash::bakePathFor("courtyard", "Hall cam/1") == "bakes/courtyard-Hall_cam_1.bgbake");
     // A truncated depth file is refused.
     { std::ofstream(dir / "t.depth", std::ios::binary) << "xx"; }
@@ -419,9 +432,12 @@ void testFixedCameraPalette() {
     for (int y = 0; y < H; y++)
         for (int x = 0; x < W; x++) {
             splash::Image::Px& p = img.pixels[size_t(y) * W + x];
-            if (y < H / 2) p = {5 / 255.f, 4 / 255.f, 8 / 255.f, 1.f};
-            else if (x < 256) p = {x / 400.f, x / 500.f + (y - H / 2) / 300.f, 0.1f, 1.f};
-            else p = {0.4f + (x - 256) / 128.f, 0.1f, (y - H / 2) / 130.f, 1.f};
+            if (y < H / 2)
+                p = {5 / 255.f, 4 / 255.f, 8 / 255.f, 1.f};
+            else if (x < 256)
+                p = {x / 400.f, x / 500.f + (y - H / 2) / 300.f, 0.1f, 1.f};
+            else
+                p = {0.4f + (x - 256) / 128.f, 0.1f, (y - H / 2) / 130.f, 1.f};
             if (y >= 200 && x >= 240 && x < 250) p = {0, 0, 0, 1.f};
             if (y >= 200 && x >= 250 && x < 270) p.a = 0.f;  // an image edited elsewhere: no hole comes of it
         }
@@ -440,7 +456,8 @@ void testFixedCameraPalette() {
             const splash::Image back = splash::decodeTexture(t);
             for (size_t i = 0; i < cut.pixels.size(); i++) {
                 const splash::Image::Px &a = cut.pixels[i], &b = back.pixels[i];
-                if (cutout && a.a == 0.f ? b.a != 0.f : b.a != 1.f || a.r != b.r || a.g != b.g || a.b != b.b) return false;
+                if (cutout && a.a == 0.f ? b.a != 0.f : b.a != 1.f || a.r != b.r || a.g != b.g || a.b != b.b)
+                    return false;
             }
             return true;
         };
@@ -478,7 +495,10 @@ void testFixedCameraPack() {
     fs::create_directories(dir);
     fs::copy(src / "examples" / "courtyard", project, fs::copy_options::recursive);
     // The scene's script can reach Crate (3) by name: it must stay 3D.
-    { std::ofstream(project / "scripts" / "game_logic.lua", std::ios::app) << "\nlocal kept = Entity.Find(\"Crate (3)\")\n"; }
+    {
+        std::ofstream(project / "scripts" / "game_logic.lua", std::ios::app)
+            << "\nlocal kept = Entity.Find(\"Crate (3)\")\n";
+    }
     splash::Scene scene = splash::loadScene(project / "courtyard.scene");
 
     const splash::ExportResult plain = splash::exportSplashpack(scene, project, dir / "plain.splashpack");
@@ -517,7 +537,8 @@ void testFixedCameraPack() {
         b.image = "yard.png";
         b.depth = "yard.depth";
         b.h = 120;
-        b.hash = splash::hashHex(splash::bakeHash(scene, flats, *fo, named, [&](const std::string& p) { return bgtest::fnvFile(project / p); }));
+        b.hash = splash::hashHex(splash::bakeHash(scene, flats, *fo, named,
+                                                  [&](const std::string& p) { return bgtest::fnvFile(project / p); }));
         if (!tops.empty()) b.tops = "yard.tops";
         splash::writeBake(project / "bakes" / "yard.bgbake", b, rgba, depth, tops);
     };
@@ -552,9 +573,9 @@ void testFixedCameraPack() {
     CHECK(rd16(b, tilesAt + 6) == 240 && bgtest::rdi16(b, tilesAt + 20) == 256);
     for (int t = 0; t < 2; t++) {
         const size_t at = tilesAt + size_t(t) * 20;
-        CHECK(uint8_t(b[at + 16]) == 2);                                  // 16 bpp
-        CHECK(uint8_t(b[at + 12]) * 64 >= 320);                           // page past framebuffer 0
-        CHECK(uint8_t(b[at + 14]) + rd16(b, at + 4) <= 256);              // u + w inside the page
+        CHECK(uint8_t(b[at + 16]) == 2);                      // 16 bpp
+        CHECK(uint8_t(b[at + 12]) * 64 >= 320);               // page past framebuffer 0
+        CHECK(uint8_t(b[at + 14]) + rd16(b, at + 4) <= 256);  // u + w inside the page
     }
     // Layer tiles: 16x16 sprites at their cells, each with its own nearest depth
     // (offset 18), cut out of one sheet in a page past framebuffer 0.
@@ -567,9 +588,10 @@ void testFixedCameraPack() {
         CHECK(uint8_t(b[at + 12]) * 64 >= 320 && uint8_t(b[at + 16]) == 2);
     }
     CHECK(uint8_t(b[layersAt + 20 + 14]) == uint8_t(b[layersAt + 14]) + 16);  // the next spot in the sheet
-    CHECK(rd16(b, tilesAt + 18) == 0);                                         // the image has no depth
+    CHECK(rd16(b, tilesAt + 18) == 0);                                        // the image has no depth
     CHECK(r.stats.backgroundInfo.size() == 1 && r.stats.backgroundInfo[0].keptForScripts.size() == 1 &&
-          r.stats.backgroundInfo[0].keptForScripts[0] == std::make_pair(std::string("Crate (3)"), std::string("scripts/game_logic.lua")));
+          r.stats.backgroundInfo[0].keptForScripts[0] ==
+              std::make_pair(std::string("Crate (3)"), std::string("scripts/game_logic.lua")));
     // Whole atlases: the 256 column in one, the 64 column with the 16-row sheet under it in another.
     CHECK(r.stats.backgroundInfo.size() == 1 && r.stats.backgroundInfo[0].layerTiles == 3 &&
           r.stats.backgroundInfo[0].vramBytes == 2 * 256 * 256 * 2);
@@ -585,7 +607,8 @@ void testFixedCameraPack() {
     // Upward-facing pixels: two cells of the ground, which hide nobody, and two of
     // a shelf 1 m above it, which do.
     {
-        const splash::BgCamera c = splash::bgCamera(bgtest::flatAt(cam, cam.transform.position, cam.transform.rotation), 100);
+        const splash::BgCamera c =
+            splash::bgCamera(bgtest::flatAt(cam, cam.transform.position, cam.transform.rotation), 100);
         tops.assign(size_t(W) * H, 0);
         for (int y = 160; y < 176; y++)
             for (int x = 96; x < 160; x++) {
@@ -628,7 +651,8 @@ void testFixedCameraPack() {
     // A Keep 3D crate moving does not touch the bake.
     scene.objects[1].children[1].transform.position.x += 0.5f;
     const splash::ExportResult kept = splash::exportSplashpack(scene, project, dir / "kept.splashpack");
-    CHECK(std::none_of(kept.warnings.begin(), kept.warnings.end(), [](const std::string& w) { return w.find("Fixed camera") != std::string::npos; }));
+    CHECK(std::none_of(kept.warnings.begin(), kept.warnings.end(),
+                       [](const std::string& w) { return w.find("Fixed camera") != std::string::npos; }));
 
     // Not enough VRAM: an error naming the camera.
     splash::ExportOptions tight;
@@ -644,14 +668,16 @@ void testFixedCameraPack() {
     for (int y = 0; y < H; y++)
         for (int x = 0; x < W; x++) depth[size_t(y) * W + x] = uint16_t(100 + (y % 16) * 30);
     auto has = [](const splash::ExportResult& e, const char* what) {
-        return std::any_of(e.warnings.begin(), e.warnings.end(), [&](const std::string& w) { return w.find(what) != std::string::npos; });
+        return std::any_of(e.warnings.begin(), e.warnings.end(),
+                           [&](const std::string& w) { return w.find(what) != std::string::npos; });
     };
     scene.objects.back().fixedCamera->layers = 8;
     scene.objects.back().fixedCamera->bitDepth = splash::BitDepth::Bpp8;
     bake();
     const splash::ExportResult capped = splash::exportSplashpack(scene, project, dir / "capped.splashpack");
     CHECK(capped.ok() && capped.stats.backgroundInfo.size() == 1 && capped.stats.backgroundInfo[0].layerTiles == 2400 &&
-          capped.stats.backgroundInfo[0].droppedTiles == 2400 - splash::kBgMaxLayerTiles && has(capped, "over the 1024 a background draws"));
+          capped.stats.backgroundInfo[0].droppedTiles == 2400 - splash::kBgMaxLayerTiles &&
+          has(capped, "over the 1024 a background draws"));
     // At Layers 1, 300 tiles: at 16 bpp the image and two sheets take four
     // whole atlases, half of VRAM (the most 16 bpp atlases beside the
     // framebuffers), which warns; 8 bpp takes a quarter and does not.
@@ -659,16 +685,19 @@ void testFixedCameraPack() {
     scene.objects.back().fixedCamera->bitDepth = splash::BitDepth::Bpp16;
     const splash::ExportResult half = splash::exportSplashpack(scene, project, dir / "half.splashpack");
     CHECK(half.ok() && half.stats.backgroundInfo.size() == 1 && half.stats.backgroundInfo[0].layerTiles == 300 &&
-          half.stats.backgroundInfo[0].vramBytes == 4 * 256 * 256 * 2 && has(half, "50% of VRAM; Bit depth 8 takes about half"));
+          half.stats.backgroundInfo[0].vramBytes == 4 * 256 * 256 * 2 &&
+          has(half, "50% of VRAM; Bit depth 8 takes about half"));
     scene.objects.back().fixedCamera->bitDepth = splash::BitDepth::Bpp8;
     const splash::ExportResult half8 = splash::exportSplashpack(scene, project, dir / "half8.splashpack");
-    CHECK(half8.ok() && !has(half8, "% of VRAM") && half8.stats.backgroundInfo[0].vramBytes * 2 < half.stats.backgroundInfo[0].vramBytes + 16 * 1024);
+    CHECK(half8.ok() && !has(half8, "% of VRAM") &&
+          half8.stats.backgroundInfo[0].vramBytes * 2 < half.stats.backgroundInfo[0].vramBytes + 16 * 1024);
     {
         // The two image tiles and the layer tiles read one CLUT (bytes 8-11 of a record).
         const std::string h8 = bgtest::slurp(dir / "half8.splashpack");
         const size_t rec8 = rd32(h8, 160) + 4, image8 = rd32(h8, rec8 + 52), layers8 = rd32(h8, rec8 + 56);
         CHECK(rd16(h8, rec8 + 42) == 2 && uint8_t(h8[image8 + 16]) == 1);
-        CHECK(half8.stats.backgroundInfo[0].vramBytes % 1024 == 4 * 2);  // and it is counted once: the grey, padded to 4 words
+        CHECK(half8.stats.backgroundInfo[0].vramBytes % 1024 ==
+              4 * 2);  // and it is counted once: the grey, padded to 4 words
         CHECK(rd32(h8, image8 + 8) == rd32(h8, image8 + 20 + 8) && rd32(h8, image8 + 8) == rd32(h8, layers8 + 8));
     }
     scene.objects.back().fixedCamera->bitDepth = splash::BitDepth::Bpp16;
@@ -678,7 +707,8 @@ void testFixedCameraPack() {
     scene.objects.back().fixedCamera->bake.clear();
     const splash::ExportResult none = splash::exportSplashpack(scene, project, dir / "none.splashpack");
     CHECK(none.ok() && rd16(bgtest::slurp(dir / "none.splashpack"), 2) == 27);
-    CHECK(std::any_of(none.warnings.begin(), none.warnings.end(), [](const std::string& w) { return w.find("is not baked") != std::string::npos; }));
+    CHECK(std::any_of(none.warnings.begin(), none.warnings.end(),
+                      [](const std::string& w) { return w.find("is not baked") != std::string::npos; }));
 }
 
 // Bake quality (#200): saved as bakeQuality, a camera saved before it loads
@@ -691,7 +721,8 @@ void testFixedCameraBakeQuality() {
     fs::remove_all(dir);
     fs::create_directories(dir);
     splash::Object fresh;
-    CHECK(editor::addComponent(fresh, editor::ComponentKind::FixedCamera) && fresh.fixedCamera->quality == splash::BakeQuality::Full);
+    CHECK(editor::addComponent(fresh, editor::ComponentKind::FixedCamera) &&
+          fresh.fixedCamera->quality == splash::BakeQuality::Full);
 
     splash::Scene s;
     splash::Object cam;
@@ -773,9 +804,11 @@ void testFixedCameraBakeQuality() {
     const std::vector<splash::BgLight> lights = splash::bgBakeLights(splash::flatten(ls));
     CHECK(lights.size() == 4);
     if (lights.size() == 4) {
-        CHECK(lights[0].kind == splash::LightKind::Directional && lights[0].color.x == 2 && lights[0].color.y == 1 && lights[0].color.z == 0.5f);
+        CHECK(lights[0].kind == splash::LightKind::Directional && lights[0].color.x == 2 && lights[0].color.y == 1 &&
+              lights[0].color.z == 0.5f);
         CHECK(std::abs(lights[0].forward.z - 1) < 1e-6f);
-        CHECK(lights[1].kind == splash::LightKind::Point && lights[1].position.x == 1 && lights[1].position.y == 2 && lights[1].position.z == 3);
+        CHECK(lights[1].kind == splash::LightKind::Point && lights[1].position.x == 1 && lights[1].position.y == 2 &&
+              lights[1].position.z == 3);
         CHECK(std::abs(lights[2].cosOuter - std::cos(30 * 0.0174532924f)) < 1e-6f);
         CHECK(std::abs(lights[2].cosInner - std::cos(24 * 0.0174532924f)) < 1e-6f);
         CHECK(std::abs(lights[3].cosInner - std::cos(10 * 0.0174532924f)) < 1e-6f);
@@ -786,10 +819,10 @@ void testFixedCameraBakeQuality() {
     for (int y = 0; y < 4; y++)
         for (int x = 0; x < 8; x++) {
             float* p = &px[(size_t(y) * 8 + x) * 4];
-            p[0] = x < 4 ? 1.f : 0.f;       // left block white, right black
+            p[0] = x < 4 ? 1.f : 0.f;        // left block white, right black
             p[1] = (x + y) % 2 ? 1.f : 0.f;  // a checker: half
-            p[2] = x < 4 ? 2.f : -1.f;      // out of range: clamped
-            p[3] = 0.25f;                   // alpha is not kept
+            p[2] = x < 4 ? 2.f : -1.f;       // out of range: clamped
+            p[3] = 0.25f;                    // alpha is not kept
         }
     px[(size_t(3) * 8 + 7) * 4] = 1.f;  // one of 16: 255 / 16 = 15.9
     const std::vector<uint8_t> small = splash::bgDownsample(px, 8, 4, 4);

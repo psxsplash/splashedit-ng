@@ -1,8 +1,6 @@
-#include "editor/ui_canvas.hh"
-
 #include <algorithm>
-#include <climits>
 #include <cctype>
+#include <climits>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -10,6 +8,7 @@
 #include <system_error>
 
 #include "editor/document.hh"
+#include "editor/ui_canvas.hh"
 #include "editor/ui_canvas/internal.hh"
 #include "font.hh"
 #include "splashpack.hh"
@@ -22,7 +21,6 @@ using namespace detail;
 using splash::UICanvas;
 using splash::UIElement;
 using splash::UIElementType;
-
 
 // ---- Edits
 
@@ -44,7 +42,8 @@ const splash::SpriteSheet* imageSheet(const splash::Scene& scene, const UIElemen
 }
 
 bool setImageSheet(Document& doc, int c, int e, const std::string& sheet) {
-    if (!validElement(doc, c, e) || !splash::takesTexture(doc.scene().canvases[size_t(c)].elements[size_t(e)])) return false;
+    if (!validElement(doc, c, e) || !splash::takesTexture(doc.scene().canvases[size_t(c)].elements[size_t(e)]))
+        return false;
     return editElement(doc, c, e, [&](UIElement& el) {
         if (el.sheet != sheet) el.cell = 0;
         el.sheet = sheet;
@@ -108,7 +107,8 @@ SharedFields sharedFields(const UICanvas& cv, const std::vector<int>& idx) {
     f.text = known && text;
     f.image = known && image;
     f.progress = known && bar;
-    const bool images = known && sharedValue(cv, idx, [](const UIElement& e) { return e.type; }) == UIElementType::Image;
+    const bool images =
+        known && sharedValue(cv, idx, [](const UIElement& e) { return e.type; }) == UIElementType::Image;
     f.colourLabel = images ? "Tint" : f.progress ? "Fill" : "Colour";
     return f;
 }
@@ -174,7 +174,9 @@ int addElement(Document& doc, int c, UIElementType type, Screen s) {
     e.name = uniqueElementName(cv, typeName(type));
     int w = 64, h = 32;
     switch (type) {
-        case UIElementType::Box: e.color = {0.25f, 0.5f, 0.9f}; break;
+        case UIElementType::Box:
+            e.color = {0.25f, 0.5f, 0.9f};
+            break;
         case UIElementType::Text:
             w = 120, h = 16;
             e.text = "Text";
@@ -188,7 +190,8 @@ int addElement(Document& doc, int c, UIElementType type, Screen s) {
             e.color = {0.2f, 0.9f, 0.2f};
             e.value = 50;
             break;
-        case UIElementType::Line: break;
+        case UIElementType::Line:
+            break;
         case UIElementType::Triangle:
             w = 64, h = 56;
             e.color = {0.95f, 0.6f, 0.15f};
@@ -293,7 +296,8 @@ std::vector<int> elementsInBox(const UICanvas& cv, Screen s, float x0, float y0,
         bool hit;
         if (e.type == UIElementType::Line) {
             // Liang-Barsky on the pixel centres of the endpoints.
-            const float ax = e.from[0] + 0.5f, ay = e.from[1] + 0.5f, dx = e.to[0] - e.from[0], dy = e.to[1] - e.from[1];
+            const float ax = e.from[0] + 0.5f, ay = e.from[1] + 0.5f, dx = e.to[0] - e.from[0],
+                        dy = e.to[1] - e.from[1];
             float t0 = 0, t1 = 1;
             hit = true;
             const float p[4] = {-dx, dx, -dy, dy}, q[4] = {ax - x0, x1 - ax, ay - y0, y1 - ay};
@@ -302,14 +306,17 @@ std::vector<int> elementsInBox(const UICanvas& cv, Screen s, float x0, float y0,
                     if (q[k] < 0) hit = false;
                 } else {
                     const float t = q[k] / p[k];
-                    if (p[k] < 0) t0 = std::max(t0, t);
-                    else t1 = std::min(t1, t);
+                    if (p[k] < 0)
+                        t0 = std::max(t0, t);
+                    else
+                        t1 = std::min(t1, t);
                     if (t0 > t1) hit = false;
                 }
             }
         } else {
             const Rect r = layout(e, s);
-            hit = r.w > 0 && r.h > 0 && float(r.x) <= x1 && float(r.right()) >= x0 && float(r.y) <= y1 && float(r.bottom()) >= y0;
+            hit = r.w > 0 && r.h > 0 && float(r.x) <= x1 && float(r.right()) >= x0 && float(r.y) <= y1 &&
+                  float(r.bottom()) >= y0;
         }
         if (hit) out.push_back(i);
     }
@@ -373,9 +380,8 @@ int pasteElements(Document& doc, int c, int after, const std::string& text, Scre
         // held before this paste count, so a group keeps its own layout.
         for (int d = 0; d <= 8 * 64; d += 8) {
             dx = dy = d;
-            if (std::none_of(pasted->begin(), pasted->end(), [&](const UIElement& e) {
-                    return e.unknown.empty() && taken(shifted(e, d, d));
-                }))
+            if (std::none_of(pasted->begin(), pasted->end(),
+                             [&](const UIElement& e) { return e.unknown.empty() && taken(shifted(e, d, d)); }))
                 break;
         }
     }
@@ -409,9 +415,12 @@ bool moveElement(Document& doc, int c, int from, int to) {
     if (sel.canvas == c) {
         auto remap = [&](int& i) {
             if (i < 0) return;
-            if (i == from) i = to;
-            else if (from < i && i <= to) i--;
-            else if (to <= i && i < from) i++;
+            if (i == from)
+                i = to;
+            else if (from < i && i <= to)
+                i--;
+            else if (to <= i && i < from)
+                i++;
         };
         remap(sel.element);
         for (int& i : sel.more) remap(i);
@@ -442,6 +451,5 @@ bool deleteCanvas(Document& doc, int c) {
     commit(doc, std::move(after), {next, -1});
     return true;
 }
-
 
 }  // namespace editor::uic

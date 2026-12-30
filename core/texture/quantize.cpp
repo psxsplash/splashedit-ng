@@ -22,7 +22,6 @@ float linearToSrgb(float c) {
     return c <= 0.0031308f ? c * 12.92f : 1.055f * std::pow(c, 1.f / 2.4f) - 0.055f;
 }
 
-
 float dist2(Lab p, Lab q) {
     float dl = p.l - q.l, da = p.a - q.a, db = p.b - q.b;
     return dl * dl + da * da + db * db;
@@ -252,8 +251,10 @@ std::vector<uint16_t> quantPalette(const std::vector<QuantInput>& in, int k) {
         double maxMove = 0, nextMove = 0;
         for (size_t j = 0; j < kk; j++) {
             moved[j] = std::sqrt(double(dist2(before[j], centres[j]))) * (1 + 1e-5) + 1e-12;
-            if (moved[j] > maxMove) nextMove = maxMove, maxMove = moved[j], most = j;
-            else if (moved[j] > nextMove) nextMove = moved[j];
+            if (moved[j] > maxMove)
+                nextMove = maxMove, maxMove = moved[j], most = j;
+            else if (moved[j] > nextMove)
+                nextMove = moved[j];
         }
         for (size_t i = 0; i < np; i++) {
             upper[i] += moved[assign[i]];
@@ -358,7 +359,6 @@ std::vector<int> quantMap(const Image& img, const std::vector<bool>& use, const 
     }
     return indices;
 }
-
 
 }  // namespace texture_detail
 }  // namespace splash

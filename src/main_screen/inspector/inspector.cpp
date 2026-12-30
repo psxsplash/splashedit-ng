@@ -1,5 +1,5 @@
-#include "main_screen/main_screen_internal.h"
 #include "main_screen/inspector/sections/sections.h"
+#include "main_screen/main_screen_internal.h"
 
 namespace mainscreen {
 
@@ -17,8 +17,9 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
             seen = doc.selection();
         }
         const float h = size::field + 2;
-        st.inspectorTab = segmented("inspector.tab", ImVec2(r.Min.x + space::sm, r.Min.y + (size::panelHeader - h) * 0.5f),
-                                    {"Inspector", "Project settings"}, st.inspectorTab);
+        st.inspectorTab =
+            segmented("inspector.tab", ImVec2(r.Min.x + space::sm, r.Min.y + (size::panelHeader - h) * 0.5f),
+                      {"Inspector", "Project settings"}, st.inspectorTab);
         scriptLine("inspector.tab", std::string("inspector: tab ") + (st.inspectorTab == 1 ? "project" : "inspector"));
     }
     if (st.inspectorTab == 1) {
@@ -40,9 +41,9 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     }
     // The lock pins what the inspector shows; selecting other objects leaves it there.
     const bool pinned = doc.pinned().has_value();
-    if (iconButton("lockinsp", ImRect(ImVec2(r.Max.x - 32, r.Min.y + 5), ImVec2(r.Max.x - 6, r.Min.y + 29)), icon::lock, pinned,
-                   pinned ? "Pinned: click to follow the selection again" : "Keep showing this object", color::textDim,
-                   pinned || doc.selection()))
+    if (iconButton("lockinsp", ImRect(ImVec2(r.Max.x - 32, r.Min.y + 5), ImVec2(r.Max.x - 6, r.Min.y + 29)), icon::lock,
+                   pinned, pinned ? "Pinned: click to follow the selection again" : "Keep showing this object",
+                   color::textDim, pinned || doc.selection()))
         doc.pin(pinned ? std::nullopt : doc.selection());
 
     // Scripted tests: the selection, once per change (#263): how many, the
@@ -102,7 +103,8 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
         dl->AddRectFilled(card.Min, card.Max, (kind::prefab & 0x00ffffffu) | (24u << IM_COL32_A_SHIFT), radius::card);
         dl->AddRect(card.Min, card.Max, (kind::prefab & 0x00ffffffu) | (80u << IM_COL32_A_SHIFT), radius::card);
         ImGui::PushClipRect(card.Min, card.Max, true);
-        text(dl, ImVec2(card.Min.x + space::md, card.Min.y + space::sm + 1), f.medium, type::icon - 1, kind::prefab, icon::package);
+        text(dl, ImVec2(card.Min.x + space::md, card.Min.y + space::sm + 1), f.medium, type::icon - 1, kind::prefab,
+             icon::package);
         text(dl, ImVec2(card.Min.x + space::md + 24, card.Min.y + space::sm + 2), f.semibold, type::body, color::text,
              ("Part of " + instName).c_str());
         text(dl, ImVec2(card.Min.x + space::md, card.Min.y + space::sm + 24), f.regular, type::caption, color::textDim,
@@ -113,8 +115,8 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
         if (button("obj.prefabpartopen", bp, nullptr, "Open prefab", ButtonKind::Secondary, &bw,
                    ("Edit " + file + "; every instance of it updates").c_str()))
             openPrefabUi(st, doc, file);
-        if (button("obj.prefabpartselect", bp + ImVec2(bw + space::sm, 0), nullptr, "Select instance", ButtonKind::Ghost, nullptr,
-                   ("Select " + instName + ", the instance this belongs to").c_str()))
+        if (button("obj.prefabpartselect", bp + ImVec2(bw + space::sm, 0), nullptr, "Select instance",
+                   ButtonKind::Ghost, nullptr, ("Select " + instName + ", the instance this belongs to").c_str()))
             doc.select(ip);
         y += h + space::md;
         lockedFrom = y;
@@ -150,7 +152,9 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     text(dl, ImVec2(ic.Max.x + space::md, y + 22), f.regular, type::caption, color::textFaint, where.c_str());
     if (toggle("objactive", ImRect(ImVec2(x1 - 30, y + 12), ImVec2(x1, y + 28)), o->active))
         doc.edit(path, [](splash::Object& ob) { ob.active = !ob.active; });
-    tooltip("Off leaves the object out of the game entirely. To have it in the game but switched off, turn off Start active.");
+    tooltip(
+        "Off leaves the object out of the game entirely. To have it in the game but switched off, turn off Start "
+        "active.");
     y += 40 + space::lg;
     // On, but under an off parent: it is left out all the same. The nearest
     // off ancestor, found by path (a name copy, no pointer kept past an edit).
@@ -205,7 +209,8 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     // Locate file button reopens the field's file dialog.
     auto fileCard = [&](const char* id, editor::AssetStatus st, const std::string& path, const std::string& error) {
         if (st == editor::AssetStatus::Ok) return false;
-        if (st == editor::AssetStatus::Missing) return card(id, "File not found", path.empty() ? "No file is set." : path, "Locate file");
+        if (st == editor::AssetStatus::Missing)
+            return card(id, "File not found", path.empty() ? "No file is set." : path, "Locate file");
         return card(id, "File could not be read", error, "Locate file");
     };
 
@@ -216,8 +221,10 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
         // and takes no clicks; the object's own startActive is kept.
         const bool pooled = o->spawnPool > 0;
         ImRect v = row("lstartactive", "Start active",
-                       pooled ? "A spawn pool's copies always load inactive: Scene.Spawn switches one on. Set Pool to Off to choose here."
-                              : "Off loads the object hidden and without collision. Scripts (Entity.SetActive) and cutscenes can switch it on.");
+                       pooled ? "A spawn pool's copies always load inactive: Scene.Spawn switches one on. Set Pool to "
+                                "Off to choose here."
+                              : "Off loads the object hidden and without collision. Scripts (Entity.SetActive) and "
+                                "cutscenes can switch it on.");
         const ImRect sw(ImVec2(v.Min.x, v.GetCenter().y - 8), ImVec2(v.Min.x + 30, v.GetCenter().y + 8));
         nameRect("obj.startactive", sw);
         ImGui::BeginDisabled(pooled);
@@ -234,8 +241,10 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
             const ImVec2 ls = measure(f.regular, type::label, pl);
             const ImRect lr(ImVec2(pr.Min.x - space::sm - ls.x, v.Min.y), ImVec2(pr.Min.x - space::sm, v.Max.y));
             const Hit lh = interact("lspawnpool", lr, ImGuiItemFlags_NoTabStop | ImGuiItemFlags_NoNav);
-            tooltip("Spawn pool: how many copies of this object the pack holds for Lua's Scene.Spawn(name, x, y, z) to hand out "
-                    "and Scene.Despawn to take back. They all load inactive. Off (0) = not a pool; at most 255.");
+            tooltip(
+                "Spawn pool: how many copies of this object the pack holds for Lua's Scene.Spawn(name, x, y, z) to "
+                "hand out "
+                "and Scene.Despawn to take back. They all load inactive. Off (0) = not a pool; at most 255.");
             text(dl, ImVec2(lr.Min.x, centerY(f.regular, type::label, lr.Min.y, lr.Max.y)), f.regular, type::label,
                  lerpColor(color::textDim, color::text, lh.hover), pl);
             nameRect("obj.spawnpool", pr);
@@ -243,15 +252,19 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
             const std::string shown = pooled ? std::to_string(o->spawnPool) : std::string("Off");
             const FieldEdit pe = numberField("spawnpool", pr, shown.c_str(), nullptr, 0, nullptr, &pv, true);
             if (pe.changed)
-                doc.edit(path, [pv](splash::Object& ob) {
-                    ob.spawnPool = splash::clampv(int(std::lround(pv)), 0, splash::kMaxSpawnPoolCopies);
-                }, "spawnpool");
+                doc.edit(
+                    path,
+                    [pv](splash::Object& ob) {
+                        ob.spawnPool = splash::clampv(int(std::lround(pv)), 0, splash::kMaxSpawnPoolCopies);
+                    },
+                    "spawnpool");
             if (pe.done) doc.endMerge();
         }
         if (pooled) {
             std::string typed;
-            const ImRect nr = row("lspawnpoolname", "Pool name", "What scripts spawn it by, as in Scene.Spawn(\"name\", x, y, z). "
-                                                                  "Empty uses the object's name.");
+            const ImRect nr = row("lspawnpoolname", "Pool name",
+                                  "What scripts spawn it by, as in Scene.Spawn(\"name\", x, y, z). "
+                                  "Empty uses the object's name.");
             nameRect("obj.spawnpoolname", nr);
             if (textField("spawnpoolname", nr, o->spawnPoolName, &typed, o->name.c_str(), 255))
                 doc.edit(path, [typed](splash::Object& ob) { ob.spawnPoolName = typed; });
@@ -263,7 +276,8 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     const splash::Transform& t = o->transform;
     splash::Vec3 e = eulerDegrees(t.rotation);
     float top = y;
-    fold(section("s_transform", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::move, color::textDim, "Transform", true, true, false));
+    fold(section("s_transform", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::move, color::textDim, "Transform",
+                 true, true, false));
     y += 34 + space::xs;
     // Edits go through the history; a scrub merges into one step per field
     // until it is released (FieldEdit::done).
@@ -277,12 +291,13 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     bool removedFlags[static_cast<int>(editor::ComponentKind::Decal) + 1] = {};
     auto removeFlag = [&](editor::ComponentKind k) { return &removedFlags[static_cast<int>(k)]; };
     float pos[3] = {t.position.x, t.position.y, t.position.z};
-    FieldEdit fe = vec3Field("pos", row("lpos", "Position", "Where the object sits, in metres, relative to its parent."),
-                             fmtFixed(t.position.x).c_str(), fmtFixed(t.position.y).c_str(), fmtFixed(t.position.z).c_str(), nullptr, pos);
+    FieldEdit fe = vec3Field(
+        "pos", row("lpos", "Position", "Where the object sits, in metres, relative to its parent."),
+        fmtFixed(t.position.x).c_str(), fmtFixed(t.position.y).c_str(), fmtFixed(t.position.z).c_str(), nullptr, pos);
     commit(fe, "pos", [&](splash::Object& ob) { ob.transform.position = {pos[0], pos[1], pos[2]}; });
     float rot[3] = {e.x, e.y, e.z};
-    fe = vec3Field("rot", row("lrot", "Rotation", "Rotation around each axis, in degrees."), fmtShort(e.x).c_str(), fmtShort(e.y).c_str(),
-                   fmtShort(e.z).c_str(), nullptr, rot);
+    fe = vec3Field("rot", row("lrot", "Rotation", "Rotation around each axis, in degrees."), fmtShort(e.x).c_str(),
+                   fmtShort(e.y).c_str(), fmtShort(e.z).c_str(), nullptr, rot);
     commit(fe, "rot", [&](splash::Object& ob) { ob.transform.rotation = quatFromEuler({rot[0], rot[1], rot[2]}); });
     float scl[3] = {t.scale.x, t.scale.y, t.scale.z};
     // The lock sits at the end of the label column, in the row's own height,
@@ -296,9 +311,10 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
         // Tab goes from Rotation Z straight to Scale X past it (#158).
         bool& on = st.play.tools.scaleLock;
         ImGui::PushItemFlag(ImGuiItemFlags_NoTabStop, true);
-        const bool flip = iconButton("scllock", lr, icon::scaleLock(on), on,
-                                     on ? "Scale locked: editing one axis scales all three by the same factor"
-                                        : "Lock the scale's proportions: editing one axis scales all three by the same factor");
+        const bool flip =
+            iconButton("scllock", lr, icon::scaleLock(on), on,
+                       on ? "Scale locked: editing one axis scales all three by the same factor"
+                          : "Lock the scale's proportions: editing one axis scales all three by the same factor");
         ImGui::PopItemFlag();
         if (flip) {
             on = !on;
@@ -310,10 +326,12 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     {
         const float w = (sclRow.GetWidth() - space::xs * 2) / 3;
         for (int i = 0; i < 3; ++i)
-            nameRect(std::string("obj.scl.") + "xyz"[i], ImRect(ImVec2(sclRow.Min.x + i * (w + space::xs), sclRow.Min.y),
-                                                                ImVec2(sclRow.Min.x + i * (w + space::xs) + w, sclRow.Max.y)));
+            nameRect(std::string("obj.scl.") + "xyz"[i],
+                     ImRect(ImVec2(sclRow.Min.x + i * (w + space::xs), sclRow.Min.y),
+                            ImVec2(sclRow.Min.x + i * (w + space::xs) + w, sclRow.Max.y)));
     }
-    fe = vec3Field("scl", sclRow, fmtFixed(t.scale.x).c_str(), fmtFixed(t.scale.y).c_str(), fmtFixed(t.scale.z).c_str(), nullptr, scl);
+    fe = vec3Field("scl", sclRow, fmtFixed(t.scale.x).c_str(), fmtFixed(t.scale.y).c_str(), fmtFixed(t.scale.z).c_str(),
+                   nullptr, scl);
     if (fe.changed && st.play.tools.scaleLock) {
         // Every frame of a scrub scales from where the edit began, so the
         // proportions survive a pass through zero; a typed value is one frame.
@@ -326,10 +344,32 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     commit(fe, "scl", [&](splash::Object& ob) { ob.transform.scale = {scl[0], scl[1], scl[2]}; });
     sectionEnd(top);
     // What the component sections below read and advance (sections/sections.h).
-    ObjectInspector cx{.st = st, .dl = dl, .r = r, .doc = doc, .view = view, .f = f, .y = y, .target = target, .o = o, .x0 = x0,
-                       .x1 = x1, .partOfPrefab = partOfPrefab, .lockedFrom = lockedFrom, .path = path, .offVia = offVia, .lw = lw,
-                       .rowH = rowH, .folded = folded, .top = top, .row = row, .fold = fold, .sectionEnd = sectionEnd,
-                       .card = card, .fileCard = fileCard, .commit = commit, .removeFlag = removeFlag};
+    ObjectInspector cx{.st = st,
+                       .dl = dl,
+                       .r = r,
+                       .doc = doc,
+                       .view = view,
+                       .f = f,
+                       .y = y,
+                       .target = target,
+                       .o = o,
+                       .x0 = x0,
+                       .x1 = x1,
+                       .partOfPrefab = partOfPrefab,
+                       .lockedFrom = lockedFrom,
+                       .path = path,
+                       .offVia = offVia,
+                       .lw = lw,
+                       .rowH = rowH,
+                       .folded = folded,
+                       .top = top,
+                       .row = row,
+                       .fold = fold,
+                       .sectionEnd = sectionEnd,
+                       .card = card,
+                       .fileCard = fileCard,
+                       .commit = commit,
+                       .removeFlag = removeFlag};
 
     // What the object is doing in the running game.
     inGameSection(cx);
@@ -364,11 +404,18 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     cx.report = report;
     report("offvia", offVia.empty() ? std::string() : "object: " + o->name + " off via " + offVia);
     // This object's mesh colour, audio and skin lines; cleared when it has none.
-    std::string meshColLine, materialLines, uvOffLine, audioLine, skinLine, interactLine, texHolesLine, flatColLine, paintLine,
-        paletteLine;
-    cx.meshColLine = &meshColLine; cx.materialLines = &materialLines; cx.uvOffLine = &uvOffLine; cx.audioLine = &audioLine;
-    cx.skinLine = &skinLine; cx.interactLine = &interactLine; cx.texHolesLine = &texHolesLine; cx.flatColLine = &flatColLine;
-    cx.paintLine = &paintLine; cx.paletteLine = &paletteLine;
+    std::string meshColLine, materialLines, uvOffLine, audioLine, skinLine, interactLine, texHolesLine, flatColLine,
+        paintLine, paletteLine;
+    cx.meshColLine = &meshColLine;
+    cx.materialLines = &materialLines;
+    cx.uvOffLine = &uvOffLine;
+    cx.audioLine = &audioLine;
+    cx.skinLine = &skinLine;
+    cx.interactLine = &interactLine;
+    cx.texHolesLine = &texHolesLine;
+    cx.flatColLine = &flatColLine;
+    cx.paintLine = &paintLine;
+    cx.paletteLine = &paletteLine;
 
     // Mesh.
     // A labelled on/off switch; a click flips it through `flip` (one undo step).
@@ -383,7 +430,9 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     cx.toggleRow = toggleRow;
     // Shades rows from `from` down to y: settings that stay editable but do
     // nothing until another one is turned on.
-    auto dimFrom = [&](float from) { dl->AddRectFilled(ImVec2(x0 + space::sm, from), ImVec2(x1 - space::sm, y), rgb(0x1b1e24, 150)); };
+    auto dimFrom = [&](float from) {
+        dl->AddRectFilled(ImVec2(x0 + space::sm, from), ImVec2(x1 - space::sm, y), rgb(0x1b1e24, 150));
+    };
     cx.dimFrom = dimFrom;
     meshSection(cx);
 
@@ -399,13 +448,13 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     // Components the inspector shows a few fields of.
     auto compSection = [&](const char* id, editor::ComponentKind k) {
         ObjectLook lk = lookOf(k);
-        fold(section(id, ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), lk.icon, lk.color, editor::info(k).label, true, true, true,
-                     removeFlag(k)));
+        fold(section(id, ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), lk.icon, lk.color, editor::info(k).label, true,
+                     true, true, removeFlag(k)));
         y += 34 + space::xs;
     };
     cx.compSection = compSection;
-    auto number = [&](const char* id, const char* label, const char* tip, float v, const char* unit, const char* key, float lo, float hi,
-                      const std::function<void(splash::Object&, float)>& set, int decimals = 2) {
+    auto number = [&](const char* id, const char* label, const char* tip, float v, const char* unit, const char* key,
+                      float lo, float hi, const std::function<void(splash::Object&, float)>& set, int decimals = 2) {
         float nv = v;
         const std::string shown = fmtShort(v, decimals);
         std::string lid = std::string("l") + id;
@@ -431,20 +480,23 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
             // Mesh objects the bake skips: no collider, or a collider that is not Static.
             std::vector<editor::ObjectPath> meshes;
             editor::ObjectPath at;
-            std::function<void(const std::vector<splash::Object>&)> walk = [&](const std::vector<splash::Object>& objs) {
-                for (size_t i = 0; i < objs.size(); i++) {
-                    at.push_back(int(i));
-                    const splash::Object& ob = objs[i];
-                    if (ob.active && ob.mesh && !ob.skin && (!ob.collider || ob.collider->kind == splash::ColliderKind::None))
-                        meshes.push_back(at);
-                    walk(ob.children);
-                    at.pop_back();
-                }
-            };
+            std::function<void(const std::vector<splash::Object>&)> walk =
+                [&](const std::vector<splash::Object>& objs) {
+                    for (size_t i = 0; i < objs.size(); i++) {
+                        at.push_back(int(i));
+                        const splash::Object& ob = objs[i];
+                        if (ob.active && ob.mesh && !ob.skin &&
+                            (!ob.collider || ob.collider->kind == splash::ColliderKind::None))
+                            meshes.push_back(at);
+                        walk(ob.children);
+                        at.pop_back();
+                    }
+                };
             walk(doc.scene().objects);
             std::string body =
                 "The nav bake found no ground to stand on, so the game keeps the camera at the origin and ignores the "
-                "controller. The player walks on meshes with a Static collider that are flat enough and wider than the player.";
+                "controller. The player walks on meshes with a Static collider that are flat enough and wider than the "
+                "player.";
             if (!meshes.empty()) {
                 body += meshes.size() == 1 ? std::string(" 1 mesh has no collider: the fix gives it a Static one.")
                                            : " " + std::to_string(meshes.size()) +
@@ -459,11 +511,12 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
             }
         } else if (splash::navCoarsened(s)) {
             char buf[256];
-            std::snprintf(buf, sizeof buf,
-                          "The walkable ground is %.0f x %.0f m, so the nav bake uses %.2f m cells instead of %.2f m to keep "
-                          "export fast. Walls and ledges are placed to about %.2f m.",
-                          double(s.navExtentX), double(s.navExtentZ), double(s.navCellSize), double(s.navCellSizeAsked),
-                          double(s.navCellSize));
+            std::snprintf(
+                buf, sizeof buf,
+                "The walkable ground is %.0f x %.0f m, so the nav bake uses %.2f m cells instead of %.2f m to keep "
+                "export fast. Walls and ledges are placed to about %.2f m.",
+                double(s.navExtentX), double(s.navExtentZ), double(s.navCellSize), double(s.navCellSizeAsked),
+                double(s.navCellSize));
             note(buf, color::textFaint);
         }
         // Regions whose one floor plane strays from the ground by more than
@@ -475,11 +528,11 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
             const std::string limit = fmtShort(s.navMaxPlaneError, 3);
             report("navplane", "nav plane: " + std::to_string(over) + " over " + limit);
             if (over > 0) {
-                const std::string t = (over == 1 ? std::string("1 nav region is") : std::to_string(over) + " nav regions are") +
-                                      " more than " + limit +
-                                      " m off " + (over == 1 ? "its" : "their") +
-                                      " floor plane, so the player may float or sink there. Try the Terrain preset or a lower "
-                                      "Merge region area.";
+                const std::string t =
+                    (over == 1 ? std::string("1 nav region is") : std::to_string(over) + " nav regions are") +
+                    " more than " + limit + " m off " + (over == 1 ? "its" : "their") +
+                    " floor plane, so the player may float or sink there. Try the Terrain preset or a lower "
+                    "Merge region area.";
                 const float tx = x0 + space::sm, w = x1 - space::sm - tx;
                 const float th = f.regular->CalcTextSizeA(type::caption, FLT_MAX, w, t.c_str()).y;
                 nameRect("obj.navplane", ImRect(ImVec2(tx, y), ImVec2(tx + w, y + th)));
@@ -494,25 +547,34 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     auto navCells = [&](const char* prefix, const char* who, const splash::NavBakeSettings& nb, float agentHeight,
                         float agentRadius, splash::NavBakeSettings* (*bakeOf)(splash::Object&)) {
         const std::string cid = std::string(prefix) + "cell", hid = std::string(prefix) + "cellh";
-        const std::string over = std::string(who) == "player" ? " A Navigation component in the scene overrides it." : "";
-        const std::string ctip = "Width of the nav bake's voxels. Smaller follows walls and ledges more closely and bakes slower; a "
-                                 "large walkable area gets bigger cells to keep export fast." + over;
-        const std::string htip = "Height of the nav bake's voxels. Step height and headroom are rounded down and up to it." + over;
-        const std::string shownCs = number(cid.c_str(), "Cell size", ctip.c_str(), nb.cellSize, "m", cid.c_str(), 0.01f, 1,
-               [bakeOf](splash::Object& ob, float v) { bakeOf(ob)->cellSize = v; }, 3);
-        const std::string shownCh = number(hid.c_str(), "Cell height", htip.c_str(), nb.cellHeight, "m", hid.c_str(), 0.01f, 1, [bakeOf](splash::Object& ob, float v) { bakeOf(ob)->cellHeight = v; }, 3);
+        const std::string over =
+            std::string(who) == "player" ? " A Navigation component in the scene overrides it." : "";
+        const std::string ctip =
+            "Width of the nav bake's voxels. Smaller follows walls and ledges more closely and bakes slower; a "
+            "large walkable area gets bigger cells to keep export fast." +
+            over;
+        const std::string htip =
+            "Height of the nav bake's voxels. Step height and headroom are rounded down and up to it." + over;
+        const std::string shownCs = number(
+            cid.c_str(), "Cell size", ctip.c_str(), nb.cellSize, "m", cid.c_str(), 0.01f, 1,
+            [bakeOf](splash::Object& ob, float v) { bakeOf(ob)->cellSize = v; }, 3);
+        const std::string shownCh = number(
+            hid.c_str(), "Cell height", htip.c_str(), nb.cellHeight, "m", hid.c_str(), 0.01f, 1,
+            [bakeOf](splash::Object& ob, float v) { bakeOf(ob)->cellHeight = v; }, 3);
         const int vh = int(std::ceil(double(agentHeight) / nb.cellHeight));
         const int vr = int(std::ceil(double(agentRadius) / nb.cellSize));
         const int vc = int(std::floor(double(nb.maxStepHeight) / nb.cellHeight));
         char buf[160];
-        std::snprintf(buf, sizeof buf, "Voxels: height %d, radius %d, climb %d (%.3f m)", vh, vr, vc, double(vc) * nb.cellHeight);
+        std::snprintf(buf, sizeof buf, "Voxels: height %d, radius %d, climb %d (%.3f m)", vh, vr, vc,
+                      double(vc) * nb.cellHeight);
         const float tx = x0 + space::sm + lw, w = x1 - space::sm - tx;
         const float th = f.regular->CalcTextSizeA(type::caption, FLT_MAX, w, buf).y;
         nameRect(std::string("obj.") + prefix + "voxels", ImRect(ImVec2(tx, y), ImVec2(x1 - space::sm, y + th)));
         dl->AddText(f.regular, type::caption, ImVec2(tx, y), vc == 0 ? color::warn : color::textFaint, buf, nullptr, w);
         y += th + space::sm;
-        report((std::string(prefix) + "vox").c_str(), std::string(who) + " cells: " + shownCs + " x " + shownCh + " voxels: height " + std::to_string(vh) + " radius " + std::to_string(vr) + " climb " +
-                           std::to_string(vc));
+        report((std::string(prefix) + "vox").c_str(), std::string(who) + " cells: " + shownCs + " x " + shownCh +
+                                                          " voxels: height " + std::to_string(vh) + " radius " +
+                                                          std::to_string(vr) + " climb " + std::to_string(vc));
     };
     cx.navCells = navCells;
     // The nav bake's region settings: SplashEdit's three presets, and the
@@ -523,11 +585,13 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
         // caption, fields and scripted line all show the frame's start.
         const splash::NavBakeSettings nb = live;
         const std::string p = prefix;
-        const std::string over = std::string(who) == "player" ? " A Navigation component in the scene overrides it." : "";
+        const std::string over =
+            std::string(who) == "player" ? " A Navigation component in the scene overrides it." : "";
         // Preset: what the settings match now in the field column, the three
         // buttons on the line under it (they need the panel's full width).
-        const ImRect fr = row(("l" + p + "preset").c_str(), "Preset",
-                              ("Sets the region settings below for a kind of scene. Step height and slope are kept." + over).c_str());
+        const ImRect fr =
+            row(("l" + p + "preset").c_str(), "Preset",
+                ("Sets the region settings below for a kind of scene. Step height and slope are kept." + over).c_str());
         const int match = splash::matchingNavPreset(nb);
         static const char* const matchNames[3] = {"Indoor", "Terrain", "Multi-Level"};
         static const char* const matchKeys[3] = {"indoor", "terrain", "multilevel"};
@@ -546,9 +610,11 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
             splash::NavPreset preset;
         };
         static const PresetButton presets[3] = {
-            {"indoor", "Indoor", "For architectural and indoor scenes with flat floors and walls.", splash::NavPreset::Indoor},
+            {"indoor", "Indoor", "For architectural and indoor scenes with flat floors and walls.",
+             splash::NavPreset::Indoor},
             {"terrain", "Terrain", "For natural terrain, hills and outdoor scenes.", splash::NavPreset::Terrain},
-            {"multilevel", "Multi-Level", "For multi-storey buildings, bridges and overlapping floors.", splash::NavPreset::MultiLevel}};
+            {"multilevel", "Multi-Level", "For multi-storey buildings, bridges and overlapping floors.",
+             splash::NavPreset::MultiLevel}};
         float bx = x0 + space::sm;
         for (const PresetButton& pb : presets) {
             const std::string bid = "obj." + p + "preset." + pb.key;
@@ -567,66 +633,91 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
             const ImRect dr(ImVec2(x0 + space::sm, y), ImVec2(x1 - space::sm, y + 24));
             const Hit h = interact(did.c_str(), dr);
             nameRect(did, dr);
-            tooltip("The settings the presets change: how the walkable ground is split into regions and how closely each region's floor follows the ground.");
+            tooltip(
+                "The settings the presets change: how the walkable ground is split into regions and how closely each "
+                "region's floor follows the ground.");
             if (h.clicked) open = !open;
             const ImU32 col = lerpColor(color::textDim, color::text, h.hover);
             text(dl, ImVec2(dr.Min.x, centerY(f.medium, type::icon, dr.Min.y, dr.Max.y)), f.medium, type::icon - 2, col,
                  open ? icon::chevronDown : icon::chevronRight);
-            text(dl, ImVec2(dr.Min.x + 18, centerY(f.regular, type::label, dr.Min.y, dr.Max.y)), f.regular, type::label, col,
-                 "Bake details");
+            text(dl, ImVec2(dr.Min.x + 18, centerY(f.regular, type::label, dr.Min.y, dr.Max.y)), f.regular, type::label,
+                 col, "Bake details");
             y += 24 + space::xs;
         }
         static const char* const partNames[3] = {"Watershed", "Monotone", "Layer"};
         static const char* const partKeys[3] = {"watershed", "monotone", "layer"};
         const int part = std::clamp(int(nb.partition), 0, 2);
         std::string sMin = fmtShort(float(nb.minRegionArea), 0), sMerge = fmtShort(float(nb.mergeRegionArea), 0),
-                    sSimp = fmtShort(nb.maxSimplifyError), sEdge = fmtShort(nb.maxEdgeLength), sDist = fmtShort(nb.detailSampleDist),
-                    sErr = fmtShort(nb.detailMaxError, 3), sPlane = fmtShort(nb.maxPlaneError, 3);
+                    sSimp = fmtShort(nb.maxSimplifyError), sEdge = fmtShort(nb.maxEdgeLength),
+                    sDist = fmtShort(nb.detailSampleDist), sErr = fmtShort(nb.detailMaxError, 3),
+                    sPlane = fmtShort(nb.maxPlaneError, 3);
         if (open) {
             const std::string pid = "obj." + p + "part";
-            const ImRect mr = row(("l" + p + "part").c_str(), "Method",
-                                  ("Watershed: classic, best for indoor and architectural scenes; can make oversized regions on rolling "
-                                   "terrain. Monotone: more uniform regions, better for open terrain. Layer: keeps overlapping floors and "
-                                   "bridges apart." + over).c_str());
+            const ImRect mr = row(
+                ("l" + p + "part").c_str(), "Method",
+                ("Watershed: classic, best for indoor and architectural scenes; can make oversized regions on rolling "
+                 "terrain. Monotone: more uniform regions, better for open terrain. Layer: keeps overlapping floors "
+                 "and "
+                 "bridges apart." +
+                 over)
+                    .c_str());
             nameRect(pid, mr);
-            const int pick = dropdownMenu(pid.c_str(), mr, nullptr, partNames[part], {partNames[0], partNames[1], partNames[2]}, part);
+            const int pick = dropdownMenu(pid.c_str(), mr, nullptr, partNames[part],
+                                          {partNames[0], partNames[1], partNames[2]}, part);
             if (pick >= 0 && pick != part)
-                doc.edit(path, [bakeOf, pick](splash::Object& ob) { bakeOf(ob)->partition = splash::NavPartition(pick); });
-            auto num = [&](const char* suffix, const char* label, const std::string& tip, float v, const char* unit, float lo, float hi,
-                           void (*set)(splash::NavBakeSettings&, float), int decimals) {
+                doc.edit(path,
+                         [bakeOf, pick](splash::Object& ob) { bakeOf(ob)->partition = splash::NavPartition(pick); });
+            auto num = [&](const char* suffix, const char* label, const std::string& tip, float v, const char* unit,
+                           float lo, float hi, void (*set)(splash::NavBakeSettings&, float), int decimals) {
                 const std::string id = p + suffix;
-                return number(id.c_str(), label, (tip + over).c_str(), v, unit, id.c_str(), lo, hi,
-                              [bakeOf, set](splash::Object& ob, float x) { set(*bakeOf(ob), x); }, decimals);
+                return number(
+                    id.c_str(), label, (tip + over).c_str(), v, unit, id.c_str(), lo, hi,
+                    [bakeOf, set](splash::Object& ob, float x) { set(*bakeOf(ob), x); }, decimals);
             };
-            sMin = num("minarea", "Min region area", "Regions smaller than this many voxels are removed. Typical 4 to 16.",
-                       float(nb.minRegionArea), "voxels", 1, 1000,
-                       [](splash::NavBakeSettings& n, float x) { n.minRegionArea = int(std::lround(x)); }, 0);
-            sMerge = num("mergearea", "Merge region area",
-                         "Regions smaller than this many voxels merge into their largest neighbour. The most important setting for "
-                         "terrain: high values make big regions whose single floor plane can't follow hills; 4 to 8 keeps floors "
-                         "accurate at the cost of more regions.",
-                         float(nb.mergeRegionArea), "voxels", 1, 1000,
-                         [](splash::NavBakeSettings& n, float x) { n.mergeRegionArea = int(std::lround(x)); }, 0);
-            sSimp = num("simplify", "Max simplify error",
-                        "How far region edges may stray from the voxel outline, in metres. Flat floors 1 to 2, terrain 0.3 to 0.6.",
-                        nb.maxSimplifyError, "m", 0.1f, 10, [](splash::NavBakeSettings& n, float x) { n.maxSimplifyError = x; }, 2);
-            sEdge = num("edgelen", "Max edge length",
-                        "Longest region edge, in metres. Shorter gives smaller regions with better floor fits. Terrain 4 to 6, "
-                        "indoors 8 to 16.",
-                        nb.maxEdgeLength, "m", 0, 100, [](splash::NavBakeSettings& n, float x) { n.maxEdgeLength = x; }, 2);
-            sDist = num("detdist", "Detail sample dist",
-                        "Height sampling distance, in cell sizes. Lower follows slopes more closely. Typical 4 to 8.",
-                        nb.detailSampleDist, "x cells", 0, 32, [](splash::NavBakeSettings& n, float x) { n.detailSampleDist = x; }, 2);
-            sErr = num("deterr", "Detail max error",
-                       "Largest height error allowed when sampling the floor, in metres. Typical 0.01 to 0.05.", nb.detailMaxError, "m",
-                       0.001f, 1, [](splash::NavBakeSettings& n, float x) { n.detailMaxError = x; }, 3);
-            sPlane = num("planeerr", "Max plane error",
-                         "Regions whose floor plane is further than this from the ground get a warning: the player may float or sink "
-                         "there. Typical 0.05 to 0.2.",
-                         nb.maxPlaneError, "m", 0.001f, 10, [](splash::NavBakeSettings& n, float x) { n.maxPlaneError = x; }, 3);
+            sMin = num(
+                "minarea", "Min region area", "Regions smaller than this many voxels are removed. Typical 4 to 16.",
+                float(nb.minRegionArea), "voxels", 1, 1000,
+                [](splash::NavBakeSettings& n, float x) { n.minRegionArea = int(std::lround(x)); }, 0);
+            sMerge = num(
+                "mergearea", "Merge region area",
+                "Regions smaller than this many voxels merge into their largest neighbour. The most important setting "
+                "for "
+                "terrain: high values make big regions whose single floor plane can't follow hills; 4 to 8 keeps "
+                "floors "
+                "accurate at the cost of more regions.",
+                float(nb.mergeRegionArea), "voxels", 1, 1000,
+                [](splash::NavBakeSettings& n, float x) { n.mergeRegionArea = int(std::lround(x)); }, 0);
+            sSimp = num(
+                "simplify", "Max simplify error",
+                "How far region edges may stray from the voxel outline, in metres. Flat floors 1 to 2, terrain 0.3 to "
+                "0.6.",
+                nb.maxSimplifyError, "m", 0.1f, 10, [](splash::NavBakeSettings& n, float x) { n.maxSimplifyError = x; },
+                2);
+            sEdge = num(
+                "edgelen", "Max edge length",
+                "Longest region edge, in metres. Shorter gives smaller regions with better floor fits. Terrain 4 to 6, "
+                "indoors 8 to 16.",
+                nb.maxEdgeLength, "m", 0, 100, [](splash::NavBakeSettings& n, float x) { n.maxEdgeLength = x; }, 2);
+            sDist = num(
+                "detdist", "Detail sample dist",
+                "Height sampling distance, in cell sizes. Lower follows slopes more closely. Typical 4 to 8.",
+                nb.detailSampleDist, "x cells", 0, 32,
+                [](splash::NavBakeSettings& n, float x) { n.detailSampleDist = x; }, 2);
+            sErr = num(
+                "deterr", "Detail max error",
+                "Largest height error allowed when sampling the floor, in metres. Typical 0.01 to 0.05.",
+                nb.detailMaxError, "m", 0.001f, 1, [](splash::NavBakeSettings& n, float x) { n.detailMaxError = x; },
+                3);
+            sPlane = num(
+                "planeerr", "Max plane error",
+                "Regions whose floor plane is further than this from the ground get a warning: the player may float or "
+                "sink "
+                "there. Typical 0.05 to 0.2.",
+                nb.maxPlaneError, "m", 0.001f, 10, [](splash::NavBakeSettings& n, float x) { n.maxPlaneError = x; }, 3);
         }
-        report((p + "bake").c_str(), std::string(who) + " bake: preset " + (match < 0 ? std::string("custom") : matchKeys[match]) +
-                                         " method " + partKeys[part] + " area " + sMin + "/" + sMerge + " simplify " + sSimp +
+        report((p + "bake").c_str(), std::string(who) + " bake: preset " +
+                                         (match < 0 ? std::string("custom") : matchKeys[match]) + " method " +
+                                         partKeys[part] + " area " + sMin + "/" + sMerge + " simplify " + sSimp +
                                          " edge " + sEdge + " detail " + sDist + "/" + sErr + " plane " + sPlane);
     };
     cx.navBake = navBake;
@@ -721,7 +812,8 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
             why.push_back(editor::cannotAdd(*o, c.kind));
             items.push_back({lk.icon, lk.color, c.label, c.blurb, why.back().empty() ? nullptr : why.back().c_str()});
         }
-        int pick = picker(pid, ImVec2(add.Min.x, add.Max.y + space::xs), add.GetWidth(), "Add component", &st.pickQuery, items);
+        int pick = picker(pid, ImVec2(add.Min.x, add.Max.y + space::xs), add.GetWidth(), "Add component", &st.pickQuery,
+                          items);
         if (pick >= 0) {
             editor::ComponentKind k = kinds[order[pick]];
             doc.edit(path, [k, &doc](splash::Object& ob) {

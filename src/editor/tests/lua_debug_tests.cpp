@@ -23,18 +23,19 @@ static void testLuaDebug() {
     std::string err;
     b.toggle("scripts/b.lua", 3);
     CHECK(editor::saveBreakpoints(project, b, &err));
-    CHECK(editor::breakpointsFile(project).filename() == ".breakpoints.json" && fs::exists(editor::breakpointsFile(project)));
+    CHECK(editor::breakpointsFile(project).filename() == ".breakpoints.json" &&
+          fs::exists(editor::breakpointsFile(project)));
     CHECK(editor::loadBreakpoints(project) == b);
-    CHECK(editor::saveBreakpoints(project, editor::Breakpoints(), &err) && !fs::exists(editor::breakpointsFile(project)));
+    CHECK(editor::saveBreakpoints(project, editor::Breakpoints(), &err) &&
+          !fs::exists(editor::breakpointsFile(project)));
     CHECK(editor::loadBreakpoints(project).empty());
     {
-        std::ofstream(editor::breakpointsFile(project), std::ios::binary) << "{\"breakpoints\": {\"x.lua\": [0, -2, \"7\", 5]}}";
+        std::ofstream(editor::breakpointsFile(project), std::ios::binary)
+            << "{\"breakpoints\": {\"x.lua\": [0, -2, \"7\", 5]}}";
     }
     const editor::Breakpoints junk = editor::loadBreakpoints(project);  // only the positive line survives
     CHECK(junk.count() == 1 && junk.has("x.lua", 5));
-    {
-        std::ofstream(editor::breakpointsFile(project), std::ios::binary) << "not json";
-    }
+    { std::ofstream(editor::breakpointsFile(project), std::ios::binary) << "not json"; }
     CHECK(editor::loadBreakpoints(project).empty());
 
     CHECK(editor::chunkOf(project, project / "scripts" / "a.lua") == "scripts/a.lua");
@@ -50,7 +51,8 @@ static void testLuaDebug() {
     const fs::path dir = g_outDir / "luadebug-play";
     fs::remove_all(dir);
     fs::create_directories(dir);
-    CHECK(editor::writeBreakpointsFile(dir, two, 7) && fileBytes(dir / "luabp.txt") == "7\n9 scripts/a.lua\n12 scripts/a.lua\n");
+    CHECK(editor::writeBreakpointsFile(dir, two, 7) &&
+          fileBytes(dir / "luabp.txt") == "7\n9 scripts/a.lua\n12 scripts/a.lua\n");
     CHECK(!fs::exists(dir / "luabp.txt.tmp"));
     CHECK(editor::writeDebugCommand(dir, 3, true) && fileBytes(dir / "luabp.cmd") == "3 step\n");
     CHECK(editor::writeDebugCommand(dir, 4, false) && fileBytes(dir / "luabp.cmd") == "4 continue\n");
@@ -72,7 +74,8 @@ static void testLuaDebug() {
     const editor::DebugStop& s = d.stop();
     CHECK(s.id == 1 && s.line == 9 && s.chunk == "scripts/game logic.lua");
     CHECK(s.locals.size() == 3 && s.globals.size() == 1);
-    CHECK(s.locals[0].name == "self" && s.locals[0].type == "table" && s.locals[0].value == "{__actor_id=3, __cpp_ptr=userdata}");
+    CHECK(s.locals[0].name == "self" && s.locals[0].type == "table" &&
+          s.locals[0].value == "{__actor_id=3, __cpp_ptr=userdata}");
     CHECK(s.locals[1].kind == "local" && s.locals[1].value == "42");
     CHECK(s.locals[2].kind == "upvalue" && s.locals[2].name == "frames" && s.locals[2].value == "30");
     CHECK(s.globals[0].kind == "global" && s.globals[0].value == "\"frame 30\"");
@@ -81,7 +84,8 @@ static void testLuaDebug() {
     // A report cut short (the game gone mid-way) never counts as a stop.
     CHECK(d.feed("psxsplash: lua break 2 10 scripts/game logic.lua") && d.feed("psxsplash: lua local a number 1"));
     CHECK(d.feed("psxsplash: lua break end 3") && !d.stopped() && d.stops() == 1);
-    CHECK(d.feed("psxsplash: lua break 4 11 x.lua") && d.feed("psxsplash: lua break end 4") && d.stopped() && d.stops() == 2);
+    CHECK(d.feed("psxsplash: lua break 4 11 x.lua") && d.feed("psxsplash: lua break end 4") && d.stopped() &&
+          d.stops() == 2);
     CHECK(d.stop().locals.empty() && d.stop().line == 11);
     d.resumed();
     CHECK(!d.stopped());
@@ -122,7 +126,8 @@ static void testLuaDebug() {
     disc.luaBytecode = true;
     CHECK(splash::exportSplashpack(scene, courtyard, pdir / "disc.splashpack", disc).ok());
     CHECK(fileBytes(pdir / "disc.splashpack").find("scripts/game_logic.lua") == std::string::npos);
-    std::printf("luadebug: courtyard pack %zu bytes for Play with breakpoints, %zu without\n", pack.size(), plain.size());
+    std::printf("luadebug: courtyard pack %zu bytes for Play with breakpoints, %zu without\n", pack.size(),
+                plain.size());
 }
 
 TEST(LuaDebug, testLuaDebug) { testLuaDebug(); }

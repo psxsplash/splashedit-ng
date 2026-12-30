@@ -1,7 +1,3 @@
-#include "disc_internal.h"
-
-#include "supportpsx/iec-60908b.h"
-
 #include <algorithm>
 #include <array>
 #include <cstdio>
@@ -12,6 +8,9 @@
 #include <map>
 #include <stdexcept>
 #include <system_error>
+
+#include "disc_internal.h"
+#include "supportpsx/iec-60908b.h"
 
 namespace fs = std::filesystem;
 
@@ -83,7 +82,6 @@ void mode2Header(uint8_t* out, uint32_t lba, const uint8_t* sub) {
     std::memcpy(out + 16, sub, 8);
 }
 
-
 }  // namespace
 
 void encodeForm2(uint8_t* out, uint32_t lba, const uint8_t* data, uint8_t submode) {
@@ -100,7 +98,6 @@ void encodeForm1(uint8_t* out, uint32_t lba, const uint8_t* data, uint8_t submod
     PCSX::IEC60908b::computeEDCECC(out);
 }
 
-
 namespace disc_detail {
 
 // A sector at `lba` with the subheader it came with: Form 2 when sub[2] & 0x20.
@@ -114,6 +111,5 @@ void encodeSubheader(uint8_t* out, uint32_t lba, const uint8_t* sub, const uint8
 void encodeLicence(uint8_t* out, uint32_t lba, const LicenceSector& s) { encodeSubheader(out, lba, s.sub, s.data); }
 
 }  // namespace disc_detail
-
 
 }  // namespace splash

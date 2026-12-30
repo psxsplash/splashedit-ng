@@ -1,6 +1,6 @@
+#include "project_file.hh"
 #include "splashpack/internal.hh"
 #include "splashpack/templates.hh"
-#include "project_file.hh"
 #include "timelineevents.hh"
 
 namespace splash {
@@ -27,7 +27,8 @@ ExportResult exportSplashpack(const Scene& scene, const fs::path& root, const fs
         // Indices into the scene as given, which has no versions in it.
         const std::vector<FlatObject> flat = flatten(*expanded);
         const auto inScene = [&](int& index) {
-            index -= int(std::count_if(flat.begin(), flat.begin() + index, [](const FlatObject& f) { return isLodVersion(*f.object); }));
+            index -= int(std::count_if(flat.begin(), flat.begin() + index,
+                                       [](const FlatObject& f) { return isLodVersion(*f.object); }));
         };
         for (ExportStats::WalkoffInfo& w : res.stats.walkoffZones) inScene(w.flatIndex);
         for (ExportStats::AgentInfo& a : res.stats.agents) inScene(a.flatIndex);
@@ -55,7 +56,7 @@ ExportResult exportSplashpack(const Scene& scene, const fs::path& root, const fs
 namespace splashpack_detail {
 
 ExportResult exportSplashpackPaths(const Scene& scene, const fs::path& root, const fs::path& out,
-                                          const ExportOptions& options, const StringsBake& sb) {
+                                   const ExportOptions& options, const StringsBake& sb) {
     // A name the generated Lua could not carry fails before any script compiles.
     if (std::vector<std::string> bad = timelineEventProblems(scene.timelineEvents); !bad.empty()) {
         ExportResult res;
@@ -98,8 +99,9 @@ ExportResult exportSplashpackPaths(const Scene& scene, const fs::path& root, con
                 off += !in;
             }
             if (off > 0)
-                res.warnings.push_back("'" + agent + "' follows a path that leaves the nav regions at " + std::to_string(off) + " of its " +
-                                       std::to_string(route.size()) + " points: it walks only as near as the nav allows there");
+                res.warnings.push_back("'" + agent + "' follows a path that leaves the nav regions at " +
+                                       std::to_string(off) + " of its " + std::to_string(route.size()) +
+                                       " points: it walks only as near as the nav allows there");
         }
     res.errors.insert(res.errors.begin(), pb.errors.begin(), pb.errors.end());
     putFirst(res, pb.warnings);
@@ -162,7 +164,8 @@ ExportResult exportLoaderPack(const Scene& scene, const fs::path& root, const fs
         }
         return res;
     }
-    auto found = std::find_if(scene.canvases.begin(), scene.canvases.end(), [&](const UICanvas& c) { return c.name == lc; });
+    auto found =
+        std::find_if(scene.canvases.begin(), scene.canvases.end(), [&](const UICanvas& c) { return c.name == lc; });
     if (found == scene.canvases.end()) {
         res.errors.push_back("loading screen: no canvas named '" + lc + "'");
         return res;
@@ -196,8 +199,8 @@ ExportResult exportLoaderPack(const Scene& scene, const fs::path& root, const fs
     std::vector<FontSheet> sheets;
     std::vector<std::array<int, 2>> fontVram;
     std::map<std::string, int> fontIndex;
-    prepareUi(fontScene, canvases, root, options.vram, imageFor, store, uiTextures, uiSheets, false, sheets, fontVram, fontIndex,
-              res);
+    prepareUi(fontScene, canvases, root, options.vram, imageFor, store, uiTextures, uiSheets, false, sheets, fontVram,
+              fontIndex, res);
     if (!res.ok()) return res;
     std::vector<PsxTexture*> all;
     for (PsxTexture* t : uiTextures[0])
@@ -208,8 +211,9 @@ ExportResult exportLoaderPack(const Scene& scene, const fs::path& root, const fs
     // coordinates, as a sprite does: its copy of the sheet must sit in one page.
     for (size_t ei = 0; ei < uiTextures[0].size(); ei++)
         if (const PsxTexture* t = uiTextures[0][ei]; t && uiSheets[0][ei] >= 0) {
-            const std::string e = spriteSheetPageError(fontScene.spriteSheets[size_t(uiSheets[0][ei])].name,
-                                                       t->packingX * (16 / int(t->bitDepth)), t->packingY, t->width, t->height);
+            const std::string e =
+                spriteSheetPageError(fontScene.spriteSheets[size_t(uiSheets[0][ei])].name,
+                                     t->packingX * (16 / int(t->bitDepth)), t->packingY, t->width, t->height);
             if (!e.empty()) res.errors.push_back("loading screen: " + e);
         }
     if (!res.ok()) return res;
@@ -267,8 +271,8 @@ ExportResult exportLoaderPack(const Scene& scene, const fs::path& root, const fs
         std::vector<uint8_t> px = sh.vramBytes();
         w.bytes(px.data(), px.size());
     }
-    writeUi(w, tableOffsetPos, canvases, uiTextures, sheets, fontVram, fontIndex, options.vram, uiSheets, fontScene.spriteSheets, {},
-            &fontOffsets);
+    writeUi(w, tableOffsetPos, canvases, uiTextures, sheets, fontVram, fontIndex, options.vram, uiSheets,
+            fontScene.spriteSheets, {}, &fontOffsets);
     // The pack sits in RAM next to the old scene until it is drawn.
     if (w.pos() > 128 * 1024)
         res.warnings.push_back("loading screen '" + lc + "' is " + std::to_string(w.pos() / 1024) +

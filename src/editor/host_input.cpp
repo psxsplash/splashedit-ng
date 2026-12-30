@@ -25,7 +25,9 @@ void store(uint8_t* block, size_t off, uint32_t v, bool release = false) {
     if (release) std::atomic_thread_fence(std::memory_order_release);
     *(volatile uint32_t*)word(block, off) = v;
 }
-void add(uint8_t* block, size_t off, int32_t v) { _InterlockedExchangeAdd(reinterpret_cast<volatile long*>(word(block, off)), long(v)); }
+void add(uint8_t* block, size_t off, int32_t v) {
+    _InterlockedExchangeAdd(reinterpret_cast<volatile long*>(word(block, off)), long(v));
+}
 #else
 void store(uint8_t* block, size_t off, uint32_t v, bool release = false) {
     __atomic_store_n(word(block, off), v, release ? __ATOMIC_RELEASE : __ATOMIC_RELAXED);
@@ -90,15 +92,20 @@ std::vector<std::string> describeControllers(const PlayInput& in, const Controll
             continue;
         }
         if (v2 && p < 2 && in.device[size_t(p)] == PlayDevice::Mouse) {
-            out.push_back(who + (m.mouse == p ? (mouseCaptured ? ": mouse (captured, Esc releases it)" : ": mouse (click the game to capture it)")
+            out.push_back(who + (m.mouse == p ? (mouseCaptured ? ": mouse (captured, Esc releases it)"
+                                                               : ": mouse (click the game to capture it)")
                                               : ": no mouse, the host mouse is player " + std::to_string(m.mouse + 1) +
                                                     "'s (pcsx-redux's own port setting)"));
             continue;
         }
         std::string what;
         if (m.keyboard == p) what = "keyboard";
-        if (m.gamepad[size_t(p)] >= 0) what += (what.empty() ? "" : " + ") + std::string("gamepad ") + std::to_string(m.gamepad[size_t(p)] + 1);
-        if (what.empty()) what = p >= 2 ? "empty slot, no gamepad connected" : v2 ? "no gamepad connected (pcsx-redux's own port setting)" : "no gamepad connected";
+        if (m.gamepad[size_t(p)] >= 0)
+            what += (what.empty() ? "" : " + ") + std::string("gamepad ") + std::to_string(m.gamepad[size_t(p)] + 1);
+        if (what.empty())
+            what = p >= 2 ? "empty slot, no gamepad connected"
+                   : v2   ? "no gamepad connected (pcsx-redux's own port setting)"
+                          : "no gamepad connected";
         const bool analog = v2 && p < 2 && in.device[size_t(p)] == PlayDevice::Analog;
         out.push_back(who + (analog ? " (analog pad)" : "") + ": " + what);
     }
@@ -128,10 +135,17 @@ ShmInput shmInput(const PlayInput& in, const ControllerMap& m, const HostFrame& 
         s.pads[size_t(p)] = mask;
         if (!m.present[size_t(p)] || !driven) continue;
         switch (in.device[size_t(p)]) {
-            case PlayDevice::Pad: s.device[size_t(p)] = shm::kDigital; break;
-            case PlayDevice::Analog: s.device[size_t(p)] = shm::kAnalog; break;
-            case PlayDevice::Mouse: s.device[size_t(p)] = shm::kMouse; break;
-            default: break;
+            case PlayDevice::Pad:
+                s.device[size_t(p)] = shm::kDigital;
+                break;
+            case PlayDevice::Analog:
+                s.device[size_t(p)] = shm::kAnalog;
+                break;
+            case PlayDevice::Mouse:
+                s.device[size_t(p)] = shm::kMouse;
+                break;
+            default:
+                break;
         }
     }
     for (int port = 0; port < 2; ++port) s.multitap[size_t(port)] = in.multitap[size_t(port)] ? 1 : 0;

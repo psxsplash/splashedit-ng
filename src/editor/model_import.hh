@@ -62,11 +62,11 @@ class StagedBuild {
 class ModelImports {
   public:
     struct Request {
-        std::filesystem::path file;          // placed: the file dropped or picked
-        ModelTarget to;                      // where a placed model goes
-        std::filesystem::path reimport;      // set: the project model to import again instead
-        std::optional<bool> wasMerged;       // for a reimport
-        unsigned loadId = 0;                 // the scene it was asked for (Document::loadId)
+        std::filesystem::path file;      // placed: the file dropped or picked
+        ModelTarget to;                  // where a placed model goes
+        std::filesystem::path reimport;  // set: the project model to import again instead
+        std::optional<bool> wasMerged;   // for a reimport
+        unsigned loadId = 0;             // the scene it was asked for (Document::loadId)
     };
     // What became of the import at the front. Ready: `staged` is built, for
     // applyPlace / applyReimport. Dropped: another scene was opened.

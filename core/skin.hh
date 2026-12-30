@@ -72,8 +72,8 @@ uint16_t skinFadeWeight(uint32_t fadePos, uint16_t fadeLength);
 bool skinAdvance(const BakedClip& clip, bool loop, uint16_t* frame, uint16_t* subFrame, int32_t dt12);
 // SkinPose_Compute: every bone's matrix for `play`. False when the clip has
 // no frames (the engine then draws nothing). `bind` may be empty.
-bool skinPose(const std::vector<BakedClip>& clips, const std::vector<std::array<int16_t, 3>>& bind, const SkinPlay& play,
-              std::vector<BoneMatrix>& out);
+bool skinPose(const std::vector<BakedClip>& clips, const std::vector<std::array<int16_t, 3>>& bind,
+              const SkinPlay& play, std::vector<BoneMatrix>& out);
 // A mesh-space vertex moved by a bone, the way the exporter writes it and the
 // GTE applies it: scaled, Y flipped and quantised to 4.12 GTE units,
 // (R v + (t << 12)) >> 12, and back to mesh space.

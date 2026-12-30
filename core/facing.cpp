@@ -25,10 +25,14 @@ Quat axesRotation(Vec3 r, Vec3 u, Vec3 f) {
     const float s = std::sqrt(std::max(0.f, t[k] + 1.f)) * 2.f;
     if (s <= 0) return {};
     switch (k) {
-        case 0: return {(u.z - f.y) / s, (f.x - r.z) / s, (r.y - u.x) / s, s / 4.f};
-        case 1: return {s / 4.f, (u.x + r.y) / s, (f.x + r.z) / s, (u.z - f.y) / s};
-        case 2: return {(u.x + r.y) / s, s / 4.f, (f.y + u.z) / s, (f.x - r.z) / s};
-        default: return {(f.x + r.z) / s, (f.y + u.z) / s, s / 4.f, (r.y - u.x) / s};
+        case 0:
+            return {(u.z - f.y) / s, (f.x - r.z) / s, (r.y - u.x) / s, s / 4.f};
+        case 1:
+            return {s / 4.f, (u.x + r.y) / s, (f.x + r.z) / s, (u.z - f.y) / s};
+        case 2:
+            return {(u.x + r.y) / s, s / 4.f, (f.y + u.z) / s, (f.x - r.z) / s};
+        default:
+            return {(f.x + r.z) / s, (f.y + u.z) / s, s / 4.f, (r.y - u.x) / s};
     }
 }
 

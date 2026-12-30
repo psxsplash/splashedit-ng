@@ -1,9 +1,8 @@
-#include "unity_import_internal.h"
-
 #include <algorithm>
 #include <system_error>
 
 #include "audio.hh"
+#include "unity_import_internal.h"
 
 namespace splash::unity {
 
@@ -15,8 +14,10 @@ void Importer::convertObject(int idx, const std::string& parentPath, std::vector
     for (const UComp& c : u.comps)
         if (c.classId == 114 && c.cls == "PSXCanvas") {
             // FindObjectsByType<PSXCanvas> skips inactive objects.
-            if (!activeInHierarchy(idx)) item(ReportItem::LeftOut, path, "inactive UI canvas: Unity does not export it either");
-            else convertCanvas(idx, path, &into);
+            if (!activeInHierarchy(idx))
+                item(ReportItem::LeftOut, path, "inactive UI canvas: Unity does not export it either");
+            else
+                convertCanvas(idx, path, &into);
             return;
         }
     Object o;
@@ -27,13 +28,18 @@ void Importer::convertObject(int idx, const std::string& parentPath, std::vector
     const UComp* skin = nullptr;
     std::vector<std::string> leftOut;
     for (const UComp& c : u.comps) {
-        if (c.classId == 33) mf = &c;
-        else if (c.classId == 23) mr = &c;
-        else if (c.classId == 114 && c.cls == "PSXObjectExporter") exp = &c;
+        if (c.classId == 33)
+            mf = &c;
+        else if (c.classId == 23)
+            mr = &c;
+        else if (c.classId == 114 && c.cls == "PSXObjectExporter")
+            exp = &c;
         else if (c.classId == 114 && c.cls == "PSXSkinnedObjectExporter") {
             if (!skin) skin = &c;
-        } else if (c.classId == 137 && underSkinned(idx)) continue;  // drawn through the PSXSkinnedObjectExporter
-        else if (c.classId == 114 && c.cls == "PSXSceneExporter") continue;  // the scene's settings
+        } else if (c.classId == 137 && underSkinned(idx))
+            continue;  // drawn through the PSXSkinnedObjectExporter
+        else if (c.classId == 114 && c.cls == "PSXSceneExporter")
+            continue;  // the scene's settings
         else if (c.classId == 108) {
             const YNode& b = *c.body;
             const int type = int(b["m_Type"].integer(2));
@@ -69,7 +75,8 @@ void Importer::convertObject(int idx, const std::string& parentPath, std::vector
             } else if (f.empty() || !fs::is_regular_file(f, ec)) {
                 item(ReportItem::Missing, path, "audio clip (guid " + r.guid + ") is not in the project");
             } else if (!isAudioFile(f)) {
-                item(ReportItem::LeftOut, path, "audio clip " + m_index.path(r.guid) + " is not a WAV, AIFF, MP3, Ogg Vorbis or FLAC file");
+                item(ReportItem::LeftOut, path,
+                     "audio clip " + m_index.path(r.guid) + " is not a WAV, AIFF, MP3, Ogg Vorbis or FLAC file");
             } else {
                 a.clip = copyAsset(f, "audio", nullptr);
             }
@@ -77,11 +84,16 @@ void Importer::convertObject(int idx, const std::string& parentPath, std::vector
         } else if (c.classId == 114 && (c.cls == "PSXSprite" || c.cls == "PSXTilemapRenderer")) {
             // FindObjectsByType skips inactive objects: their sheet or map is not exported.
             if (!activeInHierarchy(idx))
-                item(ReportItem::LeftOut, path, c.cls + " on an inactive object: Unity does not export its " + (c.cls == "PSXSprite" ? "sheet" : "tilemap") + " either");
-            else if (c.cls == "PSXSprite") sheetOf((*c.body)["sheet"], path);
-            else tilemapOf(*c.body, path);
+                item(ReportItem::LeftOut, path,
+                     c.cls + " on an inactive object: Unity does not export its " +
+                         (c.cls == "PSXSprite" ? "sheet" : "tilemap") + " either");
+            else if (c.cls == "PSXSprite")
+                sheetOf((*c.body)["sheet"], path);
+            else
+                tilemapOf(*c.body, path);
         } else if (c.classId == 114 && isUiClass(c.cls)) {
-            item(ReportItem::LeftOut, path, "UI element (" + c.cls + ") outside a canvas: Unity does not export it either");
+            item(ReportItem::LeftOut, path,
+                 "UI element (" + c.cls + ") outside a canvas: Unity does not export it either");
         } else if (c.classId == 114 && c.cls.starts_with("PSX")) {
             item(ReportItem::Later, path, laterWhat(c.cls));
             reportAssetsIn(*c.body);
@@ -110,16 +122,21 @@ void Importer::convertObject(int idx, const std::string& parentPath, std::vector
             const long long bpp = field("bitDepth", "BitDepth").integer(8);
             mc->bitDepth = bpp == 4 ? BitDepth::Bpp4 : bpp == 15 || bpp == 16 ? BitDepth::Bpp16 : BitDepth::Bpp8;
             const long long vc = b["vertexColorMode"].integer(0);
-            mc->vertexColors = vc == 1 ? VertexColorMode::Flat : vc == 2 ? VertexColorMode::Mesh : VertexColorMode::Baked;
+            mc->vertexColors = vc == 1   ? VertexColorMode::Flat
+                               : vc == 2 ? VertexColorMode::Mesh
+                                         : VertexColorMode::Baked;
             const YNode& fc = b["flatVertexColor"];
             if (!fc.isNull()) {
                 const auto c = colorOf(fc, {128 / 255.f, 128 / 255.f, 128 / 255.f, 1});
-                mc->flatColor = {uint8_t(std::lround(c[0] * 255)), uint8_t(std::lround(c[1] * 255)), uint8_t(std::lround(c[2] * 255))};
+                mc->flatColor = {uint8_t(std::lround(c[0] * 255)), uint8_t(std::lround(c[1] * 255)),
+                                 uint8_t(std::lround(c[2] * 255))};
             }
             mc->smoothNormals = b["smoothNormals"].flag(true);
             const long long dl = b["dynamicLighting"].integer(0);
-            mc->dynamicLighting = dl == 1 ? DynamicLighting::On : dl == 2 ? DynamicLighting::Off : dl == 3 ? DynamicLighting::Smooth
-                                                                                                           : DynamicLighting::Auto;
+            mc->dynamicLighting = dl == 1   ? DynamicLighting::On
+                                  : dl == 2 ? DynamicLighting::Off
+                                  : dl == 3 ? DynamicLighting::Smooth
+                                            : DynamicLighting::Auto;
             mc->uvOffsetMaterial = int(b["uvOffsetMaterial"].integer(0));
             o.mesh = std::move(mc);
         }
@@ -134,7 +151,8 @@ void Importer::convertObject(int idx, const std::string& parentPath, std::vector
         const std::string lua = luaOf(field("luaFile", "LuaFile"), path, "script");
         if (!lua.empty()) o.script = ScriptComponent{lua, {}};
     } else if (!covered && ((mf && !refOf((*mf->body)["m_Mesh"]).null()) || !u.modelMesh.empty())) {
-        item(ReportItem::LeftOut, path, "has a mesh but no PSXObjectExporter, so Unity did not export it either; it is kept without its mesh");
+        item(ReportItem::LeftOut, path,
+             "has a mesh but no PSXObjectExporter, so Unity did not export it either; it is kept without its mesh");
     }
     if (!leftOut.empty()) {
         std::string list;
@@ -163,7 +181,9 @@ void Importer::sceneSettings(const YNode& b, SceneSettings& st) {
         for (const YNode& c : b[what].seq) n += !refOf(c).null();
         if (n)
             item(ReportItem::Later, "",
-                 std::to_string(n) + " " + (std::string(what) == "Cutscenes" ? (n == 1 ? "cutscene" : "cutscenes") : (n == 1 ? "animation" : "animations")) +
+                 std::to_string(n) + " " +
+                     (std::string(what) == "Cutscenes" ? (n == 1 ? "cutscene" : "cutscenes")
+                                                       : (n == 1 ? "animation" : "animations")) +
                      " not imported yet");
     }
 }
@@ -191,11 +211,14 @@ Scene Importer::convert(const fs::path& sceneFile, const std::string& sceneName)
                     exporter = &c;
                     exporterObj = int(i);
                 } else {
-                    item(ReportItem::LeftOut, m_objs[i].name, "a second PSXSceneExporter; the first one's settings are used");
+                    item(ReportItem::LeftOut, m_objs[i].name,
+                         "a second PSXSceneExporter; the first one's settings are used");
                 }
             }
-    if (exporter) sceneSettings(*exporter->body, scene.settings);
-    else item(ReportItem::Changed, "", "the scene has no PSXSceneExporter; it gets the default scene settings");
+    if (exporter)
+        sceneSettings(*exporter->body, scene.settings);
+    else
+        item(ReportItem::Changed, "", "the scene has no PSXSceneExporter; it gets the default scene settings");
     if (m_psxData) scene.settings.memCard = m_memCard;
     for (int r : u.roots) {
         if (r == exporterObj && m_objs[size_t(r)].children.empty() && m_objs[size_t(r)].comps.size() == 1) continue;
@@ -209,12 +232,14 @@ Scene Importer::convert(const fs::path& sceneFile, const std::string& sceneName)
 void Importer::readPsxData() {
     std::error_code ec;
     std::vector<fs::path> found;
-    for (fs::recursive_directory_iterator it(m_unity / "Assets", fs::directory_options::skip_permission_denied, ec), end;
+    for (fs::recursive_directory_iterator it(m_unity / "Assets", fs::directory_options::skip_permission_denied, ec),
+         end;
          it != end; it.increment(ec)) {
         if (ec) break;
         if (it->path().extension() != ".asset" || !it->is_regular_file(ec)) continue;
         const std::string t = readText(it->path());
-        if (t.find("b6e1524fb8b4b754e965d03e634658e6") != std::string::npos || t.find("RuntimeCode.PSXData\n") != std::string::npos)
+        if (t.find("b6e1524fb8b4b754e965d03e634658e6") != std::string::npos ||
+            t.find("RuntimeCode.PSXData\n") != std::string::npos)
             found.push_back(it->path());
     }
     std::sort(found.begin(), found.end());
@@ -223,7 +248,8 @@ void Importer::readPsxData() {
     const std::string saved = m_scene;
     m_scene.clear();
     if (found.size() > 1)
-        item(ReportItem::Changed, "", "several PSXData assets; " + generic(found[0].lexically_relative(m_unity)) + " is used");
+        item(ReportItem::Changed, "",
+             "several PSXData assets; " + generic(found[0].lexically_relative(m_unity)) + " is used");
     for (const YDoc& d : parsedFile(found[0])) {
         if (d.classId != 114) continue;
         const YNode& b = d.body;
@@ -251,8 +277,10 @@ void Importer::finish(bool cdTracksGiven) {
     for (const std::string& rel : m_luaFiles)
         if (readText(m_dest / fromUtf8(rel)).find("PlayCDDA") != std::string::npos) {
             item(ReportItem::Later, "",
-                 "CD music: " + rel + " plays CD tracks, and Unity keeps its CD music list in the editor's preferences, "
-                 "not in the project; give the tracks to the import (--cd-track) or add them under the Disc settings");
+                 "CD music: " + rel +
+                     " plays CD tracks, and Unity keeps its CD music list in the editor's preferences, "
+                     "not in the project; give the tracks to the import (--cd-track) or add them under the Disc "
+                     "settings");
             break;
         }
 }

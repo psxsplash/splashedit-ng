@@ -1,28 +1,27 @@
-#include "viewport/ps1view.h"
-#include "viewport/ps1view/internal.hh"
+#include <stb_image.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
-#include <filesystem>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <set>
 
-#include <stb_image.h>
-
+#include "decal.hh"
 #include "editor/document.hh"
 #include "editor/palette_edit.hh"
 #include "editor/pick.hh"
 #include "gl.h"
 #include "scene.hh"
-#include "decal.hh"
 #include "splashpack.hh"
 #include "terrain.hh"
 #include "unitymath.hh"
+#include "viewport/ps1view.h"
+#include "viewport/ps1view/internal.hh"
 
 namespace viewport {
 
@@ -165,7 +164,8 @@ unsigned Ps1View::render(int panelW, int panelH, int lines) {
         float hh = distance() * std::tan(m_fovY * 0.5f);
         m_viewProj = Mat4::ortho(hh * aspect, hh, 0.1f, 2 * kOrthoBack) * Mat4::lookAt(eye(), m_target, bUp);
     } else {
-        m_viewProj = Mat4::perspective(m_fovY, aspect, 0.1f * viewScale(), 200.0f * viewScale()) * Mat4::lookAt(m_eye, m_target, bUp);
+        m_viewProj = Mat4::perspective(m_fovY, aspect, 0.1f * viewScale(), 200.0f * viewScale()) *
+                     Mat4::lookAt(m_eye, m_target, bUp);
     }
 
     // The scene's background as psxsplash draws it: the screen clears to the
@@ -358,7 +358,8 @@ unsigned Ps1View::render(int panelW, int panelH, int lines) {
         meshPass(false);
     }
     // Semi-transparent materials over all of that, and their shine over them.
-    if (std::any_of(m_batches.begin(), m_batches.end(), [](const Batch& b) { return b.blend != splash::Blend::Opaque; })) {
+    if (std::any_of(m_batches.begin(), m_batches.end(),
+                    [](const Batch& b) { return b.blend != splash::Blend::Opaque; })) {
         meshPass(true);
         drawBlended([&](const Vertex& v) { return dot(bFwd, Vec3{v.px, v.py, v.pz}); }, fog);
         glUniform3f(glGetUniformLocation(m_prog, "uFog"), 0, 0, 0);

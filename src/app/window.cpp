@@ -1,6 +1,7 @@
 #include <SDL3/SDL.h>
 #include <imgui.h>
 #include <imgui_internal.h>
+#include <stb_image_write.h>
 
 #include <cfloat>
 #include <cstdio>
@@ -9,8 +10,6 @@
 #include <string>
 #include <system_error>
 #include <vector>
-
-#include <stb_image_write.h>
 
 #include "app/internal.hh"
 #include "editor/project.hh"
@@ -56,7 +55,8 @@ bool isRealMouseEvent(const SDL_Event& e) {
 void dropQueuedMousePos(ImGuiIO& io, int from) {
     ImGuiContext& g = *io.Ctx;
     for (int i = g.InputEventsQueue.Size - 1; i >= from; --i)
-        if (g.InputEventsQueue[i].Type == ImGuiInputEventType_MousePos) g.InputEventsQueue.erase(g.InputEventsQueue.Data + i);
+        if (g.InputEventsQueue[i].Type == ImGuiInputEventType_MousePos)
+            g.InputEventsQueue.erase(g.InputEventsQueue.Data + i);
 }
 
 std::array<PanelOs, editor::kDetachPanels> g_panels;
@@ -66,7 +66,10 @@ SDL_Window* g_scriptFocus = nullptr;
 std::string panelNames() {
     std::string s;
     for (int k = 0; k < editor::kDetachPanels; ++k)
-        s += std::string(k == 0 ? "" : k + 1 == editor::kDetachPanels ? " or " : ", ") + editor::detachPanelName(editor::DetachPanel(k));
+        s += std::string(k == 0                           ? ""
+                         : k + 1 == editor::kDetachPanels ? " or "
+                                                          : ", ") +
+             editor::detachPanelName(editor::DetachPanel(k));
     return s;
 }
 
@@ -92,8 +95,10 @@ std::vector<editor::WindowRect> displayRects() {
         SDL_Rect r{};
         if (!SDL_GetDisplayUsableBounds(ids[i], &r) && !SDL_GetDisplayBounds(ids[i], &r)) continue;
         const editor::WindowRect w{r.x, r.y, r.w, r.h};
-        if (ids[i] == primary) out.insert(out.begin(), w);
-        else out.push_back(w);
+        if (ids[i] == primary)
+            out.insert(out.begin(), w);
+        else
+            out.push_back(w);
     }
     SDL_free(ids);
     return out;
@@ -133,16 +138,26 @@ SDL_HitTestResult hitTest(SDL_Window* win, const SDL_Point* p, void*) {
     SDL_GetWindowSize(win, &w, &h);
     const bool maximized = (SDL_GetWindowFlags(win) & SDL_WINDOW_MAXIMIZED) != 0;
     switch (ui::scaledChromeHitTest(w, h, maximized, p->x, p->y, g_hit.scale, g_hit.titleBar, g_hit.controls)) {
-        case ui::ChromeHit::Normal: return SDL_HITTEST_NORMAL;
-        case ui::ChromeHit::Draggable: return SDL_HITTEST_DRAGGABLE;
-        case ui::ChromeHit::ResizeTopLeft: return SDL_HITTEST_RESIZE_TOPLEFT;
-        case ui::ChromeHit::ResizeTop: return SDL_HITTEST_RESIZE_TOP;
-        case ui::ChromeHit::ResizeTopRight: return SDL_HITTEST_RESIZE_TOPRIGHT;
-        case ui::ChromeHit::ResizeRight: return SDL_HITTEST_RESIZE_RIGHT;
-        case ui::ChromeHit::ResizeBottomRight: return SDL_HITTEST_RESIZE_BOTTOMRIGHT;
-        case ui::ChromeHit::ResizeBottom: return SDL_HITTEST_RESIZE_BOTTOM;
-        case ui::ChromeHit::ResizeBottomLeft: return SDL_HITTEST_RESIZE_BOTTOMLEFT;
-        case ui::ChromeHit::ResizeLeft: return SDL_HITTEST_RESIZE_LEFT;
+        case ui::ChromeHit::Normal:
+            return SDL_HITTEST_NORMAL;
+        case ui::ChromeHit::Draggable:
+            return SDL_HITTEST_DRAGGABLE;
+        case ui::ChromeHit::ResizeTopLeft:
+            return SDL_HITTEST_RESIZE_TOPLEFT;
+        case ui::ChromeHit::ResizeTop:
+            return SDL_HITTEST_RESIZE_TOP;
+        case ui::ChromeHit::ResizeTopRight:
+            return SDL_HITTEST_RESIZE_TOPRIGHT;
+        case ui::ChromeHit::ResizeRight:
+            return SDL_HITTEST_RESIZE_RIGHT;
+        case ui::ChromeHit::ResizeBottomRight:
+            return SDL_HITTEST_RESIZE_BOTTOMRIGHT;
+        case ui::ChromeHit::ResizeBottom:
+            return SDL_HITTEST_RESIZE_BOTTOM;
+        case ui::ChromeHit::ResizeBottomLeft:
+            return SDL_HITTEST_RESIZE_BOTTOMLEFT;
+        case ui::ChromeHit::ResizeLeft:
+            return SDL_HITTEST_RESIZE_LEFT;
     }
     return SDL_HITTEST_NORMAL;
 }
@@ -189,20 +204,26 @@ std::string resourceDir(const char* rel, const char* compiled) {
 // are reported and leave an empty scene open.
 void openDocument(editor::Document& doc, const Args& args) {
     bool bundled = !args.project;
-    std::filesystem::path project = bundled ? std::filesystem::path(reinterpret_cast<const char8_t*>(resourceDir("examples/courtyard", SPLASHEDIT_EXAMPLE_DIR).c_str())) : std::filesystem::path(std::u8string(args.project, args.project + std::strlen(args.project)));
-    std::filesystem::path scene = args.scene ? std::filesystem::path(std::u8string(args.scene, args.scene + std::strlen(args.scene))) : editor::projectStartScene(project);
+    std::filesystem::path project =
+        bundled ? std::filesystem::path(reinterpret_cast<const char8_t*>(
+                      resourceDir("examples/courtyard", SPLASHEDIT_EXAMPLE_DIR).c_str()))
+                : std::filesystem::path(std::u8string(args.project, args.project + std::strlen(args.project)));
+    std::filesystem::path scene =
+        args.scene ? std::filesystem::path(std::u8string(args.scene, args.scene + std::strlen(args.scene)))
+                   : editor::projectStartScene(project);
     if (scene.empty()) {
-        std::fprintf(stderr, "no .scene file in %s; opening an empty scene\n", reinterpret_cast<const char*>(project.u8string().c_str()));
+        std::fprintf(stderr, "no .scene file in %s; opening an empty scene\n",
+                     reinterpret_cast<const char*>(project.u8string().c_str()));
         doc.load(project, "untitled.scene");
         return;
     }
     if (auto err = doc.load(project, scene)) {
-        std::fprintf(stderr, "could not load %s: %s; opening an empty scene\n", reinterpret_cast<const char*>((project / scene).u8string().c_str()), err->c_str());
+        std::fprintf(stderr, "could not load %s: %s; opening an empty scene\n",
+                     reinterpret_cast<const char*>((project / scene).u8string().c_str()), err->c_str());
         return;
     }
     const char* select = args.select ? args.select : bundled && !args.scene ? "Crate" : nullptr;
     if (select && !doc.selectByName(select)) std::fprintf(stderr, "no object named '%s' in the scene\n", select);
 }
-
 
 }  // namespace app::detail

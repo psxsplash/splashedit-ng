@@ -80,8 +80,8 @@ int moveStored(std::vector<splash::Object>& stored, const std::vector<splash::Ob
 std::string lodUser(const std::vector<splash::Object>& objects, const std::string& mesh) {
     for (const splash::Object& o : objects) {
         if (o.mesh && !o.mesh->lods.empty() &&
-            (o.mesh->mesh == mesh ||
-             std::any_of(o.mesh->lods.begin(), o.mesh->lods.end(), [&](const splash::LodLevel& l) { return l.mesh == mesh; })))
+            (o.mesh->mesh == mesh || std::any_of(o.mesh->lods.begin(), o.mesh->lods.end(),
+                                                 [&](const splash::LodLevel& l) { return l.mesh == mesh; })))
             return o.name;
         if (std::string who = lodUser(o.children, mesh); !who.empty()) return who;
     }
@@ -156,7 +156,9 @@ std::optional<FileSwapsCommand::File> moveFile(const fs::path& root, const fs::p
     splash::Scene filled = stored;
     splash::resolvePrefabs(filled, root);
     if (std::string who = lodUser(filled.objects, mesh); !who.empty())
-        throw std::runtime_error(who + " in " + rel + " has levels of detail with this mesh: remove them, set the pivot and make them again");
+        throw std::runtime_error(
+            who + " in " + rel +
+            " has levels of detail with this mesh: remove them, set the pivot and make them again");
     if (moveStored(stored.objects, filled.objects, mesh, delta, false) == 0) return std::nullopt;
     std::string after;
     try {
@@ -203,13 +205,15 @@ std::optional<Target> target(const Document& doc, const ObjectPath& path, std::s
     t.mesh = o->mesh->mesh;
     const fs::path root = doc.projectRoot();
     t.model = modelOfMesh(root, t.mesh);
-    if (t.model.empty()) return refuse(t.mesh + " was not imported from a model, so it has no import settings to keep a pivot in");
+    if (t.model.empty())
+        return refuse(t.mesh + " was not imported from a model, so it has no import settings to keep a pivot in");
     try {
         t.data = splash::loadMesh(root / pathOf(t.mesh));
     } catch (const std::exception& e) {
         return refuse(e.what());
     }
-    if (t.data.skin) return refuse("a skinned mesh keeps the skeleton's origin: its bones and animations are in that space");
+    if (t.data.skin)
+        return refuse("a skinned mesh keeps the skeleton's origin: its bones and animations are in that space");
     if (t.data.positions.empty()) return refuse(t.mesh + " has no vertices");
     // Levels of detail share the mesh's origin and are files of their own.
     if (std::string who = lodUser(doc.scene().objects, t.mesh); !who.empty())
@@ -243,11 +247,18 @@ bool setPivot(Document& doc, const ObjectPath& path, PivotMode mode, splash::Vec
     const splash::Bounds b = t->data.bounds();
     splash::Vec3 delta;
     switch (mode) {
-        case PivotMode::Centre: delta = b.center; break;
-        case PivotMode::BottomCentre: delta = {b.center.x, b.min().y, b.center.z}; break;
-        case PivotMode::Custom: delta = custom; break;
+        case PivotMode::Centre:
+            delta = b.center;
+            break;
+        case PivotMode::BottomCentre:
+            delta = {b.center.x, b.min().y, b.center.z};
+            break;
+        case PivotMode::Custom:
+            delta = custom;
+            break;
     }
-    if (!std::isfinite(delta.x) || !std::isfinite(delta.y) || !std::isfinite(delta.z)) return fail("the pivot is not a number");
+    if (!std::isfinite(delta.x) || !std::isfinite(delta.y) || !std::isfinite(delta.z))
+        return fail("the pivot is not a number");
     // Already there, give or take float rounding of an earlier move.
     const splash::Vec3 size = b.size();
     const float tol = 1e-5f * std::max({1.f, std::fabs(size.x), std::fabs(size.y), std::fabs(size.z)});

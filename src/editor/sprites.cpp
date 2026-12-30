@@ -16,7 +16,8 @@ int splitNumbered(const std::string& s, std::string* base) {
         size_t open = s.rfind(" (");
         if (open != std::string::npos && open + 2 < s.size() - 1) {
             const std::string digits = s.substr(open + 2, s.size() - open - 3);
-            if (std::all_of(digits.begin(), digits.end(), [](char c) { return c >= '0' && c <= '9'; }) && digits.size() < 9) {
+            if (std::all_of(digits.begin(), digits.end(), [](char c) { return c >= '0' && c <= '9'; }) &&
+                digits.size() < 9) {
                 *base = s.substr(0, open);
                 return std::stoi(digits);
             }
@@ -76,10 +77,12 @@ int addSpriteSheet(Document& doc, const std::string& texture) {
 
 bool deleteSpriteSheet(Document& doc, int sheet) {
     if (!validSheet(doc, sheet)) return false;
-    return doc.editSpriteSheets([&](std::vector<splash::SpriteSheet>& sheets) { sheets.erase(sheets.begin() + sheet); });
+    return doc.editSpriteSheets(
+        [&](std::vector<splash::SpriteSheet>& sheets) { sheets.erase(sheets.begin() + sheet); });
 }
 
-bool editSpriteSheet(Document& doc, int sheet, const std::function<void(splash::SpriteSheet&)>& fn, const std::string& mergeKey) {
+bool editSpriteSheet(Document& doc, int sheet, const std::function<void(splash::SpriteSheet&)>& fn,
+                     const std::string& mergeKey) {
     if (!validSheet(doc, sheet)) return false;
     return doc.editSpriteSheets([&](std::vector<splash::SpriteSheet>& sheets) { fn(sheets[size_t(sheet)]); }, mergeKey);
 }
@@ -101,7 +104,8 @@ int addSpriteAnim(Document& doc, int sheet, int cells) {
 }
 
 bool deleteSpriteAnim(Document& doc, int sheet, int anim) {
-    if (!validSheet(doc, sheet) || anim < 0 || anim >= int(doc.scene().spriteSheets[size_t(sheet)].anims.size())) return false;
+    if (!validSheet(doc, sheet) || anim < 0 || anim >= int(doc.scene().spriteSheets[size_t(sheet)].anims.size()))
+        return false;
     return doc.editSpriteSheets([&](std::vector<splash::SpriteSheet>& sheets) {
         auto& anims = sheets[size_t(sheet)].anims;
         anims.erase(anims.begin() + anim);
@@ -193,7 +197,8 @@ int addDirectionSet(Document& doc, int sheet, const DirectionSetSpec& spec, int 
     if (utf16Units(spec.base) + 3 > 24)
         return fail("'" + spec.base + "' is too long: psxsplash keeps 24 characters of a name and " + spec.base +
                     "_sw needs " + std::to_string(utf16Units(spec.base) + 3) + ".");
-    if (spec.framesPerDirection < 1 || spec.framesPerDirection > 255) return fail("Frames per direction must be 1 to 255.");
+    if (spec.framesPerDirection < 1 || spec.framesPerDirection > 255)
+        return fail("Frames per direction must be 1 to 255.");
     if (spec.frameDuration < 1 || spec.frameDuration > 255) return fail("The frame time must be 1 to 255 vsyncs.");
     if (spec.firstCell < 0) return fail("The first cell must be 0 or more.");
     for (const std::string& suf : suffixes) {
@@ -204,7 +209,8 @@ int addDirectionSet(Document& doc, int sheet, const DirectionSetSpec& spec, int 
                     return fail("'" + name + "' is already an animation in sheet '" + s.name +
                                 "': Sprite.AnimIndex searches every sheet, so pick another base name.");
     }
-    if (cells <= 0) return fail("The sheet's cells are unknown: give it a texture that is a whole number of cells first.");
+    if (cells <= 0)
+        return fail("The sheet's cells are unknown: give it a texture that is a whole number of cells first.");
     const int last = spec.firstCell + n * spec.framesPerDirection - 1;
     if (last >= cells)
         return fail(std::to_string(n) + " x " + std::to_string(spec.framesPerDirection) + " frames from cell " +

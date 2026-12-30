@@ -2,7 +2,6 @@
 
 namespace splash::importimpl {
 
-
 // Turns what a reader found into the .mesh space, before the settings: the
 // skeleton onto every sink whose vertices one skin moves, and the clips.
 // Joints are the joint nodes in tree order, each parented to the nearest
@@ -35,8 +34,9 @@ std::vector<AnimClip> buildRig(ImportedModel& out, Sink& baked, std::vector<Node
     }
     if (joints.empty()) return {};
     if (joints.size() > kMaxJoints)
-        out.warnings.push_back("the skeleton has " + std::to_string(joints.size()) + " joints, psxsplash draws at most " +
-                               std::to_string(kMaxJoints) + ": delete helper bones (IK targets, poles, twist bones) in the modelling tool");
+        out.warnings.push_back("the skeleton has " + std::to_string(joints.size()) +
+                               " joints, psxsplash draws at most " + std::to_string(kMaxJoints) +
+                               ": delete helper bones (IK targets, poles, twist bones) in the modelling tool");
 
     // A sink takes the skeleton when one skin moves every vertex of it.
     int blended = 0, unweighted = 0;
@@ -50,7 +50,8 @@ std::vector<AnimClip> buildRig(ImportedModel& out, Sink& baked, std::vector<Node
         sk.joints = joints;
         for (int node : jointNodes) {
             auto it = rig.skins[size_t(s)].inverseBind.find(node);
-            const Aff ib = mirrored(it != rig.skins[size_t(s)].inverseBind.end() ? it->second : inverse(nodes[size_t(node)].world));
+            const Aff ib = mirrored(it != rig.skins[size_t(s)].inverseBind.end() ? it->second
+                                                                                 : inverse(nodes[size_t(node)].world));
             std::array<float, 12> a;
             for (int r = 0; r < 3; r++)
                 for (int c = 0; c < 4; c++) a[size_t(r * 4 + c)] = float(ib.m[r][c]) + 0.0f;
@@ -62,8 +63,10 @@ std::vector<AnimClip> buildRig(ImportedModel& out, Sink& baked, std::vector<Node
                 if (!(weight > 0) || node < 0 || size_t(node) >= nodes.size() || jointOf[size_t(node)] < 0) continue;
                 const int j = jointOf[size_t(node)];
                 auto it = std::find_if(w.begin(), w.end(), [&](const auto& e) { return e.first == j; });
-                if (it != w.end()) it->second += weight;
-                else w.push_back({j, weight});
+                if (it != w.end())
+                    it->second += weight;
+                else
+                    w.push_back({j, weight});
             }
             std::stable_sort(w.begin(), w.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
             if (w.size() > 4) w.resize(4);
@@ -94,20 +97,25 @@ std::vector<AnimClip> buildRig(ImportedModel& out, Sink& baked, std::vector<Node
         }
         int p = nb.parent;
         while (p >= 0 && jointOf[size_t(p)] < 0) p = nodes[size_t(p)].parent;
-        if (p >= 0 && loose.empty()) loose = "'" + nb.name + "' hangs off joint '" + joints[size_t(jointOf[size_t(p)])].name + "'";
+        if (p >= 0 && loose.empty())
+            loose = "'" + nb.name + "' hangs off joint '" + joints[size_t(jointOf[size_t(p)])].name + "'";
     }
     out.skinned = attach(baked, false);
     if (anySkinned && !out.skinned && settings.mergeMeshes)
-        out.warnings.push_back("the merged mesh mixes skinned and unskinned parts, so it has no skeleton: turn off Merge meshes to animate it");
+        out.warnings.push_back(
+            "the merged mesh mixes skinned and unskinned parts, so it has no skeleton: turn off Merge meshes to "
+            "animate it");
     if (!loose.empty())
-        out.warnings.push_back(loose + " but no skin moves it, so it will not follow the animation: weight it to that joint");
+        out.warnings.push_back(loose +
+                               " but no skin moves it, so it will not follow the animation: weight it to that joint");
     if (blended)
-        out.warnings.push_back(std::to_string(blended) +
-                               " vertices are weighted to more than one joint; psxsplash skins rigidly, one bone per vertex: the heaviest "
-                               "joint wins; weight-paint to single bones for exact deformation");
+        out.warnings.push_back(
+            std::to_string(blended) +
+            " vertices are weighted to more than one joint; psxsplash skins rigidly, one bone per vertex: the heaviest "
+            "joint wins; weight-paint to single bones for exact deformation");
     if (unweighted)
-        out.warnings.push_back(std::to_string(unweighted) + " vertices have no bone weights and follow joint '" + joints[0].name +
-                               "': weight them in the modelling tool");
+        out.warnings.push_back(std::to_string(unweighted) + " vertices have no bone weights and follow joint '" +
+                               joints[0].name + "': weight them in the modelling tool");
 
     // Clips, keys mirrored and taken through the joint's prefix.
     std::vector<AnimClip> clips;
@@ -119,7 +127,9 @@ std::vector<AnimClip> buildRig(ImportedModel& out, Sink& baked, std::vector<Node
         // Cycles by name (Walk, Idle, ...) loop; the inspector flips it.
         c.loop = defaultClipLoop(cs.name);
         for (const ChannelSource& src : cs.channels) {
-            if (src.node < 0 || size_t(src.node) >= nodes.size() || jointOf[size_t(src.node)] < 0 || src.channel.times.empty()) continue;
+            if (src.node < 0 || size_t(src.node) >= nodes.size() || jointOf[size_t(src.node)] < 0 ||
+                src.channel.times.empty())
+                continue;
             const size_t j = size_t(jointOf[size_t(src.node)]);
             AnimChannel ch = src.channel;
             ch.joint = joints[j].name;
@@ -135,7 +145,9 @@ std::vector<AnimClip> buildRig(ImportedModel& out, Sink& baked, std::vector<Node
                 if (ch.property == AnimProperty::Position) {
                     const double p[3] = {-v[0], v[1], v[2]};
                     for (int r = 0; r < 3; r++)
-                        v[r] = float(through ? x.m[r][0] * p[0] + x.m[r][1] * p[1] + x.m[r][2] * p[2] + x.m[r][3] : p[r]) + 0.0f;
+                        v[r] =
+                            float(through ? x.m[r][0] * p[0] + x.m[r][1] * p[1] + x.m[r][2] * p[2] + x.m[r][3] : p[r]) +
+                            0.0f;
                 } else if (ch.property == AnimProperty::Rotation) {
                     Quat q{v[0], -v[1] + 0.0f, -v[2] + 0.0f, v[3]};
                     if (through) q = mulQuat(xt.rotation, q);
@@ -148,20 +160,26 @@ std::vector<AnimClip> buildRig(ImportedModel& out, Sink& baked, std::vector<Node
             c.channels.push_back(std::move(ch));
         }
         if (c.channels.empty()) {
-            out.warnings.push_back("animation '" + cs.name + "' moves no joint and was left out: only skeleton animation is imported");
+            out.warnings.push_back("animation '" + cs.name +
+                                   "' moves no joint and was left out: only skeleton animation is imported");
             continue;
         }
         clips.push_back(std::move(c));
     }
     if (uneven)
-        out.warnings.push_back("a joint sits under a non-uniform scale its keys cannot carry exactly: apply the armature's scale in the modelling tool");
+        out.warnings.push_back(
+            "a joint sits under a non-uniform scale its keys cannot carry exactly: apply the armature's scale in the "
+            "modelling tool");
     if (!anySkinned && !out.skinned) return clips;
     if (clips.empty())
-        out.warnings.push_back("the file has no skeleton animation; psxsplash only draws a skinned mesh that has a clip, so the model gets no "
-                               "skin component and stays in its rest pose");
+        out.warnings.push_back(
+            "the file has no skeleton animation; psxsplash only draws a skinned mesh that has a clip, so the model "
+            "gets no "
+            "skin component and stays in its rest pose");
     else if (clips.size() > kMaxClips)
-        out.warnings.push_back(std::to_string(clips.size()) + " animations, a skin plays at most " + std::to_string(kMaxClips) +
-                               ": the first " + std::to_string(kMaxClips) + " go on the skin component, swap in others by hand");
+        out.warnings.push_back(std::to_string(clips.size()) + " animations, a skin plays at most " +
+                               std::to_string(kMaxClips) + ": the first " + std::to_string(kMaxClips) +
+                               " go on the skin component, swap in others by hand");
     return clips;
 }
 
@@ -183,6 +201,5 @@ void placeRootSpaceNodes(std::vector<NodeBuild>& nodes) {
         nodes[i].transform = trsOf(mirrored(mul(p < 0 ? Aff{} : inverse(placed[size_t(p)]), placed[i])));
     }
 }
-
 
 }  // namespace splash::importimpl

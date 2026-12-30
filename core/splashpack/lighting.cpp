@@ -92,7 +92,8 @@ namespace splashpack_detail {
 
 SceneLight sceneLight(const FlatObject& fo) {
     const LightComponent& l = *fo.object->light;
-    return {l.kind,       fo.worldPosition, rotate(fo.worldRotation, {0, 0, 1}), l.color[0], l.color[1], l.color[2],
+    return {l.kind,      fo.worldPosition, rotate(fo.worldRotation, {0, 0, 1}),
+            l.color[0],  l.color[1],       l.color[2],
             l.intensity, l.spotAngle,      l.innerSpotAngle};
 }
 
@@ -121,7 +122,8 @@ std::vector<Color> meshColors(const FlatObject& fo, const MeshComponent& mc, con
     for (size_t i = 0; i < m.positions.size(); i++) {
         switch (mode) {
             case VertexColorMode::Painted:
-                out[i] = {(mc.paint[i][0] + 0.5f) / 255.f, (mc.paint[i][1] + 0.5f) / 255.f, (mc.paint[i][2] + 0.5f) / 255.f};
+                out[i] = {(mc.paint[i][0] + 0.5f) / 255.f, (mc.paint[i][1] + 0.5f) / 255.f,
+                          (mc.paint[i][2] + 0.5f) / 255.f};
                 break;
             case VertexColorMode::Flat:
                 out[i] = {mc.flatColor[0] / 255.f, mc.flatColor[1] / 255.f, mc.flatColor[2] / 255.f};
@@ -133,8 +135,8 @@ std::vector<Color> meshColors(const FlatObject& fo, const MeshComponent& mc, con
                 if (!turns.empty()) {
                     Color sum;
                     for (const FlatObject& t : turns) {
-                        const Color c = bake(t.localToWorld.point(m.positions[i]), normalized(rotate(t.worldRotation, lightNormals[i])),
-                                             lights, ambient);
+                        const Color c = bake(t.localToWorld.point(m.positions[i]),
+                                             normalized(rotate(t.worldRotation, lightNormals[i])), lights, ambient);
                         sum = {sum.r + c.r, sum.g + c.g, sum.b + c.b};
                     }
                     const float n = float(turns.size());
@@ -151,14 +153,15 @@ std::vector<Color> meshColors(const FlatObject& fo, const MeshComponent& mc, con
 
 }  // namespace splashpack_detail
 
-std::vector<Vec3> exportVertexColors(const std::vector<FlatObject>& flat, const FlatObject& object,
-                                     const Mesh& mesh, const std::array<float, 3>& ambient) {
+std::vector<Vec3> exportVertexColors(const std::vector<FlatObject>& flat, const FlatObject& object, const Mesh& mesh,
+                                     const std::array<float, 3>& ambient) {
     std::vector<Vec3> out;
     if (!object.object->mesh || mesh.normals.size() != mesh.positions.size()) return out;
     std::vector<SceneLight> lights;
     for (const FlatObject& fo : flat)
         if (fo.activeInHierarchy && fo.object->light && fo.object->light->enabled) lights.push_back(sceneLight(fo));
-    for (const Color& c : meshColors(object, *object.object->mesh, mesh, lights, {ambient[0], ambient[1], ambient[2]})) out.push_back({c.r, c.g, c.b});
+    for (const Color& c : meshColors(object, *object.object->mesh, mesh, lights, {ambient[0], ambient[1], ambient[2]}))
+        out.push_back({c.r, c.g, c.b});
     return out;
 }
 

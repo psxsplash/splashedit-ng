@@ -8,8 +8,8 @@ namespace mainscreen {
 // turn to the set step. One drag is one undo step.
 // With `group`, every item turns about the world axis through the centre
 // `fo` sits at: its rotation turns and its origin swings round the centre.
-void rotateGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, editor::Document& doc, const splash::FlatObject& fo,
-                        const splash::Mat34* parentToWorld, const GizmoItems* group) {
+void rotateGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, editor::Document& doc,
+                 const splash::FlatObject& fo, const splash::Mat34* parentToWorld, const GizmoItems* group) {
     ImGuiContext& g = *GImGui;
     ImGuiIO& io = ImGui::GetIO();
     const ImGuiID gid = ImGui::GetID("##gizmo");
@@ -68,7 +68,8 @@ void rotateGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, e
         for (int i = 0; i < 3; ++i) {
             if (!ringOk[i]) continue;
             for (int k = 0; k < kSeg; ++k) {
-                float dist = distToSegment(io.MousePos, ring[i][k], ring[i][(k + 1) % kSeg]) + (facing[i][k] ? 0.0f : 3.0f);
+                float dist =
+                    distToSegment(io.MousePos, ring[i][k], ring[i][(k + 1) % kSeg]) + (facing[i][k] ? 0.0f : 3.0f);
                 if (dist < best) best = dist, hover = i, hoverSeg = k;
             }
         }
@@ -119,7 +120,8 @@ void rotateGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, e
                 drag.accum += editor::angleStep(drag.lastAngle, a);
                 drag.lastAngle = a;
             }
-            float deg = editor::rotateDragDegrees(drag.accum * drag.sign, st.snap || io.KeyCtrl ? st.play.tools.snapSteps.turn : 0);
+            float deg = editor::rotateDragDegrees(drag.accum * drag.sign,
+                                                  st.snap || io.KeyCtrl ? st.play.tools.snapSteps.turn : 0);
             drag.shown = deg;
             if (!drag.group.empty()) {
                 const float rad = deg * (editor::kPi / 180.0f);
@@ -128,14 +130,16 @@ void rotateGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, e
                     t.rotation = it.local.rotation;
                     t.position = it.local.position;
                     if (deg == 0) return;
-                    t.rotation = editor::quatNormalize(editor::quatMul(editor::quatAxisAngle(it.parentAxis, rad), it.local.rotation));
+                    t.rotation = editor::quatNormalize(
+                        editor::quatMul(editor::quatAxisAngle(it.parentAxis, rad), it.local.rotation));
                     const splash::Vec3 w = drag.startWorld + splash::rotate(turn, it.world - drag.startWorld);
                     t.position = it.local.position + itemDelta(it, w - it.world);
                 });
             }
             splash::Quat q = drag.startRot;
             if (deg != 0)
-                q = editor::quatNormalize(editor::quatMul(editor::quatAxisAngle(drag.parentAxis, deg * (editor::kPi / 180.0f)), drag.startRot));
+                q = editor::quatNormalize(editor::quatMul(
+                    editor::quatAxisAngle(drag.parentAxis, deg * (editor::kPi / 180.0f)), drag.startRot));
             const splash::Quat& cur = fo.object->transform.rotation;
             bool same = q.x == cur.x && q.y == cur.y && q.z == cur.z && q.w == cur.w;
             if (drag.group.empty() && doc.selection() && !same)
@@ -201,7 +205,8 @@ void rotateGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, e
             ImDrawListFlags fl = dl->Flags;
             dl->Flags &= ~ImDrawListFlags_AntiAliasedFill;
             if (sweep != 0)
-                for (int j = 0; j < n; ++j) dl->AddTriangleFilled(gf.c, arc[j], arc[j + 1], (axisCols[h] & 0x00ffffff) | 0x38000000);
+                for (int j = 0; j < n; ++j)
+                    dl->AddTriangleFilled(gf.c, arc[j], arc[j + 1], (axisCols[h] & 0x00ffffff) | 0x38000000);
             dl->Flags = fl;
             dl->AddLine(gf.c, arc[0], rgb(0xffffff, 110), 1.2f);
             dl->AddLine(gf.c, arc[n], rgb(0xffffff, 220), 1.5f);
@@ -222,7 +227,8 @@ void rotateGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, e
     if (dragging) {
         static const char* tags[3] = {"X", "Y", "Z"};
         char v[32];
-        std::snprintf(v, sizeof v, std::fmod(drag.shown, 1.0f) == 0 ? "%+.0f\xc2\xb0" : "%+.1f\xc2\xb0", (double)drag.shown);
+        std::snprintf(v, sizeof v, std::fmod(drag.shown, 1.0f) == 0 ? "%+.0f\xc2\xb0" : "%+.1f\xc2\xb0",
+                      (double)drag.shown);
         if (drag.shown == 0) std::snprintf(v, sizeof v, "0\xc2\xb0");
         gizmoLabel(dl, r, gf.c, io.MousePos, tags[drag.handle], axisCols[drag.handle], v);
     }
@@ -231,11 +237,12 @@ void rotateGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, e
 // A solid cube centred on `centre` with edges along `ax` (unit, world),
 // half-size `half`, faces lit from above. Back faces are culled, so the
 // faces never need sorting.
-static void gizmoCube(ImDrawList* dl, const viewport::Ps1View& view, ImRect r, splash::Vec3 centre, const splash::Vec3 ax[3], float half,
-                      ImU32 col, splash::Vec3 eye) {
+static void gizmoCube(ImDrawList* dl, const viewport::Ps1View& view, ImRect r, splash::Vec3 centre,
+                      const splash::Vec3 ax[3], float half, ImU32 col, splash::Vec3 eye) {
     ImVec2 p[8];
     for (int c = 0; c < 8; ++c) {
-        splash::Vec3 w = centre + ax[0] * (c & 1 ? half : -half) + ax[1] * (c & 2 ? half : -half) + ax[2] * (c & 4 ? half : -half);
+        splash::Vec3 w =
+            centre + ax[0] * (c & 1 ? half : -half) + ax[1] * (c & 2 ? half : -half) + ax[2] * (c & 4 ? half : -half);
         if (!view.project(toGl(w), r.Min, r.GetSize(), &p[c])) return;
     }
     for (int k = 0; k < 3; ++k)
@@ -262,8 +269,8 @@ static void gizmoCube(ImDrawList* dl, const viewport::Ps1View& view, ImRect r, s
 // from its own start (so each keeps its own proportions under the plane and
 // centre handles), and its origin moves away from or toward the centre
 // along the handle's axes by the primary's factor.
-void scaleGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, editor::Document& doc, const splash::FlatObject& fo,
-                       const GizmoItems* group) {
+void scaleGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, editor::Document& doc,
+                const splash::FlatObject& fo, const GizmoItems* group) {
     ImGuiContext& g = *GImGui;
     ImGuiIO& io = ImGui::GetIO();
     const ImGuiID gid = ImGui::GetID("##gizmo");
@@ -312,11 +319,13 @@ void scaleGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ed
         for (int k = 0; k < 3; ++k) {
             const int a = (k + 1) % 3, b = (k + 2) % 3;
             if (!tipOk[a] || !tipOk[b]) continue;
-            const float ca[4] = {kPlaneIn, kPlaneOut, kPlaneOut, kPlaneIn}, cb[4] = {kPlaneIn, kPlaneIn, kPlaneOut, kPlaneOut};
+            const float ca[4] = {kPlaneIn, kPlaneOut, kPlaneOut, kPlaneIn},
+                        cb[4] = {kPlaneIn, kPlaneIn, kPlaneOut, kPlaneOut};
             bool ok = true;
             for (int j = 0; j < 4 && ok; ++j)
-                ok = view.project(toGl(gf.wpos + dirs[a] * (gf.len * ca[j] * stretch[a]) + dirs[b] * (gf.len * cb[j] * stretch[b])), mn, sz,
-                                  &quad[k][j]);
+                ok = view.project(
+                    toGl(gf.wpos + dirs[a] * (gf.len * ca[j] * stretch[a]) + dirs[b] * (gf.len * cb[j] * stretch[b])),
+                    mn, sz, &quad[k][j]);
             if (!ok) continue;
             float area = 0;
             for (int j = 0; j < 4; ++j) {
@@ -331,8 +340,10 @@ void scaleGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ed
             const ImVec2 p = quad[k][j], q = quad[k][(j + 1) % 4];
             const float c = (q.x - p.x) * (m.y - p.y) - (q.y - p.y) * (m.x - p.x);
             if (c == 0) continue;
-            if (sign == 0) sign = c;
-            else if ((c < 0) != (sign < 0)) return false;
+            if (sign == 0)
+                sign = c;
+            else if ((c < 0) != (sign < 0))
+                return false;
         }
         return true;
     };
@@ -408,8 +419,10 @@ void scaleGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ed
                 const int k = drag.handle - 4, a = (k + 1) % 3, b = (k + 2) % 3;
                 ns = editor::scalePlane(drag.startScale, a, b, factor, snap);
                 drag.shown = 1;
-                if (std::fabs(drag.startScale[a]) > 1e-6f) drag.shown = ns[a] / drag.startScale[a];
-                else if (std::fabs(drag.startScale[b]) > 1e-6f) drag.shown = ns[b] / drag.startScale[b];
+                if (std::fabs(drag.startScale[a]) > 1e-6f)
+                    drag.shown = ns[a] / drag.startScale[a];
+                else if (std::fabs(drag.startScale[b]) > 1e-6f)
+                    drag.shown = ns[b] / drag.startScale[b];
             } else {
                 ns = editor::scaleUniform(drag.startScale, factor, snap);
                 drag.shown = 1;
@@ -422,7 +435,8 @@ void scaleGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ed
             if (!drag.group.empty()) {
                 // The primary's factor per gizmo axis, for the origins.
                 float pf[3];
-                for (int i = 0; i < 3; ++i) pf[i] = std::fabs(drag.startScale[i]) > 1e-6f ? ns[i] / drag.startScale[i] : 1.0f;
+                for (int i = 0; i < 3; ++i)
+                    pf[i] = std::fabs(drag.startScale[i]) > 1e-6f ? ns[i] / drag.startScale[i] : 1.0f;
                 const int h = drag.handle;
                 editItems(doc, drag.group, "gizmo.scale", [&](const State::GizmoDrag::Item& it, splash::Transform& t) {
                     const splash::Vec3 s0 = it.local.scale;
@@ -491,7 +505,8 @@ void scaleGizmo(State& st, ImDrawList* dl, viewport::Ps1View& view, ImRect r, ed
         splash::Vec3 at = gf.wpos + dirs[i] * (gf.len * stretch[i]);
         gizmoCube(dl, view, r, at, dirs, cube * (1 + 0.25f * ti), col, eye);
     }
-    gizmoCube(dl, view, r, gf.wpos, dirs, cube * (1.15f + 0.25f * t[3]), lerpColor(rgb(0xd8dbe2), rgb(0xffffff), t[3]), eye);
+    gizmoCube(dl, view, r, gf.wpos, dirs, cube * (1.15f + 0.25f * t[3]), lerpColor(rgb(0xd8dbe2), rgb(0xffffff), t[3]),
+              eye);
     if (dragging) {
         static const char* tags[3] = {"X", "Y", "Z"};
         char v[32];

@@ -1,5 +1,3 @@
-#include "editor/lua_editor.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
@@ -14,8 +12,9 @@
 #include <system_error>
 #include <unordered_map>
 
-#include "luacompile.hh"
+#include "editor/lua_editor.hh"
 #include "editor/lua_editor/internal.hh"
+#include "luacompile.hh"
 
 namespace editor::lua {
 
@@ -45,18 +44,29 @@ struct Compiled {
 std::string regexMessage(std::regex_constants::error_type code) {
     namespace rc = std::regex_constants;
     switch (code) {
-    case rc::error_paren: return "Unmatched ( or )";
-    case rc::error_brack: return "Unmatched [ or ]";
-    case rc::error_brace: return "Unmatched { or }";
-    case rc::error_badbrace: return "Bad {n,m} repeat";
-    case rc::error_badrepeat: return "Nothing to repeat";
-    case rc::error_escape: return "Bad escape";
-    case rc::error_range: return "Bad character range";
-    case rc::error_ctype: return "Bad character class";
-    case rc::error_backref: return "Bad back-reference";
-    case rc::error_complexity:
-    case rc::error_stack: return "Pattern too complex";
-    default: return "Invalid pattern";
+        case rc::error_paren:
+            return "Unmatched ( or )";
+        case rc::error_brack:
+            return "Unmatched [ or ]";
+        case rc::error_brace:
+            return "Unmatched { or }";
+        case rc::error_badbrace:
+            return "Bad {n,m} repeat";
+        case rc::error_badrepeat:
+            return "Nothing to repeat";
+        case rc::error_escape:
+            return "Bad escape";
+        case rc::error_range:
+            return "Bad character range";
+        case rc::error_ctype:
+            return "Bad character class";
+        case rc::error_backref:
+            return "Bad back-reference";
+        case rc::error_complexity:
+        case rc::error_stack:
+            return "Pattern too complex";
+        default:
+            return "Invalid pattern";
     }
 }
 
@@ -127,7 +137,8 @@ std::string preserveCase(std::string_view matched, std::string_view with) {
     return out;
 }
 
-std::vector<Buffer::Match> Buffer::scan(std::string_view needle, const FindOptions& o, const std::string_view* with) const {
+std::vector<Buffer::Match> Buffer::scan(std::string_view needle, const FindOptions& o,
+                                        const std::string_view* with) const {
     std::vector<Match> out;
     if (needle.empty()) return out;
     const Compiled* re = nullptr;
@@ -154,7 +165,9 @@ std::vector<Buffer::Match> Buffer::scan(std::string_view needle, const FindOptio
             for (size_t at = findIn(line, needle, 0, o.matchCase); at != std::string::npos;) {
                 if (keep(l, at, needle.size())) {
                     Match m{Pos{l, (int)at}, Pos{l, (int)(at + needle.size())}, {}};
-                    if (with) m.with = o.preserveCase ? preserveCase(line.substr(at, needle.size()), *with) : std::string(*with);
+                    if (with)
+                        m.with =
+                            o.preserveCase ? preserveCase(line.substr(at, needle.size()), *with) : std::string(*with);
                     out.push_back(std::move(m));
                     at = findIn(line, needle, at + needle.size(), o.matchCase);
                 } else {
@@ -197,7 +210,8 @@ std::vector<std::pair<Pos, Pos>> Buffer::matches(std::string_view needle, const 
     return out;
 }
 
-std::optional<std::pair<Pos, Pos>> Buffer::find(std::string_view needle, Pos from, bool forward, const FindOptions& o) const {
+std::optional<std::pair<Pos, Pos>> Buffer::find(std::string_view needle, Pos from, bool forward,
+                                                const FindOptions& o) const {
     // All matches in order; few enough in a script that a scan is fine.
     std::vector<Match> hits = scan(needle, o, nullptr);
     if (hits.empty()) return std::nullopt;
@@ -262,4 +276,3 @@ void Buffer::setFindScope(Pos a, Pos b) {
 }
 
 }  // namespace editor::lua
-

@@ -2,33 +2,31 @@
 
 // Shared internals of the model importer (core/import/*.cpp). Not public API.
 
-#include "import.hh"
-
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cmath>
 #include <cstring>
-#include <array>
 #include <fstream>
 #include <functional>
 #include <map>
 #include <memory>
+#include <nlohmann/json.hpp>
 #include <optional>
 #include <random>
 #include <set>
 #include <stdexcept>
 #include <tuple>
 
-#include <nlohmann/json.hpp>
-
 #include "blend.hh"
-#include "simplify.hh"
 #include "cgltf.h"
-#include "ufbx.h"
-#include "unitymath.hh"
+#include "import.hh"
+#include "simplify.hh"
 #include "stb_image.h"
 #include "stb_image_resize2.h"
 #include "stb_image_write.h"
+#include "ufbx.h"
+#include "unitymath.hh"
 
 namespace fs = std::filesystem;
 
@@ -99,7 +97,7 @@ struct SourceMaterial {
 struct Sink {
     Mesh mesh;
     std::vector<Influence> influences;  // one per vertex
-    std::vector<int> materials;  // model material index of each submesh
+    std::vector<int> materials;         // model material index of each submesh
     std::vector<int>& submesh(int material) {
         for (size_t i = 0; i < materials.size(); i++)
             if (materials[i] == material) return mesh.submeshes[i];
@@ -169,12 +167,13 @@ void clipJoints(Nodes& tree, const std::string& what) {
     for (auto& nb : tree) any |= nb.joint = names.count(nb.name) > 0;
     if (!any)
         fail(what + " shares no joint with the skeleton" +
-             (t_clips->joints.empty() ? std::string() : " (its joints are named like '" + t_clips->joints.front() + "')") +
+             (t_clips->joints.empty() ? std::string()
+                                      : " (its joints are named like '" + t_clips->joints.front() + "')") +
              ": only animations made for the same rig, with the same joint names, can be added");
 }
 
-constexpr size_t kMaxJoints = 64;  // SKINMESH_MAX_BONES in psxsplash skinmesh.hh
-constexpr size_t kMaxClips = kSkinMaxClips;   // SKINMESH_MAX_CLIPS
+constexpr size_t kMaxJoints = 64;            // SKINMESH_MAX_BONES in psxsplash skinmesh.hh
+constexpr size_t kMaxClips = kSkinMaxClips;  // SKINMESH_MAX_CLIPS
 
 void checkpoint(float fraction = -1);
 std::string lower(std::string s);
@@ -196,8 +195,9 @@ bool isIdentity(const Aff& a);
 Transform mirroredTrs(const double c[3][3], const double t[3]);
 std::string safeName(const std::string& name);
 std::string uniqueClipName(const std::string& want, std::set<std::string>& taken);
-std::vector<std::pair<std::string, std::string>> nameClips(const std::vector<AnimClip>& clips, const ImportSettings& settings,
-                                                           const std::string& prefix, std::set<std::string> taken);
+std::vector<std::pair<std::string, std::string>> nameClips(const std::vector<AnimClip>& clips,
+                                                           const ImportSettings& settings, const std::string& prefix,
+                                                           std::set<std::string> taken);
 void dropped(const std::string& node);
 Quat mulQuat(Quat a, Quat b);
 Transform trsOf(const Aff& a);
@@ -206,11 +206,13 @@ void reduce(ImportedModel& out, Sink& baked, std::vector<NodeBuild>& nodes, cons
 std::vector<AnimClip> buildRig(ImportedModel& out, Sink& baked, std::vector<NodeBuild>& nodes, const RigSource& rig,
                                const ImportSettings& settings);
 void placeRootSpaceNodes(std::vector<NodeBuild>& nodes);
-void finishImport(ImportedModel& out, Sink& baked, std::vector<NodeBuild>& nodes, const std::vector<SourceMaterial>& mats,
-                  const RigSource& rig, const fs::path& source, const fs::path& project, const ImportSettings& settings,
-                  const std::string& stem);
-ImportedModel importGltf(const fs::path& source, const fs::path& project, const ImportSettings& settings, const std::string& stem);
-ImportedModel importUfbx(const fs::path& source, const fs::path& project, const ImportSettings& settings, const std::string& stem);
+void finishImport(ImportedModel& out, Sink& baked, std::vector<NodeBuild>& nodes,
+                  const std::vector<SourceMaterial>& mats, const RigSource& rig, const fs::path& source,
+                  const fs::path& project, const ImportSettings& settings, const std::string& stem);
+ImportedModel importGltf(const fs::path& source, const fs::path& project, const ImportSettings& settings,
+                         const std::string& stem);
+ImportedModel importUfbx(const fs::path& source, const fs::path& project, const ImportSettings& settings,
+                         const std::string& stem);
 ImportedModel importBlend(const fs::path& source, const fs::path& project, const ImportSettings& settings,
                           const std::string& stem);
 

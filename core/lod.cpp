@@ -39,10 +39,12 @@ MeshComponent lodVersion(const MeshComponent& base, size_t level,
     return v;
 }
 
-std::vector<std::array<uint8_t, 3>> lodPaint(const std::vector<std::array<uint8_t, 3>>& paint, const Mesh& base, const Mesh& version) {
+std::vector<std::array<uint8_t, 3>> lodPaint(const std::vector<std::array<uint8_t, 3>>& paint, const Mesh& base,
+                                             const Mesh& version) {
     std::vector<std::array<uint8_t, 3>> out;
     if (paint.empty() || paint.size() != base.positions.size()) return out;
-    const bool normals = base.normals.size() == base.positions.size() && version.normals.size() == version.positions.size();
+    const bool normals =
+        base.normals.size() == base.positions.size() && version.normals.size() == version.positions.size();
     out.reserve(version.positions.size());
     for (size_t i = 0; i < version.positions.size(); i++) {
         float best = std::numeric_limits<float>::max(), facing = -2;

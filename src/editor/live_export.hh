@@ -11,7 +11,7 @@
 namespace editor {
 
 class LiveExport {
-public:
+  public:
     // How long the scene must stay unchanged before an export starts.
     explicit LiveExport(double settleSeconds = 0.3) : m_settle(settleSeconds) {}
     ~LiveExport();
@@ -38,7 +38,7 @@ public:
     // The project's songs, stamped on every result's stats.songs the same way.
     void setSongs(const std::vector<splash::SongSize>& songs);
 
-private:
+  private:
     void collect();
     double m_settle;
     std::future<splash::ExportResult> m_job;

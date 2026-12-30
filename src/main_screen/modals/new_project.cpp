@@ -32,7 +32,8 @@ void newProjectModal(State& st, editor::Document& doc, ImVec2 size) {
     float y = o.y;
     text(dl, ImVec2(o.x, y), f.semibold, type::title, color::text, "New Project");
     y += 26;
-    text(dl, ImVec2(o.x, y), f.regular, type::label, color::textDim, "Start from a template. It is copied into a new folder you can change freely.");
+    text(dl, ImVec2(o.x, y), f.regular, type::label, color::textDim,
+         "Start from a template. It is copied into a new folder you can change freely.");
     y += 30;
 
     // Template cards, three to a row; a row is as tall as its longest
@@ -47,7 +48,8 @@ void newProjectModal(State& st, editor::Document& doc, ImVec2 size) {
     };
     std::vector<float> cardRowH((np.templates.size() + perRow - 1) / perRow, minCardH);
     for (size_t i = 0; i < np.templates.size(); ++i)
-        cardRowH[i / perRow] = std::max(cardRowH[i / perRow], std::ceil(descTop + descSize(np.templates[i]).y + space::md));
+        cardRowH[i / perRow] =
+            std::max(cardRowH[i / perRow], std::ceil(descTop + descSize(np.templates[i]).y + space::md));
     for (size_t i = 0; i < np.templates.size(); ++i) {
         const editor::TemplateInfo& t = np.templates[i];
         const int col = int(i) % perRow;
@@ -63,10 +65,15 @@ void newProjectModal(State& st, editor::Document& doc, ImVec2 size) {
         nameRect(name + ".desc", ImRect(dmin, ImVec2(dmin.x + ds.x, dmin.y + ds.y)));
         const bool sel = int(i) == np.selected;
         if (h.clicked) np.selected = int(i);
-        dl->AddRectFilled(r.Min, r.Max, sel ? color::accentSoft : h.hovered ? color::hover : color::field, radius::card);
+        dl->AddRectFilled(r.Min, r.Max,
+                          sel         ? color::accentSoft
+                          : h.hovered ? color::hover
+                                      : color::field,
+                          radius::card);
         dl->AddRect(r.Min, r.Max, sel ? color::accent : color::border, radius::card, 0, sel ? 2.0f : 1.0f);
         ImGui::PushClipRect(r.Min, r.Max, true);
-        text(dl, ImVec2(r.Min.x + space::md, r.Min.y + space::sm + 2), f.semibold, type::body, color::text, t.name.c_str());
+        text(dl, ImVec2(r.Min.x + space::md, r.Min.y + space::sm + 2), f.semibold, type::body, color::text,
+             t.name.c_str());
         dl->AddText(f.regular, type::caption, dmin, color::textDim, t.description.c_str(), nullptr, descW);
         ImGui::PopClipRect();
     }
@@ -74,7 +81,8 @@ void newProjectModal(State& st, editor::Document& doc, ImVec2 size) {
 
     // Project name and Location: label on the left, a field on the right.
     const float labelW = 110, rowH = size::field + 8;
-    auto field = [&](const char* label, const char* fieldId, const char* ctl, const char* hint, std::string* value, float right) {
+    auto field = [&](const char* label, const char* fieldId, const char* ctl, const char* hint, std::string* value,
+                     float right) {
         text(dl, ImVec2(o.x, centerY(f.medium, type::body, y, y + rowH)), f.medium, type::body, color::text, label);
         const float fx = o.x + labelW, fw = inner - labelW - right;
         ImGui::SetCursorScreenPos(ImVec2(fx, y + (rowH - size::field) * 0.5f));
@@ -85,7 +93,8 @@ void newProjectModal(State& st, editor::Document& doc, ImVec2 size) {
         ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(space::sm, (size::field - type::body) * 0.5f - 1));
         ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, radius::field);
         ImGui::InputTextWithHint(fieldId, hint, value->data(), value->capacity() + 1,
-                                 ImGuiInputTextFlags_CallbackResize | ImGuiInputTextFlags_AutoSelectAll, resizePort, value);
+                                 ImGuiInputTextFlags_CallbackResize | ImGuiInputTextFlags_AutoSelectAll, resizePort,
+                                 value);
         const ImRect fr(ImVec2(fx, y), ImVec2(fx + fw, y + rowH));
         interactiveRects().push_back(fr);
         nameRect(ctl, fr);
@@ -96,11 +105,13 @@ void newProjectModal(State& st, editor::Document& doc, ImVec2 size) {
     field("Project name", "##newprojname", "newproj.name", "my_game", &np.name, 0);
     y += rowH + space::sm;
     const float bw = buttonWidth(icon::folderOpen, "Choose folder...");
-    field("Location", "##newprojlocation", "newproj.location", "The folder the project folder goes in", &np.location, bw + space::sm);
-    if (button("newproj.browse", ImVec2(o.x + inner - bw, y + (rowH - size::field - 6) * 0.5f), icon::folderOpen, "Choose folder...",
-               ButtonKind::Secondary)) {
+    field("Location", "##newprojlocation", "newproj.location", "The folder the project folder goes in", &np.location,
+          bw + space::sm);
+    if (button("newproj.browse", ImVec2(o.x + inner - bw, y + (rowH - size::field - 6) * 0.5f), icon::folderOpen,
+               "Choose folder...", ButtonKind::Secondary)) {
         const std::string loc = np.location;
-        ui::showOpenFolderDialog("new-project-folder", onNewProjectFolder, nullptr, loc.empty() ? nullptr : loc.c_str(), false);
+        ui::showOpenFolderDialog("new-project-folder", onNewProjectFolder, nullptr, loc.empty() ? nullptr : loc.c_str(),
+                                 false);
     }
     y += rowH + space::sm;
 
@@ -112,10 +123,12 @@ void newProjectModal(State& st, editor::Document& doc, ImVec2 size) {
     };
     const std::string name = trimmed(np.name), location = trimmed(np.location);
     std::string reason;
-    if (name.empty()) reason = "Enter a project name";
+    if (name.empty())
+        reason = "Enter a project name";
     else if (name.find_first_of("/\\:") != std::string::npos || name == "." || name == "..")
         reason = "A project name cannot hold / \\ or :";
-    else if (location.empty()) reason = "Choose a location";
+    else if (location.empty())
+        reason = "Choose a location";
     const std::filesystem::path dir = reason.empty() ? fromUtf8(location) / fromUtf8(name) : std::filesystem::path();
     // A folder that is a project already (editor::isProject) is said before
     // Create, which refuses it: that is File > Open Project's job.
@@ -125,12 +138,14 @@ void newProjectModal(State& st, editor::Document& doc, ImVec2 size) {
                               : reason.empty() ? "Creates " + utf8(dir)
                                                : reason;
     ImGui::PushClipRect(ImVec2(o.x, y), ImVec2(o.x + inner, y + 20), true);
-    text(dl, ImVec2(o.x + labelW, y), f.regular, type::caption, reason.empty() && !taken ? color::textFaint : color::warn, where.c_str());
+    text(dl, ImVec2(o.x + labelW, y), f.regular, type::caption,
+         reason.empty() && !taken ? color::textFaint : color::warn, where.c_str());
     ImGui::PopClipRect();
     y += 20;
     if (!np.error.empty()) {
         ImGui::PushClipRect(ImVec2(o.x, y), ImVec2(o.x + inner, y + 20), true);
-        text(dl, ImVec2(o.x + labelW, y), f.regular, type::caption, color::bad, ("Could not create it: " + np.error).c_str());
+        text(dl, ImVec2(o.x + labelW, y), f.regular, type::caption, color::bad,
+             ("Could not create it: " + np.error).c_str());
         ImGui::PopClipRect();
     }
     y += 20 + space::sm;
@@ -237,7 +252,8 @@ void newSceneModal(State& st, editor::Document& doc, ImVec2 size) {
         ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, radius::field);
         if (ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
         ImGui::InputTextWithHint("##newscenename", "level2", ns.name.data(), ns.name.capacity() + 1,
-                                 ImGuiInputTextFlags_CallbackResize | ImGuiInputTextFlags_AutoSelectAll, resizePort, &ns.name);
+                                 ImGuiInputTextFlags_CallbackResize | ImGuiInputTextFlags_AutoSelectAll, resizePort,
+                                 &ns.name);
         const ImRect fr(ImVec2(fx, y), ImVec2(fx + fw, y + rowH));
         interactiveRects().push_back(fr);
         nameRect("newscene.name", fr);
@@ -249,20 +265,24 @@ void newSceneModal(State& st, editor::Document& doc, ImVec2 size) {
 
     const std::string name = trimmedPath(ns.name);
     std::string reason;
-    if (root.empty()) reason = "Open or create a project first";
-    else if (name.empty()) reason = "Enter a scene name";
+    if (root.empty())
+        reason = "Open or create a project first";
+    else if (name.empty())
+        reason = "Enter a scene name";
     else if (name.find_first_of("/\\:") != std::string::npos || name == "." || name == "..")
         reason = "A scene name cannot hold / \\ or :";
     const std::string where = reason.empty() ? "Creates " + utf8(root.filename()) + "/" + name +
                                                    (name.size() > 6 && name.ends_with(".scene") ? "" : ".scene")
                                              : reason;
     ImGui::PushClipRect(ImVec2(o.x, y), ImVec2(o.x + inner, y + 20), true);
-    text(dl, ImVec2(o.x + labelW, y), f.regular, type::caption, reason.empty() ? color::textFaint : color::warn, where.c_str());
+    text(dl, ImVec2(o.x + labelW, y), f.regular, type::caption, reason.empty() ? color::textFaint : color::warn,
+         where.c_str());
     ImGui::PopClipRect();
     y += 20;
     if (!ns.error.empty()) {
         ImGui::PushClipRect(ImVec2(o.x, y), ImVec2(o.x + inner, y + 20), true);
-        text(dl, ImVec2(o.x + labelW, y), f.regular, type::caption, color::bad, ("Could not create it: " + ns.error).c_str());
+        text(dl, ImVec2(o.x + labelW, y), f.regular, type::caption, color::bad,
+             ("Could not create it: " + ns.error).c_str());
         ImGui::PopClipRect();
     }
     y += 20 + space::sm;

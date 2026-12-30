@@ -7,14 +7,15 @@ namespace {
 // The loop an imported clip starts with comes from its name: a word starting
 // with idle, walk, run, ... loops; anything else plays once.
 void testDefaultClipLoop() {
-    for (const char* n : {"Walk", "idle", "IDLE_2", "Run", "Running", "jog", "Loop", "walk_cycle", "WalkCycle", "Patrol", "Swim",
-                          "Flying", "Breathe", "Hover", "Armature|Idle", "mixamo.com|Walk", "attackIdle", "Rune"})
+    for (const char* n :
+         {"Walk", "idle", "IDLE_2", "Run", "Running", "jog", "Loop", "walk_cycle", "WalkCycle", "Patrol", "Swim",
+          "Flying", "Breathe", "Hover", "Armature|Idle", "mixamo.com|Walk", "attackIdle", "Rune"})
         if (!splash::defaultClipLoop(n)) {
             std::fprintf(stderr, "  defaultClipLoop(%s) should loop\n", n);
             CHECK(false);
         }
-    for (const char* n : {"Attack", "Death", "Jump", "Wave", "Nod_Big", "Prune", "Overrun", "Open", "", "Armature|mixamo.com|Layer0",
-                          "Hit_Reaction", "Throw"})
+    for (const char* n : {"Attack", "Death", "Jump", "Wave", "Nod_Big", "Prune", "Overrun", "Open", "",
+                          "Armature|mixamo.com|Layer0", "Hit_Reaction", "Throw"})
         if (splash::defaultClipLoop(n)) {
             std::fprintf(stderr, "  defaultClipLoop(%s) should play once\n", n);
             CHECK(false);
@@ -76,11 +77,13 @@ void testClipLoopImportAndEdit() {
     CHECK(editor::takeAssetHistoryError().empty());
     // A file that is not a clip is refused, untouched, with no step.
     std::ofstream(proj / "bad.anim") << "{";
-    CHECK(!editor::setAnimLoop(doc, "bad.anim", true).empty() && bytes(proj / "bad.anim") == "{" && doc.historySize() == steps + 1);
+    CHECK(!editor::setAnimLoop(doc, "bad.anim", true).empty() && bytes(proj / "bad.anim") == "{" &&
+          doc.historySize() == steps + 1);
     CHECK(!editor::setAnimLoop(doc, "missing.anim", true).empty());
     // No temporary left beside the clip.
     int files = 0;
-    for (const auto& e : fs::directory_iterator(proj / "models" / "rig")) files += e.path().extension() == ".anim" ? 0 : e.path().filename().string()[0] == '.';
+    for (const auto& e : fs::directory_iterator(proj / "models" / "rig"))
+        files += e.path().extension() == ".anim" ? 0 : e.path().filename().string()[0] == '.';
     CHECK(files == 0);
 }
 
@@ -210,7 +213,8 @@ void testSkinClipSources() {
     const editor::ObjectPath body{0, 0, 1};
     const std::string wave = "models/rig_host/Wave.anim", nod = "models/rig_host/clips/rig_nod_gltf/Nod_Big.anim";
     const fs::path host = proj / "models" / "rig_host.gltf", side = splash::importSettingsPath(host);
-    CHECK(doc.object(body) && doc.object(body)->skin && doc.object(body)->skin->clips == std::vector<std::string>{wave});
+    CHECK(doc.object(body) && doc.object(body)->skin &&
+          doc.object(body)->skin->clips == std::vector<std::string>{wave});
     if (!doc.object(body) || !doc.object(body)->skin) return;
 
     // Wave renamed to the name the added clip would take: that one is numbered.
@@ -223,19 +227,26 @@ void testSkinClipSources() {
     // One warning for the left-out joint (and the cubic-spline one Nod/Big always has).
     int notJoint = 0;
     for (const std::string& w : a.warnings)
-        notJoint += w.find("not a joint") != std::string::npos ? (w.find("1 animated node is not a joint") != std::string::npos &&
-                                                                  w.find("'Tail'") != std::string::npos ? 1 : 100)
-                                                               : 0;
+        notJoint += w.find("not a joint") != std::string::npos
+                        ? (w.find("1 animated node is not a joint") != std::string::npos &&
+                                   w.find("'Tail'") != std::string::npos
+                               ? 1
+                               : 100)
+                        : 0;
     CHECK(notJoint == 1 && a.warnings.size() == 2);
-    CHECK(!fs::exists(proj / "models" / "rig_alien.gltf") && !fs::exists(proj / "models" / "rig_alien.gltf.import.json"));
+    CHECK(!fs::exists(proj / "models" / "rig_alien.gltf") &&
+          !fs::exists(proj / "models" / "rig_alien.gltf.import.json"));
     const splash::SkinComponent* sk = &*doc.object(body)->skin;
-    CHECK(sk->clips == std::vector<std::string>({wave, nod}) && sk->clipSources == std::vector<std::string>{"models/rig_nod.gltf"});
+    CHECK(sk->clips == std::vector<std::string>({wave, nod}) &&
+          sk->clipSources == std::vector<std::string>{"models/rig_nod.gltf"});
     CHECK(nameOf(nod) == "Nod_Big_2");
     CHECK(doc.historySize() == steps + 1 && editor::isClipSource(doc, proj / "models" / "rig_nod.gltf") &&
           !editor::isClipSource(doc, host));
     // The file it came from, for ModelWatcher.
-    CHECK(fs::path(splash::loadImportSettings(proj / "models" / "rig_nod.gltf").source) == fs::absolute(dir / "rig_nod.gltf"));
-    CHECK(doc.undo() && doc.object(body)->skin->clips == std::vector<std::string>{wave} && doc.object(body)->skin->clipSources.empty());
+    CHECK(fs::path(splash::loadImportSettings(proj / "models" / "rig_nod.gltf").source) ==
+          fs::absolute(dir / "rig_nod.gltf"));
+    CHECK(doc.undo() && doc.object(body)->skin->clips == std::vector<std::string>{wave} &&
+          doc.object(body)->skin->clipSources.empty());
     CHECK(doc.redo() && doc.object(body)->skin->clips == std::vector<std::string>({wave, nod}));
 
     // Rename: checked, then kept in the .anim and the host's sidecar, one undo step.
@@ -260,7 +271,8 @@ void testSkinClipSources() {
     // So does importing the clip source again.
     std::vector<std::string> problems;
     editor::refreshClipSources(doc, proj / "models" / "rig_nod.gltf", &problems);
-    CHECK(problems.empty() && doc.object(body)->skin->clips == std::vector<std::string>({wave, nod}) && nameOf(nod) == "nod");
+    CHECK(problems.empty() && doc.object(body)->skin->clips == std::vector<std::string>({wave, nod}) &&
+          nameOf(nod) == "nod");
     // The host's settings reach the added clips: Z up turns their keys too.
     const std::string nodBefore = bytes(proj / nod);
     splash::ImportSettings hs = splash::loadImportSettings(host);
@@ -275,12 +287,14 @@ void testSkinClipSources() {
     fs::copy_file(fs::path(SPLASHEDIT_SOURCE_DIR) / "tests" / "skin" / "raise.anim", proj / "anims" / "raise.anim", ec);
     doc.edit(body, [](splash::Object& o) { o.skin->clips.push_back("anims/raise.anim"); });
     const std::string sideNow = bytes(side);
-    CHECK(editor::renameSkinClip(doc, body, 2, "lift").empty() && nameOf("anims/raise.anim") == "lift" && bytes(side) == sideNow);
+    CHECK(editor::renameSkinClip(doc, body, 2, "lift").empty() && nameOf("anims/raise.anim") == "lift" &&
+          bytes(side) == sideNow);
     CHECK(editor::renameSkinClip(doc, body, 2, "lift").empty());  // already so named: no step
     CHECK(doc.undo() && nameOf("anims/raise.anim") == "raise");
     // It stays through a reimport of the host, after the model's clips.
     re = editor::reimportModel(doc, host);
-    CHECK(re.error.empty() && doc.object(body)->skin->clips == std::vector<std::string>({wave, nod, "anims/raise.anim"}));
+    CHECK(re.error.empty() &&
+          doc.object(body)->skin->clips == std::vector<std::string>({wave, nod, "anims/raise.anim"}));
 
     // The clip cap: a skin full of clips takes none, and says how many it left.
     doc.edit(body, [](splash::Object& o) {
@@ -289,7 +303,8 @@ void testSkinClipSources() {
         o.skin->clips.push_back("anims/raise.anim");
     });
     a = editor::addClipSources(doc, body, {dir / "rig_nod.gltf"});
-    CHECK(a.error.empty() && a.left == 1 && a.clips.empty() && doc.object(body)->skin->clips.size() == size_t(splash::kSkinMaxClips));
+    CHECK(a.error.empty() && a.left == 1 && a.clips.empty() &&
+          doc.object(body)->skin->clips.size() == size_t(splash::kSkinMaxClips));
     CHECK(doc.object(body)->skin->clipSources == std::vector<std::string>{"models/rig_nod.gltf"});
     // The source's clips gone from the list: pruning drops the source, nothing else.
     splash::SkinComponent pruned = *doc.object(body)->skin;
@@ -375,7 +390,8 @@ void testPlaceSkinnedModel() {
     re = editor::reimportModel(doc, proj / "models" / "rig.gltf", true);
     root = doc.object({0});
     body = doc.object({0, 0, 1});
-    CHECK(re.error.empty() && root && !root->mesh && !root->skin && body && body->skin && body->skin->clips.size() == 2);
+    CHECK(re.error.empty() && root && !root->mesh && !root->skin && body && body->skin &&
+          body->skin->clips.size() == 2);
 }
 
 }  // namespace
@@ -472,9 +488,13 @@ static void testSkinCrossfade() {
     // keeps the fade on the 160 degree arc instead of the 200 degree one.
     splash::AnimClip a{"a", 1, true, {}}, b{"b", 1, true, {}};
     const float h = float(80 * kPi / 180);
-    b.channels.push_back({"root", splash::AnimProperty::Rotation, splash::AnimInterp::Linear, {0, 1},
+    b.channels.push_back({"root",
+                          splash::AnimProperty::Rotation,
+                          splash::AnimInterp::Linear,
+                          {0, 1},
                           {0, 0, std::sin(h), std::cos(h), 0, 0, std::sin(h), std::cos(h)}});
-    b.channels.push_back({"root", splash::AnimProperty::Position, splash::AnimInterp::Linear, {0, 1}, {0.5f, 1, 0, 0.5f, 1, 0}});
+    b.channels.push_back(
+        {"root", splash::AnimProperty::Position, splash::AnimInterp::Linear, {0, 1}, {0.5f, 1, 0, 0.5f, 1, 0}});
     std::vector<std::string> errs;
     bool clamped = false;
     std::vector<splash::BakedClip> clips{splash::bakeClip(skin, a, 15, {1, 1, 1}, 1, errs, clamped),
@@ -518,14 +538,19 @@ static void testSkinCrossfade() {
     for (size_t i = 0; i < 9; i++) near = near && std::fabs(double(m[i]) - want[i]) <= 3;
     CHECK(near);
     if (!near)
-        std::fprintf(stderr, "skin fade midpoint r = %d %d %d / %d %d %d / %d %d %d, want %.0f %.0f 0 / %.0f %.0f 0 / 0 0 4096\n", m[0], m[1],
-                     m[2], m[3], m[4], m[5], m[6], m[7], m[8], want[0], want[1], want[3], want[4]);
+        std::fprintf(
+            stderr,
+            "skin fade midpoint r = %d %d %d / %d %d %d / %d %d %d, want %.0f %.0f 0 / %.0f %.0f 0 / 0 0 4096\n", m[0],
+            m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], want[0], want[1], want[3], want[4]);
     // The joint moves on the straight line between its two posed positions
     // (2048, 0, 0) and (2048, -4096, 0): halfway it is at y -2048.
     int32_t posed[3];
     for (int i = 0; i < 3; i++)
-        posed[i] = int32_t(std::lround((double(m[size_t(i * 3)]) * bind[0][0] + double(m[size_t(i * 3 + 1)]) * bind[0][1] +
-                                        double(m[size_t(i * 3 + 2)]) * bind[0][2]) / 4096.0)) + m[size_t(9 + i)];
+        posed[i] =
+            int32_t(std::lround((double(m[size_t(i * 3)]) * bind[0][0] + double(m[size_t(i * 3 + 1)]) * bind[0][1] +
+                                 double(m[size_t(i * 3 + 2)]) * bind[0][2]) /
+                                4096.0)) +
+            m[size_t(9 + i)];
     CHECK(std::abs(posed[0] - 2048) <= 1 && std::abs(posed[1] + 2048) <= 1 && std::abs(posed[2]) <= 1);
 
     // At a rest-pose frame a skinned vertex is where the rest mesh has it,
@@ -539,14 +564,16 @@ static void testSkinCrossfade() {
     const splash::Vec3 scale{2, 1, 1.5f};
     const float gte = 4;
     errs.clear();
-    std::vector<splash::BakedClip> still{splash::bakeClip(rest, splash::AnimClip{"still", 1, false, {}}, 15, scale, gte, errs, clamped)};
+    std::vector<splash::BakedClip> still{
+        splash::bakeClip(rest, splash::AnimClip{"still", 1, false, {}}, 15, scale, gte, errs, clamped)};
     const auto restBind = splash::bindPositions(rest, scale, gte, errs, clamped);
     CHECK(errs.empty() && splash::dominantJoints(rest) == std::vector<int>{1});
     splash::SkinPlay sp;
     CHECK(splash::skinPose(still, restBind, sp, out) && out.size() == 2);
     const splash::Vec3 v{0.31f, -0.2f, 0.47f};
     const splash::Vec3 got = splash::skinVertex(out[1], v, scale, gte);
-    const double d[3] = {(got.x - v.x) * scale.x / gte * 4096, (got.y - v.y) * scale.y / gte * 4096, (got.z - v.z) * scale.z / gte * 4096};
+    const double d[3] = {(got.x - v.x) * scale.x / gte * 4096, (got.y - v.y) * scale.y / gte * 4096,
+                         (got.z - v.z) * scale.z / gte * 4096};
     CHECK(std::fabs(d[0]) <= 1 && std::fabs(d[1]) <= 1 && std::fabs(d[2]) <= 1);
 }
 

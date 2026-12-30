@@ -1,11 +1,10 @@
-#include "test_helpers.hh"
-
 #include <iterator>
 
 #include "compactmesh.hh"
 #include "editor/asset_browser.hh"
 #include "editor/lod_edit.hh"
 #include "lod.hh"
+#include "test_helpers.hh"
 
 using namespace edtest;
 
@@ -77,7 +76,8 @@ uint32_t word(const std::vector<uint8_t>& b, size_t at, int bytes) {
 }
 
 bool has(const std::vector<std::string>& messages, const std::string& what) {
-    return std::any_of(messages.begin(), messages.end(), [&](const std::string& m) { return m.find(what) != std::string::npos; });
+    return std::any_of(messages.begin(), messages.end(),
+                       [&](const std::string& m) { return m.find(what) != std::string::npos; });
 }
 
 }  // namespace
@@ -121,7 +121,8 @@ TEST(Lod, table) {
     const splash::ExportResult r = p.exported();
     CHECK(r.ok() && r.stats.triangles == 200 + 2 * 18 && r.stats.gameObjects == plain.stats.gameObjects + 2);
     // Only one version is drawn at a time, and it is no larger than the first.
-    CHECK(r.stats.trianglesInView == plain.stats.trianglesInView && r.stats.bumpAllocatorSize == plain.stats.bumpAllocatorSize);
+    CHECK(r.stats.trianglesInView == plain.stats.trianglesInView &&
+          r.stats.bumpAllocatorSize == plain.stats.bumpAllocatorSize);
     // The engine draws them whole: the BVH is for what stands still and has one version.
     CHECK(plain.stats.bvhTriangleRefs == 200 && r.stats.bvhTriangleRefs == 0);
     // The agent's index is the one in the scene as given.
@@ -265,7 +266,8 @@ TEST(Lod, paint) {
     splash::Mesh corner;
     corner.positions = {{0, 0, 0}, {0, 0, 0}};
     corner.normals = {{0, 1, 0}, {1, 0, 0}};
-    CHECK(splash::lodPaint({{1, 1, 1}, {2, 2, 2}}, corner, corner) == (std::vector<std::array<uint8_t, 3>>{{1, 1, 1}, {2, 2, 2}}));
+    CHECK(splash::lodPaint({{1, 1, 1}, {2, 2, 2}}, corner, corner) ==
+          (std::vector<std::array<uint8_t, 3>>{{1, 1, 1}, {2, 2, 2}}));
 }
 
 TEST(Lod, makeSimpler) {

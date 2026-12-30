@@ -5,30 +5,46 @@ namespace splash::sceneimpl {
 namespace {
 
 const std::initializer_list<std::pair<const char*, TrackType>> kTrackTypes = {
-    {"cameraPosition", TrackType::CameraPosition}, {"cameraRotation", TrackType::CameraRotation},
-    {"objectPosition", TrackType::ObjectPosition}, {"objectRotation", TrackType::ObjectRotation},
-    {"objectActive", TrackType::ObjectActive},     {"uiCanvasVisible", TrackType::UICanvasVisible},
-    {"uiElementVisible", TrackType::UIElementVisible}, {"uiProgress", TrackType::UIProgress},
-    {"uiPosition", TrackType::UIPosition},         {"uiColor", TrackType::UIColor},
-    {"cameraH", TrackType::CameraH},               {"rumbleSmall", TrackType::RumbleSmall},
-    {"rumbleLarge", TrackType::RumbleLarge},       {"objectUVOffset", TrackType::ObjectUVOffset},
-    {"lightPosition", TrackType::LightPosition},   {"lightColor", TrackType::LightColor},
-    {"lightIntensity", TrackType::LightIntensity}, {"lightRadius", TrackType::LightRadius},
-    {"lightEnabled", TrackType::LightEnabled},     {"particle", TrackType::ParticleEvent},
-    {"roomVisible", TrackType::RoomVisible},       {"luaEvent", TrackType::LuaEvent},
+    {"cameraPosition", TrackType::CameraPosition},
+    {"cameraRotation", TrackType::CameraRotation},
+    {"objectPosition", TrackType::ObjectPosition},
+    {"objectRotation", TrackType::ObjectRotation},
+    {"objectActive", TrackType::ObjectActive},
+    {"uiCanvasVisible", TrackType::UICanvasVisible},
+    {"uiElementVisible", TrackType::UIElementVisible},
+    {"uiProgress", TrackType::UIProgress},
+    {"uiPosition", TrackType::UIPosition},
+    {"uiColor", TrackType::UIColor},
+    {"cameraH", TrackType::CameraH},
+    {"rumbleSmall", TrackType::RumbleSmall},
+    {"rumbleLarge", TrackType::RumbleLarge},
+    {"objectUVOffset", TrackType::ObjectUVOffset},
+    {"lightPosition", TrackType::LightPosition},
+    {"lightColor", TrackType::LightColor},
+    {"lightIntensity", TrackType::LightIntensity},
+    {"lightRadius", TrackType::LightRadius},
+    {"lightEnabled", TrackType::LightEnabled},
+    {"particle", TrackType::ParticleEvent},
+    {"roomVisible", TrackType::RoomVisible},
+    {"luaEvent", TrackType::LuaEvent},
     {"followPath", TrackType::FollowPath},
-    {"screenFade", TrackType::ScreenFade},         {"screenFadeColor", TrackType::ScreenFadeColor},
-    {"letterbox", TrackType::Letterbox},           {"shake", TrackType::Shake},
+    {"screenFade", TrackType::ScreenFade},
+    {"screenFadeColor", TrackType::ScreenFadeColor},
+    {"letterbox", TrackType::Letterbox},
+    {"shake", TrackType::Shake},
     {"trail", TrackType::Trail}};
 
-const std::initializer_list<std::pair<const char*, Interp>> kInterps = {
-    {"linear", Interp::Linear}, {"step", Interp::Step}, {"easeIn", Interp::EaseIn},
-    {"easeOut", Interp::EaseOut}, {"easeInOut", Interp::EaseInOut}};
+const std::initializer_list<std::pair<const char*, Interp>> kInterps = {{"linear", Interp::Linear},
+                                                                        {"step", Interp::Step},
+                                                                        {"easeIn", Interp::EaseIn},
+                                                                        {"easeOut", Interp::EaseOut},
+                                                                        {"easeInOut", Interp::EaseInOut}};
 
 json writeTrack(const CutsceneTrack& t) {
     json keys = json::array();
     for (const Keyframe& k : t.keyframes) {
-        json kj = {{"frame", k.frame}, {"value", json::array({k.value[0], k.value[1], k.value[2]})},
+        json kj = {{"frame", k.frame},
+                   {"value", json::array({k.value[0], k.value[1], k.value[2]})},
                    {"interp", enumTo(k.interp, kInterps)}};
         putExtras(kj, k.extra);
         keys.push_back(kj);
@@ -197,7 +213,7 @@ namespace {
 const std::initializer_list<std::pair<const char*, AnimProperty>> kAnimProps = {
     {"position", AnimProperty::Position}, {"rotation", AnimProperty::Rotation}, {"scale", AnimProperty::Scale}};
 const std::initializer_list<std::pair<const char*, AnimInterp>> kAnimInterps = {{"linear", AnimInterp::Linear},
-                                                                                 {"step", AnimInterp::Step}};
+                                                                                {"step", AnimInterp::Step}};
 }  // namespace
 
 AnimClip loadAnim(const fs::path& file) {
@@ -246,7 +262,8 @@ void saveAnim(const AnimClip& c, const fs::path& file) {
 }
 
 bool defaultClipLoop(const std::string& name) {
-    static const char* const kLooping[] = {"idle", "walk", "run", "jog", "loop", "cycle", "patrol", "swim", "fly", "breath", "hover"};
+    static const char* const kLooping[] = {"idle",   "walk", "run", "jog",    "loop", "cycle",
+                                           "patrol", "swim", "fly", "breath", "hover"};
     auto check = [](const std::string& word) {
         for (const char* k : kLooping)
             if (word.rfind(k, 0) == 0) return true;
@@ -272,8 +289,10 @@ CutsceneTrack bakeRotationAxes(CutsceneTrack t, const std::array<float, 3>& star
     for (Keyframe& k : t.keyframes) {
         first = std::min(first, k.frame);
         for (int i = 0; i < 3; i++) {
-            if (t.keepAxes & (1 << i)) k.value[size_t(i)] = start[size_t(i)];
-            else if (t.relative) k.value[size_t(i)] += start[size_t(i)];
+            if (t.keepAxes & (1 << i))
+                k.value[size_t(i)] = start[size_t(i)];
+            else if (t.relative)
+                k.value[size_t(i)] += start[size_t(i)];
         }
     }
     // The engine blends into a late first key from 0, 0, 0.

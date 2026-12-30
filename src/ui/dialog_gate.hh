@@ -10,7 +10,7 @@
 namespace ui {
 
 class DialogGate {
-public:
+  public:
     // Takes the gate: true when no dialog was open (this one may show).
     bool enter() {
         bool was = false;
@@ -20,7 +20,7 @@ public:
     void leave() { m_open.store(false); }
     bool open() const { return m_open.load(); }
 
-private:
+  private:
     std::atomic<bool> m_open{false};
 };
 

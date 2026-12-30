@@ -6,7 +6,9 @@ namespace fs = std::filesystem;
 
 static void testTvPreview() {
     namespace tv = editor::tv;
-    auto eq = [](tv::Rect r, float x0, float y0, float x1, float y1) { return r.x0 == x0 && r.y0 == y0 && r.x1 == x1 && r.y1 == y1; };
+    auto eq = [](tv::Rect r, float x0, float y0, float x1, float y1) {
+        return r.x0 == x0 && r.y0 == y0 && r.x1 == x1 && r.y1 == y1;
+    };
     // Action safe 90%, title safe 80%, at a frame's own pixels.
     CHECK(eq(tv::safeRect({0, 0, 320, 240}, tv::kActionSafe), 16, 12, 304, 228));
     CHECK(eq(tv::safeRect({0, 0, 320, 240}, tv::kTitleSafe), 32, 24, 288, 216));
@@ -19,9 +21,9 @@ static void testTvPreview() {
     CHECK(eq(tv::displayRect(panel, 256, 240, true), 0, 0, 800, 600));
     CHECK(eq(tv::displayRect(panel, 512, 240, true), 0, 0, 800, 600));
     CHECK(eq(tv::displayRect(panel, 320, 240, true), 0, 0, 800, 600));
-    CHECK(eq(tv::displayRect(panel, 320, 240, false), 80, 60, 720, 540));  // 2x, not the 4:3 rect
-    CHECK(eq(tv::displayRect(panel, 640, 480, false), 80, 60, 720, 540));  // 1x
-    CHECK(eq(tv::displayRect(panel, 256, 240, false), 144, 60, 656, 540)); // 2x: 3x is 720 rows
+    CHECK(eq(tv::displayRect(panel, 320, 240, false), 80, 60, 720, 540));   // 2x, not the 4:3 rect
+    CHECK(eq(tv::displayRect(panel, 640, 480, false), 80, 60, 720, 540));   // 1x
+    CHECK(eq(tv::displayRect(panel, 256, 240, false), 144, 60, 656, 540));  // 2x: 3x is 720 rows
     CHECK(eq(tv::displayRect(panel, 512, 240, false), 144, 180, 656, 420));
     CHECK(eq(tv::displayRect({0, 0, 1000, 760}, 320, 240, false), 20, 20, 980, 740));  // 3x
     CHECK(eq(tv::displayRect({10, 20, 1010, 620}, 320, 240, false), 190, 80, 830, 560));
@@ -36,9 +38,11 @@ static void testTvPreview() {
         const fs::path cfg = g_outDir / "tv" / "play.cfg";
         editor::PlayTools t;
         CHECK(!t.safeArea && t.tvAspect && t.look == 0 && !t.uiSafeArea && t.uiBorders && !t.scaleLock);
-        t.safeArea = true, t.tvAspect = false, t.look = int(tv::Look::Composite), t.uiSafeArea = true, t.uiBorders = false, t.scaleLock = true;
+        t.safeArea = true, t.tvAspect = false, t.look = int(tv::Look::Composite), t.uiSafeArea = true,
+        t.uiBorders = false, t.scaleLock = true;
         const editor::PlayTools back = editor::savePlayTools(cfg, t) ? editor::loadPlayTools(cfg) : editor::PlayTools{};
-        CHECK(back.safeArea && !back.tvAspect && back.look == int(tv::Look::Composite) && back.uiSafeArea && !back.uiBorders && back.scaleLock);
+        CHECK(back.safeArea && !back.tvAspect && back.look == int(tv::Look::Composite) && back.uiSafeArea &&
+              !back.uiBorders && back.scaleLock);
         CHECK(back.snapSteps == editor::SnapSteps{});
         // The snap steps: as set, held to what their fields take, the usual ones for what is not a number.
         t.snapSteps = {0.05f, 22.5f, 0.25f};
@@ -54,7 +58,8 @@ static void testTvPreview() {
         CHECK(stepsOf("0,-5,99") == (editor::SnapSteps{0.01f, 0.1f, 10}));
         CHECK(stepsOf("1,x") == (editor::SnapSteps{1, 15, 0.1f}));
         const editor::PlayTools none = editor::loadPlayTools(g_outDir / "tv" / "absent.cfg");
-        CHECK(!none.safeArea && none.tvAspect && none.look == 0 && !none.uiSafeArea && none.uiBorders && !none.scaleLock);
+        CHECK(!none.safeArea && none.tvAspect && none.look == 0 && !none.uiSafeArea && none.uiBorders &&
+              !none.scaleLock);
         // Saved as integer; a play.cfg from before integer scaling says square, read as integer.
         {
             std::ifstream in(cfg, std::ios::binary);
@@ -67,7 +72,8 @@ static void testTvPreview() {
         }
         CHECK(!editor::loadPlayTools(g_outDir / "tv" / "old.cfg").tvAspect);
         // Dithering: on by default and when the key is missing, saved off.
-        CHECK(editor::PlayTools{}.dither && none.dither && back.dither && editor::loadPlayTools(g_outDir / "tv" / "old.cfg").dither);
+        CHECK(editor::PlayTools{}.dither && none.dither && back.dither &&
+              editor::loadPlayTools(g_outDir / "tv" / "old.cfg").dither);
         editor::PlayTools off;
         off.dither = false;
         CHECK(editor::savePlayTools(cfg, off) && !editor::loadPlayTools(cfg).dither);
@@ -138,12 +144,14 @@ static void testTvPreview() {
         return n;
     };
     bool rgbLuma = false, svLuma = false, cvLuma = false;
-    const int rgb = spread(tv::Look::RGB, &rgbLuma), sv = spread(tv::Look::SVideo, &svLuma), cv = spread(tv::Look::Composite, &cvLuma);
+    const int rgb = spread(tv::Look::RGB, &rgbLuma), sv = spread(tv::Look::SVideo, &svLuma),
+              cv = spread(tv::Look::Composite, &cvLuma);
     CHECK(rgb == 1 && rgbLuma);
     CHECK(sv > rgb && svLuma);
     CHECK(cv > sv);
     // Names in play.cfg.
-    for (tv::Look look : {tv::Look::RGB, tv::Look::SVideo, tv::Look::Composite}) CHECK(tv::lookFromName(tv::lookName(look)) == look);
+    for (tv::Look look : {tv::Look::RGB, tv::Look::SVideo, tv::Look::Composite})
+        CHECK(tv::lookFromName(tv::lookName(look)) == look);
     CHECK(tv::lookFromName("bogus") == tv::Look::RGB);
 }
 
@@ -153,7 +161,9 @@ static void testTvPreview() {
 static void testGameView() {
     namespace tv = editor::tv;
     namespace fs = std::filesystem;
-    auto eq = [](tv::Rect r, float x0, float y0, float x1, float y1) { return r.x0 == x0 && r.y0 == y0 && r.x1 == x1 && r.y1 == y1; };
+    auto eq = [](tv::Rect r, float x0, float y0, float x1, float y1) {
+        return r.x0 == x0 && r.y0 == y0 && r.x1 == x1 && r.y1 == y1;
+    };
     // Crop: the safe area's pixels of the frame, shown as displayRect shows a frame that size.
     {
         const tv::Rect panel{0, 0, 800, 600};
@@ -169,7 +179,8 @@ static void testGameView() {
         // 256 x 240 to title safe: 25.6 rounds to 26 a side, 204 x 192, three times.
         c = tv::cropDisplay(panel, 256, 240, tv::kTitleSafe, false);
         CHECK(eq(c.src, 26, 24, 230, 216) && eq(c.dst, 94, 12, 706, 588));
-        CHECK(tv::cropFraction(0) == 1.0f && tv::cropFraction(1) == tv::kActionSafe && tv::cropFraction(2) == tv::kTitleSafe);
+        CHECK(tv::cropFraction(0) == 1.0f && tv::cropFraction(1) == tv::kActionSafe &&
+              tv::cropFraction(2) == tv::kTitleSafe);
         CHECK(tv::cropDisplay(panel, 0, 0, tv::kActionSafe, true).dst.w() == 0);
     }
     // The frame rate: display-area moves a second, and vblanks a second.
@@ -230,13 +241,15 @@ static void testGameView() {
         for (int o = 0; o < 3; ++o)
             for (int c = 0; c < 3; ++c) {
                 t.gameOverlay = o, t.gameCrop = c, t.gameFps = (o + c) % 2;
-                const editor::PlayTools back = editor::savePlayTools(cfg, t) ? editor::loadPlayTools(cfg) : editor::PlayTools{};
+                const editor::PlayTools back =
+                    editor::savePlayTools(cfg, t) ? editor::loadPlayTools(cfg) : editor::PlayTools{};
                 CHECK(back.gameOverlay == o && back.gameCrop == c && back.gameFps == ((o + c) % 2 == 1));
             }
         {
             std::ifstream in(cfg, std::ios::binary);
             const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-            CHECK(text.find("game_overlay=hover\n") != std::string::npos && text.find("game_crop=title\n") != std::string::npos &&
+            CHECK(text.find("game_overlay=hover\n") != std::string::npos &&
+                  text.find("game_crop=title\n") != std::string::npos &&
                   text.find("game_fps=0\n") != std::string::npos);
         }
         {
@@ -245,7 +258,8 @@ static void testGameView() {
         }
         const editor::PlayTools odd = editor::loadPlayTools(g_outDir / "gameview" / "odd.cfg");
         CHECK(odd.gameOverlay == 0 && odd.gameCrop == 0 && !odd.gameFps);
-        CHECK(editor::gameOverlayFromName("strip") == 1 && editor::gameCropFromName("action") == 1 && editor::gameCropFromName("x") == -1);
+        CHECK(editor::gameOverlayFromName("strip") == 1 && editor::gameCropFromName("action") == 1 &&
+              editor::gameCropFromName("x") == -1);
         CHECK(std::string(editor::gameOverlayName(7)) == "hover" && std::string(editor::gameCropName(-1)) == "none");
     }
     // Saved with Play's tools: game_every_tab (on unless 0) and console_docked (off unless 1).
@@ -255,13 +269,15 @@ static void testGameView() {
         CHECK(t.gameEveryTab && !t.consoleDocked);
         for (int k = 0; k < 4; ++k) {
             t.gameEveryTab = k & 1, t.consoleDocked = k & 2;
-            const editor::PlayTools back = editor::savePlayTools(cfg, t) ? editor::loadPlayTools(cfg) : editor::PlayTools{};
+            const editor::PlayTools back =
+                editor::savePlayTools(cfg, t) ? editor::loadPlayTools(cfg) : editor::PlayTools{};
             CHECK(back.gameEveryTab == bool(k & 1) && back.consoleDocked == bool(k & 2));
         }
         {
             std::ifstream in(cfg, std::ios::binary);
             const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-            CHECK(text.find("game_every_tab=1\n") != std::string::npos && text.find("console_docked=1\n") != std::string::npos);
+            CHECK(text.find("game_every_tab=1\n") != std::string::npos &&
+                  text.find("console_docked=1\n") != std::string::npos);
         }
         {
             std::ofstream old(g_outDir / "gameview" / "old.cfg", std::ios::binary);

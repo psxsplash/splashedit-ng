@@ -12,11 +12,11 @@ constexpr ImU32 rgb(unsigned hex, unsigned a = 255) {
 
 namespace color {
 // Surfaces, darkest to lightest.
-constexpr ImU32 chrome = rgb(0x111318);     // title bar, status bar
-constexpr ImU32 base = rgb(0x15171c);       // gaps between panels
-constexpr ImU32 panel = rgb(0x1b1e24);      // panel bodies
-constexpr ImU32 raised = rgb(0x22262e);     // section headers, cards
-constexpr ImU32 field = rgb(0x121419);      // input wells
+constexpr ImU32 chrome = rgb(0x111318);  // title bar, status bar
+constexpr ImU32 base = rgb(0x15171c);    // gaps between panels
+constexpr ImU32 panel = rgb(0x1b1e24);   // panel bodies
+constexpr ImU32 raised = rgb(0x22262e);  // section headers, cards
+constexpr ImU32 field = rgb(0x121419);   // input wells
 constexpr ImU32 hover = rgb(0x2a2f39);
 constexpr ImU32 active = rgb(0x323846);
 constexpr ImU32 border = rgb(0x262a33);
@@ -75,9 +75,9 @@ constexpr ImU32 debug = rgb(0x687084);
 constexpr ImU32 strings = rgb(0x9a8b2a);  // the Text category (localised strings)
 constexpr ImU32 screen = rgb(0xb0812a);
 constexpr ImU32 text = rgb(0xffffff);
-constexpr ImU32 seam = rgb(0x000000, 70);     // a block's bottom edge
-constexpr ImU32 shadow = rgb(0x000000, 60);   // under a stack
-constexpr ImU32 grid = rgb(0xffffff, 12);     // the canvas dots
+constexpr ImU32 seam = rgb(0x000000, 70);    // a block's bottom edge
+constexpr ImU32 shadow = rgb(0x000000, 60);  // under a stack
+constexpr ImU32 grid = rgb(0xffffff, 12);    // the canvas dots
 }  // namespace blocks
 
 // 4 px grid.
@@ -92,17 +92,17 @@ constexpr float field = 4, button = 5, card = 6, window = 8, pill = 999;
 namespace size {
 constexpr float titleBar = 40;
 constexpr float statusBar = 28;
-constexpr float row = 26;     // tree rows, inspector rows
-constexpr float field = 24;   // input height
+constexpr float row = 26;    // tree rows, inspector rows
+constexpr float field = 24;  // input height
 constexpr float panelHeader = 34;
-constexpr float gutter = 4;   // gap between docked panels
-}
+constexpr float gutter = 4;  // gap between docked panels
+}  // namespace size
 
 // Type scale, in pixels.
 namespace type {
 constexpr float caption = 12.0f, label = 13.0f, body = 14.0f, title = 15.0f, icon = 15.0f;
 constexpr float code = 14.0f;
-}
+}  // namespace type
 
 struct Fonts {
     ImFont* regular = nullptr;

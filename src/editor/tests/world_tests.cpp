@@ -36,7 +36,8 @@ void testWorldStreamPlan() {
             (pc.candidate == 0 ? partsA : partsB)++;
             for (int t : pc.tris) {
                 const st::Box& b = in[size_t(pc.candidate)].tris[size_t(t)];
-                CHECK(b.minX >= r.bounds.minX && b.maxX <= r.bounds.maxX && b.minZ >= r.bounds.minZ && b.maxZ <= r.bounds.maxZ);
+                CHECK(b.minX >= r.bounds.minX && b.maxX <= r.bounds.maxX && b.minZ >= r.bounds.minZ &&
+                      b.maxZ <= r.bounds.maxZ);
                 if (pc.candidate == 0) seenA[size_t(t)]++;
             }
             bytes += uint32_t(pc.tris.size()) * st::kBytesPerTri;
@@ -246,8 +247,8 @@ void testTriangleBudget() {
     // that cannot stream (a dynamic collider keeps it loaded).
     splash::Scene world;
     for (int i = 0; i < 40; i++)
-        world.objects.push_back(meshObject(("Tile " + std::to_string(i)).c_str(), "meshes/quad.mesh",
-                                           {float(50 * i), 0, 0}, false));
+        world.objects.push_back(
+            meshObject(("Tile " + std::to_string(i)).c_str(), "meshes/quad.mesh", {float(50 * i), 0, 0}, false));
     splash::Object kept = meshObject("Kept", "meshes/quad.mesh", {0, 0, 10}, false);
     kept.collider = splash::ColliderComponent{splash::ColliderKind::Dynamic, false, {}};
     world.objects.push_back(kept);
@@ -288,8 +289,8 @@ void testRoomsExport() {
     const std::string b = readAll(project / "scene.splashpack");
     const float gte = scene.settings.gteScaling;
 
-    const size_t roomCount = rd16(b, 78), portalCount = rd16(b, 80), triRefCount = rd16(b, 82),
-                 cellCount = rd16(b, 86), portalRefCount = rd16(b, 106);
+    const size_t roomCount = rd16(b, 78), portalCount = rd16(b, 80), triRefCount = rd16(b, 82), cellCount = rd16(b, 86),
+                 portalRefCount = rd16(b, 106);
     CHECK(roomCount == 3 && portalCount == 1);
     CHECK(r.stats.rooms.size() == 2 && r.stats.roomPortals == 1);
     const size_t off = r.stats.roomBlockOffset;
@@ -339,7 +340,8 @@ void testRoomsExport() {
     int straddle = -1, outside = -1;
     for (size_t i = 0; i < objCount; i++) {
         if (objX(i) == 0 && objZ(i) == 0) straddle = int(i);
-        if (objX(i) == splash::toWorldFixed12(50 / gte) && objZ(i) == splash::toWorldFixed12(50 / gte)) outside = int(i);
+        if (objX(i) == splash::toWorldFixed12(50 / gte) && objZ(i) == splash::toWorldFixed12(50 / gte))
+            outside = int(i);
     }
     CHECK(objCount == 4 && straddle >= 0 && outside >= 0);
 
@@ -512,7 +514,7 @@ void testActiveInHierarchyExport() {
     // exist is never loaded, so it is no error.
     {
         splash::Scene broken = base;
-        broken.objects[3].mesh->mesh = "meshes/missing.mesh";  // SelfOff
+        broken.objects[3].mesh->mesh = "meshes/missing.mesh";              // SelfOff
         broken.objects[2].children[0].mesh->mesh = "meshes/missing.mesh";  // HiddenKid
         CHECK(splash::exportSplashpack(broken, project, project / "broken.splashpack").ok());
     }

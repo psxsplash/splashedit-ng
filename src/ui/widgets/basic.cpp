@@ -1,5 +1,5 @@
-#include "ui/widgets.h"
-#include "ui/widgets/internal.hh"
+#include <SDL3/SDL_clipboard.h>
+#include <SDL3/SDL_stdinc.h>
 
 #include <algorithm>
 #include <cfloat>
@@ -12,9 +12,6 @@
 #include <string>
 #include <unordered_map>
 
-#include <SDL3/SDL_clipboard.h>
-#include <SDL3/SDL_stdinc.h>
-
 #include "budget.hh"
 #include "editor/tv_preview.hh"
 #include "ui/colour_hex.hh"
@@ -22,6 +19,8 @@
 #include "ui/list_scroll.hh"
 #include "ui/popup_place.hh"
 #include "ui/scrub.hh"
+#include "ui/widgets.h"
+#include "ui/widgets/internal.hh"
 
 using namespace theme;
 
@@ -33,8 +32,8 @@ ImU32 lerpColor(ImU32 a, ImU32 b, float t) {
     t = std::clamp(t, 0.0f, 1.0f);
     ImVec4 fa = ImGui::ColorConvertU32ToFloat4(a);
     ImVec4 fb = ImGui::ColorConvertU32ToFloat4(b);
-    return ImGui::ColorConvertFloat4ToU32(ImVec4(fa.x + (fb.x - fa.x) * t, fa.y + (fb.y - fa.y) * t,
-                                                 fa.z + (fb.z - fa.z) * t, fa.w + (fb.w - fa.w) * t));
+    return ImGui::ColorConvertFloat4ToU32(
+        ImVec4(fa.x + (fb.x - fa.x) * t, fa.y + (fb.y - fa.y) * t, fa.z + (fb.z - fa.z) * t, fa.w + (fb.w - fa.w) * t));
 }
 
 float anim(ImGuiID id, bool target, float speed) {
@@ -54,7 +53,8 @@ std::string fit(ImFont* font, float size, const std::string& s, float width) {
     std::string t = s;
     while (!t.empty() && measure(font, size, (t + "...").c_str()).x > width) {
         t.pop_back();
-        while (!t.empty() && (static_cast<unsigned char>(t.back()) & 0xc0) == 0x80) t.pop_back();  // whole UTF-8 characters
+        while (!t.empty() && (static_cast<unsigned char>(t.back()) & 0xc0) == 0x80)
+            t.pop_back();  // whole UTF-8 characters
     }
     return t + "...";
 }
@@ -155,7 +155,8 @@ float buttonWidth(const char* ic, const char* label) {
     return space::md * 2 + iconW + ((ic && label) ? space::sm - 2 : 0) + labelW;
 }
 
-bool button(const char* id, ImVec2 pos, const char* ic, const char* label, ButtonKind kind, float* outWidth, const char* tip) {
+bool button(const char* id, ImVec2 pos, const char* ic, const char* label, ButtonKind kind, float* outWidth,
+            const char* tip) {
     Fonts& f = fonts();
     float iconW = ic ? measure(f.medium, type::icon, ic).x : 0;
     float gap = (ic && label) ? space::sm - 2 : 0;
@@ -186,13 +187,14 @@ bool button(const char* id, ImVec2 pos, const char* ic, const char* label, Butto
     if (kind == ButtonKind::Primary) {
         // Soft glow under the primary action, growing on hover.
         for (int i = 3; i >= 1; --i)
-            dl->AddRectFilled(r.Min - ImVec2(i, i - 1), r.Max + ImVec2(i, i + 1), rgb(0x8b7bff, (int)((10 + 14 * h.hover) / i)),
-                              radius::button + i);
+            dl->AddRectFilled(r.Min - ImVec2(i, i - 1), r.Max + ImVec2(i, i + 1),
+                              rgb(0x8b7bff, (int)((10 + 14 * h.hover) / i)), radius::button + i);
     }
     dl->AddRectFilled(r.Min, r.Max, bg, radius::button);
     if (border) dl->AddRect(r.Min, r.Max, border, radius::button);
     if (kind == ButtonKind::Primary)
-        dl->AddLine(r.Min + ImVec2(radius::button, 0.5f), ImVec2(r.Max.x - radius::button, r.Min.y + 0.5f), rgb(0xffffff, 40));
+        dl->AddLine(r.Min + ImVec2(radius::button, 0.5f), ImVec2(r.Max.x - radius::button, r.Min.y + 0.5f),
+                    rgb(0xffffff, 40));
 
     float x = r.Min.x + space::md;
     if (ic) {
@@ -204,12 +206,14 @@ bool button(const char* id, ImVec2 pos, const char* ic, const char* label, Butto
     return h.clicked;
 }
 
-bool iconButton(const char* id, ImRect r, const char* ic, bool toggled, const char* tip, ImU32 iconColor, bool enabled) {
+bool iconButton(const char* id, ImRect r, const char* ic, bool toggled, const char* tip, ImU32 iconColor,
+                bool enabled) {
     Hit h = interact(id, r);
     if (tip) tooltip(tip);
     ImDrawList* dl = ImGui::GetWindowDrawList();
     if (!enabled) {
-        textCentered(dl, r, fonts().medium, type::icon, (color::textFaint & 0x00ffffffu) | (110u << IM_COL32_A_SHIFT), ic);
+        textCentered(dl, r, fonts().medium, type::icon, (color::textFaint & 0x00ffffffu) | (110u << IM_COL32_A_SHIFT),
+                     ic);
         return false;
     }
     if (toggled)
@@ -244,7 +248,8 @@ int segmented(const char* id, ImVec2 pos, std::initializer_list<const char*> ite
             dl->AddRectFilled(r.Min, r.Max, color::active, radius::button);
         else if (hit.hover > 0)
             dl->AddRectFilled(r.Min, r.Max, rgb(0x2a2f39, (int)(200 * hit.hover)), radius::button);
-        textCentered(dl, r, f.medium, type::label, i == selected ? color::text : lerpColor(color::textDim, color::text, hit.hover), it);
+        textCentered(dl, r, f.medium, type::label,
+                     i == selected ? color::text : lerpColor(color::textDim, color::text, hit.hover), it);
         x += w;
         ++i;
     }
@@ -261,7 +266,8 @@ static int resizeString(ImGuiInputTextCallbackData* d) {
     return 0;
 }
 
-bool searchField(const char* id, ImRect r, const char* placeholder, const char* shortcut, std::string* query, bool focus, bool searchIcon) {
+bool searchField(const char* id, ImRect r, const char* placeholder, const char* shortcut, std::string* query,
+                 bool focus, bool searchIcon) {
     Fonts& f = fonts();
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const float textX = r.Min.x + space::sm + (searchIcon ? 22 : 0);
@@ -285,7 +291,8 @@ bool searchField(const char* id, ImRect r, const char* placeholder, const char* 
     if (!query) h = interact(id, r);
     const bool hovered = query ? ImGui::IsMouseHoveringRect(r.Min, r.Max) : h.hovered;
     dl->AddRectFilled(r.Min, r.Max, color::field, radius::field + 1);
-    dl->AddRect(r.Min, r.Max, editing ? color::accent : lerpColor(color::border, color::borderStrong, hovered ? 1.0f : h.hover),
+    dl->AddRect(r.Min, r.Max,
+                editing ? color::accent : lerpColor(color::border, color::borderStrong, hovered ? 1.0f : h.hover),
                 radius::field + 1);
     if (searchIcon)
         text(dl, ImVec2(r.Min.x + space::sm, centerY(f.medium, type::icon, r.Min.y, r.Max.y)), f.medium, type::icon - 1,
@@ -307,8 +314,8 @@ bool searchField(const char* id, ImRect r, const char* placeholder, const char* 
         editing = ImGui::GetActiveID() == inputId;
     }
     if (!query || (query->empty() && !editing))
-        text(dl, ImVec2(textX, centerY(f.regular, type::body, r.Min.y, r.Max.y)), f.regular, type::body, color::textFaint,
-             placeholder);
+        text(dl, ImVec2(textX, centerY(f.regular, type::body, r.Min.y, r.Max.y)), f.regular, type::body,
+             color::textFaint, placeholder);
     if (hasText) {
         textCentered(dl, clear, f.medium, type::icon - 2, lerpColor(color::textFaint, color::text, c.hover), icon::x);
     } else if (shortcut && !editing) {
@@ -343,15 +350,17 @@ Hit treeRow(const char* id, ImRect r, const TreeRow& row, bool* visibilityClicke
     ImU32 dimmed = faint ? color::textFaint : row.labelColor ? row.labelColor : color::text;
     if (row.hasChildren)
         text(dl, ImVec2(x, centerY(f.medium, type::label, r.Min.y, r.Max.y)), f.medium, type::label, color::textFaint,
-             row.expanded ? icon::chevronDown : row.opensUp ? icon::chevronUp : icon::chevronRight);
+             row.expanded  ? icon::chevronDown
+             : row.opensUp ? icon::chevronUp
+                           : icon::chevronRight);
     x += 16;
     if (row.icon) {
         text(dl, ImVec2(x, centerY(f.medium, type::icon, r.Min.y, r.Max.y)), f.medium, type::icon - 1,
              faint ? color::textFaint : row.iconColor, row.icon);
         x += 22;
     }
-    text(dl, ImVec2(x, centerY(f.regular, type::body, r.Min.y, r.Max.y)), row.selected ? f.medium : f.regular, type::body, dimmed,
-         row.label);
+    text(dl, ImVec2(x, centerY(f.regular, type::body, r.Min.y, r.Max.y)), row.selected ? f.medium : f.regular,
+         type::body, dimmed, row.label);
     float right = r.Max.x - space::sm;
     // Visibility toggle shows on hover, or always when the object is hidden.
     if (visibilityClicked && (rowHover > 0.01f || row.hidden)) {
@@ -362,8 +371,8 @@ Hit treeRow(const char* id, ImRect r, const TreeRow& row, bool* visibilityClicke
         right -= 22;
     }
     if (row.warning) {
-        text(dl, ImVec2(right - 14, centerY(f.medium, type::icon, r.Min.y, r.Max.y)), f.medium, type::icon - 2, color::warn,
-             icon::warning);
+        text(dl, ImVec2(right - 14, centerY(f.medium, type::icon, r.Min.y, r.Max.y)), f.medium, type::icon - 2,
+             color::warn, icon::warning);
         right -= 22;
     }
     if (row.meta) {

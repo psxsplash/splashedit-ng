@@ -1,5 +1,3 @@
-#include "editor/lua_editor_view.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cfloat>
@@ -11,10 +9,11 @@
 #include "blocks.hh"
 #include "editor/blocks_view.hh"
 #include "editor/lua_editor.hh"
+#include "editor/lua_editor_view.hh"
+#include "editor/lua_editor_view/internal.hh"
 #include "ui/icons.h"
 #include "ui/theme.h"
 #include "ui/widgets.h"
-#include "editor/lua_editor_view/internal.hh"
 
 namespace ui {
 
@@ -27,17 +26,28 @@ namespace lua_view {
 
 ImU32 tokColor(lua::Tok k) {
     switch (k) {
-        case lua::Tok::Keyword: return code::keyword;
-        case lua::Tok::Constant: return code::constant;
-        case lua::Tok::Function: return code::function;
-        case lua::Tok::Api: return code::api;
-        case lua::Tok::ApiMember: return code::apiMember;
-        case lua::Tok::Number: return code::number;
-        case lua::Tok::String: return code::string;
-        case lua::Tok::Comment: return code::comment;
-        case lua::Tok::Operator: return code::op;
-        case lua::Tok::Error: return color::bad;
-        default: return color::text;
+        case lua::Tok::Keyword:
+            return code::keyword;
+        case lua::Tok::Constant:
+            return code::constant;
+        case lua::Tok::Function:
+            return code::function;
+        case lua::Tok::Api:
+            return code::api;
+        case lua::Tok::ApiMember:
+            return code::apiMember;
+        case lua::Tok::Number:
+            return code::number;
+        case lua::Tok::String:
+            return code::string;
+        case lua::Tok::Comment:
+            return code::comment;
+        case lua::Tok::Operator:
+            return code::op;
+        case lua::Tok::Error:
+            return color::bad;
+        default:
+            return color::text;
     }
 }
 
@@ -50,8 +60,7 @@ ImRect g_cardBounds;
 // `above`, else below; kept inside g_cardBounds. With `beside` (the
 // completion list) it goes right of that, else left, else under or over it.
 // Returns its rect.
-ImRect infoCard(ImVec2 at, bool above, const std::string& sig, const std::string& doc, int arg,
-                       const ImRect* beside) {
+ImRect infoCard(ImVec2 at, bool above, const std::string& sig, const std::string& doc, int arg, const ImRect* beside) {
     Fonts& f = fonts();
     ImFont* mono = f.mono ? f.mono : f.regular;
     ImRect bounds = g_cardBounds;
@@ -95,8 +104,10 @@ ImRect infoCard(ImVec2 at, bool above, const std::string& sig, const std::string
             size_t start = open + 1;
             for (size_t i = open + 1; i < sig.size(); ++i) {
                 char c = sig[i];
-                if (c == '(' || c == '{' || c == '[') ++depth;
-                else if ((c == ')' || c == '}' || c == ']') && depth > 0) --depth;
+                if (c == '(' || c == '{' || c == '[')
+                    ++depth;
+                else if ((c == ')' || c == '}' || c == ']') && depth > 0)
+                    --depth;
                 else if ((c == ',' && depth == 0) || (c == ')' && depth == 0)) {
                     if (n == arg) {
                         a = start;
@@ -126,7 +137,8 @@ ImRect infoCard(ImVec2 at, bool above, const std::string& sig, const std::string
         dl->AddText(mono, type::code, p, code::function, sig.c_str());
     }
     if (!doc.empty())
-        dl->AddText(f.regular, type::label, ImVec2(p.x, p.y + ss.y + space::sm), color::text, doc.c_str(), nullptr, wrap);
+        dl->AddText(f.regular, type::label, ImVec2(p.x, p.y + ss.y + space::sm), color::text, doc.c_str(), nullptr,
+                    wrap);
     return r;
 }
 
@@ -134,7 +146,9 @@ std::string signatureOf(const lua::Lookup& l) {
     if (l.api) return l.api->signature;
     if (l.def) {
         if (!l.def->signature.empty()) return l.def->signature;
-        const char* what = l.def->kind == lua::DefKind::Parameter ? "parameter " : l.def->kind == lua::DefKind::Global ? "global " : "local ";
+        const char* what = l.def->kind == lua::DefKind::Parameter ? "parameter "
+                           : l.def->kind == lua::DefKind::Global  ? "global "
+                                                                  : "local ";
         return what + l.def->name;
     }
     return std::string();
@@ -149,7 +163,8 @@ std::string docOf(const lua::Lookup& l) {
 void squiggle(ImDrawList* dl, float x0, float x1, float y, ImU32 col) {
     const float step = 3;
     std::vector<ImVec2> pts;
-    for (float x = x0; x <= x1 + 0.01f; x += step) pts.push_back(ImVec2(x, y + ((int)((x - x0) / step) % 2 ? 1.5f : -1.0f)));
+    for (float x = x0; x <= x1 + 0.01f; x += step)
+        pts.push_back(ImVec2(x, y + ((int)((x - x0) / step) % 2 ? 1.5f : -1.0f)));
     if (pts.size() >= 2) dl->AddPolyline(pts.data(), (int)pts.size(), col, 0, 1.2f);
 }
 
@@ -198,14 +213,30 @@ void gotoDefinition(ScriptTabs::Tab& t, lua::Pos p, double now) {
 
 const char* kindBadge(lua::ItemKind k, ImU32* col) {
     switch (k) {
-        case lua::ItemKind::Keyword: *col = code::keyword; return "k";
-        case lua::ItemKind::Local: *col = color::text; return "v";
-        case lua::ItemKind::Function: *col = code::function; return "f";
-        case lua::ItemKind::ApiTable: *col = code::api; return "T";
-        case lua::ItemKind::ApiFunction: *col = code::apiMember; return "f";
-        case lua::ItemKind::ApiConstant: *col = code::constant; return "c";
-        case lua::ItemKind::Callback: *col = color::good; return "e";
-        case lua::ItemKind::Field: *col = color::textDim; return "." ;
+        case lua::ItemKind::Keyword:
+            *col = code::keyword;
+            return "k";
+        case lua::ItemKind::Local:
+            *col = color::text;
+            return "v";
+        case lua::ItemKind::Function:
+            *col = code::function;
+            return "f";
+        case lua::ItemKind::ApiTable:
+            *col = code::api;
+            return "T";
+        case lua::ItemKind::ApiFunction:
+            *col = code::apiMember;
+            return "f";
+        case lua::ItemKind::ApiConstant:
+            *col = code::constant;
+            return "c";
+        case lua::ItemKind::Callback:
+            *col = color::good;
+            return "e";
+        case lua::ItemKind::Field:
+            *col = color::textDim;
+            return ".";
     }
     *col = color::text;
     return "?";

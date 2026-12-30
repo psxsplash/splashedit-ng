@@ -1,5 +1,3 @@
-#include "editor/timeline.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -13,14 +11,15 @@
 #include <span>
 
 #include "blocks.hh"
-#include "path.hh"
-#include "rooms.hh"
 #include "editor/document.hh"
 #include "editor/gizmo.hh"
 #include "editor/lua_editor.hh"
 #include "editor/player_view.hh"
-#include "splashpack.hh"
+#include "editor/timeline.hh"
 #include "editor/timeline/internal.hh"
+#include "path.hh"
+#include "rooms.hh"
+#include "splashpack.hh"
 
 namespace editor {
 
@@ -32,34 +31,62 @@ using splash::TrackType;
 
 const char* trackTypeName(TrackType t) {
     switch (t) {
-        case TrackType::CameraPosition: return "Camera Position";
-        case TrackType::CameraRotation: return "Camera Rotation";
-        case TrackType::ObjectPosition: return "Object Position";
-        case TrackType::ObjectRotation: return "Object Rotation";
-        case TrackType::ObjectActive: return "Object Active";
-        case TrackType::UICanvasVisible: return "Canvas Visible";
-        case TrackType::UIElementVisible: return "Element Visible";
-        case TrackType::UIProgress: return "UI Progress";
-        case TrackType::UIPosition: return "UI Position";
-        case TrackType::UIColor: return "UI Color";
-        case TrackType::CameraH: return "Camera H";
-        case TrackType::RumbleSmall: return "Rumble Small";
-        case TrackType::RumbleLarge: return "Rumble Large";
-        case TrackType::ObjectUVOffset: return "UV Offset";
-        case TrackType::LightPosition: return "Light Position";
-        case TrackType::LightColor: return "Light Color";
-        case TrackType::LightIntensity: return "Light Intensity";
-        case TrackType::LightRadius: return "Light Radius";
-        case TrackType::LightEnabled: return "Light Enabled";
-        case TrackType::FollowPath: return "Follow Path";
-        case TrackType::ScreenFade: return "Screen Fade";
-        case TrackType::ScreenFadeColor: return "Fade Color";
-        case TrackType::Letterbox: return "Letterbox";
-        case TrackType::Shake: return "Screen Shake";
-        case TrackType::Trail: return "Motion Trail";
-        case TrackType::ParticleEvent: return "Particles";
-        case TrackType::RoomVisible: return "Room Visibility";
-        case TrackType::LuaEvent: return "Lua Event";
+        case TrackType::CameraPosition:
+            return "Camera Position";
+        case TrackType::CameraRotation:
+            return "Camera Rotation";
+        case TrackType::ObjectPosition:
+            return "Object Position";
+        case TrackType::ObjectRotation:
+            return "Object Rotation";
+        case TrackType::ObjectActive:
+            return "Object Active";
+        case TrackType::UICanvasVisible:
+            return "Canvas Visible";
+        case TrackType::UIElementVisible:
+            return "Element Visible";
+        case TrackType::UIProgress:
+            return "UI Progress";
+        case TrackType::UIPosition:
+            return "UI Position";
+        case TrackType::UIColor:
+            return "UI Color";
+        case TrackType::CameraH:
+            return "Camera H";
+        case TrackType::RumbleSmall:
+            return "Rumble Small";
+        case TrackType::RumbleLarge:
+            return "Rumble Large";
+        case TrackType::ObjectUVOffset:
+            return "UV Offset";
+        case TrackType::LightPosition:
+            return "Light Position";
+        case TrackType::LightColor:
+            return "Light Color";
+        case TrackType::LightIntensity:
+            return "Light Intensity";
+        case TrackType::LightRadius:
+            return "Light Radius";
+        case TrackType::LightEnabled:
+            return "Light Enabled";
+        case TrackType::FollowPath:
+            return "Follow Path";
+        case TrackType::ScreenFade:
+            return "Screen Fade";
+        case TrackType::ScreenFadeColor:
+            return "Fade Color";
+        case TrackType::Letterbox:
+            return "Letterbox";
+        case TrackType::Shake:
+            return "Screen Shake";
+        case TrackType::Trail:
+            return "Motion Trail";
+        case TrackType::ParticleEvent:
+            return "Particles";
+        case TrackType::RoomVisible:
+            return "Room Visibility";
+        case TrackType::LuaEvent:
+            return "Lua Event";
     }
     return "Track";
 }
@@ -70,31 +97,53 @@ static const char* propertyName(TrackType t) {
         case TrackType::CameraPosition:
         case TrackType::ObjectPosition:
         case TrackType::UIPosition:
-        case TrackType::LightPosition: return "Position";
+        case TrackType::LightPosition:
+            return "Position";
         case TrackType::CameraRotation:
-        case TrackType::ObjectRotation: return "Rotation";
-        case TrackType::ObjectActive: return "Active";
+        case TrackType::ObjectRotation:
+            return "Rotation";
+        case TrackType::ObjectActive:
+            return "Active";
         case TrackType::UICanvasVisible:
-        case TrackType::UIElementVisible: return "Visible";
-        case TrackType::UIProgress: return "Progress";
+        case TrackType::UIElementVisible:
+            return "Visible";
+        case TrackType::UIProgress:
+            return "Progress";
         case TrackType::UIColor:
-        case TrackType::LightColor: return "Color";
-        case TrackType::CameraH: return "H (FOV)";
-        case TrackType::RumbleSmall: return "Small motor";
-        case TrackType::RumbleLarge: return "Large motor";
-        case TrackType::ObjectUVOffset: return "UV Offset";
-        case TrackType::LightIntensity: return "Intensity";
-        case TrackType::LightRadius: return "Radius";
-        case TrackType::LightEnabled: return "Enabled";
-        case TrackType::FollowPath: return "Follow path";
-        case TrackType::ScreenFade: return "Fade";
-        case TrackType::ScreenFadeColor: return "Fade color";
-        case TrackType::Letterbox: return "Letterbox";
-        case TrackType::Shake: return "Shake";
-        case TrackType::Trail: return "Trail";
-        case TrackType::ParticleEvent: return "Particles";
-        case TrackType::RoomVisible: return "Visibility";
-        case TrackType::LuaEvent: return "Event";
+        case TrackType::LightColor:
+            return "Color";
+        case TrackType::CameraH:
+            return "H (FOV)";
+        case TrackType::RumbleSmall:
+            return "Small motor";
+        case TrackType::RumbleLarge:
+            return "Large motor";
+        case TrackType::ObjectUVOffset:
+            return "UV Offset";
+        case TrackType::LightIntensity:
+            return "Intensity";
+        case TrackType::LightRadius:
+            return "Radius";
+        case TrackType::LightEnabled:
+            return "Enabled";
+        case TrackType::FollowPath:
+            return "Follow path";
+        case TrackType::ScreenFade:
+            return "Fade";
+        case TrackType::ScreenFadeColor:
+            return "Fade color";
+        case TrackType::Letterbox:
+            return "Letterbox";
+        case TrackType::Shake:
+            return "Shake";
+        case TrackType::Trail:
+            return "Trail";
+        case TrackType::ParticleEvent:
+            return "Particles";
+        case TrackType::RoomVisible:
+            return "Visibility";
+        case TrackType::LuaEvent:
+            return "Event";
     }
     return "Track";
 }
@@ -109,12 +158,15 @@ int valueCount(TrackType t) {
         case TrackType::LightPosition:
         case TrackType::LightColor:
         case TrackType::ScreenFadeColor:
-        case TrackType::RoomVisible: return 3;
+        case TrackType::RoomVisible:
+            return 3;
         case TrackType::UIPosition:
         case TrackType::ObjectUVOffset:
         case TrackType::ParticleEvent:
-        case TrackType::LuaEvent: return 2;
-        default: return 1;
+        case TrackType::LuaEvent:
+            return 2;
+        default:
+            return 1;
     }
 }
 
@@ -152,12 +204,14 @@ std::vector<std::string> roomNames(const Document& doc) {
 
 std::array<float, 3> defaultCommandKey(const Document& doc, TrackType t) {
     switch (t) {
-        case TrackType::RoomVisible: return {0, 0, 0};
+        case TrackType::RoomVisible:
+            return {0, 0, 0};
         case TrackType::LuaEvent: {
             const auto& ev = doc.scene().timelineEvents;
             return {ev.empty() ? 0.0f : float(ev.front().id), 0, 0};
         }
-        default: return {float(splash::ParticleAction::Play), 0, 0};
+        default:
+            return {float(splash::ParticleAction::Play), 0, 0};
     }
 }
 
@@ -179,11 +233,12 @@ std::string trackLabel(const CutsceneTrack& t) {
     std::string who = t.target;
     if (who.empty())
         who = (t.type == TrackType::RumbleSmall || t.type == TrackType::RumbleLarge) ? "Rumble"
-              : splash::isScreenTrack(t.type)                                       ? "Screen"
-              : t.type == TrackType::RoomVisible                                    ? "Rooms"
-              : t.type == TrackType::LuaEvent                                       ? "Lua"
+              : splash::isScreenTrack(t.type)                                        ? "Screen"
+              : t.type == TrackType::RoomVisible                                     ? "Rooms"
+              : t.type == TrackType::LuaEvent                                        ? "Lua"
                                                                                      : "Camera";
-    if (t.type == TrackType::FollowPath) return who + ": Follow " + (t.path.empty() ? std::string("(no path)") : t.path);
+    if (t.type == TrackType::FollowPath)
+        return who + ": Follow " + (t.path.empty() ? std::string("(no path)") : t.path);
     std::string label = who + ": " + propertyName(t.type);
     if (splash::hasAxes(t.type) && (t.keepAxes || t.relative)) {
         std::string axes;
@@ -203,7 +258,8 @@ std::string cameraStartHint(const CutsceneTrack& t) {
     for (const Keyframe& k : t.keyframes) first = std::min(first, k.frame & 0x1FFF);
     if (t.relative) return "The keys are added to where the camera is when the cutscene starts.";
     if (first == 0) return "Cuts to the first key at frame 0. Key it later to blend in from where the camera is.";
-    return "Blends in from where the camera is when the cutscene starts to the first key at frame " + std::to_string(first) + ".";
+    return "Blends in from where the camera is when the cutscene starts to the first key at frame " +
+           std::to_string(first) + ".";
 }
 
 // Reading.

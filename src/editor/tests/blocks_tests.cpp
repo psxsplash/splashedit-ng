@@ -28,7 +28,8 @@ void testBlocks() {
     auto expr = [&](Block e) {
         std::string out = lua(blockScript({{"a", "1"}, {"b", "2"}, {"c", "3"}, {"x", "0"}},
                                           {{blk("on_create"), blk("set_var", "x", {std::move(e)})}}));
-        const std::string head = "local a = 1\nlocal b = 2\nlocal c = 3\nlocal x = 0\n\nfunction onCreate(self)\n    x = ";
+        const std::string head =
+            "local a = 1\nlocal b = 2\nlocal c = 3\nlocal x = 0\n\nfunction onCreate(self)\n    x = ";
         if (out.rfind(head, 0) != 0 || out.size() < head.size() + 5) return out;
         return out.substr(head.size(), out.size() - head.size() - 5);  // "\nend\n"
     };
@@ -36,18 +37,17 @@ void testBlocks() {
 
     // The door example.
     CHECK(lua(blockScript({{"opened", "false"}},
-                          {{blk("on_interact"),
-                            blk("if", "", {blk("not", "", {bvar("opened")})},
-                                {{blk("set_var", "opened", {blk("bool", "true")}), blk("hide", "Door"),
-                                  blk("play_sound", "creak")}})}})) ==
+                          {{blk("on_interact"), blk("if", "", {blk("not", "", {bvar("opened")})},
+                                                    {{blk("set_var", "opened", {blk("bool", "true")}),
+                                                      blk("hide", "Door"), blk("play_sound", "creak")}})}})) ==
           "local opened = false\n\nfunction onInteract(self)\n    if not opened then\n        opened = true\n"
           "        Entity.SetActive(Entity.Find(\"Door\"), false)\n        Audio.Play(\"creak\")\n    end\nend\n");
 
     // Statements.
     CHECK(lua(blockScript({{"n", "0"}, {"t", "hi"}},
                           {{blk("on_create"), blk("change_var", "n", {bnum("2")}), blk("change_var", "n", {bnum("-1")}),
-                            blk("set_var", "t", {blk("text", "a\"b\\c\nd\te")}), blk("show", "self"), blk("hide", "Lamp"),
-                            blk("move_by", "self", {bnum("1"), bnum("0"), bnum("-2")}),
+                            blk("set_var", "t", {blk("text", "a\"b\\c\nd\te")}), blk("show", "self"),
+                            blk("hide", "Lamp"), blk("move_by", "self", {bnum("1"), bnum("0"), bnum("-2")}),
                             blk("go_to", "Crate", {bnum("0"), bnum("0.5"), bnum("3")}), blk("play_cutscene", "intro"),
                             blk("load_scene", "", {bnum("2")}), blk("log", "", {bvar("t")}), blk("stop")}})) ==
           "local n = 0\nlocal t = \"hi\"\n\nfunction onCreate(self)\n"
@@ -56,35 +56,38 @@ void testBlocks() {
           "    Entity.SetPosition(self, Vec3.add(Entity.GetPosition(self), Vec3.new(1, 0, -2)))\n"
           "    Entity.SetPosition(Entity.Find(\"Crate\"), Vec3.new(0, FixedPoint.new(1) / 2, 3))\n"
           "    Cutscene.Play(\"intro\")\n    Scene.Load(2)\n    Debug.Log(t)\n    return\nend\n");
-    CHECK(lua(blockScript({{"n", "0"}, {"t", "hi"}}, {{blk("on_create"), blk("change_var", "n", {blk("sub", "", {bvar("n"), bnum("1")})})}})) ==
+    CHECK(lua(blockScript({{"n", "0"}, {"t", "hi"}},
+                          {{blk("on_create"), blk("change_var", "n", {blk("sub", "", {bvar("n"), bnum("1")})})}})) ==
           "local n = 0\nlocal t = \"hi\"\n\nfunction onCreate(self)\n    n = n + (n - 1)\nend\n");
     // CD music: the track, looping or not, and stopping it.
-    CHECK(lua(blockScript({{"n", "3"}}, {{blk("on_create"), blk("play_cdda", "true", {bnum("2")}),
-                                         blk("play_cdda", "false", {blk("add", "", {bvar("n"), bnum("1")})}),
-                                         blk("stop_cdda")}})) ==
+    CHECK(lua(blockScript({{"n", "3"}},
+                          {{blk("on_create"), blk("play_cdda", "true", {bnum("2")}),
+                            blk("play_cdda", "false", {blk("add", "", {bvar("n"), bnum("1")})}), blk("stop_cdda")}})) ==
           "local n = 3\n\nfunction onCreate(self)\n    Audio.PlayCDDA(2, true)\n    Audio.PlayCDDA(n + 1, false)\n"
           "    Audio.StopCDDA()\nend\n");
     CHECK(error(blockScript({}, {{blk("on_create"), blk("play_cdda", "maybe", {bnum("2")})}})) ==
           "stack 1, block 2 (play_cdda): \"maybe\" is not true or false");
     // C blocks and loop variables by depth.
-    CHECK(lua(blockScript({{"n", "0"}},
-                          {{blk("on_update"),
-                            blk("repeat", "", {bnum("3")},
-                                {{blk("repeat", "", {bvar("n")}, {{blk("change_var", "n", {bnum("1")})}})}}),
-                            blk("repeat", "", {bnum("2")}, {{}}),
-                            blk("if_else", "", {blk("gt", "", {bvar("n"), bnum("5")})},
-                                {{blk("set_var", "n", {bnum("0")})}, {blk("log", "", {blk("text", "small")})}}),
-                            blk("while", "", {blk("lt", "", {bvar("n"), bnum("3")})}, {{blk("change_var", "n", {bnum("1")})}}),
-                            blk("repeat_until", "", {blk("eq", "", {bvar("n"), bnum("9")})}, {{}}),
-                            blk("repeat_until", "", {blk("button_held", "CROSS")}, {{}}),
-                            blk("if", "", {blk("bool", "true")})}})) ==
-          "local n = 0\n\nfunction onUpdate(self, dt)\n    for i = 1, 3 do\n        for j = 1, n do\n"
-          "            n = n + 1\n        end\n    end\n    for i = 1, 2 do\n    end\n    if n > 5 then\n        n = 0\n"
-          "    else\n        Debug.Log(\"small\")\n    end\n    while n < 3 do\n        n = n + 1\n    end\n"
-          "    while not (n == 9) do\n    end\n    while not Input.IsHeldPlayer1(Input.CROSS) do\n    end\n"
-          "    if true then\n    end\nend\n");
+    CHECK(
+        lua(blockScript(
+            {{"n", "0"}},
+            {{blk("on_update"),
+              blk("repeat", "", {bnum("3")},
+                  {{blk("repeat", "", {bvar("n")}, {{blk("change_var", "n", {bnum("1")})}})}}),
+              blk("repeat", "", {bnum("2")}, {{}}),
+              blk("if_else", "", {blk("gt", "", {bvar("n"), bnum("5")})},
+                  {{blk("set_var", "n", {bnum("0")})}, {blk("log", "", {blk("text", "small")})}}),
+              blk("while", "", {blk("lt", "", {bvar("n"), bnum("3")})}, {{blk("change_var", "n", {bnum("1")})}}),
+              blk("repeat_until", "", {blk("eq", "", {bvar("n"), bnum("9")})}, {{}}),
+              blk("repeat_until", "", {blk("button_held", "CROSS")}, {{}}), blk("if", "", {blk("bool", "true")})}})) ==
+        "local n = 0\n\nfunction onUpdate(self, dt)\n    for i = 1, 3 do\n        for j = 1, n do\n"
+        "            n = n + 1\n        end\n    end\n    for i = 1, 2 do\n    end\n    if n > 5 then\n        n = 0\n"
+        "    else\n        Debug.Log(\"small\")\n    end\n    while n < 3 do\n        n = n + 1\n    end\n"
+        "    while not (n == 9) do\n    end\n    while not Input.IsHeldPlayer1(Input.CROSS) do\n    end\n"
+        "    if true then\n    end\nend\n");
     // A variable named like a loop variable is skipped.
-    CHECK(lua(blockScript({{"i", "0"}}, {{blk("on_create"), blk("repeat", "", {bnum("2")}, {{blk("change_var", "i", {bnum("1")})}})}})) ==
+    CHECK(lua(blockScript({{"i", "0"}}, {{blk("on_create"),
+                                          blk("repeat", "", {bnum("2")}, {{blk("change_var", "i", {bnum("1")})}})}})) ==
           "local i = 0\n\nfunction onCreate(self)\n    for j = 1, 2 do\n        i = i + 1\n    end\nend\n");
 
     // Reporters.
@@ -136,12 +139,16 @@ void testBlocks() {
         return error(blockScript({{"x", "0"}}, {{blk("on_create"), blk("set_var", "x", {std::move(e)})}}));
     };
     CHECK(oneExpr(bnum("52428.9")) ==
-          "stack 1, block 2 (set_var), input 1 (number): number 52428.9 is out of range (decimals go from -524288 to 524287)");
+          "stack 1, block 2 (set_var), input 1 (number): number 52428.9 is out of range (decimals go from -524288 to "
+          "524287)");
     CHECK(oneExpr(bnum("104857.8")) ==
-          "stack 1, block 2 (set_var), input 1 (number): number 104857.8 is out of range (decimals go from -524288 to 524287)");
+          "stack 1, block 2 (set_var), input 1 (number): number 104857.8 is out of range (decimals go from -524288 to "
+          "524287)");
     CHECK(oneExpr(bnum("524287.5")) ==
-          "stack 1, block 2 (set_var), input 1 (number): number 524287.5 is out of range (decimals go from -524288 to 524287)");
-    CHECK(oneExpr(bnum("2147483648")) == "stack 1, block 2 (set_var), input 1 (number): number 2147483648 is out of range");
+          "stack 1, block 2 (set_var), input 1 (number): number 524287.5 is out of range (decimals go from -524288 to "
+          "524287)");
+    CHECK(oneExpr(bnum("2147483648")) ==
+          "stack 1, block 2 (set_var), input 1 (number): number 2147483648 is out of range");
     CHECK(oneExpr(bnum("0.1234567891")) ==
           "stack 1, block 2 (set_var), input 1 (number): number 0.1234567891 has more than 9 decimal places");
     CHECK(oneExpr(bnum("1e3")) == "stack 1, block 2 (set_var), input 1 (number): \"1e3\" is not a number");
@@ -175,13 +182,17 @@ void testBlocks() {
     for (auto it = splash::blockCatalogue().rbegin(); it != splash::blockCatalogue().rend(); ++it)
         if (it->kind == splash::BlockKind::Hat) hatStacks.push_back({blk(std::string(it->op).c_str(), "L1")});
     CHECK(lua(blockScript({}, hatStacks)) ==
-          "function onCreate(self)\nend\n\nfunction onUpdate(self, dt)\nend\n\nfunction onCollideWithPlayer(self)\nend\n\n"
-          "function onInteract(self)\nend\n\nfunction onInteractEnter(self)\nend\n\nfunction onInteractExit(self)\nend\n\n"
-          "function onCollision(self)\nend\n\nfunction onCollisionEnd(self)\nend\n\nfunction onLeaveWalkable(self)\nend\n\n"
+          "function onCreate(self)\nend\n\nfunction onUpdate(self, dt)\nend\n\nfunction "
+          "onCollideWithPlayer(self)\nend\n\n"
+          "function onInteract(self)\nend\n\nfunction onInteractEnter(self)\nend\n\nfunction "
+          "onInteractExit(self)\nend\n\n"
+          "function onCollision(self)\nend\n\nfunction onCollisionEnd(self)\nend\n\nfunction "
+          "onLeaveWalkable(self)\nend\n\n"
           "function onButtonPress(self, button)\n    if button == Input.L1 then\n    end\nend\n\n"
           "function onButtonRelease(self, button)\n    if button == Input.L1 then\n    end\nend\n\n"
           "function onEnable(self)\nend\n\nfunction onDisable(self)\nend\n\n"
-          "function onSceneCreationEnd()\nend\n\nfunction onTriggerEnter(index)\nend\n\nfunction onTriggerExit(index)\nend\n\n"
+          "function onSceneCreationEnd()\nend\n\nfunction onTriggerEnter(index)\nend\n\nfunction "
+          "onTriggerExit(index)\nend\n\n"
           "function onTimelineEvent(eventId, eventNumber)\n    if eventId == TimelineEvents.L1 then\n    end\nend\n");
     // psxsplash never calls onDestroy: no hat offers it, and a saved stack
     // under the old hat is an error rather than a silently loose stack.
@@ -198,27 +209,36 @@ void testBlocks() {
     // Errors, each located.
     auto stmt = [&](Block s) { return error(blockScript({{"n", "0"}}, {{blk("on_create"), std::move(s)}})); };
     CHECK(stmt(blk("move_by", "self", {bnum("1"), bnum("2")})) == "stack 1, block 2 (move_by): missing input 3");
-    CHECK(stmt(blk("move_by", "self", {bnum("1"), blk(""), bnum("1")})) == "stack 1, block 2 (move_by): missing input 2");
+    CHECK(stmt(blk("move_by", "self", {bnum("1"), blk(""), bnum("1")})) ==
+          "stack 1, block 2 (move_by): missing input 2");
     CHECK(stmt(blk("log", "", {bnum("1"), bnum("2")})) == "stack 1, block 2 (log): too many inputs");
     CHECK(stmt(blk("log", "", {bnum("1")}, {{}})) == "stack 1, block 2 (log): too many bodies");
     CHECK(stmt(blk("teleport")) == "stack 1, block 2 (teleport): unknown block");
     CHECK(stmt(blk("")) == "stack 1, block 2 (empty): empty block");
-    CHECK(stmt(blk("add", "", {bnum("1"), bnum("2")})) == "stack 1, block 2 (add): a reporter block cannot be a statement");
+    CHECK(stmt(blk("add", "", {bnum("1"), bnum("2")})) ==
+          "stack 1, block 2 (add): a reporter block cannot be a statement");
     CHECK(stmt(blk("on_create")) == "stack 1, block 2 (on_create): a hat block can only start a stack");
-    CHECK(stmt(blk("log", "", {blk("stop")})) == "stack 1, block 2 (log), input 1 (stop): a statement block cannot be an input");
+    CHECK(stmt(blk("log", "", {blk("stop")})) ==
+          "stack 1, block 2 (log), input 1 (stop): a statement block cannot be an input");
     CHECK(stmt(blk("set_var", "q", {bnum("1")})) == "stack 1, block 2 (set_var): undeclared variable \"q\"");
     CHECK(stmt(blk("change_var", "", {bnum("1")})) == "stack 1, block 2 (change_var): no variable chosen");
     CHECK(stmt(blk("log", "", {bvar("q")})) == "stack 1, block 2 (log), input 1 (var): undeclared variable \"q\"");
     CHECK(stmt(blk("if", "", {bnum("1")}, {{blk("set_var", "q", {bnum("1")})}})) ==
           "stack 1, block 2 (if), body 1, block 1 (set_var): undeclared variable \"q\"");
-    CHECK(stmt(blk("if_else", "", {bnum("1")}, {{}, {blk("log"), }})) ==
-          "stack 1, block 2 (if_else), body 2, block 1 (log): missing input 1");
-    CHECK(stmt(blk("log", "", {blk("add", "", {bnum("1")})})) == "stack 1, block 2 (log), input 1 (add): missing input 2");
+    CHECK(stmt(blk("if_else", "", {bnum("1")},
+                   {{},
+                    {
+                        blk("log"),
+                    }})) == "stack 1, block 2 (if_else), body 2, block 1 (log): missing input 1");
+    CHECK(stmt(blk("log", "", {blk("add", "", {bnum("1")})})) ==
+          "stack 1, block 2 (log), input 1 (add): missing input 2");
     CHECK(stmt(blk("hide")) == "stack 1, block 2 (hide): no object chosen");
     CHECK(stmt(blk("play_sound")) == "stack 1, block 2 (play_sound): no sound chosen");
     CHECK(stmt(blk("play_cutscene")) == "stack 1, block 2 (play_cutscene): no cutscene chosen");
-    CHECK(stmt(blk("log", "", {blk("button_held", "X")})) == "stack 1, block 2 (log), input 1 (button_held): unknown button \"X\"");
-    CHECK(error(blockScript({}, {{blk("on_button_press", "")}})) == "stack 1, block 1 (on_button_press): no button chosen");
+    CHECK(stmt(blk("log", "", {blk("button_held", "X")})) ==
+          "stack 1, block 2 (log), input 1 (button_held): unknown button \"X\"");
+    CHECK(error(blockScript({}, {{blk("on_button_press", "")}})) ==
+          "stack 1, block 1 (on_button_press): no button chosen");
     CHECK(error(blockScript({}, {{blk("on_button_release", "cross")}})) ==
           "stack 1, block 1 (on_button_release): unknown button \"cross\"");
     CHECK(error(blockScript({}, {{blk("on_scene_start"), blk("show", "self")}})) ==
@@ -228,9 +248,11 @@ void testBlocks() {
     CHECK(error(blockScript({}, {{blk("on_create"), blk("stop"), blk("log", "", {bnum("1")})}})) ==
           "stack 1, block 2 (stop): nothing can follow stop");
     // A stop returns from the merged function, so only the last stack may stop.
-    CHECK(error(blockScript({}, {{blk("on_create"), blk("if", "", {bnum("1")}, {{blk("stop")}})}, {blk("on_create")}})) ==
-          "stack 1, block 2 (if), body 1, block 1 (stop): stop would also skip stack 2, which has the same hat");
-    CHECK(lua(blockScript({}, {{blk("on_create")}, {blk("on_create"), blk("stop")}})) == "function onCreate(self)\n    return\nend\n");
+    CHECK(
+        error(blockScript({}, {{blk("on_create"), blk("if", "", {bnum("1")}, {{blk("stop")}})}, {blk("on_create")}})) ==
+        "stack 1, block 2 (if), body 1, block 1 (stop): stop would also skip stack 2, which has the same hat");
+    CHECK(lua(blockScript({}, {{blk("on_create")}, {blk("on_create"), blk("stop")}})) ==
+          "function onCreate(self)\n    return\nend\n");
     CHECK(error(blockScript({{"end", "1"}}, {})) == "variable 1 (end): \"end\" is reserved");
     CHECK(error(blockScript({{"self", "1"}}, {})) == "variable 1 (self): \"self\" is reserved");
     CHECK(error(blockScript({{"dt", "1"}}, {})) == "variable 1 (dt): \"dt\" is reserved");
@@ -252,22 +274,29 @@ void testBlocks() {
                                                    {blk("on_create"), blk("log", "", {blk("text", "now")})}}));
         CHECK(w.find("local function startTask(name, fn)") != std::string::npos);
         CHECK(w.find("local function wait(seconds)") != std::string::npos);
-        CHECK(w.find("function onCreate(self)\n    startTask(\"onCreate_1\", function()\n        wait(2)\n        return\n    end)\n\n"
-                     "    startTask(\"onCreate_2\", function()\n        while not true do\n            coroutine.yield()\n        end\n"
+        CHECK(w.find("function onCreate(self)\n    startTask(\"onCreate_1\", function()\n        wait(2)\n        "
+                     "return\n    end)\n\n"
+                     "    startTask(\"onCreate_2\", function()\n        while not true do\n            "
+                     "coroutine.yield()\n        end\n"
                      "    end)\n\n    Debug.Log(\"now\")\nend\n") != std::string::npos);
-        CHECK(w.find("function onUpdate(self, dt)\n    if tasks.onCreate_1 then\n        resumeTask(\"onCreate_1\", dt)\n    end\n"
+        CHECK(w.find("function onUpdate(self, dt)\n    if tasks.onCreate_1 then\n        resumeTask(\"onCreate_1\", "
+                     "dt)\n    end\n"
                      "    if tasks.onCreate_2 then") != std::string::npos);
         // wait until alone needs no wait helper.
-        const std::string u = lua(blockScript({}, {{blk("on_interact"), blk("wait_until", "", {blk("bool", "true")})}}));
-        CHECK(u.find("startTask(\"onInteract\"") != std::string::npos && u.find("local function wait(") == std::string::npos);
+        const std::string u =
+            lua(blockScript({}, {{blk("on_interact"), blk("wait_until", "", {blk("bool", "true")})}}));
+        CHECK(u.find("startTask(\"onInteract\"") != std::string::npos &&
+              u.find("local function wait(") == std::string::npos);
         // A waiting every-frame stack is itself a task, started after the resumes.
         const std::string f = lua(blockScript({}, {{blk("on_update"), blk("wait", "", {bnum("1")})}}));
-        CHECK(f.find("function onUpdate(self, dt)\n    if tasks.onUpdate then\n        resumeTask(\"onUpdate\", dt)\n    end\n\n"
+        CHECK(f.find("function onUpdate(self, dt)\n    if tasks.onUpdate then\n        resumeTask(\"onUpdate\", dt)\n  "
+                     "  end\n\n"
                      "    startTask(\"onUpdate\", function()\n        wait(1)\n    end)\nend\n") != std::string::npos);
         CHECK(error(blockScript({}, {{blk("on_scene_start"), blk("wait", "", {bnum("1")})}})) ==
               "stack 1, block 2 (wait): wait only works in object scripts: the scene and trigger events get no frames");
         CHECK(error(blockScript({}, {{blk("on_trigger_enter"), blk("wait_until", "", {blk("bool", "true")})}})) ==
-              "stack 1, block 2 (wait_until): wait only works in object scripts: the scene and trigger events get no frames");
+              "stack 1, block 2 (wait_until): wait only works in object scripts: the scene and trigger events get no "
+              "frames");
         CHECK(error(blockScript({}, {{blk("on_create"), blk("wait")}})) == "stack 1, block 2 (wait): missing input 1");
         CHECK(error(blockScript({{"wait", "1"}}, {})) == "variable 1 (wait): \"wait\" is reserved");
         CHECK(error(blockScript({{"tasks", "1"}}, {})) == "variable 1 (tasks): \"tasks\" is reserved");
@@ -277,51 +306,61 @@ void testBlocks() {
         CHECK(lua(blockScript({}, {{blk("on_interact"), blk("light_on", "Beacon \"1\""), blk("light_off", "Lamp")}})) ==
               "function onInteract(self)\n    Light.SetEnabled(Light.Find(\"Beacon \\\"1\\\"\"), true)\n"
               "    Light.SetEnabled(Light.Find(\"Lamp\"), false)\nend\n");
-        CHECK(error(blockScript({}, {{blk("on_create"), blk("light_on")}})) == "stack 1, block 2 (light_on): no light chosen");
+        CHECK(error(blockScript({}, {{blk("on_create"), blk("light_on")}})) ==
+              "stack 1, block 2 (light_on): no light chosen");
         // Triggers by their object's name, from a trigger's own script too.
-        CHECK(lua(blockScript({}, {{blk("on_trigger_enter"), blk("trigger_off", "Door"), blk("trigger_on", "Back yard")}})) ==
+        CHECK(lua(blockScript(
+                  {}, {{blk("on_trigger_enter"), blk("trigger_off", "Door"), blk("trigger_on", "Back yard")}})) ==
               "function onTriggerEnter(index)\n    Trigger.SetEnabled(TriggerBoxes.Door, false)\n"
               "    Trigger.SetEnabled(TriggerBoxes[\"Back yard\"], true)\nend\n");
         CHECK(expr(blk("in_trigger", "Door")) == "Trigger.IsInside(TriggerBoxes.Door)");
         CHECK(expr(blk("in_trigger", "end")) == "Trigger.IsInside(TriggerBoxes[\"end\"])");
         CHECK(expr(blk("in_range", "self")) == "Interact.IsInside(self)");
-        CHECK(error(blockScript({}, {{blk("on_create"), blk("trigger_on")}})) == "stack 1, block 2 (trigger_on): no trigger chosen");
-        CHECK(splash::blockNameError("Trigger") == "\"Trigger\" is reserved" && splash::blockNameError("TriggerBoxes") == "\"TriggerBoxes\" is reserved");
+        CHECK(error(blockScript({}, {{blk("on_create"), blk("trigger_on")}})) ==
+              "stack 1, block 2 (trigger_on): no trigger chosen");
+        CHECK(splash::blockNameError("Trigger") == "\"Trigger\" is reserved" &&
+              splash::blockNameError("TriggerBoxes") == "\"TriggerBoxes\" is reserved");
         // Timeline events: an arm per event, in the order of their first stack.
         CHECK(lua(blockScript({}, {{blk("on_timeline_event", "Door"), blk("trigger_off", "Door")},
                                    {blk("on_timeline_event", "Bell"), blk("log", "", {blk("event_number")})},
                                    {blk("on_timeline_event", "Door"), blk("trigger_on", "Door")}})) ==
               "function onTimelineEvent(eventId, eventNumber)\n    if eventId == TimelineEvents.Door then\n"
-              "        Trigger.SetEnabled(TriggerBoxes.Door, false)\n\n        Trigger.SetEnabled(TriggerBoxes.Door, true)\n"
+              "        Trigger.SetEnabled(TriggerBoxes.Door, false)\n\n        Trigger.SetEnabled(TriggerBoxes.Door, "
+              "true)\n"
               "    elseif eventId == TimelineEvents.Bell then\n        Debug.Log(eventNumber)\n    end\nend\n");
-        CHECK(error(blockScript({}, {{blk("on_timeline_event")}})) == "stack 1, block 1 (on_timeline_event): no event chosen");
+        CHECK(error(blockScript({}, {{blk("on_timeline_event")}})) ==
+              "stack 1, block 1 (on_timeline_event): no event chosen");
         CHECK(error(blockScript({}, {{blk("on_timeline_event", "Back yard")}})) ==
               "stack 1, block 1 (on_timeline_event): \"Back yard\" is not an event's name");
-        CHECK(error(blockScript({}, {{blk("on_create"), blk("log", "", {blk("event_number")})}})) ==
-              "stack 1, block 2 (log), input 1 (event_number): the event's number is only there under a timeline event");
+        CHECK(
+            error(blockScript({}, {{blk("on_create"), blk("log", "", {blk("event_number")})}})) ==
+            "stack 1, block 2 (log), input 1 (event_number): the event's number is only there under a timeline event");
         CHECK(splash::blockNameError("eventNumber") == "\"eventNumber\" is reserved");
         // Scene scripts can switch lights too: Light.Find needs no self.
         CHECK(lua(blockScript({}, {{blk("on_scene_start"), blk("light_off", "Lamp")}})) ==
               "function onSceneCreationEnd()\n    Light.SetEnabled(Light.Find(\"Lamp\"), false)\nend\n");
-        CHECK(lua(blockScript({{"n", "2"}}, {{blk("on_scene_start"), blk("remember", "score", {blk("add", "", {bvar("n"), bnum("1")})}),
+        CHECK(lua(blockScript({{"n", "2"}}, {{blk("on_scene_start"),
+                                              blk("remember", "score", {blk("add", "", {bvar("n"), bnum("1")})}),
                                               blk("set_var", "n", {blk("remembered", "score")})}})) ==
-              "local n = 2\n\nfunction onSceneCreationEnd()\n    Persist.Set(\"score\", n + 1)\n    n = (Persist.Get(\"score\") or 0)\nend\n");
+              "local n = 2\n\nfunction onSceneCreationEnd()\n    Persist.Set(\"score\", n + 1)\n    n = "
+              "(Persist.Get(\"score\") or 0)\nend\n");
         CHECK(expr(blk("lt", "", {blk("remembered", "best"), bnum("3")})) == "(Persist.Get(\"best\") or 0) < 3");
         CHECK(expr(blk("add", "", {blk("remembered", "best"), bnum("1")})) == "(Persist.Get(\"best\") or 0) + 1");
         CHECK(error(blockScript({}, {{blk("on_create"), blk("remember", "", {bnum("1")})}})) ==
               "stack 1, block 2 (remember): no name to remember it by");
-        CHECK(error(blockScript({}, {{blk("on_create"), blk("remember", "k")}})) == "stack 1, block 2 (remember): missing input 1");
+        CHECK(error(blockScript({}, {{blk("on_create"), blk("remember", "k")}})) ==
+              "stack 1, block 2 (remember): missing input 1");
         const std::string k31(31, 'k');
-        CHECK(lua(blockScript({}, {{blk("on_create"), blk("remember", k31.c_str(), {bnum("1")})}})).find("Persist.Set(\"" + k31 + "\", 1)") !=
-              std::string::npos);
+        CHECK(lua(blockScript({}, {{blk("on_create"), blk("remember", k31.c_str(), {bnum("1")})}}))
+                  .find("Persist.Set(\"" + k31 + "\", 1)") != std::string::npos);
         CHECK(error(blockScript({}, {{blk("on_create"), blk("remember", (k31 + "k").c_str(), {bnum("1")})}})) ==
               "stack 1, block 2 (remember): the name is longer than 31 bytes, more than the game keeps");
-        for (splash::Block v : {blk("bool", "true"), blk("text", "3"), bnum("0.5"), blk("position_x", "self"), blk("my_name"),
-                                blk("gt", "", {bnum("1"), bnum("2")})})
+        for (splash::Block v : {blk("bool", "true"), blk("text", "3"), bnum("0.5"), blk("position_x", "self"),
+                                blk("my_name"), blk("gt", "", {bnum("1"), bnum("2")})})
             CHECK(error(blockScript({}, {{blk("on_create"), blk("remember", "k", {v})}})) ==
                   "stack 1, block 2 (remember): only whole numbers can be remembered");
-        CHECK(lua(blockScript({}, {{blk("on_create"), blk("remember", "k", {bnum("-7")})}})).find("Persist.Set(\"k\", -7)") !=
-              std::string::npos);
+        CHECK(lua(blockScript({}, {{blk("on_create"), blk("remember", "k", {bnum("-7")})}}))
+                  .find("Persist.Set(\"k\", -7)") != std::string::npos);
         CHECK(error(blockScript({}, {{blk("on_create"), blk("log", "", {blk("remembered")})}})) ==
               "stack 1, block 2 (log), input 1 (remembered): no name to remember it by");
         CHECK(lua(blockScript({}, {{blk("on_create"), blk("log", "", {blk("my_name")})}})) ==
@@ -347,11 +386,11 @@ void testBlocks() {
     CHECK(thrown == "scripts/x.blocks: stack 1, block 2 (hide): no object chosen");
 
     // File format: stable key order, fields left out when empty.
-    splash::BlockScript round = blockScript({{"opened", "false"}, {"name", "Door \"A\""}},
-                                            {{blk("on_interact"),
-                                              blk("if_else", "", {blk("not", "", {bvar("opened")})},
-                                                  {{blk("move_by", "self", {bnum("0.5"), blk(""), bnum("-1")})}, {}})},
-                                             {blk("log", "", {blk("text", "loose \xc3\xa9")})}});
+    splash::BlockScript round =
+        blockScript({{"opened", "false"}, {"name", "Door \"A\""}},
+                    {{blk("on_interact"), blk("if_else", "", {blk("not", "", {bvar("opened")})},
+                                              {{blk("move_by", "self", {bnum("0.5"), blk(""), bnum("-1")})}, {}})},
+                     {blk("log", "", {blk("text", "loose \xc3\xa9")})}});
     round.stacks[0].x = 12.5f;
     round.stacks[0].y = -3;
     round.stacks[1].x = 300;
@@ -359,18 +398,25 @@ void testBlocks() {
     CHECK(splash::parseBlocks(saved, "r.blocks") == round);
     CHECK(splash::saveBlocks(splash::parseBlocks(saved, "r.blocks")) == saved);
     CHECK(saved.rfind("{\n  \"format\": \"splashedit-blocks\",\n  \"version\": 1,\n  \"variables\": [\n    {\n"
-                      "      \"name\": \"opened\",\n      \"value\": \"false\"\n    },", 0) == 0);
+                      "      \"name\": \"opened\",\n      \"value\": \"false\"\n    },",
+                      0) == 0);
     CHECK(saved.find("\"x\": 12.5,\n      \"y\": -3,\n      \"blocks\"") != std::string::npos);
     CHECK(saved.find("{\n          \"op\": \"on_interact\"\n        }") != std::string::npos);
     CHECK(saved.find("\"op\": \"var\",\n                  \"field\": \"opened\"\n") != std::string::npos);
     CHECK(saved.find("\"op\": \"\"\n") != std::string::npos);
     CHECK(saved.size() > 2 && saved.substr(saved.size() - 2) == "}\n");
-    CHECK(splash::saveBlocks({}) == "{\n  \"format\": \"splashedit-blocks\",\n  \"version\": 1,\n  \"variables\": [],\n"
-                                    "  \"stacks\": []\n}\n");
+    CHECK(splash::saveBlocks({}) ==
+          "{\n  \"format\": \"splashedit-blocks\",\n  \"version\": 1,\n  \"variables\": [],\n"
+          "  \"stacks\": []\n}\n");
     CHECK(splash::parseBlocks("{\"format\":\"splashedit-blocks\",\"version\":1}", "e.blocks") == splash::BlockScript{});
     // An unknown op loads (a newer editor's block) and fails at codegen.
-    CHECK(splash::parseBlocks("{\"format\":\"splashedit-blocks\",\"version\":1,\"stacks\":[{\"blocks\":[{\"op\":\"on_create\"},"
-                              "{\"op\":\"fly\"}]}]}", "f.blocks").stacks[0].blocks[1].op == "fly");
+    CHECK(splash::parseBlocks(
+              "{\"format\":\"splashedit-blocks\",\"version\":1,\"stacks\":[{\"blocks\":[{\"op\":\"on_create\"},"
+              "{\"op\":\"fly\"}]}]}",
+              "f.blocks")
+              .stacks[0]
+              .blocks[1]
+              .op == "fly");
     auto parseError = [](const std::string& text) {
         try {
             splash::parseBlocks(text, "p.blocks");
@@ -381,18 +427,22 @@ void testBlocks() {
     };
     CHECK(parseError("{").rfind("p.blocks: ", 0) == 0);
     CHECK(parseError("[]") == "p.blocks: not a block script");
-    CHECK(parseError("{\"format\":\"splashedit-ng/scene\",\"version\":1}") == "p.blocks: not a splashedit block script");
+    CHECK(parseError("{\"format\":\"splashedit-ng/scene\",\"version\":1}") ==
+          "p.blocks: not a splashedit block script");
     CHECK(parseError("{\"format\":\"splashedit-blocks\"}") == "p.blocks: missing or invalid \"version\"");
-    CHECK(parseError("{\"format\":\"splashedit-blocks\",\"version\":3}") == "p.blocks: format version 3, this build reads up to 2");
-    CHECK(parseError("{\"format\":\"splashedit-blocks\",\"version\":1,\"stack\":[]}") == "p.blocks: file: unknown key \"stack\"");
+    CHECK(parseError("{\"format\":\"splashedit-blocks\",\"version\":3}") ==
+          "p.blocks: format version 3, this build reads up to 2");
+    CHECK(parseError("{\"format\":\"splashedit-blocks\",\"version\":1,\"stack\":[]}") ==
+          "p.blocks: file: unknown key \"stack\"");
     CHECK(parseError("{\"format\":\"splashedit-blocks\",\"version\":1,\"variables\":[{\"name\":\"a\",\"value\":1}]}") ==
           "p.blocks: variables[0].value: not a string");
-    CHECK(parseError("{\"format\":\"splashedit-blocks\",\"version\":1,\"stacks\":[{\"blocks\":[{\"op\":\"if\",\"bodies\":[[{\"op\":3}]]}]}]}") ==
+    CHECK(parseError("{\"format\":\"splashedit-blocks\",\"version\":1,\"stacks\":[{\"blocks\":[{\"op\":\"if\","
+                     "\"bodies\":[[{\"op\":3}]]}]}]}") ==
           "p.blocks: stacks[0].blocks[0].bodies[0][0].op: not a string");
     CHECK(parseError("{\"format\":\"splashedit-blocks\",\"version\":1,\"stacks\":[{\"x\":\"1\"}]}") ==
           "p.blocks: stacks[0].x: not a number");
-    CHECK(parseError("{\"format\":\"splashedit-blocks\",\"version\":1,\"stacks\":[{\"blocks\":[{\"op\":\"log\",\"arg\":[]}]}]}") ==
-          "p.blocks: stacks[0].blocks[0]: unknown key \"arg\"");
+    CHECK(parseError("{\"format\":\"splashedit-blocks\",\"version\":1,\"stacks\":[{\"blocks\":[{\"op\":\"log\",\"arg\":"
+                     "[]}]}]}") == "p.blocks: stacks[0].blocks[0]: unknown key \"arg\"");
 
     // The catalogue: unique ops, labels naming each input, hats first.
     std::set<std::string> ops;
@@ -402,13 +452,17 @@ void testBlocks() {
         ops.insert(std::string(s.op));
         if (s.kind == splash::BlockKind::Hat) hatsFirst = hatsFirst && hats == int(ops.size()) - 1, hats++;
         for (int i = 1; i <= 9; i++)
-            labelsOk = labelsOk && (std::string(s.label).find("%" + std::to_string(i)) != std::string::npos) == (i <= s.args);
-        labelsOk = labelsOk && (std::string(s.label).find("%f") != std::string::npos) == (s.field != splash::BlockField::None);
+            labelsOk =
+                labelsOk && (std::string(s.label).find("%" + std::to_string(i)) != std::string::npos) == (i <= s.args);
+        labelsOk =
+            labelsOk && (std::string(s.label).find("%f") != std::string::npos) == (s.field != splash::BlockField::None);
         labelsOk = labelsOk && (s.kind == splash::BlockKind::CBlock) == (s.bodies > 0);
     }
     CHECK(ops.size() == splash::blockCatalogue().size() && hats == 17 && hatsFirst && labelsOk);
-    CHECK(splash::findBlockSpec("move_by") && splash::findBlockSpec("move_by")->args == 3 && !splash::findBlockSpec("fly"));
-    CHECK(splash::blockButtons().size() == 18 && splash::blockButtons().front() == "CROSS" && splash::blockButtons().back() == "MOUSE_RIGHT");
+    CHECK(splash::findBlockSpec("move_by") && splash::findBlockSpec("move_by")->args == 3 &&
+          !splash::findBlockSpec("fly"));
+    CHECK(splash::blockButtons().size() == 18 && splash::blockButtons().front() == "CROSS" &&
+          splash::blockButtons().back() == "MOUSE_RIGHT");
 
     // Every script generated above compiles for the PS1.
     const int compiled = compiledBlocks(generated);
@@ -417,10 +471,11 @@ void testBlocks() {
 
 // on interact: hide Door; if not opened then show self, stop; move self by 1 2 3. Then a loose log "hi".
 splash::BlockScript blkDoor() {
-    splash::BlockScript s = blockScript({{"opened", "false"}},
-                                        {{blk("on_interact"), blk("hide", "Door"),
-                                          blk("if", "", {blk("not", "", {bvar("opened")})}, {{blk("show", "self"), blk("stop")}}),
-                                          blk("move_by", "self", {bnum("1"), bnum("2"), bnum("3")})}});
+    splash::BlockScript s =
+        blockScript({{"opened", "false"}},
+                    {{blk("on_interact"), blk("hide", "Door"),
+                      blk("if", "", {blk("not", "", {bvar("opened")})}, {{blk("show", "self"), blk("stop")}}),
+                      blk("move_by", "self", {bnum("1"), bnum("2"), bnum("3")})}});
     s.stacks[0].x = 40;
     s.stacks[0].y = 30;
     s.stacks.push_back({300, 50, {blk("log", "", {blk("text", "hi")})}});
@@ -438,7 +493,8 @@ void testBlocksLayout() {
     if (!hat || !hide || !iff || !move) return;
     // A stack's blocks one under another from the stack's corner.
     CHECK(hat->rect.x0 == 40 && hat->rect.y0 == 30 && hat->rect.h() == m.row + m.hatTop && hide->rect.h() == m.row);
-    CHECK(hide->rect.x0 == 40 && hide->rect.y0 == hat->rect.y1 && iff->rect.y0 == hide->rect.y1 && move->rect.y0 == iff->rect.y1);
+    CHECK(hide->rect.x0 == 40 && hide->rect.y0 == hat->rect.y1 && iff->rect.y0 == hide->rect.y1 &&
+          move->rect.y0 == iff->rect.y1);
     CHECK(l.stacks.size() == 2 && l.stacks[0].hat && !l.stacks[1].hat && l.stacks[0].bottomX == 40 &&
           l.stacks[0].bottomY == move->rect.y1 && l.stacks[1].rect.x0 == 300 && l.stacks[1].rect.y0 == 50);
     CHECK(eb::stackSize(s.stacks[0], blkWidth, m).second == move->rect.y1 - 30);
@@ -449,28 +505,32 @@ void testBlocksLayout() {
     CHECK(show && stop && !iff->parts.empty());
     if (!show || !stop || iff->parts.empty()) return;
     CHECK(mouth.x0 == 40 + m.mouthIndent && mouth.y0 == iff->parts[0].y1 && mouth.y0 > iff->rect.y0);
-    CHECK(show->rect.x0 == mouth.x0 && show->rect.y0 == mouth.y0 && stop->rect.y0 == show->rect.y1 && mouth.y1 == stop->rect.y1);
+    CHECK(show->rect.x0 == mouth.x0 && show->rect.y0 == mouth.y0 && stop->rect.y0 == show->rect.y1 &&
+          mouth.y1 == stop->rect.y1);
     CHECK(iff->rect.y1 == mouth.y1 + m.arm && iff->parts.back().y0 == mouth.y1);
     // An empty mouth still has room; if_else has two, the second under the else row.
     splash::BlockScript e;
     e.stacks.push_back({0, 0, {eb::newBlock("if_else")}});
     const eb::Layout el = eb::layout(e, blkWidth, m);
     const eb::BlockBox* ie = el.find(eb::parsePath("s0.b0"));
-    CHECK(ie && ie->mouths.size() == 2 && ie->mouths[0].h() == m.mouthMin && ie->mouths[1].y0 == ie->mouths[0].y1 + m.row &&
-          ie->pieces.back().text == "else" && ie->pieces.back().rect.y0 >= ie->mouths[0].y1);
+    CHECK(ie && ie->mouths.size() == 2 && ie->mouths[0].h() == m.mouthMin &&
+          ie->mouths[1].y0 == ie->mouths[0].y1 + m.row && ie->pieces.back().text == "else" &&
+          ie->pieces.back().rect.y0 >= ie->mouths[0].y1);
     // Inputs sit inside their block, left to right; a reporter in one is laid out in its rect.
     CHECK(move->slots.size() == 3);
     bool slotsOk = move->slots.size() == 3;
     for (size_t i = 0; slotsOk && i < 3; i++) {
         const eb::BlockBox* lit = l.find(eb::parsePath("s0.b3").then('a', int(i)));
-        slotsOk = blkInside(move->slots[i], move->rect) && lit && lit->rect == move->slots[i] && (i == 0 || move->slots[i - 1].x1 < move->slots[i].x0);
+        slotsOk = blkInside(move->slots[i], move->rect) && lit && lit->rect == move->slots[i] &&
+                  (i == 0 || move->slots[i - 1].x1 < move->slots[i].x0);
     }
     CHECK(slotsOk);
     const eb::BlockBox *no = box("s0.b2.a0"), *opened = box("s0.b2.a0.a0");
     CHECK(no && opened && !iff->slots.empty() && no->rect == iff->slots[0] && blkInside(no->rect, iff->parts[0]) &&
           blkInside(opened->rect, no->rect) && no->depth == 1 && opened->depth == 2);
     // A field's well fits its text and sits in its block.
-    CHECK(hide->hasField && hide->field.w() == 4 * 7 + 2 * m.wellPad && hide->field.h() == m.slotH && blkInside(hide->field, hide->rect));
+    CHECK(hide->hasField && hide->field.w() == 4 * 7 + 2 * m.wellPad && hide->field.h() == m.slotH &&
+          blkInside(hide->field, hide->rect));
     // Parents come before what they hold.
     auto order = [&](const eb::BlockBox* b) { return b - l.blocks.data(); };
     CHECK(order(iff) < order(no) && order(no) < order(opened) && order(iff) < order(show));
@@ -494,8 +554,8 @@ void testBlocksLayout() {
     // Paths, as control names spell them.
     CHECK(eb::parsePath("s0.b2.d0.b1").str() == "s0.b2.d0.b1" && eb::parsePath("s12.b3.a1").stack == 12);
     CHECK(eb::parsePath("s0.x1").empty() && eb::parsePath("b1").empty() && eb::parsePath("s0.b").empty());
-    CHECK(eb::parsePath("s0.b2.d0.b1").parent().str() == "s0.b2" && eb::parsePath("s0.b1.a0").parent().str() == "s0.b1" &&
-          eb::parsePath("s0.b1").parent().empty());
+    CHECK(eb::parsePath("s0.b2.d0.b1").parent().str() == "s0.b2" &&
+          eb::parsePath("s0.b1.a0").parent().str() == "s0.b1" && eb::parsePath("s0.b1").parent().empty());
 }
 
 void testBlocksHitTest() {
@@ -509,20 +569,20 @@ void testBlocksHitTest() {
         return std::to_string(int(h.kind)) + ":" + (h.path.empty() ? "-" : h.path.str()) + ":" + std::to_string(h.slot);
     };
     const eb::BlockBox *hide = box("s0.b1"), *iff = box("s0.b2"), *move = box("s0.b3"), *show = box("s0.b2.d0.b0"),
-                        *opened = box("s0.b2.a0.a0"), *no = box("s0.b2.a0"), *empty = box("s2.b0");
+                       *opened = box("s0.b2.a0.a0"), *no = box("s0.b2.a0"), *empty = box("s2.b0");
     CHECK(hide && iff && move && show && opened && no && empty);
     if (!hide || !iff || !move || !show || !opened || !no || !empty) return;
     const float hy = (hide->rect.y0 + hide->rect.y1) * 0.5f;
-    CHECK(at(hide->rect.x0 + 3, hy) == "1:s0.b1:-1");                            // the block
-    CHECK(at(hide->field.x0 + 2, hide->field.y0 + 2) == "3:s0.b1:-1");          // its field
-    CHECK(at(move->slots[1].x0 + 2, move->slots[1].y0 + 2) == "3:s0.b3.a1:-1"); // a literal in an input: its field
+    CHECK(at(hide->rect.x0 + 3, hy) == "1:s0.b1:-1");                             // the block
+    CHECK(at(hide->field.x0 + 2, hide->field.y0 + 2) == "3:s0.b1:-1");            // its field
+    CHECK(at(move->slots[1].x0 + 2, move->slots[1].y0 + 2) == "3:s0.b3.a1:-1");   // a literal in an input: its field
     CHECK(at(opened->field.x0 + 1, opened->field.y0 + 1) == "3:s0.b2.a0.a0:-1");  // innermost: the variable's field
     CHECK(at(no->rect.x0 + 3, (no->rect.y0 + no->rect.y1) * 0.5f) == "1:s0.b2.a0:-1");
-    CHECK(at(show->rect.x0 + 2, show->rect.y0 + 2) == "1:s0.b2.d0.b0:-1");      // a body block, not its C block
-    CHECK(at(iff->rect.x0 + 2, show->rect.y0 + 2) == "1:s0.b2:-1");             // the C block's arm
+    CHECK(at(show->rect.x0 + 2, show->rect.y0 + 2) == "1:s0.b2.d0.b0:-1");  // a body block, not its C block
+    CHECK(at(iff->rect.x0 + 2, show->rect.y0 + 2) == "1:s0.b2:-1");         // the C block's arm
     CHECK(show->rect.x1 + 2 < iff->mouths[0].x1);
-    CHECK(at(show->rect.x1 + 1, show->rect.y0 + 2) == "0:-:-1");                // the mouth past the body: nothing
-    CHECK(at(empty->slots[0].x0 + 2, empty->slots[0].y0 + 2) == "2:s2.b0:0");   // an empty input
+    CHECK(at(show->rect.x1 + 1, show->rect.y0 + 2) == "0:-:-1");               // the mouth past the body: nothing
+    CHECK(at(empty->slots[0].x0 + 2, empty->slots[0].y0 + 2) == "2:s2.b0:0");  // an empty input
     CHECK(at(5, 5) == "0:-:-1");
 }
 
@@ -534,17 +594,19 @@ void testBlocksEdits() {
     auto frag = [](std::vector<splash::Block> bs) { return splash::BlockStack{0, 0, std::move(bs)}; };
     // Take: the block and every block under it.
     std::optional<eb::Taken> t = eb::takeStack(s, P("s0.b2"));
-    CHECK(t && t->fragment.blocks.size() == 2 && t->fragment.blocks[0].op == "if" && t->fragment.blocks[1].op == "move_by" &&
-          t->rest.stacks.size() == 2 && t->rest.stacks[0].blocks.size() == 2 && t->rest.stacks[0].blocks[1].op == "hide");
+    CHECK(t && t->fragment.blocks.size() == 2 && t->fragment.blocks[0].op == "if" &&
+          t->fragment.blocks[1].op == "move_by" && t->rest.stacks.size() == 2 && t->rest.stacks[0].blocks.size() == 2 &&
+          t->rest.stacks[0].blocks[1].op == "hide");
     t = eb::takeStack(s, P("s0.b2.d0.b1"));
-    CHECK(t && t->fragment.blocks.size() == 1 && t->fragment.blocks[0].op == "stop" && t->rest.stacks[0].blocks[2].bodies[0].size() == 1);
+    CHECK(t && t->fragment.blocks.size() == 1 && t->fragment.blocks[0].op == "stop" &&
+          t->rest.stacks[0].blocks[2].bodies[0].size() == 1);
     // The first block takes its stack; the stacks after move up.
     t = eb::takeStack(s, P("s0.b0"));
     CHECK(t && t->fragment.blocks.size() == 4 && t->rest.stacks.size() == 1 && t->rest.stacks[0].blocks[0].op == "log");
     // A reporter out of an input leaves the input empty.
     t = eb::takeStack(s, P("s0.b2.a0"));
-    CHECK(t && t->fragment.blocks.size() == 1 && t->fragment.blocks[0].op == "not" && t->rest.stacks[0].blocks[2].args.size() == 1 &&
-          t->rest.stacks[0].blocks[2].args[0] == splash::Block{});
+    CHECK(t && t->fragment.blocks.size() == 1 && t->fragment.blocks[0].op == "not" &&
+          t->rest.stacks[0].blocks[2].args.size() == 1 && t->rest.stacks[0].blocks[2].args[0] == splash::Block{});
     CHECK(!eb::takeStack(s, P("s0.b9")) && !eb::takeStack(s, P("s5.b0")) && !eb::takeStack(s, P("s0.b2.d0")));
     std::optional<splash::BlockScript> d = eb::deleteFragment(s, P("s0.b1"));
     CHECK(d && d->stacks[0].blocks.size() == 1 && d->stacks[0].blocks[0].op == "on_interact");
@@ -553,39 +615,42 @@ void testBlocksEdits() {
     const splash::BlockStack hide = frag({blk("hide", "Crate")});
     eb::Path placed;
     d = eb::dropStack(s, hide, {T::After, P("s0.b0")}, &placed);
-    CHECK(d && d->stacks[0].blocks.size() == 5 && d->stacks[0].blocks[1].field == "Crate" && d->stacks[0].blocks[2].field == "Door" &&
-          placed.str() == "s0.b1");
+    CHECK(d && d->stacks[0].blocks.size() == 5 && d->stacks[0].blocks[1].field == "Crate" &&
+          d->stacks[0].blocks[2].field == "Door" && placed.str() == "s0.b1");
     d = eb::dropStack(s, hide, {T::BodyTop, P("s0.b2"), 0}, &placed);
     CHECK(d && d->stacks[0].blocks[2].bodies[0].size() == 3 && d->stacks[0].blocks[2].bodies[0][0].field == "Crate" &&
           placed.str() == "s0.b2.d0.b0");
     d = eb::dropStack(s, hide, {T::Canvas, {}, 0, 500, 420}, &placed);
     CHECK(d && d->stacks.size() == 3 && d->stacks[2].x == 500 && d->stacks[2].y == 420 && placed.str() == "s2.b0");
     d = eb::dropStack(s, hide, {T::StackTop, P("s1"), 0, 300, 18}, &placed);
-    CHECK(d && d->stacks[1].blocks.size() == 2 && d->stacks[1].blocks[0].op == "hide" && d->stacks[1].y == 18 && placed.str() == "s1.b0");
+    CHECK(d && d->stacks[1].blocks.size() == 2 && d->stacks[1].blocks[0].op == "hide" && d->stacks[1].y == 18 &&
+          placed.str() == "s1.b0");
     // A hat over a loose stack makes it run.
     d = eb::dropStack(s, frag({blk("on_create")}), {T::StackTop, P("s1"), 0, 300, 6});
-    CHECK(d && d->stacks[1].blocks[0].op == "on_create" && splash::blocksToLua(*d).lua.find("Debug.Log(\"hi\")") != std::string::npos);
+    CHECK(d && d->stacks[1].blocks[0].op == "on_create" &&
+          splash::blocksToLua(*d).lua.find("Debug.Log(\"hi\")") != std::string::npos);
     // A reporter into an input: a literal there gives way, any other reporter pops out.
     d = eb::dropStack(s, frag({blk("add", "", {bnum("1"), bnum("2")})}), {T::Slot, P("s0.b3"), 0, 10, 10}, &placed);
     CHECK(d && d->stacks.size() == 2 && d->stacks[0].blocks[3].args[0].op == "add" && placed.str() == "s0.b3.a0");
     d = eb::dropReporter(s, blk("eq", "", {bnum("1"), bnum("1")}), P("s0.b2"), 0, 77, 88);
     CHECK(d && d->stacks.size() == 3 && d->stacks[0].blocks[2].args[0].op == "eq" && d->stacks[2].blocks.size() == 1 &&
-          d->stacks[2].blocks[0].op == "not" && d->stacks[2].blocks[0].args[0].field == "opened" && d->stacks[2].x == 77 &&
-          d->stacks[2].y == 88);
+          d->stacks[2].blocks[0].op == "not" && d->stacks[2].blocks[0].args[0].field == "opened" &&
+          d->stacks[2].x == 77 && d->stacks[2].y == 88);
     // An empty input is filled.
     t = eb::takeStack(s, P("s0.b2.a0"));
     d = t ? eb::dropStack(t->rest, t->fragment, {T::Slot, P("s0.b2"), 0, 0, 0}) : std::nullopt;
     CHECK(d && *d == s);
 
     // The kind rules.
-    const splash::BlockStack hat = frag({blk("on_create")}), rep = frag({bvar("opened")}), boolean = frag({blk("bool", "true")});
+    const splash::BlockStack hat = frag({blk("on_create")}), rep = frag({bvar("opened")}),
+                             boolean = frag({blk("bool", "true")});
     const splash::BlockStack stop = frag({blk("stop")});
     CHECK(eb::canDrop(s, hat, {T::Canvas, {}, 0, 0, 0}));
     CHECK(!eb::canDrop(s, hat, {T::After, P("s0.b1")}) && !eb::canDrop(s, hat, {T::BodyTop, P("s0.b2"), 0}));
     CHECK(!eb::canDrop(s, hat, {T::StackTop, P("s0")}));  // that stack has a hat
     CHECK(eb::canDrop(s, hat, {T::StackTop, P("s1")}));
     CHECK(!eb::dropStack(s, hat, {T::After, P("s0.b0")}));
-    CHECK(!eb::canDrop(s, hide, {T::Slot, P("s0.b3"), 0}));                                  // a statement is no input
+    CHECK(!eb::canDrop(s, hide, {T::Slot, P("s0.b3"), 0}));  // a statement is no input
     CHECK(!eb::canDrop(s, rep, {T::After, P("s0.b1")}) && !eb::canDrop(s, rep, {T::BodyTop, P("s0.b2"), 0}));
     CHECK(!eb::canDrop(s, rep, {T::StackTop, P("s1")}) && eb::canDrop(s, rep, {T::Canvas, {}, 0, 0, 0}));
     // A condition: a Boolean, or a variable (it may hold true or false), not any other reporter.
@@ -593,10 +658,10 @@ void testBlocksEdits() {
           eb::canDrop(s, boolean, {T::Slot, P("s0.b2"), 0}) && eb::canDrop(s, rep, {T::Slot, P("s0.b2"), 0}));
     CHECK(!eb::canDrop(s, frag({blk("number", "1")}), {T::Slot, P("s0.b2"), 0}));
     CHECK(eb::canDrop(s, rep, {T::Slot, P("s0.b3"), 2}) && !eb::canDrop(s, rep, {T::Slot, P("s0.b3"), 3}));
-    CHECK(!eb::canDrop(s, hide, {T::After, P("s0.b2.d0.b1")}));                              // nothing under a stop
+    CHECK(!eb::canDrop(s, hide, {T::After, P("s0.b2.d0.b1")}));  // nothing under a stop
     CHECK(!eb::canDrop(s, stop, {T::After, P("s0.b1")}) && eb::canDrop(s, stop, {T::After, P("s0.b3")}));
     CHECK(!eb::canDrop(s, stop, {T::BodyTop, P("s0.b2"), 0}) && !eb::canDrop(s, stop, {T::StackTop, P("s1")}));
-    CHECK(!eb::canDrop(s, hide, {T::After, P("s0.b3.a0")}));                                 // in an input, not a list
+    CHECK(!eb::canDrop(s, hide, {T::After, P("s0.b3.a0")}));  // in an input, not a list
     CHECK(!eb::canDrop(s, hide, {T::BodyTop, P("s0.b1"), 0}) && !eb::canDrop(s, hide, {T::BodyTop, P("s0.b2"), 1}));
     splash::BlockScript loose = s;
     loose.stacks.push_back({0, 400, {bnum("5")}});
@@ -618,11 +683,13 @@ void testBlocksSnap() {
     const splash::BlockScript s = blkDoor();
     const eb::Layout l = eb::layout(s, blkWidth, m);
     const eb::BlockBox *hat = l.find(eb::parsePath("s0.b0")), *iff = l.find(eb::parsePath("s0.b2")),
-                        *move = l.find(eb::parsePath("s0.b3"));
+                       *move = l.find(eb::parsePath("s0.b3"));
     CHECK(hat && iff && move);
     if (!hat || !iff || !move) return;
     const splash::BlockStack hide{0, 0, {blk("hide", "Crate")}};
-    auto near = [&](const splash::BlockStack& f, float x, float y) { return eb::findTarget(s, l, f, x, y, blkWidth, m); };
+    auto near = [&](const splash::BlockStack& f, float x, float y) {
+        return eb::findTarget(s, l, f, x, y, blkWidth, m);
+    };
     // Under the hat: near its bottom edge.
     T t = near(hide, hat->rect.x0 + 6, hat->rect.y1 + 5);
     CHECK(t.kind == T::After && t.path.str() == "s0.b0");
@@ -685,7 +752,8 @@ void testBlocksVariables() {
     // of a change_var in a loose stack; "count" in nothing; a text "opened" is no use.
     splash::BlockScript s = blockScript(
         {{"opened", "false"}, {"count", "0"}},
-        {{blk("on_interact"), blk("if", "", {blk("not", "", {bvar("opened")})}, {{blk("set_var", "opened", {blk("bool", "true")})}}),
+        {{blk("on_interact"),
+          blk("if", "", {blk("not", "", {bvar("opened")})}, {{blk("set_var", "opened", {blk("bool", "true")})}}),
           blk("log", "", {blk("text", "opened")})}});
     s.stacks.push_back({200, 10, {blk("change_var", "opened", {bnum("1")})}});
     CHECK(eb::variableUses(s, "opened") == 3 && eb::variableUses(s, "count") == 0 && eb::variableUses(s, "nope") == 0);
@@ -694,8 +762,8 @@ void testBlocksVariables() {
     // Add: the first free my_variable name, value 0.
     std::string name;
     splash::BlockScript a = eb::addVariable(s, &name);
-    CHECK(name == "my_variable" && a.variables.size() == 3 && a.variables[2] == (splash::BlockVariable{"my_variable", "0"}) &&
-          a.stacks == s.stacks);
+    CHECK(name == "my_variable" && a.variables.size() == 3 &&
+          a.variables[2] == (splash::BlockVariable{"my_variable", "0"}) && a.stacks == s.stacks);
     a = eb::addVariable(a, &name);
     CHECK(name == "my_variable2" && a.variables.size() == 4 && splash::blockNameError(name).empty());
     a = eb::addVariable(*eb::renameVariable(a, "my_variable", "x"), &name);
@@ -704,9 +772,11 @@ void testBlocksVariables() {
     // Rename: every field naming it follows; the text literal does not.
     std::string why;
     std::optional<splash::BlockScript> r = eb::renameVariable(s, "opened", "is_open", &why);
-    CHECK(r && r->variables[0].name == "is_open" && eb::variableUses(*r, "is_open") == 3 && eb::variableUses(*r, "opened") == 0);
-    CHECK(r && r->stacks[0].blocks[1].args[0].args[0].field == "is_open" && r->stacks[0].blocks[1].bodies[0][0].field == "is_open" &&
-          r->stacks[1].blocks[0].field == "is_open" && r->stacks[0].blocks[2].args[0].field == "opened");
+    CHECK(r && r->variables[0].name == "is_open" && eb::variableUses(*r, "is_open") == 3 &&
+          eb::variableUses(*r, "opened") == 0);
+    CHECK(r && r->stacks[0].blocks[1].args[0].args[0].field == "is_open" &&
+          r->stacks[0].blocks[1].bodies[0][0].field == "is_open" && r->stacks[1].blocks[0].field == "is_open" &&
+          r->stacks[0].blocks[2].args[0].field == "opened");
     CHECK(r && splash::blocksToLua(*r).errors.empty());
     // Refused: not a name, reserved, an event function, taken, no such variable.
     CHECK(!eb::renameVariable(s, "opened", "1bad", &why) && why.find("not a name") != std::string::npos);

@@ -30,7 +30,8 @@ void planStreaming(const Scene& scene, std::vector<ExpObject>& exporters, std::v
         if (e.tris.empty() || e.obj->script || e.obj->skin || e.obj->agent || e.obj->spawnPool > 0) continue;
         if (hasLods(e)) continue;
         if (e.obj->hitBox || (e.obj->collider && e.obj->collider->kind == ColliderKind::Dynamic)) continue;
-        if (std::any_of(interactables.begin(), interactables.end(), [&](const FlatObject* fo) { return fo->object == e.obj; }))
+        if (std::any_of(interactables.begin(), interactables.end(),
+                        [&](const FlatObject* fo) { return fo->object == e.obj; }))
             continue;
         if (trackTargets.count(e.obj->name) || namedInLua(e.obj->name)) continue;
         stream::Candidate c{int(i), {INT32_MAX, INT32_MAX, INT32_MIN, INT32_MIN}, {}};
@@ -45,8 +46,8 @@ void planStreaming(const Scene& scene, std::vector<ExpObject>& exporters, std::v
                 int32_t x = toWorldFixed12(p.x / gte), z = toWorldFixed12(p.z / gte);
                 b = {std::min(b.minX, x), std::min(b.minZ, z), std::max(b.maxX, x), std::max(b.maxZ, z)};
             }
-            c.bounds = {std::min(c.bounds.minX, b.minX), std::min(c.bounds.minZ, b.minZ), std::max(c.bounds.maxX, b.maxX),
-                        std::max(c.bounds.maxZ, b.maxZ)};
+            c.bounds = {std::min(c.bounds.minX, b.minX), std::min(c.bounds.minZ, b.minZ),
+                        std::max(c.bounds.maxX, b.maxX), std::max(c.bounds.maxZ, b.maxZ)};
             c.tris.push_back(b);
             lowY.push_back(low);
         }
@@ -59,7 +60,8 @@ void planStreaming(const Scene& scene, std::vector<ExpObject>& exporters, std::v
     };
     if (cands.empty()) {
         warn(StreamProblem::NothingStreams, "Nothing can stream",
-             "Objects with a script, a skin, an interaction, an agent, a dynamic collider, a hit box or an animation track stay loaded, and so "
+             "Objects with a script, a skin, an interaction, an agent, a dynamic collider, a hit box or an animation "
+             "track stay loaded, and so "
              "do objects a script names. Take the script off scenery that does not need one, or turn streaming off.");
         return;
     }
@@ -168,8 +170,9 @@ void planStreaming(const Scene& scene, std::vector<ExpObject>& exporters, std::v
                  "simplify its meshes.");
     if (plan.slotsWanted > stream::kMaxSlots)
         warn(StreamProblem::TooManyNear, "Far scenery may appear late",
-             "Up to " + std::to_string(plan.slotsWanted - 1) + " regions are near the camera at once, but psxsplash keeps " +
-                 std::to_string(stream::kMaxSlots) + ". A shorter draw distance needs fewer.");
+             "Up to " + std::to_string(plan.slotsWanted - 1) +
+                 " regions are near the camera at once, but psxsplash keeps " + std::to_string(stream::kMaxSlots) +
+                 ". A shorter draw distance needs fewer.");
     // Without fog or the edge fade the draw distance is a hard edge: scenery
     // past it is not drawn at all, and appears whole as the camera comes
     // within reach. The edge fade brings it in from the background colour.
@@ -188,7 +191,8 @@ void planStreaming(const Scene& scene, std::vector<ExpObject>& exporters, std::v
             };
             warn(StreamProblem::FarPopIn, "Far scenery pops in",
                  "With fog off, nothing past the draw distance (" + metres(double(draw)) +
-                     " from the camera) is drawn, so far scenery appears all at once as the player walks. Turn fog on: density " +
+                     " from the camera) is drawn, so far scenery appears all at once as the player walks. Turn fog on: "
+                     "density " +
                      std::to_string(density) + " fades it out by " + metres(20000.0 / density) + ", before that edge.");
         }
     }

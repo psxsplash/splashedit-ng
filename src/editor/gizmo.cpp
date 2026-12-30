@@ -13,10 +13,8 @@ splash::Quat quatAxisAngle(splash::Vec3 axis, float radians) {
 }
 
 splash::Quat quatMul(splash::Quat a, splash::Quat b) {
-    return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-            a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
-            a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
+    return {a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y, a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
+            a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w, a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z};
 }
 
 splash::Quat quatNormalize(splash::Quat q) {
@@ -37,7 +35,9 @@ float angleStep(float prev, float now) {
 float snapTo(float v, float step) { return step > 0 ? std::round(v / step) * step : v; }
 
 SnapSteps clampSnapSteps(SnapSteps s) {
-    const auto held = [](float v, float lo, float hi, float usual) { return std::isfinite(v) ? std::clamp(v, lo, hi) : usual; };
+    const auto held = [](float v, float lo, float hi, float usual) {
+        return std::isfinite(v) ? std::clamp(v, lo, hi) : usual;
+    };
     const SnapSteps usual;
     return {held(s.move, kMinMoveSnap, kMaxMoveSnap, usual.move), held(s.turn, kMinTurnSnap, kMaxTurnSnap, usual.turn),
             held(s.scale, kMinScaleSnap, kMaxScaleSnap, usual.scale)};
@@ -57,7 +57,8 @@ float scaleAxis(float start, float factor, float step) { return clampScale(snapT
 
 splash::Vec3 scaleUniform(splash::Vec3 start, float factor, float step) {
     factor = snapTo(factor, step);
-    return {clampScale(start.x * factor, start.x), clampScale(start.y * factor, start.y), clampScale(start.z * factor, start.z)};
+    return {clampScale(start.x * factor, start.x), clampScale(start.y * factor, start.y),
+            clampScale(start.z * factor, start.z)};
 }
 
 static float& comp(splash::Vec3& v, int i) { return i == 0 ? v.x : i == 1 ? v.y : v.z; }

@@ -25,7 +25,8 @@ static std::vector<MenuEntry> treeMenuEntries(int kind, State& st, editor::Docum
         m.push_back(separator());
         // A prefab: a file in prefabs/ that holds the object and its children, placed again from the Project panel.
         if (instance && !part) {
-            m.push_back(item("Open Prefab", "", true, [&st, &doc, p] { openPrefabUi(st, doc, doc.object(p)->prefab); }));
+            m.push_back(
+                item("Open Prefab", "", true, [&st, &doc, p] { openPrefabUi(st, doc, doc.object(p)->prefab); }));
             m.push_back(item("Unpack Prefab", "", true, [&st, &doc, p] { unpackPrefabUi(st, doc, p); }));
         } else {
             m.push_back(item("Create Prefab", "", !part && !root, [&st, &doc, p] { createPrefabUi(st, doc, p); }));
@@ -36,8 +37,10 @@ static std::vector<MenuEntry> treeMenuEntries(int kind, State& st, editor::Docum
         // side by side in tree order, after the last group any of them was in.
         const std::vector<editor::ObjectPath> tops = doc.topLevel(commandTargets(doc, p));
         if (tops.size() > 1) {
-            const bool nested = std::any_of(tops.begin(), tops.end(), [](const editor::ObjectPath& t) { return t.size() > 1; });
-            const bool parts = std::any_of(tops.begin(), tops.end(), [&doc](const editor::ObjectPath& t) { return doc.inInstance(t); });
+            const bool nested =
+                std::any_of(tops.begin(), tops.end(), [](const editor::ObjectPath& t) { return t.size() > 1; });
+            const bool parts = std::any_of(tops.begin(), tops.end(),
+                                           [&doc](const editor::ObjectPath& t) { return doc.inInstance(t); });
             int after = 0;
             for (const editor::ObjectPath& t : tops)
                 if (t.size() > 1) after = std::max(after, t.front() + 1);
@@ -49,7 +52,9 @@ static std::vector<MenuEntry> treeMenuEntries(int kind, State& st, editor::Docum
         }
         m.push_back(item("Frame in View", "F", true, [&st] { st.frameRequest = true; }));
         const bool pinned = doc.pinned() && *doc.pinned() == p;
-        m.push_back(item("Pin in Inspector", "", true, [&doc, p, pinned] { doc.pin(pinned ? std::nullopt : std::optional(p)); }, pinned));
+        m.push_back(item(
+            "Pin in Inspector", "", true, [&doc, p, pinned] { doc.pin(pinned ? std::nullopt : std::optional(p)); },
+            pinned));
     } else {
         m.push_back(item("Add Object...", "Ctrl+A", true, [&st] { st.openAddObject = true; }));
         m.push_back(separator());
@@ -114,15 +119,17 @@ void sceneTree(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
         nameRect("prefab.bar", bar);
         dl->AddRectFilled(bar.Min, bar.Max, (kind::prefab & 0x00ffffffu) | (28u << IM_COL32_A_SHIFT), radius::card);
         dl->AddRect(bar.Min, bar.Max, (kind::prefab & 0x00ffffffu) | (90u << IM_COL32_A_SHIFT), radius::card);
-        const std::string tip = "Save the prefab and go back to " + doc.outerName() + ". Every instance of it there updates.";
+        const std::string tip =
+            "Save the prefab and go back to " + doc.outerName() + ". Every instance of it there updates.";
         float bw = 0;
-        if (button("prefab.back", ImVec2(bar.Min.x + space::sm, bar.Min.y + space::sm), kArrowLeft, "Back", ButtonKind::Secondary, &bw,
-                   tip.c_str()))
+        if (button("prefab.back", ImVec2(bar.Min.x + space::sm, bar.Min.y + space::sm), kArrowLeft, "Back",
+                   ButtonKind::Secondary, &bw, tip.c_str()))
             closePrefabUi(st, doc);
         const float tx = bar.Min.x + space::sm + bw + space::md;
         ImGui::PushClipRect(ImVec2(tx, bar.Min.y), ImVec2(bar.Max.x - space::sm, bar.Max.y), true);
         text(dl, ImVec2(tx, bar.Min.y + space::sm - 1), f.regular, type::caption, color::textDim, "Editing prefab");
-        const std::string file = std::filesystem::path(doc.prefabFile()).filename().string() + (doc.dirty() ? " *" : "");
+        const std::string file =
+            std::filesystem::path(doc.prefabFile()).filename().string() + (doc.dirty() ? " *" : "");
         text(dl, ImVec2(tx, bar.Min.y + space::sm + 15), f.medium, type::body, kind::prefab, file.c_str());
         ImGui::PopClipRect();
         y = bar.Max.y + space::sm;
@@ -143,7 +150,8 @@ void sceneTree(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
             scroll -= io.MouseWheel * 48.0f;
         // Registered before the rows so it wins the press where they meet.
         const ui::Thumb th = ui::thumb(scroll, st.treeContent, listH);
-        const ImRect thumbRect(ImVec2(r.Max.x - 7, list.Min.y + th.top), ImVec2(r.Max.x - 1, list.Min.y + th.top + th.height));
+        const ImRect thumbRect(ImVec2(r.Max.x - 7, list.Min.y + th.top),
+                               ImVec2(r.Max.x - 1, list.Min.y + th.top + th.height));
         nameRect("treethumb", thumbRect);
         Hit t = interact("treethumb", thumbRect);
         st.treeThumbHeld = t.held;
@@ -163,7 +171,8 @@ void sceneTree(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     ctx.contentTop = y;
     ctx.filter = lower(st.treeFilter);
     bool rootOpen = !ctx.filter.empty() || doc.expanded(root);
-    TreeRow top{0, icon::layers, color::accentHover, doc.sceneStem().c_str(), nullptr, !doc.scene().objects.empty(), rootOpen};
+    TreeRow top{
+        0, icon::layers, color::accentHover, doc.sceneStem().c_str(), nullptr, !doc.scene().objects.empty(), rootOpen};
     ImRect rr(ImVec2(r.Min.x + space::xs + 2, y), ImVec2(r.Max.x - space::xs - 2, y + size::row));
     Hit h = treeRow("root", rr, top);
     if (h.clicked && !st.treeDragging) {
@@ -201,8 +210,8 @@ void sceneTree(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     if (st.renaming && !ctx.renameShown) st.renaming = false;  // the row is collapsed away or gone
     if (!ctx.filter.empty() && ctx.shown == 0) {
         const char* none = "No objects match";
-        text(dl, ImVec2(r.Min.x + space::md + 16, centerY(fonts().regular, type::body, ctx.y, ctx.y + size::row)), fonts().regular,
-             type::body, color::textFaint, none);
+        text(dl, ImVec2(r.Min.x + space::md + 16, centerY(fonts().regular, type::body, ctx.y, ctx.y + size::row)),
+             fonts().regular, type::body, color::textFaint, none);
     }
 
     // Dragging a row: the scene row or the empty space under the rows drops it at the top level, last.
@@ -214,17 +223,21 @@ void sceneTree(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
             ctx.dropParent.clear();
             ctx.dropIndex = static_cast<int>(doc.scene().objects.size());
             ctx.dropInto = m.y < rr.Max.y;
-            ctx.dropMark = ctx.dropInto ? rr : ImRect(ImVec2(rr.Min.x + space::xs + 16, ctx.y - 1), ImVec2(rr.Max.x, ctx.y + 1));
+            ctx.dropMark =
+                ctx.dropInto ? rr : ImRect(ImVec2(rr.Min.x + space::xs + 16, ctx.y - 1), ImVec2(rr.Max.x, ctx.y + 1));
         }
         // A drop that leaves the object where it is shows nothing.
         if (ctx.hasDrop && st.treeDragPaths.size() <= 1) {
             const editor::ObjectPath& from = st.treeDragPath;
             const editor::ObjectPath fromParent(from.begin(), from.end() - 1);
-            if (ctx.dropParent == fromParent && (ctx.dropIndex == from.back() || ctx.dropIndex == from.back() + 1)) ctx.hasDrop = false;
+            if (ctx.dropParent == fromParent && (ctx.dropIndex == from.back() || ctx.dropIndex == from.back() + 1))
+                ctx.hasDrop = false;
         }
         if (ctx.hasDrop) {
-            if (ctx.dropInto) dl->AddRect(ctx.dropMark.Min, ctx.dropMark.Max, color::accent, radius::field, 0, 1.5f);
-            else dl->AddRectFilled(ctx.dropMark.Min, ctx.dropMark.Max, color::accent, 1);
+            if (ctx.dropInto)
+                dl->AddRect(ctx.dropMark.Min, ctx.dropMark.Max, color::accent, radius::field, 0, 1.5f);
+            else
+                dl->AddRectFilled(ctx.dropMark.Min, ctx.dropMark.Max, color::accent, 1);
         }
     }
     ImGui::PopClipRect();
@@ -254,8 +267,9 @@ void sceneTree(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     if (ui::maxScroll(st.treeContent, listH) > 0) {
         // A thin bar at the right edge, as in the inspector; it can be dragged.
         const ui::Thumb th = ui::thumb(scroll, st.treeContent, listH);
-        dl->AddRectFilled(ImVec2(r.Max.x - 5, list.Min.y + th.top + 2), ImVec2(r.Max.x - 2, list.Min.y + th.top + th.height - 2),
-                          rgb(0xffffff, thumbHot ? 90 : 40), 2);
+        dl->AddRectFilled(ImVec2(r.Max.x - 5, list.Min.y + th.top + 2),
+                          ImVec2(r.Max.x - 2, list.Min.y + th.top + th.height - 2), rgb(0xffffff, thumbHot ? 90 : 40),
+                          2);
     }
 
     if (st.treeDragging) {
@@ -295,29 +309,35 @@ void sceneTree(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     // Footer: the project's folder; a click shows or hides the Project panel.
     dl->AddLine(ImVec2(foot.Min.x + 1, foot.Min.y), ImVec2(foot.Max.x - 1, foot.Min.y), color::border);
     std::string files = std::to_string(doc.projectFileCount()) + (doc.projectFileCount() == 1 ? " file" : " files");
-    TreeRow assets{0, st.assets.open ? icon::folderOpen : icon::folder, kind::folder, "Assets", files.c_str(), true, st.assets.open};
+    TreeRow assets{0,
+                   st.assets.open ? icon::folderOpen : icon::folder,
+                   kind::folder,
+                   "Assets",
+                   files.c_str(),
+                   true,
+                   st.assets.open};
     assets.opensUp = true;  // the Project panel rises from the bottom of the window
     const ImRect assetsRow(ImVec2(foot.Min.x + 6, foot.Min.y + 7), ImVec2(foot.Max.x - 6, foot.Max.y - 7));
     nameRect("scene.assets", assetsRow);
-    if (treeRow("assets", assetsRow, assets).clicked)
-        toggleProjectTab(st);
+    if (treeRow("assets", assetsRow, assets).clicked) toggleProjectTab(st);
 }
 
 void selectionOutline(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, viewport::Vec3 a, viewport::Vec3 b,
-                             ImU32 col, float thick) {
+                      ImU32 col, float thick) {
     viewport::Vec3 p[8] = {{a.x, a.y, a.z}, {b.x, a.y, a.z}, {b.x, a.y, b.z}, {a.x, a.y, b.z},
                            {a.x, b.y, a.z}, {b.x, b.y, a.z}, {b.x, b.y, b.z}, {a.x, b.y, b.z}};
     ImVec2 s[8];
     for (int i = 0; i < 8; ++i)
         if (!view.project(p[i], mn, sz, &s[i])) return;
-    const int e[12][2] = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6}, {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
+    const int e[12][2] = {{0, 1}, {1, 2}, {2, 3}, {3, 0}, {4, 5}, {5, 6},
+                          {6, 7}, {7, 4}, {0, 4}, {1, 5}, {2, 6}, {3, 7}};
     for (auto& ed : e) dl->AddLine(s[ed[0]], s[ed[1]], col, thick);
 }
 
 // A clickable marker for an object without geometry. Returns true when clicked.
 // `picked`: one of several selected objects (#263), ringed in the selection colour.
-bool sceneIcon(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, viewport::Vec3 p, const char* ic, ImU32 col,
-                      const std::string& name, bool picked) {
+bool sceneIcon(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, viewport::Vec3 p, const char* ic,
+               ImU32 col, const std::string& name, bool picked) {
     ImVec2 c;
     if (!view.project(p, mn, sz, &c)) return false;
     if (!ImRect(mn, mn + sz).Contains(c)) return false;
@@ -354,11 +374,13 @@ void axisWidget(ImDrawList* dl, ImVec2 c, viewport::Ps1View& view) {
     const ImU32 cols[3] = {color::axisX, color::axisY, color::axisZ};
     const char* labels[3] = {"X", "Y", "Z"};
     auto d3 = [](viewport::Vec3 a, viewport::Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; };
-    for (int i = 0; i < 3; ++i) axes[i] = {ImVec2(d3(w[i], s), -d3(w[i], u)) * 0.82f, cols[i], labels[i], d3(w[i], fw), i};
+    for (int i = 0; i < 3; ++i)
+        axes[i] = {ImVec2(d3(w[i], s), -d3(w[i], u)) * 0.82f, cols[i], labels[i], d3(w[i], fw), i};
     // What the mouse is over: an axis tip (sign +-1), the centre (axis 3), or nothing.
     int hotAxis = -1, hotSign = 0;
     // The centre wins over a tip pointing straight at the camera, which would only re-pick the current view.
-    if ((h.hovered || h.held) && std::hypot(m.x - c.x, m.y - c.y) < 7) hotAxis = 3;
+    if ((h.hovered || h.held) && std::hypot(m.x - c.x, m.y - c.y) < 7)
+        hotAxis = 3;
     else if (h.hovered || h.held) {
         float best = 1e9f;
         for (const A& a : axes)
@@ -381,8 +403,10 @@ void axisWidget(ImDrawList* dl, ImVec2 c, viewport::Ps1View& view) {
         bool hot = hotAxis == a.axis;
         dl->AddLine(c, tip, a.col, 2);
         dl->AddCircleFilled(tip, hot && hotSign > 0 ? 9.5f : 8, a.col, 20);
-        textCentered(dl, ImRect(tip - ImVec2(8, 8), tip + ImVec2(8, 8)), f.semibold, type::caption - 1, rgb(0x111318), a.l);
-        dl->AddCircleFilled(c - a.d * 24, hot && hotSign < 0 ? 6.5f : 5, hot && hotSign < 0 ? a.col : a.col & 0x70ffffff, 16);
+        textCentered(dl, ImRect(tip - ImVec2(8, 8), tip + ImVec2(8, 8)), f.semibold, type::caption - 1, rgb(0x111318),
+                     a.l);
+        dl->AddCircleFilled(c - a.d * 24, hot && hotSign < 0 ? 6.5f : 5,
+                            hot && hotSign < 0 ? a.col : a.col & 0x70ffffff, 16);
     }
     dl->AddCircleFilled(c, 5, hotAxis == 3 ? rgb(0xffffff) : rgb(0xd8dbe2, 200), 16);
     // Caption: the named side when looking straight down an axis, else Persp / Iso.
@@ -446,7 +470,8 @@ bool inQuad(ImVec2 p, const ImVec2 q[4]) {
 splash::Vec3 worldToParentDelta(const splash::Mat34* parentToWorld, splash::Vec3 d) {
     if (!parentToWorld) return d;
     const float(*m)[4] = parentToWorld->m;
-    float a = m[0][0], b = m[0][1], c = m[0][2], e = m[1][0], f = m[1][1], g = m[1][2], h = m[2][0], i = m[2][1], k = m[2][2];
+    float a = m[0][0], b = m[0][1], c = m[0][2], e = m[1][0], f = m[1][1], g = m[1][2], h = m[2][0], i = m[2][1],
+          k = m[2][2];
     float det = a * (f * k - g * i) - b * (e * k - g * h) + c * (e * i - f * h);
     if (std::fabs(det) < 1e-12f) return d;
     float inv = 1.0f / det;
@@ -458,7 +483,7 @@ splash::Vec3 worldToParentDelta(const splash::Mat34* parentToWorld, splash::Vec3
 // The viewport pivot in the local space of the object at `parentPath` (the
 // scene root when the path is empty).
 splash::Vec3 spawnPoint(const viewport::Ps1View& view, const editor::Document& doc,
-                               const editor::ObjectPath& parentPath) {
+                        const editor::ObjectPath& parentPath) {
     viewport::Vec3 p = view.pivot();
     splash::Vec3 w{p.x, p.y, -p.z};
     const splash::Object* parent = doc.object(parentPath);

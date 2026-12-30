@@ -1,9 +1,9 @@
 #include "skin.hh"
 
-#include "unitymath.hh"
-
 #include <algorithm>
 #include <cmath>
+
+#include "unitymath.hh"
 
 namespace splash {
 
@@ -33,9 +33,10 @@ bool inverse(const Aff& a, Aff& out) {
     double det = m[0][0] * c00 + m[0][1] * c01 + m[0][2] * c02;
     if (std::fabs(det) < 1e-12) return false;
     double id = 1.0 / det;
-    double r[3][3] = {{c00 * id, (m[0][2] * m[2][1] - m[0][1] * m[2][2]) * id, (m[0][1] * m[1][2] - m[0][2] * m[1][1]) * id},
-                      {c01 * id, (m[0][0] * m[2][2] - m[0][2] * m[2][0]) * id, (m[0][2] * m[1][0] - m[0][0] * m[1][2]) * id},
-                      {c02 * id, (m[0][1] * m[2][0] - m[0][0] * m[2][1]) * id, (m[0][0] * m[1][1] - m[0][1] * m[1][0]) * id}};
+    double r[3][3] = {
+        {c00 * id, (m[0][2] * m[2][1] - m[0][1] * m[2][2]) * id, (m[0][1] * m[1][2] - m[0][2] * m[1][1]) * id},
+        {c01 * id, (m[0][0] * m[2][2] - m[0][2] * m[2][0]) * id, (m[0][2] * m[1][0] - m[0][0] * m[1][2]) * id},
+        {c02 * id, (m[0][1] * m[2][0] - m[0][0] * m[2][1]) * id, (m[0][0] * m[1][1] - m[0][1] * m[1][0]) * id}};
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j < 3; j++) out.m[i][j] = r[i][j];
         out.m[i][3] = -(r[i][0] * m[0][3] + r[i][1] * m[1][3] + r[i][2] * m[2][3]);
@@ -153,7 +154,8 @@ BakedClip bakeClip(const MeshSkin& skin, const AnimClip& clip, int fps, Vec3 sca
 
     std::vector<std::vector<const AnimChannel*>> bound(nj);
     for (const AnimChannel& ch : clip.channels) {
-        auto it = std::find_if(skin.joints.begin(), skin.joints.end(), [&](const Joint& j) { return j.name == ch.joint; });
+        auto it =
+            std::find_if(skin.joints.begin(), skin.joints.end(), [&](const Joint& j) { return j.name == ch.joint; });
         if (it == skin.joints.end()) {
             errors.push_back(where + ": no joint named '" + ch.joint + "'");
             continue;
@@ -200,9 +202,12 @@ BakedClip bakeClip(const MeshSkin& skin, const AnimClip& clip, int fps, Vec3 sca
             for (const AnimChannel* ch : bound[j]) {
                 double v[4];
                 sample(*ch, t, v);
-                if (ch->property == AnimProperty::Position) std::copy(v, v + 3, x.t);
-                else if (ch->property == AnimProperty::Scale) std::copy(v, v + 3, x.s);
-                else std::copy(v, v + 4, x.q);
+                if (ch->property == AnimProperty::Position)
+                    std::copy(v, v + 3, x.t);
+                else if (ch->property == AnimProperty::Scale)
+                    std::copy(v, v + 3, x.s);
+                else
+                    std::copy(v, v + 4, x.q);
             }
             Aff local = toAff(x);
             int p = skin.joints[j].parent;
@@ -372,12 +377,13 @@ bool quatToMat(const int32_t q[4], int16_t* m) {
 inline int32_t round12_64(int64_t x) { return (int32_t)(x >= 0 ? (x + 2048) >> 12 : -((-x + 2048) >> 12)); }
 inline void posedJoint(const int16_t r[9], const int32_t t[3], const int16_t* j, int32_t out[3]) {
     for (int i = 0; i < 3; i++)
-        out[i] = round12_64((int64_t)r[i * 3] * j[0] + (int64_t)r[i * 3 + 1] * j[1] + (int64_t)r[i * 3 + 2] * j[2]) + t[i];
+        out[i] =
+            round12_64((int64_t)r[i * 3] * j[0] + (int64_t)r[i * 3 + 1] * j[1] + (int64_t)r[i * 3 + 2] * j[2]) + t[i];
 }
 
 // SkinPose_ClipFrames: the frame to draw and the one it lerps toward.
-bool clipFrames(const std::vector<BakedClip>& clips, size_t bones, int clipIdx, uint16_t frame, uint16_t subFrame, bool loop,
-                const BoneMatrix** a, const BoneMatrix** b, uint16_t* blend) {
+bool clipFrames(const std::vector<BakedClip>& clips, size_t bones, int clipIdx, uint16_t frame, uint16_t subFrame,
+                bool loop, const BoneMatrix** a, const BoneMatrix** b, uint16_t* blend) {
     if (clips.empty()) return false;
     if (clipIdx < 0 || size_t(clipIdx) >= clips.size()) clipIdx = 0;
     const BakedClip& clip = clips[size_t(clipIdx)];
@@ -466,19 +472,21 @@ bool skinAdvance(const BakedClip& clip, bool loop, uint16_t* frame, uint16_t* su
     return false;
 }
 
-bool skinPose(const std::vector<BakedClip>& clips, const std::vector<std::array<int16_t, 3>>& bind, const SkinPlay& play,
-              std::vector<BoneMatrix>& out) {
+bool skinPose(const std::vector<BakedClip>& clips, const std::vector<std::array<int16_t, 3>>& bind,
+              const SkinPlay& play, std::vector<BoneMatrix>& out) {
     out.clear();
     if (clips.empty()) return false;
     const size_t bones = clips[0].frameCount > 0 ? clips[0].frames.size() / size_t(clips[0].frameCount) : 0;
     const BoneMatrix *a, *b;
     uint16_t sf;
-    if (bones == 0 || !clipFrames(clips, bones, play.clip, play.frame, play.subFrame, play.loop, &a, &b, &sf)) return false;
+    if (bones == 0 || !clipFrames(clips, bones, play.clip, play.frame, play.subFrame, play.loop, &a, &b, &sf))
+        return false;
     const BoneMatrix *pa = nullptr, *pb = nullptr;
     uint16_t psf = 0;
     int32_t w = 4096;
-    const bool fade = play.fadeLength != 0 && play.prevClip >= 0 &&
-                      clipFrames(clips, bones, play.prevClip, play.prevFrame, play.prevSubFrame, play.prevLoop, &pa, &pb, &psf);
+    const bool fade =
+        play.fadeLength != 0 && play.prevClip >= 0 &&
+        clipFrames(clips, bones, play.prevClip, play.prevFrame, play.prevSubFrame, play.prevLoop, &pa, &pb, &psf);
     if (fade) w = skinFadeWeight(play.fadePos, play.fadeLength);
     out.resize(bones);
     for (size_t bi = 0; bi < bones; bi++) {

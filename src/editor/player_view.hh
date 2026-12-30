@@ -2,8 +2,6 @@
 // arrows on lights and the player (#355). No ImGui, so editor_tests can check it.
 #pragma once
 
-#include "scene.hh"
-
 #include <array>
 #include <cstdint>
 #include <filesystem>
@@ -11,6 +9,8 @@
 #include <string>
 #include <utility>
 #include <vector>
+
+#include "scene.hh"
 
 namespace editor {
 

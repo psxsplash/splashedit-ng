@@ -1,9 +1,10 @@
 #include "gpudump.hh"
-#include "compactmesh.hh"
 
 #include <cstring>
 #include <fstream>
 #include <iterator>
+
+#include "compactmesh.hh"
 
 namespace gpudump {
 
@@ -43,10 +44,17 @@ bool parse(const std::vector<uint8_t>& bytes, Dump& out, std::string* error) {
             case GPUVersion:
                 if (p.length) out.version = out.words[p.offset];
                 break;
-            case GameID: out.gameId = packetString(out, p); break;
-            case VideoFormat: out.videoFormat = packetString(out, p); break;
-            case Comment: out.comment = packetString(out, p); break;
-            default: break;
+            case GameID:
+                out.gameId = packetString(out, p);
+                break;
+            case VideoFormat:
+                out.videoFormat = packetString(out, p);
+                break;
+            case Comment:
+                out.comment = packetString(out, p);
+                break;
+            default:
+                break;
         }
     }
     return true;
@@ -109,21 +117,36 @@ std::string typeName(const Command& c) {
             if (c.gouraud()) s += "-gouraud";
             if (c.semiTransparent()) s += "-semi";
             return s;
-        case Kind::Fill: return "fill";
-        case Kind::CopyVram: return "copy-vram";
-        case Kind::CopyIn: return "copy-in";
-        case Kind::CopyOut: return "copy-out";
-        case Kind::DrawMode: return "draw-mode";
-        case Kind::TexWindow: return "tex-window";
-        case Kind::AreaTopLeft: return "area-top-left";
-        case Kind::AreaBottomRight: return "area-bottom-right";
-        case Kind::DrawOffset: return "draw-offset";
-        case Kind::MaskBits: return "mask-bits";
-        case Kind::ClearCache: return "clear-cache";
-        case Kind::Irq: return "irq";
-        case Kind::Gp1: return "gp1";
-        case Kind::VSync: return "vsync";
-        case Kind::Nop: break;
+        case Kind::Fill:
+            return "fill";
+        case Kind::CopyVram:
+            return "copy-vram";
+        case Kind::CopyIn:
+            return "copy-in";
+        case Kind::CopyOut:
+            return "copy-out";
+        case Kind::DrawMode:
+            return "draw-mode";
+        case Kind::TexWindow:
+            return "tex-window";
+        case Kind::AreaTopLeft:
+            return "area-top-left";
+        case Kind::AreaBottomRight:
+            return "area-bottom-right";
+        case Kind::DrawOffset:
+            return "draw-offset";
+        case Kind::MaskBits:
+            return "mask-bits";
+        case Kind::ClearCache:
+            return "clear-cache";
+        case Kind::Irq:
+            return "irq";
+        case Kind::Gp1:
+            return "gp1";
+        case Kind::VSync:
+            return "vsync";
+        case Kind::Nop:
+            break;
     }
     return "nop";
 }
@@ -147,7 +170,7 @@ void colourOf(Vertex& v, uint32_t w) {
 
 // Builds one command from its words, GP0 or GP1 in order, keeping the draw and display state.
 class Decoder {
-public:
+  public:
     explicit Decoder(CommandList& out) : m_out(out) {}
 
     void gp0(uint32_t word, uint32_t at) {
@@ -208,7 +231,7 @@ public:
     }
     int frames() const { return m_frame; }
 
-private:
+  private:
     // Whether m_words holds the whole command.
     bool complete() const {
         const uint32_t op = m_words[0] >> 24;
@@ -237,14 +260,17 @@ private:
                 const bool variable = ((op >> 3) & 3) == 0;
                 return n >= size_t(2 + (tex ? 1 : 0) + (variable ? 1 : 0));
             }
-            case 4: return n >= 4;
+            case 4:
+                return n >= 4;
             case 5: {
                 if (n < 3) return false;
                 const uint32_t w = ((m_words[2] & 0xffff) - 1) % 0x400 + 1, h = ((m_words[2] >> 16) - 1) % 0x200 + 1;
                 return n >= 3 + (w * h + 1) / 2;
             }
-            case 6: return n >= 3;
-            default: return true;  // E0..FF: one word
+            case 6:
+                return n >= 3;
+            default:
+                return true;  // E0..FF: one word
         }
     }
 
@@ -356,9 +382,15 @@ private:
                         c.width = int(w[at] & 0x3ff);
                         c.height = int((w[at] >> 16) & 0x1ff);
                         break;
-                    case 1: c.width = c.height = 1; break;
-                    case 2: c.width = c.height = 8; break;
-                    case 3: c.width = c.height = 16; break;
+                    case 1:
+                        c.width = c.height = 1;
+                        break;
+                    case 2:
+                        c.width = c.height = 8;
+                        break;
+                    case 3:
+                        c.width = c.height = 16;
+                        break;
                 }
                 c.vertices.push_back(v);
                 break;
@@ -416,7 +448,8 @@ private:
                         m_state.setMask = w[0] & 1;
                         m_state.checkMask = w[0] & 2;
                         break;
-                    default: break;
+                    default:
+                        break;
                 }
         }
         push(std::move(c));
@@ -453,9 +486,14 @@ CommandList decode(const Dump& dump) {
             case GP1:
                 for (uint32_t i = 0; i < p.length; ++i) d.gp1(dump.words[p.offset + i], p.offset + i);
                 break;
-            case VSync: d.vsync(p.offset - 1); break;
-            case TraceBegin: d.setLive(); break;
-            default: break;
+            case VSync:
+                d.vsync(p.offset - 1);
+                break;
+            case TraceBegin:
+                d.setLive();
+                break;
+            default:
+                break;
         }
     }
     d.flushTag();
@@ -484,7 +522,19 @@ bool parseTagScene(const std::vector<uint8_t>& b, TagScene& out, std::string* er
     // grow the header, so it is refused rather than misread: bump this with it.
     if (version > 38) return bad("splashpack version newer than this reader");
     // splashpackHeaderSize (docs/splashpack-format.md, header).
-    const size_t header = version >= 38 ? 188 : version >= 36 ? 184 : version >= 35 ? 180 : version >= 33 ? 176 : version >= 32 ? 172 : version >= 30 ? 168 : version >= 29 ? 164 : version >= 28 ? 160 : version >= 25 ? 156 : version >= 24 ? 148 : version >= 22 ? 144 : version >= 21 ? 128 : 120;
+    const size_t header = version >= 38   ? 188
+                          : version >= 36 ? 184
+                          : version >= 35 ? 180
+                          : version >= 33 ? 176
+                          : version >= 32 ? 172
+                          : version >= 30 ? 168
+                          : version >= 29 ? 164
+                          : version >= 28 ? 160
+                          : version >= 25 ? 156
+                          : version >= 24 ? 148
+                          : version >= 22 ? 144
+                          : version >= 21 ? 128
+                                          : 120;
     const size_t table = header + 8 * size_t(luaFiles);
     constexpr size_t kObject = 92;
     if (table + kObject * objects > b.size()) return bad("splashpack object table runs past the end");
@@ -573,8 +623,10 @@ std::string tagText(const PrimTag& tag, const TagScene* scene) {
     }
     s += ", triangle " + std::to_string(tag.tri) + ", OT slot ";
     s += tag.slot == kTagNoSlot ? std::string("?") : std::to_string(tag.slot);
-    if (tag.kind == kTagFog) s += ", fog pass";
-    else if (tag.kind != kTagMain) s += ", kind " + std::to_string(tag.kind);
+    if (tag.kind == kTagFog)
+        s += ", fog pass";
+    else if (tag.kind != kTagMain)
+        s += ", kind " + std::to_string(tag.kind);
     return s;
 }
 

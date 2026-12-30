@@ -90,7 +90,8 @@ void release(T*& p) {
 // A shell link that runs `exe` with the entry's arguments, or null.
 IShellLinkW* makeLink(const std::wstring& exe, const JumpListEntry& e) {
     IShellLinkW* link = nullptr;
-    if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLinkW, reinterpret_cast<void**>(&link))))
+    if (FAILED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_IShellLinkW,
+                                reinterpret_cast<void**>(&link))))
         return nullptr;
     const std::wstring args = widen(e.arguments), desc = widen(e.description), title = widen(e.title);
     bool ok = SUCCEEDED(link->SetPath(exe.c_str())) && SUCCEEDED(link->SetArguments(args.c_str()));
@@ -151,8 +152,8 @@ void writeList(const std::vector<JumpListEntry>& entries) {
     release(removed);
     IObjectCollection* items = nullptr;
     UINT added = 0;
-    if (SUCCEEDED(CoCreateInstance(CLSID_EnumerableObjectCollection, nullptr, CLSCTX_INPROC_SERVER, IID_IObjectCollection,
-                                   reinterpret_cast<void**>(&items)))) {
+    if (SUCCEEDED(CoCreateInstance(CLSID_EnumerableObjectCollection, nullptr, CLSCTX_INPROC_SERVER,
+                                   IID_IObjectCollection, reinterpret_cast<void**>(&items)))) {
         for (const JumpListEntry& e : entries) {
             const std::wstring args = widen(e.arguments);
             bool skip = false;

@@ -9,8 +9,8 @@
 #include <filesystem>
 #include <functional>
 #include <map>
-#include <set>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -167,8 +167,8 @@ std::vector<uint8_t> bgDownsample(const std::vector<float>& rgba, int w, int h, 
 // lights that colour them, and the camera's bake quality (Ps1 leaves the
 // value as it was before the option). `fileHash` hashes a project file's bytes (0 when
 // unreadable). A different value means the scene changed since the bake.
-uint32_t bakeHash(const Scene& scene, const std::vector<FlatObject>& flats, const FlatObject& camera, const ScriptNames& named,
-                  const std::function<uint32_t(const std::string&)>& fileHash);
+uint32_t bakeHash(const Scene& scene, const std::vector<FlatObject>& flats, const FlatObject& camera,
+                  const ScriptNames& named, const std::function<uint32_t(const std::string&)>& fileHash);
 std::string hashHex(uint32_t h);
 
 // A bake on disk: <stem>.bgbake (JSON) beside <stem>.png (the image) and
@@ -180,7 +180,7 @@ struct BgBake {
     std::string tops;          // too; empty in a bake from before there were any
     std::string hash;          // hashHex(bakeHash(...)) when baked
     int h = 120;
-    int occluders = 0;         // pixels with a depth
+    int occluders = 0;  // pixels with a depth
 };
 // Writes the files; `rgba`, `depth` and `tops` are top row first.
 void writeBake(const std::filesystem::path& file, const BgBake& bake, const std::vector<uint8_t>& rgba,

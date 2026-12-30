@@ -118,7 +118,8 @@ void testPrefabFiles() {
     inst.extra.push_back({"note", "\"kept\""});
     s.objects.push_back(inst);
     CHECK(splash::resolvePrefabs(s, project).empty());
-    CHECK(s.objects[0].prefabResolved && s.objects[0].mesh && s.objects[0].children.size() == 1 && s.objects[0].name == "Pile");
+    CHECK(s.objects[0].prefabResolved && s.objects[0].mesh && s.objects[0].children.size() == 1 &&
+          s.objects[0].name == "Pile");
     splash::saveScene(s, project / "a.scene");
     const std::string saved = roomtest::readAll(project / "a.scene");
     const size_t at = saved.find("\"name\": \"Pile\"");
@@ -188,7 +189,8 @@ void testPrefabResolve() {
     splash::Scene c;
     c.objects.push_back(instance("Loop", "prefabs/a.prefab", {}));
     errs = splash::resolvePrefabs(c, project);
-    CHECK(errs.size() == 1 && anyHas(errs, "includes itself", "prefabs/a.prefab -> prefabs/b.prefab -> prefabs/a.prefab"));
+    CHECK(errs.size() == 1 &&
+          anyHas(errs, "includes itself", "prefabs/a.prefab -> prefabs/b.prefab -> prefabs/a.prefab"));
     CHECK(!c.objects[0].prefabResolved && c.objects[0].children.empty());
     // An unresolved instance is an export error naming it; the export callers'
     // resolve error names it too.
@@ -215,7 +217,8 @@ void testPrefabExportIdentity() {
     splash::ExportResult b = splash::exportSplashpack(byHand, project, project / "hand.splashpack");
     for (const std::string& e : a.errors) std::fprintf(stderr, "prefab export: %s\n", e.c_str());
     CHECK(a.ok() && b.ok());
-    const std::string pa = roomtest::readAll(project / "prefab.splashpack"), pb = roomtest::readAll(project / "hand.splashpack");
+    const std::string pa = roomtest::readAll(project / "prefab.splashpack"),
+                      pb = roomtest::readAll(project / "hand.splashpack");
     CHECK(!pa.empty() && pa == pb);
     CHECK(roomtest::readAll(project / "prefab.vram") == roomtest::readAll(project / "hand.vram"));
     // And from disk, the way play and the CLI export a saved scene.
@@ -233,7 +236,8 @@ void testPrefabExportIdentity() {
     const splash::ExportResult ph = editor::exportForPlay(byHand, project, project / "play-hand");
     for (const std::string& e : pp.errors) std::fprintf(stderr, "prefab play export: %s\n", e.c_str());
     CHECK(pp.ok() && ph.ok());
-    CHECK(roomtest::readAll(project / "play-prefab" / "scene_0.splashpack") == roomtest::readAll(project / "play-hand" / "scene_0.splashpack"));
+    CHECK(roomtest::readAll(project / "play-prefab" / "scene_0.splashpack") ==
+          roomtest::readAll(project / "play-hand" / "scene_0.splashpack"));
     // A missing prefab stops play's export with the instance named.
     splash::Scene lost = linksOnly;
     lost.objects[1].prefab = "prefabs/gone.prefab";
@@ -277,7 +281,9 @@ void testPrefabWaypoints() {
     const auto& same = s.objects[0].agent->waypoints;
     CHECK(same.size() == 3 && same[1].x == 3 && same[2].z == 2);  // where the root sits in the file: untouched
     const auto& w = s.objects[1].agent->waypoints;
-    auto near = [](splash::Vec3 a, splash::Vec3 b) { return std::fabs(a.x - b.x) < 1e-4f && std::fabs(a.y - b.y) < 1e-4f && std::fabs(a.z - b.z) < 1e-4f; };
+    auto near = [](splash::Vec3 a, splash::Vec3 b) {
+        return std::fabs(a.x - b.x) < 1e-4f && std::fabs(a.y - b.y) < 1e-4f && std::fabs(a.z - b.z) < 1e-4f;
+    };
     CHECK(w.size() == 3 && near(w[0], {10, 0, 5}) && near(w[1], {10, 0, 3}) && near(w[2], {12, 0, 5}));
 }
 
@@ -336,14 +342,16 @@ void testPrefabReferences() {
     editor::AssetReferences refs;
     refs.update(index, doc.scene(), "game.scene", doc.revision());
     auto mesh = refs.to(index, "meshes/quad.mesh");
-    CHECK(mesh.size() == 2 && std::all_of(mesh.begin(), mesh.end(), [](const editor::AssetRef& r) { return r.scene == "prefabs/stack.prefab"; }));
+    CHECK(mesh.size() == 2 && std::all_of(mesh.begin(), mesh.end(),
+                                          [](const editor::AssetRef& r) { return r.scene == "prefabs/stack.prefab"; }));
     auto pre = refs.to(index, "prefabs/stack.prefab");
     CHECK(pre.size() == 1 && pre[0].scene == "game.scene" && pre[0].field == "Prefab" && pre[0].object == "Pile");
     CHECK(editor::classifyAsset("prefabs/stack.prefab") == editor::AssetType::Prefab);
     CHECK(std::string(editor::assetTypeName(editor::AssetType::Prefab, true)) == "Prefabs");
 
     // Rename the mesh: the prefab file follows, and the open scene's instance shows it.
-    editor::AssetOp op = editor::applyAssetPlan(doc, index, "game.scene", editor::planRename(index, refs, "meshes/quad.mesh", "tile", "game.scene"));
+    editor::AssetOp op = editor::applyAssetPlan(
+        doc, index, "game.scene", editor::planRename(index, refs, "meshes/quad.mesh", "tile", "game.scene"));
     CHECK(op.error.empty() && op.references == 2);
     CHECK(std::find(op.scenes.begin(), op.scenes.end(), "prefabs/stack.prefab") != op.scenes.end());
     CHECK(splash::loadPrefab(project / "prefabs/stack.prefab").root.mesh->mesh == "meshes/tile.mesh");
@@ -354,9 +362,11 @@ void testPrefabReferences() {
     // Rename the prefab: the instance's link follows (in memory: the open scene is unsaved).
     index.scan(project);
     refs.update(index, doc.scene(), "game.scene", doc.revision());
-    op = editor::applyAssetPlan(doc, index, "game.scene", editor::planRename(index, refs, "prefabs/stack.prefab", "pile", "game.scene"));
+    op = editor::applyAssetPlan(doc, index, "game.scene",
+                                editor::planRename(index, refs, "prefabs/stack.prefab", "pile", "game.scene"));
     CHECK(op.error.empty() && op.references == 1);
-    CHECK(doc.object({0})->prefab == "prefabs/pile.prefab" && doc.object({0})->prefabResolved && doc.object({0})->children.size() == 1);
+    CHECK(doc.object({0})->prefab == "prefabs/pile.prefab" && doc.object({0})->prefabResolved &&
+          doc.object({0})->children.size() == 1);
 }
 
 // Create Prefab, Unpack and the read-only content, each one undo step;
@@ -413,7 +423,8 @@ void testPrefabDocument() {
 
     // A second instance, from the file.
     CHECK(doc.insertPrefab({2}, made, {0, 0, 8}, &err));
-    CHECK(doc.object({2}) && doc.object({2})->name == "Crates (2)" && doc.object({2})->prefab == made && doc.object({2})->children.size() == 2);
+    CHECK(doc.object({2}) && doc.object({2})->name == "Crates (2)" && doc.object({2})->prefab == made &&
+          doc.object({2})->children.size() == 2);
     CHECK(doc.selection() == editor::ObjectPath{2});
     CHECK(!doc.insertPrefab({3}, "prefabs/none.prefab", {}, &err) && !err.empty());
 
@@ -428,7 +439,8 @@ void testPrefabDocument() {
 
     // Prefab mode: delete a crate in the prefab, save, back: the instance shows one crate.
     CHECK(!doc.openPrefab(made));
-    CHECK(doc.inPrefabMode() && doc.prefabFile() == made && doc.scene().objects.size() == 1 && doc.object({0})->name == "Crates");
+    CHECK(doc.inPrefabMode() && doc.prefabFile() == made && doc.scene().objects.size() == 1 &&
+          doc.object({0})->name == "Crates");
     CHECK(!doc.removeObject({0}) && !doc.duplicateObject({0}));  // the root stays
     CHECK(doc.removeObject({0, 1}));
     CHECK(doc.insertObject({1}, named("Lid")));  // beside the root goes into it
@@ -440,7 +452,8 @@ void testPrefabDocument() {
     CHECK(!doc.inPrefabMode() && doc.sceneStem() == "game");
     const splash::Object* second = doc.object({2});
     CHECK(second && second->children.size() == 2 && second->children[1].name == "Lid");
-    CHECK(doc.object({0})->children.size() == 2 && doc.object({0})->children[1].name == "Crate (2)");  // the unpacked copy keeps its own
+    CHECK(doc.object({0})->children.size() == 2 &&
+          doc.object({0})->children[1].name == "Crate (2)");  // the unpacked copy keeps its own
     // The scene's history waited: its steps are still there.
     CHECK(doc.dirty() && doc.canUndo());
     CHECK(!doc.save());

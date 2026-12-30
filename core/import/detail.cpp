@@ -150,7 +150,8 @@ LostDetailStats bakeLostDetail(RgbaImage& px, const Mesh& hi, const Mesh& lo, co
     return st;
 }
 
-void bakeSurfaceDetailFile(const fs::path& base, const DetailFiles& maps, const fs::path& out, std::vector<std::string>& warnings) {
+void bakeSurfaceDetailFile(const fs::path& base, const DetailFiles& maps, const fs::path& out,
+                           std::vector<std::string>& warnings) {
     auto read = [](const fs::path& f) -> std::optional<RgbaImage> {
         std::ifstream in(f, std::ios::binary);
         if (!in) return std::nullopt;
@@ -161,11 +162,12 @@ void bakeSurfaceDetailFile(const fs::path& base, const DetailFiles& maps, const 
     std::optional<RgbaImage> normal, occlusion;
     for (auto [file, map] : {std::pair{&maps.normal, &normal}, std::pair{&maps.occlusion, &occlusion}})
         if (!file->empty() && !(*map = read(*file)))
-            warnings.push_back("detail map " + projectPath(file->filename()) + " is not a PNG or JPEG image, it is left out of the texture");
-    bakeSurfaceDetail(*px, {normal ? &*normal : nullptr, maps.normalScale, occlusion ? &*occlusion : nullptr, maps.occlusionChannel,
-                            maps.occlusionStrength});
-    if (!stbi_write_png(projectPath(out).c_str(), px->w, px->h, 4, px->rgba.data(), px->w * 4)) fail("cannot write " + projectPath(out));
+            warnings.push_back("detail map " + projectPath(file->filename()) +
+                               " is not a PNG or JPEG image, it is left out of the texture");
+    bakeSurfaceDetail(*px, {normal ? &*normal : nullptr, maps.normalScale, occlusion ? &*occlusion : nullptr,
+                            maps.occlusionChannel, maps.occlusionStrength});
+    if (!stbi_write_png(projectPath(out).c_str(), px->w, px->h, 4, px->rgba.data(), px->w * 4))
+        fail("cannot write " + projectPath(out));
 }
-
 
 }  // namespace splash

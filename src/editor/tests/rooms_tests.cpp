@@ -50,9 +50,11 @@ void testRoomsEditor() {
     CHECK(editor::addComponent(o, ComponentKind::Room) && o.room && o.room->size.x == 1 && o.room->offset.y == 0);
     CHECK(editor::addComponent(o, ComponentKind::Portal) && o.portal && o.portal->width == 2 && o.portal->height == 3 &&
           o.portal->roomA.empty());
-    CHECK(editor::cannotAdd(o, ComponentKind::Room) == "Already added" && !editor::addComponent(o, ComponentKind::Portal));
+    CHECK(editor::cannotAdd(o, ComponentKind::Room) == "Already added" &&
+          !editor::addComponent(o, ComponentKind::Portal));
     CHECK(editor::removeComponent(o, ComponentKind::Room) && !o.room && o.portal);
-    CHECK(editor::removeComponent(o, ComponentKind::Portal) && !o.portal && !editor::removeComponent(o, ComponentKind::Portal));
+    CHECK(editor::removeComponent(o, ComponentKind::Portal) && !o.portal &&
+          !editor::removeComponent(o, ComponentKind::Portal));
     std::vector<std::pair<const char*, const char*>> items;
     for (const editor::ObjectPreset& p : editor::presets()) items.push_back({p.label, p.keywords});
     CHECK(std::string(editor::presets()[size_t(editor::rank("portal", items)[0])].label) == "Portal");
@@ -161,7 +163,8 @@ void testRoomsSceneRoundTrip() {
     CHECK(lr.room && !lr.portal);
     CHECK(lr.room->size == (splash::Vec3{4, 5, 6}) && lr.room->offset == (splash::Vec3{0.5f, -1, 2}));
     CHECK(lr.room->start == splash::RoomStart::Hidden);
-    CHECK(lr.room->extra.size() == 1 && lr.room->extra[0].first == "label" && lr.room->extra[0].second == "\"Great hall\"");
+    CHECK(lr.room->extra.size() == 1 && lr.room->extra[0].first == "label" &&
+          lr.room->extra[0].second == "\"Great hall\"");
     const splash::Object& lp = l.objects[1];
     CHECK(lp.portal && !lp.room);
     CHECK(lp.portal->roomA == "Hall" && lp.portal->roomB == "Kitchen");

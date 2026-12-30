@@ -1,5 +1,3 @@
-#include "editor/lua_editor_view.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cfloat>
@@ -11,11 +9,12 @@
 #include "blocks.hh"
 #include "editor/blocks_view.hh"
 #include "editor/lua_editor.hh"
+#include "editor/lua_editor_view.hh"
+#include "editor/lua_editor_view/internal.hh"
+#include "editor/prompt_modal.hh"
 #include "ui/icons.h"
 #include "ui/theme.h"
 #include "ui/widgets.h"
-#include "editor/prompt_modal.hh"
-#include "editor/lua_editor_view/internal.hh"
 
 namespace ui {
 
@@ -34,7 +33,8 @@ static std::string utf8(const std::filesystem::path& p) {
 static bool isBlocksFile(const std::filesystem::path& p) { return p.extension() == ".blocks"; }
 
 // A block script's text; blank (a file not written yet) is an empty script.
-static std::optional<splash::BlockScript> readBlocks(const std::string& text, const std::string& name, std::string* error) {
+static std::optional<splash::BlockScript> readBlocks(const std::string& text, const std::string& name,
+                                                     std::string* error) {
     if (text.find_first_not_of(" \t\r\n") == std::string::npos) return splash::BlockScript{};
     try {
         return splash::parseBlocks(text, name);
@@ -130,7 +130,9 @@ bool ScriptTabs::showLine(const std::filesystem::path& file, int line, std::stri
     return true;
 }
 
-bool ScriptTabs::hasKeyboard() const { return m_active >= 0 && m_active < (int)m_tabs.size() && m_tabs[m_active]->focused; }
+bool ScriptTabs::hasKeyboard() const {
+    return m_active >= 0 && m_active < (int)m_tabs.size() && m_tabs[m_active]->focused;
+}
 
 int ScriptTabs::dirtyCount() const {
     int n = 0;
@@ -212,8 +214,10 @@ void ScriptTabs::reloadFromDisk() {
         const lua::Pos at = t->script.buffer.cursor();
         if (!t->script.open(t->script.path(), nullptr)) continue;
         t->script.buffer.moveTo(t->script.buffer.clamp(at));
-        if (t->blocks) t->blocksSynced = false;  // a fresh start, as the buffer's undo is
-        else t->script.diagnose();
+        if (t->blocks)
+            t->blocksSynced = false;  // a fresh start, as the buffer's undo is
+        else
+            t->script.diagnose();
     }
 }
 
@@ -228,7 +232,9 @@ int ScriptTabs::rewriteUnsaved(const std::vector<std::filesystem::path>& files,
     for (const auto& f : files) want.push_back(canon(f));
     int n = 0;
     for (auto& t : m_tabs) {
-        if (t->blocks || !t->script.dirty() || std::find(want.begin(), want.end(), canon(t->script.path())) == want.end()) continue;
+        if (t->blocks || !t->script.dirty() ||
+            std::find(want.begin(), want.end(), canon(t->script.path())) == want.end())
+            continue;
         lua::Buffer& b = t->script.buffer;
         const std::string before = b.text(), after = fn(before);
         if (after == before) continue;
@@ -253,7 +259,9 @@ int ScriptTabs::rewriteUnsavedBlocks(const std::vector<std::filesystem::path>& f
     for (const auto& f : files) want.push_back(canon(f));
     int n = 0;
     for (auto& t : m_tabs) {
-        if (!t->blocks || !t->script.dirty() || std::find(want.begin(), want.end(), canon(t->script.path())) == want.end()) continue;
+        if (!t->blocks || !t->script.dirty() ||
+            std::find(want.begin(), want.end(), canon(t->script.path())) == want.end())
+            continue;
         syncBlocks(*t);
         const std::string before = t->script.buffer.text(), after = fn(before);
         if (after == before || !readBlocks(after, std::string(), nullptr)) continue;
@@ -351,10 +359,14 @@ void ScriptTabs::closePrompt() {
     auto width = [&](const char* l) { return space::md * 2 + measure(f.medium, type::body, l).x; };
     float bx = o.x + w - space::lg * 2 - width("Save");
     int done = 0;  // 1 save, 2 discard, 3 cancel
-    if (button("save", ImVec2(bx, y), nullptr, "Save", ButtonKind::Primary) || ImGui::IsKeyPressed(ImGuiKey_Enter, false)) done = 1;
+    if (button("save", ImVec2(bx, y), nullptr, "Save", ButtonKind::Primary) ||
+        ImGui::IsKeyPressed(ImGuiKey_Enter, false))
+        done = 1;
     bx -= space::sm + width("Don't save");
     if (button("discard", ImVec2(bx, y), nullptr, "Don't save", ButtonKind::Secondary)) done = 2;
-    if (button("cancel", ImVec2(o.x, y), nullptr, "Cancel", ButtonKind::Ghost) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) done = 3;
+    if (button("cancel", ImVec2(o.x, y), nullptr, "Cancel", ButtonKind::Ghost) ||
+        ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+        done = 3;
     y += size::field + 6;
     ImGui::SetCursorScreenPos(o);
     ImGui::Dummy(ImVec2(w - space::lg * 2, y - o.y));
@@ -389,7 +401,8 @@ void ScriptTabs::tabMenu() {
     const int i = m_menuFor;
     Tab& t = *m_tabs[i];
     std::vector<MenuItem> items;
-    items.push_back({"Save", "", t.script.dirty() || t.diskDeleted, [this, i] { saveTab(*this, *m_tabs[i], &m_saved); }});
+    items.push_back(
+        {"Save", "", t.script.dirty() || t.diskDeleted, [this, i] { saveTab(*this, *m_tabs[i], &m_saved); }});
     items.push_back({"Close", "", true, [this, i] { close(i); }});
     if (t.blocks) {
         items.push_back({});
@@ -440,16 +453,21 @@ void ScriptTabs::convertPrompt() {
     y += 26;
     // The body wraps at the prompt's width.
     {
-        const std::string body = "The blocks become a Lua script and every reference to the script follows. "
-                                 "The editor can't turn Lua back into blocks; Ctrl+Z undoes this.";
+        const std::string body =
+            "The blocks become a Lua script and every reference to the script follows. "
+            "The editor can't turn Lua back into blocks; Ctrl+Z undoes this.";
         promptBody(dl, f, o.x, y, inner, body);
     }
     y += 16;
     auto width = [&](const char* l) { return space::md * 2 + measure(f.medium, type::body, l).x; };
     const float bx = o.x + inner - width("Convert");
     int done = 0;  // 1 convert, 2 cancel
-    if (button("convert.ok", ImVec2(bx, y), nullptr, "Convert", ButtonKind::Primary) || ImGui::IsKeyPressed(ImGuiKey_Enter, false)) done = 1;
-    if (button("convert.cancel", ImVec2(o.x, y), nullptr, "Cancel", ButtonKind::Ghost) || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) done = 2;
+    if (button("convert.ok", ImVec2(bx, y), nullptr, "Convert", ButtonKind::Primary) ||
+        ImGui::IsKeyPressed(ImGuiKey_Enter, false))
+        done = 1;
+    if (button("convert.cancel", ImVec2(o.x, y), nullptr, "Cancel", ButtonKind::Ghost) ||
+        ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+        done = 2;
     y += size::field + 6;
     ImGui::SetCursorScreenPos(o);
     ImGui::Dummy(ImVec2(inner, y - o.y));
@@ -507,24 +525,43 @@ ImRect ScriptTabs::tabStrip(ImDrawList* dl, ImRect r) {
     for (int i = 0; i < (int)m_tabs.size(); ++i) order.push_back(i);
     for (int i : order) {
         const bool scene = i < 0;  // Scene, UI or Tilemap: no close button
-        std::string label = i == kScene ? std::string("Scene") : i == kUi ? std::string("UI") : i == kTiles ? std::string("Tilemap") : m_tabs[i]->script.title();
+        std::string label = i == kScene   ? std::string("Scene")
+                            : i == kUi    ? std::string("UI")
+                            : i == kTiles ? std::string("Tilemap")
+                                          : m_tabs[i]->script.title();
         if (i >= 0 && m_tabs[i]->diskDeleted) label += " (deleted)";
         const bool blocksTab = i >= 0 && m_tabs[i]->blocks;
-        const char* ic = i == kScene ? icon::box : i == kUi ? icon::layoutTemplate : i == kTiles ? icon::grid : blocksTab ? icon::layers : icon::fileCode;
+        const char* ic = i == kScene   ? icon::box
+                         : i == kUi    ? icon::layoutTemplate
+                         : i == kTiles ? icon::grid
+                         : blocksTab   ? icon::layers
+                                       : icon::fileCode;
         const float iw = measure(f.medium, type::icon, ic).x, tw = measure(f.medium, type::label, label.c_str()).x;
         const float w = space::md + iw + space::sm - 2 + tw + (scene ? space::md : 28);
         ImRect tr(ImVec2(x, strip.Min.y + space::xs), ImVec2(x + w, strip.Max.y));
         ImGui::PushID(i);
-        nameRect(i == kScene ? std::string("tab.scene") : i == kUi ? std::string("tab.ui") : i == kTiles ? std::string("tab.tiles") : "tab." + std::to_string(i), tr);
+        nameRect(i == kScene   ? std::string("tab.scene")
+                 : i == kUi    ? std::string("tab.ui")
+                 : i == kTiles ? std::string("tab.tiles")
+                               : "tab." + std::to_string(i),
+                 tr);
         Hit hit = interact("tab", tr);
         const bool active = i == m_active;
-        if (active) dl->AddRectFilled(tr.Min, tr.Max, color::raised, radius::button, ImDrawFlags_RoundCornersTop);
-        else if (hit.hovered) dl->AddRectFilled(tr.Min, tr.Max, color::hover, radius::button, ImDrawFlags_RoundCornersTop);
-        if (active) dl->AddRectFilled(ImVec2(tr.Min.x + 6, tr.Max.y - 2), ImVec2(tr.Max.x - 6, tr.Max.y), color::accent, 1);
+        if (active)
+            dl->AddRectFilled(tr.Min, tr.Max, color::raised, radius::button, ImDrawFlags_RoundCornersTop);
+        else if (hit.hovered)
+            dl->AddRectFilled(tr.Min, tr.Max, color::hover, radius::button, ImDrawFlags_RoundCornersTop);
+        if (active)
+            dl->AddRectFilled(ImVec2(tr.Min.x + 6, tr.Max.y - 2), ImVec2(tr.Max.x - 6, tr.Max.y), color::accent, 1);
         const float cy = tr.GetCenter().y;
-        ImU32 icol = i == kScene ? color::textDim : i == kUi ? rgb(0xf2c25c) : i == kTiles ? rgb(0x7fcb55) : blocksTab ? blocks::events : rgb(0x5ccfe0);
+        ImU32 icol = i == kScene   ? color::textDim
+                     : i == kUi    ? rgb(0xf2c25c)
+                     : i == kTiles ? rgb(0x7fcb55)
+                     : blocksTab   ? blocks::events
+                                   : rgb(0x5ccfe0);
         dl->AddText(f.medium, type::icon, ImVec2(tr.Min.x + space::md, cy - type::icon * 0.5f - 1), icol, ic);
-        dl->AddText(f.medium, type::label, ImVec2(tr.Min.x + space::md + iw + space::sm - 2, cy - type::label * 0.5f - 1),
+        dl->AddText(f.medium, type::label,
+                    ImVec2(tr.Min.x + space::md + iw + space::sm - 2, cy - type::label * 0.5f - 1),
                     active ? color::text : color::textDim, label.c_str());
         if (i == kUi) tooltip("The scene's UI canvases: HUD, menus and prompts at PS1 resolution");
         if (i == kTiles) tooltip("The scene's tilemap: paint its cells with the brushes");
@@ -534,9 +571,11 @@ ImRect ScriptTabs::tabStrip(ImDrawList* dl, ImRect r) {
             const bool dirty = m_tabs[i]->script.dirty();
             const bool overClose = cr.Contains(ImGui::GetIO().MousePos);
             if (hit.hovered && overClose) dl->AddRectFilled(cr.Min, cr.Max, color::active, radius::field);
-            if (dirty && !(hit.hovered && overClose)) dl->AddCircleFilled(cr.GetCenter(), 3.5f, color::text);
+            if (dirty && !(hit.hovered && overClose))
+                dl->AddCircleFilled(cr.GetCenter(), 3.5f, color::text);
             else if (hit.hovered || active)
-                dl->AddText(f.medium, type::caption, cr.GetCenter() - measure(f.medium, type::caption, icon::x) * 0.5f, color::textDim, icon::x);
+                dl->AddText(f.medium, type::caption, cr.GetCenter() - measure(f.medium, type::caption, icon::x) * 0.5f,
+                            color::textDim, icon::x);
             if (hit.clicked && overClose) closeIt = i;
             if (hit.hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Middle)) closeIt = i;
             if (hit.hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
@@ -556,8 +595,10 @@ ImRect ScriptTabs::tabStrip(ImDrawList* dl, ImRect r) {
         if (m_active >= 0) m_tabs[m_active]->focused = true;
         if (namedRectsOn()) {
             // Scripted tests: which tab a click brought to the front.
-            std::printf("scripttabs: active %s\n",
-                        m_active == kScene ? "Scene" : m_active == kUi ? "UI" : m_active == kTiles ? "Tilemap" : m_tabs[m_active]->script.title().c_str());
+            std::printf("scripttabs: active %s\n", m_active == kScene   ? "Scene"
+                                                   : m_active == kUi    ? "UI"
+                                                   : m_active == kTiles ? "Tilemap"
+                                                                        : m_tabs[m_active]->script.title().c_str());
             std::fflush(stdout);
         }
     }

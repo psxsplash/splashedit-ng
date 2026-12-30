@@ -1,5 +1,3 @@
-#include "editor/timeline.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -13,15 +11,16 @@
 #include <span>
 
 #include "blocks.hh"
-#include "ui/list_reorder.hh"
-#include "path.hh"
 #include "editor/document.hh"
 #include "editor/gizmo.hh"
 #include "editor/lua_editor.hh"
 #include "editor/player_view.hh"
+#include "editor/timeline.hh"
+#include "editor/timeline/internal.hh"
+#include "path.hh"
 #include "splashpack.hh"
 #include "timelineevents.hh"
-#include "editor/timeline/internal.hh"
+#include "ui/list_reorder.hh"
 
 namespace editor {
 
@@ -51,13 +50,13 @@ bool editSeq(Document& doc, SeqRef ref, F&& fn, const std::string& mergeKey = {}
     std::vector<splash::Cutscene> cs = doc.scene().cutscenes;
     std::vector<splash::Animation> as = doc.scene().animations;
     SeqMut m = ref.kind == SeqKind::Cutscene
-                   ? SeqMut{&cs[size_t(ref.index)].durationFrames, &cs[size_t(ref.index)].tracks, &cs[size_t(ref.index)].audioEvents,
-                            &cs[size_t(ref.index)].skinEvents}
+                   ? SeqMut{&cs[size_t(ref.index)].durationFrames, &cs[size_t(ref.index)].tracks,
+                            &cs[size_t(ref.index)].audioEvents, &cs[size_t(ref.index)].skinEvents}
                    : SeqMut{&as[size_t(ref.index)].durationFrames, &as[size_t(ref.index)].tracks, nullptr,
                             &as[size_t(ref.index)].skinEvents};
     if (!fn(m)) return false;
-    doc.execute(std::make_unique<TimelineCommand>(doc.scene().cutscenes, doc.scene().animations, std::move(cs), std::move(as),
-                                                  mergeKey),
+    doc.execute(std::make_unique<TimelineCommand>(doc.scene().cutscenes, doc.scene().animations, std::move(cs),
+                                                  std::move(as), mergeKey),
                 !mergeKey.empty());
     return true;
 }
@@ -101,7 +100,8 @@ bool placeKeysIn(SeqMut& m, const std::vector<KeyRef>& keys, const std::vector<i
         }
         for (const auto& [k, i] : tagged)
             if (moving.count({ti, i}) && frames.count(k.frame) > 1) return false;
-        std::stable_sort(tagged.begin(), tagged.end(), [](const auto& a, const auto& b) { return a.first.frame < b.first.frame; });
+        std::stable_sort(tagged.begin(), tagged.end(),
+                         [](const auto& a, const auto& b) { return a.first.frame < b.first.frame; });
         ks.clear();
         for (int n = 0; n < int(tagged.size()); ++n) {
             ks.push_back(tagged[size_t(n)].first);
@@ -135,8 +135,10 @@ std::set<int> eventsOk(const std::vector<int>& idx, size_t n) {
 std::optional<SeqRef> addSequence(Document& doc, SeqKind kind, const std::string& name) {
     auto taken = [&](const std::string& n) {
         if (kind == SeqKind::Cutscene)
-            return std::any_of(doc.scene().cutscenes.begin(), doc.scene().cutscenes.end(), [&](auto& c) { return c.name == n; });
-        return std::any_of(doc.scene().animations.begin(), doc.scene().animations.end(), [&](auto& a) { return a.name == n; });
+            return std::any_of(doc.scene().cutscenes.begin(), doc.scene().cutscenes.end(),
+                               [&](auto& c) { return c.name == n; });
+        return std::any_of(doc.scene().animations.begin(), doc.scene().animations.end(),
+                           [&](auto& a) { return a.name == n; });
     };
     const std::string base = name.empty() ? (kind == SeqKind::Cutscene ? "cutscene" : "animation") : name;
     std::string n = base;
@@ -153,8 +155,8 @@ std::optional<SeqRef> addSequence(Document& doc, SeqKind kind, const std::string
         as.back().name = n;
         ref.index = int(as.size()) - 1;
     }
-    doc.execute(std::make_unique<TimelineCommand>(doc.scene().cutscenes, doc.scene().animations, std::move(cs), std::move(as),
-                                                  std::string()));
+    doc.execute(std::make_unique<TimelineCommand>(doc.scene().cutscenes, doc.scene().animations, std::move(cs),
+                                                  std::move(as), std::string()));
     return ref;
 }
 
@@ -175,7 +177,8 @@ std::string seqNameProblem(const Document& doc, SeqRef ref, const std::string& n
     if (!valid(doc, ref)) return "No such sequence";
     const bool cs = ref.kind == SeqKind::Cutscene;
     if (name.empty()) return "A name is needed: Lua plays it by name";
-    if (utf16Units(name) > kMaxSeqName) return "At most " + std::to_string(kMaxSeqName) + " characters (the runtime's limit)";
+    if (utf16Units(name) > kMaxSeqName)
+        return "At most " + std::to_string(kMaxSeqName) + " characters (the runtime's limit)";
     const int n = cs ? int(doc.scene().cutscenes.size()) : int(doc.scene().animations.size());
     for (int i = 0; i < n; ++i)
         if (i != ref.index && *seqName(doc, {ref.kind, i}) == name)
@@ -351,7 +354,7 @@ std::optional<KeyRef> addKey(Document& doc, SeqRef ref, int track, int frame, st
     const CutsceneTrack& cur = (*now)[size_t(track)];
     const bool event = isEventTrack(cur.type);
     // An event track's key is a command, not a value along a curve: a new one plays.
-    const KeyValue v = value  ? *value
+    const KeyValue v = value   ? *value
                        : event ? KeyValue(defaultCommandKey(doc, cur.type))
                                : authoredAt(doc, cur, float(frame));
     std::optional<KeyRef> added;
@@ -365,7 +368,8 @@ std::optional<KeyRef> addKey(Document& doc, SeqRef ref, int track, int frame, st
         // On/off tracks have no curve; the runtime ignores it. Event keys are
         // written as Step, as the export packs them.
         k.interp = event ? Interp::Step : Interp::Linear;
-        auto at = std::upper_bound(keys.begin(), keys.end(), frame, [](int f, const Keyframe& e) { return f < e.frame; });
+        auto at =
+            std::upper_bound(keys.begin(), keys.end(), frame, [](int f, const Keyframe& e) { return f < e.frame; });
         at = keys.insert(at, std::move(k));
         added = KeyRef{track, int(at - keys.begin())};
         return true;
@@ -399,7 +403,8 @@ std::optional<std::vector<KeyRef>> moveKeys(Document& doc, SeqRef ref, const std
     return out;
 }
 
-std::optional<Selection> moveSelection(Document& doc, SeqRef ref, const Selection& sel, int delta, const std::string& mergeKey) {
+std::optional<Selection> moveSelection(Document& doc, SeqRef ref, const Selection& sel, int delta,
+                                       const std::string& mergeKey) {
     std::optional<Selection> out;
     editSeq(
         doc, ref,
@@ -482,7 +487,8 @@ TimelineClipboard copySelection(const Document& doc, SeqRef ref, const Selection
     return clip;
 }
 
-std::optional<Selection> pasteClipboard(Document& doc, SeqRef ref, const TimelineClipboard& clip, int frame, int* skipped) {
+std::optional<Selection> pasteClipboard(Document& doc, SeqRef ref, const TimelineClipboard& clip, int frame,
+                                        int* skipped) {
     std::optional<Selection> out;
     int skip = 0;
     editSeq(doc, ref, [&](SeqMut& m) {
@@ -490,8 +496,9 @@ std::optional<Selection> pasteClipboard(Document& doc, SeqRef ref, const Timelin
         // Keys: into the track with the same type and target, replacing a key on that frame.
         std::vector<std::pair<int, int>> placed;  // track, frame
         for (const TimelineClipboard::Key& ck : clip.keys) {
-            auto t = std::find_if(m.tracks->begin(), m.tracks->end(),
-                                  [&](const CutsceneTrack& tr) { return tr.type == ck.type && tr.target == ck.target; });
+            auto t = std::find_if(m.tracks->begin(), m.tracks->end(), [&](const CutsceneTrack& tr) {
+                return tr.type == ck.type && tr.target == ck.target;
+            });
             if (t == m.tracks->end()) {
                 // No track drives it here: add one, as addTrack() would.
                 if (!allowedIn(ref.kind, ck.type) || (needsTarget(ck.type) && ck.target.empty())) {
@@ -516,7 +523,9 @@ std::optional<Selection> pasteClipboard(Document& doc, SeqRef ref, const Timelin
                 *same = k;
             } else {
                 if (int(ks.size()) >= kMaxTimelineKeys) return false;
-                ks.insert(std::upper_bound(ks.begin(), ks.end(), k.frame, [](int f, const Keyframe& e) { return f < e.frame; }), k);
+                ks.insert(std::upper_bound(ks.begin(), ks.end(), k.frame,
+                                           [](int f, const Keyframe& e) { return f < e.frame; }),
+                          k);
             }
             placed.push_back({int(t - m.tracks->begin()), k.frame});
         }
@@ -525,7 +534,8 @@ std::optional<Selection> pasteClipboard(Document& doc, SeqRef ref, const Timelin
         for (auto [ti, f] : placed) {
             const auto& ks = (*m.tracks)[size_t(ti)].keyframes;
             for (int i = 0; i < int(ks.size()); ++i)
-                if (ks[size_t(i)].frame == f && std::find(sel.keys.begin(), sel.keys.end(), KeyRef{ti, i}) == sel.keys.end())
+                if (ks[size_t(i)].frame == f &&
+                    std::find(sel.keys.begin(), sel.keys.end(), KeyRef{ti, i}) == sel.keys.end())
                     sel.keys.push_back({ti, i});
         }
         if (!clip.audio.empty()) {
@@ -678,14 +688,15 @@ std::optional<KeysShown> keysShown(const Document& doc, SeqRef ref, const std::v
             continue;
         }
         out.frameMixed = out.frameMixed || kf.frame != out.frame;
-        for (int c = 0; c < 3; ++c) out.valueMixed[size_t(c)] = out.valueMixed[size_t(c)] || kf.value[size_t(c)] != out.value[size_t(c)];
+        for (int c = 0; c < 3; ++c)
+            out.valueMixed[size_t(c)] = out.valueMixed[size_t(c)] || kf.value[size_t(c)] != out.value[size_t(c)];
         out.interpMixed = out.interpMixed || kf.interp != out.interp;
     }
     return out;
 }
 
-std::optional<std::vector<KeyRef>> setKeyFrames(Document& doc, SeqRef ref, const std::vector<KeyRef>& keys, const std::vector<int>& frames,
-                                                const std::string& mergeKey) {
+std::optional<std::vector<KeyRef>> setKeyFrames(Document& doc, SeqRef ref, const std::vector<KeyRef>& keys,
+                                                const std::vector<int>& frames, const std::string& mergeKey) {
     std::optional<std::vector<KeyRef>> out;
     editSeq(
         doc, ref,
@@ -693,7 +704,8 @@ std::optional<std::vector<KeyRef>> setKeyFrames(Document& doc, SeqRef ref, const
             if (keys.empty()) return false;
             bool same = frames.size() == keys.size();
             for (size_t j = 0; same && j < keys.size(); ++j)
-                same = keyOk(m, keys[j]) && (*m.tracks)[size_t(keys[j].track)].keyframes[size_t(keys[j].key)].frame == frames[j];
+                same = keyOk(m, keys[j]) &&
+                       (*m.tracks)[size_t(keys[j].track)].keyframes[size_t(keys[j].key)].frame == frames[j];
             if (same) return false;
             std::vector<KeyRef> result;
             if (!placeKeysIn(m, keys, frames, result)) return false;
@@ -704,8 +716,8 @@ std::optional<std::vector<KeyRef>> setKeyFrames(Document& doc, SeqRef ref, const
     return out;
 }
 
-bool setKeysComponent(Document& doc, SeqRef ref, const std::vector<KeyRef>& keys, int c, const std::vector<float>& values,
-                      const std::string& mergeKey) {
+bool setKeysComponent(Document& doc, SeqRef ref, const std::vector<KeyRef>& keys, int c,
+                      const std::vector<float>& values, const std::string& mergeKey) {
     return editSeq(
         doc, ref,
         [&](SeqMut& m) {

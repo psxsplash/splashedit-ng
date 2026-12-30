@@ -30,7 +30,8 @@ void testUiSprite() {
     for (splash::Object& o : scene.objects)
         if (o.mesh) {
             o.mesh->mesh = (src / "examples" / "courtyard" / "meshes" / "crate.mesh").string();
-            for (splash::Material& m : o.mesh->materials) m.texture = (src / "examples" / "courtyard" / "textures" / "crate.png").string();
+            for (splash::Material& m : o.mesh->materials)
+                m.texture = (src / "examples" / "courtyard" / "textures" / "crate.png").string();
         }
     splash::UICanvas hud;
     hud.name = "hud";
@@ -94,23 +95,25 @@ void testUiSprite() {
         auto u16 = [&](int v) { u8(v & 255), u8((v >> 8) & 255); };
         const int baseU = (hero.x % 64) * 4, baseV = hero.y % 256;
         const int u0 = baseU + 2 * 16, v0 = baseV + 1 * 16;
-        u8(hero.x / 64), u8(hero.y / 256), u16(hero.clutX / 16), u16(hero.clutY), u8(u0), u8(v0), u8(u0 + 15), u8(v0 + 15), u8(0),
-            u8(16), u8(16), u8(4), u8(baseU), u8(baseV);
+        u8(hero.x / 64), u8(hero.y / 256), u16(hero.clutX / 16), u16(hero.clutY), u8(u0), u8(v0), u8(u0 + 15),
+            u8(v0 + 15), u8(0), u8(16), u8(16), u8(4), u8(baseU), u8(baseV);
         const std::string got = b.substr(data + 24, 16);
         CHECK(got == want);
         if (got != want)
-            for (size_t i = 0; i < 16; i++) std::fprintf(stderr, "  icon byte %zu: got %d want %d\n", i, uint8_t(got[i]), uint8_t(want[i]));
+            for (size_t i = 0; i < 16; i++)
+                std::fprintf(stderr, "  icon byte %zu: got %d want %d\n", i, uint8_t(got[i]), uint8_t(want[i]));
         // Colour 0.5 (#808080) is the texture as drawn: 128.
         CHECK(uint8_t(b[data + 20]) == 128 && uint8_t(b[data + 21]) == 128 && uint8_t(b[data + 22]) == 128);
         // The plain image: its own texture, the whole of it, bytes 11..15 zero.
         want.clear();
         const int pu = (crate.x % 64) * 2, pv = crate.y % 256;
-        u8(crate.x / 64), u8(crate.y / 256), u16(crate.clutX / 16), u16(crate.clutY), u8(pu), u8(pv), u8(pu + crate.width - 1),
-            u8(pv + crate.height - 1), u8(1), u8(0), u8(0), u8(0), u8(0), u8(0);
+        u8(crate.x / 64), u8(crate.y / 256), u16(crate.clutX / 16), u16(crate.clutY), u8(pu), u8(pv),
+            u8(pu + crate.width - 1), u8(pv + crate.height - 1), u8(1), u8(0), u8(0), u8(0), u8(0), u8(0);
         const std::string pgot = b.substr(data + 48 + 24, 16);
         CHECK(pgot == want);
         if (pgot != want)
-            for (size_t i = 0; i < 16; i++) std::fprintf(stderr, "  plain byte %zu: got %d want %d\n", i, uint8_t(pgot[i]), uint8_t(want[i]));
+            for (size_t i = 0; i < 16; i++)
+                std::fprintf(stderr, "  plain byte %zu: got %d want %d\n", i, uint8_t(pgot[i]), uint8_t(want[i]));
         CHECK(pgot.substr(11) == std::string(5, '\0'));
         CHECK(uint8_t(b[data + 48 + 20]) == 128);
         // --stats: both images, in canvas order.
@@ -133,14 +136,16 @@ void testUiSprite() {
         return splash::exportSplashpack(s, project, project / "e.splashpack").errors;
     };
     auto has = [](const std::vector<std::string>& es, const std::string& what) {
-        return std::any_of(es.begin(), es.end(), [&](const std::string& e) { return e.find(what) != std::string::npos; });
+        return std::any_of(es.begin(), es.end(),
+                           [&](const std::string& e) { return e.find(what) != std::string::npos; });
     };
     const std::vector<std::string> noSheet = errorsWith("nope", 0);
     CHECK(has(noSheet, "canvas 'hud', element 'icon': no sprite sheet named 'nope'"));
     const std::vector<std::string> pastEnd = errorsWith("hero", 8);
     CHECK(has(pastEnd, "canvas 'hud', element 'icon': cell 8 is outside sprite sheet 'hero', which has 8 cells"));
     CHECK(errorsWith("hero", 7).empty());
-    CHECK(errorsWith("fx", 7).empty() && has(errorsWith("fx", 8), "outside sprite sheet 'fx'"));  // fx: 48x16 in 12x8 cells, 4 x 2
+    CHECK(errorsWith("fx", 7).empty() &&
+          has(errorsWith("fx", 8), "outside sprite sheet 'fx'"));  // fx: 48x16 in 12x8 cells, 4 x 2
     {
         // A bad cell in the scene file is refused on load.
         std::string text = readAll(project / "rt1.scene");
@@ -177,7 +182,8 @@ void testUiSprite() {
             CHECK(at(0) == lx / 64 && at(1) == ly / 256 && at(14) == (lx % 64) * 4 && at(15) == ly % 256);
         }
         ls.canvases[0].elements[0].sheet = "nope";
-        CHECK(has(splash::exportLoaderPack(ls, project, project / "u2.loading").errors, "no sprite sheet named 'nope'"));
+        CHECK(
+            has(splash::exportLoaderPack(ls, project, project / "u2.loading").errors, "no sprite sheet named 'nope'"));
     }
 
     // The canvas preview draws only that cell (tint 128: the texels as they are).
@@ -195,7 +201,8 @@ void testUiSprite() {
         for (int y = 0; y < 16 && t.error.empty(); y++)
             for (int x = 0; x < 16; x++) {
                 const uint16_t w = t.words[size_t(16 + y) * 64 + size_t(32 + x)];  // 1:1: one texel per pixel
-                const uint32_t want = w ? 0xff000000u | (ex((w >> 10) & 31) << 16) | (ex((w >> 5) & 31) << 8) | ex(w & 31) : 0u;
+                const uint32_t want =
+                    w ? 0xff000000u | (ex((w >> 10) & 31) << 16) | (ex((w >> 5) & 31) << 8) | ex(w & 31) : 0u;
                 const uint32_t got = px[size_t(20 + y) * size_t(s.w) + size_t(10 + x)];
                 bad += got != want;
                 drawn += got != 0;
@@ -218,7 +225,8 @@ void testUiSprite() {
         CHECK(setImageSheet(d, 0, 0, "hero") && el().sheet == "hero" && el().cell == 0 && d.historySize() == 1);
         CHECK(!setImageSheet(d, 0, 0, "hero") && d.historySize() == 1);
         CHECK(setImageCell(d, 0, 0, 5) && el().cell == 5 && d.historySize() == 2);
-        CHECK(!setImageCell(d, 0, 0, -1) && !setImageCell(d, 0, 0, 256) && !setImageCell(d, 0, 1, 2));  // plain image: no cell
+        CHECK(!setImageCell(d, 0, 0, -1) && !setImageCell(d, 0, 0, 256) &&
+              !setImageCell(d, 0, 1, 2));  // plain image: no cell
         CHECK(imageSheet(d.scene(), el()) == &d.scene().spriteSheets[0]);
         CHECK(snapImageToCell(d, 0, 0, s) && el().rect == (std::array<int, 4>{10, 20, 16, 16}) && d.historySize() == 3);
         CHECK(!snapImageToCell(d, 0, 0, s));
@@ -232,7 +240,8 @@ void testUiSprite() {
         // A missing sheet is a problem on the element.
         CHECK(setImageSheet(d, 0, 0, "gone"));
         const auto probs = elementProblems(d, 0, 0, s);
-        CHECK(std::any_of(probs.begin(), probs.end(), [](const Problem& p) { return p.title == "No such sprite sheet"; }));
+        CHECK(std::any_of(probs.begin(), probs.end(),
+                          [](const Problem& p) { return p.title == "No such sprite sheet"; }));
     }
 
     // Renaming a sheet renames the images that show it, in every canvas, in
@@ -273,7 +282,8 @@ void testSpriteSheets() {
     using namespace roomtest;
     const fs::path project = g_outDir / "sprites";
     splash::Scene scene = spriteTestScene(project);
-    CHECK(scene.spriteSheets.size() == 2 && scene.spriteSheets[0].anims.size() == 2 && scene.spriteSheets[1].anims.size() == 1);
+    CHECK(scene.spriteSheets.size() == 2 && scene.spriteSheets[0].anims.size() == 2 &&
+          scene.spriteSheets[1].anims.size() == 1);
 
     // JSON: what was read comes back, a second save is byte for byte the
     // first, and a scene without sheets writes no spriteSheets key.
@@ -315,8 +325,8 @@ void testSpriteSheets() {
         // name offset, texpage x/y, u0, v0, clut x (16-word units)/y, cell, grid, bpp index, pads
         u32(names), u8(hero.x / 64), u8(hero.y / 256), u8((hero.x % 64) * 4), u8(hero.y % 256), u16(hero.clutX / 16),
             u16(hero.clutY), u8(16), u8(16), u8(4), u8(2), u8(0), u8(0), u16(0);
-        u32(names + 5), u8(fx.x / 64), u8(fx.y / 256), u8((fx.x % 64) * 2), u8(fx.y % 256), u16(fx.clutX / 16), u16(fx.clutY),
-            u8(12), u8(8), u8(4), u8(2), u8(1), u8(0), u16(0);
+        u32(names + 5), u8(fx.x / 64), u8(fx.y / 256), u8((fx.x % 64) * 2), u8(fx.y % 256), u16(fx.clutX / 16),
+            u16(fx.clutY), u8(12), u8(8), u8(4), u8(2), u8(1), u8(0), u16(0);
         // name offset, sheet, first cell, frames, vsyncs, loop, pads
         u32(names + 8), u8(0), u8(0), u8(4), u8(8), u8(1), u8(0), u16(0);
         u32(names + 13), u8(0), u8(4), u8(4), u8(4), u8(0), u8(0), u16(0);
@@ -326,7 +336,8 @@ void testSpriteSheets() {
         CHECK(r.stats.spriteTableBytes == 100 && r.stats.spriteAnims == 3 && r.stats.spriteSheets.size() == 2);
         if (r.stats.spriteSheets.size() == 2) {
             const auto& s0 = r.stats.spriteSheets[0];
-            CHECK(s0.name == "hero" && s0.bitDepth == 4 && s0.cellW == 16 && s0.cols == 4 && s0.rows == 2 && s0.anims == 2);
+            CHECK(s0.name == "hero" && s0.bitDepth == 4 && s0.cellW == 16 && s0.cols == 4 && s0.rows == 2 &&
+                  s0.anims == 2);
         }
     }
     // Without sheets the header words stay zero.
@@ -373,22 +384,30 @@ void testSpriteSheets() {
               }
           }).find("65 sprite animations") != std::string::npos);
     CHECK(problems([](auto& sh) { sh[1].name.clear(); }).find("sprite sheet 2 has no name") != std::string::npos);
-    CHECK(problems([](auto& sh) { sh[1].name = "hero"; }).find("two sprite sheets are named 'hero'") != std::string::npos);
+    CHECK(problems([](auto& sh) { sh[1].name = "hero"; }).find("two sprite sheets are named 'hero'") !=
+          std::string::npos);
     CHECK(problems([](auto& sh) { sh[1].texture.clear(); }).find("'fx' has no texture") != std::string::npos);
-    CHECK(problems([](auto& sh) { sh[1].texture = "gone.png"; }).find("'fx': cannot load image gone.png") != std::string::npos);
-    CHECK(problems([](auto& sh) { sh[0].cellW = 12; }).find("64x32, not a whole number of 12x16 cells") != std::string::npos);
+    CHECK(problems([](auto& sh) { sh[1].texture = "gone.png"; }).find("'fx': cannot load image gone.png") !=
+          std::string::npos);
+    CHECK(problems([](auto& sh) { sh[0].cellW = 12; }).find("64x32, not a whole number of 12x16 cells") !=
+          std::string::npos);
     CHECK(problems([](auto& sh) { sh[0].cellH = 256; }).find("each side must be 1..255") != std::string::npos);
     CHECK(problems([](auto& sh) { sh[0].cellW = 0; }).find("each side must be 1..255") != std::string::npos);
     CHECK(problems([](auto& sh) {
               sh[0].cellW = sh[0].cellH = 2;
               sh[0].anims.clear();
           }).find("32x16 = 512 cells") != std::string::npos);
-    CHECK(problems([](auto& sh) { sh[1].anims[0].firstFrame = 6; }).find("cells 6..10 are outside the sheet's 8 cells") !=
+    CHECK(problems([](auto& sh) {
+              sh[1].anims[0].firstFrame = 6;
+          }).find("cells 6..10 are outside the sheet's 8 cells") != std::string::npos);
+    CHECK(problems([](auto& sh) { sh[1].anims[0].firstFrame = -1; }).find("are outside the sheet") !=
           std::string::npos);
-    CHECK(problems([](auto& sh) { sh[1].anims[0].firstFrame = -1; }).find("are outside the sheet") != std::string::npos);
-    CHECK(problems([](auto& sh) { sh[1].anims[0].frameCount = 0; }).find("0 frames, it needs at least 1") != std::string::npos);
-    CHECK(problems([](auto& sh) { sh[1].anims[0].frameDuration = 0; }).find("lasts 0 vsyncs, it must be 1..255") != std::string::npos);
-    CHECK(problems([](auto& sh) { sh[1].anims[0].frameDuration = 256; }).find("it must be 1..255") != std::string::npos);
+    CHECK(problems([](auto& sh) { sh[1].anims[0].frameCount = 0; }).find("0 frames, it needs at least 1") !=
+          std::string::npos);
+    CHECK(problems([](auto& sh) { sh[1].anims[0].frameDuration = 0; }).find("lasts 0 vsyncs, it must be 1..255") !=
+          std::string::npos);
+    CHECK(problems([](auto& sh) { sh[1].anims[0].frameDuration = 256; }).find("it must be 1..255") !=
+          std::string::npos);
     CHECK(problems([](auto& sh) { sh[1].anims[0].name = "jump"; }).find("two sprite animations are named 'jump'") !=
           std::string::npos);
     CHECK(problems([](auto& sh) { sh[0].anims[1].name = "walk"; }).find("two sprite animations are named 'walk'") !=
@@ -437,14 +456,17 @@ void testSpriteSheets() {
         CHECK(!editor::editSpriteSheet(d, 2, [](splash::SpriteSheet& s) { s.cellW = 32; }));  // no change, no step
         CHECK(d.historySize() == h0 + 2);
         CHECK(editor::addSpriteAnim(d, 0, 8) == 2 && d.scene().spriteSheets[0].anims[2].name == "anim" &&
-              d.scene().spriteSheets[0].anims[2].firstFrame == 0);  // walk 0..3 and jump 4..7 fill the 8 cells: wraps to 0
+              d.scene().spriteSheets[0].anims[2].firstFrame ==
+                  0);  // walk 0..3 and jump 4..7 fill the 8 cells: wraps to 0
         CHECK(editor::addSpriteAnim(d, 1, 8) == 1 && d.scene().spriteSheets[1].anims[1].name == "anim (2)" &&
               d.scene().spriteSheets[1].anims[1].firstFrame == 7);  // after spark 2..6
         CHECK(editor::deleteSpriteAnim(d, 0, 0) && d.scene().spriteSheets[0].anims[0].name == "jump");
         CHECK(d.undo() && d.scene().spriteSheets[0].anims[0].name == "walk");
         CHECK(editor::deleteSpriteSheet(d, 0) && d.scene().spriteSheets[0].name == "fx");
-        CHECK(d.undo() && d.scene().spriteSheets[0].name == "hero" && d.redo() && d.scene().spriteSheets[0].name == "fx");
-        CHECK(!editor::deleteSpriteSheet(d, 9) && !editor::deleteSpriteAnim(d, 0, 9) && editor::addSpriteAnim(d, 9, 0) == -1);
+        CHECK(d.undo() && d.scene().spriteSheets[0].name == "hero" && d.redo() &&
+              d.scene().spriteSheets[0].name == "fx");
+        CHECK(!editor::deleteSpriteSheet(d, 9) && !editor::deleteSpriteAnim(d, 0, 9) &&
+              editor::addSpriteAnim(d, 9, 0) == -1);
         while (d.undo()) {
         }
         CHECK(d.scene().spriteSheets == scene.spriteSheets);
@@ -464,7 +486,8 @@ void testSpriteSheets() {
         splash::SpriteAnim a;
         a.frameCount = 4;
         a.frameDuration = 8;
-        CHECK(editor::spriteAnimFrameAt(a, 0) == 0 && editor::spriteAnimFrameAt(a, 7) == 0 && editor::spriteAnimFrameAt(a, 8) == 1);
+        CHECK(editor::spriteAnimFrameAt(a, 0) == 0 && editor::spriteAnimFrameAt(a, 7) == 0 &&
+              editor::spriteAnimFrameAt(a, 8) == 1);
         CHECK(editor::spriteAnimFrameAt(a, 31) == 3 && editor::spriteAnimFrameAt(a, 32) == 0);  // loops
         a.loop = false;
         CHECK(editor::spriteAnimFrameAt(a, 32) == 3 && editor::spriteAnimFrameAt(a, 1000) == 3);  // holds the last
@@ -496,9 +519,11 @@ void testSpriteSheetSemiTransparent() {
         s.spriteSheets[1].semiTransparent = true;
         splash::saveScene(s, project / "on.scene");
         const std::string on = readAll(project / "on.scene");
-        CHECK(on.find("\"semiTransparent\": true") != std::string::npos && on.find("semiTransparent") == on.rfind("semiTransparent"));
+        CHECK(on.find("\"semiTransparent\": true") != std::string::npos &&
+              on.find("semiTransparent") == on.rfind("semiTransparent"));
         splash::Scene back = splash::loadScene(project / "on.scene");
-        CHECK(!back.spriteSheets[0].semiTransparent && back.spriteSheets[1].semiTransparent && back.spriteSheets == s.spriteSheets);
+        CHECK(!back.spriteSheets[0].semiTransparent && back.spriteSheets[1].semiTransparent &&
+              back.spriteSheets == s.spriteSheets);
     }
 
     struct Out {
@@ -584,7 +609,8 @@ void testSpriteSheetSemiTransparent() {
         for (const auto& t : o.textures)
             if (fs::path(t.source).filename() == "hero.png" && t.clutLength && !o.vram.empty()) {
                 std::vector<uint16_t> w;
-                for (int k = 0; k < t.clutLength; k++) w.push_back(o.vram[size_t(t.clutY) * 1024 + size_t(t.clutX + k)]);
+                for (int k = 0; k < t.clutLength; k++)
+                    w.push_back(o.vram[size_t(t.clutY) * 1024 + size_t(t.clutX + k)]);
                 cluts.push_back(w);
             }
         CHECK(cluts.size() == 2);
@@ -605,7 +631,8 @@ void testSpriteSheetSemiTransparent() {
         t.palette = {0, 0x001f, 0x8000, 0x7fff, 0, 0};
         t.imageData = {0x1234};
         splash::setSemiTransparent(t);
-        CHECK(t.palette == std::vector<uint16_t>({0, 0x801f, 0x8000, 0xffff, 0, 0}) && t.imageData[0] == 0x1234 && t.semiTransparent);
+        CHECK(t.palette == std::vector<uint16_t>({0, 0x801f, 0x8000, 0xffff, 0, 0}) && t.imageData[0] == 0x1234 &&
+              t.semiTransparent);
         splash::PsxTexture d;
         d.imageData = {0, 0x03e0, 0x8000};
         splash::setSemiTransparent(d);

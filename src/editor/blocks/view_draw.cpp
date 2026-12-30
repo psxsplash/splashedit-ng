@@ -1,6 +1,3 @@
-#include "editor/blocks_view.hh"
-#include "editor/blocks/view_internal.hh"
-
 #include <algorithm>
 #include <cctype>
 #include <cfloat>
@@ -8,6 +5,8 @@
 #include <cstdio>
 #include <functional>
 
+#include "editor/blocks/view_internal.hh"
+#include "editor/blocks_view.hh"
 #include "ui/icons.h"
 #include "ui/theme.h"
 #include "ui/widgets.h"
@@ -53,7 +52,10 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
     const ImRect column(ImVec2(r.Max.x - colW, r.Min.y), ImVec2(r.Max.x, status.Min.y));
     const ImRect canvas(ImVec2(palette.Max.x + 1, r.Min.y), ImVec2(column.Min.x - 1, status.Min.y));
     const splash::BlockScript& cur = m_history.current();
-    auto originNow = [&] { return ImVec2(std::round(canvas.Min.x + space::xl - m_scroll.x), std::round(canvas.Min.y + space::xl - m_scroll.y)); };
+    auto originNow = [&] {
+        return ImVec2(std::round(canvas.Min.x + space::xl - m_scroll.x),
+                      std::round(canvas.Min.y + space::xl - m_scroll.y));
+    };
 
     // --- The palette's contents, in palette coordinates ---
     // Category chips wrap at the top; the list under them scrolls.
@@ -63,7 +65,8 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
         float x = palette.Min.x + space::md, y = palette.Min.y + space::md;
         for (std::string_view c : cats) {
             const std::string name(c);
-            const float w = space::sm + 8 + space::xs + 2 + measure(f.medium, type::caption, name.c_str()).x + space::sm + 2;
+            const float w =
+                space::sm + 8 + space::xs + 2 + measure(f.medium, type::caption, name.c_str()).x + space::sm + 2;
             if (x + w > palette.Max.x - space::md && x > palette.Min.x + space::md) {
                 x = palette.Min.x + space::md;
                 y += 22 + space::xs;
@@ -91,7 +94,8 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
             y += 26;
             // Variables: a reporter per variable first, ready to drop in.
             if (c == "Variables")
-                for (const splash::BlockVariable& v : vars) add(splash::Block{"var", v.name, {}, {}}, "var." + v.name, c);
+                for (const splash::BlockVariable& v : vars)
+                    add(splash::Block{"var", v.name, {}, {}}, "var." + v.name, c);
             for (const splash::BlockSpec& s : splash::blockCatalogue()) {
                 if (s.category != c) continue;
                 splash::Block b = blk::newBlock(s.op);
@@ -104,7 +108,9 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
         }
         m_paletteHeight = y;
     }
-    auto clampPalette = [&] { m_paletteScroll = std::clamp(m_paletteScroll, 0.0f, std::max(0.0f, m_paletteHeight - list.GetHeight())); };
+    auto clampPalette = [&] {
+        m_paletteScroll = std::clamp(m_paletteScroll, 0.0f, std::max(0.0f, m_paletteHeight - list.GetHeight()));
+    };
     clampPalette();
     const blk::Layout palL = blk::layout(pal, tw, m);
     auto paletteOrigin = [&] { return ImVec2(list.Min.x, std::round(list.Min.y - m_paletteScroll)); };
@@ -118,7 +124,8 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
     if (paletteHit.hovered && !m_drag.on) {
         const ImVec2 po = paletteOrigin();
         for (size_t i = 0; i < palL.stacks.size() && !help; i++)
-            if (screen(palL.stacks[i].rect, po).Contains(io.MousePos)) help = splash::findBlockSpec(pal.stacks[i].blocks[0].op);
+            if (screen(palL.stacks[i].rect, po).Contains(io.MousePos))
+                help = splash::findBlockSpec(pal.stacks[i].blocks[0].op);
         if (help) tooltip(std::string(help->help).c_str());
     }
     bool typing = !m_editing.empty() && textEditing(kFieldId);
@@ -136,14 +143,16 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
                 res.ops.push_back({Result::Op::Undo, splash::saveBlocks(m_history.current())});
                 m_selected = m_editing = {};
             }
-        } else if (ctrl && ((shift && ImGui::IsKeyPressed(ImGuiKey_Z, true)) || ImGui::IsKeyPressed(ImGuiKey_Y, true))) {
+        } else if (ctrl &&
+                   ((shift && ImGui::IsKeyPressed(ImGuiKey_Z, true)) || ImGui::IsKeyPressed(ImGuiKey_Y, true))) {
             if (m_history.redo()) {
                 res.ops.push_back({Result::Op::Redo, splash::saveBlocks(m_history.current())});
                 m_selected = m_editing = {};
             }
         }
         if (ctrl && ImGui::IsKeyPressed(ImGuiKey_S, false)) res.save = true;
-        if (!ctrl && !m_selected.empty() && (ImGui::IsKeyPressed(ImGuiKey_Delete, false) || ImGui::IsKeyPressed(ImGuiKey_Backspace, false))) {
+        if (!ctrl && !m_selected.empty() &&
+            (ImGui::IsKeyPressed(ImGuiKey_Delete, false) || ImGui::IsKeyPressed(ImGuiKey_Backspace, false))) {
             if (auto d = blk::deleteFragment(m_history.current(), m_selected)) edit(std::move(*d), &res);
             m_selected = {};
         }
@@ -155,8 +164,10 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
 
     // Wheel: the canvas scrolls (Shift for sideways), the palette scrolls.
     if (!popup && io.MouseWheel != 0 && canvas.Contains(mouse)) {
-        if (io.KeyShift) m_scroll.x -= io.MouseWheel * 48;
-        else m_scroll.y -= io.MouseWheel * 48;
+        if (io.KeyShift)
+            m_scroll.x -= io.MouseWheel * 48;
+        else
+            m_scroll.y -= io.MouseWheel * 48;
     }
     if (!popup && io.MouseWheelH != 0 && canvas.Contains(mouse)) m_scroll.x -= io.MouseWheelH * 48;
     if (!popup && io.MouseWheel != 0 && list.Contains(mouse)) {
@@ -261,13 +272,15 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
                 m_selected = dragOwner(cur, h.path);
             } else if (h.kind == blk::Hit::Field && spec) {
                 if (spec->field == splash::BlockField::Bool) {
-                    if (auto out = blk::setField(cur, h.path, b->field == "true" ? "false" : "true")) edit(std::move(*out), &res);
+                    if (auto out = blk::setField(cur, h.path, b->field == "true" ? "false" : "true"))
+                        edit(std::move(*out), &res);
                 } else if (spec->field == splash::BlockField::Button || spec->field == splash::BlockField::Variable ||
                            spec->field == splash::BlockField::Object || spec->field == splash::BlockField::Sound ||
                            spec->field == splash::BlockField::Cutscene || spec->field == splash::BlockField::Light ||
                            spec->field == splash::BlockField::Emitter || spec->field == splash::BlockField::Trigger ||
-                           spec->field == splash::BlockField::Event || spec->field == splash::BlockField::StringKey || spec->field == splash::BlockField::UiText ||
-                           spec->field == splash::BlockField::Device || spec->field == splash::BlockField::Stick) {
+                           spec->field == splash::BlockField::Event || spec->field == splash::BlockField::StringKey ||
+                           spec->field == splash::BlockField::UiText || spec->field == splash::BlockField::Device ||
+                           spec->field == splash::BlockField::Stick) {
                     m_picking = h.path;
                     m_pickPlayer = false;
                     m_pickQuery.clear();
@@ -305,14 +318,15 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
         const float sx = canvas.Min.x + std::fmod(std::fmod(-m_scroll.x, step) + step, step);
         const float sy = canvas.Min.y + std::fmod(std::fmod(-m_scroll.y, step) + step, step);
         for (float y = sy; y < canvas.Max.y; y += step)
-            for (float x = sx; x < canvas.Max.x; x += step) dl->AddRectFilled(ImVec2(x, y), ImVec2(x + 2, y + 2), blocks::grid);
+            for (float x = sx; x < canvas.Max.x; x += step)
+                dl->AddRectFilled(ImVec2(x, y), ImVec2(x + 2, y + 2), blocks::grid);
     }
     nameRect("blocks.canvas", canvas);
     if (shown.stacks.empty() && !m_drag.on) {
         const char* hint = "Drag blocks here from the left. A script starts with an Events block.";
         const float w = measure(f.regular, type::body, hint).x;
-        text(dl, ImVec2(std::round(canvas.GetCenter().x - w * 0.5f), std::round(canvas.GetCenter().y - 10)), f.regular, type::body,
-             color::textFaint, hint);
+        text(dl, ImVec2(std::round(canvas.GetCenter().x - w * 0.5f), std::round(canvas.GetCenter().y - 10)), f.regular,
+             type::body, color::textFaint, hint);
     }
     DrawOpts opts;
     opts.selected = m_selected;
@@ -340,21 +354,25 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
             const ImVec2 g0(o.x + x, o.y + (above ? y - fsz.second : y)), g1(g0.x + fsz.first, g0.y + fsz.second);
             dl->AddRectFilled(g0, g1, rgb(0xffffff, 18), kBlockRadius);
             dl->AddRect(g0, g1, color::accentHover, kBlockRadius, ImDrawFlags_None, 1.5f);
-            dl->AddRectFilled(ImVec2(o.x + x - 1, o.y + y - 3), ImVec2(o.x + x + fsz.first + 1, o.y + y + 3), blocks::seam, 3);
+            dl->AddRectFilled(ImVec2(o.x + x - 1, o.y + y - 3), ImVec2(o.x + x + fsz.first + 1, o.y + y + 3),
+                              blocks::seam, 3);
             dl->AddRectFilled(ImVec2(o.x + x, o.y + y - 2), ImVec2(o.x + x + fsz.first, o.y + y + 2), color::text, 2);
         };
         if (target.kind == blk::Target::Slot) {
             if (const blk::BlockBox* b = shownL->find(target.path)) {
                 const ImRect sr = screen(b->slots[size_t(target.index)], o);
                 dl->AddRectFilled(sr.Min - ImVec2(2, 2), sr.Max + ImVec2(2, 2), color::accentSoft, radius::field + 2);
-                dl->AddRect(sr.Min - ImVec2(2, 2), sr.Max + ImVec2(2, 2), color::accent, radius::field + 2, ImDrawFlags_None, 2.0f);
+                dl->AddRect(sr.Min - ImVec2(2, 2), sr.Max + ImVec2(2, 2), color::accent, radius::field + 2,
+                            ImDrawFlags_None, 2.0f);
             }
         } else if (target.kind == blk::Target::StackTop) {
             const blk::StackBox& sb = shownL->stacks[size_t(target.path.stack)];
             bar(sb.rect.x0, sb.rect.y0, true);
         } else if (const blk::BlockBox* b = shownL->find(target.path)) {
-            if (target.kind == blk::Target::After) bar(b->rect.x0, b->rect.y1, false);
-            else bar(b->mouths[size_t(target.index)].x0, b->mouths[size_t(target.index)].y0, false);
+            if (target.kind == blk::Target::After)
+                bar(b->rect.x0, b->rect.y1, false);
+            else
+                bar(b->mouths[size_t(target.index)].x0, b->mouths[size_t(target.index)].y0, false);
         }
     }
     // A field being typed into, over its block.
@@ -384,7 +402,8 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
 
     // --- Palette ---
     dl->AddRectFilled(palette.Min, palette.Max, color::panel);
-    dl->AddLine(ImVec2(palette.Max.x + 0.5f, palette.Min.y), ImVec2(palette.Max.x + 0.5f, palette.Max.y), color::border);
+    dl->AddLine(ImVec2(palette.Max.x + 0.5f, palette.Min.y), ImVec2(palette.Max.x + 0.5f, palette.Max.y),
+                color::border);
     // The category whose blocks are at the top of the list.
     size_t atTop = 0;
     for (size_t i = 0; i < catY.size(); i++)
@@ -396,11 +415,15 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
         ImGui::PopID();
         nameRect("blocks.category." + name, chips[i]);
         const bool on = i == atTop;
-        dl->AddRectFilled(chips[i].Min, chips[i].Max, on ? color::active : h.hovered ? color::hover : color::raised, radius::pill);
+        dl->AddRectFilled(chips[i].Min, chips[i].Max,
+                          on          ? color::active
+                          : h.hovered ? color::hover
+                                      : color::raised,
+                          radius::pill);
         const float cy = chips[i].GetCenter().y;
         dl->AddCircleFilled(ImVec2(chips[i].Min.x + space::sm + 4, cy), 4, categoryColor(cats[i]));
-        text(dl, ImVec2(chips[i].Min.x + space::sm + 8 + space::xs + 2, std::round(cy - type::caption * 0.5f - 1)), f.medium,
-             type::caption, on ? color::text : color::textDim, name.c_str());
+        text(dl, ImVec2(chips[i].Min.x + space::sm + 8 + space::xs + 2, std::round(cy - type::caption * 0.5f - 1)),
+             f.medium, type::caption, on ? color::text : color::textDim, name.c_str());
         if (h.clicked) {
             m_paletteScroll = catY[i];
             clampPalette();
@@ -414,8 +437,8 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
             const float y = po.y + catY[i];
             const std::string name(cats[i]);
             dl->AddCircleFilled(ImVec2(list.Min.x + space::md + 6, y + 13), 4, categoryColor(cats[i]));
-            text(dl, ImVec2(list.Min.x + space::md + 16, std::round(y + 13 - type::label * 0.5f - 1)), f.semibold, type::label,
-                 color::textDim, name.c_str());
+            text(dl, ImVec2(list.Min.x + space::md + 16, std::round(y + 13 - type::label * 0.5f - 1)), f.semibold,
+                 type::label, color::textDim, name.c_str());
         }
         DrawOpts po2;
         if (paletteHit.hovered && !m_drag.on) {
@@ -464,10 +487,13 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
     if (!m_picking.empty()) {
         const splash::Block* pb = blk::blockAt(m_history.current(), m_picking);
         const splash::BlockSpec* ps = pb ? splash::findBlockSpec(pb->op) : nullptr;
-        const splash::BlockField kind = m_pickPlayer ? splash::BlockField::None : ps ? ps->field : splash::BlockField::None;
+        const splash::BlockField kind = m_pickPlayer ? splash::BlockField::None
+                                        : ps         ? ps->field
+                                                     : splash::BlockField::None;
         // The player's list: "any" (a hat's) and 1 to 8, stored as setPlayer keeps them.
         std::string value = pb ? pb->field : std::string();
-        if (m_pickPlayer && pb) value = pb->player.empty() ? (ps && ps->kind == splash::BlockKind::Hat ? "any" : "1") : pb->player;
+        if (m_pickPlayer && pb)
+            value = pb->player.empty() ? (ps && ps->kind == splash::BlockKind::Hat ? "any" : "1") : pb->player;
         std::vector<std::string> all;
         const char* title = "Button";
         const char* ic = icon::gamepad;
@@ -550,7 +576,8 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
                 title = "Stick axis";
                 for (std::string_view a : splash::blockSticks()) all.emplace_back(a);
                 break;
-            default: break;
+            default:
+                break;
         }
         // What a row shows: a mouse button and a player in words, the rest as stored.
         auto shown = [&](const std::string& v) {
@@ -566,22 +593,24 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
         std::vector<std::string> labels;
         for (const std::string& a : all)
             if (q.empty() || lower(shown(a)).find(q) != std::string::npos) labels.push_back(a);
-        std::stable_partition(labels.begin(), labels.end(), [&](const std::string& a) { return q.empty() || lower(shown(a)).rfind(q, 0) == 0; });
+        std::stable_partition(labels.begin(), labels.end(),
+                              [&](const std::string& a) { return q.empty() || lower(shown(a)).rfind(q, 0) == 0; });
         std::vector<std::string> texts;
         for (const std::string& l : labels) texts.push_back(shown(l));
         std::vector<PickerItem> items;
         for (size_t li = 0; li < labels.size(); li++) {
             const std::string& l = labels[li];
             const bool odd = stray && l == value;
-            const char* blurb = odd ? (kind == splash::BlockField::Variable ? "Not a variable of this script"
-                                       : kind == splash::BlockField::Light  ? "Not a runtime light in this scene"
-                                       : kind == splash::BlockField::Emitter ? "No particle emitter on an object of this name"
-                                       : kind == splash::BlockField::Trigger ? "No Trigger on an object of this name"
-                                       : kind == splash::BlockField::Event ? "Not one of this scene's Timeline events"
-                                       : kind == splash::BlockField::StringKey ? "Not in the string table"
-                                                                            : "Not in this scene")
-                                : l == "self" && kind == splash::BlockField::Object ? "The object this script is on"
-                                                                                     : "";
+            const char* blurb =
+                odd ? (kind == splash::BlockField::Variable    ? "Not a variable of this script"
+                       : kind == splash::BlockField::Light     ? "Not a runtime light in this scene"
+                       : kind == splash::BlockField::Emitter   ? "No particle emitter on an object of this name"
+                       : kind == splash::BlockField::Trigger   ? "No Trigger on an object of this name"
+                       : kind == splash::BlockField::Event     ? "Not one of this scene's Timeline events"
+                       : kind == splash::BlockField::StringKey ? "Not in the string table"
+                                                               : "Not in this scene")
+                : l == "self" && kind == splash::BlockField::Object ? "The object this script is on"
+                                                                    : "";
             items.push_back({odd ? icon::warning : ic, odd ? color::warn : col, texts[li].c_str(), blurb, nullptr});
         }
         // No runtime lights: say how to make one rather than show an empty list.
@@ -591,13 +620,17 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
                               (kind == splash::BlockField::Trigger && context.triggers.empty()) ||
                               (kind == splash::BlockField::Event && context.events.empty());
         if (noLights && kind == splash::BlockField::Light)
-            items.push_back({icon::lightbulb, color::textFaint, kNoLights, nullptr, "Turn on Runtime in a point light's inspector"});
+            items.push_back({icon::lightbulb, color::textFaint, kNoLights, nullptr,
+                             "Turn on Runtime in a point light's inspector"});
         if (noLights && kind == splash::BlockField::Emitter)
-            items.push_back({icon::zap, color::textFaint, kNoEmitters, nullptr, "Add a Particle emitter component to an object"});
+            items.push_back(
+                {icon::zap, color::textFaint, kNoEmitters, nullptr, "Add a Particle emitter component to an object"});
         if (noLights && kind == splash::BlockField::Trigger)
-            items.push_back({icon::box, color::textFaint, kNoTriggers, nullptr, "Add a Trigger component to an object"});
+            items.push_back(
+                {icon::box, color::textFaint, kNoTriggers, nullptr, "Add a Trigger component to an object"});
         if (noLights && kind == splash::BlockField::Event)
-            items.push_back({icon::play, color::textFaint, kNoEvents, nullptr, "Name one on a key of a Lua Event track in the Timeline"});
+            items.push_back({icon::play, color::textFaint, kNoEvents, nullptr,
+                             "Name one on a key of a Lua Event track in the Timeline"});
         ImVec2 at = mouse;
         if (const blk::BlockBox* b = curL.find(m_picking)) {
             const blk::Rect& w = m_pickPlayer ? b->player : b->field;
@@ -606,7 +639,8 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
         const int pick = picker(kPickId, at, noLights ? 300 : 240, title, &m_pickQuery, items);
         if (pick >= 0 && size_t(pick) < labels.size()) {
             const std::string& v = labels[size_t(pick)];
-            if (auto ns = m_pickPlayer ? blk::setPlayer(m_history.current(), m_picking, v) : blk::setField(m_history.current(), m_picking, v))
+            if (auto ns = m_pickPlayer ? blk::setPlayer(m_history.current(), m_picking, v)
+                                       : blk::setField(m_history.current(), m_picking, v))
                 edit(std::move(*ns), &res);
             m_picking = {};
         }
@@ -619,7 +653,8 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
         int cr = 0, cg = 0, cbl = 0;
         if (cb) splash::parseBlockColor(cb->field, cr, cg, cbl);
         ImVec2 at = mouse;
-        if (const blk::BlockBox* bx = curL.find(m_colouring)) at = ImVec2(o.x + bx->field.x0, o.y + bx->field.y1 + space::xs);
+        if (const blk::BlockBox* bx = curL.find(m_colouring))
+            at = ImVec2(o.x + bx->field.x0, o.y + bx->field.y1 + space::xs);
         ImGui::SetNextWindowPos(at, ImGuiCond_Appearing);
         if (ImGui::BeginPopup(kColourId)) {
             float c[3] = {cr / 255.0f, cg / 255.0f, cbl / 255.0f};
@@ -635,7 +670,8 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
                     std::printf("blocks: colour %s\n", hex);
                 }
             }
-            nameRect("blocks.colourpicker", ImRect(pickAt, pickAt + ImVec2(ImGui::GetItemRectSize().x, ImGui::GetItemRectSize().y)));
+            nameRect("blocks.colourpicker",
+                     ImRect(pickAt, pickAt + ImVec2(ImGui::GetItemRectSize().x, ImGui::GetItemRectSize().y)));
             ImGui::EndPopup();
         } else {
             m_colouring = {};
@@ -664,9 +700,11 @@ BlocksView::Result BlocksView::draw(ImDrawList* dl, ImRect r, bool* focused, con
             events = events || (s && s->kind == splash::BlockKind::Hat);
         }
         char right[64];
-        std::snprintf(right, sizeof right, "%zu stack%s     Blocks", m_checked.stacks.size(), m_checked.stacks.size() == 1 ? "" : "s");
+        std::snprintf(right, sizeof right, "%zu stack%s     Blocks", m_checked.stacks.size(),
+                      m_checked.stacks.size() == 1 ? "" : "s");
         const ImVec2 rs = measure(f.regular, type::caption, right);
-        text(dl, ImVec2(status.Max.x - space::md - rs.x, cy - rs.y * 0.5f), f.regular, type::caption, color::textFaint, right);
+        text(dl, ImVec2(status.Max.x - space::md - rs.x, cy - rs.y * 0.5f), f.regular, type::caption, color::textFaint,
+             right);
         std::string msg;
         ImU32 dot = color::good, col = color::textDim;
         if (!m_gen.errors.empty()) {

@@ -75,7 +75,9 @@ void pollFrameCapture(State& st) {
             p.capturing = false;
             std::error_code ec;
             std::filesystem::remove(dir / "capture.flag", ec);
-            notify(st, "No frame came back from pcsx-redux; Capture frame needs a pcsx-redux with the GPU dump recorder", true);
+            notify(st,
+                   "No frame came back from pcsx-redux; Capture frame needs a pcsx-redux with the GPU dump recorder",
+                   true);
             scriptLine(nullptr, "frame: capture timed out");
         }
         return;
@@ -91,8 +93,10 @@ void pollFrameCapture(State& st) {
         notify(st, "Capture frame: " + err, true);
         return;
     }
-    notify(st, p.players >= 2 ? "Captured a frame from Console " + std::to_string(p.captureConsole + 1) : "Captured a frame",
-           false);
+    notify(
+        st,
+        p.players >= 2 ? "Captured a frame from Console " + std::to_string(p.captureConsole + 1) : "Captured a frame",
+        false);
     scriptLine(nullptr, "frame: captured from console " + std::to_string(p.captureConsole + 1) + " " + utf8(dir));
 }
 
@@ -149,8 +153,12 @@ void saveGameScreenshot(State& st, const editor::Document& doc) {
     if (stem.empty()) stem = "game";
     const std::filesystem::path file = editor::nextScreenshotPath(dir, stem);
     std::ofstream out(file, std::ios::binary | std::ios::trunc);
-    auto put = [](void* ctx, void* data, int n) { static_cast<std::ofstream*>(ctx)->write(static_cast<const char*>(data), n); };
-    const bool ok = out && stbi_write_png_to_func(put, &out, g.width(), g.height(), 4, g.frame().data(), g.width() * 4) && out.flush();
+    auto put = [](void* ctx, void* data, int n) {
+        static_cast<std::ofstream*>(ctx)->write(static_cast<const char*>(data), n);
+    };
+    const bool ok = out &&
+                    stbi_write_png_to_func(put, &out, g.width(), g.height(), 4, g.frame().data(), g.width() * 4) &&
+                    out.flush();
     out.close();
     if (!ok) {
         notify(st, "Screenshot: cannot write " + utf8(file), true);
@@ -158,7 +166,8 @@ void saveGameScreenshot(State& st, const editor::Document& doc) {
         return;
     }
     notify(st, "Saved screenshot " + utf8(file), false);
-    scriptLine(nullptr, "game: screenshot " + std::to_string(g.width()) + "x" + std::to_string(g.height()) + " " + utf8(file));
+    scriptLine(nullptr,
+               "game: screenshot " + std::to_string(g.width()) + "x" + std::to_string(g.height()) + " " + utf8(file));
 }
 
 // What a click on an object in the viewport selects: a prefab instance as a
@@ -199,8 +208,8 @@ std::filesystem::path openSceneFile(const editor::Document& doc) {
 // With a `reporter` (Play with 2 linked consoles) each scene also gets the
 // link status reporter (editor::withLinkReporter), its script saved there.
 splash::ExportResult exportBuild(const std::vector<std::filesystem::path>& files, const std::filesystem::path& open,
-                                        const splash::Scene& scene, const std::filesystem::path& root,
-                                        const std::filesystem::path& dir, const std::filesystem::path& reporter) {
+                                 const splash::Scene& scene, const std::filesystem::path& root,
+                                 const std::filesystem::path& dir, const std::filesystem::path& reporter) {
     editor::BuildScenes b = editor::loadBuildScenes(root, files, open, scene);
     if (b.errors.empty() && !reporter.empty()) {
         std::error_code ec;
@@ -247,9 +256,11 @@ void reportBuild(State& st, const char* what, const State::Play::Launch& l, cons
                             std::to_string(st.play.built.warnings.size()));
     // Scene 0 given the build's largest render buffers (splash::exportBuild).
     if (r.stats.renderBuffersRaised())
-        scriptLine(nullptr, std::string("build buffers: ") + what + " scene 0 raised ot " + std::to_string(r.stats.ownOrderingTableSize) +
-                                " -> " + std::to_string(r.stats.orderingTableSize) + " bump " +
-                                std::to_string(r.stats.ownBumpAllocatorSize) + " -> " + std::to_string(r.stats.bumpAllocatorSize));
+        scriptLine(nullptr, std::string("build buffers: ") + what + " scene 0 raised ot " +
+                                std::to_string(r.stats.ownOrderingTableSize) + " -> " +
+                                std::to_string(r.stats.orderingTableSize) + " bump " +
+                                std::to_string(r.stats.ownBumpAllocatorSize) + " -> " +
+                                std::to_string(r.stats.bumpAllocatorSize));
 }
 
 // F5 and the Play button: start, or stop what is running.
@@ -295,7 +306,8 @@ void togglePlay(State& st, const editor::Document& doc) {
         if (r.ok() && !editor::writeReloadFlag(playDir(), 0)) r.errors.push_back("Cannot write reload.flag");
         // The project's CD-DA music and movies, mounted by reduxCommand; a file that fails only warns.
         if (r.ok())
-            for (std::string& w : editor::discForPlay(root, playDir(), engine).warnings) r.warnings.push_back(std::move(w));
+            for (std::string& w : editor::discForPlay(root, playDir(), engine).warnings)
+                r.warnings.push_back(std::move(w));
         return r;
     });
 }
@@ -334,9 +346,9 @@ void toggleRun(State& st, const editor::Document& doc) {
     std::vector<std::filesystem::path> files = editor::buildScenes(doc.projectRoot(), openSceneFile(doc));
     p.built = {};
     p.hwLaunch = launchOf(files, openSceneFile(doc));
-    p.hwBuild = std::async(std::launch::async, [files = std::move(files), open = openSceneFile(doc), scene = doc.scene(), root = doc.projectRoot()] {
-        return exportBuild(files, open, scene, root, hardwareDir());
-    });
+    p.hwBuild = std::async(std::launch::async,
+                           [files = std::move(files), open = openSceneFile(doc), scene = doc.scene(),
+                            root = doc.projectRoot()] { return exportBuild(files, open, scene, root, hardwareDir()); });
 }
 
 // Ctrl+B and the Export button: ask where the disc image goes, then build it.
@@ -361,9 +373,10 @@ void sendEdits(State& st, const editor::Document& doc) {
     p.sentRev = doc.revision();
     const unsigned gen = ++p.reloadGeneration;
     splash::Scene scene = p.players >= 2 ? editor::withLinkReporter(doc.scene(), linkReporterFile()) : doc.scene();
-    p.reload = std::async(std::launch::async, [scene = std::move(scene), root = doc.projectRoot(), gen, index = size_t(p.reloadIndex)] {
-        return editor::reloadForPlay(scene, root, playDir(), gen, index);
-    });
+    p.reload = std::async(std::launch::async,
+                          [scene = std::move(scene), root = doc.projectRoot(), gen, index = size_t(p.reloadIndex)] {
+                              return editor::reloadForPlay(scene, root, playDir(), gen, index);
+                          });
 }
 
 // Preview boot screen (the Disc section): a disc of the licence alone, booted
@@ -377,7 +390,8 @@ static std::filesystem::path licencePreviewDir() {
 
 // Scripted runs: "disc: licence preview <w>x<h> <status>" each time one ends.
 static void reportLicencePreview(const State::Play::LicencePreview& lp) {
-    scriptLine(nullptr, "disc: licence preview " + std::to_string(lp.width) + "x" + std::to_string(lp.height) + " " + lp.status);
+    scriptLine(nullptr,
+               "disc: licence preview " + std::to_string(lp.width) + "x" + std::to_string(lp.height) + " " + lp.status);
 }
 
 static void dropLicencePreview(State::Play::LicencePreview& lp) {
@@ -405,13 +419,14 @@ static unsigned uploadLicencePreview(int w, int h, const uint8_t* rgba) {
 
 // Simulated: the boot screen re-rendered in software (splash::simulateLicence,
 // no BIOS, no boot), redrawn only when the licence's sectors change.
-void simulateLicencePreview(State::Play::LicencePreview& lp, const std::filesystem::path& root, const std::string& licence,
-                                   bool noBios) {
+void simulateLicencePreview(State::Play::LicencePreview& lp, const std::filesystem::path& root,
+                            const std::string& licence, bool noBios) {
     std::string error;
     const std::vector<splash::LicenceSector> sectors = splash::resolveLicence(licence, root, error);
     std::vector<uint8_t> bytes;
     for (const splash::LicenceSector& s : sectors)
-        bytes.insert(bytes.end(), reinterpret_cast<const uint8_t*>(&s), reinterpret_cast<const uint8_t*>(&s) + sizeof s);
+        bytes.insert(bytes.end(), reinterpret_cast<const uint8_t*>(&s),
+                     reinterpret_cast<const uint8_t*>(&s) + sizeof s);
     if (lp.status == "simulated" && lp.licence == licence && bytes == lp.simSectors) return;
     lp.emu.stop();
     dropLicencePreview(lp);
@@ -518,8 +533,8 @@ void pollLicencePreview(State::Play::LicencePreview& lp) {
     } catch (const std::exception&) {
     }
     lp.status = "ok";
-    lp.message = "The BIOS's boot screen in pcsx-redux, " + std::to_string(img.width) + " x " + std::to_string(img.height) +
-                 ". The PCSX line is pcsx-redux's drive ID, not the licence.";
+    lp.message = "The BIOS's boot screen in pcsx-redux, " + std::to_string(img.width) + " x " +
+                 std::to_string(img.height) + ". The PCSX line is pcsx-redux's drive ID, not the licence.";
     reportLicencePreview(lp);
 }
 

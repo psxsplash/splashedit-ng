@@ -17,7 +17,8 @@ static ImU32 overlayCol(ImU32 c, unsigned a) { return (c & 0x00ffffffu) | (a << 
 std::string navRoomName(const splash::ExportStats& s, const splash::ExportStats::NavRegionInfo& info, bool scripted) {
     if (info.room < 0) return scripted ? "none" : "No room";
     if (s.navIslands) return (scripted ? "island-" : "Island ") + std::to_string(info.room);
-    const std::string name = size_t(info.room) < s.rooms.size() ? s.rooms[size_t(info.room)].name : "#" + std::to_string(info.room);
+    const std::string name =
+        size_t(info.room) < s.rooms.size() ? s.rooms[size_t(info.room)].name : "#" + std::to_string(info.room);
     return scripted ? name : "Room " + name;
 }
 
@@ -38,8 +39,8 @@ static void navOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec
         if (!ok) continue;
         const bool hot = int(i) == st.navRegion;
         dl->AddConvexPolyFilled(p.data(), (int)p.size(), overlayCol(kind::nav, hot ? 110 : 40));
-        dl->AddPolyline(p.data(), (int)p.size(), overlayCol(hot ? rgb(0xffffff) : kind::nav, hot ? 255 : 170), ImDrawFlags_Closed,
-                        hot ? 2.2f : 1.2f);
+        dl->AddPolyline(p.data(), (int)p.size(), overlayCol(hot ? rgb(0xffffff) : kind::nav, hot ? 255 : 170),
+                        ImDrawFlags_Closed, hot ? 2.2f : 1.2f);
     }
     // Edges the player can walk off (platform edges, walk-off zones), over
     // the outlines that share them.
@@ -76,7 +77,8 @@ static void navOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec
         nameRect("nav.label/" + std::to_string(i), lr);
         const bool hot = int(i) == st.navRegion;
         dl->AddRectFilled(lr.Min, lr.Max, hot ? overlayCol(kind::nav, 235) : rgb(0x0e1014, 200), 4.f);
-        dl->AddRect(lr.Min, lr.Max, overlayCol(kind::nav, (unsigned)(150 + 105 * h.hover)), 4.f, 0, 1.f + 0.6f * h.hover);
+        dl->AddRect(lr.Min, lr.Max, overlayCol(kind::nav, (unsigned)(150 + 105 * h.hover)), 4.f, 0,
+                    1.f + 0.6f * h.hover);
         textCentered(dl, lr, fonts().medium, type::caption, hot ? rgb(0x0e1014) : kind::nav, label.c_str());
         if (h.clicked) st.navRegion = int(i);
     }
@@ -102,7 +104,8 @@ static void agentOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImV
     };
     if (ag.hearingRange > 0) {
         const float h = ag.hearingRange;
-        const splash::Vec3 k[4] = {{c.x - h, c.y, c.z - h}, {c.x + h, c.y, c.z - h}, {c.x + h, c.y, c.z + h}, {c.x - h, c.y, c.z + h}};
+        const splash::Vec3 k[4] = {
+            {c.x - h, c.y, c.z - h}, {c.x + h, c.y, c.z - h}, {c.x + h, c.y, c.z + h}, {c.x - h, c.y, c.z + h}};
         ImVec2 p[4];
         bool ok = true;
         for (int i = 0; i < 4 && ok; i++) ok = view.project(toGl(k[i]), mn, sz, &p[i]);
@@ -131,11 +134,13 @@ static void agentOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImV
             // Filled as a fan from the centre (the shape need not be convex).
             for (size_t i = full ? 0 : 1; i + 1 < pts.size(); i++)
                 dl->AddTriangleFilled(cp, pts[i], pts[i + 1], overlayCol(kind::agent, 30));
-            dl->AddPolyline(pts.data(), int(pts.size()), overlayCol(kind::agent, 235), full ? 0 : ImDrawFlags_Closed, 1.8f);
+            dl->AddPolyline(pts.data(), int(pts.size()), overlayCol(kind::agent, 235), full ? 0 : ImDrawFlags_Closed,
+                            1.8f);
         }
         // Facing arrow.
         ImVec2 tip;
-        if (view.project(toGl(c + splash::Vec3{std::sin(yaw), 0, std::cos(yaw)} * std::min(1.0f, ag.visionRange)), mn, sz, &tip) &&
+        if (view.project(toGl(c + splash::Vec3{std::sin(yaw), 0, std::cos(yaw)} * std::min(1.0f, ag.visionRange)), mn,
+                         sz, &tip) &&
             view.project(toGl(c), mn, sz, &cp))
             dl->AddLine(cp, tip, overlayCol(kind::agent, 255), 2.4f);
     }
@@ -157,7 +162,8 @@ static void agentOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImV
 // mouse is over or drags.
 // A path's curve (core/path.cpp, the one the export bakes), brighter while
 // selected, with an arrow at its start pointing the way followers go.
-static void pathOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const splash::FlatObject& fo, bool hot) {
+static void pathOverlay(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const splash::FlatObject& fo,
+                        bool hot) {
     const splash::PathCurve c = splash::worldCurve(fo);
     if (c.dense.size() < 2) return;
     const ImU32 col = overlayCol(kind::path, hot ? 255 : 150);
@@ -193,11 +199,13 @@ void pathMarkers(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, 
         dl->AddCircleFilled(p, rad, overlayCol(kind::path, 235), 20);
         dl->AddCircle(p, rad, int(i) == hot ? rgb(0xffffff) : rgb(0x0e1014, 220), 20, int(i) == hot ? 2.f : 1.2f);
         const std::string t = std::to_string(i + 1);
-        dl->AddText(f.semibold, type::caption, p - measure(f.semibold, type::caption, t.c_str()) * 0.5f, rgb(0x0e1014), t.c_str());
+        dl->AddText(f.semibold, type::caption, p - measure(f.semibold, type::caption, t.c_str()) * 0.5f, rgb(0x0e1014),
+                    t.c_str());
     }
 }
 
-void agentMarkers(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const splash::AgentComponent& ag, int hot) {
+void agentMarkers(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const splash::AgentComponent& ag,
+                  int hot) {
     Fonts& f = fonts();
     for (size_t i = 0; i < ag.waypoints.size(); i++) {
         ImVec2 p;
@@ -215,7 +223,8 @@ void agentMarkers(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz,
 
 // The world bounds' corners of an object's mesh through its transform (the
 // exporter's world AABB); false without a mesh with bounds.
-static bool meshWorldBounds(const editor::Document& doc, const splash::FlatObject& fo, splash::Vec3* lo, splash::Vec3* hi) {
+static bool meshWorldBounds(const editor::Document& doc, const splash::FlatObject& fo, splash::Vec3* lo,
+                            splash::Vec3* hi) {
     const splash::MeshComponent& mc = *fo.object->mesh;
     if (mc.mesh.empty()) return false;
     const std::optional<splash::Bounds>& lb = localBounds(doc, mc.mesh);
@@ -223,7 +232,8 @@ static bool meshWorldBounds(const editor::Document& doc, const splash::FlatObjec
     if (const splash::Facing facing = splash::facingOf(*fo.object); facing != splash::Facing::None) {
         splash::Vec3 corners[8];
         for (int c = 0; c < 8; c++)
-            corners[c] = lb->center + splash::scale({c & 1 ? 1.f : -1.f, c & 2 ? 1.f : -1.f, c & 4 ? 1.f : -1.f}, lb->extents);
+            corners[c] =
+                lb->center + splash::scale({c & 1 ? 1.f : -1.f, c & 2 ? 1.f : -1.f, c & 4 ? 1.f : -1.f}, lb->extents);
         const splash::Bounds b = splash::facingBounds(facing, fo.localToWorld, corners, 8);
         *lo = b.min(), *hi = b.max();
         return true;
@@ -267,8 +277,8 @@ const SheetTex* sheetTexture(const editor::Document& doc, const splash::SpriteSh
 }
 }  // namespace
 
-void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const editor::Document& doc,
-                            const std::vector<splash::FlatObject>& shown) {
+void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz,
+                     const editor::Document& doc, const std::vector<splash::FlatObject>& shown) {
     namespace P = splash::particles;
     static std::map<std::string, ParticlePreview> previews;
     const auto ask = std::exchange(st.particleAsk, std::nullopt);
@@ -292,13 +302,16 @@ void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 
         const splash::ParticleEmitterComponent& pe = *fo.object->particles;
         const std::string& name = fo.object->name;
         const auto& sheets = doc.scene().spriteSheets;
-        const auto sit = std::find_if(sheets.begin(), sheets.end(), [&](const splash::SpriteSheet& s) { return s.name == pe.sheet; });
+        const auto sit = std::find_if(sheets.begin(), sheets.end(),
+                                      [&](const splash::SpriteSheet& s) { return s.name == pe.sheet; });
         ImVec2 origin;
         if (view.project(toGl(fo.localToWorld.position()), mn, sz, &origin))
             nameRect("vp.particles." + name, ImRect(origin - ImVec2(6, 6), origin + ImVec2(6, 6)));
         if (sit == sheets.end() || sit->cellW < 1 || sit->cellH < 1) continue;
         const bool pressed = ask && ask->first == name;
-        if (const auto it = previews.find(name); !st.particles && !pressed && (it == previews.end() || !it->second.asked)) continue;
+        if (const auto it = previews.find(name);
+            !st.particles && !pressed && (it == previews.end() || !it->second.asked))
+            continue;
         const splash::SpriteAnim* anim = nullptr;
         for (const splash::SpriteAnim& a : sit->anims)
             if (a.name == pe.anim) anim = &a;
@@ -350,15 +363,16 @@ void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 
             }
             P::runCommands(own, pv.posedBy, pv.posed, pv.posedFrame, frame);
             pv.posedFrame = frame;
-            scriptLine(("particles." + name).c_str(),
-                       "particle preview: " + name + " frame " + std::to_string(frame) + " live " + std::to_string(pv.posed.count));
+            scriptLine(("particles." + name).c_str(), "particle preview: " + name + " frame " + std::to_string(frame) +
+                                                          " live " + std::to_string(pv.posed.count));
         }
         const int want = int((now - pv.start) * P::kTicksPerSecond);
         // At most two seconds of catching up a frame (a long stall jumps).
         for (int steps = 0; pv.ticks < want && steps < 120; steps++, pv.ticks++) P::tick(r, pv.state);
         if (pv.ticks < want) pv.start = now - double(pv.ticks) / P::kTicksPerSecond;
         if (st.particles && !pv.state.playing && pv.state.count == 0) {
-            if (pv.idleSince < 0) pv.idleSince = now;
+            if (pv.idleSince < 0)
+                pv.idleSince = now;
             else if (now - pv.idleSince > 0.5) {
                 P::play(r, pv.state);
                 pv.idleSince = -1;
@@ -387,8 +401,8 @@ void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 
             for (int i = 0; i < 4 && ok; i++) ok = view.project(corners[i], mn, sz, &q.p[i]);
             if (!ok) continue;
             q.depth = (c.x - eye.x) * fwd.x + (c.y - eye.y) * fwd.y + (c.z - eye.z) * fwd.z;
-            const int cell = anim ? P::animCell(uint8_t(anim->firstFrame), uint8_t(anim->frameCount), uint8_t(anim->frameDuration),
-                                                anim->loop, p.age)
+            const int cell = anim ? P::animCell(uint8_t(anim->firstFrame), uint8_t(anim->frameCount),
+                                                uint8_t(anim->frameDuration), anim->loop, p.age)
                                   : pe.cell;
             if (st && st->width > 0 && st->height > 0) {
                 const float u = float((cell % cols) * sit->cellW), v = float((cell / cols) * sit->cellH);
@@ -399,7 +413,8 @@ void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 
                 q.tex = 0;
             }
             auto ch = [&](uint8_t a, uint8_t b) { return std::min(255, 2 * int(P::colorAt(a, b, p.age, r.lifetime))); };
-            q.col = IM_COL32(ch(r.startColor[0], r.endColor[0]), ch(r.startColor[1], r.endColor[1]), ch(r.startColor[2], r.endColor[2]), 255);
+            q.col = IM_COL32(ch(r.startColor[0], r.endColor[0]), ch(r.startColor[1], r.endColor[1]),
+                             ch(r.startColor[2], r.endColor[2]), 255);
             for (const ImVec2& pt : q.p) box.Add(pt);
             quads.push_back(q);
             drawn++;
@@ -407,11 +422,12 @@ void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 
         if (drawn) nameRect("vp.ptbox." + name, box);
         if (!driven && !pv.reported && pv.ticks >= 120) {
             pv.reported = true;
-            scriptLine(nullptr, "particle preview: " + name + " tick 120 live " + std::to_string(pv.state.count) + " drawn " +
-                                    std::to_string(drawn));
+            scriptLine(nullptr, "particle preview: " + name + " tick 120 live " + std::to_string(pv.state.count) +
+                                    " drawn " + std::to_string(drawn));
         }
     }
-    for (auto it = previews.begin(); it != previews.end();) it = seen.count(it->first) ? std::next(it) : previews.erase(it);
+    for (auto it = previews.begin(); it != previews.end();)
+        it = seen.count(it->first) ? std::next(it) : previews.erase(it);
     std::stable_sort(quads.begin(), quads.end(), [](const Quad& a, const Quad& b) { return a.depth > b.depth; });
     // Runs of one texture go under one filter switch (one draw call).
     for (size_t i = 0; i < quads.size();) {
@@ -421,12 +437,13 @@ void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 
             ui::addTextureImages(dl, [&] {
                 for (size_t k = i; k < j; k++) {
                     const Quad& q = quads[k];
-                    dl->AddImageQuad((ImTextureID)(intptr_t)q.tex, q.p[0], q.p[1], q.p[2], q.p[3], q.uv0, ImVec2(q.uv1.x, q.uv0.y),
-                                     q.uv1, ImVec2(q.uv0.x, q.uv1.y), q.col);
+                    dl->AddImageQuad((ImTextureID)(intptr_t)q.tex, q.p[0], q.p[1], q.p[2], q.p[3], q.uv0,
+                                     ImVec2(q.uv1.x, q.uv0.y), q.uv1, ImVec2(q.uv0.x, q.uv1.y), q.col);
                 }
             });
         } else {
-            for (size_t k = i; k < j; k++) dl->AddQuadFilled(quads[k].p[0], quads[k].p[1], quads[k].p[2], quads[k].p[3], quads[k].col);
+            for (size_t k = i; k < j; k++)
+                dl->AddQuadFilled(quads[k].p[0], quads[k].p[1], quads[k].p[2], quads[k].p[3], quads[k].col);
         }
         i = j;
     }
@@ -438,7 +455,7 @@ void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 
 // world bounds, the caster's own left out), shrinking and fading with height.
 // A silhouette: how the object's drawn triangles fall on that floor.
 SceneShadows sceneShadows(const editor::Document& doc, const std::vector<splash::FlatObject>& shown,
-                                         const std::optional<splash::ExportResult>& res) {
+                          const std::optional<splash::ExportResult>& res) {
     static const std::vector<std::vector<splash::Vec3>> noOutlines;
     static const std::vector<splash::ExportStats::NavRegionInfo> noInfo;
     const bool nav = res && res->ok();
@@ -469,28 +486,31 @@ SceneShadows sceneShadows(const editor::Document& doc, const std::vector<splash:
                 sun = splash::shadow::sunSlopes(shown);
                 size_t runtime = 0;
                 for (const splash::FlatObject& l : shown)
-                    if (l.object->light && l.activeInHierarchy && l.object->light->runtime && runtime++ < splash::shadow::kMaxLamps &&
-                        l.object->light->enabled)
+                    if (l.object->light && l.activeInHierarchy && l.object->light->runtime &&
+                        runtime++ < splash::shadow::kMaxLamps && l.object->light->enabled)
                         lamps.push_back({l.worldPosition, l.object->light->range, l.object->light->intensity});
             }
-            out.silhouettes.push_back({fo.object, oi,
-                                       splash::shadow::silhouetteFor(pos, lo.y, hi.y,
-                                                                     splash::shadow::silhouetteEdgeFade(hi.x - lo.x, hi.z - lo.z),
-                                                                     mc.shadowDarkness, outlines, info, lamps, sun)});
+            out.silhouettes.push_back(
+                {fo.object, oi,
+                 splash::shadow::silhouetteFor(pos, lo.y, hi.y,
+                                               splash::shadow::silhouetteEdgeFade(hi.x - lo.x, hi.z - lo.z),
+                                               mc.shadowDarkness, outlines, info, lamps, sun)});
             continue;
         }
         if (!boxesBuilt) {
             boxesBuilt = true;
             for (const splash::FlatObject& so : shown) {
                 splash::Vec3 lo, hi;
-                if (exported(so) && meshWorldBounds(doc, so, &lo, &hi)) boxes.push_back({so.object, {lo.x, hi.x, lo.z, hi.z, hi.y}});
+                if (exported(so) && meshWorldBounds(doc, so, &lo, &hi))
+                    boxes.push_back({so.object, {lo.x, hi.x, lo.z, hi.z, hi.y}});
             }
         }
         std::vector<splash::shadow::SupportBox> supports;
         for (const auto& [o, box] : boxes)
             if (o != fo.object) supports.push_back(box);
-        out.blobs.push_back({fo.object, splash::shadow::blobFor(pos, lo.y, hi.y, mc.shadowSize, mc.shadowDarkness, outlines, info,
-                                                          supports, splash::shadow::supportTolerance(gte))});
+        out.blobs.push_back(
+            {fo.object, splash::shadow::blobFor(pos, lo.y, hi.y, mc.shadowSize, mc.shadowDarkness, outlines, info,
+                                                supports, splash::shadow::supportTolerance(gte))});
     }
     return out;
 }
@@ -509,8 +529,9 @@ void shadowReport(viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const SceneShad
     for (const SceneBlob& sb : shadows.blobs) {
         const splash::shadow::Blob& b = sb.blob;
         lines += "shadow preview: " + sb.object->name + " floor " +
-                 (b.region >= 0 ? "R" + std::to_string(b.region) : std::string("bounds")) + " height " + fmtFixed(b.height) +
-                 " radius " + fmtFixed(b.radius) + " darkness " + std::to_string(int(std::lround(b.darkness * 255))) + "\n";
+                 (b.region >= 0 ? "R" + std::to_string(b.region) : std::string("bounds")) + " height " +
+                 fmtFixed(b.height) + " radius " + fmtFixed(b.radius) + " darkness " +
+                 std::to_string(int(std::lround(b.darkness * 255))) + "\n";
         if (!b.visible || !namedRectsOn()) continue;
         ImVec2 lo, hi;
         bool ok = view.project(toGl(b.centre), mn, sz, &lo);
@@ -531,8 +552,8 @@ void shadowReport(viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const SceneShad
 }
 
 // A circle around c: `u` and `v` are its two radii as vectors.
-static void ringOutline(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, splash::Vec3 c, splash::Vec3 u, splash::Vec3 v,
-                        ImU32 col, float thick) {
+static void ringOutline(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, splash::Vec3 c, splash::Vec3 u,
+                        splash::Vec3 v, ImU32 col, float thick) {
     constexpr int kSeg = 48;
     ImVec2 p[kSeg];
     bool ok[kSeg];
@@ -544,9 +565,9 @@ static void ringOutline(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVe
         if (ok[k] && ok[(k + 1) % kSeg]) dl->AddLine(p[k], p[(k + 1) % kSeg], col, thick);
 }
 
-void sceneOverlays(const editor::Document& doc, ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, const std::vector<splash::FlatObject>& flats,
-                          const std::vector<splash::FlatObject>& shown, const splash::Object* sel,
-                          const std::optional<splash::ExportResult>& res, State& st) {
+void sceneOverlays(const editor::Document& doc, ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz,
+                   const std::vector<splash::FlatObject>& flats, const std::vector<splash::FlatObject>& shown,
+                   const splash::Object* sel, const std::optional<splash::ExportResult>& res, State& st) {
     navOverlay(dl, view, mn, sz, st, res);
     // The Rooms a portal can join: the exported ones, as the exporter picks them.
     std::vector<const splash::FlatObject*> rooms;
@@ -559,13 +580,15 @@ void sceneOverlays(const editor::Document& doc, ImDrawList* dl, viewport::Ps1Vie
         if (fo.object->mesh && fo.object->mesh->hidden && fo.activeInHierarchy) {
             splash::Vec3 lo, hi;
             if (meshWorldBounds(doc, fo, &lo, &hi))
-                selectionOutline(dl, view, mn, sz, toGl(lo), toGl(hi), overlayCol(fo.object->collider ? kind::collider : kind::mesh, hot ? 255 : 170),
+                selectionOutline(dl, view, mn, sz, toGl(lo), toGl(hi),
+                                 overlayCol(fo.object->collider ? kind::collider : kind::mesh, hot ? 255 : 170),
                                  hot ? 2.0f : 1.5f);
         }
         if (fo.object->room) {
             splash::Vec3 lo, hi;
             splash::roomWorldBox(fo, &lo, &hi);
-            selectionOutline(dl, view, mn, sz, toGl(lo), toGl(hi), overlayCol(kind::room, hot ? 255 : 190), hot ? 2.0f : 1.5f);
+            selectionOutline(dl, view, mn, sz, toGl(lo), toGl(hi), overlayCol(kind::room, hot ? 255 : 190),
+                             hot ? 2.0f : 1.5f);
         }
         if (fo.object->portal) {
             // The opening, and once both rooms resolve an arrow along the
@@ -573,29 +596,35 @@ void sceneOverlays(const editor::Document& doc, ImDrawList* dl, viewport::Ps1Vie
             const splash::PortalComponent& pc = *fo.object->portal;
             const int a = splash::portalRoomIndex(rooms, pc.roomA), b = splash::portalRoomIndex(rooms, pc.roomB);
             const bool linked = a >= 0 && b >= 0 && a != b;
-            const splash::PortalFrame pf =
-                linked ? splash::portalFrameAtoB(fo, *rooms[size_t(a)], *rooms[size_t(b)]) : splash::portalWorldFrame(fo);
+            const splash::PortalFrame pf = linked ? splash::portalFrameAtoB(fo, *rooms[size_t(a)], *rooms[size_t(b)])
+                                                  : splash::portalWorldFrame(fo);
             const ImU32 col = overlayCol(kind::portal, hot ? 255 : 210);
             const float w = hot ? 2.0f : 1.5f;
             ImVec2 c[4];
             bool ok = true;
             const float sx[4] = {-1, 1, 1, -1}, sy[4] = {-1, -1, 1, 1};
             for (int k = 0; k < 4 && ok; k++)
-                ok = view.project(toGl(pf.center + pf.right * (pf.halfW * sx[k]) + pf.up * (pf.halfH * sy[k])), mn, sz, &c[k]);
+                ok = view.project(toGl(pf.center + pf.right * (pf.halfW * sx[k]) + pf.up * (pf.halfH * sy[k])), mn, sz,
+                                  &c[k]);
             if (ok) {
                 dl->AddConvexPolyFilled(c, 4, overlayCol(kind::portal, hot ? 60 : 35));
                 dl->AddPolyline(c, 4, col, ImDrawFlags_Closed, w);
             }
             if (linked) {
-                const float len = std::clamp(std::max(pf.halfW, pf.halfH), 0.5f, 2.0f), head = std::min(0.3f, len * 0.3f);
+                const float len = std::clamp(std::max(pf.halfW, pf.halfH), 0.5f, 2.0f),
+                            head = std::min(0.3f, len * 0.3f);
                 const splash::Vec3 tip = pf.center + pf.normal * len;
                 ImVec2 p0, p1, h0, h1;
                 if (view.project(toGl(pf.center), mn, sz, &p0) && view.project(toGl(tip), mn, sz, &p1)) {
                     dl->AddLine(p0, p1, col, w + 0.5f);
-                    if (view.project(toGl(tip - pf.normal * head + pf.up * head), mn, sz, &h0)) dl->AddLine(p1, h0, col, w + 0.5f);
-                    if (view.project(toGl(tip - pf.normal * head - pf.up * head), mn, sz, &h1)) dl->AddLine(p1, h1, col, w + 0.5f);
-                    if (view.project(toGl(tip - pf.normal * head + pf.right * head), mn, sz, &h0)) dl->AddLine(p1, h0, col, w + 0.5f);
-                    if (view.project(toGl(tip - pf.normal * head - pf.right * head), mn, sz, &h1)) dl->AddLine(p1, h1, col, w + 0.5f);
+                    if (view.project(toGl(tip - pf.normal * head + pf.up * head), mn, sz, &h0))
+                        dl->AddLine(p1, h0, col, w + 0.5f);
+                    if (view.project(toGl(tip - pf.normal * head - pf.up * head), mn, sz, &h1))
+                        dl->AddLine(p1, h1, col, w + 0.5f);
+                    if (view.project(toGl(tip - pf.normal * head + pf.right * head), mn, sz, &h0))
+                        dl->AddLine(p1, h0, col, w + 0.5f);
+                    if (view.project(toGl(tip - pf.normal * head - pf.right * head), mn, sz, &h1))
+                        dl->AddLine(p1, h1, col, w + 0.5f);
                 }
                 // Which side is which: A behind the opening, B past the arrow's tip.
                 Fonts& f = fonts();
@@ -607,13 +636,16 @@ void sceneOverlays(const editor::Document& doc, ImDrawList* dl, viewport::Ps1Vie
             }
         }
         // A Trigger's or Hit box's shape in its world bounds.
-        auto shapeOutline = [&](splash::TriggerShape shape, const splash::Vec3& lo, const splash::Vec3& hi, ImU32 base) {
+        auto shapeOutline = [&](splash::TriggerShape shape, const splash::Vec3& lo, const splash::Vec3& hi,
+                                ImU32 base) {
             const ImU32 col = overlayCol(base, hot ? 255 : 200);
             const float thick = hot ? 2.0f : 1.5f;
             const splash::Vec3 c = (lo + hi) * 0.5f, h = (hi - lo) * 0.5f;
             const splash::Vec3 x{h.x, 0, 0}, yy{0, h.y, 0}, z{0, 0, h.z};
             switch (shape) {
-                case splash::TriggerShape::Box: selectionOutline(dl, view, mn, sz, toGl(lo), toGl(hi), col, thick); break;
+                case splash::TriggerShape::Box:
+                    selectionOutline(dl, view, mn, sz, toGl(lo), toGl(hi), col, thick);
+                    break;
                 case splash::TriggerShape::Sphere:
                     ringOutline(dl, view, mn, sz, c, x, z, col, thick);
                     ringOutline(dl, view, mn, sz, c, x, yy, col, thick);
@@ -624,7 +656,8 @@ void sceneOverlays(const editor::Document& doc, ImDrawList* dl, viewport::Ps1Vie
                     ringOutline(dl, view, mn, sz, c + yy, x, z, col, thick);
                     for (const splash::Vec3& side : {x, x * -1.0f, z, z * -1.0f}) {
                         ImVec2 a, b;
-                        if (view.project(toGl(c + side - yy), mn, sz, &a) && view.project(toGl(c + side + yy), mn, sz, &b))
+                        if (view.project(toGl(c + side - yy), mn, sz, &a) &&
+                            view.project(toGl(c + side + yy), mn, sz, &b))
                             dl->AddLine(a, b, col, thick);
                     }
                     break;
@@ -643,7 +676,8 @@ void sceneOverlays(const editor::Document& doc, ImDrawList* dl, viewport::Ps1Vie
         if (fo.object->walkoff) {
             splash::Vec3 lo, hi;
             splash::walkoffWorldBox(fo, &lo, &hi);
-            selectionOutline(dl, view, mn, sz, toGl(lo), toGl(hi), overlayCol(kind::walkoff, hot ? 255 : 200), hot ? 2.0f : 1.5f);
+            selectionOutline(dl, view, mn, sz, toGl(lo), toGl(hi), overlayCol(kind::walkoff, hot ? 255 : 200),
+                             hot ? 2.0f : 1.5f);
         }
         if (fo.object->interactable && fo.object->interactable->radius > 0) {
             const splash::Vec3 c = fo.localToWorld.position();

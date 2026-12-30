@@ -1,9 +1,9 @@
-#include "editor/blocks_edit.hh"
-#include "editor/blocks/edit_internal.hh"
-
 #include <algorithm>
 #include <cmath>
 #include <iterator>
+
+#include "editor/blocks/edit_internal.hh"
+#include "editor/blocks_edit.hh"
 
 namespace editor::blk {
 
@@ -110,7 +110,9 @@ const Block* blockAt(const BlockScript& s, const Path& p) {
     return owner && size_t(last.index) < owner->args.size() ? &owner->args[size_t(last.index)] : nullptr;
 }
 
-Block* blockAt(BlockScript& s, const Path& p) { return const_cast<Block*>(blockAt(static_cast<const BlockScript&>(s), p)); }
+Block* blockAt(BlockScript& s, const Path& p) {
+    return const_cast<Block*>(blockAt(static_cast<const BlockScript&>(s), p));
+}
 
 namespace detail {
 std::vector<Block>* listOf(BlockScript& s, const Path& p) {
@@ -123,7 +125,8 @@ std::vector<Block>* listOf(BlockScript& s, const Path& p) {
 bool isLiteral(const Block& b) { return b.op == "number" || b.op == "text" || b.op == "bool"; }
 
 bool booleanSlot(std::string_view op, int arg) {
-    if (op == "if" || op == "if_else" || op == "while" || op == "repeat_until" || op == "wait_until" || op == "not") return arg == 0;
+    if (op == "if" || op == "if_else" || op == "while" || op == "repeat_until" || op == "wait_until" || op == "not")
+        return arg == 0;
     if (op == "and" || op == "or") return arg == 0 || arg == 1;
     return false;
 }
@@ -134,35 +137,61 @@ Block newBlock(std::string_view op) {
     const BlockSpec* spec = findBlockSpec(op);
     if (!spec) return b;
     switch (spec->field) {
-        case BlockField::Object: b.field = "self"; break;
-        case BlockField::Button: b.field = "CROSS"; break;
-        case BlockField::Bool: b.field = "true"; break;
-        case BlockField::Number: b.field = "0"; break;
-        case BlockField::Device: b.field = "mouse"; break;
-        case BlockField::Stick: b.field = "left x"; break;
-        case BlockField::Color: b.field = op == "flash" ? "#FFFFFF" : "#000000"; break;
-        default: break;
+        case BlockField::Object:
+            b.field = "self";
+            break;
+        case BlockField::Button:
+            b.field = "CROSS";
+            break;
+        case BlockField::Bool:
+            b.field = "true";
+            break;
+        case BlockField::Number:
+            b.field = "0";
+            break;
+        case BlockField::Device:
+            b.field = "mouse";
+            break;
+        case BlockField::Stick:
+            b.field = "left x";
+            break;
+        case BlockField::Color:
+            b.field = op == "flash" ? "#FFFFFF" : "#000000";
+            break;
+        default:
+            break;
     }
     auto num = [](const char* v) { return Block{"number", v, {}, {}}; };
     auto txt = [](const char* v) { return Block{"text", v, {}, {}}; };
     for (int i = 0; i < spec->args; i++) {
-        if (booleanSlot(op, i)) b.args.push_back(Block{});
-        else if (op == "log" || op == "join" || op == "load_scene") b.args.push_back(txt(""));
-        else if (op == "set_language") b.args.push_back(txt("en"));
-        else if (op == "set_ui_text") b.args.push_back(txt(""));
-        else if (op == "change_var" || op == "wait") b.args.push_back(num("1"));
-        else if (op == "repeat") b.args.push_back(num("10"));
-        else if (op == "play_cdda") b.args.push_back(num("2"));
-        else if (op == "random") b.args.push_back(num(i == 0 ? "1" : "10"));
-        else if (op == "fade_out" || op == "fade_in" || op == "flash") b.args.push_back(num("30"));
-        else if (op == "shake") b.args.push_back(num(i == 0 ? "8" : "15"));
-        else if (op == "letterbox") b.args.push_back(num(i == 0 ? "24" : "15"));
-        else b.args.push_back(num("0"));
+        if (booleanSlot(op, i))
+            b.args.push_back(Block{});
+        else if (op == "log" || op == "join" || op == "load_scene")
+            b.args.push_back(txt(""));
+        else if (op == "set_language")
+            b.args.push_back(txt("en"));
+        else if (op == "set_ui_text")
+            b.args.push_back(txt(""));
+        else if (op == "change_var" || op == "wait")
+            b.args.push_back(num("1"));
+        else if (op == "repeat")
+            b.args.push_back(num("10"));
+        else if (op == "play_cdda")
+            b.args.push_back(num("2"));
+        else if (op == "random")
+            b.args.push_back(num(i == 0 ? "1" : "10"));
+        else if (op == "fade_out" || op == "fade_in" || op == "flash")
+            b.args.push_back(num("30"));
+        else if (op == "shake")
+            b.args.push_back(num(i == 0 ? "8" : "15"));
+        else if (op == "letterbox")
+            b.args.push_back(num(i == 0 ? "24" : "15"));
+        else
+            b.args.push_back(num("0"));
     }
     b.bodies.resize(size_t(spec->bodies));
     return b;
 }
-
 
 // --- Undo -------------------------------------------------------------------------
 

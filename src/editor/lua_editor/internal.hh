@@ -16,8 +16,9 @@ inline bool isIdent(char c) { return std::isalnum((unsigned char)c) || c == '_';
 inline bool isCont(char c) { return ((unsigned char)c & 0xc0) == 0x80; }
 inline bool isSpace(char c) { return c == ' ' || c == '\t'; }
 
-inline const char* const kKeywords[] = {"and", "break", "do", "else", "elseif", "end", "false", "for", "function", "goto", "if",
-                                        "in", "local", "nil", "not", "or", "repeat", "return", "then", "true", "until", "while"};
+inline const char* const kKeywords[] = {"and",      "break",  "do",   "else", "elseif", "end",  "false", "for",
+                                        "function", "goto",   "if",   "in",   "local",  "nil",  "not",   "or",
+                                        "repeat",   "return", "then", "true", "until",  "while"};
 
 inline bool isKeyword(std::string_view w) {
     for (const char* k : kKeywords)

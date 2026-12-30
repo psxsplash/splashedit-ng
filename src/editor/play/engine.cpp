@@ -1,6 +1,3 @@
-#include "editor/play.hh"
-#include "editor/play/internal.hh"
-
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
@@ -14,6 +11,8 @@
 
 #include "disc.hh"
 #include "editor/luadebug.hh"
+#include "editor/play.hh"
+#include "editor/play/internal.hh"
 #include "editor/project.hh"
 #include "editor/tv_preview.hh"
 #include "scene.hh"
@@ -44,9 +43,12 @@ fs::path overlayEngine(const fs::path& engine, bool perf, bool rooms, bool nolog
     dropSuffix(stem, {"-nologo"});
     dropSuffix(stem, {"-perf-rooms", "-perf", "-rooms"});
     std::string want = stem;
-    if (perf && rooms) want += "-perf-rooms";
-    else if (perf) want += "-perf";
-    else if (rooms) want += "-rooms";
+    if (perf && rooms)
+        want += "-perf-rooms";
+    else if (perf)
+        want += "-perf";
+    else if (rooms)
+        want += "-rooms";
     if (nologo) want += "-nologo";
     if (want == plain) return engine;
     fs::path name = fromUtf8(want);
@@ -90,7 +92,8 @@ fs::path engineFor(const PlayTools& t, std::string* note) {
     if (note) note->clear();
     const fs::path logo = overlayEngine(t.psxsplash, t.overlayPerf, t.overlayRooms);
     if (t.bootLogo || logo.empty()) return logo;
-    return logoFallback(logo, overlayEngine(t.psxsplash, t.overlayPerf, t.overlayRooms, true), "The psxsplash build", note);
+    return logoFallback(logo, overlayEngine(t.psxsplash, t.overlayPerf, t.overlayRooms, true), "The psxsplash build",
+                        note);
 }
 
 fs::path discEngineFor(const fs::path& disc, bool bootLogo, std::string* note) {
@@ -102,16 +105,21 @@ fs::path discEngineFor(const fs::path& disc, bool bootLogo, std::string* note) {
 
 std::string engineLoaderNote(const splash::EngineInfo& info, const fs::path& exe, bool disc) {
     if (!disc && info.kind == splash::EngineKind::Cdrom)
-        return utf8(exe.filename()) + " is the CD-ROM build of psxsplash (LOADER=cdrom). Play and Run on hardware "
+        return utf8(exe.filename()) +
+               " is the CD-ROM build of psxsplash (LOADER=cdrom). Play and Run on hardware "
                "load the scene over PCdrv, so it stops on the boot logo: use psxsplash.ps-exe from running xmake in "
                "psxsplash (or a make build without LOADER=cdrom).";
     if (disc && info.kind == splash::EngineKind::Pcdrv)
-        return utf8(exe.filename()) + " is the PCdrv build of psxsplash. A disc image needs the CD-ROM build, "
-               "psxsplash-cdrom.ps-exe from running xmake in psxsplash (or make LOADER=cdrom), or it stops on the boot logo.";
+        return utf8(exe.filename()) +
+               " is the PCdrv build of psxsplash. A disc image needs the CD-ROM build, "
+               "psxsplash-cdrom.ps-exe from running xmake in psxsplash (or make LOADER=cdrom), or it stops on the boot "
+               "logo.";
     return {};
 }
 
-std::string engineLoaderNote(const fs::path& exe, bool disc) { return engineLoaderNote(splash::engineInfo(exe), exe, disc); }
+std::string engineLoaderNote(const fs::path& exe, bool disc) {
+    return engineLoaderNote(splash::engineInfo(exe), exe, disc);
+}
 
 const splash::EngineInfo& EngineInfoCache::get(const fs::path& exe) {
     std::error_code ec;
@@ -167,9 +175,12 @@ RelayWire relayWire(const PlayTools& t) {
 // "The psxsplash build", naming the overlays it is asked to have.
 static std::string engineWhat(const PlayTools& t) {
     std::string s = "The psxsplash build";
-    if (t.overlayPerf && t.overlayRooms) s += " with the performance and room debug overlays";
-    else if (t.overlayPerf) s += " with the performance overlay";
-    else if (t.overlayRooms) s += " with the room debug overlay";
+    if (t.overlayPerf && t.overlayRooms)
+        s += " with the performance and room debug overlays";
+    else if (t.overlayPerf)
+        s += " with the performance overlay";
+    else if (t.overlayRooms)
+        s += " with the room debug overlay";
     return s;
 }
 
@@ -181,7 +192,8 @@ std::string engineVersionNote(const fs::path& engine, const fs::path& dir) {
         if (name.rfind("scene_", 0) != 0 || e.path().extension() != ".splashpack") continue;
         std::ifstream f(e.path(), std::ios::binary);
         unsigned char h[4] = {};
-        if (f.read(reinterpret_cast<char*>(h), 4) && h[0] == 'S' && h[1] == 'P') pack = std::max(pack, h[2] | h[3] << 8);
+        if (f.read(reinterpret_cast<char*>(h), 4) && h[0] == 'S' && h[1] == 'P')
+            pack = std::max(pack, h[2] | h[3] << 8);
     }
     if (pack == 0) return {};
     const std::optional<int> newest = splash::engineInfo(engine).newestSplashpack;
@@ -201,18 +213,22 @@ std::vector<std::string> missingTools(const PlayTools& t) {
     std::vector<std::string> out;
     std::error_code ec;
     auto need = [&](const fs::path& p, const char* what) {
-        if (p.empty()) out.push_back(std::string(what) + " is not set.");
-        else if (!fs::is_regular_file(p, ec)) out.push_back(std::string(what) + " not found: " + utf8(p));
+        if (p.empty())
+            out.push_back(std::string(what) + " is not set.");
+        else if (!fs::is_regular_file(p, ec))
+            out.push_back(std::string(what) + " not found: " + utf8(p));
     };
     need(t.redux, "pcsx-redux");
-    if (t.psxsplash.empty()) need(t.psxsplash, "The psxsplash build (.ps-exe)");
+    if (t.psxsplash.empty())
+        need(t.psxsplash, "The psxsplash build (.ps-exe)");
     else {
         const size_t before = out.size();
         need(engineFor(t), engineWhat(t).c_str());
         // A psxsplash built by hand: the overlay build is a separate file beside it.
         if (out.size() > before && (t.overlayPerf || t.overlayRooms))
             out.back() += std::string(". Running xmake in psxsplash builds it under that name (with make: build with") +
-                          (t.overlayPerf ? " FPSOVERLAY=1 MEMOVERLAY=1 PROFILER=1" : "") + (t.overlayRooms ? " ROOMDEBUG=1" : "") +
+                          (t.overlayPerf ? " FPSOVERLAY=1 MEMOVERLAY=1 PROFILER=1" : "") +
+                          (t.overlayRooms ? " ROOMDEBUG=1" : "") +
                           " and save it under that name), or turn the overlay off in the Build menu.";
     }
     if (!t.bios.empty() && !fs::is_regular_file(t.bios, ec)) out.push_back("BIOS not found: " + utf8(t.bios));
@@ -222,16 +238,20 @@ std::vector<std::string> missingTools(const PlayTools& t) {
 std::vector<std::string> missingDiscTools(const PlayTools& t) {
     std::vector<std::string> out;
     std::error_code ec;
-    if (t.disc.empty()) out.push_back("The psxsplash disc build (.ps-exe) is not set.");
-    else if (!fs::is_regular_file(t.disc, ec)) out.push_back("The psxsplash disc build not found: " + utf8(t.disc));
+    if (t.disc.empty())
+        out.push_back("The psxsplash disc build (.ps-exe) is not set.");
+    else if (!fs::is_regular_file(t.disc, ec))
+        out.push_back("The psxsplash disc build not found: " + utf8(t.disc));
     return out;
 }
 
 std::vector<std::string> missingHardwareTools(const PlayTools& t) {
     std::vector<std::string> out;
     std::error_code ec;
-    if (t.psxsplash.empty()) out.push_back("The psxsplash build (.ps-exe) is not set.");
-    else if (!fs::is_regular_file(engineFor(t), ec)) out.push_back(engineWhat(t) + " not found: " + utf8(engineFor(t)));
+    if (t.psxsplash.empty())
+        out.push_back("The psxsplash build (.ps-exe) is not set.");
+    else if (!fs::is_regular_file(engineFor(t), ec))
+        out.push_back(engineWhat(t) + " not found: " + utf8(engineFor(t)));
     if (t.port.empty()) out.push_back("No serial port is set.");
     return out;
 }
