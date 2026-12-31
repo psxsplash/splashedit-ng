@@ -234,6 +234,7 @@ void sceneTree(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
             if (ctx.filter.empty()) doc.toggleExpanded(root);
         } else {
             doc.select(std::nullopt);
+            if (st.scripts.uiShown()) st.scripts.showScene();
         }
     }
     if (!st.treeDragging && h.hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
