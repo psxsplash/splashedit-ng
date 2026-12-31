@@ -447,7 +447,7 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
     }
     if (namedRectsOn()) {
         char z[64];
-        std::snprintf(z, sizeof z, "scene view: zoom %d%% at %.3f %.3f", int(std::lround(st.pictureZoom.zoom * 100)),
+        std::snprintf(z, sizeof z, "picture: zoom %d%% at %.3f %.3f", int(std::lround(st.pictureZoom.zoom * 100)),
                       double(st.pictureZoom.x), double(st.pictureZoom.y));
         scriptLine("view.zoom", z);
     }

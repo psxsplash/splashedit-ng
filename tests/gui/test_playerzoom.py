@@ -23,7 +23,7 @@ def test_playerzoom(editor, check, keep):
         text = r.stdout + r.stderr
         check(name + ': every control was drawn', 'no such control drawn' not in text, text[-400:])
         ctl = {m[0]: tuple(map(int, m[1:])) for m in re.findall(r'^control (\S+) at (-?\d+),(-?\d+) (-?\d+),(-?\d+)$', text, re.M)}
-        zoom = re.findall(r'^scene view: zoom (\d+)% at (\S+) (\S+)$', text, re.M)
+        zoom = re.findall(r'^picture: zoom (\d+)% at (\S+) (\S+)$', text, re.M)
         picked = re.findall(r'^selection: .*?all=(.*)$', text, re.M)
         state = (int(zoom[-1][0]), float(zoom[-1][1]), float(zoom[-1][2])) if zoom else None
         return read_png_rgb(out), ctl, state, picked[-1] if picked else ''
