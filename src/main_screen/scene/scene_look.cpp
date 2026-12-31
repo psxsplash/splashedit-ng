@@ -328,6 +328,8 @@ void treeObjects(TreeCtx& c, const std::vector<splash::Object>& objs, editor::Ob
                     c.st.treeAnchor = path;
                 }
                 c.selectedHere = true;
+                // The UI tab shows nothing of an object: the click brings the Scene tab (#555).
+                if (c.st.scripts.uiShown()) c.st.scripts.showScene();
             }
         }
         const bool modifiers = ImGui::GetIO().KeyCtrl || ImGui::GetIO().KeyShift;

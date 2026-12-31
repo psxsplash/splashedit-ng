@@ -192,6 +192,19 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
         dl->AddRect(game.Min, game.Max, rgb(0xffffff, 40));
         nameRect("vp.playerframe", game);
     }
+    // The canvases, in the game's 4:3 frame whatever the camera (#555).
+    const int uiShow = st.play.tools.uiOverlay;
+    if (uiShow) {
+        const editor::PlayerFrame fit =
+            editor::playerFrame(editor::kDefaultProjectionH, r.GetWidth() / std::max(r.GetHeight(), 1.0f));
+        const ImVec2 c = r.GetCenter(), half(r.GetWidth() * fit.fracW * 0.5f, r.GetHeight() * fit.fracH * 0.5f);
+        const ImRect frame(c - half, c + half);
+        const bool alone = uiShow == 2;
+        if (alone) dl->AddRectFilled(r.Min, r.Max, color::base, radius::window);
+        if (alone) st.uiOverlay.backdrop(dl, doc, frame);
+        st.uiOverlay.draw(dl, doc, frame);
+        nameRect("vp.uiframe", frame);
+    }
 
     ImVec2 mn = r.Min, sz = r.GetSize();
     nameRect("vp.view", r);
@@ -271,6 +284,22 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
         st.cullBack = !st.cullBack;
     if (iconButton("wire", wireR, icon::squareDashed, st.wireframe, st.wireframe ? "Wireframe: on" : "Wireframe: off"))
         st.wireframe = !st.wireframe;
+    // The canvases over the view (#555): each click the next of the three.
+    ImRect uiBox(ImVec2(faces.Max.x + space::sm, p.y), ImVec2(faces.Max.x + space::sm + 34, p.y + 32));
+    dl->AddRectFilled(uiBox.Min, uiBox.Max, rgb(0x0e1014, 210), radius::button + 2);
+    dl->AddRect(uiBox.Min, uiBox.Max, rgb(0xffffff, 14), radius::button + 2);
+    const ImRect uiR(uiBox.Min + ImVec2(2, 2), uiBox.Max - ImVec2(2, 2));
+    nameRect("vp.ui", uiR);
+    const char* const uiIcons[3] = {icon::eyeOff, icon::layers, icon::layoutTemplate};
+    const char* const uiTips[3] = {"UI: hidden. Click to show it over the scene.",
+                                   "UI: over the scene. Click to show the UI only.",
+                                   "UI only. Click to hide the UI and show the scene."};
+    if (iconButton("viewui", uiR, uiIcons[uiShow], uiShow != 0, uiTips[uiShow])) {
+        st.play.tools.uiOverlay = (uiShow + 1) % 3;
+        if (!st.play.settingsFile.empty()) editor::savePlayTools(st.play.settingsFile, st.play.tools);
+    }
+    // With the UI alone the scene is not seen: nothing of its own is drawn or picked.
+    const bool uiAlone = uiShow == 2;
 
     // Right side: view mode and camera.
     float segW = 0;
@@ -303,12 +332,13 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
             view.setOrtho(cam == 1);
         }
     }
-    if (st.playerView) {
+    if (st.playerView && !uiAlone) {
         // The projection H the view uses (Camera.SetH), with the horizontal
         // field of view it gives on the 320-wide screen.
         const std::string hl = editor::projectionHLabel(st.projH);
         const float lw = measure(f.medium, type::label, "H 1024  \xc2\xb7  000.0\xc2\xb0").x;
-        const float pw = 150 + space::md + lw + space::md * 2;
+        constexpr float resetW = 24;
+        const float pw = 150 + space::md + lw + space::md * 2 + resetW;
         // Bottom right, clear of the axis widget and the bottom-left chip.
         const ImRect pill(ImVec2(r.Max.x - space::md - pw, r.Max.y - space::md - 30),
                           ImVec2(r.Max.x - space::md, r.Max.y - space::md));
@@ -333,8 +363,20 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
                 "Projection H (Camera.SetH): the distance to the screen in pixels. "
                 "The engine starts at %d. Kept for this project in the editor, not in the scene.",
                 editor::kDefaultProjectionH);
-        if (ImGui::IsItemDeactivated() && !st.play.prefDir.empty() && !doc.projectRoot().empty())
-            editor::saveProjectionH(st.play.prefDir / "player-view.cfg", doc.projectRoot(), st.projH);
+        const auto keepH = [&] {
+            if (!st.play.prefDir.empty() && !doc.projectRoot().empty())
+                editor::saveProjectionH(st.play.prefDir / "player-view.cfg", doc.projectRoot(), st.projH);
+        };
+        if (ImGui::IsItemDeactivated()) keepH();
+        const ImRect reset(ImVec2(pill.Max.x - space::sm - resetW, pill.Min.y + 3),
+                           ImVec2(pill.Max.x - space::sm, pill.Max.y - 3));
+        nameRect("vp.projh.reset", reset);
+        char resetTip[64];
+        std::snprintf(resetTip, sizeof resetTip, "Back to the engine's H, %d", editor::kDefaultProjectionH);
+        if (iconButton("projhreset", reset, icon::restart, false, resetTip)) {
+            st.projH = editor::kDefaultProjectionH;
+            keepH();
+        }
         text(dl, ImVec2(track.Max.x + space::md, centerY(f.medium, type::label, pill.Min.y, pill.Max.y)), f.medium,
              type::label, color::text, hl.c_str());
         nameRect("vp.projh.label", ImRect(ImVec2(track.Max.x + space::md, pill.Min.y), pill.Max));
@@ -350,7 +392,7 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
         }
     }
     st.viewMode = segmented("viewmode", ImVec2(rp.x + camW + space::sm, p.y + 2), {"PS1", "Clean"}, st.viewMode, &w);
-    axisWidget(dl, ImVec2(r.Max.x - 52, r.Min.y + 96), view);
+    if (!uiAlone) axisWidget(dl, ImVec2(r.Max.x - 52, r.Min.y + 96), view);
 
     // Bottom-left chip describing what the edit view is showing.
     // The PS1 look's own line count (`lines` above): 640 x 480i for a 640x480 scene.
@@ -364,11 +406,24 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
                          : std::string("Player view  ·  no active PSXPlayer in the scene");
         info = playerInfo.c_str();
     }
+    if (uiAlone) info = "UI only";
     ImVec2 is = measure(f.regular, type::caption, info);
     ImRect chip(ImVec2(r.Min.x + space::md, r.Max.y - space::md - 24),
                 ImVec2(r.Min.x + space::md + is.x + 20, r.Max.y - space::md));
     dl->AddRectFilled(chip.Min, chip.Max, rgb(0x0e1014, 190), radius::pill);
     textCentered(dl, chip, f.regular, type::caption, color::textDim, info);
+
+    if (uiAlone) {
+        // What a drag or a stroke did so far stays, as one undo step.
+        if (st.gizmo.handle >= 0) {
+            doc.endMerge();
+            st.gizmo.handle = -1;
+        }
+        if (st.paintStroke.active) editor::endPaintStroke(st.paintStroke, doc);
+        dl->ChannelsMerge();
+        ImGui::PopClipRect();
+        return;
+    }
 
     // A tool switch (W/E/R) mid-drag ends the drag; what it did so far stays as one undo step.
     if (st.gizmo.handle >= 0 && st.gizmo.tool != st.tool) {

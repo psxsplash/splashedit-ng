@@ -72,6 +72,8 @@ struct PlayTools {
     int gameOverlay = 0, gameCrop = 0;
     bool gameFps = false;
     bool uiSafeArea = false, uiBorders = true;
+    // The canvases over the Scene view (#555): 0 hidden, 1 scene and UI, 2 UI only.
+    int uiOverlay = 0;
     // Where the Game view and Play's output show (#345): gameEveryTab keeps
     // the Game view beside the UI, Tilemap and script tabs too (off: on the
     // Scene tab only); consoleDocked shows the output in a Console tab of
@@ -79,6 +81,9 @@ struct PlayTools {
     bool gameEveryTab = true, consoleDocked = false;
     // How high the bottom dock is, whichever tab is in front (#524).
     float dockHeight = 220;
+    // The widths of the Scene panel and the Inspector, dragged at their inner
+    // edge (#555); these are their first widths.
+    float treeWidth = 272, inspectorWidth = 352;
     // The Game view, the output, the Scene, the Inspector, the Project panel,
     // the Timeline and the Scene view in OS windows of their own (#345,
     // editor/panel_window.hh): out or not, and where each window was.

@@ -44,6 +44,7 @@
 #include "editor/vertex_paint.hh"
 #include "emulator.h"
 #include "game_view.h"
+#include "main_screen/viewport/ui_overlay.hh"
 #include "player.hh"
 #include "unity_import.hh"
 #include "unitymath.hh"
@@ -668,6 +669,8 @@ struct State {
     ui::CanvasView canvasView;
     // The Tilemap tab: the tile painter.
     ui::TilemapView tilemapView;
+    // The canvases over the Scene view (#555).
+    mainscreen::UiOverlay uiOverlay;
     std::filesystem::path scriptsProject;  // the project they belong to
     unsigned scriptsAssets = 0;            // doc.assetsId() the tabs last matched disk at
     // The Interactable section's Event row: whether the object's script
@@ -719,7 +722,7 @@ struct State {
     // The Console tab: where it was placed this frame, and whether Play ran
     // last frame (a new Play raises it).
     ImRect consoleRect;
-    bool dockDragged = false;  // the dock's height changed since it was last saved
+    bool layoutDragged = false;  // the dock's height or a column's width changed since it was last saved
     bool consoleWasRunning = false;
     bool timelineWasOpen = false;  // to raise the Timeline tab when something opens it
     unsigned timelineShows = 0;

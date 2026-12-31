@@ -193,7 +193,6 @@ std::optional<std::string> Document::openPrefab(const std::string& prefab) {
     *this = Document();
     m_project = outer->m_project;
     m_importWarnings = outer->m_importWarnings;
-    m_projectFiles = outer->m_projectFiles;
     m_sceneFile = fs::path(prefab);
     m_stem = m_sceneFile.stem().string();
     m_prefabFile = prefab;

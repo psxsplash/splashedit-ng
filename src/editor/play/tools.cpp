@@ -115,6 +115,8 @@ PlayTools loadPlayTools(const fs::path& file) {
             t.uiSafeArea = value == "1";
         else if (key == "ui_borders")
             t.uiBorders = value != "0";
+        else if (key == "ui_overlay")
+            t.uiOverlay = value == "1" ? 1 : value == "2" ? 2 : 0;
         else if (key == "scale_lock")
             t.scaleLock = value == "1";
         else if (key == "snap_steps") {
@@ -134,6 +136,9 @@ PlayTools loadPlayTools(const fs::path& file) {
         else if (key == "dock_height") {
             std::istringstream number(value);
             if (float v; number >> v && v > 0) t.dockHeight = v;
+        } else if (key == "tree_width" || key == "inspector_width") {
+            std::istringstream number(value);
+            if (float v; number >> v && v > 0) (key == "tree_width" ? t.treeWidth : t.inspectorWidth) = v;
         } else if (key == "play_devices") {
             const std::vector<std::string> names = commaList(value);
             for (size_t i = 0; i < names.size() && i < t.input.device.size(); ++i)
@@ -179,11 +184,14 @@ bool savePlayTools(const fs::path& file, const PlayTools& t) {
         << "game_fps=" << (t.gameFps ? 1 : 0) << "\n"
         << "ui_safe_area=" << (t.uiSafeArea ? 1 : 0) << "\n"
         << "ui_borders=" << (t.uiBorders ? 1 : 0) << "\n"
+        << "ui_overlay=" << t.uiOverlay << "\n"
         << "scale_lock=" << (t.scaleLock ? 1 : 0) << "\n"
         << "snap_steps=" << t.snapSteps.move << "," << t.snapSteps.turn << "," << t.snapSteps.scale << "\n"
         << "game_every_tab=" << (t.gameEveryTab ? 1 : 0) << "\n"
         << "console_docked=" << (t.consoleDocked ? 1 : 0) << "\n"
-        << "dock_height=" << t.dockHeight << "\n";
+        << "dock_height=" << t.dockHeight << "\n"
+        << "tree_width=" << t.treeWidth << "\n"
+        << "inspector_width=" << t.inspectorWidth << "\n";
     for (int k = 0; k < kDetachPanels; ++k)
         out << detachPanelName(DetachPanel(k)) << "_detached=" << (t.window(DetachPanel(k)).detached ? 1 : 0) << "\n";
     for (int k = 0; k < kDetachPanels; ++k)

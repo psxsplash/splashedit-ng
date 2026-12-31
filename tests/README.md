@@ -1189,7 +1189,7 @@ tree's rows are `tree.<object name>`). Needs a display.
 `gui/test_treescroll.py` adds 80 objects (Filler 1 to Filler 80) to a copy of the courtyard example, more
 than the Scene panel fits. The last row starts below the visible rows (`treelist.panel`); the wheel
 over them brings it into view and a click selects it (the run prints `selected: <name>`); a row
-scrolled up under the filter field (`treesearch`), or one under the Assets footer, does not take a
+scrolled up under the filter field (`treesearch`) does not take a
 click there; a row dragged to the bottom edge and held scrolls the list; `--select` of the last
 object scrolls its row into view at startup; and with the last group (Deep Group) closed and the
 list back at the top, picking its child from its viewport marker (`vp.marker.Deep Child`) opens the
@@ -1347,7 +1347,7 @@ reference along. Delete is refused on a used file and moves an unused one into t
 `.trash/1/` after the prompt; Ctrl+Z brings it back. Opening a project empties a `.trash/<n>/`
 older than 30 days (and keeps a newer one), saying so in the status bar. The chevron folds the
 panel and View > Project opens it again; it points up while the panel is folded (the panel opens
-upward) and down while it is open, and so does the scene panel's Assets row (read off the screenshot).
+upward) and down while it is open (read off the screenshot).
 A right-click on a folder of the panel's tree (rows named `assets.tree/<folder>`, the root
 `assets.tree/.`) opens that folder's menu, as its grid tile does: its Rename renames `meshes`, the
 scene's references along. On the root it opens the grid's menu for the root: New folder, with the

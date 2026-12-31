@@ -108,7 +108,6 @@ class Document {
     const std::filesystem::path& projectRoot() const { return m_project; }
     const std::string& sceneStem() const { return m_stem; }
     int objectCount() const { return m_objectCount; }
-    int projectFileCount() const { return m_projectFiles; }
     // Bumped whenever the scene changes (load, edit, undo, redo), so the
     // viewport can tell when to rebuild its vertex buffer.
     unsigned revision() const { return m_revision; }
@@ -431,7 +430,6 @@ class Document {
     std::filesystem::path m_sceneFile;
     std::string m_stem;
     int m_objectCount = 0;
-    int m_projectFiles = 0;
     unsigned m_revision = 0;
     unsigned m_loadId = 0;
     unsigned m_assetsId = 0;

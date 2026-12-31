@@ -189,11 +189,10 @@ void sceneTree(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
         y = bar.Max.y + space::sm;
     }
 
-    ImRect foot(ImVec2(r.Min.x, r.Max.y - 40), r.Max);
-    // The rows scroll between the filter (or the prefab bar) and the footer.
+    // The rows scroll between the filter (or the prefab bar) and the panel's foot.
     // The wheel over them, the thumb, and a row dragged near an edge move them,
     // clamped to last frame's rows before they are drawn and to this frame's after.
-    const ImRect list(ImVec2(r.Min.x, y), ImVec2(r.Max.x, foot.Min.y));
+    const ImRect list(ImVec2(r.Min.x, y), ImVec2(r.Max.x, r.Max.y - space::xs));
     nameRect("treelist.panel", list);  // for --scroll-to
     const float listH = list.GetHeight();
     const ImGuiIO& io = ImGui::GetIO();
@@ -234,6 +233,7 @@ void sceneTree(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
             if (ctx.filter.empty()) doc.toggleExpanded(root);
         } else {
             doc.select(std::nullopt);
+            if (st.scripts.uiShown()) st.scripts.showScene();
         }
     }
     if (!st.treeDragging && h.hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Right)) {
@@ -359,21 +359,6 @@ void sceneTree(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
         }
     }
     treeMenu(st, doc);
-
-    // Footer: the project's folder; a click shows or hides the Project panel.
-    dl->AddLine(ImVec2(foot.Min.x + 1, foot.Min.y), ImVec2(foot.Max.x - 1, foot.Min.y), color::border);
-    std::string files = std::to_string(doc.projectFileCount()) + (doc.projectFileCount() == 1 ? " file" : " files");
-    TreeRow assets{0,
-                   st.assets.open ? icon::folderOpen : icon::folder,
-                   kind::folder,
-                   "Assets",
-                   files.c_str(),
-                   true,
-                   st.assets.open};
-    assets.opensUp = true;  // the Project panel rises from the bottom of the window
-    const ImRect assetsRow(ImVec2(foot.Min.x + 6, foot.Min.y + 7), ImVec2(foot.Max.x - 6, foot.Max.y - 7));
-    nameRect("scene.assets", assetsRow);
-    if (treeRow("assets", assetsRow, assets).clicked) toggleProjectTab(st);
 }
 
 void selectionOutline(ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz, viewport::Vec3 a, viewport::Vec3 b,

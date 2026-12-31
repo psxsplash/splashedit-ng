@@ -350,17 +350,14 @@ Hit treeRow(const char* id, ImRect r, const TreeRow& row, bool* visibilityClicke
     ImU32 dimmed = faint ? color::textFaint : row.labelColor ? row.labelColor : color::text;
     if (row.hasChildren)
         text(dl, ImVec2(x, centerY(f.medium, type::label, r.Min.y, r.Max.y)), f.medium, type::label, color::textFaint,
-             row.expanded  ? icon::chevronDown
-             : row.opensUp ? icon::chevronUp
-                           : icon::chevronRight);
+             row.expanded ? icon::chevronDown : icon::chevronRight);
     x += 16;
     if (row.icon) {
         text(dl, ImVec2(x, centerY(f.medium, type::icon, r.Min.y, r.Max.y)), f.medium, type::icon - 1,
              faint ? color::textFaint : row.iconColor, row.icon);
         x += 22;
     }
-    text(dl, ImVec2(x, centerY(f.regular, type::body, r.Min.y, r.Max.y)), row.selected ? f.medium : f.regular,
-         type::body, dimmed, row.label);
+    const float labelX = x;
     float right = r.Max.x - space::sm;
     // Visibility toggle shows on hover, or always when the object is hidden.
     if (visibilityClicked && (rowHover > 0.01f || row.hidden)) {
@@ -375,11 +372,29 @@ Hit treeRow(const char* id, ImRect r, const TreeRow& row, bool* visibilityClicke
              color::warn, icon::warning);
         right -= 22;
     }
+    // The label ends before what is at the right: cut with "...", and where
+    // the meta would leave it next to nothing, the meta goes instead.
+    ImFont* labelFont = row.selected ? f.medium : f.regular;
+    const float labelW = measure(labelFont, type::body, row.label).x;
     if (row.meta) {
-        ImVec2 s = measure(f.regular, type::caption, row.meta);
-        text(dl, ImVec2(right - s.x, centerY(f.regular, type::caption, r.Min.y, r.Max.y)), f.regular, type::caption,
-             color::textFaint, row.meta);
+        const ImVec2 s = measure(f.regular, type::caption, row.meta);
+        constexpr float kLeastLabel = 56;
+        if (right - s.x - space::sm - labelX >= std::min(labelW, kLeastLabel)) {
+            text(dl, ImVec2(right - s.x, centerY(f.regular, type::caption, r.Min.y, r.Max.y)), f.regular, type::caption,
+                 color::textFaint, row.meta);
+            if (namedRectsOn())
+                nameRect(std::string("row.meta/") + row.label,
+                         ImRect(ImVec2(right - s.x, r.Min.y), ImVec2(right, r.Max.y)));
+            right -= s.x + space::sm;
+        }
     }
+    const std::string label = fit(labelFont, type::body, row.label, std::max(0.0f, right - labelX));
+    text(dl, ImVec2(labelX, centerY(f.regular, type::body, r.Min.y, r.Max.y)), labelFont, type::body, dimmed,
+         label.c_str());
+    if (namedRectsOn())
+        nameRect(std::string("row.label/") + row.label,
+                 ImRect(ImVec2(labelX, r.Min.y),
+                        ImVec2(labelX + measure(labelFont, type::body, label.c_str()).x, r.Max.y)));
     return h;
 }
 
