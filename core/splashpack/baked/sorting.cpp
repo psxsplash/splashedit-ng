@@ -118,9 +118,10 @@ std::vector<Pose> cameraViews(const BakedExport& bk, size_t triangles) {
     for (size_t i = 0; i < stand.size(); i += std::max<size_t>(step, 1))
         eyes.push_back(toGte(stand[i].at, gte) + Vec3{0, up, 0});
     constexpr float kTurn = 6.2831853f;
+    const float sceneH = float(bk.scene.settings.projectionH);
     for (const Vec3& e : eyes)
         for (int y = 0; y < kYaws; y++)
-            for (float pitch : {0.f, kTurn / 16}) views.push_back({{e, kTurn * float(y) / kYaws, pitch}});
+            for (float pitch : {0.f, kTurn / 16}) views.push_back({{e, kTurn * float(y) / kYaws, pitch, sceneH}});
     for (const Cutscene& c : bk.scene.cutscenes) {
         const CutsceneTrack *pos = nullptr, *rot = nullptr, *lens = nullptr;
         for (const CutsceneTrack& t : c.tracks) {
@@ -137,7 +138,7 @@ std::vector<Pose> cameraViews(const BakedExport& bk, size_t triangles) {
                 if (k.frame >= from) frames.insert(k.frame);
         for (int f : frames) {
             const Vec3 r = trackAt(*rot, f) * (kTurn / 360.f);
-            View v{toGte(trackAt(*pos, f), gte), r.y, r.x};
+            View v{toGte(trackAt(*pos, f), gte), r.y, r.x, sceneH};
             if (lens && f >= firstKey(*lens)) v.h = std::clamp(trackAt(*lens, f).x, 1.f, 1024.f);
             views.push_back({v, true});
         }

@@ -102,11 +102,13 @@ struct StickFigure {
 };
 StickFigure playerStickFigure(const splash::FlatObject& fo);
 
-// The Player view's H is a preview setting, not part of the scene: stored per
+// The Player view starts from the scene's H (SceneSettings::projectionH); its
+// slider tries another one out, an editor setting and not the scene's: stored per
 // project in the editor's own preferences, `file` holding lines of
-// "<h>\t<project path>". Missing file, project or a bad value read as
-// kDefaultProjectionH; saving rewrites the file with this project's line
-// replaced (false when it cannot be written).
+// "<h>\t<project path>". 0 means no try-out: the scene's H. Missing file, project
+// or a bad value read as 0, and so does a saved 120, what reset used to write.
+// Saving rewrites the file with this project's line replaced, or dropped for 0
+// (false when it cannot be written).
 int loadProjectionH(const std::filesystem::path& file, const std::filesystem::path& project);
 bool saveProjectionH(const std::filesystem::path& file, const std::filesystem::path& project, int h);
 

@@ -148,6 +148,14 @@ false); a `room` component's `reverb` (while the camera is in the room; none = t
 `trigger` component's `reverb` (while the player is in the box; none = not a reverb zone, the
 smallest such zone wins); an `audio` component's `reverbSend` (the clip feeds the reverb, true).
 
+### Field of view: `settings.projectionH`
+
+The projection distance H psxsplash starts the scene with, 1 to 1024, written only when not 120 (the
+engine's own, 90 degrees tall). The editor shows it in degrees; the export refuses a value outside
+the range. `Camera.SetH`, a Fixed camera and a cutscene's Camera H change it while playing. A scene
+left at 120 starts at what an earlier scene's `Camera.SetH` set, unless a scene in between had its
+own value.
+
 ### Ambient: `settings.ambient`
 
 `[r, g, b]`, 0..1, written only when not black (the default). The colour every Baked vertex starts

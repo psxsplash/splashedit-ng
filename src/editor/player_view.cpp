@@ -161,11 +161,11 @@ std::vector<std::pair<int, std::string>> readLines(const std::filesystem::path& 
 }  // namespace
 
 int loadProjectionH(const std::filesystem::path& file, const std::filesystem::path& project) {
-    if (file.empty() || project.empty()) return kDefaultProjectionH;
+    if (file.empty() || project.empty()) return 0;
     const std::string key = projectKey(project);
     for (const auto& [h, p] : readLines(file))
-        if (p == key) return h;
-    return kDefaultProjectionH;
+        if (p == key) return h == kDefaultProjectionH ? 0 : h;
+    return 0;
 }
 
 bool saveProjectionH(const std::filesystem::path& file, const std::filesystem::path& project, int h) {
@@ -174,7 +174,7 @@ bool saveProjectionH(const std::filesystem::path& file, const std::filesystem::p
     std::vector<std::pair<int, std::string>> lines = readLines(file);
     lines.erase(std::remove_if(lines.begin(), lines.end(), [&](const auto& l) { return l.second == key; }),
                 lines.end());
-    lines.emplace_back(clampH(h), key);
+    if (h) lines.emplace_back(clampH(h), key);
     std::ofstream out(file, std::ios::binary | std::ios::trunc);
     if (!out) return false;
     for (const auto& [v, p] : lines) out << v << '\t' << p << '\n';

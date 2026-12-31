@@ -163,6 +163,7 @@ Scene loadScene(const fs::path& file) {
         s.settings.bumpAllocatorSize = st.value("bumpAllocatorSize", 0);
         s.settings.streamWorld = st.value("streamWorld", false);
         s.settings.edgeFade = st.value("edgeFade", true);
+        s.settings.projectionH = st.value("projectionH", kSceneDefaultH);
         s.settings.reverb = readReverb(st, "settings");
         s.settings.cdReverb = st.value("cdReverb", false);
         if (st.contains("videoMode")) s.settings.videoMode = enumFrom(st["videoMode"], kVideoModes);
@@ -179,6 +180,7 @@ Scene loadScene(const fs::path& file) {
         std::erase_if(s.settings.extra, [](const auto& e) { return e.first == "memCard"; });
         // Nor is an explicit "edgeFade": true (the default).
         std::erase_if(s.settings.extra, [](const auto& e) { return e.first == "edgeFade"; });
+        std::erase_if(s.settings.extra, [](const auto& e) { return e.first == "projectionH"; });
         // Nor an explicit black "ambient" (the default).
         std::erase_if(s.settings.extra, [](const auto& e) { return e.first == "ambient"; });
         // Nor are the defaults spelled out: "reverb": "off", "cdReverb": false.

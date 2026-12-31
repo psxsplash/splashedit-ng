@@ -88,7 +88,11 @@ struct State {
     editor::PictureZoom pictureZoom;
     bool pictureZoomable = false;
     std::optional<LookFrom> lookFrom;  // the Scene view goes there on its next frame
-    int projH = 120;
+    int projH = 0;                     // the slider's try-out; 0: the scene's own H
+    // The scene's H last seen, and in which load of which scene: an edit of it
+    // drops the try-out.
+    int projHScene = 0;
+    unsigned projHSceneLoad = 0;
     std::filesystem::path projHProject;
     bool projHLoaded = false;
     bool framePrefab = false;  // frame the whole prefab once it is drawn

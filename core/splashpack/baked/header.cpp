@@ -129,7 +129,8 @@ void writeHeader(BakedExport& bk) {
     w.u16(uint16_t(scene.settings.sceneType));
     w.u16(uint16_t(triggers.size()));
     w.u16(0);  // world collision mesh count (removed)
-    w.u16(0);  // world collision tri count (removed)
+    // The starting projection H, 0 = the engine's 120 (was worldCollisionTriCount).
+    w.u16(scene.settings.projectionH == kSceneDefaultH ? 0 : uint16_t(scene.settings.projectionH));
     w.u16(uint16_t(nav.regions.size()));
     w.u16(uint16_t(nav.portals.size()));
     {
