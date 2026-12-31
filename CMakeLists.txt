@@ -473,6 +473,7 @@ add_executable(splashedit
     src/main_screen/viewport/game_panel.cpp
     src/main_screen/viewport/overlays.cpp
     src/main_screen/viewport/preview_paint.cpp
+    src/main_screen/viewport/ui_overlay.cpp
     src/main_screen/viewport/view_input.cpp
     src/main_screen/viewport/viewport_panel.cpp
     src/main_screen/viewport/viewport_panel_tools.cpp

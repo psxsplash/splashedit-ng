@@ -72,6 +72,8 @@ struct PlayTools {
     int gameOverlay = 0, gameCrop = 0;
     bool gameFps = false;
     bool uiSafeArea = false, uiBorders = true;
+    // The canvases over the Scene view (#555): 0 hidden, 1 scene and UI, 2 UI only.
+    int uiOverlay = 0;
     // Where the Game view and Play's output show (#345): gameEveryTab keeps
     // the Game view beside the UI, Tilemap and script tabs too (off: on the
     // Scene tab only); consoleDocked shows the output in a Console tab of

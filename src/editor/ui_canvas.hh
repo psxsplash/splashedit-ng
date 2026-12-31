@@ -349,9 +349,20 @@ std::vector<uint32_t> renderSample(const splash::Scene& scene, Assets& assets, c
 // exactly as the GPU does; over a pixel nothing drew, on 8-bit channels with
 // `backdrop[pixel]` (0xAABBGGRR, w x h; without one, `background`), the
 // element's colour widened from 5 bits, and that pixel comes out opaque.
+// With `layers`, blends over a pixel nothing drew are not computed (the pixel
+// stays `background`, which should be 0): each is given out as a layer for the
+// caller to composite, in order, over a picture it does not hold (the Scene
+// view's, #555). Draw the layers first, the returned image over them.
+struct BlendLayer {
+    splash::UIBlend blend;  // Half, Add, Subtract or AddQuarter
+    // Premultiplied, w x h; 0 where the layer draws nothing, or empty for a
+    // layer that draws nothing at all. Half: half the colour, alpha 0x80 (over).
+    // Add and AddQuarter: the colour to add. Subtract: the colour to take away.
+    std::vector<uint32_t> px;
+};
 std::vector<uint32_t> render(const splash::Scene& scene, const std::vector<bool>& show, Screen s, Assets& assets,
                              uint32_t background, std::vector<uint8_t>* covered = nullptr, int* tilemapTiles = nullptr,
-                             const std::vector<uint32_t>* backdrop = nullptr);
+                             const std::vector<uint32_t>* backdrop = nullptr, std::vector<BlendLayer>* layers = nullptr);
 
 }  // namespace uic
 }  // namespace editor

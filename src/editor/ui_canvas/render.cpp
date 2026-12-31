@@ -150,6 +150,26 @@ struct Frame {
     uint32_t background = 0;
     // The blend put() draws with: the element's, for one that can blend.
     splash::UIBlend blend = splash::UIBlend::Opaque;
+    // When set, blends over nothing drawn are not computed here: they are
+    // handed out as layers (see BlendLayer), `depth` of them at each pixel.
+    std::vector<BlendLayer>* layers = nullptr;
+    std::vector<uint8_t> depth;
+    void putLayer(size_t i, uint16_t c) {
+        if (depth.empty()) depth.assign(px.size(), 0);
+        const size_t at = size_t(depth[i]) * 4 + size_t(blend) - 1;
+        if (depth[i] < 255) depth[i]++;
+        while (layers->size() <= at) layers->push_back({splash::UIBlend(layers->size() % 4 + 1), {}});
+        std::vector<uint32_t>& out = (*layers)[at].px;
+        if (out.empty()) out.assign(px.size(), 0);
+        uint32_t v = 0;
+        for (int k = 0; k < 3; k++) {
+            uint32_t ch = widen5((c >> (5 * k)) & 31);
+            if (blend == splash::UIBlend::Half) ch /= 2;
+            if (blend == splash::UIBlend::AddQuarter) ch /= 4;
+            v |= ch << (8 * k);
+        }
+        out[i] = v | (blend == splash::UIBlend::Half ? 0x80000000u : 0xff000000u);
+    }
     void put(int x, int y, uint16_t c) {
         if (x < 0 || y < 0 || x >= s.w || y >= s.h) return;
         const size_t i = size_t(y) * size_t(s.w) + size_t(x);
@@ -161,6 +181,9 @@ struct Frame {
             int ch[3];
             for (int k = 0; k < 3; k++) ch[k] = blendChannel(blend, (px[i] >> (5 * k)) & 31, (c >> (5 * k)) & 31, 31);
             px[i] = uint16_t(ch[0] | (ch[1] << 5) | (ch[2] << 10));
+        } else if (layers) {
+            putLayer(i, c);
+            cov[i] = 2;
         } else {
             // Over the backdrop the editor shows (not a PS1 frame): the same
             // math on 8-bit channels, the element's colour widened from 5 bits.
@@ -360,11 +383,12 @@ std::vector<uint32_t> renderSample(const splash::Scene& scene, Assets& assets, c
 
 std::vector<uint32_t> render(const splash::Scene& scene, const std::vector<bool>& show, Screen s, Assets& assets,
                              uint32_t background, std::vector<uint8_t>* covered, int* tilemapTiles,
-                             const std::vector<uint32_t>* backdrop) {
+                             const std::vector<uint32_t>* backdrop, std::vector<BlendLayer>* layers) {
     Frame f{
         s, std::vector<uint16_t>(size_t(s.w) * size_t(s.h), 0), std::vector<uint8_t>(size_t(s.w) * size_t(s.h), 0), {}};
     f.backdrop = backdrop;
     f.background = background;
+    f.layers = layers;
     // The renderer draws the tiles, then sprites, then the UI: the map is under every canvas.
     if (tilemapTiles) *tilemapTiles = drawTilemap(f, scene, assets);
     std::vector<int> order;
@@ -468,7 +492,7 @@ std::vector<uint32_t> render(const splash::Scene& scene, const std::vector<bool>
     for (size_t i = 0; i < f.px.size(); i++) {
         if (!f.cov[i]) continue;
         if (f.cov[i] == 2) {
-            out[i] = f.over[i];
+            if (!layers) out[i] = f.over[i];
             f.cov[i] = 1;
             continue;
         }
