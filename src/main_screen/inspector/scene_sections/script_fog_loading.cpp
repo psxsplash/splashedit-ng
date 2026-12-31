@@ -167,6 +167,22 @@ void sceneFogSection(SceneInspector& cx) {
         nameRect("scene.edgefade", edgeSw);
         if (toggle("edgefadeon", edgeSw, set.edgeFade))
             doc.editSettings([](splash::SceneSettings& s) { s.edgeFade = !s.edgeFade; });
+        // The H psxsplash loads the scene with (scenemanager.cpp InitializeScene).
+        const float fovNow = splash::fovForH(set.projectionH);
+        v = row(
+            "lfov", "Field of view",
+            "How tall the view is when the scene starts, in degrees (stored as the projection distance H; 90 is "
+            "H 120). Camera.SetH, a Fixed camera and a cutscene's Camera H change it while playing. A scene left "
+            "at 90 starts at what an earlier scene's Camera.SetH set, unless a scene in between had its own value.");
+        nameRect("scene.fov", v);
+        const std::string hUnit = "deg  \xc2\xb7  H " + std::to_string(set.projectionH);
+        float fv = fovNow;
+        fe = numberField("fov", v, fmtShort(fovNow, 1).c_str(), hUnit.c_str(), 0, nullptr, &fv);
+        if (fe.changed) {
+            const int h = splash::hForFov(std::clamp(fv, 10.f, 170.f));
+            doc.editSettings([h](splash::SceneSettings& s) { s.projectionH = h; }, "fov");
+        }
+        if (fe.done) doc.endMerge();
         // psxsplash reverb.hh: the preset wherever no Room or reverb zone sets one.
         static const std::string sceneReverbTip = reverbTip(
             "SPU reverb wherever no Room or trigger zone sets its own. The largest preset the scene uses keeps "

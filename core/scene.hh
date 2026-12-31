@@ -570,6 +570,9 @@ constexpr size_t kMemCardFilenameMax = 20;
 // y 0..479) and fill rate (a frame must finish within one field).
 enum class VideoMode : uint8_t { W320x240 = 0, W640x480i = 1 };
 
+constexpr int kSceneDefaultH = 120;  // psxsplash camera.hh m_projH
+constexpr int kSceneMaxH = 1024;     // Camera.SetH's range
+
 struct SceneSettings {
     float gteScaling = 100.f;
     VideoMode videoMode = VideoMode::W320x240;
@@ -584,6 +587,10 @@ struct SceneSettings {
     // when nearer), so nothing pops in at the edge. Saved only when off: a
     // scene without the key reads as on.
     bool edgeFade = true;
+    // The projection distance (Camera.SetH) psxsplash starts the scene with:
+    // the field of view. 120 is the engine's own and is not saved; the engine
+    // takes 1..1024 and the export refuses the rest.
+    int projectionH = kSceneDefaultH;
     // Reverb preset (core/reverb.hh) where no room or zone sets one, and
     // whether CD music feeds the reverb too. Saved only when not the default.
     int reverb = 0;

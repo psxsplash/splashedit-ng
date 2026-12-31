@@ -137,6 +137,46 @@ void testSceneRendering() {
 // existed (no key), saved only when off, one undo step, and written to the
 // splashpack header byte after the fog density (psxsplash renderFlags bit 0).
 // Its fade pass needs the same bump room as fog's.
+// The starting field of view (settings.projectionH): 120 is neither saved nor
+// exported, another H goes to the header's u16 at byte 42 and nothing else in
+// the pack moves, and the export refuses what psxsplash does not take.
+void testSceneFieldOfView() {
+    namespace fs = std::filesystem;
+    const fs::path project = fs::path(SPLASHEDIT_SOURCE_DIR) / "examples" / "courtyard";
+    const fs::path dir = g_outDir / "fov";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    splash::Scene s = splash::loadScene(project / "courtyard.scene");
+    CHECK(s.settings.projectionH == 120);
+    splash::saveScene(s, dir / "plain.scene");
+    CHECK(fileBytes(dir / "plain.scene").find("projectionH") == std::string::npos);
+    auto pack = [&](int h, splash::ExportResult& res) {
+        splash::Scene sc = s;
+        sc.settings.projectionH = h;
+        res = splash::exportSplashpack(sc, project, dir / "scene.splashpack");
+        return fileBytes(dir / "scene.splashpack");
+    };
+    auto at42 = [](const std::string& p) { return int(uint8_t(p[42])) | int(uint8_t(p[43])) << 8; };
+    splash::ExportResult a, b, c;
+    const std::string plain = pack(120, a);
+    std::string wide = pack(300, b);
+    CHECK(a.ok() && b.ok() && plain.size() > 44 && wide.size() == plain.size());
+    if (plain.size() > 44 && wide.size() == plain.size()) {
+        CHECK(at42(plain) == 0 && at42(wide) == 300);
+        wide[42] = wide[43] = 0;
+        CHECK(wide == plain);
+    }
+    for (int bad : {0, -3, 1025}) {
+        pack(bad, c);
+        CHECK(!c.ok());
+    }
+    s.settings.projectionH = 300;
+    splash::saveScene(s, dir / "wide.scene");
+    CHECK(fileBytes(dir / "wide.scene").find("\"projectionH\": 300") != std::string::npos);
+    const splash::Scene back = splash::loadScene(dir / "wide.scene");
+    CHECK(back.settings.projectionH == 300 && back.settings.extra.empty());
+}
+
 void testSceneEdgeFade() {
     namespace fs = std::filesystem;
     CHECK(splash::SceneSettings{}.edgeFade);
@@ -740,6 +780,7 @@ TEST(Document, testMerge) { testMerge(); }
 TEST(Document, testSettings) { testSettings(); }
 TEST(Document, testSceneRendering) { testSceneRendering(); }
 TEST(Document, testSceneEdgeFade) { testSceneEdgeFade(); }
+TEST(Document, testSceneFieldOfView) { testSceneFieldOfView(); }
 TEST(Document, testReverb) { testReverb(); }
 TEST(Document, testAudioDistances) { testAudioDistances(); }
 TEST(Document, testRenderPeak) { testRenderPeak(); }

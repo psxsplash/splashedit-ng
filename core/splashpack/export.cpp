@@ -57,6 +57,12 @@ namespace splashpack_detail {
 
 ExportResult exportSplashpackPaths(const Scene& scene, const fs::path& root, const fs::path& out,
                                    const ExportOptions& options, const StringsBake& sb) {
+    if (const int h = scene.settings.projectionH; h < 1 || h > kSceneMaxH) {
+        ExportResult res;
+        res.errors.push_back("field of view: projectionH " + std::to_string(h) +
+                             " is outside 1 to 1024, what psxsplash takes");
+        return res;
+    }
     // A name the generated Lua could not carry fails before any script compiles.
     if (std::vector<std::string> bad = timelineEventProblems(scene.timelineEvents); !bad.empty()) {
         ExportResult res;

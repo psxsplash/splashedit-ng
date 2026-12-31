@@ -223,14 +223,19 @@ void testPlayerViewHStore() {
     fs::create_directories(dir);
     const fs::path file = dir / "player-view.cfg";
     const fs::path a = dir / "projA", b = dir / "projB";
-    CHECK(editor::loadProjectionH(file, a) == editor::kDefaultProjectionH);  // no file yet
+    CHECK(editor::loadProjectionH(file, a) == 0);  // no file yet: the scene's H
     CHECK(editor::saveProjectionH(file, a, 200));
     CHECK(editor::saveProjectionH(file, b, 64));
     CHECK(editor::loadProjectionH(file, a) == 200 && editor::loadProjectionH(file, b) == 64);
     CHECK(editor::loadProjectionH(file, a / "") == 200);  // a trailing separator is the same project
     CHECK(editor::saveProjectionH(file, a, 5000));        // clamped to Camera.SetH's 1..1024
     CHECK(editor::loadProjectionH(file, a) == 1024 && editor::loadProjectionH(file, b) == 64);
-    CHECK(editor::loadProjectionH(file, dir / "projC") == editor::kDefaultProjectionH);
+    CHECK(editor::loadProjectionH(file, dir / "projC") == 0);
+    // 0 drops the try-out, and the 120 an earlier reset saved is none either.
+    CHECK(editor::saveProjectionH(file, b, 0));
+    CHECK(editor::loadProjectionH(file, b) == 0 && editor::loadProjectionH(file, a) == 1024);
+    CHECK(editor::saveProjectionH(file, b, 120));
+    CHECK(editor::loadProjectionH(file, b) == 0);
     CHECK(!editor::saveProjectionH(dir / "missing" / "x.cfg", a, 100));
     std::error_code ec;
     fs::remove_all(dir, ec);
