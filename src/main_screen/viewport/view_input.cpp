@@ -140,6 +140,47 @@ static void alignWithView(editor::Document& doc, const viewport::Ps1View& view,
     });
 }
 
+// The wheel and the pan drag on the picture itself, for the zoom.
+static void zoomWheel(State& st, ImRect r) {
+    ImGuiIO& io = ImGui::GetIO();
+    if (io.MouseWheel == 0) return;
+    const ImVec2 at = (io.MousePos - r.Min) / r.GetSize();
+    st.pictureZoom.wheel(at.x, at.y, io.MouseWheel);
+}
+
+static void zoomDrag(State& st, ImRect r) {
+    const ImVec2 d = ImGui::GetIO().MouseDelta / r.GetSize();
+    st.pictureZoom.drag(d.x, d.y);
+}
+
+// With the UI alone nothing of the scene takes the mouse: only the zoom does.
+void pictureInput(State& st, ImRect r) {
+    ImGuiContext& g = *GImGui;
+    const ImGuiID id = ImGui::GetID("##picture");
+    ImGui::SetCursorScreenPos(r.Min);
+    ImGui::ItemSize(r.GetSize());
+    ImGui::ItemAdd(r, id);
+    const bool hovered = ImGui::ItemHoverable(r, id, 0);
+    if (hovered && g.ActiveId == 0)
+        for (int b : {0, 2})
+            if ((b == 2 || st.tool == 0) && ImGui::IsMouseClicked(b)) {
+                ImGui::SetActiveID(id, g.CurrentWindow);
+                ImGui::FocusWindow(g.CurrentWindow);
+                st.vpButton = b;
+                break;
+            }
+    if (g.ActiveId == id && st.vpButton >= 0) {
+        if (ImGui::IsMouseDown(st.vpButton)) {
+            zoomDrag(st, r);
+            if (st.pictureZoom.zoomed()) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeAll);
+        } else {
+            ImGui::ClearActiveID();
+            st.vpButton = -1;
+        }
+    }
+    if (hovered) zoomWheel(st, r);
+}
+
 // Mouse and keys over the viewport, registered after the overlays so the
 // toolbars, icons and gizmo take the mouse first. Unity's Scene view
 // controls: RMB looks around, and with it held WASD/QE fly (Shift faster,
@@ -181,7 +222,8 @@ void viewportInput(State& st, ImRect r, editor::Document& doc, viewport::Ps1View
             if (st.vpDragged && (d.x != 0 || d.y != 0)) {
                 if (mode == Look) view.lookAround(d.x, d.y);
                 if (mode == Orbit) view.orbit(d.x, d.y);
-                if (mode == Pan) view.pan(d.x, d.y, r.GetHeight());
+                if (mode == Pan && st.pictureZoomable) zoomDrag(st, r);
+                if (mode == Pan && !st.pictureZoomable) view.pan(d.x, d.y, r.GetHeight());
                 if (mode == Zoom) view.dolly((std::fabs(d.x) > std::fabs(d.y) ? -d.x : d.y) * 0.03f);
                 moved = mode == Pan || mode == Look;  // orbit and zoom keep a Shift+F follow
             }
@@ -234,7 +276,12 @@ void viewportInput(State& st, ImRect r, editor::Document& doc, viewport::Ps1View
             st.flyHeld = 0;
         }
     }
-    if (hovered && io.MouseWheel != 0 && mode != Look) view.dolly(io.MouseWheel);
+    if (hovered && io.MouseWheel != 0 && mode != Look) {
+        if (st.pictureZoomable)
+            zoomWheel(st, r);
+        else
+            view.dolly(io.MouseWheel);
+    }
 
     // Shift+F follow: stays on until the camera is panned or flown, or the selection changes.
     const void* selId = nullptr;

@@ -52,7 +52,12 @@ Vec3 Ps1View::eye() const {
 }
 
 float Ps1View::worldPerPixel(float depth, float panelH) const {
-    return 2 * (m_ortho ? distance() : depth) * std::tan(m_fovY * 0.5f) / std::max(panelH, 1.0f);
+    return 2 * (m_ortho ? distance() : depth) * std::tan(m_fovY * 0.5f) / (std::max(panelH, 1.0f) * m_zoom.zoom);
+}
+
+void Ps1View::picture(ImVec2 panelMin, ImVec2 panelSize, ImVec2* min, ImVec2* size) const {
+    *min = ImVec2(panelMin.x + m_zoom.x * panelSize.x, panelMin.y + m_zoom.y * panelSize.y);
+    *size = ImVec2(panelSize.x * m_zoom.zoom, panelSize.y * m_zoom.zoom);
 }
 
 float Ps1View::distance() const {
@@ -60,7 +65,9 @@ float Ps1View::distance() const {
     return std::sqrt(dot(d, d));
 }
 
-void Ps1View::ray(ImVec2 screen, ImVec2 mn, ImVec2 sz, Vec3* origin, Vec3* dir) const {
+void Ps1View::ray(ImVec2 screen, ImVec2 panelMin, ImVec2 panelSize, Vec3* origin, Vec3* dir) const {
+    ImVec2 mn, sz;
+    picture(panelMin, panelSize, &mn, &sz);
     Vec3 s, u, f;
     basis(&s, &u, &f);
     float nx = (screen.x - mn.x) / sz.x * 2 - 1;
@@ -182,7 +189,9 @@ bool Ps1View::sceneBounds(Vec3* lo, Vec3* hi) const {
     return true;
 }
 
-bool Ps1View::project(Vec3 p, ImVec2 mn, ImVec2 sz, ImVec2* out) const {
+bool Ps1View::project(Vec3 p, ImVec2 panelMin, ImVec2 panelSize, ImVec2* out) const {
+    ImVec2 mn, sz;
+    picture(panelMin, panelSize, &mn, &sz);
     const float* m = m_viewProj.m;
     float x = m[0] * p.x + m[4] * p.y + m[8] * p.z + m[12];
     float y = m[1] * p.x + m[5] * p.y + m[9] * p.z + m[13];

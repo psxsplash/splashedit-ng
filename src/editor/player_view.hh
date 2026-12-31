@@ -48,6 +48,21 @@ struct PlayerFrame {
 };
 PlayerFrame playerFrame(int h, float aspect);
 
+// The finished picture of the Player view, enlarged in its panel: the wheel
+// zooms about the pointer and a drag moves it. The camera does not change.
+// The picture always covers the panel. All in fractions of the panel, so a
+// resize keeps the same part in view.
+struct PictureZoom {
+    static constexpr float kMax = 8, kStep = 1.25f;  // kStep per wheel notch
+    float zoom = 1;
+    float x = 0, y = 0;  // the picture's top left corner, in [1 - zoom, 0]
+    bool zoomed() const { return zoom > 1; }
+    // `steps` wheel notches with the pointer at (u, v): what is under it stays.
+    void wheel(float u, float v, float steps);
+    // Moves the picture by (du, dv).
+    void drag(float du, float dv);
+};
+
 // Where the player's camera starts (Unity space): the object's position
 // raised by its PSXPlayer height, looking along its yaw on the horizontal
 // plane. The export snaps the eye to the floor under the origin (findCamPoint);
