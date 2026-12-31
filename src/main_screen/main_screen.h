@@ -83,6 +83,10 @@ struct State {
     // the preferences (editor::loadProjectionH), loaded for `projHProject`.
     bool playerView = false;
     std::optional<viewport::Ps1View::Pose> playerViewBack;
+    // The finished picture enlarged, in the Player view and with the UI alone;
+    // `pictureZoomable` is whether this frame's view takes the wheel for it.
+    editor::PictureZoom pictureZoom;
+    bool pictureZoomable = false;
     std::optional<LookFrom> lookFrom;  // the Scene view goes there on its next frame
     int projH = 120;
     std::filesystem::path projHProject;

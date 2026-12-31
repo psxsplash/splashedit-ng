@@ -129,6 +129,7 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
     if (!st.projHLoaded || st.projHProject != doc.projectRoot()) {
         st.projHProject = doc.projectRoot();
         st.projHLoaded = true;
+        st.pictureZoom = {};
         st.projH = st.play.prefDir.empty()
                        ? editor::kDefaultProjectionH
                        : editor::loadProjectionH(st.play.prefDir / "player-view.cfg", st.projHProject);
@@ -167,6 +168,14 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
         view.setPose({toGl(cutEye->eye), toGl(cutEye->eye + cutEye->forward * 5.0f), false, playerFrame.fovY});
     else if (viewPlayer)
         view.setPose({toGl(startEye.eye), toGl(startEye.eye + startEye.forward * 5.0f), false, playerFrame.fovY});
+    // With the camera posed for the Player view, or the UI alone, the wheel
+    // enlarges the finished picture: a dolly would be lost or not seen.
+    st.pictureZoomable = viewPlayer || cutEye || st.play.tools.uiOverlay == 2;
+    if (!st.pictureZoomable) st.pictureZoom = {};
+    view.setPictureZoom(st.pictureZoom);
+    ImVec2 picMin, picSize;
+    view.picture(r.Min, r.GetSize(), &picMin, &picSize);
+    const ImRect pic(picMin, picMin + picSize);
     // The PS1 look renders at the scene's line count: 480 for a 640x480 scene.
     const int lines = splash::vramForScene({}, doc.scene().settings.videoMode).resolutionY;
     unsigned tex = view.render((int)(r.GetWidth() * fb.x), (int)(r.GetHeight() * fb.y), lines);
@@ -177,12 +186,17 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
             cyc += (cyc.empty() ? "" : ", ") + l.substr(0, l.find(" step "));
         scriptLine("vpcycling", "viewport: cycling " + (cyc.empty() ? std::string("none") : cyc));
     }
-    ui::addTextureImageRounded(dl, (ImTextureID)(intptr_t)tex, r.Min, r.Max, ImVec2(0, 1), ImVec2(1, 0), IM_COL32_WHITE,
-                               radius::window);
+    // The part of the picture the panel shows; the texture's v runs upwards.
+    const ImVec2 uv0 = (r.Min - pic.Min) / pic.GetSize(), uv1 = (r.Max - pic.Min) / pic.GetSize();
+    ui::addTextureImageRounded(dl, (ImTextureID)(intptr_t)tex, r.Min, r.Max, ImVec2(uv0.x, 1 - uv0.y),
+                               ImVec2(uv1.x, 1 - uv1.y), IM_COL32_WHITE, radius::window);
+    // The frame, the canvases and the overlays follow the camera and the zoom,
+    // so keep them inside the panel.
+    ImGui::PushClipRect(r.Min, r.Max, true);
     if ((viewPlayer || cutEye) && (playerFrame.fracW < 0.999f || playerFrame.fracH < 0.999f)) {
         // Outside the engine's 4:3 frame the game shows nothing: shade it.
-        const ImVec2 c = r.GetCenter(),
-                     half(r.GetWidth() * playerFrame.fracW * 0.5f, r.GetHeight() * playerFrame.fracH * 0.5f);
+        const ImVec2 c = pic.GetCenter(),
+                     half(pic.GetWidth() * playerFrame.fracW * 0.5f, pic.GetHeight() * playerFrame.fracH * 0.5f);
         const ImRect game(c - half, c + half);
         const ImU32 shade = rgb(0x0e1014, 200);
         if (game.Min.x > r.Min.x) dl->AddRectFilled(r.Min, ImVec2(game.Min.x, r.Max.y), shade);
@@ -197,7 +211,7 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
     if (uiShow) {
         const editor::PlayerFrame fit =
             editor::playerFrame(editor::kDefaultProjectionH, r.GetWidth() / std::max(r.GetHeight(), 1.0f));
-        const ImVec2 c = r.GetCenter(), half(r.GetWidth() * fit.fracW * 0.5f, r.GetHeight() * fit.fracH * 0.5f);
+        const ImVec2 c = pic.GetCenter(), half(pic.GetWidth() * fit.fracW * 0.5f, pic.GetHeight() * fit.fracH * 0.5f);
         const ImRect frame(c - half, c + half);
         const bool alone = uiShow == 2;
         if (alone) dl->AddRectFilled(r.Min, r.Max, color::base, radius::window);
@@ -208,8 +222,6 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
 
     ImVec2 mn = r.Min, sz = r.GetSize();
     nameRect("vp.view", r);
-    // Overlays follow the camera, so keep them inside the panel.
-    ImGui::PushClipRect(r.Min, r.Max, true);
     const splash::Object* sel = doc.selected();
 
     // The mouse goes to the first item that claims it, so items are submitted
@@ -413,7 +425,35 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
     dl->AddRectFilled(chip.Min, chip.Max, rgb(0x0e1014, 190), radius::pill);
     textCentered(dl, chip, f.regular, type::caption, color::textDim, info);
 
+    // The way back from the wheel's zoom, above the H slider's place.
+    if (st.pictureZoom.zoomed()) {
+        char pct[16];
+        std::snprintf(pct, sizeof pct, "%d%%", int(std::lround(st.pictureZoom.zoom * 100)));
+        const float zw = measure(f.medium, type::label, pct).x + space::md * 2 + 24;
+        const float bottom = r.Max.y - space::md - (st.playerView && !uiAlone ? 30 + space::sm : 0);
+        const ImRect back(ImVec2(r.Max.x - space::md - zw, bottom - 30), ImVec2(r.Max.x - space::md, bottom));
+        dl->AddRectFilled(back.Min, back.Max, rgb(0x0e1014, 210), radius::button + 2);
+        dl->AddRect(back.Min, back.Max, rgb(0xffffff, 14), radius::button + 2);
+        nameRect("vp.zoom", back);
+        const Hit hz = interact("vp.zoom", back);
+        if (hz.clicked) st.pictureZoom = {};
+        if (hz.hovered)
+            ImGui::SetTooltip("The picture is enlarged: the wheel zooms, a pan drag moves it. Click for 100%%.");
+        text(dl, ImVec2(back.Min.x + space::md, centerY(f.medium, type::label, back.Min.y, back.Max.y)), f.medium,
+             type::label, hz.hovered ? color::text : color::textDim, pct);
+        textCentered(
+            dl, ImRect(ImVec2(back.Max.x - space::sm - 24, back.Min.y), ImVec2(back.Max.x - space::sm, back.Max.y)),
+            f.medium, type::label, hz.hovered ? color::text : color::textDim, icon::restart);
+    }
+    if (namedRectsOn()) {
+        char z[64];
+        std::snprintf(z, sizeof z, "picture: zoom %d%% at %.3f %.3f", int(std::lround(st.pictureZoom.zoom * 100)),
+                      double(st.pictureZoom.x), double(st.pictureZoom.y));
+        scriptLine("view.zoom", z);
+    }
+
     if (uiAlone) {
+        pictureInput(st, r);
         // What a drag or a stroke did so far stays, as one undo step.
         if (st.gizmo.handle >= 0) {
             doc.endMerge();
@@ -800,7 +840,7 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
         ImGui::PopID();
     }
     if (previewing) previewCamera(dl, view, mn, sz, view.preview());
-    if (previewing) previewScreen(dl, mn, sz, view.preview());
+    if (previewing) previewScreen(dl, pic.Min, pic.GetSize(), view.preview());
     dl->ChannelsMerge();
 
     viewportInput(st, r, doc, view, flats);

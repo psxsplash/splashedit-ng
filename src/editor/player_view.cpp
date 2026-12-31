@@ -49,6 +49,20 @@ int sliderToProjectionH(float t) {
     return int(std::lround(kSliderMinH + t * float(kSliderMaxH - kSliderMinH)));
 }
 
+void PictureZoom::wheel(float u, float v, float steps) {
+    float next = std::clamp(zoom * std::pow(kStep, steps), 1.0f, kMax);
+    if (next < 1.001f) next = 1;  // notches back out end at exactly 100%
+    x = u - (u - x) / zoom * next;
+    y = v - (v - y) / zoom * next;
+    zoom = next;
+    drag(0, 0);
+}
+
+void PictureZoom::drag(float du, float dv) {
+    x = std::clamp(x + du, 1 - zoom, 0.0f);
+    y = std::clamp(y + dv, 1 - zoom, 0.0f);
+}
+
 PlayerFrame playerFrame(int h, float aspect) {
     const float hh = float(std::max(h, 1));
     const float tanY = (kEngineScreenLines / 2.0f) / hh;  // the game's half height at distance 1

@@ -654,6 +654,8 @@ void fitHitBox(const editor::Document& doc, splash::Object& o);
 
 void selectedBoxGl(const editor::Document& doc, const splash::FlatObject& fo, viewport::Vec3* lo, viewport::Vec3* hi);
 
+// The zoom's wheel and drag alone, for the UI shown without the scene.
+void pictureInput(State& st, ImRect r);
 void viewportInput(State& st, ImRect r, editor::Document& doc, viewport::Ps1View& view,
                    const std::vector<splash::FlatObject>& flats);
 

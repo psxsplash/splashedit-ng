@@ -202,7 +202,10 @@ void previewScreen(ImDrawList* dl, ImVec2 mn, ImVec2 sz, const editor::Preview& 
     std::snprintf(line, sizeof line, "fade %d%% #%02X%02X%02X letterbox %d shake %d trail %s", int(fade * 100 + 0.5f),
                   byte(c[0]), byte(c[1]), byte(c[2]), int(std::lround(s.letterbox.value_or(0.0f))),
                   int(std::lround(s.shake.value_or(0.0f))), s.trail.value_or(false) ? "on" : "off");
-    const ImVec2 at(mn.x + 8, mn.y + sz.y - bar - 22);
+    // In view when the picture is enlarged past the panel.
+    ImRect seen(mn, ImVec2(mn.x + sz.x, mn.y + sz.y - bar));
+    seen.ClipWith(ImGui::GetCurrentWindow()->ClipRect);
+    const ImVec2 at(seen.Min.x + 8, seen.Max.y - 22);
     const float lw = ImGui::CalcTextSize("Screen  ").x;
     dl->AddRectFilled(ImVec2(at.x - 4, at.y - 2), ImVec2(at.x + lw + ImGui::CalcTextSize(line).x + 4, at.y + 18),
                       IM_COL32(0, 0, 0, 170), 3);

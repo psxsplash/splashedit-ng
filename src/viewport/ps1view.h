@@ -12,6 +12,7 @@
 
 #include "background.hh"
 #include "editor/pick.hh"
+#include "editor/player_view.hh"
 #include "editor/timeline.hh"
 #include "scene.hh"
 #include "skin.hh"
@@ -87,6 +88,12 @@ class Ps1View {
     const editor::PickMesh& drawnTriangles() const { return m_pick; }
     // Renders at an internal height of `lines` and returns the colour texture.
     unsigned render(int panelW, int panelH, int lines);
+    // The rendered picture enlarged in its panel (the Player view's wheel). The
+    // functions below that take the panel go through it, so markers, gizmos and
+    // picking follow the picture.
+    void setPictureZoom(const editor::PictureZoom& z) { m_zoom = z; }
+    // Where the whole picture is for a panel: the panel itself at 100%.
+    void picture(ImVec2 panelMin, ImVec2 panelSize, ImVec2* min, ImVec2* size) const;
     // Projects a world point into a screen rect matching the panel. Returns false behind the camera.
     bool project(Vec3 p, ImVec2 panelMin, ImVec2 panelSize, ImVec2* out) const;
     // The ray from the eye through a screen point of the panel (GL space, unit direction).
@@ -364,6 +371,7 @@ class Ps1View {
     int m_fboW = 0, m_fboH = 0;
     Vec3 m_eye{7.6f, 5.2f, 9.2f}, m_target{-0.9f, 0.9f, -2.0f};
     bool m_ortho = false;
+    editor::PictureZoom m_zoom;
     float m_fovY = kFovY;
     Mat4 m_viewProj;
 };

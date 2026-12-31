@@ -85,6 +85,31 @@ void testPlayerViewFov() {
     CHECK(nearF(std::tan(f.fovY / 2), 160.f / 120.f, 1e-4f) && nearF(f.fracW, 1) && nearF(f.fracH, 0.75f));
 }
 
+// splashedit-ng#555: the wheel enlarges the finished picture about the
+// pointer, the picture always covering the panel.
+void testPictureZoom() {
+    auto nearF = [](float a, float b) { return std::fabs(a - b) < 1e-4f; };
+    editor::PictureZoom z;
+    CHECK(!z.zoomed());
+    z.drag(0.3f, -0.3f);  // nothing to move at 100%
+    CHECK(z.x == 0 && z.y == 0);
+    z.wheel(0.75f, 0.25f, 4);
+    CHECK(z.zoomed() && nearF(z.zoom, std::pow(editor::PictureZoom::kStep, 4.f)));
+    // The part under the pointer is still under it.
+    CHECK(nearF((0.75f - z.x) / z.zoom, 0.75f) && nearF((0.25f - z.y) / z.zoom, 0.25f));
+    z.drag(10, 10);
+    CHECK(z.x == 0 && z.y == 0);
+    z.drag(-10, -10);
+    CHECK(nearF(z.x, 1 - z.zoom) && nearF(z.y, 1 - z.zoom));
+    z.wheel(0.5f, 0.5f, 100);
+    CHECK(z.zoom == editor::PictureZoom::kMax);
+    // Notches back out end at exactly 100% and the panel.
+    z = {};
+    z.wheel(0.9f, 0.9f, 3);
+    for (int i = 0; i < 3; i++) z.wheel(0.1f, 0.2f, -1);
+    CHECK(z.zoom == 1 && z.x == 0 && z.y == 0);
+}
+
 // #356: the Player view looks from the player's position raised by its
 // height, along its yaw; #355: lights with a direction and the player get an
 // arrow, bright when selected.
@@ -362,6 +387,7 @@ void testGizmoUndo() {
 TEST(Gizmo, testGizmoMath) { testGizmoMath(); }
 TEST(Gizmo, testPlayerViewFov) { testPlayerViewFov(); }
 TEST(Gizmo, testPlayerViewCamera) { testPlayerViewCamera(); }
+TEST(Gizmo, testPictureZoom) { testPictureZoom(); }
 TEST(Gizmo, testPlayerViewHStore) { testPlayerViewHStore(); }
 TEST(Gizmo, testPlayerMarkers) { testPlayerMarkers(); }
 TEST(Gizmo, testScaleClamp) { testScaleClamp(); }
