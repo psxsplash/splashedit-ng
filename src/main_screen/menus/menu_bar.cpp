@@ -25,7 +25,7 @@ MenuEntry separator() {
     return e;
 }
 
-static MenuEntry heading(std::string label) {
+MenuEntry heading(std::string label) {
     MenuEntry e;
     e.kind = MenuEntry::Heading;
     e.label = std::move(label);
@@ -385,7 +385,7 @@ void menuSize(const std::vector<MenuEntry>& entries, float* outW, float* outH) {
         else {
             h += rowH;
             const char* right = e.kind == MenuEntry::Submenu ? icon::chevronRight : e.shortcut.c_str();
-            w = std::max(w, 36 + measure(f.regular, type::body, e.label.c_str()).x + space::xl +
+            w = std::max(w, 36 + (e.icon ? 22 : 0) + measure(f.regular, type::body, e.label.c_str()).x + space::xl +
                                 measure(e.kind == MenuEntry::Submenu ? f.medium : f.regular, type::label, right).x +
                                 space::md);
         }
@@ -484,8 +484,14 @@ std::function<void()> menuRows(const std::vector<MenuEntry>& entries, float w, f
                 }
             }
             const ImU32 tc = !e.enabled ? color::textFaint : on && hover > 0.5f ? color::text : color::textDim;
-            text(dl, ImVec2(ir.Min.x + 28, centerY(f.regular, type::body, ir.Min.y, ir.Max.y)), f.regular, type::body,
-                 tc, e.label.c_str());
+            float lx = ir.Min.x + 28;
+            if (e.icon) {
+                text(dl, ImVec2(lx, centerY(f.medium, type::icon, ir.Min.y, ir.Max.y)), f.medium, type::icon - 1,
+                     e.iconColor, e.icon);
+                lx += 22;
+            }
+            text(dl, ImVec2(lx, centerY(f.regular, type::body, ir.Min.y, ir.Max.y)), f.regular, type::body, tc,
+                 e.label.c_str());
             if (isSub) {
                 const ImVec2 cs = measure(f.medium, type::label, icon::chevronRight);
                 text(dl, ImVec2(ir.Max.x - space::sm - cs.x, centerY(f.medium, type::label, ir.Min.y, ir.Max.y)),

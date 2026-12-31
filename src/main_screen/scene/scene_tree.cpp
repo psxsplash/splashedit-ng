@@ -91,6 +91,55 @@ void treeMenu(State& st, editor::Document& doc) {
     if (run) run();
 }
 
+// The filter button's menu, beside the panel so the rows stay in sight. It
+// stays open while types and states are ticked. Types no object has are left out.
+static void filterPopup(State& st, const editor::Document& doc, ImVec2 at) {
+    static const char* id = "##treefilter";
+    if (!ImGui::IsPopupOpen(id)) return;
+    editor::TreeFilter& filter = st.treeFilter;
+    const editor::FilterCounts n = editor::filterCounts(doc.scene().objects);
+    std::vector<MenuEntry> m;
+    m.push_back(item("Clear Filter", "", !filter.empty(), [&filter] { filter.clear(); }));
+    m.push_back(separator());
+    m.push_back(heading("State"));
+    static const struct {
+        const char* label;
+        const char* tip;
+    } states[] = {{"Starts active", "In the game, shown when the scene loads."},
+                  {"Starts inactive", "In the game, off until a script or cutscene switches it on."},
+                  {"Left out of the game", "Switched off, or under an object that is."}};
+    for (unsigned i = 0; i < std::size(states); ++i) {
+        const uint32_t bit = 1u << i;
+        MenuEntry e = item(
+            states[i].label, std::to_string(n.states[i]), true, [&filter, bit] { filter.states ^= bit; },
+            (filter.states & bit) != 0);
+        e.tip = states[i].tip;
+        m.push_back(std::move(e));
+    }
+    m.push_back(separator());
+    m.push_back(heading("Type"));
+    const std::vector<editor::FilterType>& types = editor::filterTypes();
+    for (size_t i = 0; i < types.size(); ++i) {
+        const uint32_t bit = 1u << i;
+        if (!n.types[i] && !(filter.types & bit)) continue;
+        MenuEntry e = item(
+            types[i].label, std::to_string(n.types[i]), true, [&filter, bit] { filter.types ^= bit; },
+            (filter.types & bit) != 0);
+        const ObjectLook look = lookOf(types[i].kind);
+        e.icon = look.icon;
+        e.iconColor = look.color;
+        m.push_back(std::move(e));
+    }
+    float w, h;
+    menuSize(m, &w, &h);
+    placeMenu(at, at, w, &h);
+    if (!beginMenuPopup(id)) return;
+    // Named treefilter/<label> for scripted tests.
+    if (std::function<void()> run = menuRows(m, w, h, "treefilter")) run();
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) ImGui::CloseCurrentPopup();
+    ImGui::EndPopup();
+}
+
 void sceneTree(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const viewport::Ps1View& view) {
     st.treeRows.clear();
     panel(dl, r);
@@ -105,10 +154,15 @@ void sceneTree(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
         st.treeMenuPos = ImVec2(menuBtn.Max.x, menuBtn.Max.y + space::xs);
         st.treeMenuRight = true;
     }
-    const ImRect searchRect(ImVec2(r.Min.x + space::sm, y), ImVec2(r.Max.x - space::sm, y + 28));
+    const ImRect searchRect(ImVec2(r.Min.x + space::sm, y), ImVec2(r.Max.x - space::sm - 28 - space::xs, y + 28));
     nameRect("treesearch", searchRect);
-    searchField("treesearch", searchRect, "Filter objects", "Ctrl F", &st.treeFilter, st.focusTreeFilter);
+    searchField("treesearch", searchRect, "Filter objects", "Ctrl F", &st.treeFilter.text, st.focusTreeFilter);
     st.focusTreeFilter = false;
+    const ImRect filterBtn(ImVec2(searchRect.Max.x + space::xs, y), ImVec2(r.Max.x - space::sm, y + 28));
+    nameRect("treefilter", filterBtn);
+    if (iconButton("treefilter", filterBtn, kFunnel, st.treeFilter.narrowed(), "Filter by type and state"))
+        ImGui::OpenPopup("##treefilter");
+    filterPopup(st, doc, ImVec2(r.Max.x + space::xs, y));
     y += 28 + space::sm;
 
     // Prefab mode: what is being edited, and the way back to the scene.
@@ -169,7 +223,7 @@ void sceneTree(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     TreeCtx ctx{st, doc, r, y + size::row};
     ctx.list = list;
     ctx.contentTop = y;
-    ctx.filter = lower(st.treeFilter);
+    ctx.filter = st.treeFilter;
     bool rootOpen = !ctx.filter.empty() || doc.expanded(root);
     TreeRow top{
         0, icon::layers, color::accentHover, doc.sceneStem().c_str(), nullptr, !doc.scene().objects.empty(), rootOpen};
