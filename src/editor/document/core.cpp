@@ -149,13 +149,7 @@ std::optional<std::string> Document::load(const fs::path& project, const fs::pat
     m_audio.clear();
     m_files.clear();
     m_objectCount = 0;
-    m_projectFiles = 0;
     ++m_revision;
-
-    std::error_code ec;
-    for (fs::recursive_directory_iterator it(project, fs::directory_options::skip_permission_denied, ec), end;
-         !ec && it != end; it.increment(ec))
-        if (it->is_regular_file(ec)) ++m_projectFiles;
 
     try {
         m_scene = splash::loadScene(project / scene);
@@ -192,7 +186,6 @@ void Document::reset(splash::Scene scene, const fs::path& project, const std::st
     m_textures.clear();
     m_audio.clear();
     m_files.clear();
-    m_projectFiles = 0;
     resolvePrefabs();
     recount();
     for (const splash::Object& o : m_scene.objects) cacheAssets(o);

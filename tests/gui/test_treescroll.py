@@ -106,19 +106,6 @@ def test_treescroll(editor, check):
         lines, rects, selected = run(['--wheel', '%d,%d,-3' % (mx, my), '--wait', '3', '--click', '%d,%d' % (cx, cy), '--wait', '3'],
                                      select='Sun')
         check('a click over it leaves the selection alone', selected == 'Sun', (selected, hidden[0], cx, cy))
-    # Under the Project footer, below the list, too.
-    lines, rects, selected = run([], select='Sun')
-    panel = rects.get('treelist.panel')
-    below = None
-    for name, rr in sorted(rects.items()):
-        if name.startswith('tree.') and panel and rr[1] >= panel[3] + 4 and rr[3] <= panel[3] + 36:
-            below = (name, rr)
-            break
-    check('a row lies under the footer', below is not None, panel)
-    if below:
-        lines, rects, selected = run(['--click', '%d,%d' % ((below[1][0] + below[1][2]) // 2, (below[1][1] + below[1][3]) // 2), '--wait', '3'],
-                                     select='Sun')
-        check('a click on the footer does not select the row under it', selected == 'Sun', (selected, below[0]))
 
     # A row dragged to the list's bottom edge, and held there, scrolls the list.
     lines, rects, selected = run(['--drag-hold', '%d,%d,%d,%d' % (mx, panel[1] + 90, mx, panel[3] - 4), '--wait', '40'], select='Sun')

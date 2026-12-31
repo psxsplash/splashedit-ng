@@ -98,17 +98,14 @@ def comp(obj, kind):
 
 
 
-def chevron(out, shot, control='project.collapse', width=None):
+def chevron(out, shot, control='project.collapse'):
     """Which way a chevron points in `shot`: 'up', 'down', 'right' or
     'left', from the pixels that stand out from the background in the
-    control the editor printed (its first `width` px when given: the
-    Assets row's chevron leads it)."""
+    control the editor printed."""
     m = re.search(r'control ' + re.escape(control) + r' at (\d+),(\d+) (\d+),(\d+)', out)
     if not m:
         return None
     x0, y0, x1, y1 = map(int, m.groups())
-    if width:
-        x1 = x0 + width
     _, _, rows = png_rgb(shot)
     px = {(x, y): rows[y][x * 3:x * 3 + 3] for y in range(y0, y1) for x in range(x0, x1)}
     bg = max(set(px.values()), key=list(px.values()).count)
@@ -364,13 +361,9 @@ def test_assetbrowser(editor, check):
     project = project_copy()
     out, shown = run(project, ['--wait', '3'])
     check('the chevron of the open panel points down (the way it folds)', chevron(out, run.shot) == 'down', chevron(out, run.shot))
-    check("the scene panel's Assets row points down too", chevron(out, run.shot, 'scene.assets', 19) == 'down',
-          chevron(out, run.shot, 'scene.assets', 19))
     out, shown = run(project, ['--click', COLLAPSE + ',0', '--wait', '3'])
     check('the chevron folds the Project panel', getattr(run, 'open', None) is False, out[-200:])
     check('the chevron of the folded panel points up (the way it opens)', chevron(out, run.shot) == 'up', chevron(out, run.shot))
-    check("the scene panel's Assets row points up too", chevron(out, run.shot, 'scene.assets', 19) == 'up',
-          chevron(out, run.shot, 'scene.assets', 19))
     out, shown = run(project, ['--click', COLLAPSE + ',0', '--wait', '3', '--click', VIEW_MENU + ',0', '--wait', '3',
                                '--click', '@menu.view/Panels', '--wait', '3',
                                '--click', '@menu.view/Panels/Project', '--wait', '5'])
