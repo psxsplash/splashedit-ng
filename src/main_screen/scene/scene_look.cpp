@@ -208,14 +208,6 @@ std::string lower(std::string s) {
     return s;
 }
 
-// The object or something under it has `filter` (lower case) in its name.
-static bool treeMatches(const splash::Object& o, const std::string& filter) {
-    if (lower(o.name).find(filter) != std::string::npos) return true;
-    for (const splash::Object& c : o.children)
-        if (treeMatches(c, filter)) return true;
-    return false;
-}
-
 static bool isUnder(const editor::ObjectPath& p, const editor::ObjectPath& ancestor) {
     return p.size() >= ancestor.size() && std::equal(ancestor.begin(), ancestor.end(), p.begin());
 }
@@ -268,7 +260,7 @@ bool chevronClicked(ImRect rr, int depth) {
 void treeObjects(TreeCtx& c, const std::vector<splash::Object>& objs, editor::ObjectPath& path, bool ancestorOff) {
     for (size_t i = 0; i < objs.size(); ++i) {
         const splash::Object& o = objs[i];
-        if (!c.filter.empty() && !treeMatches(o, c.filter)) continue;
+        if (!c.filter.empty() && !c.filter.matchesTree(o, ancestorOff)) continue;
         const bool childrenOff = ancestorOff || !o.active;  // read before any edit below
         path.push_back(static_cast<int>(i));
         // A filter shows every match with the rows above it, opened.
@@ -295,7 +287,8 @@ void treeObjects(TreeCtx& c, const std::vector<splash::Object>& objs, editor::Ob
         row.hidden = !o.active;
         row.inheritedOff = ancestorOff;
         row.labelColor = o.prefab.empty() ? 0 : kind::prefab;
-        row.readOnly = readOnly;
+        // Greyed too: a row shown only for what is under it.
+        row.readOnly = readOnly || !c.filter.matches(o, ancestorOff);
         ImRect rr(ImVec2(c.panel.Min.x + space::xs + 2, c.y), ImVec2(c.panel.Max.x - space::xs - 2, c.y + size::row));
         ImGui::PushID(static_cast<int>(i));
         bool flipActive = false;

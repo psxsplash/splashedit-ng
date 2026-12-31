@@ -150,6 +150,7 @@ add_library(splasheditdoc STATIC
     src/editor/blocks/edit_ops.cpp
     src/editor/blocks/edit_variables.cpp
     src/editor/catalog.cpp
+    src/editor/tree_filter.cpp
     src/editor/memcard.cpp
     src/editor/strings_edit.cpp
     src/editor/document/core.cpp
@@ -306,6 +307,7 @@ add_executable(editor_tests
     src/editor/tests/rooms_tests.cpp
     src/editor/tests/scripts_tests.cpp
     src/editor/tests/selection_tests.cpp
+    src/editor/tests/tree_filter_tests.cpp
     src/editor/tests/skin_clips_tests.cpp
     src/editor/tests/sortcheck_tests.cpp
     src/editor/tests/spawnpool_tests.cpp

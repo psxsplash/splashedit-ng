@@ -78,8 +78,9 @@ using namespace ui;
 
 namespace mainscreen {
 
-// Lucide arrow-left (e048), which the shared icon list does not carry.
-constexpr const char* kArrowLeft = "\xee\x81\x88";
+// Lucide icons the shared list does not carry.
+constexpr const char* kArrowLeft = "\xee\x81\x88";  // e048 arrow-left
+constexpr const char* kFunnel = "\xee\x83\x9c";     // e0dc funnel
 
 namespace kind {
 constexpr ImU32 mesh = rgb(0x7aa7ff);
@@ -268,8 +269,8 @@ struct TreeCtx {
     float contentTop = 0;       // where the rows' top is drawn this frame (scrolled up past list.Min.y)
     bool selectedHere = false;  // a row was clicked to select it this frame
     bool renameShown = false;
-    std::string filter{};  // lower case; empty = every object
-    int shown = 0;         // object rows drawn
+    editor::TreeFilter filter{};
+    int shown = 0;  // object rows drawn
     // Where a dragged row would land: as child `dropIndex` of `dropParent`,
     // shown as a box around a row (into it) or a line between rows.
     bool hasDrop = false;
@@ -504,6 +505,8 @@ void unityImportModal(State& st, editor::Document& doc, ImVec2 size);
 struct MenuEntry {
     enum Kind { Item, Separator, Heading, Submenu } kind = Item;
     std::string label, shortcut;
+    const char* icon = nullptr;  // before the label, when set
+    ImU32 iconColor = 0;
     std::vector<MenuEntry> sub;  // a Submenu's entries, shown beside it while it is hovered
     bool enabled = true, checked = false;
     std::string tip;      // shown on hover, as why a disabled item is off
@@ -516,6 +519,8 @@ MenuEntry item(std::string label, std::string shortcut, bool enabled, std::funct
 MenuEntry choice(std::string label, std::string shortcut, std::function<void()> run, bool picked);
 
 MenuEntry separator();
+
+MenuEntry heading(std::string label);
 
 void setPlayers(State& st, int players);
 

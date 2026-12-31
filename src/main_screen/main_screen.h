@@ -39,6 +39,7 @@
 #include "editor/texture_preview_view.hh"
 #include "editor/tilemap_view.hh"
 #include "editor/timeline_view.hh"
+#include "editor/tree_filter.hh"
 #include "editor/ui_canvas_view.hh"
 #include "editor/vertex_paint.hh"
 #include "emulator.h"
@@ -428,11 +429,11 @@ struct State {
     // Object > Align with View, done where the viewport has the camera.
     bool alignRequest = false;
 
-    // Scene panel: the filter text and a request to put the caret in it
+    // Scene panel: the filter and a request to put the caret in it
     // (Ctrl+F); a row being dragged onto a new parent; the context menu to
     // open next frame (1 = the object at treeMenuPath, 2 = the panel's own
     // menu) and where, with treeMenuRight anchoring its right edge there.
-    std::string treeFilter;
+    editor::TreeFilter treeFilter;
     bool focusTreeFilter = false;
     bool treeDragging = false;
     std::vector<int> treeDragPath;
@@ -457,7 +458,7 @@ struct State {
     // Where a Shift+click range in the Scene panel starts: the row last
     // clicked plainly or with Ctrl (#263).
     std::optional<std::vector<int>> treeAnchor;
-    std::string treeSeenFilter;
+    editor::TreeFilter treeSeenFilter;
 
     // The title-bar menu that is open (index into File..Help), or -1.
     int menuOpen = -1;
