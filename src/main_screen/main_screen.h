@@ -719,7 +719,7 @@ struct State {
     // The Console tab: where it was placed this frame, and whether Play ran
     // last frame (a new Play raises it).
     ImRect consoleRect;
-    bool dockDragged = false;  // the dock's height changed since it was last saved
+    bool layoutDragged = false;  // the dock's height or a column's width changed since it was last saved
     bool consoleWasRunning = false;
     bool timelineWasOpen = false;  // to raise the Timeline tab when something opens it
     unsigned timelineShows = 0;

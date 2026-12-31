@@ -315,6 +315,50 @@ void debuggerAction(State& st, const editor::Document& doc, ui::DebuggerPanel::A
     p.debug.resumed();
 }
 
+namespace {
+
+struct Columns {
+    float tree, inspector;
+};
+
+// The widths of the Scene panel and the Inspector, each resized by dragging
+// the gutter at its inner edge (#555). A wide saved column gives way so the
+// middle keeps room for the Scene view's toolbars; at their first widths they
+// stay as they are, whatever the window. A column out in its own window takes
+// no room and has no edge.
+Columns sideColumns(State& st, float width, float top, float bottom, bool treeOut, bool inspectorOut) {
+    constexpr float kTreeMin = 220, kInspectorMin = 300, kMiddleMin = 680;
+    const float g = size::gutter, room = width - 4 * g - kMiddleMin;
+    editor::PlayTools& t = st.play.tools;
+    const editor::PlayTools first;
+    Columns c;
+    c.inspector = std::clamp(t.inspectorWidth, kInspectorMin,
+                             std::max(first.inspectorWidth, room - (treeOut ? 0 : kTreeMin)));
+    c.tree = std::clamp(t.treeWidth, kTreeMin, std::max(first.treeWidth, room - (inspectorOut ? 0 : c.inspector)));
+    // `saved` is only written by a drag: a window made small for a moment gives it back.
+    auto edge = [&](const char* id, const char* name, float x, float sign, float& now, float& saved, float lo,
+                    float wide, float other) {
+        const ImRect bar(ImVec2(x, top), ImVec2(x + g, bottom));
+        ImGui::SetCursorScreenPos(bar.Min);
+        ImGui::InvisibleButton(id, ImMax(bar.GetSize(), ImVec2(1, 1)));
+        nameRect(name, bar);
+        if (ImGui::IsItemHovered() || ImGui::IsItemActive()) ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+        const float dx = ImGui::GetIO().MouseDelta.x * sign;
+        if (!ImGui::IsItemActive() || dx == 0) return;
+        saved = now = std::clamp(now + dx, lo, std::max(wide, room - other));
+        st.layoutDragged = true;
+    };
+    if (!treeOut)
+        edge("##treesplit", "split.tree", g + c.tree, 1, c.tree, t.treeWidth, kTreeMin, first.treeWidth,
+             inspectorOut ? 0 : c.inspector);
+    if (!inspectorOut)
+        edge("##inspectorsplit", "split.inspector", width - 2 * g - c.inspector, -1, c.inspector, t.inspectorWidth,
+             kInspectorMin, first.inspectorWidth, treeOut ? 0 : c.tree);
+    return c;
+}
+
+}  // namespace
+
 ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view, ImVec2 size) {
     st.importPanel.shown.clear();
     // A file dialog whose caller names no folder opens in the project, not Documents (#160).
@@ -404,11 +448,12 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
     ImRect bar = titleBar(st, dl, size, doc);
     float top = size::titleBar + size::gutter, bottom = size.y - size::statusBar - size::gutter;
     float g = size::gutter;
-    ImRect left(ImVec2(g, top), ImVec2(g + 272, bottom));
-    ImRect right(ImVec2(size.x - g - 352, top), ImVec2(size.x - g, bottom));
     // The Scene and the Inspector out in windows of their own (#345): the
     // middle panel takes their columns.
     const bool treeOut = st.play.tools.sceneWindow.detached, inspectorOut = st.play.tools.inspectorWindow.detached;
+    const Columns columns = sideColumns(st, size.x, top, bottom, treeOut, inspectorOut);
+    ImRect left(ImVec2(g, top), ImVec2(g + columns.tree, bottom));
+    ImRect right(ImVec2(size.x - g - columns.inspector, top), ImVec2(size.x - g, bottom));
     ImRect mid(ImVec2(treeOut ? g : left.Max.x + g, top), ImVec2(inspectorOut ? size.x - g : right.Min.x - g, bottom));
     if (!treeOut) sceneTree(st, dl, left, doc, view);
     // Open scripts belong to the project; another project closes them.
@@ -490,9 +535,9 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
         }
     }
     // Saved once the drag ends.
-    if (dockH != dockWas) st.dockDragged = true;
-    if (st.dockDragged && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
-        st.dockDragged = false;
+    if (dockH != dockWas) st.layoutDragged = true;
+    if (st.layoutDragged && !ImGui::IsMouseDown(ImGuiMouseButton_Left)) {
+        st.layoutDragged = false;
         if (!st.play.settingsFile.empty()) editor::savePlayTools(st.play.settingsFile, st.play.tools);
     }
     st.sceneTabWas = st.scripts.sceneShown();

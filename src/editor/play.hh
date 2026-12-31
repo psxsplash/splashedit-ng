@@ -79,6 +79,9 @@ struct PlayTools {
     bool gameEveryTab = true, consoleDocked = false;
     // How high the bottom dock is, whichever tab is in front (#524).
     float dockHeight = 220;
+    // The widths of the Scene panel and the Inspector, dragged at their inner
+    // edge (#555); these are their first widths.
+    float treeWidth = 272, inspectorWidth = 352;
     // The Game view, the output, the Scene, the Inspector, the Project panel,
     // the Timeline and the Scene view in OS windows of their own (#345,
     // editor/panel_window.hh): out or not, and where each window was.
