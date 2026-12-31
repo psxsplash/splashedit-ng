@@ -332,8 +332,8 @@ Columns sideColumns(State& st, float width, float top, float bottom, bool treeOu
     editor::PlayTools& t = st.play.tools;
     const editor::PlayTools first;
     Columns c;
-    c.inspector = std::clamp(t.inspectorWidth, kInspectorMin,
-                             std::max(first.inspectorWidth, room - (treeOut ? 0 : kTreeMin)));
+    c.inspector =
+        std::clamp(t.inspectorWidth, kInspectorMin, std::max(first.inspectorWidth, room - (treeOut ? 0 : kTreeMin)));
     c.tree = std::clamp(t.treeWidth, kTreeMin, std::max(first.treeWidth, room - (inspectorOut ? 0 : c.inspector)));
     // `saved` is only written by a drag: a window made small for a moment gives it back.
     auto edge = [&](const char* id, const char* name, float x, float sign, float& now, float& saved, float lo,

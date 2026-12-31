@@ -392,9 +392,9 @@ Hit treeRow(const char* id, ImRect r, const TreeRow& row, bool* visibilityClicke
     text(dl, ImVec2(labelX, centerY(f.regular, type::body, r.Min.y, r.Max.y)), labelFont, type::body, dimmed,
          label.c_str());
     if (namedRectsOn())
-        nameRect(std::string("row.label/") + row.label,
-                 ImRect(ImVec2(labelX, r.Min.y),
-                        ImVec2(labelX + measure(labelFont, type::body, label.c_str()).x, r.Max.y)));
+        nameRect(
+            std::string("row.label/") + row.label,
+            ImRect(ImVec2(labelX, r.Min.y), ImVec2(labelX + measure(labelFont, type::body, label.c_str()).x, r.Max.y)));
     return h;
 }
 

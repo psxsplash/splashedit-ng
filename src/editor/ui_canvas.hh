@@ -362,7 +362,8 @@ struct BlendLayer {
 };
 std::vector<uint32_t> render(const splash::Scene& scene, const std::vector<bool>& show, Screen s, Assets& assets,
                              uint32_t background, std::vector<uint8_t>* covered = nullptr, int* tilemapTiles = nullptr,
-                             const std::vector<uint32_t>* backdrop = nullptr, std::vector<BlendLayer>* layers = nullptr);
+                             const std::vector<uint32_t>* backdrop = nullptr,
+                             std::vector<BlendLayer>* layers = nullptr);
 
 }  // namespace uic
 }  // namespace editor

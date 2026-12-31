@@ -29,8 +29,7 @@ void layerBlend(const ImDrawList*, const ImDrawCmd* cmd) {
     const auto blend = splash::UIBlend(reinterpret_cast<uintptr_t>(cmd->UserCallbackData));
     gl::glBlendEquationSeparate_(blend == splash::UIBlend::Subtract ? GL_FUNC_REVERSE_SUBTRACT : GL_FUNC_ADD,
                                  GL_FUNC_ADD);
-    gl::glBlendFuncSeparate_(GL_ONE, blend == splash::UIBlend::Half ? GL_ONE_MINUS_SRC_ALPHA : GL_ONE, GL_ZERO,
-                             GL_ONE);
+    gl::glBlendFuncSeparate_(GL_ONE, blend == splash::UIBlend::Half ? GL_ONE_MINUS_SRC_ALPHA : GL_ONE, GL_ZERO, GL_ONE);
 }
 
 }  // namespace
