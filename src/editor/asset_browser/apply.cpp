@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -12,6 +13,7 @@
 #include "editor/asset_browser/internal.hh"
 #include "editor/document.hh"
 #include "editor/file_swaps.hh"
+#include "editor/project.hh"
 #include "import.hh"
 #include "project_file.hh"
 
@@ -90,24 +92,26 @@ class AssetFilesCommand : public Command {
     bool sceneChanged = false;
     splash::Scene before, after;
     std::vector<std::string> recheck;  // asset paths the document should look up again
-    // A conversion's file contents, at the moved path: `after` once moved,
+    // Files whose contents change too, at the moved path: `after` once moved,
     // `before` put back before moving back.
     struct Swap {
         std::string path;  // where the file is after the moves
         std::string before, after;
     };
-    std::optional<Swap> swap;
+    std::vector<Swap> swaps;
+    bool prune = false;  // folders the moves left empty go
 
     void apply(Document& doc) override {
         if (!m_first) {
             if (std::string why = moveAll(root, moves); !why.empty()) g_historyError = "Redo: " + why;
             if (moveProjectFonts(root, moves) < 0) g_historyError = "Redo: could not write the project file";
-            if (swap && !writeBytes(root / fromUtf8(swap->path), swap->after))
-                g_historyError = "Redo: could not write " + swap->path;
+            for (const Swap& s : swaps)
+                if (!writeBytes(root / fromUtf8(s.path), s.after)) g_historyError = "Redo: could not write " + s.path;
             for (const SceneFile& s : scenes)
                 if (!writeBytes(root / fromUtf8(s.path), s.after)) g_historyError = "Redo: could not write " + s.path;
         }
         m_first = false;
+        if (prune) pruneFrom(moves);
         if (sceneChanged) doc.sceneMut() = after;
         // Prefab files moved or rewritten: what the instances show, again.
         doc.resolvePrefabs();
@@ -117,12 +121,13 @@ class AssetFilesCommand : public Command {
     void revert(Document& doc) override {
         for (const SceneFile& s : scenes)
             if (!writeBytes(root / fromUtf8(s.path), s.before)) g_historyError = "Undo: could not write " + s.path;
-        if (swap && !writeBytes(root / fromUtf8(swap->path), swap->before))
-            g_historyError = "Undo: could not write " + swap->path;
+        for (const Swap& s : swaps)
+            if (!writeBytes(root / fromUtf8(s.path), s.before)) g_historyError = "Undo: could not write " + s.path;
         if (std::string why = moveAll(root, reversed(moves)); !why.empty()) g_historyError = "Undo: " + why;
         if (moveProjectFonts(root, reversed(moves)) < 0) g_historyError = "Undo: could not write the project file";
         // A trashed file back home leaves its trash folder empty.
         for (const auto& [from, to] : moves) pruneEmpty(root / ".trash", (root / fromUtf8(to)).parent_path());
+        if (prune) pruneFrom(reversed(moves));
         if (sceneChanged) doc.sceneMut() = before;
         doc.resolvePrefabs();
         if (!recheck.empty()) doc.refreshAssets(recheck);
@@ -130,6 +135,11 @@ class AssetFilesCommand : public Command {
     }
 
   private:
+    // The emptied folders the files left, up to the top one (models/, meshes/, textures/).
+    void pruneFrom(const std::vector<std::pair<std::string, std::string>>& m) {
+        for (const auto& [from, to] : m)
+            pruneEmpty(root / fromUtf8(from.substr(0, from.find('/'))), (root / fromUtf8(from)).parent_path());
+    }
     void log(const std::vector<std::pair<std::string, std::string>>& m) {
         for (const auto& [from, to] : m) g_movedLog.push_back({root / fromUtf8(from), root / fromUtf8(to)});
     }
@@ -145,10 +155,9 @@ std::vector<std::pair<fs::path, fs::path>> AssetFilesCommand::g_movedLog;
 
 namespace {
 
-// applyAssetPlan, with the moved file's contents swapped as part of the step
-// when `swap` is set.
+// applyAssetPlan, with the contents of `swaps` changed as part of the step.
 AssetOp applyPlan(Document& doc, const AssetIndex& index, const std::string& openScene, const AssetPlan& plan,
-                  std::optional<AssetFilesCommand::Swap> swap) {
+                  std::vector<AssetFilesCommand::Swap> swaps, bool prune = false) {
     AssetOp r;
     r.path = plan.path;
     if (!plan.error.empty()) {
@@ -160,7 +169,8 @@ AssetOp applyPlan(Document& doc, const AssetIndex& index, const std::string& ope
     auto cmd = std::make_unique<AssetFilesCommand>();
     cmd->root = root;
     cmd->moves = plan.moves;
-    cmd->swap = std::move(swap);
+    cmd->swaps = std::move(swaps);
+    cmd->prune = prune;
     // Every other scene file naming a moved file, rewritten. Worked out before
     // anything moves, so a scene that cannot be read stops it untouched.
     if (!plan.trash)
@@ -216,19 +226,24 @@ AssetOp applyPlan(Document& doc, const AssetIndex& index, const std::string& ope
         return r;
     }
     r.references += inProject;
-    if (cmd->swap && !writeBytes(root / fromUtf8(cmd->swap->path), cmd->swap->after)) {
-        moveProjectFonts(root, reversed(plan.moves));
-        moveAll(root, reversed(plan.moves));
-        r.error = "could not write " + cmd->swap->path;
-        return r;
-    }
+    auto swapsBack = [&] {
+        for (const AssetFilesCommand::Swap& s : cmd->swaps) writeBytes(root / fromUtf8(s.path), s.before);
+    };
+    for (const AssetFilesCommand::Swap& s : cmd->swaps)
+        if (!writeBytes(root / fromUtf8(s.path), s.after)) {
+            swapsBack();
+            moveProjectFonts(root, reversed(plan.moves));
+            moveAll(root, reversed(plan.moves));
+            r.error = "could not write " + s.path;
+            return r;
+        }
     for (const AssetFilesCommand::SceneFile& s : cmd->scenes)
         if (!writeBytes(root / fromUtf8(s.path), s.after)) {
             for (const AssetFilesCommand::SceneFile& w : cmd->scenes) {
                 if (&w == &s) break;
                 writeBytes(root / fromUtf8(w.path), w.before);
             }
-            if (cmd->swap) writeBytes(root / fromUtf8(cmd->swap->path), cmd->swap->before);
+            swapsBack();
             moveProjectFonts(root, reversed(plan.moves));
             moveAll(root, reversed(plan.moves));
             r.error = "could not write " + s.path;
@@ -246,7 +261,7 @@ AssetOp applyPlan(Document& doc, const AssetIndex& index, const std::string& ope
 }  // namespace
 
 AssetOp applyAssetPlan(Document& doc, const AssetIndex& index, const std::string& openScene, const AssetPlan& plan) {
-    return applyPlan(doc, index, openScene, plan, std::nullopt);
+    return applyPlan(doc, index, openScene, plan, {});
 }
 
 AssetOp convertBlocksToLua(Document& doc, const AssetIndex& index, const std::string& openScene,
@@ -287,9 +302,85 @@ AssetOp convertBlocksToLua(Document& doc, const AssetIndex& index, const std::st
     const AssetPlan plan = planTo(index, refs, *e, join(e->folder, name + ".lua"), openScene);
     if (!plan.error.empty()) return refuse(plan.error);
     swap.path = plan.path;
-    r = applyPlan(doc, index, openScene, plan, std::move(swap));
+    r = applyPlan(doc, index, openScene, plan, {std::move(swap)});
     if (!r.error.empty()) r.error = "Can't convert: " + r.error;
     return r;
+}
+
+std::vector<std::string> modelsBesideOutputs(const AssetIndex& index, const std::string& asset) {
+    std::vector<std::string> out;
+    for (const AssetEntry& e : index.entries())
+        if (e.type == AssetType::Model && (e.path == asset || inside(e.path, asset)) &&
+            outputsOfModel(index.project() / fromUtf8(e.path)).folder.starts_with("models/") &&
+            !modelOutputs(index, e.path).empty())
+            out.push_back(e.path);
+    return out;
+}
+
+AssetOp moveOutputsOut(Document& doc, const AssetIndex& index, const std::string& openScene,
+                       const std::vector<std::string>& models) {
+    AssetOp r;
+    const fs::path root = index.project();
+    AssetReferences refs;
+    refs.update(index, doc.scene(), openScene, 0);
+    AssetPlan plan;
+    std::vector<AssetFilesCommand::Swap> swaps;
+    std::set<std::string> picked;
+    for (const std::string& model : models) {
+        const fs::path file = root / fromUtf8(model);
+        splash::ImportSettings s;
+        AssetFilesCommand::Swap swap;
+        swap.path = model + kSidecar;
+        try {
+            s = splash::loadImportSettings(file);
+        } catch (const std::exception& ex) {
+            r.error = ex.what();
+            return r;
+        }
+        if (!s.outputs.empty()) continue;
+        const AssetEntry* e = index.find(model);
+        if (!e || !readBytes(root / fromUtf8(swap.path), &swap.before)) {
+            r.error = model + " is not in the project any more";
+            return r;
+        }
+        if (std::string why = refusal(index, refs, *e, openScene, false); !why.empty()) {
+            r.error = why;
+            return r;
+        }
+        const splash::ImportOutputs from = splash::importOutputs(s, file);
+        const std::string free = splash::freeImportOutputs(root, file);
+        s.outputs = free;
+        for (int n = 2; !picked.insert(s.outputs).second; ++n) s.outputs = free + "_" + std::to_string(n);
+        const splash::ImportOutputs to = splash::importOutputs(s, file);
+        // The baked mesh joins the node meshes: one with its name, and the
+        // ones numbered after that, go up by one, as the import names them.
+        const std::string name = s.outputs.substr(s.outputs.rfind('/') + 1);
+        std::map<std::string, std::string> nodes, up;  // by name in lower case, as the import tells them apart
+        for (const AssetEntry& n : index.entries())
+            if (n.folder + "/" == from.folder && endsWith(n.name, ".mesh"))
+                nodes[lower(n.name.substr(0, n.name.size() - 5))] = n.name;
+        for (int n = 1;; ++n) {
+            auto it = nodes.find(lower(name) + (n > 1 ? "_" + std::to_string(n) : ""));
+            if (it == nodes.end()) break;
+            up[from.folder + it->second] =
+                to.folder + it->second.substr(0, name.size()) + "_" + std::to_string(n + 1) + ".mesh";
+        }
+        auto moved = [&](const std::string& p) {
+            if (p == from.mesh) return to.mesh;
+            if (auto it = up.find(p); it != up.end()) return it->second;
+            if (p.starts_with(from.folder)) return to.folder + p.substr(from.folder.size());
+            return to.textures + p.substr(from.textures.size());
+        };
+        for (const std::string& o : modelOutputs(index, model))
+            if (index.find(o)->type != AssetType::Folder) plan.moves.push_back({o, moved(o)});
+        std::map<std::string, splash::Vec3> pivots;
+        for (const auto& [mesh, at] : s.pivots) pivots[splash::isImportOutput(from, mesh) ? moved(mesh) : mesh] = at;
+        s.pivots = std::move(pivots);
+        swap.after = splash::importSettingsText(s);
+        swaps.push_back(std::move(swap));
+    }
+    if (swaps.empty()) return r;
+    return applyPlan(doc, index, openScene, plan, std::move(swaps), true);
 }
 
 std::string setAnimLoop(Document& doc, const std::string& animPath, bool loop) {
@@ -314,7 +405,7 @@ std::string setAnimLoop(Document& doc, const std::string& animPath, bool loop) {
     if (!writeBytes(file, swap.after)) return "could not write " + animPath;
     auto cmd = std::make_unique<AssetFilesCommand>();
     cmd->root = root;
-    cmd->swap = std::move(swap);
+    cmd->swaps = {std::move(swap)};
     doc.execute(std::move(cmd));
     return {};
 }

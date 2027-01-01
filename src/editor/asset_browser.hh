@@ -202,6 +202,14 @@ AssetOp applyAssetPlan(Document& doc, const AssetIndex& index, const std::string
 // back byte for byte. Refused, untouched, when the blocks have an error.
 AssetOp convertBlocksToLua(Document& doc, const AssetIndex& index, const std::string& openScene,
                            const std::string& blocksPath);
+// The models at or under `asset` whose import wrote its outputs beside them, in
+// models/, as imports did before they had folders of their own.
+std::vector<std::string> modelsBesideOutputs(const AssetIndex& index, const std::string& asset);
+// Moves the outputs of those to the folders a first import picks now, in
+// meshes/ and textures/, as one undo step: every reference follows (see
+// applyAssetPlan), and the sidecars say where the next import writes.
+AssetOp moveOutputsOut(Document& doc, const AssetIndex& index, const std::string& openScene,
+                       const std::vector<std::string>& models);
 // Sets the loop flag of the clip file `animPath` (project-relative) as one
 // undo step of `doc`: the file is read, its loop set and written back, and
 // undo puts the old bytes back. Every edit bumps the revision, so the live

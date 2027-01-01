@@ -66,6 +66,16 @@ void AssetBrowser::menu(editor::Document& doc) {
             items.push_back({"Reimport", "", true, [this, path] {
                                  m_requests.push_back({Request::Reimport, path, AssetType::Model, {}, {}, {}, false});
                              }});
+        if (const std::vector<std::string> beside = editor::modelsBesideOutputs(m_index, path); !beside.empty())
+            items.push_back({"Move imported files to meshes/ and textures/", "", true, [this, &doc, beside] {
+                                 editor::AssetOp op = editor::moveOutputsOut(doc, m_index, m_openScene, beside);
+                                 if (!op.error.empty()) op.error = "Could not move the files: " + op.error;
+                                 after(doc, op,
+                                       "Moved the files of " +
+                                           (beside.size() == 1 ? baseName(beside.front())
+                                                               : std::to_string(beside.size()) + " models") +
+                                           " to meshes/ and textures/" + updatedNote(op));
+                             }});
         items.push_back({});
         const bool generated = !e->madeBy.empty();
         const bool holdsOpen = holdsOpenScene(*e);

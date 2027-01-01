@@ -176,6 +176,78 @@ static void testOutputsInAssetBrowser() {
     CHECK(by("meshes/car/car.mesh") == "models/vehicles/car.obj");
 }
 
+// An old model's files moved to meshes/ and textures/: the references in the
+// open scene and in a saved one follow, and so do the pivots; the next import
+// writes the same files; undo puts every file back.
+static void testMoveOutputsOut() {
+    const fs::path proj = freshProject("import-move-out"), model = proj / "models/crate.obj";
+    auto write = [&](int n) {
+        std::ofstream out(model);
+        out << "o Crate\n";
+        for (int i = 0; i < n; i++) out << "v " << i << " 0 0\nv " << i << ".5 0 0\nv " << i << " 1 0\n";
+        for (int i = 0; i < n; i++) out << "f " << i * 3 + 1 << " " << i * 3 + 2 << " " << i * 3 + 3 << "\n";
+    };
+    write(2);
+    splash::ImportSettings settings;
+    settings.pivots["models/crate.mesh"] = {0, 1, 0};
+    settings.pivots["models/crate/Crate.mesh"] = {0, 2, 0};
+    splash::saveImportSettings(model, settings);
+    const splash::ImportedModel was = splash::importModel(model, proj, settings);
+    CHECK(was.mesh == "models/crate.mesh" && was.nodes.size() == 1 && was.nodes[0].mesh == "models/crate/Crate.mesh");
+    std::ofstream(proj / "models/crate_0.png") << "p";
+    std::ofstream(proj / "models/crate_old.png") << "mine";  // not one of its names
+    splash::Scene open, other;
+    open.objects.emplace_back().mesh.emplace().mesh = "models/crate/Crate.mesh";
+    other.objects.emplace_back().mesh.emplace().mesh = "models/crate.mesh";
+    splash::saveScene(open, proj / "game.scene");
+    splash::saveScene(other, proj / "other.scene");
+    editor::Document doc;
+    doc.reset(open, proj, "game");
+    auto files = [&] {
+        std::map<std::string, std::string> out;
+        for (const auto& e : fs::recursive_directory_iterator(proj))
+            if (e.is_regular_file()) out[e.path().lexically_relative(proj).generic_string()] = fileBytes(e.path());
+        return out;
+    };
+    auto names = [](const std::map<std::string, std::string>& m) {
+        std::vector<std::string> out;
+        for (const auto& [n, bytes] : m) out.push_back(n);
+        return out;
+    };
+    editor::AssetIndex index;
+    index.scan(proj);
+    CHECK(editor::modelsBesideOutputs(index, "models") == std::vector<std::string>{"models/crate.obj"});
+    CHECK(editor::modelsBesideOutputs(index, "models/crate.obj").size() == 1);
+    const auto before = files();
+    const editor::AssetOp op = editor::moveOutputsOut(doc, index, "game.scene", {"models/crate.obj"});
+    CHECK(op.error.empty() && op.references == 2 && op.scenes == std::vector<std::string>{"other.scene"});
+    const auto after = files();
+    CHECK(names(after) ==
+          (std::vector<std::string>{"game.scene", "meshes/crate/Crate_2.mesh", "meshes/crate/crate.mesh",
+                                    "models/crate.obj", "models/crate.obj.import.json", "models/crate_old.png",
+                                    "other.scene", "textures/crate/crate_0.png"}));
+    CHECK(!fs::exists(proj / "models/crate"));
+    CHECK(doc.object({0})->mesh->mesh == "meshes/crate/Crate_2.mesh");
+    CHECK(splash::loadScene(proj / "other.scene").objects[0].mesh->mesh == "meshes/crate/crate.mesh");
+    const splash::ImportSettings now = splash::loadImportSettings(model);
+    CHECK(now.outputs == "crate" && now.pivots.size() == 2 && now.pivots.count("meshes/crate/crate.mesh") &&
+          now.pivots.count("meshes/crate/Crate_2.mesh"));
+    index.scan(proj);
+    CHECK(editor::modelsBesideOutputs(index, "models").empty());
+
+    CHECK(doc.undo() && files() == before && !fs::exists(proj / "meshes/crate") &&
+          !fs::exists(proj / "textures/crate"));
+    CHECK(doc.object({0})->mesh->mesh == "models/crate/Crate.mesh");
+    CHECK(doc.redo() && files() == after && !fs::exists(proj / "models/crate"));
+
+    // The next import writes to the same files.
+    CHECK(editor::reimportModel(doc, model).error.empty());
+    auto again = files();
+    CHECK(names(again) == names(after));
+    for (const char* f : {"meshes/crate/Crate_2.mesh", "meshes/crate/crate.mesh"}) CHECK(again[f] == after.at(f));
+}
+
+TEST(ImportOutputs, testMoveOutputsOut) { testMoveOutputsOut(); }
 TEST(ImportOutputs, testImportOutputs) { testImportOutputs(); }
 TEST(ImportOutputs, testImportOutputsSidecar) { testImportOutputsSidecar(); }
 TEST(ImportOutputs, testSameNameInSubfolders) { testSameNameInSubfolders(); }
