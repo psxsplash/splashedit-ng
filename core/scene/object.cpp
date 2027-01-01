@@ -249,6 +249,7 @@ Object readObject(const json& j) {
             a.defaultVolume = c.value("defaultVolume", a.defaultVolume);
             a.trimLeadingSilence = c.value("trimLeadingSilence", a.trimLeadingSilence);
             a.reverbSend = c.value("reverbSend", true);
+            a.playOnStart = c.value("playOnStart", false);
             a.nearDistance = c.value("nearDistance", a.nearDistance);
             a.farDistance = c.value("farDistance", a.farDistance);
             if (!(a.nearDistance >= 0)) fail("object '" + o.name + "': audio nearDistance must be 0 or more");

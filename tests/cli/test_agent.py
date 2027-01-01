@@ -69,10 +69,11 @@ def expect(c, go):
     clips = [full['stateClips'].get(s, 0xFF) for s in states]
     clips = [v if v != 0xFF and v < go[1] else 0xFF for v in clips]  # go[1]: the object's skin clip count
     fp = lambda u: min(max(rnd(u / GTE * 4096), 0), 65535)
-    return dict(go=go[0], flags=flags, nwp=n, speed=min(max(rnd(full['moveSpeed'] / 30 / GTE * 4096), 0), 65535),
+    raw = full['moveSpeed'] / 30 / GTE * 4096
+    return dict(go=go[0], flags=flags, nwp=n, speed=min(max(rnd(raw), 0), 65535),
                 stop=fp(full['stopDistance']), vrange=fp(full['visionRange']),
                 vcos=min(max(rnd(math.cos(math.radians(fov / 2)) * 4096), -4096), 4096), hear=fp(full['hearingRange']),
-                alert=full['alertTimeout'], clips=clips, depth=full['visionRegionDepth'], reserved=b'\0\0\0',
+                alert=full['alertTimeout'], clips=clips, depth=full['visionRegionDepth'], reserved=bytes([rnd(raw * 16) - rnd(raw) * 16 & 15, 0, 0]),
                 wps=[(rnd(x / GTE * 4096), rnd(-y / GTE * 4096), rnd(z / GTE * 4096)) for x, y, z in full['waypoints'][:8]])
 
 

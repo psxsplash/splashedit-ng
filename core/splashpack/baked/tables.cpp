@@ -594,6 +594,29 @@ void writeLodTable(BakedExport& bk) {
     }
 }
 
+void writeStartSounds(BakedExport& bk) {
+    if (bk.startSounds.empty()) return;
+    // ---- sounds the scene starts with (v39): {u16 count, u16 0}, then 20-byte
+    // records (psxsplash startsound.hh).
+    auto& w = bk.w;
+    w.align4();
+    w.patchU32(bk.startSoundTableOffsetPos, uint32_t(w.pos()));
+    w.u16(uint16_t(bk.startSounds.size()));
+    w.u16(0);
+    for (const size_t clip : bk.startSounds) {
+        const FlatObject& fo = *bk.audioSources[clip];
+        const auto ex = std::find_if(bk.exporters.begin(), bk.exporters.end(),
+                                     [&](const ExpObject& e) { return e.obj == fo.object; });
+        w.u16(uint16_t(clip));
+        w.u16(ex == bk.exporters.end() ? 0xFFFF : uint16_t(ex - bk.exporters.begin()));
+        w.i32(toWorldFixed12(fo.worldPosition.x / bk.gte));
+        w.i32(toWorldFixed12(-fo.worldPosition.y / bk.gte));
+        w.i32(toWorldFixed12(fo.worldPosition.z / bk.gte));
+        w.u8(uint8_t(std::clamp(fo.object->audio->defaultVolume, 0, 128)));
+        for (int i = 0; i < 3; i++) w.u8(0);
+    }
+}
+
 void writeParticleTable(BakedExport& bk) {
     auto& emitters = bk.emitters;
     const auto& hasParticles = bk.hasParticles;

@@ -243,15 +243,24 @@ void audioSection(ObjectInspector& cx) {
                [](splash::Object& ob, float v) { ob.audio->sampleRate = static_cast<int>(std::lround(v)); });
         const float most = splash::maxSoundDistance(doc.scene().settings.gteScaling);
         number("anear", "Near",
-               "Audio.PlayAt plays the clip at full volume up to this distance from the camera. A script can give its "
-               "own.",
+               "Play on start and Audio.PlayAt are at full volume up to this distance from the camera. A script can "
+               "give its own.",
                a.nearDistance, "m", "anear", 0, splash::maxNear(most),
                [most](splash::Object& ob, float v) { splash::setNear(*ob.audio, v, most); });
         number("afar", "Far",
-               "Audio.PlayAt is silent from this distance on, and gets quieter from Near to here. A script can give "
-               "its own.",
+               "Play on start and Audio.PlayAt are silent from this distance on, and get quieter from Near to here. A "
+               "script can give its own.",
                a.farDistance, "m", "afar", splash::kSoundGap, std::max(most, splash::kSoundGap),
                [](splash::Object& ob, float v) { splash::setFar(*ob.audio, v); });
+        toggleRow(
+            "astart", "Play on start",
+            "The clip plays from this object when the scene starts, and follows it. Turn Loop on for a sound that "
+            "stays, like a fire or a machine.",
+            a.playOnStart, [](splash::Object& ob) { ob.audio->playOnStart = !ob.audio->playOnStart; });
+        if (a.playOnStart)
+            number("avolume", "Volume", "How loud it is up to Near, from 0 to 128.", float(a.defaultVolume), "",
+                   "avolume", 0, 128,
+                   [](splash::Object& ob, float v) { ob.audio->defaultVolume = static_cast<int>(std::lround(v)); });
         toggleRow("aloop", "Loop", "Plays again from the start when it ends, until stopped.", a.loop,
                   [](splash::Object& ob) { ob.audio->loop = !ob.audio->loop; });
         toggleRow("atrim", "Trim silence",

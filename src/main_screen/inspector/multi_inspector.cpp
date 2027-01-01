@@ -825,6 +825,12 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
             [](const splash::Object& o) { return float(o.audio->sampleRate); }, "Hz", 4000, 44100,
             [](splash::Object& ob, float v) { ob.audio->sampleRate = int(std::lround(v)); }, 0);
         toggleAll(
+            "astart", "Play on start",
+            "The clips play from their objects when the scene starts, and follow them. Turn Loop on for sounds that "
+            "stay, like fires or machines.",
+            [](const splash::Object& o) { return o.audio->playOnStart; },
+            [](splash::Object& ob, bool v) { ob.audio->playOnStart = v; });
+        toggleAll(
             "aloop", "Loop", "Plays again from the start when it ends, until stopped.",
             [](const splash::Object& o) { return o.audio->loop; },
             [](splash::Object& ob, bool v) { ob.audio->loop = v; });
@@ -835,11 +841,12 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
             [](splash::Object& ob, bool v) { ob.audio->trimLeadingSilence = v; });
         const float most = splash::maxSoundDistance(doc.scene().settings.gteScaling);
         num(
-            "anear", "Near", "Audio.PlayAt plays the clips at full volume up to this distance from the camera.",
+            "anear", "Near", "Play on start and Audio.PlayAt are at full volume up to this distance from the camera.",
             [](const splash::Object& o) { return o.audio->nearDistance; }, "m", 0, splash::maxNear(most),
             [most](splash::Object& ob, float v) { splash::setNear(*ob.audio, v, most); });
         num(
-            "afar", "Far", "Audio.PlayAt is silent from this distance on, and gets quieter from Near to here.",
+            "afar", "Far",
+            "Play on start and Audio.PlayAt are silent from this distance on, and get quieter from Near to here.",
             [](const splash::Object& o) { return o.audio->farDistance; }, "m", splash::kSoundGap,
             std::max(most, splash::kSoundGap), [](splash::Object& ob, float v) { splash::setFar(*ob.audio, v); });
         sectionEnd(top);

@@ -275,12 +275,12 @@ void testBumpAllocatorAuto() {
 // at 1347438 bytes crashed. That engine's heap started at 0x800c27f0, so on
 // this one both scenes have to be smaller by what the start has moved.
 void testEngineRamCapacity() {
-    CHECK(splash::kEngineHeapStart == 0x800d00d4u);
+    CHECK(splash::kEngineHeapStart == 0x800ce8ccu);
     CHECK(splash::kEngineStackReserve == 32 * 1024);
     CHECK(splash::kEngineHeapTop == 0x801ffff8u - 32 * 1024);
     splash::ExportStats s;
     const size_t capacity = splash::ramBudget(s).capacity;
-    CHECK(capacity == size_t(0x801ffff8u - 0x800d00d4u) - 32 * 1024);
+    CHECK(capacity == size_t(0x801ffff8u - 0x800ce8ccu) - 32 * 1024);
     const size_t moved = splash::kEngineHeapStart - 0x800c27f0u;
     const splash::Budget booted{1241734 - moved, capacity}, crashed{1347438 - moved, capacity};
     CHECK(booted.fraction() < 1.0f);
@@ -762,11 +762,72 @@ void testAudioDistances() {
     CHECK(exported(1, 12, 0.5f) == Pair({-1, -1}));
 }
 
+// Play on start: the v39 table, one 20-byte record per clip with data, the object
+// it follows or its place; a scene without one keeps its version.
+void testStartSounds() {
+    namespace fs = std::filesystem;
+    const fs::path project = fs::path(SPLASHEDIT_SOURCE_DIR) / "examples" / "courtyard";
+    const fs::path dir = g_outDir / "startsounds";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    auto bell = [](const char* name, splash::Vec3 at, bool start) {
+        splash::Object o = named(name);
+        o.transform.position = at;
+        o.audio = splash::AudioComponent{};
+        o.audio->clip = (fs::path("..") / ".." / "tests" / "audio" / "short11.wav").generic_string();
+        o.audio->clipName = name;
+        o.audio->playOnStart = start;
+        return o;
+    };
+    splash::ExportResult r;
+    auto bytes = [&](const splash::Scene& s) {
+        r = splash::exportSplashpack(s, project, dir / "scene.splashpack");
+        CHECK(r.ok());
+        return fileBytes(dir / "scene.splashpack");
+    };
+    auto word = [](const std::string& b, size_t at) { return uint8_t(b.at(at)) | uint8_t(b.at(at + 1)) << 8; };
+    auto value = [&](const std::string& b, size_t at) {
+        return int32_t(uint32_t(word(b, at)) | uint32_t(word(b, at + 2)) << 16);
+    };
+    splash::Scene s;
+    s.objects.push_back(bell("Quiet", {}, false));
+    CHECK(word(bytes(s), 2) == 27);
+
+    splash::Object fire = bell("Fire", {1, 2, -3}, true);
+    fire.mesh.emplace().mesh = "meshes/crate.mesh";
+    fire.mesh->materials.emplace_back();
+    fire.audio->defaultVolume = 300;  // a file by hand
+    s.objects.push_back(fire);
+    s.objects.push_back(bell("Hum", {0, 0, 100}, true));
+    splash::Object copies = bell("Copies", {}, true), empty = bell("Empty", {}, true), off = bell("Off", {}, true);
+    copies.spawnPool = 2;
+    copies.mesh = fire.mesh;
+    empty.audio->clip.clear();
+    off.active = false;
+    for (const splash::Object& o : {copies, empty, off}) s.objects.push_back(o);
+    const std::string b = bytes(s);
+    CHECK(word(b, 2) == 39 && value(b, 184) == 0);  // no levels of detail
+    const size_t at = size_t(value(b, 188));
+    CHECK(at % 4 == 0 && word(b, at) == 2 && word(b, at + 2) == 0);
+    // Fire: clip 1, the first object, volume cut to 128.
+    CHECK(word(b, at + 4) == 1 && word(b, at + 6) == 0 && value(b, at + 8) == 41 && value(b, at + 12) == -82 &&
+          value(b, at + 16) == -123 && word(b, at + 20) == 128 && word(b, at + 22) == 0);
+    // Hum: clip 2, no game object.
+    CHECK(word(b, at + 24) == 2 && word(b, at + 26) == 0xFFFF && value(b, at + 36) == 4096 && word(b, at + 40) == 100);
+    auto warned = [&](const char* text) {
+        return std::count_if(r.warnings.begin(), r.warnings.end(),
+                             [&](const std::string& w) { return w.find(text) != std::string::npos; });
+    };
+    CHECK(warned("object 'Copies': a spawn pool's copies are off") == 1);
+    CHECK(warned("object 'Empty': Play on start is on, but it has no clip") == 1 && warned("'Off'") == 0);
+}
+
 }  // namespace
 
 TEST(Export, testCatalog) { testCatalog(); }
 TEST(Export, testExportStats) { testExportStats(); }
 TEST(Export, testAudioDistances) { testAudioDistances(); }
+TEST(Export, testStartSounds) { testStartSounds(); }
 TEST(Export, testOrderingTableReach) { testOrderingTableReach(); }
 TEST(Export, testObjectRamBudget) { testObjectRamBudget(); }
 TEST(Export, testBumpAllocatorAuto) { testBumpAllocatorAuto(); }

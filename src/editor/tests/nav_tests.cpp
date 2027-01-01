@@ -509,9 +509,9 @@ void testNavWalkoff() {
 void testAgent() {
     namespace fs = std::filesystem;
     // (a) Record bytes, worked out by hand from docs/splashpack-format.md 2.7 at gte 100:
-    // speed 3 m/s -> 3/30/100*4096 = 4.096 -> 4; stop 0.75 -> 30.72 -> 31; vision 10 -> 409.6 -> 410;
-    // fov 120 -> cos 60 deg * 4096 = 2048; hearing 2.5 -> 102.4 -> 102; waypoint (1, 2, -3) ->
-    // (40.96, -81.92, -122.88) -> (41, -82, -123), Y negated.
+    // speed 3 m/s -> 3/30/100*4096 = 4.096 -> 4 and 2 sixteenths (byte 25); stop 0.75 -> 30.72 -> 31; vision 10 ->
+    // 409.6 -> 410; fov 120 -> cos 60 deg * 4096 = 2048; hearing 2.5 -> 102.4 -> 102; waypoint (1, 2, -3) -> (40.96,
+    // -81.92, -122.88) -> (41, -82, -123), Y negated.
     splash::AgentComponent a;
     a.moveSpeed = 3;
     a.stopDistance = 0.75f;
@@ -527,8 +527,13 @@ void testAgent() {
     const splash::AgentRecord r = splash::agentRecord(a, 0x1234, 3, 100.f);
     const std::array<uint8_t, 28> want = {0x34, 0x12, 0x0F, 0x01, 4,  0, 31,   0,    0x9A, 0x01,
                                           0x00, 0x08, 102,  0,    45, 0, 0xFF, 0x00, 0xFF, 0x02,
-                                          0xFF, 0xFF, 0xFF, 0xFF, 4,  0, 0,    0};
+                                          0xFF, 0xFF, 0xFF, 0xFF, 4,  2, 0,    0};
     CHECK(r.bytes == want);
+    auto speed = [](float v, int whole, int sixteenths) {
+        const splash::PackSpeed p = splash::packSpeed(v, 100.f);
+        return p.whole == whole && p.sixteenths == sixteenths;
+    };
+    CHECK(speed(1, 1, 6) && speed(2, 3, -4) && speed(0.3f, 0, 7) && speed(0, 0, 0) && speed(1e9f, 65535, 0));
     CHECK(r.waypoints.size() == 1 && r.waypoints[0] == (std::array<int32_t, 3>{41, -82, -123}));
     // No skin: every clip none. Vision off, no hearing, no waypoints: only the enabled bit.
     a.vision = false;

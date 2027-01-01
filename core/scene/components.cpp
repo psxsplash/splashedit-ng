@@ -290,6 +290,7 @@ json writeAudio(const AudioComponent& a) {
               {"defaultVolume", a.defaultVolume},
               {"trimLeadingSilence", a.trimLeadingSilence}};
     if (!a.reverbSend) j["reverbSend"] = false;
+    if (a.playOnStart) j["playOnStart"] = true;
     if (a.nearDistance != AudioComponent{}.nearDistance) j["nearDistance"] = a.nearDistance;
     if (a.farDistance != AudioComponent{}.farDistance) j["farDistance"] = a.farDistance;
     putExtras(j, a.extra);

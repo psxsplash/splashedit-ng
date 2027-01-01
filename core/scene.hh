@@ -301,12 +301,15 @@ struct AudioComponent {
     std::string clipName;  // name Lua plays it by
     int sampleRate = 22050;
     bool loop = false;
-    int defaultVolume = 100;
+    int defaultVolume = 100;  // 0 to 128, how loud playOnStart is up close
+    // Plays from the object when the scene starts, as Audio.PlayAt would with
+    // the distances below, without a script.
+    bool playOnStart = false;
     bool trimLeadingSilence = false;
     // The clip's voices feed the reverb (psxsplash EON). Off for clips that
     // should stay dry wherever they play: UI sounds, music stingers.
     bool reverbSend = true;
-    // How far a sound of Audio.PlayAt is heard, in metres: full volume up to the
+    // How far playOnStart or a sound of Audio.PlayAt is heard, in metres: full volume up to the
     // first, silence from the second on. Always 0 <= near < far.
     float nearDistance = 2.0f;
     float farDistance = 12.0f;
