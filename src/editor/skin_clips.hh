@@ -17,7 +17,7 @@ namespace editor {
 // step. Each file is adopted into models/ (with a sidecar naming where it
 // came from, so a change there is noticed), and its animations imported onto
 // the skeleton of the object's mesh by joint name, with the import settings
-// of the model that mesh came from, into models/<model>/clips/<file>/ (see
+// of the model that mesh came from, into clips/<file>/ beside that mesh (see
 // splash::importClips), where importing the model again leaves them. They
 // join the skin's clips (a file added again replaces its clips in place), up
 // to 16, and the file the skin's clipSources when one of them fitted. A file sharing no joint with the
@@ -54,7 +54,7 @@ bool pruneClipSources(const std::filesystem::path& project, const std::string& m
 // Gives clip `index` of the skin on `object` the name SkinnedAnim.Play takes,
 // one undo step. The name is trimmed and must be 1..24 characters (UTF-16
 // units, as the export counts) and differ, in any case, from the skin's
-// other clips' names. A clip its model's import wrote (models/<model>/...)
+// other clips' names. A clip its model's import wrote (in its outputs' folder)
 // keeps the name in the model's sidecar (clipNames) as well as in the .anim,
 // so importing again keeps it; another clip has it in its .anim only.
 // Returns the error, empty when renamed or already so named.

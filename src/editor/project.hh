@@ -239,9 +239,13 @@ struct PlacedModel {
 PlacedModel placeModel(Document& doc, const std::filesystem::path& file, const std::optional<ObjectPath>& replace,
                        const ObjectPath& at, splash::Vec3 position, const std::filesystem::path& converted = {});
 
-// The model in `project`'s models/ folder that wrote the project-relative
-// `mesh` (models/<name>.mesh or models/<name>/<node>.mesh): the file with a
-// sidecar whose importName is <name>. Empty when there is none.
+// Every model file under `project`'s models/ that has been imported (it has a
+// sidecar), at any depth.
+std::vector<std::filesystem::path> importedModels(const std::filesystem::path& project);
+// Where importing `model` writes, from its sidecar.
+splash::ImportOutputs outputsOfModel(const std::filesystem::path& model);
+// The one of importedModels that wrote the project-relative `mesh`, baked or
+// a node's. Empty when there is none.
 std::filesystem::path modelOfMesh(const std::filesystem::path& project, const std::string& mesh);
 
 // Imports `model` (a file in the project's models/ folder) again with the
@@ -304,7 +308,7 @@ struct StagedModel {
     bool adopt = false;   // `file` is copied to `copy` when applied
     bool inside = false;  // `file` is in the project already
     bool hadSidecar = false;
-    bool outputsThere = false;  // models/<name>.mesh or models/<name>/ was there when it was staged
+    bool firstImport = false;  // settings.outputs was picked when it was staged, and is checked again when applied
     splash::ImportSettings settings;
     StagingFolder staging;        // the temporary folder; empty when there is none
     std::string error;            // empty while it is going well

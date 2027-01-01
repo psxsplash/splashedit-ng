@@ -42,7 +42,7 @@ namespace {
 struct Resync {
     const splash::ImportedModel& model;
     const splash::ImportSettings& settings;
-    std::string nodePrefix;  // models/<name>/
+    std::string nodePrefix;  // the outputs' folder, ending in '/'
     fs::path project;        // set: skins' clip sources are imported again too
     std::vector<std::string> problems;
     std::vector<std::string> lodsGone;  // objects whose levels of detail had the old mesh's origin
@@ -75,7 +75,7 @@ struct Resync {
         return found;
     }
     bool drawsNodeMesh(const splash::Object& o) const {
-        if (o.mesh && o.mesh->mesh.rfind(nodePrefix, 0) == 0) return true;
+        if (o.mesh && o.mesh->mesh != model.mesh && o.mesh->mesh.rfind(nodePrefix, 0) == 0) return true;
         for (const splash::Object& c : o.children)
             if (drawsNodeMesh(c)) return true;
         return false;
@@ -105,9 +105,9 @@ struct Resync {
         return true;
     }
     // The skin of an object drawing a skinned mesh of the model: the model's
-    // clips (those under models/<name>/) swapped for the new ones, others
+    // clips (those in its outputs' folder) swapped for the new ones, others
     // kept after them, and the clips of its clip sources (under
-    // models/<name>/clips/) imported again with the model's settings now.
+    // its clips/) imported again with the model's settings now.
     // An object without a skin is left without one, so a skin taken off stays
     // off and the mesh draws in its rest pose.
     bool syncSkin(splash::Object& o, bool skinned) {
@@ -277,7 +277,7 @@ Reimported applyReimport(Document& doc, StagedModel& s, std::optional<bool> wasM
         }
     }
 
-    Resync sync(r.model, settings, "models/" + splash::importName(file) + "/");
+    Resync sync(r.model, settings, splash::importOutputs(settings, file).folder);
     sync.project = s.project;
     sync.toMerged = wasMerged && !*wasMerged && settings.mergeMeshes;
     sync.toTree = wasMerged && *wasMerged && !settings.mergeMeshes;

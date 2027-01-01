@@ -32,7 +32,7 @@ def test_importunits(editor, keep, check):
         out = (r.stdout + r.stderr).strip()
         for l in out.splitlines():
             if l.startswith('@'): print('editor: ' + l)  # a scripted control it could not find
-        mesh = os.path.join(project, 'models', 'unit_cm.mesh')
+        mesh = os.path.join(project, 'meshes', 'unit_cm', 'unit_cm.mesh')
         size = None
         if os.path.exists(mesh):
             p = json.load(open(mesh))['positions']

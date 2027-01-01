@@ -55,7 +55,7 @@ def test_importtriangles(editor, keep, check):
     side = json.load(open(model + '.import.json')) if os.path.exists(model + '.import.json') else {}
     check('the sidecar keeps the target and the count before simplifying',
           side.get('targetTriangles') == 800 and side.get('sourceTriangles') == 3200, side)
-    mesh = os.path.join(project, 'models', 'grid.mesh')
+    mesh = os.path.join(project, 'meshes', 'grid', 'grid.mesh')
     tris = sum(len(s) // 3 for s in json.load(open(mesh))['submeshes']) if os.path.exists(mesh) else -1
     check('the baked mesh on disk was simplified', 0 < tris <= 800 and str(tris) == last[1], tris)
     lost = re.findall(r'^import bake lost detail: (\w+)$', out, re.M)

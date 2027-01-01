@@ -142,7 +142,8 @@ def test_asyncimport(editor, keep, check):
         check('the editor drew frames while it imported', shots[1][0] == 'idle' and shots[1][1] >= 10, shots)
         print('     (%d frames drawn while terrain.glb imported)' % shots[1][1])
     check('once it is built the model is placed and saved', 'terrain' in names, str(names) + ' | ' + out[-300:])
-    check('the model is adopted and imported', 'terrain.glb' in models(project) and 'terrain.mesh' in models(project), models(project))
+    check('the model is adopted and imported', 'terrain.glb' in models(project) and
+          os.path.exists(os.path.join(project, 'meshes', 'terrain', 'terrain.mesh')), models(project))
     check('the status bar says it was imported', 'status: Imported terrain.glb, 80000 triangles' in out, out[-300:])
     check('no temporary folder is left (the stale one swept too)', not temps('place'), temps('place'))
     check('a folder not the editor\'s is left alone', os.path.isdir(os.path.join(tempdir('place'), 'not-splashedit-import')),
@@ -165,7 +166,8 @@ def test_asyncimport(editor, keep, check):
         check('Cancel says so in the status bar', 'Import of terrain.glb cancelled' in out, out[-300:])
         check('Cancel places nothing', 'terrain' not in names, str(names))
         check('Cancel leaves the saved scene as it was', data == plainData, '%d vs %d bytes' % (len(data), len(plainData)))
-        check('Cancel adopts and writes nothing', not any(n.startswith('terrain') for n in models(project)), models(project))
+        check('Cancel adopts and writes nothing', not any(n.startswith('terrain') for n in models(project)) and
+              not os.path.exists(os.path.join(project, 'meshes', 'terrain')), models(project))
         check('Cancel leaves no temporary folder', not temps('cancel'), temps('cancel'))
 
     # Two drops in a row: the second waits for the first, and both land in the

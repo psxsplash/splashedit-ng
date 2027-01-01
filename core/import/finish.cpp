@@ -12,7 +12,7 @@ void finishImport(ImportedModel& out, Sink& baked, std::vector<NodeBuild>& nodes
     if (t_clips) {
         // importClips: the clips alone, into their folder.
         if (clips.empty()) fail(what + " has no animation that moves a joint of the skeleton");
-        const fs::path dir = fs::path("models") / t_clips->model / t_clips->folder;
+        const fs::path dir = pathOf(t_clips->outputs + t_clips->folder);
         std::error_code ec;
         for (fs::directory_iterator it(project / dir, ec), end; !ec && it != end; it.increment(ec))
             if (it->path().extension() == ".anim") fs::remove(it->path(), ec);
@@ -47,10 +47,12 @@ void finishImport(ImportedModel& out, Sink& baked, std::vector<NodeBuild>& nodes
     out.triangles = baked.triangles();
     if (out.triangles == 0) fail(what + " has no triangles to import");
 
-    const fs::path dir = "models";
+    const ImportOutputs to = importOutputs(settings, pathOf(stem));
     std::error_code ec;
-    fs::create_directories(project / dir, ec);
-    if (ec) fail("cannot create " + projectPath(project / dir) + ": " + ec.message());
+    auto makeDir = [&](const fs::path& dir) {
+        fs::create_directories(project / dir, ec);
+        if (ec) fail("cannot create " + projectPath(project / dir) + ": " + ec.message());
+    };
 
     // Textures: each image used as a base colour, written once (once per
     // pair of detail maps baked into it). With bakeLost the key says so: a
@@ -88,7 +90,9 @@ void finishImport(ImportedModel& out, Sink& baked, std::vector<NodeBuild>& nodes
                 if (std::optional<std::vector<unsigned char>> bytes = mat.load()) {
                     Pixels px = decode(*bytes, what + " texture");
                     if (settings.bakeDetail) bakeMaterialDetail(px, mat, out.warnings);
-                    fs::path file = dir / (imagesUsed == 1 ? stem + ".png" : stem + "_" + std::to_string(n++) + ".png");
+                    const fs::path file =
+                        pathOf(to.textures + (imagesUsed == 1 ? "" : "_" + std::to_string(n++)) + ".png");
+                    makeDir(file.parent_path());
                     if (bakeLost) {
                         const LostDetailStats st = bakeLostDetail(px, hi, mesh, submeshesOf(keyOf(mat)));
                         if (st.overlapped * 20 > st.covered)
@@ -119,7 +123,13 @@ void finishImport(ImportedModel& out, Sink& baked, std::vector<NodeBuild>& nodes
     }
 
     checkpoint(0.8f);
-    fs::path meshFile = dir / (stem + ".mesh");
+    // An earlier import's meshes and clips go first.
+    const fs::path nodeDir = pathOf(to.folder);
+    for (fs::directory_iterator it(project / nodeDir, ec), end; !ec && it != end; it.increment(ec))
+        if (it->path().extension() == ".mesh" || it->path().extension() == ".anim") fs::remove(it->path(), ec);
+    ec.clear();
+    const fs::path meshFile = pathOf(to.mesh);
+    makeDir(meshFile.parent_path());
     // A pivot set in the editor comes off the positions as they are written
     // (after the textures baked from them); a skinned mesh stays in root space.
     auto pivotOf = [&](const fs::path& file, const Mesh& m) -> std::optional<Vec3> {
@@ -140,32 +150,20 @@ void finishImport(ImportedModel& out, Sink& baked, std::vector<NodeBuild>& nodes
     out.mesh = projectPath(meshFile);
     checkpoint(0.85f);
 
-    // The tree: models/<stem>/<node>.mesh, and the clips beside them as
-    // models/<stem>/<clip>.anim, the folder cleared of an earlier import's
-    // meshes and clips first.
-    const fs::path nodeDir = dir / stem;
-    for (fs::directory_iterator it(project / nodeDir, ec), end; !ec && it != end; it.increment(ec))
-        if (it->path().extension() == ".mesh" || it->path().extension() == ".anim") fs::remove(it->path(), ec);
-    ec.clear();
-    bool madeDir = false;
-    auto makeDir = [&] {
-        if (madeDir) return;
-        fs::create_directories(project / nodeDir, ec);
-        if (ec) fail("cannot create " + projectPath(project / nodeDir) + ": " + ec.message());
-        madeDir = true;
-    };
+    // The tree: <node>.mesh, and the clips beside them as <clip>.anim.
     // Clip names: file-safe, unique, at most 24 characters (which psxsplash
     // keeps), or the ones given in the editor (see nameClips).
     const auto names = nameClips(clips, settings, "", {});
     for (size_t i = 0; i < clips.size(); i++) {
         out.clipTakes.push_back(clips[i].name);
         clips[i].name = names[i].second;
-        makeDir();
+        makeDir(nodeDir);
         const fs::path file = nodeDir / (names[i].first + ".anim");
         saveAnim(clips[i], project / file);
         out.clips.push_back(projectPath(file));
     }
     std::set<std::string> taken;
+    if (meshFile.parent_path() == nodeDir.parent_path()) taken.insert(lower(projectPath(meshFile.stem())));
     std::vector<Vec3> nodePivot(nodes.size());  // by node: the pivot taken off its mesh
     for (NodeBuild& nb : nodes) {
         checkpoint(0.85f + 0.15f * float(out.nodes.size()) / float(nodes.size()));
@@ -174,7 +172,7 @@ void finishImport(ImportedModel& out, Sink& baked, std::vector<NodeBuild>& nodes
         node.parent = nb.parent;
         node.transform = nb.transform;
         if (nb.local && nb.local->triangles() > 0) {
-            makeDir();
+            makeDir(nodeDir);
             node.skinned = nb.local->mesh.skin.has_value();
             std::string base = safeName(nb.name), name = base;
             for (int k = 2; taken.count(lower(name)); k++) name = base + "_" + std::to_string(k);

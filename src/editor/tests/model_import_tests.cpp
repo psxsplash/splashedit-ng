@@ -317,15 +317,15 @@ void testImportSettings() {
     // modelObject: the settings' bit depth and lighting on every mesh
     // component; merged, one object drawing the baked mesh.
     splash::ImportedModel two;
-    two.mesh = "models/two.mesh";
+    two.mesh = "meshes/two/two.mesh";
     two.materials.resize(1);
     two.nodes.resize(2);
     two.nodes[0].name = "P";
-    two.nodes[0].mesh = "models/two/P.mesh";
+    two.nodes[0].mesh = "meshes/two/P.mesh";
     two.nodes[0].materials.resize(1);
     two.nodes[1].name = "Q";
     two.nodes[1].parent = 0;
-    two.nodes[1].mesh = "models/two/Q.mesh";
+    two.nodes[1].mesh = "meshes/two/Q.mesh";
     two.nodes[1].materials.resize(1);
     splash::ImportSettings ms;
     ms.bitDepth = splash::BitDepth::Bpp16;
@@ -339,7 +339,7 @@ void testImportSettings() {
           tree.children[0].children[0].mesh->bitDepth == splash::BitDepth::Bpp16);
     ms.mergeMeshes = true;
     splash::Object merged = editor::modelObject(two, "two", ms);
-    CHECK(merged.children.empty() && merged.mesh && merged.mesh->mesh == "models/two.mesh" &&
+    CHECK(merged.children.empty() && merged.mesh && merged.mesh->mesh == "meshes/two/two.mesh" &&
           merged.mesh->bitDepth == splash::BitDepth::Bpp16 &&
           merged.mesh->dynamicLighting == splash::DynamicLighting::Smooth);
 
@@ -361,8 +361,8 @@ void testImportSettings() {
     CHECK(p.error.empty() && fs::is_regular_file(splash::importSettingsPath(proj / "art" / "tri.obj")) &&
           splash::loadImportSettings(proj / "art" / "tri.obj").source.empty());
     // The mesh paths lead back to the model.
-    CHECK(editor::modelOfMesh(proj, "models/robot.mesh") == robot);
-    CHECK(editor::modelOfMesh(proj, "models/robot/Arm.mesh") == robot);
+    CHECK(editor::modelOfMesh(proj, "meshes/robot/robot.mesh") == robot);
+    CHECK(editor::modelOfMesh(proj, "meshes/robot/Arm.mesh") == robot);
     CHECK(editor::modelOfMesh(proj, "meshes/robot.mesh").empty() &&
           editor::modelOfMesh(proj, "models/other.mesh").empty());
 
@@ -372,7 +372,7 @@ void testImportSettings() {
     const splash::Object* arm = doc.object({0, 0, 0});
     CHECK(body && arm && near(body->transform.position.x, -1) && near(arm->transform.position.y, 1));
     CHECK(body && body->mesh && body->mesh->materials.size() == 1 && near(body->mesh->materials[0].color[0], 0.5f));
-    const float bakedY = splash::loadMesh(proj / "models" / "robot.mesh").positions[5].y;
+    const float bakedY = splash::loadMesh(proj / "meshes" / "robot" / "robot.mesh").positions[5].y;
     rs.scale = 2;
     splash::saveImportSettings(robot, rs);
     size_t steps = doc.historySize();
@@ -381,11 +381,11 @@ void testImportSettings() {
     body = doc.object({0, 0});
     arm = doc.object({0, 0, 0});
     CHECK(re.error.empty() && re.objects == 1 && doc.historySize() == steps + 1 && doc.assetsId() != assets);
-    CHECK(body && body->mesh && body->mesh->mesh == "models/robot/Body.mesh" && near(body->transform.position.x, -2));
-    CHECK(arm && arm->mesh && arm->mesh->mesh == "models/robot/Arm.mesh" && near(arm->transform.position.x, -1) &&
+    CHECK(body && body->mesh && body->mesh->mesh == "meshes/robot/Body.mesh" && near(body->transform.position.x, -2));
+    CHECK(arm && arm->mesh && arm->mesh->mesh == "meshes/robot/Arm.mesh" && near(arm->transform.position.x, -1) &&
           near(arm->transform.position.y, 2) && near(arm->transform.position.z, 4));
-    CHECK(near(splash::loadMesh(proj / "models" / "robot.mesh").positions[5].y, 2 * bakedY));
-    CHECK(near(splash::loadMesh(proj / "models" / "robot" / "Arm.mesh").positions[2].y, 2));
+    CHECK(near(splash::loadMesh(proj / "meshes" / "robot" / "robot.mesh").positions[5].y, 2 * bakedY));
+    CHECK(near(splash::loadMesh(proj / "meshes" / "robot" / "Arm.mesh").positions[2].y, 2));
     CHECK(doc.undo() && doc.object({0, 0}) && near(doc.object({0, 0})->transform.position.x, -1));
     CHECK(doc.redo());
 
@@ -398,8 +398,8 @@ void testImportSettings() {
     re = editor::reimportModel(doc, robot, false);
     const splash::Object* top = doc.object({0});
     CHECK(re.error.empty() && doc.historySize() == steps + 1);
-    CHECK(top && top->name == "robot" && top->children.empty() && top->mesh && top->mesh->mesh == "models/robot.mesh" &&
-          top->mesh->bitDepth == splash::BitDepth::Bpp4);
+    CHECK(top && top->name == "robot" && top->children.empty() && top->mesh &&
+          top->mesh->mesh == "meshes/robot/robot.mesh" && top->mesh->bitDepth == splash::BitDepth::Bpp4);
     rs.mergeMeshes = false;
     splash::saveImportSettings(robot, rs);
     re = editor::reimportModel(doc, robot, true);
@@ -420,7 +420,7 @@ void testImportSettings() {
     splash::saveImportSettings(robot, rs);
     assets = doc.assetsId();
     re = editor::reimportModel(doc, robot);
-    CHECK(re.error.empty() && doc.assetsId() != assets && doc.object({0, 0})->mesh->mesh == "models/robot/Body.mesh");
+    CHECK(re.error.empty() && doc.assetsId() != assets && doc.object({0, 0})->mesh->mesh == "meshes/robot/Body.mesh");
 
     // The watcher: the first poll only notes; a touched model is reported once.
     editor::ModelWatcher watch;
@@ -447,9 +447,9 @@ void testImportSettings() {
     for (const fs::path& h : hits) re = editor::reimportModel(doc, h);
     body = doc.object({0, 0});
     CHECK(re.error.empty() && re.model.triangles == 4);
-    CHECK(body && body->mesh && body->mesh->mesh == "models/robot/Body.mesh" && body->mesh->materials.size() == 1 &&
+    CHECK(body && body->mesh && body->mesh->mesh == "meshes/robot/Body.mesh" && body->mesh->materials.size() == 1 &&
           near(body->mesh->materials[0].color[0], 0.25f));
-    const editor::MeshInfo* mi = doc.mesh("models/robot/Body.mesh");
+    const editor::MeshInfo* mi = doc.mesh("meshes/robot/Body.mesh");
     CHECK(mi && mi->status == editor::AssetStatus::Ok && mi->triangles == 2);
     // Saving the sidecar alone is not a change of the model.
     splash::saveImportSettings(robot, rs);
@@ -597,7 +597,7 @@ void testModelImports() {
     CHECK(first.empty() && q.stage() == editor::ModelImports::Stage::Import);
     CHECK(q.current() && q.current()->file == outside / "robot.gltf");
     CHECK(doc.historySize() == 0 && !fs::exists(proj / "models" / "robot.gltf") &&
-          !fs::exists(proj / "models" / "robot.mesh"));
+          !fs::exists(proj / "meshes" / "robot" / "robot.mesh"));
     std::vector<std::string> order;
     bool untouchedWhenReady = true;
     std::vector<Outcome> got = drainImports(q, doc, [&](Outcome& o) {
@@ -612,8 +612,8 @@ void testModelImports() {
     CHECK(!q.busy());
     CHECK(doc.scene().objects.size() == 3 && doc.historySize() == 2);
     CHECK(doc.object({1}) && doc.object({1})->name == "robot" && doc.object({2}) && doc.object({2})->name == "tri");
-    CHECK(fs::exists(proj / "models" / "robot.gltf") && fs::exists(proj / "models" / "robot" / "Body.mesh"));
-    CHECK(fs::exists(proj / "models" / "tri.obj") && fs::exists(proj / "models" / "tri.mesh"));
+    CHECK(fs::exists(proj / "models" / "robot.gltf") && fs::exists(proj / "meshes" / "robot" / "Body.mesh"));
+    CHECK(fs::exists(proj / "models" / "tri.obj") && fs::exists(proj / "meshes" / "tri" / "tri.mesh"));
     CHECK(fs::exists(proj / "models" / "robot.gltf.import.json"));
     // Applying removed the temporary folders.
     CHECK(importTemps() == tempsBefore);
@@ -629,7 +629,7 @@ void testModelImports() {
     CHECK(got.size() == 1 && got[0].kind == Outcome::Cancelled && !appliedCancelled);
     CHECK(doc.scene().objects.size() == 3 && doc.historySize() == 2);
     CHECK(!fs::exists(proj / "models" / "crate.gltf") && !fs::exists(proj / "models" / "crate") &&
-          !fs::exists(proj / "models" / "crate.mesh"));
+          !fs::exists(proj / "meshes" / "crate" / "crate.mesh"));
     bool tempsGone = false;
     for (int i = 0; i < 1000 && !tempsGone; ++i) {
         tempsGone = importTemps() == tempsBefore;
@@ -656,7 +656,7 @@ void testModelImports() {
     // meshes on disk and the scene stay as they were; applied, the objects
     // take the new materials as one undo step.
     std::ofstream(outside / "robot.gltf", std::ios::trunc) << robotGltf(0.25f, true);
-    const fs::path bodyMesh = proj / "models" / "robot" / "Body.mesh";
+    const fs::path bodyMesh = proj / "meshes" / "robot" / "Body.mesh";
     const std::string bodyBefore = fileBytes(bodyMesh);
     const unsigned historyBefore = unsigned(doc.historySize());
     const std::vector<splash::Material> matsBefore = doc.object({1, 0})->mesh->materials;

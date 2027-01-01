@@ -34,8 +34,9 @@ struct AssetEntry {
     AssetType type = AssetType::Other;
     uintmax_t size = 0;
     std::filesystem::file_time_type mtime{};
-    // For a mesh, texture or clip an imported model wrote (models/<stem>.mesh,
-    // models/<stem>_<n>.png, models/<stem>/...): that model's path. Empty otherwise.
+    // For a mesh, texture or clip an imported model wrote (splash::importOutputs),
+    // or a folder in meshes/, textures/ or models/ with nothing but those: that
+    // model's path. Empty otherwise.
     std::string madeBy;
 };
 
@@ -123,8 +124,8 @@ class AssetReferences {
 };
 
 // The files an imported model in models/ wrote, project-relative: its
-// models/<stem>.mesh, models/<stem>.png or models/<stem>_<n>.png, and
-// models/<stem>/ with what is inside, as far as they exist.
+// baked mesh, its textures, and its folder with what is inside
+// (splash::importOutputs), as far as they exist.
 std::vector<std::string> modelOutputs(const AssetIndex& index, const std::string& model);
 
 // The asset path `p` ends up at after `moves` ((from, to) project-relative
@@ -156,8 +157,8 @@ struct AssetPlan {
 AssetPlan planRename(const AssetIndex& index, const AssetReferences& refs, const std::string& asset,
                      const std::string& newName, const std::string& openScene);
 // Moves `asset` into `folder` (a project folder, "" for the root), keeping
-// its name; the rules of planRename. A model whose import wrote outputs
-// stays in models/, where imports write them.
+// its name; the rules of planRename. A model whose import wrote its outputs
+// beside it, in models/, stays there.
 AssetPlan planMove(const AssetIndex& index, const AssetReferences& refs, const std::string& asset,
                    const std::string& folder, const std::string& openScene);
 // What deleting `asset` would remove: the asset, and for a model its sidecar

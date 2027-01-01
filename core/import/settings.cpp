@@ -56,6 +56,7 @@ json settingsJson(const ImportSettings& s) {
         for (const auto& [k, v] : s.pivots) pivots[k] = {v.x, v.y, v.z};
         j["pivots"] = pivots;
     }
+    if (!s.outputs.empty()) j["outputs"] = s.outputs;
     return j;
 }
 
@@ -116,10 +117,18 @@ ImportSettings loadImportSettings(const fs::path& model) {
                 s.pivots[k] = Vec3{v[0].get<float>(), v[1].get<float>(), v[2].get<float>()};
             }
         }
+        s.outputs = j.value("outputs", s.outputs);
+        // It names folders to write in: only ones inside the project.
+        for (size_t at = 0; !s.outputs.empty() && at <= s.outputs.size();) {
+            const size_t end = std::min(s.outputs.find('/', at), s.outputs.size());
+            const std::string part = s.outputs.substr(at, end - at);
+            if (part != safeName(part)) fail(what + ": outputs must be folder names of letters, digits, - and _");
+            at = end + 1;
+        }
         json written = settingsJson(s);
         for (auto& [k, v] : j.items())
             if (!written.contains(k) && k != "targetTriangles" && k != "sourceTriangles" && k != "bakeDetail" &&
-                k != "bakeLost" && k != "pivots")
+                k != "bakeLost" && k != "pivots" && k != "outputs")
                 s.extra.push_back({k, v.dump()});
     } catch (const json::exception& e) {
         fail(what + ": " + e.what());

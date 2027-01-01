@@ -145,8 +145,8 @@ shutil.copyfile(os.environ['MOCK_BLENDER_GLB'], ast.literal_eval(m.group(0)[len(
         check('the editor drew frames while Blender ran', frames >= 50, (frames, out[-300:]))
         check('once Blender is done the model is placed and saved', 'crate' in names, str(names) + ' | ' + out[-300:])
         check('the .blend is adopted into models/', os.path.exists(os.path.join(project, 'models', 'crate.blend')))
-        check('the model is imported', os.path.exists(os.path.join(project, 'models', 'crate.mesh')) or
-              os.path.isdir(os.path.join(project, 'models', 'crate')), os.listdir(os.path.join(project, 'models')))
+        check('the model is imported', os.path.exists(os.path.join(project, 'meshes', 'crate', 'crate.mesh')),
+              os.listdir(os.path.join(project, 'meshes')))
         check('no temporary folder is left', poll(lambda: not temps('place')), temps('place'))
         if shot_to and os.path.exists(mid):
             shutil.copyfile(mid, shot_to)

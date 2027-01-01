@@ -36,7 +36,7 @@ void testSetPivot() {
 "buffers":[{"byteLength":36,"uri":"data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgD8AAAAA"}]})";
     std::ofstream(outside / "tri.obj") << "v 0 0 0\nv 2 0 0\nv 0 1 4\nf 1 2 3\n";
     const fs::path cube = proj / "models" / "cube.gltf", side = splash::importSettingsPath(cube);
-    const std::string node = "models/cube/Cube.mesh", baked = "models/cube.mesh";
+    const std::string node = "meshes/cube/Cube_2.mesh", baked = "meshes/cube/cube.mesh";
     editor::Document doc;
     doc.reset(splash::Scene{}, proj, "game");
     auto bytes = [](const fs::path& f) { return fileBytes(f); };
@@ -75,13 +75,13 @@ void testSetPivot() {
         splash::ImportSettings s;
         splash::saveImportSettings(m, s);
         CHECK(bytes(splash::importSettingsPath(m)).find("pivots") == std::string::npos);
-        s.pivots["models/probe.mesh"] = {0.5f, -1.25f, 3};
-        s.pivots["models/probe/Leg.mesh"] = {0, 2, 0};
+        s.pivots["meshes/probe/probe.mesh"] = {0.5f, -1.25f, 3};
+        s.pivots["meshes/probe/Leg.mesh"] = {0, 2, 0};
         splash::saveImportSettings(m, s);
         splash::ImportSettings back = splash::loadImportSettings(m);
-        CHECK(back.pivots.size() == 2 && back.pivots["models/probe.mesh"] == splash::Vec3({0.5f, -1.25f, 3}) &&
-              back.pivots["models/probe/Leg.mesh"] == splash::Vec3({0, 2, 0}) && back.extra.empty());
-        std::ofstream(splash::importSettingsPath(m)) << R"({"pivots": {"models/probe.mesh": [1, 2]}})";
+        CHECK(back.pivots.size() == 2 && back.pivots["meshes/probe/probe.mesh"] == splash::Vec3({0.5f, -1.25f, 3}) &&
+              back.pivots["meshes/probe/Leg.mesh"] == splash::Vec3({0, 2, 0}) && back.extra.empty());
+        std::ofstream(splash::importSettingsPath(m)) << R"({"pivots": {"meshes/probe/probe.mesh": [1, 2]}})";
         bool threw = false;
         try {
             splash::loadImportSettings(m);
@@ -190,12 +190,12 @@ void testSetPivot() {
 
     // (e) A one-node model that is not moved draws the baked mesh: Centre.
     CHECK(editor::placeModel(doc, outside / "tri.obj", std::nullopt, {2}, {7, 0, 1}).error.empty());
-    CHECK(doc.object({2}) && doc.object({2})->mesh && doc.object({2})->mesh->mesh == "models/tri.mesh");
+    CHECK(doc.object({2}) && doc.object({2})->mesh && doc.object({2})->mesh->mesh == "meshes/tri/tri.mesh");
     const std::vector<splash::Vec3> w2 = world({2});
     CHECK(editor::setPivot(doc, {2}, editor::PivotMode::Centre, {}, &err));
-    CHECK(same(world({2}), w2) && nearV(bounds("models/tri.mesh").center, {0, 0, 0}, 1e-4f));
+    CHECK(same(world({2}), w2) && nearV(bounds("meshes/tri/tri.mesh").center, {0, 0, 0}, 1e-4f));
     CHECK(editor::reimportModel(doc, proj / "models" / "tri.obj").error.empty());
-    CHECK(same(world({2}), w2) && nearV(bounds("models/tri.mesh").center, {0, 0, 0}, 1e-4f));
+    CHECK(same(world({2}), w2) && nearV(bounds("meshes/tri/tri.mesh").center, {0, 0, 0}, 1e-4f));
 
     // (f) A tree: Body, holding Arm and a user's tag, gets a pivot.
     CHECK(editor::placeModel(doc, outside / "robot.gltf", std::nullopt, {3}, {0, 0, -4}).error.empty());
@@ -208,7 +208,7 @@ void testSetPivot() {
     const std::vector<splash::Vec3> wb = world(body, true), wa = world(arm);
     CHECK(editor::setPivot(doc, body, editor::PivotMode::Custom, {0.5f, 0.25f, 0}, &err));
     CHECK(same(world(body, true), wb) && same(world(arm), wa));
-    CHECK(pivotOf(robot, "models/robot/Body.mesh") && !pivotOf(robot, "models/robot/Arm.mesh"));
+    CHECK(pivotOf(robot, "meshes/robot/Body.mesh") && !pivotOf(robot, "meshes/robot/Arm.mesh"));
     editor::Reimported re = editor::reimportModel(doc, robot);
     CHECK(re.error.empty());
     CHECK(same(world(body, true), wb) && same(world(arm), wa));
