@@ -70,6 +70,15 @@ std::optional<ExportResult> loadScriptsAndAudio(BakedExport& bk) {
                 res.errors.push_back(ex.what());
             }
         }
+        if (a.playOnStart && data.empty())
+            res.warnings.push_back("object '" + fo->object->name +
+                                   "': Play on start is on, but it has no clip to play");
+        else if (a.playOnStart && fo->object->spawnPool > 0)
+            res.warnings.push_back("object '" + fo->object->name +
+                                   "': a spawn pool's copies are off when the scene starts, so Play on start does "
+                                   "nothing; play the sound in onEnable with Audio.PlayAt");
+        else if (a.playOnStart)
+            bk.startSounds.push_back(audioData.size());
         audioData.push_back(std::move(data));
     }
     for (ExpObject& e : exporters)

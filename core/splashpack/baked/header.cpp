@@ -84,14 +84,18 @@ void writeHeader(BakedExport& bk) {
     // v38 adds the offset of the table of levels of detail (4 bytes at 184).
     bk.hasLods = std::any_of(exporters.begin(), exporters.end(),
                              [](const ExpObject& e) { return !e.mc->lods.empty() || hideFrom(e) > 0; });
+    // v39 adds the offset of the table of sounds the scene starts with (4 bytes at 188).
+    const bool v39 = !bk.startSounds.empty();
+    const bool v38 = v39 || bk.hasLods;
     const bool v37 = st.compactMeshes > 0;
-    const bool v36 = bk.hasLods || v37 || bk.hasHeightmaps;
+    const bool v36 = v38 || v37 || bk.hasHeightmaps;
     const bool v35 = v36 || !bk.pools.empty();
     const bool v33 = v35 || v34 || turnRaw != 80 || sprintByte != 0 || threshRaw != 64;
     const bool v30Header = hasShine || manySkinClips || hasParticles || v33;
     w.u8('S');
     w.u8('P');
-    w.u16(bk.hasLods             ? 38
+    w.u16(v39                    ? 39
+          : v38                  ? 38
           : v37                  ? kCompactMeshVersion
           : v36                  ? 36
           : v35                  ? 35
@@ -229,8 +233,12 @@ void writeHeader(BakedExport& bk) {
         bk.terrainTableOffsetPos = w.pos();
         w.u32(0);
     }
-    if (bk.hasLods) {
+    if (v38) {
         bk.lodTableOffsetPos = w.pos();
+        w.u32(0);
+    }
+    if (v39) {
+        bk.startSoundTableOffsetPos = w.pos();
         w.u32(0);
     }
 }

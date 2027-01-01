@@ -692,6 +692,9 @@ void testComponentFieldsSaveUndo() {
         {[](splash::Object& o) { o.audio->trimLeadingSilence = true; },
          [](const splash::Object& o) { return o.audio->trimLeadingSilence; },
          [](const splash::Object& o) { return !o.audio->trimLeadingSilence; }, 2},
+        {[](splash::Object& o) { o.audio->playOnStart = true; },
+         [](const splash::Object& o) { return o.audio->playOnStart; },
+         [](const splash::Object& o) { return !o.audio->playOnStart; }, 2},
         {[](splash::Object& o) { o.audio->nearDistance = 4; },
          [](const splash::Object& o) { return o.audio->nearDistance == 4; },
          [](const splash::Object& o) { return o.audio->nearDistance == 2; }, 2},
@@ -761,6 +764,7 @@ void testAudioDistances() {
     CHECK(splash::loadScene(file).objects[0].audio->farDistance == 12);
     text = saved(2, 30);
     CHECK(text.find("nearDistance") == std::string::npos && text.find("\"farDistance\"") != std::string::npos);
+    CHECK(text.find("playOnStart") == std::string::npos);
     saved(0, 0.5f);
     const splash::Scene back = splash::loadScene(file);
     CHECK(back.objects[0].audio->nearDistance == 0 && back.objects[0].audio->farDistance == 0.5f &&
