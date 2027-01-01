@@ -137,11 +137,22 @@ def registrations(cpp):
     out = []
     stack = []  # one list of (name, kind, cfunc) per open table
     pending = None  # what the last push left on the stack: ("func", cfunc) or ("value", None)
+    table = None  # in a table that Add(L, ...) registers right after it: "Function" or "Constant"
     init = []  # names of a static {"Name", value} table, taken into the open table by a loop over it
     for line in body.splitlines():
         line = line.split("//")[0].strip()
         if not line:
             continue
+        m = re.match(r"static const (Function|Constant) \w+\[\] = \{$", line)
+        if m:
+            table = m.group(1)
+            continue
+        m = re.match(r'\{"(\w+)",\s*(.+)\},$', line) if table else None
+        if m and stack:
+            stack[-1].append((m.group(1), "function", m.group(2)) if table == "Function" else (m.group(1), "constant", None))
+            continue
+        if line == "};":
+            table = None
         entries = re.findall(r'\{"(\w+)",\s*[\w:]+\}', line)
         if entries:
             init.extend(entries)
@@ -166,7 +177,7 @@ def registrations(cpp):
         if m and stack:
             # A helper that fills the open table, e.g. RegisterInputConstants.
             helper = function_body(cpp, r"void LuaAPI::%s\(" % m.group(1))
-            for name in (re.findall(r'\{"(\w+)",\s*[\w:]+\}', helper) +
+            for name in (re.findall(r'\{"(\w+)",\s*[\w:]+(?:<lua_Number>\([\w:]+\))?\}', helper) +
                          re.findall(r'L\.setField\(-2,\s*"(\w+)"\)', helper)):
                 stack[-1].append((name, "constant", None))
             continue
