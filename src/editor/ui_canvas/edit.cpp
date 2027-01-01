@@ -45,7 +45,11 @@ bool setImageSheet(Document& doc, int c, int e, const std::string& sheet) {
     if (!validElement(doc, c, e) || !splash::takesTexture(doc.scene().canvases[size_t(c)].elements[size_t(e)]))
         return false;
     return editElement(doc, c, e, [&](UIElement& el) {
-        if (el.sheet != sheet) el.cell = 0;
+        if (el.sheet != sheet) {
+            el.cell = 0;
+            el.anim.clear();
+            el.animAtStart = true;
+        }
         el.sheet = sheet;
     });
 }

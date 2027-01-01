@@ -186,6 +186,12 @@ std::vector<Problem> elementProblems(const Document& doc, int c, int ei, Screen 
                 out.push_back({"No such sprite sheet",
                                "The scene has no sprite sheet named '" + e.sheet +
                                    "', so the export refuses it. Pick one of the scene's sheets, or None."});
+            else if (const auto& anims = imageSheet(doc.scene(), e)->anims;
+                     e.type == UIElementType::Image && !e.anim.empty() &&
+                     std::none_of(anims.begin(), anims.end(),
+                                  [&](const splash::SpriteAnim& a) { return a.name == e.anim; }))
+                out.push_back({"No such animation", "The sheet has no animation named '" + e.anim +
+                                                        "', so the export refuses it. Pick another, or None."});
         } else if (e.texture.empty()) {
             out.push_back({"No texture", "Pick a texture; without one the export leaves the image out."});
         } else {

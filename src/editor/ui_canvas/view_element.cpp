@@ -433,6 +433,37 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
                          "PS1 colours at the sheet's bit depth. Click a cell to show it.");
                     rows.y += 18 + space::sm;
                 }
+                if (!tri && (!sheet->anims.empty() || !e.anim.empty())) {
+                    ImRect af = rows.row("lanim", "Animation",
+                                         "None, or one of the sheet's animations. It plays while the image is shown. "
+                                         "Whether it loops is set in the sheet. Lua starts and stops it with "
+                                         "UI.PlayAnim and UI.StopAnim. The canvas here keeps showing the cell, and so "
+                                         "does a loading screen.");
+                    nameRect("ui.anim", af);
+                    std::vector<const char*> items{"None"};
+                    int cur = e.anim.empty() ? 0 : -1;
+                    for (size_t k = 0; k < sheet->anims.size(); k++) {
+                        items.push_back(sheet->anims[k].name.c_str());
+                        if (!e.anim.empty() && sheet->anims[k].name == e.anim) cur = int(k) + 1;
+                    }
+                    const std::string shown = e.anim.empty() ? "None" : cur < 0 ? e.anim + " (missing)" : e.anim;
+                    const int picked = dropdownMenu("ui.anim", af, nullptr, shown.c_str(), items, cur);
+                    if (picked >= 0 && picked != cur)
+                        uic::editElement(doc, c, ei, [&](UIElement& el) {
+                            el.anim = picked == 0 ? std::string() : sheet->anims[size_t(picked - 1)].name;
+                            if (el.anim.empty()) el.animAtStart = true;
+                        });
+                    if (!e.anim.empty()) {
+                        ImRect sf = rows.row("lanimstart", "Play at start",
+                                             "On: it plays from the first time the image is shown. Off: the image shows "
+                                             "the cell until a script calls UI.PlayAnim.");
+                        const ImRect sw(ImVec2(sf.Min.x, sf.GetCenter().y - 8),
+                                        ImVec2(sf.Min.x + 30, sf.GetCenter().y + 8));
+                        nameRect("ui.animstart", sw);
+                        if (toggle("animstart", sw, e.animAtStart))
+                            uic::editElement(doc, c, ei, [](UIElement& el) { el.animAtStart = !el.animAtStart; });
+                    }
+                }
             } else if (!e.sheet.empty()) {
                 sheetLine = e.sheet + " missing";
             }

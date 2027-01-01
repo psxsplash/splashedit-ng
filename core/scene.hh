@@ -740,6 +740,11 @@ struct UIElement {
     // UI.SetFrame steps through its cells.
     std::string sheet;
     int cell = 0;
+    // Image with a sheet: one of the sheet's animations (empty = none), which
+    // plays while the image is shown, from the start or once Lua's UI.PlayAnim
+    // says so; until then the image shows `cell`.
+    std::string anim;
+    bool animAtStart = true;
     // An element of a type this build does not know, as JSON text: kept on
     // save, skipped on export.
     std::string unknown;

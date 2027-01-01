@@ -124,3 +124,17 @@ def test_uispritegui(editor, check):
     e = icon(scene)
     check('None makes it a plain image, saved without sheet or cell', 'sheet' not in e and 'cell' not in e and said(out)[-1:] == ['none'],
           (e, said(out)[-2:]))
+
+    # An animation of the sheet: picked from a menu of them, with a switch for playing it from the start.
+    ANIM = PICK + ['--scroll-to', '@ui.anim', '--wait', '5', '--click', '@ui.anim', '--wait', '5']
+    ctl = run(ANIM)[4]
+    check("the Animation menu has None and the sheet's animations", all('ui.anim/' + n in ctl for n in ('None', 'walk', 'jump')) and
+          'ui.anim/spark' not in ctl, sorted(k for k in ctl if k.startswith('ui.anim')))
+    JUMP = ANIM + ['--click', '@ui.anim/jump', '--wait', '5']
+    d, scene, text, out, ctl = run(JUMP)
+    e = icon(scene)
+    check('picking jump saves it, playing at start', e.get('anim') == 'jump' and 'animAtStart' not in e and 'ui.animstart' in ctl, e)
+    d, scene, text, out, ctl = run(JUMP + ['--scroll-to', '@ui.animstart', '--wait', '5', '--click', '@ui.animstart', '--wait', '5'])
+    check('Play at start off is saved', icon(scene).get('animAtStart') is False, icon(scene))
+    d, scene, text, out, ctl = run(JUMP + ['--key', 'ctrl+z', '--wait', '5'])
+    check('one Ctrl+Z takes the animation back', 'anim' not in icon(scene) and icon(scene).get('sheet') == 'hero', icon(scene))

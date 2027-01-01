@@ -269,7 +269,9 @@ are kept) and `font` (a font name, `null` for the system font); `progress` has `
 `image` has `texture`, `bitDepth` (4, 8, 16) and `cutout` [true], and, only when it shows a cell of
 a sprite sheet (a HUD sprite), `sheet` (a `spriteSheets` name) and `cell` (0..255, numbered as the
 sheet's): the sheet's texture, bit depth and cutout then stand in for the image's own, and export
-refuses a sheet the scene does not have or a cell past the sheet's last; `triangle` is described next.
+refuses a sheet the scene does not have or a cell past the sheet's last. With a sheet, `anim` names
+one of its animations (absent when none): it plays while the image is shown, from the start, or with
+`animAtStart` false [true] once a script calls `UI.PlayAnim`; `triangle` is described next.
 
 A `triangle` fills three points of its rect:
 

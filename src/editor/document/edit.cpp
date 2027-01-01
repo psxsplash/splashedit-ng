@@ -303,6 +303,18 @@ bool Document::editSpriteSheets(const std::function<void(std::vector<splash::Spr
         std::vector<splash::UICanvas> cv = m_scene.canvases;
         bool changed = false;
         for (size_t i = 0; i < after.size(); i++) {
+            // An animation's rename, the same way.
+            const auto &was = m_scene.spriteSheets[i].anims, &is = after[i].anims;
+            for (size_t a = 0; was.size() == is.size() && a < is.size(); a++) {
+                if (was[a].name == is[a].name || was[a].name.empty() ||
+                    std::any_of(is.begin(), is.end(), [&](const splash::SpriteAnim& x) { return x.name == was[a].name; }))
+                    continue;
+                for (splash::UICanvas& c : cv)
+                    for (splash::UIElement& e : c.elements)
+                        if (e.type == splash::UIElementType::Image && e.sheet == m_scene.spriteSheets[i].name &&
+                            e.anim == was[a].name)
+                            e.anim = is[a].name, changed = true;
+            }
             const std::string& from = m_scene.spriteSheets[i].name;
             const std::string& to = after[i].name;
             if (from == to || from.empty()) continue;

@@ -348,6 +348,9 @@ UI.GetSize(handle: ElementId): w: integer, h: integer
 UI.SetProgressColors(handle: ElementId, bgR: num, bgG: num, bgB: num, fillR: num, fillG: num, fillB: num)
 UI.SetFrame(handle: ElementId, cell: number)
 UI.GetFrame(handle: ElementId): integer
+UI.PlayAnim(handle: ElementId, name?: string, restart?: boolean): boolean
+UI.StopAnim(handle: ElementId)
+UI.IsAnimPlaying(handle: ElementId): boolean
 UI.GetElementType(handle: ElementId): integer
 UI.GetElementCount(canvasIndex: CanvasId): integer
 UI.GetElementByIndex(canvasIndex: CanvasId, i: number): ElementId

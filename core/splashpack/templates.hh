@@ -242,6 +242,13 @@ void prepareUi(const Scene& scene, const std::vector<UICanvas>& canvases, const 
                         continue;
                     }
                 }
+                if (e.type == UIElementType::Image && !e.anim.empty() &&
+                    std::none_of(sh.anims.begin(), sh.anims.end(),
+                                 [&](const SpriteAnim& a) { return a.name == e.anim; })) {
+                    res.errors.push_back(where + ": sprite sheet '" + sh.name + "' has no animation named '" + e.anim +
+                                         "'");
+                    continue;
+                }
                 uiSheets[ci][ei] = int(it - ss.begin());
                 if (!shareSheets) {
                     try {

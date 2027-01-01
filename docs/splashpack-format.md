@@ -377,7 +377,7 @@ Order: font descriptors, canvas descriptors, then for each canvas with elements 
 | 0 | 1 | type (Image 0, Box 1, Text 2, Progress 3, Line 4, Triangle 5) |
 | 1 | 1 | flags (bit0 startVisible) |
 | 2 | 1 | nameLen |
-| 3 | 1 | pad |
+| 3 | 1 | Image: bits 0-6 the sprite table index of its animation + 1, 0 none; bit 7 it plays from the start. 0 on other types, in a loader pack and in packs from before it was used (an older engine shows the cell) |
 | 4 | 4 | nameOffset |
 | 8 | 8 | x,y,w,h i16 |
 | 16 | 4 | anchorMinX, anchorMinY, anchorMaxX, anchorMaxY (u8, 255 = 1.0) |
