@@ -87,14 +87,14 @@ def test_multiclip(cli, tmp_path, check):
     for ext in ('gltf', 'fbx'):
         combined = project('combined_' + ext, 'rig.' + ext)
         host = project('host_' + ext, 'rig_host.' + ext)
-        check(ext + ': the host has Wave alone', sorted(os.listdir(os.path.join(host, 'models', 'rig_host'))) == ['Body.mesh', 'Wave.anim'],
-              os.listdir(os.path.join(host, 'models', 'rig_host')))
+        check(ext + ': the host has Wave alone', sorted(os.listdir(os.path.join(host, 'meshes', 'rig_host'))) == ['Body.mesh', 'Wave.anim', 'rig_host.mesh'],
+              os.listdir(os.path.join(host, 'meshes', 'rig_host')))
         r = run('import-clips', os.path.join(rigdir, 'rig_nod.' + ext), '--project', host, '--model', 'models/rig_host.' + ext)
-        rel = 'models/rig_host/clips/rig_nod_%s/Nod_Big.anim' % ext
+        rel = 'meshes/rig_host/clips/rig_nod_%s/Nod_Big.anim' % ext
         check(ext + ': import-clips writes ' + rel, r.returncode == 0 and ('clip %s take Nod/Big' % rel) in r.stdout.splitlines(),
               r.stdout + r.stderr)
         if r.returncode != 0: continue
-        a = open(os.path.join(combined, 'models/rig/Nod_Big.anim'), 'rb').read()
+        a = open(os.path.join(combined, 'meshes/rig/Nod_Big.anim'), 'rb').read()
         b = open(os.path.join(host, rel), 'rb').read()
         check(ext + ': Nod/Big from the separate file is byte for byte the one from the combined file', a == b, (len(a), len(b)))
         diff = same_channels(json.loads(a), json.loads(b))
@@ -107,10 +107,11 @@ def test_multiclip(cli, tmp_path, check):
         r = run('import-clips', os.path.join(rigdir, 'rig_alien.' + ext), '--project', host, '--model', 'models/rig_host.' + ext)
         check(ext + ': a file sharing no joint with the host is refused, nothing written',
               r.returncode == 1 and 'rig_alien.%s shares no joint with the skeleton' % ext in r.stderr and
-              not os.path.exists(os.path.join(host, 'models/rig_host/clips/rig_alien_' + ext)), r.stderr)
+              not os.path.exists(os.path.join(host, 'meshes/rig_host/clips/rig_alien_' + ext)), r.stderr)
     # 2. The host's settings convert the added clips: up Z and scale 2 on both
     # sides; the whole rig.gltf added onto the host, its Wave numbered past the
-    # host's own Wave.
+    # host's own Wave. Their sidecars name no outputs, as one from before imports
+    # wrote to meshes/: everything stays in models/.
     settings = {'up': 'z', 'scale': 2}
     combined = project('combined_z', 'rig.gltf', settings)
     host = project('host_z', 'rig_host.gltf', settings)
@@ -123,7 +124,7 @@ def test_multiclip(cli, tmp_path, check):
         check('and is named Wave_2: the host has a Wave', (wa['name'], wb['name']) == ('Wave', 'Wave_2'), (wa['name'], wb['name']))
         check('Nod_Big likewise, byte for byte', open(os.path.join(combined, 'models/rig/Nod_Big.anim'), 'rb').read() ==
               open(os.path.join(host, 'models/rig_host/clips/rig_gltf/Nod_Big.anim'), 'rb').read())
-        plain = anim(project('combined_y', 'rig.gltf'), 'models/rig/Wave.anim')
+        plain = anim(project('combined_y', 'rig.gltf'), 'meshes/rig/Wave.anim')
         check('(the settings change the keys: without them Wave differs)', same_channels(plain, wb) is not None)
     # 3. Names kept in the host's sidecar are what the import writes, the file
     # names staying; the export carries them.

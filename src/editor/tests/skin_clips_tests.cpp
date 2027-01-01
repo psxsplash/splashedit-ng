@@ -50,7 +50,7 @@ void testClipLoopImportAndEdit() {
     doc.reset(splash::Scene{}, proj, "game");
     editor::PlacedModel p = editor::placeModel(doc, dir / "rig.gltf", std::nullopt, {0}, {0, 0, 0});
     CHECK(p.error.empty() && p.model.clips.size() == 2);
-    const fs::path walk = proj / "models" / "rig" / "Walk.anim", attack = proj / "models" / "rig" / "Attack.anim";
+    const fs::path walk = proj / "meshes" / "rig" / "Walk.anim", attack = proj / "meshes" / "rig" / "Attack.anim";
     CHECK(fs::exists(walk) && fs::exists(attack));
     if (!fs::exists(walk) || !fs::exists(attack)) return;
     CHECK(splash::loadAnim(walk).loop && !splash::loadAnim(attack).loop);
@@ -60,7 +60,7 @@ void testClipLoopImportAndEdit() {
     const splash::AnimClip was = splash::loadAnim(attack);
     const size_t steps = doc.historySize();
     const unsigned rev = doc.revision();
-    CHECK(editor::setAnimLoop(doc, "models/rig/Attack.anim", true).empty());
+    CHECK(editor::setAnimLoop(doc, "meshes/rig/Attack.anim", true).empty());
     const splash::AnimClip now = splash::loadAnim(attack);
     CHECK(now.loop && now.name == was.name && now.length == was.length && now.channels.size() == was.channels.size());
     bool same = now.channels.size() == was.channels.size();
@@ -70,7 +70,7 @@ void testClipLoopImportAndEdit() {
     CHECK(same);
     CHECK(doc.historySize() == steps + 1 && doc.revision() != rev);
     // Already looping: nothing to do, no step.
-    CHECK(editor::setAnimLoop(doc, "models/rig/Attack.anim", true).empty() && doc.historySize() == steps + 1);
+    CHECK(editor::setAnimLoop(doc, "meshes/rig/Attack.anim", true).empty() && doc.historySize() == steps + 1);
     CHECK(doc.undo() && !splash::loadAnim(attack).loop && bytes(attack) == before);
     CHECK(doc.redo() && splash::loadAnim(attack).loop);
     CHECK(doc.undo() && bytes(attack) == before);
@@ -82,7 +82,7 @@ void testClipLoopImportAndEdit() {
     CHECK(!editor::setAnimLoop(doc, "missing.anim", true).empty());
     // No temporary left beside the clip.
     int files = 0;
-    for (const auto& e : fs::directory_iterator(proj / "models" / "rig"))
+    for (const auto& e : fs::directory_iterator(proj / "meshes" / "rig"))
         files += e.path().extension() == ".anim" ? 0 : e.path().filename().string()[0] == '.';
     CHECK(files == 0);
 }
@@ -211,7 +211,7 @@ void testSkinClipSources() {
     editor::PlacedModel p = editor::placeModel(doc, dir / "rig_host.gltf", std::nullopt, {0}, {0, 0, 0});
     CHECK(p.error.empty());
     const editor::ObjectPath body{0, 0, 1};
-    const std::string wave = "models/rig_host/Wave.anim", nod = "models/rig_host/clips/rig_nod_gltf/Nod_Big.anim";
+    const std::string wave = "meshes/rig_host/Wave.anim", nod = "meshes/rig_host/clips/rig_nod_gltf/Nod_Big.anim";
     const fs::path host = proj / "models" / "rig_host.gltf", side = splash::importSettingsPath(host);
     CHECK(doc.object(body) && doc.object(body)->skin &&
           doc.object(body)->skin->clips == std::vector<std::string>{wave});
@@ -341,12 +341,12 @@ void testPlaceSkinnedModel() {
     const splash::Object* arm = doc.object({0, 0});
     CHECK(arm && arm->name == "Armature" && arm->children.size() == 2);
     const splash::Object* body = doc.object({0, 0, 1});
-    CHECK(body && body->name == "Body" && body->mesh && body->mesh->mesh == "models/rig/Body.mesh");
+    CHECK(body && body->name == "Body" && body->mesh && body->mesh->mesh == "meshes/rig/Body.mesh");
     CHECK(body && body->skin &&
-          body->skin->clips == std::vector<std::string>({"models/rig/Wave.anim", "models/rig/Nod_Big.anim"}));
+          body->skin->clips == std::vector<std::string>({"meshes/rig/Wave.anim", "meshes/rig/Nod_Big.anim"}));
     const splash::Object* upper = doc.object({0, 0, 0});
     CHECK(upper && upper->name == "Upper" && !upper->mesh && !upper->skin);
-    CHECK(doc.fileExists("models/rig/Wave.anim") && doc.fileExists("models/rig/Nod_Big.anim"));
+    CHECK(doc.fileExists("meshes/rig/Wave.anim") && doc.fileExists("meshes/rig/Nod_Big.anim"));
     bool warned = false;
     for (const std::string& w : p.model.warnings) warned |= w.find("the heaviest joint wins") != std::string::npos;
     CHECK(warned);
@@ -360,7 +360,7 @@ void testPlaceSkinnedModel() {
     splash::ImportSettings merged;
     merged.mergeMeshes = true;
     splash::Object m = editor::modelObject(p.model, "rig", merged);
-    CHECK(m.mesh && m.mesh->mesh == "models/rig.mesh" && m.skin && m.skin->clips.size() == 2);
+    CHECK(m.mesh && m.mesh->mesh == "meshes/rig/rig.mesh" && m.skin && m.skin->clips.size() == 2);
 
     // A clip added by hand stays through a reimport; the model's are rewritten.
     doc.edit({0, 0, 1}, [](splash::Object& o) {
@@ -383,8 +383,8 @@ void testPlaceSkinnedModel() {
     splash::saveImportSettings(proj / "models" / "rig.gltf", st);
     re = editor::reimportModel(doc, proj / "models" / "rig.gltf", false);
     root = doc.object({0});
-    CHECK(re.error.empty() && root && root->children.empty() && root->mesh && root->mesh->mesh == "models/rig.mesh" &&
-          root->skin && root->skin->clips.size() == 2);
+    CHECK(re.error.empty() && root && root->children.empty() && root->mesh &&
+          root->mesh->mesh == "meshes/rig/rig.mesh" && root->skin && root->skin->clips.size() == 2);
     st.mergeMeshes = false;
     splash::saveImportSettings(proj / "models" / "rig.gltf", st);
     re = editor::reimportModel(doc, proj / "models" / "rig.gltf", true);

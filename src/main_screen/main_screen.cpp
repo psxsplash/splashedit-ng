@@ -57,7 +57,7 @@ static void updateModels(State& st, editor::Document& doc) {
             if (problems.empty()) notify(st, "Imported the clips from " + utf8(r.model.filename()) + " again", false);
             std::error_code ec;
             const std::filesystem::path abs = r.model.is_absolute() ? r.model : doc.projectRoot() / r.model;
-            if (!std::filesystem::exists(abs.parent_path() / fromUtf8(splash::importName(abs) + ".mesh"), ec)) continue;
+            if (!std::filesystem::exists(doc.projectRoot() / fromUtf8(editor::outputsOfModel(abs).mesh), ec)) continue;
         }
         editor::ModelImports::Request q;
         q.reimport = r.model;

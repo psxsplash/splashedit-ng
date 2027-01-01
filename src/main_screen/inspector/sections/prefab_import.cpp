@@ -250,7 +250,7 @@ void modelImportSection(ObjectInspector& cx) {
                     scrub(tfe, tv, [](splash::ImportSettings& s, float v) {
                         s.targetTriangles = int(splash::clampv(std::lround(v), 0L, 1000000L));
                     });
-                    const std::string baked = "models/" + splash::importName(ip.model) + ".mesh";
+                    const std::string baked = splash::importOutputs(ip.settings, ip.model).mesh;
                     if (!doc.mesh(baked)) doc.refreshAssets({baked});  // a model placed as parts: its baked mesh, once
                     const editor::MeshInfo* bi = doc.mesh(baked);
                     if (bi && bi->status == editor::AssetStatus::Ok) {

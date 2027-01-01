@@ -8,7 +8,7 @@
 # once more. Checks: the row is an Apply for the dropped model's mesh; the
 # meter moved by exactly the saving the row showed, back on undo and down
 # again on redo; the sidecar had the target while applied and the mesh the
-# triangles listed; after undo every file in models/ is byte for byte as it
+# triangles listed; after undo every file of the import is byte for byte as it
 # was before Apply.
 import json, os, re, shutil, subprocess, tempfile
 from support.editor import ENV
@@ -16,12 +16,13 @@ from support.script import W
 
 
 def tree(d):
-    """{path relative to d: bytes} of every file under d."""
+    """{path relative to d: bytes} of every file in d's models/, meshes/ and textures/."""
     out = {}
-    for base, _, files in os.walk(d):
-        for f in files:
-            p = os.path.join(base, f)
-            out[os.path.relpath(p, d)] = open(p, 'rb').read()
+    for top in ('models', 'meshes', 'textures'):
+        for base, _, files in os.walk(os.path.join(d, top)):
+            for f in files:
+                p = os.path.join(base, f)
+                out[os.path.relpath(p, d)] = open(p, 'rb').read()
     return out
 
 
@@ -62,8 +63,7 @@ def test_meterfixsimplify(editor, keep, check):
     base = [editor, '--size', '1600x960', '--project', project, '--scene', 'grid.scene']
     out1 = run(base + W(5) + ['--drop-now', grid + '@800,400'] + W(10) + ['--wait-import'] + W(5) + ['--key', 'ctrl+s'] + W(5) +
                ['--screenshot', os.path.join(root, 'placed.png')])
-    models = os.path.join(project, 'models')
-    side = os.path.join(models, 'grid.obj.import.json')
+    side = os.path.join(project, 'models', 'grid.obj.import.json')
     sc = json.load(open(os.path.join(project, 'grid.scene')))
     meshes = []
     def walk(objs):
@@ -76,7 +76,7 @@ def test_meterfixsimplify(editor, keep, check):
     if check.failed:
         check.stop()
     mesh = os.path.join(project, meshes[0])
-    was = tree(models)
+    was = tree(project)
 
     aside = os.path.join(root, 'aside')
     os.makedirs(aside)
@@ -123,12 +123,12 @@ def test_meterfixsimplify(editor, keep, check):
         check('applied: the mesh has what the row listed (3200 less its saving)', first and n == 3200 - first[0][2] and n <= 1600,
               (n, first[:1]))
         check('undone: the sidecar and mesh as they were',
-              open(os.path.join(aside, 'undone.json'), 'rb').read() == was['grid.obj.import.json'] and
-              open(os.path.join(aside, 'undone.mesh'), 'rb').read() == was[os.path.relpath(mesh, models)])
+              open(os.path.join(aside, 'undone.json'), 'rb').read() == was[os.path.join('models', 'grid.obj.import.json')] and
+              open(os.path.join(aside, 'undone.mesh'), 'rb').read() == was[os.path.relpath(mesh, project)])
         check('redone: the sidecar and mesh simplified again',
               open(os.path.join(aside, 'redone.json'), 'rb').read() == open(os.path.join(aside, 'applied.json'), 'rb').read() and
               open(os.path.join(aside, 'redone.mesh'), 'rb').read() == open(os.path.join(aside, 'applied.mesh'), 'rb').read())
-    now = tree(models)
+    now = tree(project)
     diff = sorted(k for k in set(was) | set(now) if was.get(k) != now.get(k))
-    check('after the last Ctrl+Z every file in models/ is byte for byte as before Apply', not diff, diff)
+    check('after the last Ctrl+Z every file of the import is byte for byte as before Apply', not diff, diff)
 

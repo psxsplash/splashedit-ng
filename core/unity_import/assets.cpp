@@ -152,6 +152,7 @@ ModelAsset* Importer::model(const std::string& guid, const std::string& path) {
         const fs::path copy = m_dest / fromUtf8(rel);
         ImportSettings s;
         s.source = generic(fs::absolute(src));
+        s.outputs = freeImportOutputs(m_dest, copy);
         s.bakeDetail = m_bakeDetail;
         // Unity's model import scale and Convert Units, when the .meta sets them.
         for (const YDoc& d : parseYaml(readText(fs::path(src) += ".meta")))

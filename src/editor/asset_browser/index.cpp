@@ -11,6 +11,7 @@
 #include "editor/asset_browser.hh"
 #include "editor/asset_browser/internal.hh"
 #include "editor/document.hh"
+#include "editor/project.hh"
 #include "import.hh"
 
 namespace editor {
@@ -47,21 +48,38 @@ bool AssetIndex::scan(const fs::path& project) {
         }
     }
     // What each imported model (one in models/ with a sidecar) wrote.
+    struct Imported {
+        std::string path;
+        splash::ImportOutputs outputs;
+    };
+    std::vector<Imported> models;
     for (const AssetEntry& m : found) {
-        if (m.type != AssetType::Model || m.folder != "models" || !files.count(m.path + kSidecar)) continue;
-        const std::string stem = splash::importName(fromUtf8(m.name));
-        const std::string base = "models/" + stem;
-        for (AssetEntry& e : found) {
-            if (&e == &m || !e.madeBy.empty()) continue;
-            bool made =
-                e.path == base + ".mesh" || e.path == base + ".png" || e.path == base || startsWith(e.path, base + "/");
-            if (!made && e.folder == "models" && startsWith(e.path, base + "_") && endsWith(e.path, ".png")) {
-                const std::string n = e.path.substr(base.size() + 1, e.path.size() - base.size() - 5);
-                made = !n.empty() && std::all_of(n.begin(), n.end(), [](char c) { return c >= '0' && c <= '9'; });
-            }
-            if (made) e.madeBy = m.path;
-        }
+        if (m.type == AssetType::Model && startsWith(m.path, "models/") && files.count(m.path + kSidecar))
+            models.push_back({m.path, outputsOfModel(project / fromUtf8(m.path))});
     }
+    // One model's folder can lie in another's (models/car.glb, models/car/wheel.glb): the inner one's first.
+    std::stable_sort(models.begin(), models.end(), [](const Imported& a, const Imported& b) {
+        return a.outputs.folder.size() > b.outputs.folder.size();
+    });
+    for (const Imported& m : models)
+        for (AssetEntry& e : found)
+            if (e.madeBy.empty() && e.type != AssetType::Folder && e.path != m.path &&
+                splash::isImportOutput(m.outputs, e.path))
+                e.madeBy = m.path;
+    // A folder a model's import made, with nothing else in it.
+    for (const Imported& m : models)
+        for (const std::string& folder : {m.outputs.folder, m.outputs.textures}) {
+            const std::string inner = folder.substr(0, folder.rfind('/') + 1);
+            if (inner == "models/") continue;
+            for (AssetEntry& d : found) {
+                const std::string in = d.path + "/";
+                if (d.type != AssetType::Folder || !startsWith(in, inner) || !d.madeBy.empty()) continue;
+                bool any = false, only = true;
+                for (const AssetEntry& e : found)
+                    if (e.type != AssetType::Folder && startsWith(e.path, in)) any = true, only &= e.madeBy == m.path;
+                if (any && only) d.madeBy = m.path;
+            }
+        }
     std::sort(found.begin(), found.end(), [](const AssetEntry& a, const AssetEntry& b) {
         if (a.folder != b.folder) return a.folder < b.folder;
         const bool fa = a.type == AssetType::Folder, fb = b.type == AssetType::Folder;

@@ -47,7 +47,7 @@ std::string clipName(const fs::path& file) {
 struct Host {
     fs::path model;  // absolute
     splash::ImportSettings settings;
-    splash::ClipTarget target;  // joints and model; folder and taken are per source
+    splash::ClipTarget target;  // joints and outputs; folder and taken are per source
     std::string error;
 };
 
@@ -62,9 +62,9 @@ Host hostOf(const fs::path& project, const std::string& mesh) {
         h.error = mesh + " was not imported from a model file, so there are no import settings to convert clips with";
         return h;
     }
-    h.target.model = splash::importName(h.model);
     try {
         h.settings = splash::loadImportSettings(h.model);
+        h.target.outputs = splash::importOutputs(h.settings, h.model).folder;
         const splash::Mesh m = splash::loadMesh(project / fromUtf8(mesh));
         if (!m.skin)
             h.error = mesh + " has no skeleton";
@@ -97,7 +97,7 @@ splash::ImportedClips importSource(const fs::path& project, const Host& h, splas
                                    const std::string& source, int& left) {
     splash::ClipTarget t = h.target;
     t.folder = splash::clipFolder(fromUtf8(source));
-    const std::string prefix = "models/" + t.model + "/" + t.folder + "/";
+    const std::string prefix = t.outputs + t.folder + "/";
     for (const std::string& c : skin.clips)
         if (c.rfind(prefix, 0) != 0)
             if (std::string n = clipName(project / fromUtf8(c)); !n.empty()) t.taken.insert(lower(n));
@@ -290,7 +290,7 @@ bool refreshSkinSources(const fs::path& project, const std::string& mesh, splash
 bool pruneClipSources(const fs::path& project, const std::string& mesh, splash::SkinComponent& skin) {
     const fs::path model = mesh.empty() ? fs::path() : modelOfMesh(project, mesh);
     if (model.empty() || skin.clipSources.empty()) return false;
-    const std::string base = "models/" + splash::importName(model) + "/";
+    const std::string base = outputsOfModel(model).folder;
     const size_t was = skin.clipSources.size();
     std::erase_if(skin.clipSources, [&](const std::string& source) {
         const std::string prefix = base + splash::clipFolder(fromUtf8(source)) + "/";
@@ -343,12 +343,12 @@ std::string renameSkinClip(Document& doc, const ObjectPath& object, size_t index
     if (!made) return "could not change " + path;
     anim.after = bytes;
 
-    // A clip its model's import wrote, its own (models/<model>/<clip>.anim)
-    // or from a clip source (models/<model>/clips/<file>/<clip>.anim): the
+    // A clip its model's import wrote, its own (<clip>.anim in its
+    // outputs' folder) or from a clip source (clips/<file>/<clip>.anim there): the
     // name goes into the model's sidecar, which the import names it from.
     std::optional<FileSwapsCommand::File> sidecar;
     const fs::path model = o->mesh ? modelOfMesh(project, o->mesh->mesh) : fs::path();
-    const std::string prefix = model.empty() ? std::string() : "models/" + splash::importName(model) + "/";
+    const std::string prefix = model.empty() ? std::string() : outputsOfModel(model).folder;
     if (!prefix.empty() && path.rfind(prefix, 0) == 0 && path.size() > prefix.size() + 5 && path.ends_with(".anim")) {
         const std::string key = path.substr(prefix.size(), path.size() - prefix.size() - 5);
         const size_t slash = key.find('/');

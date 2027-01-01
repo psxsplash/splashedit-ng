@@ -11,6 +11,67 @@ bool canImportModel(const fs::path& file) {
 
 std::string importName(const fs::path& file) { return safeStem(file); }
 
+ImportOutputs importOutputs(const ImportSettings& settings, const fs::path& model) {
+    const std::string& at = settings.outputs;
+    if (at.empty()) {
+        const std::string base = "models/" + importName(model);
+        return {base + ".mesh", base + "/", base};
+    }
+    const std::string name = at.substr(at.rfind('/') + 1);
+    return {"meshes/" + at + "/" + name + ".mesh", "meshes/" + at + "/", "textures/" + at + "/" + name};
+}
+
+bool isImportOutput(const ImportOutputs& o, const std::string& file) {
+    if (file == o.mesh || file.starts_with(o.folder)) return true;
+    if (!file.starts_with(o.textures) || !file.ends_with(".png")) return false;
+    // ".png" or "_<digits>.png" after the name.
+    const std::string n = file.substr(o.textures.size(), file.size() - o.textures.size() - 4);
+    return n.empty() || (n.size() > 1 && n[0] == '_' && n.find_first_not_of("0123456789", 1) == std::string::npos);
+}
+
+std::string defaultImportOutputs(const fs::path& project, const fs::path& model) {
+    std::error_code ec;
+    const fs::path at = fs::weakly_canonical(model, ec), root = fs::weakly_canonical(project, ec);
+    fs::path rel = at.lexically_relative(root);
+    if (rel.empty() || *rel.begin() == ".." || rel.is_absolute()) rel = at.filename();
+    std::vector<std::string> parts;
+    const fs::path folder = rel.parent_path();
+    for (const fs::path& p : folder)
+        if (!parts.empty() || p != "models" || p != *folder.begin()) parts.push_back(safeName(projectPath(p)));
+    std::string out;
+    for (size_t i = 0; i < parts.size(); i++) out += parts[i] + "/";
+    return out + importName(rel);
+}
+
+std::string freeImportOutputs(const fs::path& project, const fs::path& model) {
+    const std::string base = defaultImportOutputs(project, model);
+    auto taken = [&](const std::string& at) {
+        for (const char* under : {"meshes", "textures"}) {
+            const fs::path dir = project / under / fs::path(std::u8string(at.begin(), at.end()));
+            std::error_code ec;
+            for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+                std::error_code sec;
+                if (!it->is_directory(sec)) return true;
+            }
+        }
+        return false;
+    };
+    std::string at = base;
+    for (int n = 2; taken(at); n++) at = base + "_" + std::to_string(n);
+    return at;
+}
+
+ImportSettings loadImportSettings(const fs::path& project, const fs::path& model) {
+    ImportSettings s = loadImportSettings(model);
+    if (!s.outputs.empty()) return s;
+    std::error_code ec;
+    if (fs::exists(project / pathOf(importOutputs(s, model).mesh), ec)) return s;
+    const fs::path rel = fs::weakly_canonical(model, ec).lexically_relative(fs::weakly_canonical(project, ec));
+    const bool inside = !rel.empty() && *rel.begin() != "..";
+    if (!inside || !fs::exists(importSettingsPath(model), ec)) s.outputs = defaultImportOutputs(project, model);
+    return s;
+}
+
 ImportedModel importModel(const fs::path& source, const fs::path& project, const ImportSettings& settings,
                           const fs::path& as, ImportProgress* progress) {
     if (!canImportModel(source))
@@ -40,7 +101,7 @@ ImportedClips importClips(const fs::path& source, const fs::path& project, const
                           const ClipTarget& target, ImportProgress* progress) {
     if (!canImportModel(source))
         fail(projectPath(source.filename()) + ": animations come from .glb, .gltf, .fbx, .obj and .blend files");
-    if (target.model.empty() || target.folder.empty()) fail("no folder for the clips");
+    if (target.outputs.empty() || target.folder.empty()) fail("no folder for the clips");
     std::set<std::string> left;
     struct Scope {
         const ClipTarget* clips;

@@ -159,13 +159,13 @@ std::vector<std::string> writtenFiles(const splash::ImportedModel& m) {
     return written;
 }
 
-// Whether an import of `copy` would write over something in models/: its
-// baked mesh or its node folder is there.
-static bool outputsAt(const fs::path& project, const fs::path& copy) {
+// Whether an import has written where importing `copy` with `settings` would:
+// its baked mesh or its node folder is there.
+static bool outputsAt(const fs::path& project, const fs::path& copy, const splash::ImportSettings& settings) {
     std::error_code ec;
-    const fs::path models = project / "models";
-    const std::string name = splash::importName(copy);
-    return fs::exists(models / fromUtf8(name + ".mesh"), ec) || fs::exists(models / fromUtf8(name), ec);
+    const splash::ImportOutputs o = splash::importOutputs(settings, copy);
+    return fs::exists(project / fromUtf8(o.mesh), ec) ||
+           fs::exists(project / fromUtf8(o.folder.substr(0, o.folder.size() - 1)), ec);
 }
 
 }  // namespace project_detail
@@ -197,12 +197,15 @@ StagedModel stagePlace(const Document& doc, const fs::path& file, const fs::path
     std::error_code ec;
     s.inside = !s.adopt && fs::equivalent(file, s.copy, ec);
     s.hadSidecar = fs::exists(splash::importSettingsPath(s.copy), ec);
-    s.outputsThere = outputsAt(s.project, s.copy);
     try {
         s.settings = splash::loadImportSettings(s.copy);
     } catch (const std::exception& e) {
         s.error = e.what();
+        return s;
     }
+    // The first import picks its folders; one from before there were any keeps its place.
+    s.firstImport = s.settings.outputs.empty() && (!s.hadSidecar || !outputsAt(s.project, s.copy, s.settings));
+    if (s.firstImport) s.settings.outputs = splash::freeImportOutputs(s.project, s.copy);
     return s;
 }
 
@@ -315,7 +318,7 @@ namespace project_detail {
 // importModel does when it writes into the project itself.
 std::string commitStaged(const StagedModel& s) {
     std::error_code ec;
-    const fs::path nodeDir = s.project / "models" / fromUtf8(splash::importName(s.copy));
+    const fs::path nodeDir = s.project / fromUtf8(splash::importOutputs(s.settings, s.copy).folder);
     for (fs::directory_iterator it(nodeDir, ec), end; !ec && it != end; it.increment(ec))
         if (it->path().extension() == ".mesh" || it->path().extension() == ".anim") fs::remove(it->path(), ec);
     for (const std::string& rel : writtenFiles(s.model)) {
@@ -340,15 +343,20 @@ std::string stagedError(const Document& doc, const StagedModel& s) {
 
 }  // namespace project_detail
 
-// The outputs staged under `s.copy`'s name moved to `copy`'s (another name
-// in models/): the files in the staging folder and the paths in the model.
-static std::string restage(StagedModel& s, const fs::path& copy) {
-    const std::string from = "models/" + splash::importName(s.copy), to = "models/" + splash::importName(copy);
+// The outputs staged moved to where `outputs` (settings.outputs) puts them:
+// the files in the staging folder and the paths in the model.
+static std::string restage(StagedModel& s, const std::string& outputs) {
+    const splash::ImportOutputs from = splash::importOutputs(s.settings, s.copy);
+    s.settings.outputs = outputs;
+    const splash::ImportOutputs to = splash::importOutputs(s.settings, s.copy);
     auto renamed = [&](std::string& rel) {
-        // Every output is models/<name>.mesh, models/<name>[_<n>].png or under models/<name>/.
-        if (rel.compare(0, from.size(), from) == 0 && rel.size() > from.size() &&
-            (rel[from.size()] == '.' || rel[from.size()] == '_' || rel[from.size()] == '/'))
-            rel = to + rel.substr(from.size());
+        if (!splash::isImportOutput(from, rel)) return;
+        if (rel == from.mesh)
+            rel = to.mesh;
+        else if (rel.starts_with(from.folder))
+            rel = to.folder + rel.substr(from.folder.size());
+        else
+            rel = to.textures + rel.substr(from.textures.size());
     };
     std::error_code ec;
     for (const std::string& rel : writtenFiles(s.model)) {
@@ -369,29 +377,25 @@ static std::string restage(StagedModel& s, const fs::path& copy) {
         if (!n.mesh.empty()) renamed(n.mesh);
         for (splash::Material& mat : n.materials) renamed(mat.texture);
     }
-    s.copy = copy;
     return {};
 }
 
-// For a placed model whose name was taken in models/ while it imported (the
-// file or its outputs appeared there): the next free name, as adoptAsset
-// picks one, with the file copied there and the outputs renamed to match.
+// For a placed model whose name was taken in models/ while it imported: the
+// next free name, as adoptAsset picks one, with the file copied there.
 // Returns the error, empty when it worked or there was no need.
 static std::string takeFreeName(StagedModel& s, std::string& renamed) {
     std::error_code ec;
-    const bool fileTaken = fs::exists(s.copy, ec) && !sameBytes(s.file, s.copy);
-    if (!fileTaken && (s.outputsThere || !outputsAt(s.project, s.copy))) return {};
+    if (!fs::exists(s.copy, ec) || sameBytes(s.file, s.copy)) return {};
     const fs::path dir = s.copy.parent_path();
     const std::string stem = utf8(s.file.stem()), ext = utf8(s.file.extension());
     fs::path copy;
     for (int n = 2;; ++n) {
         copy = dir / fromUtf8(stem + "_" + std::to_string(n) + ext);
-        if (!fs::exists(copy, ec) && !outputsAt(s.project, copy) && !fs::exists(splash::importSettingsPath(copy), ec))
-            break;
+        if (!fs::exists(copy, ec) && !fs::exists(splash::importSettingsPath(copy), ec)) break;
     }
-    if (std::string e = restage(s, copy); !e.empty()) return e;
     fs::copy_file(s.file, copy, ec);
     if (ec) return "could not copy " + utf8(s.file.filename()) + ": " + ec.message();
+    s.copy = copy;
     s.adopt = false;
     s.hadSidecar = false;
     renamed = genericUtf8(copy.lexically_relative(s.project));
@@ -425,6 +429,14 @@ PlacedModel applyPlace(Document& doc, StagedModel& s, const std::optional<Object
             return r;
         }
     }
+    // Its folders were picked when it was staged: named after the file as it
+    // is called now, and not ones another import has written to since.
+    if (s.firstImport)
+        if (const std::string free = splash::freeImportOutputs(s.project, s.copy); free != s.settings.outputs)
+            if (std::string e = restage(s, free); !e.empty()) {
+                r.error = e;
+                return r;
+            }
     if (std::string e = commitStaged(s); !e.empty()) {
         r.error = e;
         return r;
@@ -436,7 +448,7 @@ PlacedModel applyPlace(Document& doc, StagedModel& s, const std::optional<Object
     std::error_code ec;
     const std::string source = s.inside ? std::string() : utf8(fs::absolute(file, ec));
     const bool newSource = settings.targetTriangles > 0 && settings.sourceTriangles != r.model.sourceTriangles;
-    if (!s.hadSidecar || (!s.inside && settings.source != source) || newSource) {
+    if (!s.hadSidecar || s.firstImport || (!s.inside && settings.source != source) || newSource) {
         settings.source = source;
         settings.sourceTriangles = r.model.sourceTriangles;
         try {
@@ -482,25 +494,43 @@ PlacedModel placeModel(Document& doc, const fs::path& file, const std::optional<
     return applyPlace(doc, s, replace, at, position);
 }
 
-fs::path modelOfMesh(const fs::path& project, const std::string& mesh) {
-    fs::path rel = fromUtf8(mesh);
-    auto it = rel.begin();
-    if (project.empty() || it == rel.end() || *it != "models" || rel.extension() != ".mesh") return {};
-    ++it;
-    if (it == rel.end()) return {};
-    const fs::path first = *it;
-    const size_t depth = static_cast<size_t>(std::distance(rel.begin(), rel.end()));
-    if (depth != 2 && depth != 3) return {};
-    const std::string name = utf8(depth == 2 ? first.stem() : first);
-    fs::path best;
+std::vector<fs::path> importedModels(const fs::path& project) {
+    std::vector<fs::path> out;
+    if (project.empty()) return out;
     std::error_code ec;
-    for (fs::directory_iterator d(project / "models", ec), end; !ec && d != end; d.increment(ec)) {
-        const fs::path& p = d->path();
-        if (!splash::canImportModel(p) || splash::importName(p) != name || (!best.empty() && p > best)) continue;
+    fs::recursive_directory_iterator d(project / "models", ec), end;
+    for (; !ec && d != end; d.increment(ec)) {
         std::error_code sec;
-        if (fs::is_regular_file(p, sec) && fs::exists(splash::importSettingsPath(p), sec)) best = p;
+        if (splash::canImportModel(d->path()) && d->is_regular_file(sec) &&
+            fs::exists(splash::importSettingsPath(d->path()), sec))
+            out.push_back(d->path());
     }
-    return best;
+    // The shallow ones first: what modelOfMesh answers for two that share outputs.
+    std::sort(out.begin(), out.end(), [](const fs::path& a, const fs::path& b) {
+        const auto depth = [](const fs::path& p) { return std::distance(p.begin(), p.end()); };
+        return std::pair(depth(a), a) < std::pair(depth(b), b);
+    });
+    return out;
+}
+
+splash::ImportOutputs outputsOfModel(const fs::path& model) {
+    splash::ImportSettings settings;
+    try {
+        settings = splash::loadImportSettings(model);
+    } catch (const std::exception&) {
+    }
+    return splash::importOutputs(settings, model);
+}
+
+fs::path modelOfMesh(const fs::path& project, const std::string& mesh) {
+    if (!mesh.ends_with(".mesh") || !(mesh.starts_with("models/") || mesh.starts_with("meshes/"))) return {};
+    for (const fs::path& model : importedModels(project)) {
+        const splash::ImportOutputs o = outputsOfModel(model);
+        // A node mesh lies right in the folder; below it another model's may.
+        if (mesh == o.mesh || (mesh.starts_with(o.folder) && mesh.find('/', o.folder.size()) == std::string::npos))
+            return model;
+    }
+    return {};
 }
 
 }  // namespace editor

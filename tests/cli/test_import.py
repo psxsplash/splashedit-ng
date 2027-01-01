@@ -251,8 +251,8 @@ def test_import(cli, tmp_path, check):
     g.glb(os.path.join(tmp, 'Sign Post.glb'))
     r = run('import', os.path.join(tmp, 'Sign Post.glb'), '--project', proj)
     check('glb import exits 0', r.returncode == 0, r.stderr)
-    check('mesh lands in models/ with a safe name', 'mesh models/Sign_Post.mesh (2 triangles)' in r.stdout, r.stdout)
-    m = json.load(open(os.path.join(proj, 'models', 'Sign_Post.mesh')))
+    check('mesh lands in meshes/ with a safe name', 'mesh meshes/Sign_Post/Sign_Post.mesh (2 triangles)' in r.stdout, r.stdout)
+    m = json.load(open(os.path.join(proj, 'meshes', 'Sign_Post', 'Sign_Post.mesh')))
     want = [(-(2 * x + 1), 2 * y + 2, 2 * z + 3) for x, y, z in quad]
     got = [tuple(m['positions'][i:i + 3]) for i in range(0, len(m['positions']), 3)]
     check('positions: node transform baked, X mirrored', got == want, got)
@@ -262,8 +262,8 @@ def test_import(cli, tmp_path, check):
     check('vertex colours read from normalized bytes', gc == cols, gc)
     tris = [m['submeshes'][0][t:t + 3] for t in range(0, 6, 3)]
     check('winding matches the courtyard meshes', all(crossdot(m, t) > 0 for t in tris), tris)
-    check('material colour and texture', 'material 0 texture models/Sign_Post.png colour 0.5 0.25 1 1' in r.stdout, r.stdout)
-    w, h, rows = read_png(os.path.join(proj, 'models', 'Sign_Post.png'))
+    check('material colour and texture', 'material 0 texture textures/Sign_Post/Sign_Post.png colour 0.5 0.25 1 1' in r.stdout, r.stdout)
+    w, h, rows = read_png(os.path.join(proj, 'textures', 'Sign_Post', 'Sign_Post.png'))
     check('texture written top row first, pixels kept', (w, h, rows) == (4, 2, tex), (w, h, rows))
     # 2. .gltf: data-URI buffer, external PNG, no normals, two materials (one
     # untextured, one with no material at all), a node mirrored by negative scale.
@@ -282,7 +282,7 @@ def test_import(cli, tmp_path, check):
     g.gltf(os.path.join(tmp, 'pieces.gltf'))
     r = run('import', os.path.join(tmp, 'pieces.gltf'), '--project', proj)
     check('gltf import exits 0', r.returncode == 0, r.stderr)
-    m = json.load(open(os.path.join(proj, 'models', 'pieces.mesh')))
+    m = json.load(open(os.path.join(proj, 'meshes', 'pieces', 'pieces.mesh')))
     check('one submesh per material, triangles grouped', [len(s) for s in m['submeshes']] == [6, 6, 6], m['submeshes'])
     allt = [s[t:t + 3] for s in m['submeshes'] for t in range(0, len(s), 3)]
     check('flat normals are unit and face outward, mirrored node included',
@@ -293,7 +293,7 @@ def test_import(cli, tmp_path, check):
     check('flat normals face +Z, mirrored node included',
           all(m['normals'][i:i + 3] == [0, 0, 1] for i in range(0, len(m['normals']), 3)), m['normals'])
     check('external texture (URI decoded) and colour factor',
-          'material 0 texture models/pieces.png colour 1 1 1 1' in r.stdout and 'material 1 texture - colour 0 1 0 1' in r.stdout and
+          'material 0 texture textures/pieces/pieces.png colour 1 1 1 1' in r.stdout and 'material 1 texture - colour 0 1 0 1' in r.stdout and
           'material 2 texture - colour 1 1 1 1' in r.stdout, r.stdout)
     check('no UV or colour arrays when the file has none', 'uv' not in m and 'colors' not in m, list(m))
     # 3. A texture too large for the PS1 is scaled to fit.
@@ -306,7 +306,7 @@ def test_import(cli, tmp_path, check):
     g.node(mesh=0)
     g.glb(os.path.join(tmp, 'big.glb'))
     r = run('import', os.path.join(tmp, 'big.glb'), '--project', proj)
-    w, h, _ = read_png(os.path.join(proj, 'models', 'big.png'))
+    w, h, _ = read_png(os.path.join(proj, 'textures', 'big', 'big.png'))
     check('512x300 texture scaled to 256x150 with a warning', (w, h) == (256, 150) and 'scaled down to 256 x 150' in r.stdout, (w, h, r.stdout))
     # 3b. .obj + .mtl through ufbx: a textured quad, the texture found by bare name in a
     # Textures/ folder next to the model; V is already bottom-up in OBJ so it is kept.
@@ -321,8 +321,8 @@ def test_import(cli, tmp_path, check):
     open(os.path.join(objdir, 'Textures', 'bricks.png'), 'wb').write(png_bytes(tex))
     r = run('import', os.path.join(objdir, 'brick wall.obj'), '--project', proj)
     check('obj import exits 0', r.returncode == 0, r.stderr)
-    check('obj quad is two triangles in models/', 'mesh models/brick_wall.mesh (2 triangles)' in r.stdout, r.stdout)
-    m = json.load(open(os.path.join(proj, 'models', 'brick_wall.mesh')))
+    check('obj quad is two triangles in meshes/', 'mesh meshes/brick_wall/brick_wall.mesh (2 triangles)' in r.stdout, r.stdout)
+    m = json.load(open(os.path.join(proj, 'meshes', 'brick_wall', 'brick_wall.mesh')))
     got = [tuple(m['positions'][i:i + 3]) for i in range(0, len(m['positions']), 3)]
     check('obj positions: X mirrored', set(got) == {(-x, y, z) for x, y, z in oquad}, got)
     check('obj normals: X mirrored, still +Z', all(m['normals'][i:i + 3] == [0, 0, 1] for i in range(0, len(m['normals']), 3)), m['normals'])
@@ -332,8 +332,8 @@ def test_import(cli, tmp_path, check):
     otris = [m['submeshes'][0][t:t + 3] for t in range(0, len(m['submeshes'][0]), 3)]
     check('obj winding matches the courtyard meshes', len(otris) == 2 and all(crossdot(m, t) > 0 for t in otris), otris)
     check('obj texture found by bare name in Textures/, colour from Kd',
-          'material 0 texture models/brick_wall.png colour 0.5 0.25 1 1' in r.stdout and 'warning' not in r.stdout, r.stdout)
-    pngfile = os.path.join(proj, 'models', 'brick_wall.png')
+          'material 0 texture textures/brick_wall/brick_wall.png colour 0.5 0.25 1 1' in r.stdout and 'warning' not in r.stdout, r.stdout)
+    pngfile = os.path.join(proj, 'textures', 'brick_wall', 'brick_wall.png')
     check('obj texture pixels kept', os.path.exists(pngfile) and read_png(pngfile) == (4, 2, tex), pngfile)
     # An OBJ with no normals (flat shading, faces +Z) whose texture does not exist is a
     # warning that names the file, not a failure.
@@ -341,10 +341,10 @@ def test_import(cli, tmp_path, check):
         'mtllib lost.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nusemtl gone\nf 1 2 3\n')
     open(os.path.join(objdir, 'lost.mtl'), 'w').write('newmtl gone\nmap_Kd missing.png\n')
     r = run('import', os.path.join(objdir, 'lost.obj'), '--project', proj)
-    check('obj with a missing texture still imports', r.returncode == 0 and 'mesh models/lost.mesh (1 triangles)' in r.stdout, r.stderr + r.stdout)
+    check('obj with a missing texture still imports', r.returncode == 0 and 'mesh meshes/lost/lost.mesh (1 triangles)' in r.stdout, r.stderr + r.stdout)
     check('missing texture warns by name, material left untextured',
           'warning: texture missing.png was not found' in r.stdout and 'material 0 texture - ' in r.stdout, r.stdout)
-    m = json.load(open(os.path.join(proj, 'models', 'lost.mesh')))
+    m = json.load(open(os.path.join(proj, 'meshes', 'lost', 'lost.mesh')))
     check('obj flat normals face +Z with winding intact',
           all(m['normals'][i:i + 3] == [0, 0, 1] for i in range(0, len(m['normals']), 3)) and crossdot(m, m['submeshes'][0]) > 0, m)
     # 3c. .fbx through ufbx: a hand-written ASCII FBX, Z-up and in centimetres, so the
@@ -436,8 +436,8 @@ Connections:  {
 ''' % (fnum(fquad), fnum(ouv)))
     r = run('import', os.path.join(fbxdir, 'Wall.fbx'), '--project', proj)
     check('fbx import exits 0', r.returncode == 0, r.stderr)
-    check('fbx quad is two triangles', 'mesh models/Wall.mesh (2 triangles)' in r.stdout, r.stdout)
-    m = json.load(open(os.path.join(proj, 'models', 'Wall.mesh')))
+    check('fbx quad is two triangles', 'mesh meshes/Wall/Wall.mesh (2 triangles)' in r.stdout, r.stdout)
+    m = json.load(open(os.path.join(proj, 'meshes', 'Wall', 'Wall.mesh')))
     got = {tuple(round(c, 4) + 0.0 for c in m['positions'][i:i + 3]) for i in range(0, len(m['positions']), 3)}
     check('fbx: Z-up centimetres became Y-up metres, X mirrored', got == {(0, 0, 0), (-1, 0, 0), (-1, 1, 0), (0, 1, 0)}, got)
     check('fbx normals face +Z like the OBJ', all(abs(m['normals'][i + 2] - 1) < 1e-5 for i in range(0, len(m['normals']), 3)), m['normals'])
@@ -447,7 +447,7 @@ Connections:  {
            for i in range(len(m['positions']) // 3)}
     check('fbx UVs: V kept', fuv[(0, 0, 0)] == ouv[0] and fuv[(-1, 1, 0)] == ouv[2], fuv)
     check('fbx texture found by bare name in tex/, colour from DiffuseColor',
-          'material 0 texture models/Wall.png colour 0.5 0.25 1 1' in r.stdout and 'warning' not in r.stdout, r.stdout)
+          'material 0 texture textures/Wall/Wall.png colour 0.5 0.25 1 1' in r.stdout and 'warning' not in r.stdout, r.stdout)
     # A .gltf (base64 buffer) with a parent, two children under it named so their
     # file names collide, and a grandchild given as a matrix. Rotations about
     # skewed axes, so a wrong mirror of any quaternion component shows.
@@ -475,18 +475,18 @@ Connections:  {
     check('gltf tree: four nodes, parents before children',
           [(n['name'], n['parent']) for n in nodes] == [('Body', -1), ('Arm.L', 0), ('Tip', 1), ('Arm_L', 0)], nodes)
     check('gltf tree: one .mesh per node, names file-safe and unique',
-          [n['mesh'] for n in nodes] == ['models/robot/Body.mesh', 'models/robot/Arm_L.mesh', 'models/robot/Tip.mesh',
-                                         'models/robot/Arm_L_2.mesh'] and all(n['materials'] == 1 for n in nodes), nodes)
-    check('gltf tree: the baked mesh is still written', 'mesh models/robot.mesh (4 triangles)' in r.stdout, r.stdout)
+          [n['mesh'] for n in nodes] == ['meshes/robot/Body.mesh', 'meshes/robot/Arm_L.mesh', 'meshes/robot/Tip.mesh',
+                                         'meshes/robot/Arm_L_2.mesh'] and all(n['materials'] == 1 for n in nodes), nodes)
+    check('gltf tree: the baked mesh is still written', 'mesh meshes/robot/robot.mesh (4 triangles)' in r.stdout, r.stdout)
     b = nodes[0]
     check('gltf tree: position X mirrored', all(abs(a - c) < 1e-6 for a, c in zip(b['pos'], [-1, 2, 3])), b['pos'])
     check('gltf tree: rotation (x, y, z, w) -> (x, -y, -z, w)',
           all(abs(a - c) < 1e-6 for a, c in zip(b['rot'], [q_body[0], -q_body[1], -q_body[2], q_body[3]])), b['rot'])
     check('gltf tree: scale kept', all(abs(a - c) < 1e-5 for a, c in zip(b['scale'] + nodes[1]['scale'], [2, 2, 2, 1, 0.5, 3])), (b['scale'], nodes[1]['scale']))
     check('gltf tree: matrix node split into a uniform 1.5 scale', all(abs(s - 1.5) < 1e-5 for s in nodes[2]['scale']), nodes[2]['scale'])
-    ok, why = composes(proj, nodes, json.load(open(os.path.join(proj, 'models', 'robot.mesh'))))
+    ok, why = composes(proj, nodes, json.load(open(os.path.join(proj, 'meshes', 'robot', 'robot.mesh'))))
     check('gltf tree: node transforms over node meshes give the baked mesh (1e-4)', ok, why)
-    local = json.load(open(os.path.join(proj, 'models', 'robot', 'Tip.mesh')))
+    local = json.load(open(os.path.join(proj, 'meshes', 'robot', 'Tip.mesh')))
     check('gltf tree: a node mesh is in its own space, X mirrored',
           [round(c, 6) + 0.0 for c in local['positions']] == [0, 0, 0, -1, 0, 0.5, -0.25, 1, -0.5], local['positions'])
     ltris = [local['submeshes'][0][t:t + 3] for t in range(0, len(local['submeshes'][0]), 3)]
@@ -496,8 +496,8 @@ Connections:  {
     g.gltf(os.path.join(tmp, 'robot.gltf'))
     r = run('import', os.path.join(tmp, 'robot.gltf'), '--project', proj)
     check('gltf tree: re-import drops meshes of nodes that are gone',
-          sorted(os.listdir(os.path.join(proj, 'models', 'robot'))) == ['Arm_L.mesh', 'Body.mesh', 'Tip.mesh'],
-          os.listdir(os.path.join(proj, 'models', 'robot')))
+          sorted(os.listdir(os.path.join(proj, 'meshes', 'robot'))) == ['Arm_L.mesh', 'Body.mesh', 'Tip.mesh', 'robot.mesh'],
+          os.listdir(os.path.join(proj, 'meshes', 'robot')))
     # An OBJ with two objects (`o`) and one with two groups (`g`): ufbx makes each
     # a top-level node with an identity transform, the vertices in model space.
     for kw in ('o', 'g'):
@@ -508,19 +508,19 @@ Connections:  {
         nodes = nodes_of(r.stdout)
         check('obj `%s`: two top-level nodes named after them' % kw,
               [(n['name'], n['parent'], n['mesh']) for n in nodes] ==
-              [('Left', -1, 'models/pair_%s/Left.mesh' % kw), ('Right side', -1, 'models/pair_%s/Right_side.mesh' % kw)], r.stdout)
-        ok, why = composes(proj, nodes, json.load(open(os.path.join(proj, 'models', 'pair_%s.mesh' % kw))))
+              [('Left', -1, 'meshes/pair_%s/Left.mesh' % kw), ('Right side', -1, 'meshes/pair_%s/Right_side.mesh' % kw)], r.stdout)
+        ok, why = composes(proj, nodes, json.load(open(os.path.join(proj, 'meshes', 'pair_' + kw, 'pair_%s.mesh' % kw))))
         check('obj `%s`: node meshes give the baked mesh' % kw, ok, why)
     # The FBX above (Z-up centimetres): ufbx's axis conversion lives on its root
     # node and must reach the top-level node's transform.
     r = run('import', os.path.join(fbxdir, 'Wall.fbx'), '--project', proj)
     nodes = nodes_of(r.stdout)
-    ok, why = composes(proj, nodes, json.load(open(os.path.join(proj, 'models', 'Wall.mesh'))))
+    ok, why = composes(proj, nodes, json.load(open(os.path.join(proj, 'meshes', 'Wall', 'Wall.mesh'))))
     check('fbx: one node, its transform over its mesh gives the baked mesh', len(nodes) == 1 and ok, (nodes, why))
     # A model with a single unnamed node gives one node.
     r = run('import', os.path.join(objdir, 'lost.obj'), '--project', proj)
     nodes = nodes_of(r.stdout)
-    check('single-node model: one node', len(nodes) == 1 and nodes[0]['mesh'] == 'models/lost/node.mesh', r.stdout)
+    check('single-node model: one node', len(nodes) == 1 and nodes[0]['mesh'] == 'meshes/lost/node.mesh', r.stdout)
     # 5. Refusals carry a message.
     open(os.path.join(tmp, 'x.dae'), 'w').write('<COLLADA/>\n')
     r = run('import', os.path.join(tmp, 'x.dae'), '--project', proj)
@@ -532,8 +532,8 @@ Connections:  {
     obj = lambda name, mesh, mats: {'name': name, 'active': True, 'transform': {'position': [0, 0, 2], 'rotation': [0, 0, 0, 1], 'scale': [1, 1, 1]},
                                     'components': [{'type': 'mesh', 'mesh': mesh, 'materials': mats}], 'children': []}
     scene = {'format': 'splashedit-ng/scene', 'version': 1, 'settings': {'gteScaling': 100.0},
-             'objects': [obj('Sign', 'models/Sign_Post.mesh', [{'texture': 'models/Sign_Post.png', 'color': [0.5, 0.25, 1, 1]}]),
-                         obj('Pieces', 'models/pieces.mesh', [{'texture': 'models/pieces.png'}, {'color': [0, 1, 0, 1]}, {}])]}
+             'objects': [obj('Sign', 'meshes/Sign_Post/Sign_Post.mesh', [{'texture': 'textures/Sign_Post/Sign_Post.png', 'color': [0.5, 0.25, 1, 1]}]),
+                         obj('Pieces', 'meshes/pieces/pieces.mesh', [{'texture': 'textures/pieces/pieces.png'}, {'color': [0, 1, 0, 1]}, {}])]}
     json.dump(scene, open(os.path.join(proj, 'i.scene'), 'w'))
     r = run('export', os.path.join(proj, 'i.scene'), '-o', os.path.join(tmp, 'i.splashpack'))
     check('a scene using the imports exports', r.returncode == 0, r.stderr)
@@ -546,7 +546,7 @@ Connections:  {
     glb = os.path.join(tmp, 'Sign Post.glb')
     world = [(2 * x + 1, 2 * y + 2, 2 * z + 3) for x, y, z in quad]
     r = run('import', glb, '--project', sproj, '--scale', '2')
-    m = json.load(open(os.path.join(sproj, 'models', 'Sign_Post.mesh')))
+    m = json.load(open(os.path.join(sproj, 'meshes', 'Sign_Post', 'Sign_Post.mesh')))
     check('scale 2: every position doubles', close(positions(m), [(-2 * x, 2 * y, 2 * z) for x, y, z in world]), positions(m))
     nodes = nodes_of(r.stdout)
     check('scale 2: node translation doubles, node scale kept',
@@ -556,7 +556,7 @@ Connections:  {
     # Z up: the file is turned -90 degrees about X before the conversion, glTF
     # (x, y, z) -> (x, z, -y), then X mirrored. The quad faced +Z, so it now faces +Y.
     r = run('import', glb, '--project', sproj, '--up', 'z')
-    m = json.load(open(os.path.join(sproj, 'models', 'Sign_Post.mesh')))
+    m = json.load(open(os.path.join(sproj, 'meshes', 'Sign_Post', 'Sign_Post.mesh')))
     check('up z (glTF): positions turned (x, y, z) -> (-x, z, -y)', close(positions(m), [(-x, z, -y) for x, y, z in world]), positions(m))
     check('up z (glTF): normals turned from +Z to +Y', close(positions({'positions': m['normals']}), [(0, 1, 0)] * 4), m['normals'])
     tris = [m['submeshes'][0][t:t + 3] for t in range(0, 6, 3)]
@@ -568,13 +568,13 @@ Connections:  {
     ok, why = composes(sproj, nodes, m)
     check('up z (glTF): node transform over node mesh gives the baked mesh', ok, why)
     r = run('import', glb, '--project', sproj, '--up', 'y')
-    m = json.load(open(os.path.join(sproj, 'models', 'Sign_Post.mesh')))
+    m = json.load(open(os.path.join(sproj, 'meshes', 'Sign_Post', 'Sign_Post.mesh')))
     check('up y (glTF): as the file says', close(positions(m), [(-x, y, z) for x, y, z in world]), positions(m))
     # The FBX says Z up. Taken as Y up its quad lies flat (only centimetres
     # converted); taken as Z up it stands as it does when the file is believed.
     fbx = os.path.join(fbxdir, 'Wall.fbx')
     r = run('import', fbx, '--project', sproj, '--up', 'y')
-    m = json.load(open(os.path.join(sproj, 'models', 'Wall.mesh')))
+    m = json.load(open(os.path.join(sproj, 'meshes', 'Wall', 'Wall.mesh')))
     got = {tuple(round(c, 4) + 0.0 for c in p) for p in positions(m)}
     check('up y (FBX declaring Z up): the file axes are ignored, the quad lies flat',
           got == {(0, 0, 0), (-1, 0, 0), (-1, 0, 1), (0, 0, 1)}, got)
@@ -582,13 +582,13 @@ Connections:  {
     ok, why = composes(sproj, nodes_of(r.stdout), m)
     check('up y (FBX): node transform over node mesh gives the baked mesh', ok, why)
     r = run('import', fbx, '--project', sproj, '--up', 'z')
-    m = json.load(open(os.path.join(sproj, 'models', 'Wall.mesh')))
+    m = json.load(open(os.path.join(sproj, 'meshes', 'Wall', 'Wall.mesh')))
     got = {tuple(round(c, 4) + 0.0 for c in p) for p in positions(m)}
     check('up z (FBX declaring Z up): the same as the file', got == {(0, 0, 0), (-1, 0, 0), (-1, 1, 0), (0, 1, 0)}, got)
     ok, why = composes(sproj, nodes_of(r.stdout), m)
     check('up z (FBX): node transform over node mesh gives the baked mesh', ok, why)
     r = run('import', os.path.join(objdir, 'brick wall.obj'), '--project', sproj, '--up', 'z')
-    m = json.load(open(os.path.join(sproj, 'models', 'brick_wall.mesh')))
+    m = json.load(open(os.path.join(sproj, 'meshes', 'brick_wall', 'brick_wall.mesh')))
     got = {tuple(round(c, 5) + 0.0 for c in p) for p in positions(m)}
     check('up z (OBJ): positions turned (x, y, z) -> (-x, z, -y)', got == {(-x + 0.0, z + 0.0, -y + 0.0) for x, y, z in oquad}, got)
     check('up z (OBJ): normals +Y', all(abs(m['normals'][i + 1] - 1) < 1e-5 for i in range(0, len(m['normals']), 3)), m['normals'])
@@ -613,16 +613,16 @@ Connections:  {
     g.node(mesh=0)
     g.glb(os.path.join(tmp, 'cube.glb'))
     r = run('import', os.path.join(tmp, 'cube.glb'), '--project', sproj)
-    m = json.load(open(os.path.join(sproj, 'models', 'cube.mesh')))
+    m = json.load(open(os.path.join(sproj, 'meshes', 'cube', 'cube.mesh')))
     check('cube, normals imported: kept as the file has them', all(m['normals'][i:i + 3] == [0, 1, 0] for i in range(0, len(m['normals']), 3)), m['normals'])
     r = run('import', os.path.join(tmp, 'cube.glb'), '--project', sproj, '--normals', 'recompute', '--smoothing', '60')
-    m = json.load(open(os.path.join(sproj, 'models', 'cube.mesh')))
+    m = json.load(open(os.path.join(sproj, 'meshes', 'cube', 'cube.mesh')))
     cn = cube_normals(m)
     check('cube, recompute at 60: every corner has its side\'s normal (hard edges)',
           len(cn) == 36 and all(close([n], [f]) for p, n, f in cn), cn[:6])
     check('cube, recompute at 60: 24 vertices, one per corner of each side', len(m['positions']) == 24 * 3, len(m['positions']) // 3)
     r = run('import', os.path.join(tmp, 'cube.glb'), '--project', sproj, '--normals', 'recompute', '--smoothing', '120')
-    m = json.load(open(os.path.join(sproj, 'models', 'cube.mesh')))
+    m = json.load(open(os.path.join(sproj, 'meshes', 'cube', 'cube.mesh')))
     cn = cube_normals(m)
     s3 = 1 / math.sqrt(3)
     check('cube, recompute at 120: every corner has its position over sqrt(3) (smooth)',
@@ -635,12 +635,12 @@ Connections:  {
     side = glb + '.import.json'
     json.dump({'scale': 3, 'up': 'file', 'normals': 'import', 'mergeMeshes': True, 'futureKey': 1}, open(side, 'w'))
     r = run('import', glb, '--project', sproj)
-    m = json.load(open(os.path.join(sproj, 'models', 'Sign_Post.mesh')))
+    m = json.load(open(os.path.join(sproj, 'meshes', 'Sign_Post', 'Sign_Post.mesh')))
     check('CLI reads the sidecar beside the source: scale 3', r.returncode == 0 and
           close(positions(m), [(-3 * x, 3 * y, 3 * z) for x, y, z in world]) and 'settings scale 3 up file normals import smoothing 60 merge yes' in r.stdout,
           r.stdout + r.stderr)
     r = run('import', glb, '--project', sproj, '--scale', '0.5')
-    m = json.load(open(os.path.join(sproj, 'models', 'Sign_Post.mesh')))
+    m = json.load(open(os.path.join(sproj, 'meshes', 'Sign_Post', 'Sign_Post.mesh')))
     check('a flag overrides the sidecar', close(positions(m), [(-0.5 * x, 0.5 * y, 0.5 * z) for x, y, z in world]), positions(m))
     json.dump({'up': 'sideways'}, open(side, 'w'))
     r = run('import', glb, '--project', sproj)
@@ -678,12 +678,12 @@ Connections:  {
         check('%s rig: import exits 0' % fmt, r.returncode == 0, r.stderr)
         if r.returncode: continue
         check('%s rig: the Body node mesh and the baked mesh carry the skeleton' % fmt,
-              'skinned models/rig/Body.mesh' in r.stdout and 'skinned models/rig.mesh' in r.stdout, r.stdout)
+              'skinned meshes/rig/Body.mesh' in r.stdout and 'skinned meshes/rig/rig.mesh' in r.stdout, r.stdout)
         check('%s rig: one .anim per animation, names file-safe' % fmt,
-              'clip models/rig/Wave.anim\nclip models/rig/Nod_Big.anim\n' in r.stdout, r.stdout)
+              'clip meshes/rig/Wave.anim\nclip meshes/rig/Nod_Big.anim\n' in r.stdout, r.stdout)
         check('%s rig: no "skeleton was left out"' % fmt, 'skeleton was left out' not in r.stdout, r.stdout)
-        body = json.load(open(os.path.join(kproj, 'models', 'rig', 'Body.mesh')))
-        baked = json.load(open(os.path.join(kproj, 'models', 'rig.mesh')))
+        body = json.load(open(os.path.join(kproj, 'meshes', 'rig', 'Body.mesh')))
+        baked = json.load(open(os.path.join(kproj, 'meshes', 'rig', 'rig.mesh')))
         sk = body['skin']
         check('%s rig: joints Upper, Lower under it' % fmt,
               [(j['name'], j['parent']) for j in sk['joints']] == [('Upper', -1), ('Lower', 0)], sk['joints'])
@@ -708,8 +708,8 @@ Connections:  {
                       for r, row in enumerate(make_rig.UPPER[:3])])
         check('%s rig: Upper inverse bind is S G^-1 S of the rig (1e-4)' % fmt,
               max(abs(a - b) for a, b in zip(ib0, [x for row in want for x in row])) < 1e-4, ib0)
-        wave = json.load(open(os.path.join(kproj, 'models', 'rig', 'Wave.anim')))
-        nod = json.load(open(os.path.join(kproj, 'models', 'rig', 'Nod_Big.anim')))
+        wave = json.load(open(os.path.join(kproj, 'meshes', 'rig', 'Wave.anim')))
+        nod = json.load(open(os.path.join(kproj, 'meshes', 'rig', 'Nod_Big.anim')))
         check('%s rig: clip names are the file names' % fmt, (wave['name'], nod['name']) == ('Wave', 'Nod_Big'), (wave['name'], nod['name']))
         ch = {(c['joint'], c['property']): c for c in wave['channels']}
         lr = ch.get(('Lower', 'rotation'))
@@ -736,8 +736,8 @@ Connections:  {
 
         # Z up and scale 2: the same pose, turned (x, y, z) -> (x, z, -y) and doubled.
         r2 = run('import', src, '--project', kproj, '--up', 'z', '--scale', '2', '--normals', 'recompute')
-        turned = json.load(open(os.path.join(kproj, 'models', 'rig', 'Body.mesh')))
-        wave2 = json.load(open(os.path.join(kproj, 'models', 'rig', 'Wave.anim')))
+        turned = json.load(open(os.path.join(kproj, 'meshes', 'rig', 'Body.mesh')))
+        wave2 = json.load(open(os.path.join(kproj, 'meshes', 'rig', 'Wave.anim')))
         tsk = turned['skin']
         check('%s rig, Z up x2, normals recomputed: one influence set per vertex' % fmt,
               r2.returncode == 0 and len(tsk['vertexJoints']) == len(turned['positions']) // 3 * 4, r2.stderr)
@@ -752,21 +752,21 @@ Connections:  {
         err = maxerr(back, expected(plain, WAVE))
         check('%s rig, Z up x2: Wave at 0.5 s is the plain pose turned and doubled (1e-3)' % fmt, err < 1e-3, err)
         tnodes = nodes_of(r2.stdout)
-        ok, why = composes(kproj, tnodes, json.load(open(os.path.join(kproj, 'models', 'rig.mesh'))))
+        ok, why = composes(kproj, tnodes, json.load(open(os.path.join(kproj, 'meshes', 'rig', 'rig.mesh'))))
         check('%s rig, Z up x2: the Body node still sits at the root' % fmt, ok, why)
     # The exported splashpack: Body with a skin of both clips, read back the way
     # psxsplash reads its skin table. At Wave's frame 15 (0.5 s at 30 fps) each
     # bone moves its vertices where the heaviest joint alone puts them.
     r = run('import', os.path.join(rigdir, 'rig.gltf'), '--project', kproj)
-    body = json.load(open(os.path.join(kproj, 'models', 'rig', 'Body.mesh')))
-    wave = json.load(open(os.path.join(kproj, 'models', 'rig', 'Wave.anim')))
+    body = json.load(open(os.path.join(kproj, 'meshes', 'rig', 'Body.mesh')))
+    wave = json.load(open(os.path.join(kproj, 'meshes', 'rig', 'Wave.anim')))
     scene = {'format': 'splashedit-ng/scene', 'version': 1,
              'settings': {'gteScaling': GTE, 'sceneType': 'exterior', 'fog': {'enabled': False, 'color': [0, 0, 0], 'density': 5}},
              'objects': [{'name': 'Body', 'active': True,
                           'transform': {'position': [0, 0, 0], 'rotation': [0, 0, 0, 1], 'scale': [1, 1, 1]},
-                          'components': [{'type': 'mesh', 'mesh': 'models/rig/Body.mesh', 'materials': [{'texture': None, 'color': [1, 1, 1, 1]}],
+                          'components': [{'type': 'mesh', 'mesh': 'meshes/rig/Body.mesh', 'materials': [{'texture': None, 'color': [1, 1, 1, 1]}],
                                           'vertexColors': 'flat'},
-                                         {'type': 'skin', 'clips': ['models/rig/Wave.anim', 'models/rig/Nod_Big.anim'], 'fps': 30}]}]}
+                                         {'type': 'skin', 'clips': ['meshes/rig/Wave.anim', 'meshes/rig/Nod_Big.anim'], 'fps': 30}]}]}
     json.dump(scene, open(os.path.join(kproj, 'rig.scene'), 'w'))
     out = os.path.join(kproj, 'rig.splashpack')
     r = subprocess.run([cli, 'export', os.path.join(kproj, 'rig.scene'), '-o', out], capture_output=True, text=True)

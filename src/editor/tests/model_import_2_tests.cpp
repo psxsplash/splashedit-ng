@@ -174,8 +174,8 @@ void testModelImportsGaps() {
     }
 
     // The name taken while it imported: a different file of the same name
-    // (or the baked mesh's name) appeared in models/. The copy takes the next
-    // free name, the outputs follow it, and what appeared is left alone.
+    // appeared in models/. The copy takes the next free name, the outputs
+    // follow it, and what appeared is left alone.
     auto placeWith = [&](const fs::path& file, auto meanwhile) {
         editor::StagedModel s = editor::stagePlace(doc, file);
         editor::buildStaged(s);
@@ -188,23 +188,29 @@ void testModelImportsGaps() {
         outside / "tri.obj", [&] { std::ofstream(proj / "models" / "tri.obj", std::ios::binary) << "# mine\n"; });
     CHECK(p.error.empty() && p.renamed == "models/tri_2.obj");
     CHECK(fileBytes(proj / "models" / "tri.obj") == "# mine\n" && !fs::exists(proj / "models" / "tri.obj.import.json"));
-    CHECK(fs::exists(proj / "models" / "tri_2.obj") && fs::exists(proj / "models" / "tri_2.mesh"));
-    CHECK(fs::exists(proj / "models" / "tri_2.obj.import.json") && !fs::exists(proj / "models" / "tri.mesh"));
-    CHECK(p.model.mesh == "models/tri_2.mesh");
-    CHECK(doc.object(p.path) && doc.object(p.path)->mesh && doc.object(p.path)->mesh->mesh == "models/tri_2.mesh");
+    CHECK(fs::exists(proj / "models" / "tri_2.obj") && fs::exists(proj / "meshes" / "tri_2" / "tri_2.mesh"));
+    CHECK(fs::exists(proj / "models" / "tri_2.obj.import.json") && !fs::exists(proj / "meshes" / "tri"));
+    CHECK(p.model.mesh == "meshes/tri_2/tri_2.mesh");
+    CHECK(doc.object(p.path) && doc.object(p.path)->mesh &&
+          doc.object(p.path)->mesh->mesh == "meshes/tri_2/tri_2.mesh");
 
-    p = placeWith(outside / "rock.obj", [&] { std::ofstream(proj / "models" / "rock.mesh") << "mine"; });
-    CHECK(p.error.empty() && p.renamed == "models/rock_2.obj");
-    CHECK(fileBytes(proj / "models" / "rock.mesh") == "mine" && !fs::exists(proj / "models" / "rock.obj"));
-    CHECK(fs::exists(proj / "models" / "rock_2.mesh") && fs::exists(proj / "models" / "rock_2.obj"));
+    // Its folder taken instead: the file keeps its name, the outputs go to the next free folder.
+    p = placeWith(outside / "rock.obj", [&] {
+        fs::create_directories(proj / "meshes" / "rock");
+        std::ofstream(proj / "meshes" / "rock" / "rock.mesh") << "mine";
+    });
+    CHECK(p.error.empty() && p.renamed.empty() && p.model.mesh == "meshes/rock_2/rock_2.mesh");
+    CHECK(fileBytes(proj / "meshes" / "rock" / "rock.mesh") == "mine" && fs::exists(proj / "models" / "rock.obj"));
+    CHECK(fs::exists(proj / "meshes" / "rock_2" / "rock_2.mesh") && !fs::exists(proj / "textures" / "rock"));
+    CHECK(splash::loadImportSettings(proj / "models" / "rock.obj").outputs == "rock_2");
 
     // A node tree: its folder follows the name too.
     p = placeWith(outside / "robot.gltf", [&] { std::ofstream(proj / "models" / "robot.gltf") << "{}"; });
     CHECK(p.error.empty() && p.renamed == "models/robot_2.gltf");
-    CHECK(fs::exists(proj / "models" / "robot_2" / "Body.mesh") && !fs::exists(proj / "models" / "robot"));
+    CHECK(fs::exists(proj / "meshes" / "robot_2" / "Body.mesh") && !fs::exists(proj / "meshes" / "robot"));
     bool nodesFollow = !p.model.nodes.empty();
     for (const splash::ImportedNode& n : p.model.nodes)
-        nodesFollow = nodesFollow && (n.mesh.empty() || n.mesh.rfind("models/robot_2/", 0) == 0);
+        nodesFollow = nodesFollow && (n.mesh.empty() || n.mesh.rfind("meshes/robot_2/", 0) == 0);
     CHECK(nodesFollow);
     CHECK(fileBytes(proj / "models" / "robot.gltf") == "{}");
 

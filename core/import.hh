@@ -84,7 +84,7 @@ struct ImportSettings {
     // empty when it was in the project already.
     std::string source;
     // Names given to the model's clips in the editor, by the clip's file
-    // under models/<name>/ without .anim ("Walk", "clips/run_fbx/mixamo_com"):
+    // in the outputs' folder (importOutputs) without .anim ("Walk", "clips/run_fbx/mixamo_com"):
     // the import writes that name into the .anim, the file keeping the one it
     // makes from the take, so a rename survives importing again. Saved only
     // when there are any.
@@ -99,13 +99,19 @@ struct ImportSettings {
     bool bakeLost = false;
     // A mesh's pivot moved in the editor (Set pivot), by the project-relative
     // .mesh the import writes, as MeshComponent::mesh holds it
-    // ("models/<stem>.mesh", "models/<stem>/<node>.mesh"): where the new
+    // (importOutputs): where the new
     // origin is in that mesh's space after scale and up axis, summed over
     // every move. The import takes it off the mesh's positions and, for a
     // node mesh, puts it on the node's translation and off its children's, so
     // nothing moves. A skinned mesh ignores it (it stays in root space).
     // Saved only when there are any.
     std::map<std::string, Vec3> pivots;
+    // Where the import writes, under meshes/ and under textures/ alike
+    // ("weapons/melee/knife", see importOutputs). Set once, by the first
+    // import (freeImportOutputs), and kept when the model is renamed or
+    // moved. Empty for a model imported before there was one: everything goes
+    // to models/, under the model's name. Saved only when set.
+    std::string outputs;
     ExtraKeys extra;
 };
 
@@ -179,14 +185,38 @@ void saveImportSettings(const std::filesystem::path& model, const ImportSettings
 // File extensions importModel reads, lower case with the dot.
 bool canImportModel(const std::filesystem::path& file);
 
-// The name importModel writes `file`'s outputs under: models/<name>.mesh.
+// `file`'s name without extension, made file-safe: what importModel names its
+// outputs after when settings.outputs is empty.
 std::string importName(const std::filesystem::path& file);
 
-// Reads `source` and writes models/<stem>.mesh and models/<stem>_<n>.png into
-// `project`, replacing earlier imports of the same name. Every mesh node of
+// Where importing a model writes, project-relative with '/' separators.
+struct ImportOutputs {
+    std::string mesh;    // the baked mesh: meshes/<outputs>/<last part>.mesh, or models/<name>.mesh
+    std::string folder;  // the node meshes and the clips, ending in '/': meshes/<outputs>/, or models/<name>/
+    std::string
+        textures;  // the textures, this plus ".png" or "_<n>.png": textures/<outputs>/<last part>, or models/<name>
+    bool operator==(const ImportOutputs&) const = default;
+};
+ImportOutputs importOutputs(const ImportSettings& settings, const std::filesystem::path& model);
+// Whether `file` (project-relative) has the path of one of them.
+bool isImportOutput(const ImportOutputs& outputs, const std::string& file);
+// settings.outputs for a model's first import: its path under models/ without
+// the extension, each part file-safe; a file outside models/ goes by its path
+// in the project, one outside that by its name.
+std::string defaultImportOutputs(const std::filesystem::path& project, const std::filesystem::path& model);
+// The same, numbered (_2, _3...) until neither folder holds a file.
+std::string freeImportOutputs(const std::filesystem::path& project, const std::filesystem::path& model);
+// loadImportSettings for importing `model` outside the editor, which saves no
+// sidecar: with no outputs in them, the default ones, unless `project` has an
+// import of it in models/ or `model` is in the project with a sidecar (then
+// the editor looks in models/).
+ImportSettings loadImportSettings(const std::filesystem::path& project, const std::filesystem::path& model);
+
+// Reads `source` and writes a .mesh and its textures into `project`, where
+// importOutputs says, replacing an earlier import's. Every mesh node of
 // the file (the default scene for glTF) is baked into one mesh in the file's
 // root space, one submesh per material. The node tree is kept too: every node
-// with a mesh also gets models/<stem>/<node>.mesh in its own space (names made
+// with a mesh also gets a .mesh named after it in the outputs' folder, in its own space (names made
 // file-safe and unique). glTF is read through cgltf, FBX and
 // OBJ through ufbx, which first converts their axes and units to glTF's
 // (right-handed, Y up, +Z front, metres). From there all three take the same
@@ -201,7 +231,7 @@ std::string importName(const std::filesystem::path& file);
 // of every skin in one list in tree order, each named after its node (made
 // unique). Its geometry stays in root space whatever the skinned node's
 // transform, and each vertex keeps its four heaviest influences, normalised.
-// Every animation in the file becomes models/<stem>/<clip>.anim, channels by
+// Every animation in the file becomes a <clip>.anim in that folder, channels by
 // joint name in the .mesh space and keys in seconds: glTF keys as they are
 // (cubic-spline ones by their values), FBX baked at 30 Hz.
 // `settings` then apply in the .mesh space: an up axis other than File turns
@@ -238,7 +268,7 @@ ImportedModel importModel(const std::filesystem::path& source, const std::filesy
 // one animation per file, all on the same joint names).
 struct ClipTarget {
     std::vector<std::string> joints;  // the skeleton's joint names, as in its .mesh
-    std::string model;                // the skinned model's importName: the clips go under models/<model>/
+    std::string outputs;              // the skinned model's ImportOutputs::folder: the clips go under it
     std::string folder;               // under that: clipFolder(source file)
     std::set<std::string> taken;      // clip names, lower case, the skin's other clips have
 };
@@ -251,7 +281,7 @@ struct ImportedClips {
 // "clips/<file name, extension too, made file-safe>": models/run.fbx -> clips/run_fbx.
 std::string clipFolder(const std::filesystem::path& source);
 // Reads only the animations of `source` and writes each one that moves a
-// joint of `target` as models/<model>/<folder>/<clip>.anim, after clearing
+// joint of `target` as <clip>.anim in target.outputs + target.folder, after clearing
 // that folder's clips. The file's nodes named like a joint of the skeleton
 // are its joints, so each key lands in the same joint space importModel puts
 // the model's own clips in, and `settings` (the skinned model's: scale, up

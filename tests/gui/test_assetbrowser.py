@@ -201,8 +201,8 @@ def test_assetbrowser(editor, check):
     check('the panel lists the mesh the import wrote, within a second', shown == ['quad.mesh', 'quad.obj'], str(shown))
     check('dragging quad.obj onto the viewport adds one top-level object "quad"',
           names(sc['objects']) == top + ['quad'], str(names(sc['objects'])) + ' | ' + out[-300:])
-    check('the new object draws the imported mesh', (comp(quad, 'mesh') or {}).get('mesh') == 'models/quad.mesh', str(quad)[:200])
-    check('the import wrote its mesh and sidecar', os.path.exists(os.path.join(project, 'models', 'quad.mesh')) and
+    check('the new object draws the imported mesh', (comp(quad, 'mesh') or {}).get('mesh') == 'meshes/quad/quad.mesh', str(quad)[:200])
+    check('the import wrote its mesh and sidecar', os.path.exists(os.path.join(project, 'meshes', 'quad', 'quad.mesh')) and
           os.path.exists(os.path.join(project, 'models', 'quad.obj.import.json')))
 
     project = project_copy({'models/quad.obj': QUAD_OBJ.encode()})

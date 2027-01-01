@@ -46,8 +46,8 @@ def write_mock(path, body=MOCK):
     os.chmod(path, os.stat(path).st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
 
 
-def tree(proj):  # every file under models/, relative path -> bytes
-    out, root = {}, os.path.join(proj, 'models')
+def tree(proj):  # every file in the project, relative path -> bytes
+    out, root = {}, proj
     for d, _, files in os.walk(root):
         for f in files:
             out[pathlib.Path(os.path.relpath(os.path.join(d, f), root)).as_posix()] = open(os.path.join(d, f), 'rb').read()
@@ -107,7 +107,7 @@ def test_blend_glb_direct(rig, check):
     tmp, glb, blend, bindir, emptydir, argslog, env, run, mock_path = rig
     direct = os.path.join(tmp, 'direct')
     r = run(glb, direct, env(os.environ.get('PATH', '')))
-    check('the GLB imports directly', r.returncode == 0 and 'rig.mesh' in tree(direct), r.stderr)
+    check('the GLB imports directly', r.returncode == 0 and 'meshes/rig/rig.mesh' in tree(direct), r.stderr)
 
 
 def test_blend_mock_blender(rig, check):
@@ -163,7 +163,7 @@ def test_blend_mock_blender(rig, check):
     check('Blender failing: exits 1 with the exit code and its stderr',
           r.returncode == 1 and 'rig.blend: Blender could not export it as glTF (exit code 1)' in r.stderr and
           'mock exporter exploded 4711' in r.stderr, r.stderr)
-    check('Blender failing writes nothing', not os.path.exists(os.path.join(proj, 'models', 'rig.mesh')))
+    check('Blender failing writes nothing', not os.path.exists(os.path.join(proj, 'meshes')))
 
     # Blender exiting 0 without writing the file.
     r = run(blend, os.path.join(tmp, 'silent'), env(mock_path(), MOCK_BLENDER_MODE='silent'))

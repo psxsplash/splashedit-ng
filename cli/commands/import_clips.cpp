@@ -38,14 +38,13 @@ namespace fs = std::filesystem;
 namespace cli {
 
 // import-clips <file> --project <dir> --model <models/x.ext>: the file's
-// animations onto the skeleton of models/<x>.mesh, with that model's import
-// settings, into models/<x>/clips/<file>/, as the editor's Add clips from
+// animations onto the skeleton of that model's imported mesh, with its import
+// settings, into clips/<file>/ beside that mesh, as the editor's Add clips from
 // model does. The model's own clips' names are taken.
 int cmdImportClips(int argc, char** argv) {
     Parser p("import-clips",
-             "Writes the file's animations for the skeleton of models/<name>.mesh, by joint name and "
-             "with the model's import settings, into models/<name>/clips/<file>/, as the editor's Add "
-             "clips does.");
+             "Writes the file's animations for the skeleton of an imported model, by joint name and with the "
+             "model's import settings, into clips/<file>/ beside its meshes, as the editor's Add clips does.");
     args::Positional<std::string> sourceArg(p.args, "file", "the model file holding the animations");
     args::ValueFlag<std::string> projectArg(p.args, "dir", "the project", {"project"});
     args::ValueFlag<std::string> modelArg(p.args, "models/name.ext", "the model whose skeleton takes the clips",
@@ -57,15 +56,16 @@ int cmdImportClips(int argc, char** argv) {
         const fs::path project = args::get(projectArg), model = args::get(modelArg);
         if (project.empty() || model.empty()) return usage();
         const fs::path modelFile = project / model;
-        const splash::ImportSettings s = splash::loadImportSettings(modelFile);
+        const splash::ImportSettings s = splash::loadImportSettings(project, modelFile);
         splash::ClipTarget t;
-        t.model = splash::importName(modelFile);
+        const splash::ImportOutputs outputs = splash::importOutputs(s, modelFile);
+        t.outputs = outputs.folder;
         t.folder = splash::clipFolder(source);
-        const splash::Mesh mesh = splash::loadMesh(project / "models" / (t.model + ".mesh"));
-        if (!mesh.skin) throw std::runtime_error("models/" + t.model + ".mesh has no skeleton");
+        const splash::Mesh mesh = splash::loadMesh(project / outputs.mesh);
+        if (!mesh.skin) throw std::runtime_error(outputs.mesh + " has no skeleton");
         for (const splash::Joint& j : mesh.skin->joints) t.joints.push_back(j.name);
         std::error_code ec;
-        for (fs::directory_iterator it(project / "models" / t.model, ec), end; !ec && it != end; it.increment(ec))
+        for (fs::directory_iterator it(project / outputs.folder, ec), end; !ec && it != end; it.increment(ec))
             if (it->path().extension() == ".anim") {
                 std::string n = splash::loadAnim(it->path()).name;
                 for (char& c : n) c = char(std::tolower(static_cast<unsigned char>(c)));
