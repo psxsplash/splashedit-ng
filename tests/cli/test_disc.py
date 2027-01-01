@@ -11,7 +11,7 @@ from support.discimage import engine, edc
 
 
 # Stand-in engines: a PS-X EXE header and the file-name format each loader
-# carries (psxsplash src/fileloader.cpp).
+# carries (psxsplash src/storage/fileloader.cpp).
 # EDC: CRC-32 polynomial 0xD8018001, reflected, bit at a time.
 def bcd(v):
     return (v // 10) * 16 + v % 10

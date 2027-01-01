@@ -250,7 +250,7 @@ pack has.
 
 Untextured: UVs all zero, `tpage = 0xFFFF`, clut = 0. Reader: `Tri`, `static_assert(sizeof(Tri) == 52`, `UNTEXTURED_TPAGE = 0xFFFF`, `ANIM_FLAG = 0x1`, `CUTOUT_FLAG = 0x2`. Same record is used in `.geo`.
 
-**Compact meshes (v37).** When the Tri records of a scene take more than 128 KB (`kCompactAboveBytes`), each object that is not skinned, streamed or shiny, and has no normals for the second and third corners, has a compact mesh instead, if that is smaller (`core/compactmesh.cpp`; reader: `src/compactmesh.hh`), and object flag 0x100000. Triangle i is the one Tri i would have been, so BVH and room references do not change. A 12-byte header, then the arrays with nothing between them. A reference from one to another is a u16 counting 4-byte words from the start of the header, so a mesh over 256 KB keeps its Tri records:
+**Compact meshes (v37).** When the Tri records of a scene take more than 128 KB (`kCompactAboveBytes`), each object that is not skinned, streamed or shiny, and has no normals for the second and third corners, has a compact mesh instead, if that is smaller (`core/compactmesh.cpp`; reader: `src/mesh/compactmesh.hh`), and object flag 0x100000. Triangle i is the one Tri i would have been, so BVH and room references do not change. A 12-byte header, then the arrays with nothing between them. A reference from one to another is a u16 counting 4-byte words from the start of the header, so a mesh over 256 KB keeps its Tri records:
 
 | size | content |
 |---|---|
@@ -409,7 +409,7 @@ This exporter (`core/splashpack.cpp`, `writeUi`) writes the same records with th
   2.4.0's bake gives 318 (tests/cli/test_ui.py, which fails with the correction removed).
 - A Triangle (type 5) has a u32 at the start of its type data, the offset of its record; the other 12
   bytes are 0. The records of a canvas follow its element array, before its strings, each 4-byte aligned
-  and 36 bytes (psxsplash `src/uitriangle.hh`, `UITriangleData`), read in place and never written:
+  and 36 bytes (psxsplash `src/ui/uitriangle.hh`, `UITriangleData`), read in place and never written:
   `{i16 points[3][2] (4.12 fractions of the element's rect, 0..4096); u8 colors[3][3] (128 = neutral);
   u8 flags (bit 0 textured; bits 1 to 6 far edge, below); u8 texpageX, texpageY; u16 clutX, clutY; u8 bitDepthIndex; u8 uv[3][2]
   (texels from the page's corner, never past the texture's last); u8 0}`. A point lands at `rectX + ((fx * w + 2048) >> 12)`; its colour
@@ -448,7 +448,7 @@ This exporter (`core/splashpack.cpp`, `writeUi`) writes the same records with th
 `{u16 count, u16 0}`, then a 24-byte record per object with them (psxsplash `lodmath.hh`, `LodRecord`): `u16 objects[4]` (GameObject indices, the object first, then its versions, nearest first; unused ones 0), `u8 count` (1 to 4 used), `u8 hideLast` (1: nothing is drawn past the last distance), `u8 0, 0`, `u16 distances[4]` (version i ends at distances[i], in world units (4.12, so metres / gteScaling * 4096), from the camera to the object's bounds, at most 0x7fff; the last used is 0 without hideLast), `u32 0`. A decal without a mesh of its own has a record of count 1 when everything it lies on has `lodHideFrom`, with the largest of them. Each version is a GameObject of its own after the object, named after it ("Wall (level 1)"; scripts do not find it), no script and no collider, the object's transform, and flags as any other's: the engine sets the one that says it is not the version drawn. The BVH has no triangles of an object with a record or of its versions: psxsplash draws or skips each of them whole, as it does moved objects (room references keep them).
 
 ### 2.22d Sounds the scene starts with (v39; header startSoundTableOffset at byte 188; only if an active object's audio clip has `playOnStart` and data) - `AlignToFourBytes` first, right after the levels of detail
-`u16 count; u16 0`, then `count` x 20 B (psxsplash `src/startsound.hh`, `StartSound`):
+`u16 count; u16 0`, then `count` x 20 B (psxsplash `src/audio/startsound.hh`, `StartSound`):
 `+0 u16 clip` (index into the audio clip table); `+2 u16 object` (game object the sound follows, 0xFFFF for an object that is not one: it stays at the position); `+4 i32 x, y, z` (20.12, Y negated); `+16 u8 volume` (`defaultVolume`, 0..128); `+17 u8 0[3]`.
 psxsplash starts them on the scene's first frame, once the camera is in place, with the clip's near and far distances, as `Audio.PlayAt` does. A clip that does not loop is not played when it starts out of earshot.
 

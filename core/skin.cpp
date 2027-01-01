@@ -262,7 +262,7 @@ std::vector<std::array<int16_t, 3>> bindPositions(const MeshSkin& skin, Vec3 sca
 }
 
 // ---------------------------------------------------------------------------
-// The engine's pose, ported from psxsplash src/skinpose.cpp. Every expression,
+// The engine's pose, ported from psxsplash src/mesh/skinpose.cpp. Every expression,
 // type width and truncation is kept: the preview must be the console's.
 // BoneMatrix is BakedBoneMatrix's bytes: r[9] at 0..8, t[3] at 9..11.
 // ---------------------------------------------------------------------------

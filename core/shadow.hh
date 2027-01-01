@@ -3,7 +3,7 @@
 // Shadows: what the console draws under an object whose mesh has Shadow =
 // Blob or Silhouette (at the end of this file), in editor terms (world metres, Y up). The exporter writes the
 // splashpack shadow table from these constants, the scene view draws blobFor()
-// and the tests check it; psxsplash's src/shadowmath.hh and
+// and the tests check it; psxsplash's src/effects/shadowmath.hh and
 // Renderer::renderShadows draw the same model on the console:
 //
 //   floor    = the nav region under the object (the one whose floor is

@@ -274,7 +274,7 @@ void testUiBlendSaveLoad() {
 }
 
 // The element flags byte: bit 0 visible, bits 1-3 the blend code, for every
-// element but system-font text (psxsplash src/uiblend.hh).
+// element but system-font text (psxsplash src/ui/uiblend.hh).
 void testUiBlendExport() {
     namespace fs = std::filesystem;
     const fs::path project = fs::path(SPLASHEDIT_SOURCE_DIR) / "examples" / "courtyard";

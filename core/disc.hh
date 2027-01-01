@@ -139,7 +139,7 @@ constexpr size_t kMaxBanksLoaded = 8;
 bool validBankName(const std::string& name);
 // "FOREST.SPB" for "forest".
 std::string bankFileName(const std::string& bank);
-// The .SPB psxsplash reads (its src/soundbank.hh): every clip encoded. Sets
+// The .SPB psxsplash reads (its src/audio/soundbank.hh): every clip encoded. Sets
 // `error` and returns nothing when a clip cannot be read or a name is invalid.
 std::vector<uint8_t> buildBankFile(const SoundBank& bank, const std::filesystem::path& projectRoot, std::string& error);
 // Sound RAM a clip will take (16-byte blocks), from its file's header without

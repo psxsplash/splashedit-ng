@@ -42,7 +42,7 @@ BakedClip bakeClip(const MeshSkin& skin, const AnimClip& clip, int fps, Vec3 sca
 std::vector<std::array<int16_t, 3>> bindPositions(const MeshSkin& skin, Vec3 scale, float gteScaling,
                                                   std::vector<std::string>& errors, bool& clamped);
 
-// psxsplash's skinned pose (src/skinpose.cpp), integer for integer, over the
+// psxsplash's skinned pose (src/mesh/skinpose.cpp), integer for integer, over the
 // frames bakeClip writes: the Scene view previews a clip, and a crossfade
 // between two, with the bone matrices the console draws.
 

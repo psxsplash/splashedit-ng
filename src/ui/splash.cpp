@@ -19,7 +19,7 @@ using namespace psxsplash::bootlogo::hires;
 namespace splash {
 namespace {
 
-// Timeline in milliseconds, as psxsplash's src/bootlogo.cpp plays it.
+// Timeline in milliseconds, as psxsplash's src/ui/bootlogo.cpp plays it.
 constexpr int kLetterDelay = 130;
 constexpr int kDrop = 730;
 constexpr int kPsxStart = 1130;

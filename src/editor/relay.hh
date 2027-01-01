@@ -37,7 +37,7 @@
 
 namespace editor::relay {
 
-// ---- PSNL frames (psxsplash src/netprotocol.hh) ----
+// ---- PSNL frames (psxsplash src/net/netprotocol.hh) ----
 
 inline constexpr uint8_t kSync = 0xA5;
 inline constexpr size_t kHeaderSize = 8;        // <BBBBHH type, srcSlot, flags, reserved, seq, length

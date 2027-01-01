@@ -58,7 +58,7 @@ end
 local kFrameBytes, kMaxVsyncs = 256, 120
 local vsyncs, armedAt, state, file, lastPos = 0, 0, 'idle', nil, nil
 
--- psxsplash capture tags (psxsplash src/capturetag.hh): with g_captureTag's
+-- psxsplash capture tags (psxsplash src/render/capturetag.hh): with g_captureTag's
 -- `enabled` set, each mesh triangle's packet carries 2 GP0(00h) words naming
 -- its object, triangle and ordering-table slot, which the Frame tab shows.
 -- g_captureTag (4-aligned, found by its magic, no symbol file):

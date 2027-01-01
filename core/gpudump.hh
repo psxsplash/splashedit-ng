@@ -98,7 +98,7 @@ struct Vertex {
     uint8_t u = 0, v = 0;
 };
 
-// A psxsplash capture tag (psxsplash src/capturetag.hh): two GP0(00h) NOP
+// A psxsplash capture tag (psxsplash src/render/capturetag.hh): two GP0(00h) NOP
 // words the engine appends to a mesh triangle's packet when the frame
 // debugger switches tagging on. Word 1 is 0x00A00000 | kind << 18 |
 // (obj >> 10) << 16 | tri, word 2 is (obj & 0x3ff) << 14 | slot.

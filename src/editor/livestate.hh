@@ -2,7 +2,7 @@
 // the game, and changes to it.
 //
 // assets/livestate.lua, beside framecapture.lua in the running pcsx-redux,
-// reads and writes the engine's memory (psxsplash src/inspectblock.hh). The
+// reads and writes the engine's memory (psxsplash src/scene/inspectblock.hh). The
 // editor writes live.want and live.set in the console's directory and reads
 // live.txt back; the script's header has their format. Positions there are
 // the engine's: 4.12, Y down, in units of the scene's GTE scaling.
@@ -23,7 +23,7 @@ struct Scene;
 
 namespace editor {
 
-// GameObject flags the editor shows or changes (psxsplash src/gameobject.hh).
+// GameObject flags the editor shows or changes (psxsplash src/core/gameobject.hh).
 constexpr uint32_t kLiveActive = 0x01;
 
 // The object live.want asks for: the `nth` (from 0) of that name in the pack.

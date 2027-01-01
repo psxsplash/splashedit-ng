@@ -29,7 +29,7 @@
 
 namespace splash {
 
-// psxsplash limits the bake respects (src/animation.hh, src/cutscene.hh, the
+// psxsplash limits the bake respects (src/cutscene/animation.hh, src/cutscene/cutscene.hh, the
 // exporter's 64-keyframe check).
 constexpr int kPathMaxKeys = 64;
 constexpr int kPathMaxAnimations = 16;

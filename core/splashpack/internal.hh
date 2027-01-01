@@ -75,7 +75,7 @@ struct SceneLight {
     float r, g, b, intensity, spotAngle, innerSpotAngle;
 };
 
-// A terrain as psxsplash's terrain table holds it (src/terrain.hh there).
+// A terrain as psxsplash's terrain table holds it (src/mesh/terrain.hh there).
 struct HeightmapOut {
     int cells = 0;                     // per side, a multiple of 16
     int32_t originX = 0, originZ = 0;  // the grid's corner from the object, raw units
