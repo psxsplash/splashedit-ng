@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 
+#include "editor/catalog.hh"
 #include "scene.hh"
 
 namespace editor {
@@ -256,6 +257,17 @@ class Document {
                                            float step = kPasteStep);
     // How far aside a pasted copy goes at least; the snap grid can make it more.
     static constexpr float kPasteStep = 0.25f;
+    // What pasting a copied component (editor::readComponentText) on `paths` would do.
+    struct ComponentPaste {
+        std::vector<ObjectPath> takes;  // the objects that can take it
+        int replaces = 0;               // how many of those have one already
+        int leftOut = 0;                // how many cannot take it
+        std::string why;                // the first of those's reason
+    };
+    ComponentPaste componentPaste(const std::vector<ObjectPath>& paths, const ComponentClip& clip) const;
+    // Pastes it on the objects in `paths` that can take it, as one undo step,
+    // a terrain with a data file of its own on each. Returns how many took it.
+    int pasteComponent(const std::vector<ObjectPath>& paths, const ComponentClip& clip);
     // Moves the object at `from`, with its children, to be child `index` of
     // `toParent` (empty = the scene root), keeping where it is in the world.
     // `index` counts the new parent's children as they are now, before the

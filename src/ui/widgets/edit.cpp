@@ -29,7 +29,7 @@ namespace ui {
 using namespace detail;
 
 bool section(const char* id, ImRect r, const char* ic, ImU32 iconColor, const char* title, bool open, bool enabled,
-             bool removable, bool* removed, bool* toggled) {
+             bool removable, SectionMenu* menu, bool* toggled) {
     Fonts& f = fonts();
     nameRect(id, r);  // scripted tests fold a section by clicking @id
     ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -37,8 +37,9 @@ bool section(const char* id, ImRect r, const char* ic, ImU32 iconColor, const ch
     ImRect dots(ImVec2(r.Max.x - space::sm - 20, r.Min.y + 5), ImVec2(r.Max.x - space::xs, r.Max.y - 5));
     std::string menuId = std::string(id) + "#menu";
     float dotsHover = 0;
-    if (removable && removed) {
+    if (removable && menu) {
         Hit d = interact((std::string(id) + "#dots").c_str(), dots);
+        nameRect(std::string(id) + "#dots", dots);
         dotsHover = d.hover;
         if (d.clicked) ImGui::OpenPopup(menuId.c_str());
     }
@@ -78,36 +79,18 @@ bool section(const char* id, ImRect r, const char* ic, ImU32 iconColor, const ch
         right -= 26;
     }
     if (toggled) drawToggle(dl, switchId.c_str(), sw, enabled, s.hover);
-    if (removable && removed) {
-        const float pad = space::xs, rowH = size::field + 4, w = 176;
-        ImVec2 size(w, pad * 2 + rowH);
-        ImGui::SetNextWindowPos(ImVec2(dots.Max.x - w, dots.Max.y + space::xs));
-        ImGui::SetNextWindowSize(size);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
-        ImGui::PushStyleVar(ImGuiStyleVar_PopupBorderSize, 0.0f);
-        if (ImGui::BeginPopup(menuId.c_str(), ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoDecoration |
-                                                  ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings)) {
-            ImDrawList* pl = ImGui::GetWindowDrawList();
-            ImRect box(ImGui::GetWindowPos(), ImGui::GetWindowPos() + size);
-            pl->AddRectFilled(box.Min + ImVec2(0, 2), box.Max + ImVec2(0, 6), rgb(0x000000, 80), radius::card);
-            pl->AddRectFilled(box.Min, box.Max, color::raised, radius::card);
-            pl->AddRect(box.Min, box.Max, color::borderStrong, radius::card);
-            ImRect ir(box.Min + ImVec2(pad, pad), box.Max - ImVec2(pad, pad));
-            Hit m = interact("remove", ir);
-            if (m.hover > 0)
-                pl->AddRectFilled(ir.Min, ir.Max, lerpColor(rgb(0x2a2f39, 0), color::hover, m.hover), radius::field);
-            text(pl, ImVec2(ir.Min.x + space::sm, centerY(f.medium, type::icon, ir.Min.y, ir.Max.y)), f.medium,
-                 type::icon - 2, color::bad, icon::x);
-            text(pl, ImVec2(ir.Min.x + space::sm + 20, centerY(f.regular, type::body, ir.Min.y, ir.Max.y)), f.regular,
-                 type::body, m.hover > 0.5f ? color::text : color::textDim, "Remove component");
-            if (m.clicked) {
-                *removed = true;
-                ImGui::CloseCurrentPopup();
-            }
-            if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) ImGui::CloseCurrentPopup();
+    if (removable && menu) {
+        const std::vector<MenuItem> items = {{"Copy component", "", true, [menu] { menu->copy = true; }},
+                                             {"Remove component", "", true, [menu] { menu->remove = true; }}};
+        float w, h;
+        menuSize(items, &w, &h);
+        placeMenu(ImVec2(dots.Max.x - w, dots.Max.y + space::xs), ImVec2(dots.Max.x, dots.Min.y - space::xs), w, &h);
+        if (beginMenuPopup(menuId.c_str())) {
+            const std::function<void()> run = menuRows(items, w, h, menuId.c_str());
+            if (run) run();
+            if (run || ImGui::IsKeyPressed(ImGuiKey_Escape, false)) ImGui::CloseCurrentPopup();
             ImGui::EndPopup();
         }
-        ImGui::PopStyleVar(2);
     }
     return open;
 }

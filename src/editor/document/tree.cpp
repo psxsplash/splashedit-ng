@@ -292,6 +292,31 @@ std::optional<ObjectPath> Document::pasteObjects(const std::string& text, const 
     return at;
 }
 
+Document::ComponentPaste Document::componentPaste(const std::vector<ObjectPath>& paths,
+                                                  const ComponentClip& clip) const {
+    ComponentPaste r;
+    for (const ObjectPath& p : paths) {
+        const splash::Object* o = object(p);
+        if (!o) continue;
+        const std::string why = inInstance(p) ? "Part of a prefab" : cannotPaste(*o, clip);
+        if (why.empty()) {
+            r.takes.push_back(p);
+            r.replaces += hasComponent(*o, clip.kind);
+        } else if (!r.leftOut++) {
+            r.why = why;
+        }
+    }
+    return r;
+}
+
+int Document::pasteComponent(const std::vector<ObjectPath>& paths, const ComponentClip& clip) {
+    std::vector<std::string> taken;
+    return editMany(componentPaste(paths, clip).takes, [&](splash::Object& o) {
+        editor::pasteComponent(o, clip);
+        if (clip.kind == ComponentKind::Terrain) giveTerrainsOwnFiles(o, taken);
+    });
+}
+
 std::optional<ObjectPath> Document::moveObject(const ObjectPath& from, const ObjectPath& toParent, int index) {
     const splash::Object* o = object(from);
     if (!o || index < 0) return std::nullopt;

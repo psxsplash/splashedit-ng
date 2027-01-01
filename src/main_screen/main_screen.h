@@ -139,6 +139,16 @@ struct State {
     bool openAddObject = false;
     bool openAddComponent = false;
     std::string pickQuery;
+    // The component on the clipboard, read again when the shell sets clipStale.
+    bool clipStale = true;
+    std::optional<editor::ComponentClip> compClip;
+    // A paste that replaces components, waiting for its prompt's answer.
+    struct ComponentAsk {
+        editor::ComponentClip clip;
+        std::vector<editor::ObjectPath> paths;
+        bool opened = false;
+    };
+    std::optional<ComponentAsk> compAsk;
     // Gizmo snapping, to the steps in play.tools.snapSteps. Ctrl snaps while it is off.
     bool snap = true;
     // The inspector's Scale lock (#264; on or off in play.tools.scaleLock):

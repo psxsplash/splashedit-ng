@@ -37,6 +37,7 @@
 #include "editor/mesh_bounds.hh"
 #include "editor/pivot.hh"
 #include "editor/player_view.hh"
+#include "editor/prompt_modal.hh"
 #include "editor/skin_clips.hh"
 #include "editor/sprites.hh"
 #include "editor/strings_edit.hh"
@@ -321,6 +322,15 @@ void copySelection(State& st, editor::Document& doc, const editor::ObjectPath& p
 void cutSelection(State& st, editor::Document& doc, const editor::ObjectPath& path);
 
 void pasteClipboard(State& st, editor::Document& doc, const std::optional<editor::ObjectPath>& after);
+
+void copyComponent(State& st, const splash::Object& o, editor::ComponentKind k);
+
+const editor::ComponentClip* copiedComponent(State& st);
+
+void pasteButton(State& st, editor::Document& doc, const std::vector<editor::ObjectPath>& paths,
+                 const editor::ComponentClip& clip, ImRect r);
+
+void replaceComponentPrompt(State& st, editor::Document& doc);
 
 // The other asset fields' file dialogs (texture, scripts, audio, skin clips),
 // answered on their own thread and applied next frame to the object they were

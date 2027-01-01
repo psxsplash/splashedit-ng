@@ -288,8 +288,8 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     // A component removed from its section menu goes once drawing is done,
     // since the sections below still read it this frame.
     std::optional<editor::ComponentKind> toRemove;
-    bool removedFlags[static_cast<int>(editor::ComponentKind::Decal) + 1] = {};
-    auto removeFlag = [&](editor::ComponentKind k) { return &removedFlags[static_cast<int>(k)]; };
+    SectionMenu sectionMenus[static_cast<int>(editor::ComponentKind::Decal) + 1];
+    auto menuOf = [&](editor::ComponentKind k) { return &sectionMenus[static_cast<int>(k)]; };
     float pos[3] = {t.position.x, t.position.y, t.position.z};
     FieldEdit fe = vec3Field(
         "pos", row("lpos", "Position", "Where the object sits, in metres, relative to its parent."),
@@ -369,7 +369,7 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
                        .card = card,
                        .fileCard = fileCard,
                        .commit = commit,
-                       .removeFlag = removeFlag};
+                       .menuOf = menuOf};
 
     // What the object is doing in the running game.
     inGameSection(cx);
@@ -449,7 +449,7 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
     auto compSection = [&](const char* id, editor::ComponentKind k) {
         ObjectLook lk = lookOf(k);
         fold(section(id, ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), lk.icon, lk.color, editor::info(k).label, true,
-                     true, true, removeFlag(k)));
+                     true, true, menuOf(k)));
         y += 34 + space::xs;
     };
     cx.compSection = compSection;
@@ -745,8 +745,11 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
 
     decalSection(cx);
 
-    for (const editor::ComponentInfo& c : editor::components())
-        if (removedFlags[static_cast<int>(c.kind)]) toRemove = c.kind;
+    for (const editor::ComponentInfo& c : editor::components()) {
+        const SectionMenu& m = sectionMenus[static_cast<int>(c.kind)];
+        if (m.remove) toRemove = c.kind;
+        if (m.copy) copyComponent(st, *o, c.kind);
+    }
 
     report("meshcol", meshColLine);
     report("flatcolor", flatColLine);
@@ -761,6 +764,10 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
 
     // Add component.
     ImRect add(ImVec2(x0, y), ImVec2(x1, y + 34));
+    if (const editor::ComponentClip* clip = copiedComponent(st)) {
+        add.Max.x = x0 + 150;
+        pasteButton(st, doc, {path}, *clip, ImRect(ImVec2(add.Max.x + space::sm, y), ImVec2(x1, y + 34)));
+    }
     Hit h = interact("addcomp", add);
     nameRect("obj.addcomp", add);
     dl->AddRect(add.Min, add.Max, h.hover > 0.5f ? color::accent : color::borderStrong, radius::card, 0, 1.0f);
@@ -812,8 +819,8 @@ void inspector(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, const
             why.push_back(editor::cannotAdd(*o, c.kind));
             items.push_back({lk.icon, lk.color, c.label, c.blurb, why.back().empty() ? nullptr : why.back().c_str()});
         }
-        int pick = picker(pid, ImVec2(add.Min.x, add.Max.y + space::xs), add.GetWidth(), "Add component", &st.pickQuery,
-                          items);
+        int pick =
+            picker(pid, ImVec2(add.Min.x, add.Max.y + space::xs), x1 - x0, "Add component", &st.pickQuery, items);
         if (pick >= 0) {
             editor::ComponentKind k = kinds[order[pick]];
             doc.edit(path, [k, &doc](splash::Object& ob) {

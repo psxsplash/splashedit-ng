@@ -22,7 +22,7 @@ void meshSection(ObjectInspector& cx) {
     auto& card = cx.card;
     auto& fileCard = cx.fileCard;
     auto& commit = cx.commit;
-    auto& removeFlag = cx.removeFlag;
+    auto& menuOf = cx.menuOf;
     auto& report = cx.report;
     std::string& meshColLine = *cx.meshColLine;
     std::string& materialLines = *cx.materialLines;
@@ -58,7 +58,7 @@ void meshSection(ObjectInspector& cx) {
 
         top = y;
         fold(section("s_mesh", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::box, kind::mesh, "Mesh", true, true,
-                     true, removeFlag(editor::ComponentKind::Mesh)));
+                     true, menuOf(editor::ComponentKind::Mesh)));
         y += 34 + space::xs;
         if (o->terrain) {
             // A terrain draws the mesh its grid builds; its materials are the layers.

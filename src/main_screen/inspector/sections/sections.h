@@ -58,7 +58,7 @@ struct ObjectInspector {
     std::function<bool(const char*, const char*, const std::string&, const char*)> card;
     std::function<bool(const char*, editor::AssetStatus, const std::string&, const std::string&)> fileCard;
     std::function<void(const FieldEdit&, const std::string&, const std::function<void(splash::Object&)>&)> commit;
-    std::function<bool*(editor::ComponentKind)> removeFlag;
+    std::function<SectionMenu*(editor::ComponentKind)> menuOf;
     // Set as inspector() defines them.
     std::function<void(const char*, const std::string&)> report{};
     std::string* meshColLine = nullptr;

@@ -163,11 +163,142 @@ void cutSelection(State& st, editor::Document& doc, const editor::ObjectPath& pa
         doc.cutObject(path);
 }
 
+// A copied component goes through the system clipboard too, so it reaches
+// another scene or another editor.
+void copyComponent(State& st, const splash::Object& o, editor::ComponentKind k) {
+    if (!SDL_SetClipboardText(editor::copyComponentText(o, k).c_str()))
+        notify(st, std::string("Cannot copy: ") + SDL_GetError(), true);
+    st.clipStale = true;
+}
+
+static std::string clipboardText() {
+    char* raw = SDL_GetClipboardText();
+    std::string text = raw ? raw : "";
+    SDL_free(raw);
+    return text;
+}
+
+// The component on the clipboard, or nullptr.
+const editor::ComponentClip* copiedComponent(State& st) {
+    if (st.clipStale) {
+        st.clipStale = false;
+        st.compClip = editor::readComponentText(clipboardText());
+    }
+    return st.compClip ? &*st.compClip : nullptr;
+}
+
+static std::string objectCount(size_t n) { return std::to_string(n) + (n == 1 ? " object" : " objects"); }
+
+static void finishComponentPaste(State& st, editor::Document& doc, const std::vector<editor::ObjectPath>& paths,
+                                 const editor::ComponentClip& clip) {
+    const editor::Document::ComponentPaste p = doc.componentPaste(paths, clip);
+    const int n = doc.pasteComponent(paths, clip);
+    if (p.leftOut)
+        notify(st,
+               std::string("Pasted ") + editor::info(clip.kind).label + " on " + objectCount(size_t(n)) + ", " +
+                   std::to_string(p.leftOut) + " left out: " + p.why,
+               false);
+}
+
+// Pastes `clip` on the objects at `paths` that can take it, after a prompt
+// when that replaces one.
+static void pasteComponentOn(State& st, editor::Document& doc, const std::vector<editor::ObjectPath>& paths,
+                             const editor::ComponentClip& clip) {
+    const editor::Document::ComponentPaste p = doc.componentPaste(paths, clip);
+    if (p.takes.empty())
+        notify(st, std::string("Cannot paste ") + editor::info(clip.kind).label + ": " + p.why, true);
+    else if (p.replaces)
+        st.compAsk = State::ComponentAsk{clip, paths};
+    else
+        finishComponentPaste(st, doc, paths, clip);
+}
+
+// The inspector's Paste button for the copied component: greyed, with the
+// reason in its tooltip, when none of `paths` can take it.
+void pasteButton(State& st, editor::Document& doc, const std::vector<editor::ObjectPath>& paths,
+                 const editor::ComponentClip& clip, ImRect r) {
+    Fonts& f = fonts();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const editor::Document::ComponentPaste p = doc.componentPaste(paths, clip);
+    const bool on = !p.takes.empty();
+    const std::string label = std::string("Paste ") + editor::info(clip.kind).label;
+    const Hit h = interact("pastecomp", r);
+    nameRect(on ? "obj.pastecomp" : "obj.pastecomp.off", r);
+    const float hover = on ? h.hover : 0;
+    dl->AddRect(r.Min, r.Max, hover > 0.5f ? color::accent : color::borderStrong, radius::card, 0, 1.0f);
+    if (hover > 0) dl->AddRectFilled(r.Min, r.Max, rgb(0x8b7bff, (int)(28 * hover)), radius::card);
+    // At Add component's size, or smaller and cut to fit for a long name.
+    const float w = r.GetWidth() - space::sm * 2;
+    const bool fits = measure(f.medium, type::body, label.c_str()).x <= w;
+    textCentered(dl, r, f.medium, fits ? type::body : type::label, on ? color::textDim : color::textFaint,
+                 fits ? label.c_str() : fitWidth(label, w).c_str());
+    std::string tip = label;
+    if (!on)
+        tip = "Cannot paste " + std::string(editor::info(clip.kind).label) + ": " + p.why;
+    else if (p.leftOut)
+        tip += " on " + objectCount(p.takes.size()) + ". " + std::to_string(p.leftOut) + " left out: " + p.why;
+    tooltip(tip.c_str());
+    if (h.clicked && on) pasteComponentOn(st, doc, paths, clip);
+}
+
+// Replace or Cancel, for a paste on objects that have the component already.
+void replaceComponentPrompt(State& st, editor::Document& doc) {
+    if (!st.compAsk) return;
+    const char* id = "##replacecomponent";
+    if (!st.compAsk->opened) {
+        st.compAsk->opened = true;
+        ImGui::OpenPopup(id);
+    }
+    const float w = 420;
+    if (!beginPromptModal(id, w)) {
+        st.compAsk.reset();
+        return;
+    }
+    const State::ComponentAsk ask = *st.compAsk;
+    const editor::Document::ComponentPaste p = doc.componentPaste(ask.paths, ask.clip);
+    Fonts& f = fonts();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const ImVec2 o = ImGui::GetCursorScreenPos();
+    const float inner = w - space::lg * 2;
+    float y = o.y;
+    text(dl, o, f.semibold, type::title, color::text,
+         (std::string("Replace ") + editor::info(ask.clip.kind).label + "?").c_str());
+    y += 26;
+    const splash::Object* one = ask.paths.size() == 1 ? doc.object(ask.paths.front()) : nullptr;
+    promptBody(dl, f, o.x, y, inner,
+               one ? one->name + " already has one. The copied values replace its own."
+                   : std::to_string(p.replaces) + " of the " + objectCount(ask.paths.size()) +
+                         " already have one. The copied values replace theirs.");
+    y += 16;
+    const float rw = buttonWidth(nullptr, "Replace");
+    nameRect("replacecomp.ok", ImRect(ImVec2(o.x + inner - rw, y), ImVec2(o.x + inner, y + size::field)));
+    nameRect("replacecomp.cancel",
+             ImRect(ImVec2(o.x, y), ImVec2(o.x + buttonWidth(nullptr, "Cancel"), y + size::field)));
+    const bool ok = button("replace", ImVec2(o.x + inner - rw, y), nullptr, "Replace", ButtonKind::Primary) ||
+                    ImGui::IsKeyPressed(ImGuiKey_Enter, false);
+    const bool cancel = button("cancel", ImVec2(o.x, y), nullptr, "Cancel", ButtonKind::Ghost) ||
+                        ImGui::IsKeyPressed(ImGuiKey_Escape, false);
+    y += size::field + 6;
+    ImGui::SetCursorScreenPos(o);
+    ImGui::Dummy(ImVec2(inner, y - o.y));
+    if (ok || cancel) {
+        ImGui::CloseCurrentPopup();
+        st.compAsk.reset();
+        if (ok) finishComponentPaste(st, doc, ask.paths, ask.clip);
+    }
+    ImGui::EndPopup();
+}
+
 // Pastes right after `after`, or at the end of the top level when unset.
 void pasteClipboard(State& st, editor::Document& doc, const std::optional<editor::ObjectPath>& after) {
-    char* raw = SDL_GetClipboardText();
-    const std::string text = raw ? raw : "";
-    SDL_free(raw);
+    const std::string text = clipboardText();
+    if (const std::optional<editor::ComponentClip> clip = editor::readComponentText(text)) {
+        if (after)
+            pasteComponentOn(st, doc, commandTargets(doc, *after), *clip);
+        else
+            notify(st, "Select an object to paste the component on", true);
+        return;
+    }
     // Copies step aside on the snap grid, by a quarter metre or the next line past it.
     const float grid = st.play.tools.snapSteps.move, least = editor::Document::kPasteStep;
     const float step = grid * std::max(1.f, std::ceil(least / grid - 0.001f));
