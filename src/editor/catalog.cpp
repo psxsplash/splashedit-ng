@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <nlohmann/json.hpp>
 
 #include "terrain.hh"
 
@@ -56,56 +57,64 @@ const ComponentInfo& info(ComponentKind k) {
     return components().front();
 }
 
-bool hasComponent(const splash::Object& o, ComponentKind k) {
+// Calls `fn` with the Object member that holds component `k`.
+template <class F>
+static void withMember(ComponentKind k, F fn) {
+    using splash::Object;
     switch (k) {
         case ComponentKind::Mesh:
-            return o.mesh.has_value();
+            return fn(&Object::mesh);
         case ComponentKind::Collider:
-            return o.collider.has_value();
+            return fn(&Object::collider);
         case ComponentKind::Script:
-            return o.script.has_value();
+            return fn(&Object::script);
         case ComponentKind::Light:
-            return o.light.has_value();
+            return fn(&Object::light);
         case ComponentKind::Player:
-            return o.player.has_value();
+            return fn(&Object::player);
         case ComponentKind::Navigation:
-            return o.navigation.has_value();
+            return fn(&Object::navigation);
         case ComponentKind::Trigger:
-            return o.trigger.has_value();
+            return fn(&Object::trigger);
         case ComponentKind::HitBox:
-            return o.hitBox.has_value();
+            return fn(&Object::hitBox);
         case ComponentKind::Interactable:
-            return o.interactable.has_value();
+            return fn(&Object::interactable);
         case ComponentKind::Audio:
-            return o.audio.has_value();
+            return fn(&Object::audio);
         case ComponentKind::Skin:
-            return o.skin.has_value();
+            return fn(&Object::skin);
         case ComponentKind::Room:
-            return o.room.has_value();
+            return fn(&Object::room);
         case ComponentKind::Portal:
-            return o.portal.has_value();
+            return fn(&Object::portal);
         case ComponentKind::Walkoff:
-            return o.walkoff.has_value();
+            return fn(&Object::walkoff);
         case ComponentKind::Agent:
-            return o.agent.has_value();
+            return fn(&Object::agent);
         case ComponentKind::Terrain:
-            return o.terrain.has_value();
+            return fn(&Object::terrain);
         case ComponentKind::Path:
-            return o.path.has_value();
+            return fn(&Object::path);
         case ComponentKind::FollowPath:
-            return o.followPath.has_value();
+            return fn(&Object::followPath);
         case ComponentKind::FixedCamera:
-            return o.fixedCamera.has_value();
+            return fn(&Object::fixedCamera);
         case ComponentKind::Particles:
-            return o.particles.has_value();
+            return fn(&Object::particles);
         case ComponentKind::Decal:
-            return o.decal.has_value();
+            return fn(&Object::decal);
     }
-    return false;
 }
 
-std::string cannotAdd(const splash::Object& o, ComponentKind k) {
-    if (hasComponent(o, k)) return "Already added";
+bool hasComponent(const splash::Object& o, ComponentKind k) {
+    bool has = false;
+    withMember(k, [&](auto member) { has = (o.*member).has_value(); });
+    return has;
+}
+
+// What about `o`, apart from a `k` it may have already, keeps `k` off it; empty for nothing.
+static std::string keepsOff(const splash::Object& o, ComponentKind k) {
     // The exporter only reads colliders and skins off mesh objects.
     if ((k == ComponentKind::Collider || k == ComponentKind::Skin) && !o.mesh) return "Needs a Mesh";
     // A terrain builds its own mesh: not on an object that draws a model, or animates one.
@@ -116,6 +125,10 @@ std::string cannotAdd(const splash::Object& o, ComponentKind k) {
     if (k == ComponentKind::Decal && o.skin) return "Not on a skinned mesh";
     if (k == ComponentKind::Skin && o.decal) return "Not with a Decal";
     return {};
+}
+
+std::string cannotAdd(const splash::Object& o, ComponentKind k) {
+    return hasComponent(o, k) ? "Already added" : keepsOff(o, k);
 }
 
 bool addComponent(splash::Object& o, ComponentKind k) {
@@ -199,73 +212,61 @@ bool addComponent(splash::Object& o, ComponentKind k) {
 
 bool removeComponent(splash::Object& o, ComponentKind k) {
     if (!hasComponent(o, k)) return false;
-    switch (k) {
-        case ComponentKind::Mesh:
-            o.mesh.reset();
-            o.collider.reset();
-            o.skin.reset();
-            o.terrain.reset();  // its layers are the mesh's materials
-            break;
-        case ComponentKind::Collider:
-            o.collider.reset();
-            break;
-        case ComponentKind::Script:
-            o.script.reset();
-            break;
-        case ComponentKind::Light:
-            o.light.reset();
-            break;
-        case ComponentKind::Player:
-            o.player.reset();
-            break;
-        case ComponentKind::Navigation:
-            o.navigation.reset();
-            break;
-        case ComponentKind::Trigger:
-            o.trigger.reset();
-            break;
-        case ComponentKind::HitBox:
-            o.hitBox.reset();
-            break;
-        case ComponentKind::Interactable:
-            o.interactable.reset();
-            break;
-        case ComponentKind::Audio:
-            o.audio.reset();
-            break;
-        case ComponentKind::Skin:
-            o.skin.reset();
-            break;
-        case ComponentKind::Room:
-            o.room.reset();
-            break;
-        case ComponentKind::Portal:
-            o.portal.reset();
-            break;
-        case ComponentKind::Walkoff:
-            o.walkoff.reset();
-            break;
-        case ComponentKind::Agent:
-            o.agent.reset();
-            break;
-        case ComponentKind::Terrain:
-            o.terrain.reset();
-            break;
-        case ComponentKind::Path:
-            o.path.reset();
-            break;
-        case ComponentKind::FollowPath:
-            o.followPath.reset();
-            break;
-        case ComponentKind::FixedCamera:
-            o.fixedCamera.reset();
-            break;
-        case ComponentKind::Particles:
-            o.particles.reset();
-            break;
-        case ComponentKind::Decal:
-            o.decal.reset();
-            break;
+    withMember(k, [&](auto member) { (o.*member).reset(); });
+    if (k == ComponentKind::Mesh) {
+        o.collider.reset();
+        o.skin.reset();
+        o.terrain.reset();  // its layers are the mesh's materials
+    }
+    return true;
+}
+
+static constexpr const char* kComponentMarker = "splashedit-component";
+static constexpr int kComponentVersion = 1;
+
+std::string copyComponentText(const splash::Object& o, ComponentKind k) {
+    if (!hasComponent(o, k)) return {};
+    splash::Object only;
+    only.name = o.name;
+    withMember(k, [&](auto member) { only.*member = o.*member; });
+    if (k == ComponentKind::Terrain) {
+        only.mesh = o.mesh;  // its layers
+        only.collider = o.collider;
+    }
+    // A bake is the picture from where this camera stands.
+    if (only.fixedCamera) only.fixedCamera->bake.clear();
+    nlohmann::json j;
+    j[kComponentMarker] = kComponentVersion;
+    j["component"] = info(k).label;
+    j["object"] = splash::writeObjectsText({only});
+    return j.dump(2);
+}
+
+std::optional<ComponentClip> readComponentText(const std::string& text) {
+    if (text.find(kComponentMarker) == std::string::npos) return std::nullopt;
+    const nlohmann::json j = nlohmann::json::parse(text, nullptr, false);
+    if (!j.is_object() || j.value(kComponentMarker, nlohmann::json()) != kComponentVersion) return std::nullopt;
+    const auto label = j.find("component"), object = j.find("object");
+    if (label == j.end() || object == j.end() || !object->is_string()) return std::nullopt;
+    const std::optional<std::vector<splash::Object>> from = splash::readObjectsText(object->get<std::string>());
+    if (!from) return std::nullopt;
+    for (const ComponentInfo& c : components())
+        if (*label == c.label && hasComponent(from->front(), c.kind)) return ComponentClip{c.kind, from->front()};
+    return std::nullopt;
+}
+
+std::string cannotPaste(const splash::Object& o, const ComponentClip& clip) {
+    if (!o.prefab.empty()) return "Part of a prefab";
+    if (clip.kind == ComponentKind::Mesh && o.terrain && !clip.from.mesh->mesh.empty()) return "Is a terrain";
+    return keepsOff(o, clip.kind);
+}
+
+bool pasteComponent(splash::Object& o, const ComponentClip& clip) {
+    if (!cannotPaste(o, clip).empty()) return false;
+    withMember(clip.kind, [&](auto member) { o.*member = clip.from.*member; });
+    if (clip.kind == ComponentKind::Terrain) {
+        o.mesh = clip.from.mesh;
+        if (!o.collider) o.collider = clip.from.collider;
     }
     return true;
 }

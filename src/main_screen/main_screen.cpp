@@ -694,6 +694,7 @@ ImRect drawMainScreen(State& st, editor::Document& doc, viewport::Ps1View& view,
         request(st, doc, State::Pending::Quit);
     }
     unsavedPrompt(st, doc, size);
+    replaceComponentPrompt(st, doc);
     newProjectModal(st, doc, size);
     newSceneModal(st, doc, size);
     unityImportModal(st, doc, size);

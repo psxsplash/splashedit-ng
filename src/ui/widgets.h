@@ -97,10 +97,13 @@ Hit treeRow(const char* id, ImRect r, const TreeRow& row, bool* visibilityClicke
 
 // Collapsible inspector section: clicking the header opens or closes it. The
 // state is kept per id; `open` is how a section starts. Returns whether it is open.
-// A removable section's ellipsis opens a menu; `removed` is set when its
-// Remove component item is picked.
+// A removable section's ellipsis opens a menu that sets `menu` to the item picked.
+struct SectionMenu {
+    bool copy = false;    // Copy component
+    bool remove = false;  // Remove component
+};
 bool section(const char* id, ImRect r, const char* icon, ImU32 iconColor, const char* title, bool open,
-             bool enabled = true, bool removable = true, bool* removed = nullptr, bool* toggled = nullptr);
+             bool enabled = true, bool removable = true, SectionMenu* menu = nullptr, bool* toggled = nullptr);
 
 // Inspector property row: draws the label (with a tooltip) and returns the value rect.
 ImRect property(const char* id, ImRect row, float labelWidth, const char* label, const char* tip);

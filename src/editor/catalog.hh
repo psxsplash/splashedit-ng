@@ -3,6 +3,7 @@
 // search that ranks them as the user types.
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -53,6 +54,25 @@ std::string cannotAdd(const splash::Object& o, ComponentKind k);
 bool addComponent(splash::Object& o, ComponentKind k);
 // Removes `k`. A mesh takes its skin with it, since a skin cannot exist alone.
 bool removeComponent(splash::Object& o, ComponentKind k);
+
+// A copied component: its values are `from`'s. Files it names (a texture, a
+// script, a sound) stay the same files.
+struct ComponentClip {
+    ComponentKind kind;
+    splash::Object from;
+};
+// Clipboard text for `o`'s `k`, empty when it has none. A terrain comes with
+// its layers (the mesh's materials) and collider, a fixed camera without its bake.
+std::string copyComponentText(const splash::Object& o, ComponentKind k);
+// nullopt for text that is not copyComponentText's.
+std::optional<ComponentClip> readComponentText(const std::string& text);
+// Why `clip` cannot go on `o`, as cannotAdd, but having one already is no
+// reason: the paste replaces it. Empty when it can.
+std::string cannotPaste(const splash::Object& o, const ComponentClip& clip);
+// Puts `clip` on `o`, in place of the one it has. Returns false (and changes
+// nothing) when cannotPaste is set. A terrain keeps naming the same data file:
+// Document::pasteComponent gives each its own.
+bool pasteComponent(splash::Object& o, const ComponentClip& clip);
 
 // A starting object for the Add object picker.
 struct ObjectPreset {

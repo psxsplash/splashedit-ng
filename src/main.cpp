@@ -438,6 +438,7 @@ int main(int argc, char** argv) {
         while (SDL_PollEvent(&e)) {
             const bool toImGui = !args.screenshot || !isRealMouseEvent(e);
             if (toImGui) ImGui_ImplSDL3_ProcessEvent(&e);
+            if (e.type == SDL_EVENT_CLIPBOARD_UPDATE) state.clipStale = true;
             // Each panel window's context takes its own window's input (the backend
             // drops other windows'); the Game view's keyboard follows the focus.
             for (PanelOs& po : g_panels)

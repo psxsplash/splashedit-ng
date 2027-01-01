@@ -867,6 +867,10 @@ void multiInspector(State& st, ImDrawList* dl, ImRect r, float y, editor::Docume
             y += h + space::md;
         }
     }
+    if (const editor::ComponentClip* clip = copiedComponent(st)) {
+        pasteButton(st, doc, paths, *clip, ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)));
+        y += 34 + space::md;
+    }
     ImGui::PopClipRect();
     scrollPanelBody(dl, r, top0, y + space::xl - (top0 - scroll), scroll);
 }

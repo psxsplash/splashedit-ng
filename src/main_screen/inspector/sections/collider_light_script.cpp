@@ -13,12 +13,12 @@ void colliderSection(ObjectInspector& cx) {
     auto& row = cx.row;
     auto& fold = cx.fold;
     auto& sectionEnd = cx.sectionEnd;
-    auto& removeFlag = cx.removeFlag;
+    auto& menuOf = cx.menuOf;
     auto& toggleRow = cx.toggleRow;
     if (o->collider) {
         top = y;
         fold(section("s_col", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::square, kind::collider, "Collider", true,
-                     true, true, removeFlag(editor::ComponentKind::Collider)));
+                     true, true, menuOf(editor::ComponentKind::Collider)));
         y += 34 + space::xs;
         // Menu order follows the tooltip: Static, Dynamic, None.
         const splash::ColliderKind kinds[3] = {splash::ColliderKind::Static, splash::ColliderKind::Dynamic,
@@ -51,7 +51,7 @@ void lightSection(ObjectInspector& cx) {
     auto& sectionEnd = cx.sectionEnd;
     auto& card = cx.card;
     auto& commit = cx.commit;
-    auto& removeFlag = cx.removeFlag;
+    auto& menuOf = cx.menuOf;
     auto& report = cx.report;
     auto& toggleRow = cx.toggleRow;
     if (o->light) {
@@ -59,7 +59,7 @@ void lightSection(ObjectInspector& cx) {
         top = y;
         bool flipLight = false;
         fold(section("s_light", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::lightbulb, kind::light, "Light", true,
-                     l.enabled, true, removeFlag(editor::ComponentKind::Light), &flipLight));
+                     l.enabled, true, menuOf(editor::ComponentKind::Light), &flipLight));
         if (flipLight) doc.edit(path, [](splash::Object& ob) { ob.light->enabled = !ob.light->enabled; });
         y += 34 + space::xs;
         // Menu order follows the tooltip: Point, Spot, Directional.
@@ -167,12 +167,12 @@ void scriptSection(ObjectInspector& cx) {
     auto& fold = cx.fold;
     auto& sectionEnd = cx.sectionEnd;
     auto& fileCard = cx.fileCard;
-    auto& removeFlag = cx.removeFlag;
+    auto& menuOf = cx.menuOf;
     if (o->script) {
         const std::string& lua = o->script->lua;
         top = y;
         fold(section("s_script", ImRect(ImVec2(x0, y), ImVec2(x1, y + 34)), icon::script, kind::script, "Script", true,
-                     true, true, removeFlag(editor::ComponentKind::Script)));
+                     true, true, menuOf(editor::ComponentKind::Script)));
         y += 34 + space::xs;
         bool found = doc.fileExists(lua);
         if (slotField(st, doc, static_cast<int>(AssetSlot::Lua), path, "lua", "obj.lua",
