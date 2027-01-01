@@ -11,6 +11,7 @@
 #include "editor/asset_browser.hh"
 #include "editor/asset_browser/internal.hh"
 #include "editor/document.hh"
+#include "editor/project.hh"
 #include "import.hh"
 
 namespace editor {
@@ -118,6 +119,13 @@ AssetPlan planTo(const AssetIndex& index, const AssetReferences& refs, const Ass
             "the import of " + e.madeBy + " wrote it and writes it again on the next import; rename the model instead";
         return r;
     }
+    if (e.type == AssetType::Folder)
+        for (const AssetEntry& c : index.entries())
+            if (inside(c.path, e.path) && !c.madeBy.empty() && !inside(c.madeBy, e.path)) {
+                r.error = "it holds " + c.path + ", which the import of " + c.madeBy +
+                          " wrote and writes there again on the next import";
+                return r;
+            }
     if (e.type == AssetType::Folder && inside(to, e.path)) {
         r.error = "a folder cannot go inside itself";
         return r;
@@ -128,6 +136,9 @@ AssetPlan planTo(const AssetIndex& index, const AssetReferences& refs, const Ass
     }
     r.moves.push_back({e.path, to});
     if (e.type == AssetType::Model && fs::exists(root / fromUtf8(e.path + kSidecar), ec)) {
+        r.moves.push_back({e.path + kSidecar, to + kSidecar});
+        // Outputs in folders of their own stay there: the sidecar names them.
+        if (!outputsOfModel(root / fromUtf8(e.path)).folder.starts_with("models/")) return r;
         const std::vector<std::string> outputs = modelOutputs(index, e.path);
         if (parentOf(to) != parentOf(e.path) && !outputs.empty()) {
             r.error = "its import wrote " + outputs.front() + (outputs.size() > 1 ? " and more" : "") +
@@ -135,7 +146,6 @@ AssetPlan planTo(const AssetIndex& index, const AssetReferences& refs, const Ass
             r.moves.clear();
             return r;
         }
-        r.moves.push_back({e.path + kSidecar, to + kSidecar});
         // The outputs follow the new import name.
         const std::string from = "models/" + splash::importName(fromUtf8(e.name));
         const std::string dest = "models/" + splash::importName(fromUtf8(to).filename());

@@ -632,7 +632,7 @@ void testMeterFixSimplify() {
     };
     const editor::MeterFix* one = nullptr;
     for (const editor::MeterFix* f : t)
-        if (f->mesh.rfind("models/sheet", 0) == 0) one = f;
+        if (f->mesh.rfind("meshes/sheet", 0) == 0) one = f;
     CHECK(one != nullptr);
     if (!one) return;
     CHECK(one->oneClick() && one->model == "models/sheet.obj" && one->target == 1024 && !one->approximate);
@@ -676,7 +676,7 @@ void testMeterFixSimplify() {
 
     // Two meshes in one model: the target that halves one brings the other
     // down in proportion, and the saving counts both.
-    const editor::MeterFix* big = find("models/pair/Big.mesh");
+    const editor::MeterFix* big = find("meshes/pair/Big.mesh");
     CHECK(big != nullptr);
     if (big) {
         CHECK(big->oneClick() && big->model == "models/pair.obj" && big->triangles == 1800);

@@ -237,7 +237,8 @@ void planSimplify(MeterFix& f, const fs::path& root, const std::map<std::string,
     }
     // The model's meshes as its last import wrote them: the baked one and a
     // node mesh per node with geometry, all in its own folder.
-    const std::string name = splash::importName(model), baked = "models/" + name + ".mesh";
+    const splash::ImportOutputs outputs = splash::importOutputs(settings, model);
+    const std::string& baked = outputs.mesh;
     struct Part {
         std::string path;
         splash::Mesh mesh;
@@ -250,8 +251,9 @@ void planSimplify(MeterFix& f, const fs::path& root, const std::map<std::string,
         parts.push_back(std::move(b));
         std::vector<fs::path> nodes;
         std::error_code ec;
-        for (fs::directory_iterator it(root / "models" / fromUtf8(name), ec), end; !ec && it != end; it.increment(ec))
-            if (it->path().extension() == ".mesh") nodes.push_back(it->path());
+        for (fs::directory_iterator it(root / fromUtf8(outputs.folder), ec), end; !ec && it != end; it.increment(ec))
+            if (it->path().extension() == ".mesh" && projectPath(root, it->path()) != baked)
+                nodes.push_back(it->path());
         std::sort(nodes.begin(), nodes.end());
         for (const fs::path& n : nodes) {
             Part p{projectPath(root, n), splash::loadMesh(n), 0};
@@ -307,24 +309,22 @@ void planSimplify(MeterFix& f, const fs::path& root, const std::map<std::string,
 }
 
 // Every file importing `model` again can write, as the project has them:
-// its sidecar, models/<name>.mesh and its textures (models/<name>[_<n>].png),
-// and everything under models/<name>/ (node meshes and clips). Others
-// named alike come along; they do not change.
+// its sidecar, its baked mesh, its textures, and everything in its outputs'
+// folder (node meshes and clips). Others named alike come along; they do not
+// change.
 std::map<fs::path, std::optional<std::string>> modelFiles(const fs::path& root, const fs::path& model) {
     std::map<fs::path, std::optional<std::string>> out;
-    const std::string name = splash::importName(model);
+    const splash::ImportOutputs outputs = outputsOfModel(model);
     out[splash::importSettingsPath(model)];
+    out[root / fromUtf8(outputs.mesh)];
     std::error_code ec;
-    for (fs::directory_iterator it(root / "models", ec), end; !ec && it != end; it.increment(ec)) {
-        const std::string f = utf8(it->path().filename()), ext = utf8(it->path().extension());
+    for (fs::directory_iterator it((root / fromUtf8(outputs.textures)).parent_path(), ec), end; !ec && it != end;
+         it.increment(ec)) {
         std::error_code sec;
-        if (f.size() > name.size() && f.compare(0, name.size(), name) == 0 &&
-            (f[name.size()] == '.' || f[name.size()] == '_') && (ext == ".mesh" || ext == ".png") &&
-            it->is_regular_file(sec))
-            out[it->path()];
+        if (splash::isImportOutput(outputs, projectPath(root, it->path())) && it->is_regular_file(sec)) out[it->path()];
     }
     ec.clear();
-    for (fs::recursive_directory_iterator it(root / "models" / fromUtf8(name), ec), end; !ec && it != end;
+    for (fs::recursive_directory_iterator it(root / fromUtf8(outputs.folder), ec), end; !ec && it != end;
          it.increment(ec)) {
         std::error_code sec;
         if (it->is_regular_file(sec)) out[it->path()];

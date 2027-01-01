@@ -149,7 +149,7 @@ void testUnityHierarchy() {
     CHECK(std::filesystem::is_regular_file(g_outDir / "unity-hier" / "textures" / "checker.png"));
     // A model file the MeshFilter names: imported, its node's mesh used.
     const splash::Object* tri = findObj(s.objects, "Tri");
-    CHECK(tri && tri->mesh && tri->mesh->mesh.rfind("models/", 0) == 0 && tri->mesh->materials.size() == 1);
+    CHECK(tri && tri->mesh && tri->mesh->mesh.rfind("meshes/tri/", 0) == 0 && tri->mesh->materials.size() == 1);
     CHECK(tri && tri->mesh && std::filesystem::is_regular_file(g_outDir / "unity-hier" / tri->mesh->mesh));
 }
 

@@ -14,7 +14,7 @@ from support.editor import ENV
 from support.script import W, click, typed
 
 
-MESH = 'models/pivotcube/Cube.mesh'
+MESH = 'meshes/pivotcube/Cube.mesh'
 
 
 def test_pivot(editor, keep, check):

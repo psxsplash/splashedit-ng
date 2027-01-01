@@ -42,6 +42,9 @@ extern thread_local ImportProgress* t_progress;
 // Every this many triangles of one mesh, the import checks for a cancel.
 constexpr size_t kCheckEvery = 8192;
 
+// The reverse of projectPath.
+inline fs::path pathOf(const std::string& utf8) { return fs::path(std::u8string(utf8.begin(), utf8.end())); }
+
 extern thread_local const ClipTarget* t_clips;
 extern thread_local std::set<std::string>* t_dropped;
 

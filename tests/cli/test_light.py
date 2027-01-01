@@ -184,7 +184,7 @@ def test_light(cli, tmp_path, check):
     def model(name, **kw):
         wallObj(os.path.join(tmp, name + '.obj'), **kw)
         subprocess.run([cli, 'import', os.path.join(tmp, name + '.obj'), '--project', tmp], check=True, capture_output=True)
-        return next(os.path.join(root, f) for root, _, files in os.walk(os.path.join(tmp, 'models', name)) for f in files)
+        return os.path.join(tmp, 'meshes', name, name + '.mesh')
     flatWall = model('wall')
     def walls(smoothNormals=False, scale=(1, 1, 1), wall=flatWall):
         def edit(s):

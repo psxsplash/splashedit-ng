@@ -240,7 +240,7 @@ transforms baked, colours read, textures kept top row first and scaled to
 256 when larger. The node tree is checked too, on a .gltf with a parent, two children with
 colliding names and a matrix grandchild, OBJs with two `o` objects and two `g` groups, and the
 FBX: each node's transform (X mirrored, rotation (x, y, z, w) -> (x, -y, -z, w)) composed down
-the tree over its own models/<stem>/<node>.mesh must give the baked mesh within 1e-4. A scene
+the tree over its own meshes/<stem>/<node>.mesh must give the baked mesh within 1e-4. A scene
 using the imports must export.
 
     python3 -m pytest cli/test_import.py --cli <splashpack-cli>
@@ -279,8 +279,8 @@ more waiting)" and Cancel). `editor_tests` checks the queue itself (`editor::Mod
 cancel, a failed file, a scene change and a cancelled reimport leaving the meshes on disk as they
 were; and (`testModelImportsGaps`) that a cancelled 180000-triangle build stops within a quarter of
 its full build time, that the next import never starts while a cancelled build is still stopping,
-that a model whose name (file or baked mesh) appears in `models/` while it imports takes the next
-free name, outputs and node folder following it, and that the stale-folder sweep removes only
+that a model whose name appears in `models/` while it imports takes the next free name, its
+folders in `meshes/` and `textures/` following it, and that the stale-folder sweep removes only
 `splashedit-import-*` folders older than an hour that no import holds. Needs a display (CI runs it under xvfb on Linux).
 
     python3 -m pytest tests/gui/test_asyncimport.py --editor <splashedit> [--keep screenshot.png]

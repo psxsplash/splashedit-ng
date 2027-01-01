@@ -43,20 +43,20 @@ void testPlaceModel() {
           near(root->transform.position.z, 6));
     const splash::Object* body = doc.object({1, 0});
     const splash::Object* arm = doc.object({1, 0, 0});
-    CHECK(body && body->name == "Body" && body->mesh && body->mesh->mesh == "models/robot/Body.mesh" &&
+    CHECK(body && body->name == "Body" && body->mesh && body->mesh->mesh == "meshes/robot/Body.mesh" &&
           body->mesh->materials.size() == 1);
     CHECK(body && near(body->transform.position.x, -1));
-    CHECK(arm && arm->name == "Arm" && arm->mesh && arm->mesh->mesh == "models/robot/Arm.mesh" &&
+    CHECK(arm && arm->name == "Arm" && arm->mesh && arm->mesh->mesh == "meshes/robot/Arm.mesh" &&
           arm->children.empty());
     CHECK(arm && near(arm->transform.position.x, -0.5f) && near(arm->transform.position.y, 1) &&
           near(arm->transform.position.z, 2));
     CHECK(arm && near(arm->transform.rotation.y, -0.70710678f) && near(arm->transform.rotation.w, 0.70710678f));
     CHECK(fs::is_regular_file(proj / "models" / "robot.gltf"));  // adopted
-    const editor::MeshInfo* mi = doc.mesh("models/robot/Arm.mesh");
+    const editor::MeshInfo* mi = doc.mesh("meshes/robot/Arm.mesh");
     CHECK(mi && mi->status == editor::AssetStatus::Ok && mi->triangles == 1);
     // The editor's own composition over the node meshes gives the baked mesh, placed.
     {
-        splash::Mesh baked = splash::loadMesh(proj / "models" / "robot.mesh");
+        splash::Mesh baked = splash::loadMesh(proj / "meshes" / "robot" / "robot.mesh");
         std::vector<splash::Vec3> got;
         splash::Mat34 rootWorld;
         for (const splash::FlatObject& fo : splash::flatten(doc.scene())) {
@@ -93,13 +93,14 @@ void testPlaceModel() {
 
     // On the Model field: the object's model is replaced by the baked mesh.
     p = editor::placeModel(doc, outside / "robot.gltf", editor::ObjectPath{0}, {}, {});
-    CHECK(p.error.empty() && doc.object({0})->mesh->mesh == "models/robot.mesh" && doc.object({0})->children.empty());
+    CHECK(p.error.empty() && doc.object({0})->mesh->mesh == "meshes/robot/robot.mesh" &&
+          doc.object({0})->children.empty());
     CHECK(doc.undo() && doc.object({0})->mesh->mesh.empty());
 
     // A model of one node is one object drawing the baked mesh.
     p = editor::placeModel(doc, outside / "tri.obj", std::nullopt, {2}, {0, 0, 0});
     CHECK(p.error.empty() && doc.object({2}) && doc.object({2})->mesh &&
-          doc.object({2})->mesh->mesh == "models/tri.mesh" && doc.object({2})->children.empty());
+          doc.object({2})->mesh->mesh == "meshes/tri/tri.mesh" && doc.object({2})->children.empty());
 
     // A file that does not import changes nothing.
     std::ofstream(outside / "junk.glb") << "junk";
@@ -161,7 +162,7 @@ void testPlaceOneNodeModel() {
     CHECK(p.error.empty() && p.model.nodes.size() == 1 && doc.historySize() == 1);
     const splash::Object* root = doc.object({0});
     CHECK(root && root->name == "cube" && root->children.empty() && root->mesh &&
-          root->mesh->mesh == "models/cube/Cube.mesh" && !root->skin);
+          root->mesh->mesh == "meshes/cube/Cube_2.mesh" && !root->skin);
     CHECK(root && root->mesh && root->mesh->materials.size() == 1 && near(root->mesh->materials[0].color[0], 1));
     const splash::Transform node = p.model.nodes[0].transform;
     CHECK(near(node.position.x, -5) && near(node.position.y, 1));  // the .mesh space mirrors X
@@ -171,7 +172,8 @@ void testPlaceOneNodeModel() {
     CHECK(root && near(root->transform.position.x, -1) && near(root->transform.scale.x, 2));
     // The old way: the baked mesh drawn at the drop point.
     std::vector<splash::Vec3> baked;
-    for (const splash::Vec3& v : splash::loadMesh(proj / "models" / "cube.mesh").positions) baked.push_back(v + drop);
+    for (const splash::Vec3& v : splash::loadMesh(proj / "meshes" / "cube" / "cube.mesh").positions)
+        baked.push_back(v + drop);
     const std::vector<splash::Vec3> placed = world(root);
     CHECK(placed.size() == 3 && same(placed, baked));
     // As a child of another object, `drop` is in its space: the same holds there.
@@ -198,7 +200,7 @@ void testPlaceOneNodeModel() {
     std::ofstream(outside / "cube.gltf") << cubeGltf(7, 0.5f);
     editor::Reimported re = editor::reimportModel(doc, cube);
     root = doc.object({0});
-    CHECK(re.error.empty() && root && root->mesh && root->mesh->mesh == "models/cube/Cube.mesh");
+    CHECK(re.error.empty() && root && root->mesh && root->mesh->mesh == "meshes/cube/Cube_2.mesh");
     CHECK(root && root->mesh && root->mesh->materials.size() == 1 && near(root->mesh->materials[0].color[0], 0.5f));
     CHECK(root && root->transform.position == mine.position && root->transform.rotation.z == mine.rotation.z &&
           root->transform.scale == mine.scale);
@@ -214,32 +216,32 @@ void testPlaceOneNodeModel() {
     // (c) Skinned, merged or not moved: the baked mesh, as before.
     {
         splash::ImportedModel skinned;
-        skinned.mesh = "models/rig.mesh";
+        skinned.mesh = "meshes/rig/rig.mesh";
         skinned.skinned = true;
         skinned.nodes.push_back({});
         skinned.nodes[0].name = "Body";
         skinned.nodes[0].transform.position = {5, 0, 0};
-        skinned.nodes[0].mesh = "models/rig/Body.mesh";
+        skinned.nodes[0].mesh = "meshes/rig/Body.mesh";
         skinned.nodes[0].skinned = true;
         splash::Object o = editor::modelObject(skinned, "rig");
-        CHECK(o.mesh && o.mesh->mesh == "models/rig.mesh" && o.transform.position == splash::Vec3{} &&
+        CHECK(o.mesh && o.mesh->mesh == "meshes/rig/rig.mesh" && o.transform.position == splash::Vec3{} &&
               o.children.empty());
         splash::ImportSettings merged;
         merged.mergeMeshes = true;
         o = editor::modelObject(p.model, "cube", merged);
-        CHECK(o.mesh && o.mesh->mesh == "models/cube.mesh" && o.transform.position == splash::Vec3{} &&
+        CHECK(o.mesh && o.mesh->mesh == "meshes/cube/cube.mesh" && o.transform.position == splash::Vec3{} &&
               o.children.empty());
         splash::ImportedModel still = p.model;
         still.nodes[0].transform = {};
         o = editor::modelObject(still, "cube");
-        CHECK(o.mesh && o.mesh->mesh == "models/cube.mesh" && o.transform.position == splash::Vec3{});
+        CHECK(o.mesh && o.mesh->mesh == "meshes/cube/cube.mesh" && o.transform.position == splash::Vec3{});
         // Placed with Merge meshes on in its sidecar: the baked mesh at the drop point.
         splash::ImportSettings rs = splash::loadImportSettings(cube);
         rs.mergeMeshes = true;
         splash::saveImportSettings(cube, rs);
         p = editor::placeModel(doc, cube, std::nullopt, {1}, drop);
         CHECK(p.error.empty() && doc.object({1}) && doc.object({1})->mesh &&
-              doc.object({1})->mesh->mesh == "models/cube.mesh" && doc.object({1})->transform.position == drop);
+              doc.object({1})->mesh->mesh == "meshes/cube/cube.mesh" && doc.object({1})->transform.position == drop);
         CHECK(doc.object({1}) && same(world(doc.object({1})), baked));
         CHECK(doc.undo());
         rs.mergeMeshes = false;
@@ -252,11 +254,11 @@ void testPlaceOneNodeModel() {
     old.transform.position = {-2, 0, 1};
     old.transform.scale = {1, 3, 1};
     old.mesh.emplace();
-    old.mesh->mesh = "models/cube.mesh";
+    old.mesh->mesh = "meshes/cube/cube.mesh";
     doc.insertObject({1}, old);
     const std::vector<splash::Vec3> oldWorld = world(doc.object({1}));
     re = editor::reimportModel(doc, cube);
-    CHECK(re.error.empty() && doc.object({1}) && doc.object({1})->mesh->mesh == "models/cube.mesh" &&
+    CHECK(re.error.empty() && doc.object({1}) && doc.object({1})->mesh->mesh == "meshes/cube/cube.mesh" &&
           doc.object({1})->transform.position == old.transform.position &&
           doc.object({1})->transform.scale == old.transform.scale);
     CHECK(doc.object({1}) && same(world(doc.object({1})), oldWorld));
@@ -268,7 +270,7 @@ void testPlaceOneNodeModel() {
     doc.insertObject({0, 0}, kid);
     // One the user scaled so that no transform keeps it in place: left as it is.
     p = editor::placeModel(doc, cube, std::nullopt, {2}, drop);
-    CHECK(p.error.empty() && doc.object({2}) && doc.object({2})->mesh->mesh == "models/cube/Cube.mesh");
+    CHECK(p.error.empty() && doc.object({2}) && doc.object({2})->mesh->mesh == "meshes/cube/Cube_2.mesh");
     doc.edit({2}, [](splash::Object& o) { o.transform.scale = {2, 3, 1}; });
     // And an old object scaled evenly and turned, which can take the node's pivot.
     splash::Object older = named("Older");
@@ -276,7 +278,7 @@ void testPlaceOneNodeModel() {
     older.transform.rotation = {0.38268343f, 0, 0, 0.92387953f};
     older.transform.scale = {2, 2, 2};
     older.mesh.emplace();
-    older.mesh->mesh = "models/cube.mesh";
+    older.mesh->mesh = "meshes/cube/cube.mesh";
     doc.insertObject({3}, older);
     const std::vector<splash::Vec3> before = world(doc.object({0}), true), oldBefore = world(doc.object({1})),
                                     shearBefore = world(doc.object({2})), olderBefore = world(doc.object({3}));
@@ -285,16 +287,16 @@ void testPlaceOneNodeModel() {
     splash::saveImportSettings(cube, rs);
     re = editor::reimportModel(doc, cube, false);
     root = doc.object({0});
-    CHECK(re.error.empty() && root && root->mesh && root->mesh->mesh == "models/cube.mesh" &&
+    CHECK(re.error.empty() && root && root->mesh && root->mesh->mesh == "meshes/cube/cube.mesh" &&
           root->children.size() == 1);
     CHECK(root && nearV(root->transform.position, drop) && near(root->transform.rotation.w, 1) &&
           nearV(root->transform.scale, {1, 1, 1}));
     CHECK(root && same(world(root, true), before));
-    CHECK(doc.object({1}) && doc.object({1})->mesh->mesh == "models/cube.mesh" &&
+    CHECK(doc.object({1}) && doc.object({1})->mesh->mesh == "meshes/cube/cube.mesh" &&
           same(world(doc.object({1})), oldBefore));
-    CHECK(doc.object({2}) && doc.object({2})->mesh->mesh == "models/cube/Cube.mesh" &&
+    CHECK(doc.object({2}) && doc.object({2})->mesh->mesh == "meshes/cube/Cube_2.mesh" &&
           doc.object({2})->transform.scale == splash::Vec3({2, 3, 1}) && same(world(doc.object({2})), shearBefore));
-    CHECK(doc.object({3}) && doc.object({3})->mesh->mesh == "models/cube.mesh" &&
+    CHECK(doc.object({3}) && doc.object({3})->mesh->mesh == "meshes/cube/cube.mesh" &&
           same(world(doc.object({3})), olderBefore));
     // Off again: the node's mesh and pivot are back, still nothing moves. An
     // old object goes the same way, since the setting asked for it, unless
@@ -305,24 +307,24 @@ void testPlaceOneNodeModel() {
     splash::saveImportSettings(cube, rs);
     re = editor::reimportModel(doc, cube, true);
     root = doc.object({0});
-    CHECK(re.error.empty() && root && root->mesh && root->mesh->mesh == "models/cube.mesh" &&
+    CHECK(re.error.empty() && root && root->mesh && root->mesh->mesh == "meshes/cube/cube.mesh" &&
           same(world(root, true), before));
     CHECK(doc.undo());
     CHECK(doc.removeObject({0, 0}) && doc.object({0})->children.empty());
     const std::vector<splash::Vec3> alone = world(doc.object({0}));
     re = editor::reimportModel(doc, cube, true);
     root = doc.object({0});
-    CHECK(re.error.empty() && root && root->mesh && root->mesh->mesh == "models/cube/Cube.mesh");
+    CHECK(re.error.empty() && root && root->mesh && root->mesh->mesh == "meshes/cube/Cube_2.mesh");
     CHECK(root && nearV(root->transform.position, node.position + drop) &&
           near(root->transform.rotation.y, node.rotation.y) && nearV(root->transform.scale, node.scale));
     CHECK(root && same(world(root), alone));
-    CHECK(doc.object({1}) && doc.object({1})->mesh->mesh == "models/cube.mesh" &&
+    CHECK(doc.object({1}) && doc.object({1})->mesh->mesh == "meshes/cube/cube.mesh" &&
           same(world(doc.object({1})), oldBefore));
     CHECK(doc.object({2}) && same(world(doc.object({2})), shearBefore));
-    CHECK(doc.object({3}) && doc.object({3})->mesh->mesh == "models/cube/Cube.mesh" &&
+    CHECK(doc.object({3}) && doc.object({3})->mesh->mesh == "meshes/cube/Cube_2.mesh" &&
           same(world(doc.object({3})), olderBefore));
     // One undo step each way.
-    CHECK(doc.undo() && doc.object({0}) && doc.object({0})->mesh->mesh == "models/cube.mesh");
+    CHECK(doc.undo() && doc.object({0}) && doc.object({0})->mesh->mesh == "meshes/cube/cube.mesh");
 }
 
 }  // namespace

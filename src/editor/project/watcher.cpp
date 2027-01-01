@@ -95,13 +95,10 @@ std::vector<fs::path> ModelWatcher::poll(const fs::path& project) {
     std::vector<fs::path> changed;
     if (project.empty()) return changed;
     std::set<fs::path> present;
-    std::error_code ec;
-    for (fs::directory_iterator d(project / "models", ec), end; !ec && d != end; d.increment(ec)) {
-        const fs::path p = d->path();
+    for (const fs::path& p : importedModels(project)) {
         std::error_code sec;
-        if (!splash::canImportModel(p) || !d->is_regular_file(sec)) continue;
         const fs::file_time_type sidecar = fs::last_write_time(splash::importSettingsPath(p), sec);
-        if (sec) continue;  // no sidecar, not an imported model
+        if (sec) continue;
         present.insert(p);
         const bool first = !m_seen.count(p);
         Seen& seen = m_seen[p];

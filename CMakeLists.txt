@@ -278,6 +278,7 @@ add_executable(editor_tests
     src/editor/tests/gpu_2_tests.cpp
     src/editor/tests/gpu_tests.cpp
     src/editor/tests/hardware_tests.cpp
+    src/editor/tests/import_outputs_tests.cpp
     src/editor/tests/licences_tests.cpp
     src/editor/tests/livestate_tests.cpp
     src/editor/tests/log_view_tests.cpp

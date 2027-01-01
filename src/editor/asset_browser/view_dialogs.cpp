@@ -61,7 +61,8 @@ void AssetBrowser::menu(editor::Document& doc) {
                              [this, obj] { m_requests.push_back({Request::Select, {}, {}, {}, obj, {}, false}); }});
         }
         std::error_code ec;
-        if (t == AssetType::Model && e->folder == "models" && fs::exists(absPath(project, path + ".import.json"), ec))
+        if (t == AssetType::Model && e->path.starts_with("models/") &&
+            fs::exists(absPath(project, path + ".import.json"), ec))
             items.push_back({"Reimport", "", true, [this, path] {
                                  m_requests.push_back({Request::Reimport, path, AssetType::Model, {}, {}, {}, false});
                              }});

@@ -40,7 +40,8 @@ namespace cli {
 
 int cmdImport(int argc, char** argv) {
     Parser p("import",
-             "Writes models/<name>.mesh and its textures into the project, as the editor does. The settings "
+             "Writes the model's .mesh files to meshes/ and its textures to textures/ in the project, under the "
+             "model's path in models/, as the editor does. The settings "
              "start from <model>.import.json beside the model when there is one.");
     args::Positional<std::string> modelArg(p.args, "model", "the model (glTF, FBX, OBJ or .blend)");
     args::ValueFlag<std::string> projectArg(p.args, "dir", "the project", {"project"});
@@ -56,8 +57,8 @@ int cmdImport(int argc, char** argv) {
     if (!modelArg) return usage();
     try {
         const fs::path model = args::get(modelArg);
-        splash::ImportSettings s = splash::loadImportSettings(model);
         const std::string project = args::get(projectArg);
+        splash::ImportSettings s = splash::loadImportSettings(project, model);
         if (scaleArg) s.scale = std::strtof(args::get(scaleArg).c_str(), nullptr);
         if (smoothingArg) s.smoothingAngle = std::strtof(args::get(smoothingArg).c_str(), nullptr);
         if (mergeArg) s.mergeMeshes = true;
