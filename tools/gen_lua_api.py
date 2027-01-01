@@ -3,22 +3,23 @@
 completes and documents from, and src/editor/psxsplash.d.lua, the same rows
 as a lua-language-server definitions file for external editors (VS Code).
 
-Names come from LuaAPI::RegisterAll in psxsplash's src/luaapi.cpp (what the
-engine really registers). Signatures and docs come from the comments above
-each function in src/luaapi.hh and from psxsplash-docs' lua/api-reference.md
-and lua/events.md when those are found. The names of FixedPoint's
+Names come from LuaAPI::RegisterAll in psxsplash's src/luaapi.cpp and the functions
+it calls in src/luaapi/ (what the engine really registers). Signatures and docs
+come from the comments above each function in src/luaapi.hh and from psxsplash-docs'
+lua/api-reference.md and lua/events.md when those are found. The names of FixedPoint's
 members come from psyqo-lua's src/lua.cpp (the nugget submodule of psxsplash by default).
 The hand-kept tables (path_api.inc, strings_api.inc, scene_names_api.inc: the exporter's, not
 psxsplash's) are read back and go into psxsplash.d.lua only, after the rest.
 The types in psxsplash.d.lua come from lua_types.txt, kept by hand from
-psxsplash's src/luaapi.cpp: a function without a line there, or a line without
-a function, stops this script.
+psxsplash's src/luaapi.cpp and src/luaapi/: a function without a line there, or a
+line without a function, stops this script.
 
     python3 tools/gen_lua_api.py --psxsplash ../psxsplash [--docs ../psxsplash-docs]
         [--psyqo-lua DIR] [-o lua_api.inc] [--defs-out psxsplash.d.lua] [--hand-kept INC ...]
 """
 
 import argparse
+import glob
 import os
 import re
 import subprocess
@@ -128,6 +129,11 @@ def function_body(src, header_re):
 def registrations(cpp):
     """[(table, name, kind, cfunc)] in registration order."""
     body = function_body(cpp, r"void LuaAPI::RegisterAll\(")
+    # A namespace with a file of its own registers itself: Register<Name>(L) ends in a setGlobal.
+    def inline(m):
+        helper = function_body(cpp, r"void LuaAPI::%s\(" % m.group(1)).lstrip("{")
+        return helper if "L.setGlobal(" in helper else m.group(0)
+    body = re.sub(r"^ *(Register\w+)\(L\);", inline, body, flags=re.M)
     out = []
     stack = []  # one list of (name, kind, cfunc) per open table
     pending = None  # what the last push left on the stack: ("func", cfunc) or ("value", None)
@@ -518,7 +524,8 @@ def main():
     a = ap.parse_args()
 
     types = read_types(a.types)
-    cpp = read(os.path.join(a.psxsplash, "src", "luaapi.cpp"))
+    cpp = "\n".join(read(f) for f in [os.path.join(a.psxsplash, "src", "luaapi.cpp")] +
+                    sorted(glob.glob(os.path.join(a.psxsplash, "src", "luaapi", "*.cpp"))))
     hh = read(os.path.join(a.psxsplash, "src", "luaapi.hh"))
     regs = registrations(cpp)
     comments = header_comments(hh)
