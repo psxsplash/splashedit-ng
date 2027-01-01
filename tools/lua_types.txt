@@ -294,6 +294,8 @@ Animation.IsPlaying(name: string): boolean
 Animation.Pause(name?: string)
 Animation.Resume(name?: string)
 Animation.IsPaused(name: string): boolean
+Animation.GetFrame(name: string): integer
+Animation.SetFrame(name: string, frame: number)
 
 SkinnedAnim.Play(object: string|EntityObject, clipName: string, options?: SkinnedAnimOptions)
 SkinnedAnim.Stop(object: string|EntityObject)

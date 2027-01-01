@@ -500,8 +500,7 @@ void followPathSection(ObjectInspector& cx) {
         caption("obj.followhow",
                 byAgent ? "It has an Agent: on the PS1 it walks the nav regions to points along the path, at the "
                           "agent's speed unless this one is set."
-                        : "On the PS1 it rides a looping animation the export bakes (64 keys a lap): Path.SetProgress "
-                          "cannot jump it.",
+                        : "On the PS1 it rides a looping animation the export bakes (64 keys a lap).",
                 color::textFaint);
         if (!fp.path.empty() && std::find(paths.begin(), paths.end(), fp.path) == paths.end())
             caption("obj.followmissing", "No path named '" + fp.path + "' in this scene: it stays where it is.",
