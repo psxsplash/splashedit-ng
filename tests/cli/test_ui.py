@@ -57,7 +57,7 @@ def test_ui(cli, tmp_path, check):
             amin, amax = list(d[q + 16:q + 18]), list(d[q + 18:q + 20])
             td = d[q + 24:q + 40]
             text = cstr(d, struct.unpack_from('<I', d, q + 40)[0])
-            # Flags: bit 0 visible, bits 1-3 the blend (psxsplash src/uiblend.hh).
+            # Flags: bit 0 visible, bits 1-3 the blend (psxsplash src/ui/uiblend.hh).
             elements[cstr(d, enof)] = dict(type=typ, x=x, y=y, w=w, h=h, amin=amin, amax=amax, td=td, text=text,
                                            color=tuple(d[q + 20:q + 23]), visible=eflags & 1, blend=(eflags >> 1) & 7)
     check('elements visible and opaque', all(e['visible'] == 1 and e['blend'] == 0 for e in elements.values()),

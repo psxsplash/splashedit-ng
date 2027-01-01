@@ -71,7 +71,7 @@ void testBankSettings() {
     CHECK(text.find("banks") == std::string::npos);
 }
 
-// The .SPB layout psxsplash's src/soundbank.hh reads.
+// The .SPB layout psxsplash's src/audio/soundbank.hh reads.
 void testBankFile() {
     const fs::path dir = g_outDir / "bankfile";
     fs::remove_all(dir);

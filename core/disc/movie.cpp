@@ -60,7 +60,7 @@ bool isMovieFile(const fs::path& file) {
 
 namespace {
 
-// psxsplash's src/movieplayer.cpp, line for line: what its player does with each block of an .SRT.
+// psxsplash's src/movie/movieplayer.cpp, line for line: what its player does with each block of an .SRT.
 bool srtTime(const char*& p, const char* end, uint32_t& ms) {
     uint32_t v[4] = {};
     while (p < end && *p == ' ') p++;

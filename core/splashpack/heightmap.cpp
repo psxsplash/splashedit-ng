@@ -1,6 +1,6 @@
 // Terrain as psxsplash draws it: the grid's heights, colours and layers in
 // chunks of 16x16 cells, from which the console builds polygons around the
-// camera (psxsplash src/terrain.hh has the format and how it is drawn).
+// camera (psxsplash src/mesh/terrain.hh has the format and how it is drawn).
 #include "splashpack/baked/stages.hh"
 #include "splashpack/internal.hh"
 

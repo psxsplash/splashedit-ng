@@ -1,4 +1,4 @@
-// psxsplash's SPU reverb presets (psxsplash src/reverb.hh, from psx-spx "SPU
+// psxsplash's SPU reverb presets (psxsplash src/audio/reverb.hh, from psx-spx "SPU
 // Reverb Examples"): the id the splashpack carries, the name the scene file and
 // the inspector use, the sound RAM work area the engine keeps free for it at
 // the top of SPU RAM, and what it is good for.

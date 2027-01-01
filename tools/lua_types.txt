@@ -1,6 +1,6 @@
 # The type of every argument and result of psxsplash's Lua API, for
 # src/editor/psxsplash.d.lua (gen_lua_api.py). Read them out of the function's
-# body in psxsplash's src/luaapi.cpp or src/luaapi/, the comments there leave things out.
+# body in psxsplash's src/luaapi/, the comments there leave things out.
 #
 #   Table.Function(name: type, optional?: type): type, name: type
 #     | (another: type)          another accepted call form of the function above

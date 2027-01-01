@@ -1,4 +1,4 @@
-// A mesh whose triangles share their corners (psxsplash src/compactmesh.hh,
+// A mesh whose triangles share their corners (psxsplash src/mesh/compactmesh.hh,
 // splashpack v37): 12 to 20 bytes a triangle in a usual level, against the 52
 // of a Tri record.
 #pragma once

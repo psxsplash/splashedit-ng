@@ -3,15 +3,15 @@
 completes and documents from, and src/editor/psxsplash.d.lua, the same rows
 as a lua-language-server definitions file for external editors (VS Code).
 
-Names come from LuaAPI::RegisterAll in psxsplash's src/luaapi.cpp and the functions
-it calls in src/luaapi/ (what the engine really registers). Signatures and docs
-come from the comments above each function in src/luaapi.hh and from psxsplash-docs'
+Names come from LuaAPI::RegisterAll in psxsplash's src/luaapi/luaapi.cpp and the functions
+it calls in the files next to it (what the engine really registers). Signatures and docs
+come from the comments above each function in src/luaapi/luaapi.hh and from psxsplash-docs'
 lua/api-reference.md and lua/events.md when those are found. The names of FixedPoint's
 members come from psyqo-lua's src/lua.cpp (the nugget submodule of psxsplash by default).
 The hand-kept tables (path_api.inc, strings_api.inc, scene_names_api.inc: the exporter's, not
 psxsplash's) are read back and go into psxsplash.d.lua only, after the rest.
 The types in psxsplash.d.lua come from lua_types.txt, kept by hand from
-psxsplash's src/luaapi.cpp and src/luaapi/: a function without a line there, or a
+psxsplash's src/luaapi/: a function without a line there, or a
 line without a function, stops this script.
 
     python3 tools/gen_lua_api.py --psxsplash ../psxsplash [--docs ../psxsplash-docs]
@@ -92,7 +92,7 @@ STDLIB_TABLES = ["string", "table", "coroutine", "bit32", "debug"]
 # Callbacks whose arguments events.md gets wrong, as psxsplash calls them:
 # {name: (arguments, sentence added to the doc)}. A Trigger component's
 # script gets the trigger box's index (Lua::OnTriggerEnterScript and
-# OnTriggerExitScript in src/lua.cpp push triggerIndex).
+# OnTriggerExitScript in src/lua/lua.cpp push triggerIndex).
 EVENT_ARGS = {
     "onTriggerEnter": ("index", "index is the trigger box's number, from 0. Goes in the script set on a Trigger component."),
     "onTriggerExit": ("index", "index is the trigger box's number, from 0. Goes in the script set on a Trigger component."),
@@ -535,9 +535,8 @@ def main():
     a = ap.parse_args()
 
     types = read_types(a.types)
-    cpp = "\n".join(read(f) for f in [os.path.join(a.psxsplash, "src", "luaapi.cpp")] +
-                    sorted(glob.glob(os.path.join(a.psxsplash, "src", "luaapi", "*.cpp"))))
-    hh = read(os.path.join(a.psxsplash, "src", "luaapi.hh"))
+    cpp = "\n".join(read(f) for f in sorted(glob.glob(os.path.join(a.psxsplash, "src", "luaapi", "*.cpp"))))
+    hh = read(os.path.join(a.psxsplash, "src", "luaapi", "luaapi.hh"))
     regs = registrations(cpp)
     comments = header_comments(hh)
 

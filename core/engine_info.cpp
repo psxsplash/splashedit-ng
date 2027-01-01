@@ -53,7 +53,7 @@ EngineInfo engineInfoLegacy(const std::vector<uint8_t>& exe) {
     // The archive loader keys its files by the PCdrv names, so it goes first.
     else if (has("FileLoader: archive of"))
         info.kind = EngineKind::Archive;
-    // Each loader names its files differently (psxsplash src/fileloader.cpp).
+    // Each loader names its files differently (psxsplash src/storage/fileloader.cpp).
     else if (has("scene_%d.splashpack"))
         info.kind = EngineKind::Pcdrv;
     else

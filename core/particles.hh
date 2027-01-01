@@ -4,7 +4,7 @@
 // them. The exporter writes splashpack v32's particle table from
 // particleRecord(); the Scene view preview runs the same integer steps
 // (tick/play/spawn below) on the same record, so it shows what psxsplash
-// draws, particle for particle. psxsplash's src/particlemath.hh is the
+// draws, particle for particle. psxsplash's src/effects/particlemath.hh is the
 // console's copy; its host test and testParticles here check one golden run.
 //
 // Time is in ticks of one vsync (1/60 s). Positions are psxsplash's 20.12

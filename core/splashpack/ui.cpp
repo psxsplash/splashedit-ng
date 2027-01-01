@@ -96,7 +96,7 @@ void writeUi(BinWriter& w, size_t tableOffsetPos, const std::vector<UICanvas>& c
             std::string name = truncateUtf16(e.name, 24);
             w.u8(uint8_t(e.type));
             // Flags: bit 0 visible, bits 1-3 the blend code (psxsplash
-            // src/uiblend.hh). System-font text cannot blend and carries 0.
+            // src/ui/uiblend.hh). System-font text cannot blend and carries 0.
             const uint8_t blend = blendable(cv, e) ? uint8_t(e.blend) : 0;
             w.u8(uint8_t((e.visible ? 1 : 0) | (blend << 1)));
             w.u8(uint8_t(name.size()));
@@ -193,7 +193,7 @@ void writeUi(BinWriter& w, size_t tableOffsetPos, const std::vector<UICanvas>& c
             w.u32(0);
             w.u32(0);
         }
-        // Triangle records (36 bytes, psxsplash src/uitriangle.hh UITriangleData).
+        // Triangle records (36 bytes, psxsplash src/ui/uitriangle.hh UITriangleData).
         for (const auto& [at, ei] : triangles) {
             const UIElement& e = cv.elements[ei];
             const PsxTexture* t = textureOf(ei);

@@ -1,5 +1,5 @@
 // Meshes that face the camera (MeshComponent::facing, splashpack GameObject
-// flag bits 18 and 19). psxsplash (src/facing.hh) draws such a mesh with the
+// flag bits 18 and 19). psxsplash (src/render/facing.hh) draws such a mesh with the
 // object's heading, its turn about world Y, replaced by the camera's; tilt,
 // roll and scale stay, and the object's own rotation is left alone. The front
 // is local +Z, what Lua's Entity.GetForward returns.
