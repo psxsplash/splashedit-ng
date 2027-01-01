@@ -85,7 +85,7 @@ class Pack:
             else:
                 self.h[name] = 0
             p += n
-        assert p == 188
+        assert p == header_size(VERSIONS[-1])
         p = size
         h = self.h
         self.lua = []
