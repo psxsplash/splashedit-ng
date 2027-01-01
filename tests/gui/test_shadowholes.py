@@ -69,7 +69,8 @@ def test_shadowholes(editor, tmp_path, keep, check):
                   open(scene, 'w'))
         shot = os.path.join(keep or str(tmp_path), 'shadowholes%d.png' % bpp)
         r = launch([editor, '--size', '1600x960', '--project', proj, '--scene', scene, '--select', 'Card'] + W(30) +
-                   ['--wait-export', '--move', '1000,250'] + W(3) + ['--key', 'f'] + W(10) + ['--screenshot', shot], timeout=600)
+                   ['--wait-export', '--move', '1000,250'] + W(3) + ['--key', 'f'] + W(10) + ['--wheel', '1000,250,-6'] + W(10) +
+                   ['--screenshot', shot], timeout=600)
         lines = (r.stdout + r.stderr).splitlines()
         rects = {m.group(1): tuple(int(v) for v in m.groups()[1:]) for l in lines
                  if (m := re.match(r'control (\S+(?: \S+)*) at (-?\d+),(-?\d+) (-?\d+),(-?\d+)$', l))}

@@ -454,9 +454,10 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
                             if (el.anim.empty()) el.animAtStart = true;
                         });
                     if (!e.anim.empty()) {
-                        ImRect sf = rows.row("lanimstart", "Play at start",
-                                             "On: it plays from the first time the image is shown. Off: the image shows "
-                                             "the cell until a script calls UI.PlayAnim.");
+                        ImRect sf =
+                            rows.row("lanimstart", "Play at start",
+                                     "On: it plays from the first time the image is shown. Off: the image shows "
+                                     "the cell until a script calls UI.PlayAnim.");
                         const ImRect sw(ImVec2(sf.Min.x, sf.GetCenter().y - 8),
                                         ImVec2(sf.Min.x + 30, sf.GetCenter().y + 8));
                         nameRect("ui.animstart", sw);

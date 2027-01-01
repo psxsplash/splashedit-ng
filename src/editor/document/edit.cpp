@@ -307,7 +307,8 @@ bool Document::editSpriteSheets(const std::function<void(std::vector<splash::Spr
             const auto &was = m_scene.spriteSheets[i].anims, &is = after[i].anims;
             for (size_t a = 0; was.size() == is.size() && a < is.size(); a++) {
                 if (was[a].name == is[a].name || was[a].name.empty() ||
-                    std::any_of(is.begin(), is.end(), [&](const splash::SpriteAnim& x) { return x.name == was[a].name; }))
+                    std::any_of(is.begin(), is.end(),
+                                [&](const splash::SpriteAnim& x) { return x.name == was[a].name; }))
                     continue;
                 for (splash::UICanvas& c : cv)
                     for (splash::UIElement& e : c.elements)
