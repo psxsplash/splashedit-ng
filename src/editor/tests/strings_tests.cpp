@@ -214,6 +214,60 @@ static void testStringsExport() {
     CHECK(k.ok() && pack2.find("Jamais") != std::string::npos);
 }
 
+// The loading screen: its pack carries every language, and is the version
+// without them when no key needs them (psxsplash#238).
+static void testStringsLoadingScreen() {
+    using namespace stringstest;
+    const fs::path project = g_outDir / "strings-loading";
+    fs::remove_all(project);
+    fs::create_directories(project);
+    splash::Scene scene;
+    splash::UICanvas cv;
+    cv.name = "Wait";
+    splash::UIElement box;
+    box.type = splash::UIElementType::Box;
+    box.name = "back";
+    cv.elements = {box, textElement("Start", "menu.start"), textElement("Plain", ""), textElement("Quit", "menu.quit"),
+                   textElement("Score", "hud.score")};
+    scene.canvases.push_back(cv);
+    scene.settings.loadingCanvas = "Wait";
+    const fs::path out = project / "scene.loading";
+    auto pack = [&] {
+        splash::ExportResult r = splash::exportLoaderPack(scene, project, out);
+        CHECK(r.ok());
+        std::ifstream in(out, std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    };
+    auto u16 = [](const std::string& p, size_t at) { return size_t(uint8_t(p[at])) | size_t(uint8_t(p[at + 1])) << 8; };
+    auto u32 = [&](const std::string& p, size_t at) { return u16(p, at) | u16(p, at + 2) << 16; };
+    // No string table: each element's own text.
+    const std::string without = pack();
+    CHECK(without.size() > 20 && u16(without, 2) == 2 && without.find("own text") != std::string::npos);
+
+    splash::StringTable t = table2();
+    t.languages.push_back({"it", "Italiano"});
+    for (splash::StringEntry& e : t.entries) e.text.push_back(e.key == "menu.start" ? "Inizia" : "");
+    CHECK(splash::writeStringTable(splash::stringTablePath(project), t));
+    const std::string p = pack();
+    CHECK(p.size() > 20 && u16(p, 2) == 3);
+    if (p.size() <= 20 || u16(p, 2) != 3) return;
+    const size_t at = u32(p, 16);
+    // 'Quit' has the same text in all three and needs no row.
+    CHECK(at % 4 == 0 && u16(p, at) == 3 && u16(p, at + 2) == 2);
+    auto row = [&](size_t i) { return at + 4 + i * 12; };
+    auto str = [&](size_t i, size_t l) { return std::string(p.c_str() + u32(p, row(i) + 4 + l * 4)); };
+    CHECK(u32(p, row(0)) == 1 && str(0, 0) == "Jouer" && str(0, 1) == "Inizia");
+    CHECK(u32(p, row(1)) == 4 && str(1, 0) == "Points\nmultiligne" && str(1, 1) == "Score, \"total\"");
+    // The elements hold the default language, and only the one without a key its own text.
+    CHECK(p.find("Start") != std::string::npos && p.find("Quit") != std::string::npos);
+    CHECK(p.find("own text") != std::string::npos && p.find("own text") == p.rfind("own text"));
+
+    // Every key the same in all languages: the older version, with the key's text.
+    scene.canvases[0].elements = {textElement("Quit", "menu.quit")};
+    const std::string same = pack();
+    CHECK(u16(same, 2) == 2 && same.find("own text") == std::string::npos);
+}
+
 static void testStringsBlocks() {
     splash::LuaGen g = splash::blocksToLua(
         blockScript({}, {{blk("on_create"), blk("log", "", {blk("text_for_key", "menu.start")}),
@@ -353,6 +407,7 @@ TEST(Strings, testStringScan) { testStringScan(); }
 TEST(Strings, testStringsBake) { testStringsBake(); }
 TEST(Strings, testStringsNoDefaultWarnings) { testStringsNoDefaultWarnings(); }
 TEST(Strings, testStringsExport) { testStringsExport(); }
+TEST(Strings, testStringsLoadingScreen) { testStringsLoadingScreen(); }
 TEST(Strings, testStringsBlocks) { testStringsBlocks(); }
 TEST(Strings, testStringsDoc) { testStringsDoc(); }
 TEST(Strings, testListReorder) { testListReorder(); }
