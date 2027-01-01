@@ -381,7 +381,7 @@ std::optional<ExportResult> buildVramMap(BakedExport& bk) {
         for (size_t i = 0; i < fontSheets.size() && i < fontVram.size(); i++) {
             map.push_back(
                 {K::Font, fontVram[i][0], fontVram[i][1], 64, fontSheets[i].height, "Font '" + fontNames[i] + "'"});
-            if (fontSheets[i].grey)
+            if (fontSheets[i].ownClut())
                 map.push_back({K::Clut, fontVram[i][0], fontVram[i][1] + fontSheets[i].height, 16, 1,
                                "Font '" + fontNames[i] + "' palette"});
         }

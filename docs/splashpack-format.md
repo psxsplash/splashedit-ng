@@ -396,11 +396,11 @@ This exporter (`core/splashpack.cpp`, `writeUi`) writes the same records with th
   at most 2. Glyph cells can be any width, not only 4/8/16/32 (the reader only needs
   `256 / glyphW` per row). Sheets come from `core/font.cpp`: TrueType glyphs are rendered at the
   subpixel offset that leaves the fewest half-covered pixels, then thresholded at 96/255.
-- A `greyLevels` font (docs/scene-format.md) has `dataSize` `128 * textureH + 32`: the sheet is
+- A `greyLevels` font (docs/scene-format.md), and one with cells under 8 texels wide, has `dataSize` `128 * textureH + 32`: the sheet is
   followed by a 16-entry BGR555 palette (0 transparent, 1 white, 2..15 greys of level `16 - i` out
   of 15). psxsplash (font palettes, `UIFontDesc::clutY`) uploads it as a 16x1 CLUT at
   `(vramX, vramY + textureH)` and draws the font with it; a record of exactly `128 * textureH`, as
-  every binary font still is, gets the white CLUT over row 0. So the row below a grey sheet is the
+  the other fonts are, gets the white CLUT over row 0. So the row below a grey sheet is the
   font's: the placement keeps it free, inside its bin or, for a sheet ending on row 255, on row 256
   while the second bin is empty. An older psxsplash ignores the palette and draws index 1 white.
 - Anchors are still bytes read as `byte * res >> 8`, so 1.0 lands 2 px short at 320 wide. The
@@ -671,7 +671,7 @@ says what has to change; WRITER items are fixed in this exporter as each feature
 | M2 | WRITER | patrol waypoint Y has the opposite sign to every other position; this exporter negates it |
 | M3 | WRITER | a `CameraH` track on an animation (not reachable from the editor UI) writes 2-byte keyframes the reader steps as 8 |
 | M4 | none | extra CLUT words; this exporter pads to a multiple of 4 instead |
-| M5 | READER | the font CLUT is read from the bitmap origin, so the white CLUT replaces 8 texels of row 0: the space glyph, plus `!` when glyphs are 4 wide. Engine side is psxsplash#56; this exporter keeps row 0 of a TrueType sheet blank and warns when a bitmap font has ink there |
+| M5 | READER | the font CLUT is read from the bitmap origin, so the white CLUT replaces 8 texels of row 0: part of the space, which is never drawn, plus `!` when cells are under 8 wide (psxsplash#56). This exporter writes such a font with its own palette, as a grey one |
 | M6 | none | unused fields |
 | M7, M8, M10 | none | comments and names |
 | M9, M16 | WRITER (guard) | cannot happen with the current eligibility rules |

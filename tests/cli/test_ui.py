@@ -101,9 +101,10 @@ def test_ui(cli, tmp_path, check):
             check(tag + 'vram font %d matches descriptor' % i, (gw, gh, vx, vy, th, size) ==
                   (fonts[i]['gw'], fonts[i]['gh'], fonts[i]['vx'], fonts[i]['vy'], fonts[i]['th'], fonts[i]['size']))
             # psxsplash writes the font CLUT over the first 8 texels of row 0
-            # (psxsplash#56): the row must carry no ink. A grey font's palette
-            # (0 transparent, 1 white, then greys) goes below the sheet instead.
-            check(tag + 'vram font %d row 0 blank' % i, size == 128 * th + (32 if grey[i] else 0) and not any(px[:128]))
+            # (psxsplash#56), part of the space. A grey font's palette (0
+            # transparent, 1 white, then greys) goes below the sheet instead, and
+            # so does that of a font with cells under 8 texels.
+            check(tag + 'vram font %d row 0 blank' % i, size == 128 * th + (32 if grey[i] or gw < 8 else 0) and not any(px[:128]))
             check(tag + 'vram font %d has ink' % i, any(px[:128 * th]))
             if grey[i]:
                 pal = struct.unpack_from('<16H', px, 128 * th)

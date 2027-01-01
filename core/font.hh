@@ -16,25 +16,29 @@ namespace splash {
 // in cell (c - 0x20) of a grid of 256 / glyphWidth columns, left-aligned, and
 // is drawn min(advance, glyphWidth) texels wide. Texels index `clut`: 0 is
 // transparent, 1 white ink, 2..15 grey ink of level 16 - i out of 15. A binary
-// font uses only 0 and 1 and psxsplash draws it with a two-entry white CLUT;
-// a greyLevels font carries `clut`, which psxsplash puts in the VRAM row below
-// the sheet (an engine without font palettes draws only its white).
+// font uses only 0 and 1 and psxsplash draws it with a two-entry white CLUT,
+// which it puts over the first 8 texels of the sheet: part of the space, which
+// is never drawn. A greyLevels font carries `clut`, and so does a font whose
+// cells are so narrow that '!' has some of those texels (psxsplash#56).
+// psxsplash puts that one in the VRAM row below the sheet.
 struct FontSheet {
     int glyphWidth = 0, glyphHeight = 0;
     int height = 0;                              // rows of glyphs * glyphHeight
     std::vector<uint8_t> texels;                 // 256 x height, palette index 0..15, top row first
     std::array<uint8_t, 96> advances{};          // 0x20..0x7F
     std::array<uint16_t, 16> clut = greyClut();  // BGR555
-    bool grey = false;                           // greyLevels: the palette goes to VRAM with the sheet
+    bool grey = false;                           // greyLevels
     std::vector<std::string> warnings;
 
     // Packed for VRAM: two texels per byte, the left one in the low nibble.
     std::vector<uint8_t> packed4bpp() const;
-    // A font record's pixel data: packed4bpp(), then for a grey font the 16
-    // palette entries, little-endian.
+    // Whether the palette goes to VRAM with the sheet.
+    bool ownClut() const { return grey || glyphWidth < 8; }
+    // A font record's pixel data: packed4bpp(), then with its own palette the 16
+    // entries, little-endian.
     std::vector<uint8_t> vramBytes() const;
-    // VRAM rows the font takes: the sheet, and the palette row of a grey font.
-    int vramRows() const { return height + (grey ? 1 : 0); }
+    // VRAM rows the font takes: the sheet, and the row of its own palette.
+    int vramRows() const { return height + (ownClut() ? 1 : 0); }
 
     static std::array<uint16_t, 16> greyClut();
 };

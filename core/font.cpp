@@ -101,8 +101,7 @@ FontSheet fromTrueType(const UIFont& f, const std::filesystem::path& file) {
         descent = std::max(descent, gl.y1);
         right = std::max(right, std::max(0, gl.x0) + gl.x1 - gl.x0);
     }
-    // Row 0 of the sheet stays blank: psxsplash uploads the font's CLUT over
-    // the first 8 texels of it (psxsplash#56).
+    // Row 0 of the sheet stays blank, as it always was.
     s.glyphHeight = 1 + ascent + descent;
     // Narrow the cells until the sheet fits a texture page; the widest glyphs
     // then lose their right edge (reported below).
@@ -174,14 +173,6 @@ FontSheet fromBitmap(const UIFont& f, const std::filesystem::path& file) {
         }
         s.advances[95] = uint8_t(s.glyphWidth);
     }
-    // A grey font's palette goes below the sheet; a binary one's white CLUT on its top row.
-    for (int x = 0; x < 64 && !f.greyLevels; x++)
-        if (s.texels[size_t(x)]) {
-            s.warnings.push_back("font '" + f.name +
-                                 "': the top row of the first glyph cells has ink; psxsplash overwrites 8 texels "
-                                 "of it with the font CLUT and reads palette entries from the rest (psxsplash#56)");
-            break;
-        }
     return s;
 }
 
@@ -195,7 +186,7 @@ std::vector<uint8_t> FontSheet::packed4bpp() const {
 
 std::vector<uint8_t> FontSheet::vramBytes() const {
     std::vector<uint8_t> out = packed4bpp();
-    if (!grey) return out;
+    if (!ownClut()) return out;
     for (uint16_t c : clut) {
         out.push_back(uint8_t(c));
         out.push_back(uint8_t(c >> 8));
