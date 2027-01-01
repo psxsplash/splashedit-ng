@@ -183,6 +183,24 @@ ExportResult exportLoaderPack(const Scene& scene, const fs::path& root, const fs
             res.warnings.push_back("loading screen '" + lc + "', element '" + e.name +
                                    "': psxsplash does not draw lines on the loading screen");
 
+    // Keyed texts: the element carries the default language, and the texts that
+    // are not the same in every language go in a table psxsplash picks from.
+    // exportSplashpack warns about what a language cannot show here as well.
+    const StringTable table = readStringTable(stringTablePath(root));
+    std::vector<std::pair<uint32_t, std::vector<std::string>>> translated;  // element index, languages 2...
+    for (size_t i = 0; i < canvases[0].elements.size(); i++) {
+        UIElement& e = canvases[0].elements[i];
+        if (e.type != UIElementType::Text || e.textKey.empty() || !table.find(e.textKey)) continue;
+        if (const std::string* t = table.text(e.textKey, 0); t && !t->empty()) e.text = *t;
+        std::vector<std::string> others;
+        for (size_t l = 1; l < table.languages.size(); l++) {
+            const std::string* t = table.text(e.textKey, int(l));
+            others.push_back(t && !t->empty() ? *t : e.text);
+        }
+        if (std::any_of(others.begin(), others.end(), [&](const std::string& t) { return t != e.text; }))
+            translated.emplace_back(uint32_t(i), std::move(others));
+    }
+
     // Only the fonts this canvas uses, in scene order.
     Scene fontScene;
     fontScene.spriteSheets = scene.spriteSheets;  // for sheet-backed images
@@ -229,12 +247,13 @@ ExportResult exportLoaderPack(const Scene& scene, const fs::path& root, const fs
         return res;
     }
 
-    // Header (LoaderPackHeader, 16 bytes), atlas and CLUT records, then the
-    // 4-aligned pixel, CLUT and font blobs, then the splashpack's UI table.
+    // Header (LoaderPackHeader, 16 bytes, and the language table's offset when
+    // there is one), atlas and CLUT records, then the 4-aligned pixel, CLUT and
+    // font blobs, the splashpack's UI table and the language table.
     BinWriter w;
     w.u8('L');
     w.u8('P');
-    w.u16(2);
+    w.u16(translated.empty() ? 2 : 3);
     w.u8(uint8_t(sheets.size()));
     w.u8(1);
     w.u16(uint16_t(options.vram.resolutionX));
@@ -243,6 +262,8 @@ ExportResult exportLoaderPack(const Scene& scene, const fs::path& root, const fs
     w.u8(uint8_t(cluts.size()));
     const size_t tableOffsetPos = w.pos();
     w.u32(0);
+    const size_t languagesPos = w.pos();
+    if (!translated.empty()) w.u32(0);
     std::vector<size_t> atlasPos, clutPos;
     for (const Atlas& a : vram.atlases) {
         atlasPos.push_back(w.pos());
@@ -279,6 +300,26 @@ ExportResult exportLoaderPack(const Scene& scene, const fs::path& root, const fs
     }
     writeUi(w, tableOffsetPos, canvases, uiTextures, sheets, fontVram, fontIndex, options.vram, uiSheets,
             fontScene.spriteSheets, {}, &fontOffsets);
+    if (!translated.empty()) {
+        w.align4();
+        w.patchU32(languagesPos, uint32_t(w.pos()));
+        w.u16(uint16_t(table.languages.size()));
+        w.u16(uint16_t(translated.size()));
+        std::vector<size_t> textPos;
+        for (const auto& [element, texts] : translated) {
+            w.u32(element);
+            for (size_t l = 0; l < texts.size(); l++) {
+                textPos.push_back(w.pos());
+                w.u32(0);
+            }
+        }
+        size_t at = 0;
+        for (const auto& [element, texts] : translated)
+            for (const std::string& t : texts) {
+                w.patchU32(textPos[at++], uint32_t(w.pos()));
+                w.bytes(t.c_str(), t.size() + 1);
+            }
+    }
     // The pack sits in RAM next to the old scene until it is drawn.
     if (w.pos() > 128 * 1024)
         res.warnings.push_back("loading screen '" + lc + "' is " + std::to_string(w.pos() / 1024) +
