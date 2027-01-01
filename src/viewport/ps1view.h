@@ -79,13 +79,26 @@ class Ps1View {
     // they cover by `darkness` (0..1), once however many overlap a pixel,
     // those of other silhouettes included.
     struct Silhouette {
-        std::vector<Vec3> corners;  // three per triangle
+        struct Corner {
+            Vec3 pos;
+            splash::Vec2 uv;
+        };
+        std::vector<Corner> corners;  // three per triangle
+        struct Part {
+            unsigned texture;  // light falls through its holes
+            size_t count;      // of the corners
+        };
+        std::vector<Part> parts;  // of the corners, in order
         float darkness = 0;
     };
     void setSilhouettes(std::vector<Silhouette> s) { m_silhouettes = std::move(s); }
     // The drawn triangles in Unity world space, by object (drawnScene()'s
     // flatten order), as of the last sync().
     const editor::PickMesh& drawnTriangles() const { return m_pick; }
+    // Their UVs, one per position, and what each range throws a shadow with: its
+    // texture, or a white one where the console doesn't see the texture's holes (16 bpp).
+    const std::vector<splash::Vec2>& drawnUvs() const { return m_pickUv; }
+    const std::vector<unsigned>& drawnShadowTextures() const { return m_pickTexture; }
     // Renders at an internal height of `lines` and returns the colour texture.
     unsigned render(int panelW, int panelH, int lines);
     // The rendered picture enlarged in its panel (the Player view's wheel). The
@@ -303,6 +316,8 @@ class Ps1View {
     std::map<std::string, unsigned> m_texCache;
     std::map<unsigned, std::pair<int, int>> m_texSize;       // by GL id, for the preview's UV offsets (texels)
     editor::PickMesh m_pick;                                 // drawn triangles in Unity world space, by object
+    std::vector<splash::Vec2> m_pickUv;                      // one per position
+    std::vector<unsigned> m_pickTexture;                     // one per range
     std::map<const splash::Object*, DecalInfo> m_decalInfo;  // by object of drawnScene()
     std::map<std::string, splash::Mesh> m_meshCache;         // by project path, for the current load
     // A skinned object's clips baked as the exporter bakes them, for the

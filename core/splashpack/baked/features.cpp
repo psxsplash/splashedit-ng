@@ -267,11 +267,13 @@ static_assert(shadow::kMaxLamps == kMaxSceneLights);
 // Whether every edge is run along both ways equally often, so that a ray
 // leaves the mesh as often as it enters it. On the console's corners, and per
 // bone: a joint that opens as the character moves is not closed.
+// Light goes through the holes of a cutout texture, so it is not closed either.
 static bool closedMesh(const ExpObject& e) {
     using Corner = std::array<int, 4>;
     std::map<std::pair<Corner, Corner>, int> edges;
     for (size_t t = 0; t < e.tris.size(); t++) {
         if (e.tris[t].decal) return false;  // it may lie on another mesh
+        if (const int ti = e.tris[t].textureIndex; ti >= 0 && e.finalTextures[size_t(ti)]->cutout) return false;
         Corner c[3];
         for (size_t k = 0; k < 3; k++) {
             const PsxVert& v = e.tris[t].v[k];
@@ -337,7 +339,9 @@ void collectShadows(BakedExport& bk) {
                                                  : shadow::kModeSilhouette;
             shadows.push_back({uint16_t(oi), mode, shadow::darknessByte(e.mc->shadowDarkness),
                                uint16_t(clampv(roundToInt(size / gte * 4096.f), 1, 65535)),
-                               silhouette ? shadow::silhouetteBumpBytes(e.tris.size()) : shadow::kBumpBytes});
+                               silhouette ? shadow::silhouetteBumpBytes(
+                                                e.tris.size(), bk.vram.fogMaskClut4 >= 0 || bk.vram.fogMaskClut8 >= 0)
+                                          : shadow::kBumpBytes});
             // On a scene with nav, a shadow off it lies flat under the object.
             // A static collider stands in a hole of the nav it cuts, on the
             // ground, where that is right.

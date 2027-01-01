@@ -48,10 +48,13 @@ constexpr uint8_t kModeBlob = 1, kModeSilhouette = 2, kModeSilhouetteClosed = 3;
 constexpr size_t kRecordBytes = 8;
 // Render buffer bytes per blob: two TPage fragments and eight Gouraud triangles.
 constexpr uint32_t kBumpBytes = 2 * 8 + kRimVerts * 28;
-// Per silhouette: a flat triangle per triangle of the mesh, and two TPage and
+// Per silhouette: a flat triangle per triangle of the mesh (psxsplash leaves
+// room for a textured one each when the scene has fog mask CLUTs), and two TPage and
 // two MaskControl fragments around those of each depth step (31 at most;
 // eight allow for the usual shadow, and for the rectangles under a trail).
-inline uint32_t silhouetteBumpBytes(size_t triangles) { return uint32_t(triangles) * 20 + 8 * 32; }
+inline uint32_t silhouetteBumpBytes(size_t triangles, bool masks = false) {
+    return uint32_t(triangles) * (masks ? 32 : 20) + 8 * 32;
+}
 
 // Darkness percent -> the 0..255 the console subtracts at the centre.
 inline uint8_t darknessByte(float percent) { return uint8_t(std::lround(std::clamp(percent, 0.f, 100.f) * 2.55f)); }

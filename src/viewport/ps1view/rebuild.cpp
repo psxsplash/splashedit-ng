@@ -59,6 +59,8 @@ void Ps1View::rebuild() {
     m_shineSrc.clear();
     m_shineBatches.clear();
     m_pick.clear();
+    m_pickUv.clear();
+    m_pickTexture.clear();
     m_decalInfo.clear();
     m_facing.clear();
     m_facingFor.reset();
@@ -104,6 +106,8 @@ void Ps1View::rebuild() {
         m_meshCacheAssets = m_doc->assetsId();
     }
     m_pick.clear();
+    m_pickUv.clear();
+    m_pickTexture.clear();
     std::set<std::string> uvPosed;
     // Where each facing mesh's triangles went: turned to the camera later.
     struct FacedPart {
@@ -289,8 +293,14 @@ void Ps1View::rebuild() {
             // The same triangles in Unity world space for picking, tagged with the object.
             const size_t firstTri = m_pick.positions.size() / 3;
             for (size_t k = 0; k + 2 < tri.size(); k += 3)
-                for (size_t j = 0; j < 3; ++j) m_pick.positions.push_back(wp[(size_t)tri[k + j]]);
+                for (size_t j = 0; j < 3; ++j) {
+                    const size_t i = (size_t)tri[k + j];
+                    m_pick.positions.push_back(wp[i]);
+                    m_pickUv.push_back(haveUv ? splash::Vec2{mesh->uv[i].x + duv.x, mesh->uv[i].y + duv.y}
+                                              : splash::Vec2{});
+                }
             m_pick.ranges.push_back({(int)fi, firstTri, m_pick.positions.size() / 3 - firstTri});
+            m_pickTexture.push_back(matDepth == splash::BitDepth::Bpp16 ? textureFor("") : tex);
             const size_t firstVertex = bucket.size();
             // Shine: the same triangles again with their normals, cut where the
             // mesh is, so that both snap to the same places and depths.
@@ -432,8 +442,10 @@ void Ps1View::rebuild() {
                     decalAttrs[textureFor(d.texture)].push_back(a);
                 }
                 m_pick.positions.push_back(c.world);
+                m_pickUv.push_back({c.uv.x, c.uv.y});
             }
         m_pick.ranges.push_back({(int)fi, firstTri, m_pick.positions.size() / 3 - firstTri});
+        m_pickTexture.push_back(textureFor(d.texture));
     }
 
     // One batch per texture; the sky is drawn separately in screen space.

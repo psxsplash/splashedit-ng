@@ -250,14 +250,17 @@ void packTextures(BakedExport& bk) {
     }
     // With fog or the edge fade on, psxsplash draws the fade over a 4bpp or
     // 8bpp cutout texture through a mask CLUT, so the texture's holes get none.
+    // A silhouette shadow is drawn through it too.
     bool fogMask4 = false, fogMask8 = false;
-    if (scene.settings.fog.enabled || scene.settings.edgeFade)
-        for (ExpObject& e : exporters)
-            for (const PsxTexture* t : e.textures) {
-                if (!t || !t->cutout || !t->hasPalette) continue;
-                if (t->bitDepth == BitDepth::Bpp4) fogMask4 = true;
-                if (t->bitDepth == BitDepth::Bpp8) fogMask8 = true;
-            }
+    const bool fades = scene.settings.fog.enabled || scene.settings.edgeFade;
+    for (ExpObject& e : exporters) {
+        if (!fades && e.mc->shadow != ShadowMode::Silhouette) continue;
+        for (const PsxTexture* t : e.textures) {
+            if (!t || !t->cutout || !t->hasPalette) continue;
+            if (t->bitDepth == BitDepth::Bpp4) fogMask4 = true;
+            if (t->bitDepth == BitDepth::Bpp8) fogMask8 = true;
+        }
+    }
     const size_t errorsBeforePack = res.errors.size();
     vram = packVram(all, options.vram, res.errors, fogMask4, fogMask8);
     if (scene.settings.videoMode == VideoMode::W640x480i && res.errors.size() > errorsBeforePack)

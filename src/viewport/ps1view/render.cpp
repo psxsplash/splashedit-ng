@@ -283,7 +283,8 @@ unsigned Ps1View::render(int panelW, int panelH, int lines) {
         const GLsizei blobVerts = (GLsizei)bv.size();
         for (const Silhouette& s : m_silhouettes) {
             const float d = std::clamp(s.darkness, 0.0f, 1.0f);
-            for (const Vec3& p : s.corners) bv.push_back({p.x, p.y, p.z, 0, 0, d, d, d});
+            for (const Silhouette::Corner& c : s.corners)
+                bv.push_back({c.pos.x, c.pos.y, c.pos.z, c.uv.x, c.uv.y, d, d, d});
         }
         GLint program = 0, depthFunc = GL_LESS, eqRgb = GL_FUNC_ADD, eqAlpha = GL_FUNC_ADD;
         GLint srcRgb = GL_ONE, dstRgb = GL_ZERO, srcAlpha = GL_ONE, dstAlpha = GL_ZERO;
@@ -312,6 +313,8 @@ unsigned Ps1View::render(int panelW, int panelH, int lines) {
         glUniform1f(glGetUniformLocation(m_blobProg, "uFogScale"), viewScale());
         glUniform1f(glGetUniformLocation(m_blobProg, "uFogFar"), fogFar);
         glUniform1f(glGetUniformLocation(m_blobProg, "uEdgeFar"), edgeFar);
+        glUniform1i(glGetUniformLocation(m_blobProg, "uTex"), 0);
+        glUniform1i(glGetUniformLocation(m_blobProg, "uHoles"), 0);
         glDepthMask(GL_FALSE);
         glDepthFunc(GL_LEQUAL);
         glEnable(GL_POLYGON_OFFSET_FILL);
@@ -330,10 +333,13 @@ unsigned Ps1View::render(int panelW, int panelH, int lines) {
             glClear(GL_STENCIL_BUFFER_BIT);
             glStencilFunc(GL_EQUAL, 0, 0xff);
             GLint at = blobVerts;
-            for (const Silhouette& s : m_silhouettes) {
-                glDrawArrays(GL_TRIANGLES, at, (GLsizei)s.corners.size());
-                at += (GLint)s.corners.size();
-            }
+            glUniform1i(glGetUniformLocation(m_blobProg, "uHoles"), 1);
+            for (const Silhouette& s : m_silhouettes)
+                for (const Silhouette::Part& p : s.parts) {
+                    glBindTexture(GL_TEXTURE_2D, p.texture);
+                    glDrawArrays(GL_TRIANGLES, at, (GLsizei)p.count);
+                    at += (GLint)p.count;
+                }
             if (!stencil) glDisable(GL_STENCIL_TEST);
             if (cull) glEnable(GL_CULL_FACE);
         }
