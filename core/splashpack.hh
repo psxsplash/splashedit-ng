@@ -499,6 +499,16 @@ int tilesetIndex(const Tilemap& t, const std::vector<SpriteSheet>& sheets);
 // record and its waypoints (fp12 x, -y, z: Y down like every engine position,
 // which the engine's nav lookups need). `skinClips` is the object's skin clip
 // count (0 without a skin); state clips past it are written as none (0xFF).
+// A walking speed in m/s as the pack holds it: whole raw units per 30 fps frame
+// (0.73 m/s each at GTE scaling 100) and, signed, the sixteenths of one (-8 to
+// 7) that rounding to them left. An engine that does not know the sixteenths
+// walks at the whole units.
+struct PackSpeed {
+    uint16_t whole = 0;
+    int sixteenths = 0;
+};
+PackSpeed packSpeed(float metresPerSecond, float gte);
+
 struct AgentRecord {
     std::array<uint8_t, 28> bytes{};
     std::vector<std::array<int32_t, 3>> waypoints;

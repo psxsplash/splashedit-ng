@@ -22,7 +22,7 @@ HEADER = [  # (name, fmt) in order, 188 bytes (v38); 184 in v36-v37, 180 in v35,
     ("magic", "2s"), ("version", "H"), ("luaFileCount", "H"), ("gameObjectCount", "H"),
     ("textureAtlasCount", "H"), ("clutCount", "H"), ("colliderCount", "H"), ("interactableCount", "H"),
     ("playerStartPos", "3h"), ("playerStartRot", "3h"), ("playerHeight", "H"), ("sceneLuaFileIndex", "h"),
-    ("bvhNodeCount", "H"), ("bvhTriangleRefCount", "H"), ("sceneType", "H"), ("triggerBoxCount", "H"),
+    ("bvhNodeCount", "H"), ("bvhTriangleRefCount", "H"), ("sceneType", "B"), ("speedSixteenths", "B"), ("triggerBoxCount", "H"),
     ("worldCollisionMeshCount", "H"), ("projectionH", "H"), ("navRegionCount", "H"),
     ("navPortalCount", "H"), ("moveSpeed", "H"), ("sprintSpeed", "H"), ("jumpVelocity", "H"),
     ("gravity", "H"), ("playerRadius", "H"), ("fogMaskClut4", "H"), ("nameTableOffset", "I"),
@@ -310,6 +310,8 @@ def compare(a, b, verbose):
 
     for name, _ in HEADER:
         if name in OFFSET_FIELDS or name not in a.present or name not in b.present:
+            continue
+        if name == "speedSixteenths" and 0 in (a.h[name], b.h[name]):  # SplashEdit 2.4.0 leaves it 0
             continue
         if a.h[name] != b.h[name]:
             out(f"header.{name}: {a.h[name]} != {b.h[name]}")

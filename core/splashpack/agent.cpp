@@ -2,6 +2,14 @@
 
 namespace splash {
 
+PackSpeed packSpeed(float metresPerSecond, float gte) {
+    const float raw = metresPerSecond / 30.f / gte * 4096.f;
+    PackSpeed s;
+    s.whole = uint16_t(clampv(roundToInt(raw), 0, 65535));
+    s.sixteenths = clampv(roundToInt(clampv(raw, 0.f, 65535.f) * 16.f) - s.whole * 16, -8, 7);
+    return s;
+}
+
 AgentRecord agentRecord(const AgentComponent& a, uint16_t gameObjectIndex, int skinClips, float gte) {
     AgentRecord r;
     uint8_t* b = r.bytes.data();
@@ -15,7 +23,8 @@ AgentRecord agentRecord(const AgentComponent& a, uint16_t gameObjectIndex, int s
     b[2] = uint8_t((a.startEnabled ? 0x01 : 0) | (a.vision && a.visionRange > 0 ? 0x02 : 0) |
                    (a.hearingRange > 0 ? 0x04 : 0) | (n > 0 ? 0x08 : 0));
     b[3] = uint8_t(n);
-    u16(4, clampv(roundToInt(a.moveSpeed / 30.f / gte * 4096.f), 0, 65535));
+    const PackSpeed speed = packSpeed(a.moveSpeed, gte);
+    u16(4, speed.whole);
     u16(6, fpU16(a.stopDistance));
     u16(8, fpU16(a.visionRange));
     // Half the cone, as a cosine: the engine compares cos(angle to target) with it.
@@ -28,6 +37,7 @@ AgentRecord agentRecord(const AgentComponent& a, uint16_t gameObjectIndex, int s
         b[16 + s] = c >= 0 && c < skinClips ? uint8_t(c) : 0xFF;
     }
     b[24] = uint8_t(clampv(a.visionRegionDepth, 0, 8));
+    b[25] = uint8_t(speed.sixteenths & 15);
     for (size_t i = 0; i < n; i++) {
         const Vec3& p = a.waypoints[i];
         r.waypoints.push_back({toWorldFixed12(p.x / gte), toWorldFixed12(-p.y / gte), toWorldFixed12(p.z / gte)});

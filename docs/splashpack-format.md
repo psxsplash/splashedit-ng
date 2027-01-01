@@ -49,7 +49,8 @@ Field table (writer order = reader struct order; `writer.Write('S')` writes the 
 | 30 | 2 | i16/u16 | sceneLuaFileIndex | index in lua list, `-1`(=0xFFFF) if none |
 | 32 | 2 | u16 | bvhNodeCount | `Min(NodeCount, 65535)` |
 | 34 | 2 | u16 | bvhTriangleRefCount | `Min(TriangleRefCount, 65535)` |
-| 36 | 2 | u16 | sceneType | 0 Exterior, 1 Interior (`PSXSceneType`) |
+| 36 | 1 | u8 | sceneType | 0 Exterior, 1 Interior (`PSXSceneType`) |
+| 37 | 1 | u8 | speedSixteenths | What rounding `moveSpeed` (bits 0-3) and `sprintSpeed` (bits 4-7) left, each in sixteenths of a raw unit, signed, -8 to 7. Was the high byte of sceneType, always 0, so there is no version bump: an older engine walks at the rounded speeds |
 | 38 | 2 | u16 | triggerBoxCount | (was pad0) |
 | 40 | 2 | u16 | worldCollisionMeshCount | always 0 ("removed, kept for binary compat") |
 | 42 | 2 | u16 | projectionH | The starting projection H (`Camera.SetH`, authored for 240 lines), 0 = 120. Was `worldCollisionTriCount`, which every exporter wrote 0 and no psxsplash read, so there is no version bump: an older engine runs the scene at 120. psxsplash takes it only when byte 40 is 0 |
@@ -156,7 +157,7 @@ Builder facts needed for determinism (W:BVH.cs): max 64 tris/leaf, max depth 16,
 
 ### 2.7 Agents (cursor) - 28 bytes each, then packed waypoints
 Pass 1: `agentCount` x `SPLASHPACKAgentV2` (28 B):
-`+0 u16 gameObjectIndex; +2 u8 flags (0x01 start enabled, 0x02 vision (HasVision && range>0), 0x04 hearing, 0x08 patrol(waypointCount>0)); +3 u8 waypointCount (<=8); +4 u16 moveSpeed fp12 = Clamp(RoundToInt(MoveSpeed/30/gte*4096),0,65535); +6 u16 stopDistance = StopDistance/gte*4096; +8 u16 visionRange = VisionRange/gte*4096; +10 i16 visionCosAngle = Clamp(RoundToInt(cos(fov/2)*4096),-4096,4096); +12 u16 hearingRange; +14 u16 alertTimeout = Min(frames,65535); +16 u8 stateAnimClip[8] (0xFF none); +24 u8 visionRegionDepth (<=8); +25 u8 reserved[3]`.
+`+0 u16 gameObjectIndex; +2 u8 flags (0x01 start enabled, 0x02 vision (HasVision && range>0), 0x04 hearing, 0x08 patrol(waypointCount>0)); +3 u8 waypointCount (<=8); +4 u16 moveSpeed fp12 = Clamp(RoundToInt(MoveSpeed/30/gte*4096),0,65535); +6 u16 stopDistance = StopDistance/gte*4096; +8 u16 visionRange = VisionRange/gte*4096; +10 i16 visionCosAngle = Clamp(RoundToInt(cos(fov/2)*4096),-4096,4096); +12 u16 hearingRange; +14 u16 alertTimeout = Min(frames,65535); +16 u8 stateAnimClip[8] (0xFF none); +24 u8 visionRegionDepth (<=8); +25 u8 what rounding moveSpeed left, in sixteenths of a raw unit, bits 0-3, signed (0 in a 2.4.0 pack); +26 u8 reserved[2]`.
 Pass 2: for each agent in order, `Min(count,8)` waypoints x 3 x i32: `RoundToInt(worldPos.x / gte * 4096f)`, `.y`, `.z`. Unity 2.4 writes `.y` **not negated**; this exporter negates it like every other position (M2), because the engine keeps waypoints in its Y-down frame. Reader: `SPLASHPACKAgentV2` 28 B; waypoints `totalWaypoints * 3 * sizeof(int32_t)`, right after the records with no alignment (the records follow the interactables directly).
 
 This exporter (the `agent` component, active objects only, in canonical object order): an agent object is always a game object, a mesh-less one shipping with no triangles like a script-only object (the engine's actor id is `gameObjectIndex + 1`, so 0xFFFF would wrap to the player). `stopDistance`, `visionRange`, `hearingRange` = `Clamp(RoundToInt(x / gte * 4096), 0, 65535)`; `fov` is clamped to 0..360 before the cosine; `stateAnimClip[s]` = the state's index into the object's own skin clips (the engine's `SkinAnimSet`, M1), 0xFF for none, for an object without a skin or for an index past its clips; `waypointCount` = the waypoints written. Warned at export: more than 8 waypoints, a field of view outside (0, 360], state clips without a skin or past its clips, a state the agent stays in (Idle, Patrol, Seek, Flee, Wander) on a skin clip that plays once (`loop` false: it stops on its last frame), and agents in a scene with no nav regions (psxsplash `tickAgents` returns without them). Agent objects never stream.
@@ -521,7 +522,7 @@ public static int ConvertWorldToFixed12(float value)
 - Player position: `writer.Write(PSXTrig.ConvertCoordinateToPSX(scene.playerPos.x, gte));` and `(-scene.playerPos.y, gte)`, `(scene.playerPos.z, gte)` -> three int16.
 - Player rotation (W:244): `writer.Write(PSXTrig.ConvertToFixed12(scene.playerRot.eulerAngles.x * Mathf.Deg2Rad));` x/y/z. Euler angles are Unity's 0..360 degree range, i.e. 0..6.28 rad, so the fp12 value tops out near 25736 and never clamps; a rotation of -10 degrees is stored as 350 degrees.
 - Movement (W:~270-290), `const float fps = 30f`:
-  `movePerFrame = moveSpeed / fps / gte` -> `Clamp(RoundToInt(movePerFrame * 4096f), 0, 65535)` (same for sprint);
+  `movePerFrame = moveSpeed / fps / gte` -> `Clamp(RoundToInt(movePerFrame * 4096f), 0, 65535)` (same for sprint); what the rounding left goes into byte 37, as one unit is 0.73 m/s at gte 100;
   `jumpVel = Mathf.Sqrt(2f * gravity * jumpHeight) / gte` -> `*4096`, u16; `gravPsx = gravity / gte` -> `*4096`, u16; radius via `ConvertCoordinateToPSX`.
 - Rotation matrix (W:Utils.cs ConvertRotationToPSXMatrix): standard quaternion->matrix then
   ```csharp
