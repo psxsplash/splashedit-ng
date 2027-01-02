@@ -150,6 +150,13 @@ struct BakedExport {
     size_t startSoundTableOffsetPos = 0;
     // Of audioSources, the clips that play on start and that the engine can: ones with data.
     std::vector<size_t> startSounds;
+    // Platforms that move and their regions in `nav`, which belong to nothing else.
+    struct MovingPlatform {
+        const Object* object;
+        size_t firstRegion, regionCount;
+    };
+    std::vector<MovingPlatform> movingPlatforms;
+    size_t movingPlatformTableOffsetPos = 0;
     std::vector<size_t> luaOffsetPos;
     std::vector<size_t> meshOffsetPos;
     std::function<void(BinWriter&, const ExpObject&, const PsxTri&)> writeTri;
@@ -230,6 +237,7 @@ void writeShine(BakedExport& bk);
 void writeParticleTable(BakedExport& bk);
 void writeLodTable(BakedExport& bk);
 void writeStartSounds(BakedExport& bk);
+void writeMovingPlatforms(BakedExport& bk);
 void writeMemCardRecord(BakedExport& bk);
 void writeStreamTable(BakedExport& bk);
 void writeSpawnPools(BakedExport& bk);

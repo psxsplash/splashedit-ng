@@ -146,6 +146,16 @@ std::optional<ExportResult> buildNavMesh(BakedExport& bk) {
     }
     std::vector<NavInputObject> navIn;
     std::vector<const ExpObject*> navFrom;
+    // A platform that moves is no part of the ground: its top is baked on its own.
+    std::vector<NavInputObject> movingIn;
+    std::vector<const ExpObject*> movingFrom;
+    std::set<std::string> moved;
+    auto movedBy = [&](const std::vector<CutsceneTrack>& tracks) {
+        for (const CutsceneTrack& t : tracks)
+            if (t.type == TrackType::ObjectPosition) moved.insert(t.target);
+    };
+    for (const Cutscene& c : bk.scene.cutscenes) movedBy(c.tracks);
+    for (const Animation& a : bk.scene.animations) movedBy(a.tracks);
     for (const ExpObject& e : exporters) {
         if (e.obj->spawnPool > 0) continue;  // its copies are not there when the scene loads
         NavInputObject n{e.obj->collider && e.obj->collider->kind == ColliderKind::Static,
@@ -155,6 +165,11 @@ std::optional<ExportResult> buildNavMesh(BakedExport& bk) {
                          {},
                          e.mesh->bounds()};
         for (const auto& sm : e.mesh->submeshes) n.triangles.insert(n.triangles.end(), sm.begin(), sm.end());
+        if (n.walkable && n.platform && moved.count(e.obj->name)) {
+            movingIn.push_back(std::move(n));
+            movingFrom.push_back(&e);
+            continue;
+        }
         // Walkable terrain rolls inside one Recast region: split them to fit.
         if (n.walkable && e.obj->terrain) np.splitByPlaneError = true;
         navIn.push_back(std::move(n));
@@ -181,6 +196,24 @@ std::optional<ExportResult> buildNavMesh(BakedExport& bk) {
         st.walkoffZones[z].edges = nav.walkoffEdgesPerZone[z];
     if (!res.ok()) return res;
     flagTerrainRegions(bk, navIn, navFrom, np.agentHeight);
+    for (size_t i = 0; i < movingIn.size(); i++) {
+        const std::string& name = movingFrom[i]->obj->name;
+        if (bk.movingPlatforms.size() == kMaxMovingPlatforms) {
+            res.warnings.push_back("more than " + std::to_string(kMaxMovingPlatforms) +
+                                   " platforms move: nobody can stand on '" + name + "'");
+            continue;
+        }
+        std::vector<std::string> ignored;  // a top too small for the player has no regions, which is an error there
+        NavMesh top = buildNavRegions({movingIn[i]}, np, movingFrom[i]->flat->worldPosition, ignored);
+        if (top.regions.empty()) {
+            res.warnings.push_back("'" + name +
+                                   "' is a platform that moves, but its top is too small to stand on: it has to be "
+                                   "wider than twice the player's radius");
+            continue;
+        }
+        bk.movingPlatforms.push_back({movingFrom[i]->obj, nav.regions.size(), top.regions.size()});
+        appendPlatform(nav, std::move(top));
+    }
     if (playerObj)
         bk.navStarts.push_back(playerObj->worldPosition);
     else if (navObj)

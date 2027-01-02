@@ -586,6 +586,20 @@ NavMesh buildNavRegions(const std::vector<NavInputObject>& objects, const NavBui
     return nav;
 }
 
+void appendPlatform(NavMesh& nav, NavMesh&& top) {
+    const int firstRegion = int(nav.regions.size()), firstPortal = int(nav.portals.size());
+    for (NavRegion& r : top.regions) {
+        r.flags |= 0x01;
+        r.walkoffEdgeMask = r.boundaryEdgeMask;
+        r.portalStart += firstPortal;
+        nav.regions.push_back(std::move(r));
+    }
+    for (NavPortal& p : top.portals) {
+        p.neighborRegion += firstRegion;
+        nav.portals.push_back(p);
+    }
+}
+
 void applyWalkoffZones(NavMesh& nav, const std::vector<Bounds>& boxes) {
     nav.walkoffEdgesPerZone.assign(boxes.size(), 0);
     if (boxes.empty()) return;

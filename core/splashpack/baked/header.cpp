@@ -85,7 +85,9 @@ void writeHeader(BakedExport& bk) {
     bk.hasLods = std::any_of(exporters.begin(), exporters.end(),
                              [](const ExpObject& e) { return !e.mc->lods.empty() || hideFrom(e) > 0; });
     // v39 adds the offset of the table of sounds the scene starts with (4 bytes at 188).
-    const bool v39 = !bk.startSounds.empty();
+    // v40 adds the offset of the table of platforms that move (4 bytes at 192).
+    const bool v40 = !bk.movingPlatforms.empty();
+    const bool v39 = v40 || !bk.startSounds.empty();
     const bool v38 = v39 || bk.hasLods;
     const bool v37 = st.compactMeshes > 0;
     const bool v36 = v38 || v37 || bk.hasHeightmaps;
@@ -94,7 +96,8 @@ void writeHeader(BakedExport& bk) {
     const bool v30Header = hasShine || manySkinClips || hasParticles || v33;
     w.u8('S');
     w.u8('P');
-    w.u16(v39                    ? 39
+    w.u16(v40                    ? 40
+          : v39                  ? 39
           : v38                  ? 38
           : v37                  ? kCompactMeshVersion
           : v36                  ? 36
@@ -239,6 +242,10 @@ void writeHeader(BakedExport& bk) {
     }
     if (v39) {
         bk.startSoundTableOffsetPos = w.pos();
+        w.u32(0);
+    }
+    if (v40) {
+        bk.movingPlatformTableOffsetPos = w.pos();
         w.u32(0);
     }
 }

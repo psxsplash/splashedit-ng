@@ -836,7 +836,7 @@ const char* colliderLabel(splash::ColliderKind k);
 // The Platform switch of a static collider, one object or several.
 inline constexpr const char* kPlatformTip =
     "The player can jump onto it and walk off its edges. For raised blocks whose top is wider than twice the player's "
-    "Radius.";
+    "Radius. Moved by a path, an animation or a cutscene, it takes the player along.";
 
 const char* lightKindLabel(splash::LightKind k);
 
