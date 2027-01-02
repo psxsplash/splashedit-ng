@@ -314,6 +314,15 @@ void writeColliders(BakedExport& bk) {
         w.u16(uint16_t(i));
         w.u32(0);
     }
+    // ---- the sides of platforms that move
+    for (const BakedExport::MovingPlatform& p : bk.movingPlatforms) {
+        if (!p.hasSides) continue;
+        writeWorldBox(w, p.sides.min(), p.sides.max(), gte);
+        w.u8(1);
+        w.u8(0xFF);
+        w.u16(bk.exporterOf(p.object));
+        w.u32(0);
+    }
     // ---- and hit boxes, records of the same table with collisionType 0,
     // which an engine without them reads as colliders that do nothing
     for (size_t i = 0; i < exporters.size(); i++) {

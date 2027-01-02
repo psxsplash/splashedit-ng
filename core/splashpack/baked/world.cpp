@@ -368,6 +368,7 @@ void prepareTableCounts(BakedExport& bk) {
         if (e.obj->collider && e.obj->collider->kind == ColliderKind::Dynamic) colliderCount++;
         if (e.obj->hitBox) hitBoxes++;
     }
+    for (const BakedExport::MovingPlatform& p : bk.movingPlatforms) colliderCount += p.hasSides;
     // What psxsplash sizes the scene's UI and collision blocks by (budget.hh).
     ExportStats& st = bk.res.stats;
     st.colliders = colliderCount;

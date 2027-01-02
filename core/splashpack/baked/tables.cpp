@@ -627,9 +627,7 @@ void writeMovingPlatforms(BakedExport& bk) {
     w.u16(uint16_t(bk.movingPlatforms.size()));
     w.u16(0);
     for (const BakedExport::MovingPlatform& p : bk.movingPlatforms) {
-        const auto ex = std::find_if(bk.exporters.begin(), bk.exporters.end(),
-                                     [&](const ExpObject& e) { return e.obj == p.object; });
-        w.u16(ex == bk.exporters.end() ? 0xFFFF : uint16_t(ex - bk.exporters.begin()));
+        w.u16(bk.exporterOf(p.object));
         w.u16(uint16_t(p.firstRegion));
         w.u16(uint16_t(p.regionCount));
         w.u16(0);

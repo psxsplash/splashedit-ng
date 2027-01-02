@@ -149,7 +149,7 @@ std::optional<ExportResult> buildNavMesh(BakedExport& bk) {
     // A platform that moves is no part of the ground: its top is baked on its own.
     std::vector<NavInputObject> movingIn;
     std::vector<const ExpObject*> movingFrom;
-    std::set<std::string> moved;
+    std::set<std::string> moved;  // the engine moves the first object of a name
     auto movedBy = [&](const std::vector<CutsceneTrack>& tracks) {
         for (const CutsceneTrack& t : tracks)
             if (t.type == TrackType::ObjectPosition) moved.insert(t.target);
@@ -165,7 +165,7 @@ std::optional<ExportResult> buildNavMesh(BakedExport& bk) {
                          {},
                          e.mesh->bounds()};
         for (const auto& sm : e.mesh->submeshes) n.triangles.insert(n.triangles.end(), sm.begin(), sm.end());
-        if (n.walkable && n.platform && moved.count(e.obj->name)) {
+        if (moved.erase(e.obj->name) && n.walkable && n.platform) {
             movingIn.push_back(std::move(n));
             movingFrom.push_back(&e);
             continue;
@@ -211,7 +211,15 @@ std::optional<ExportResult> buildNavMesh(BakedExport& bk) {
                                    "wider than twice the player's radius");
             continue;
         }
-        bk.movingPlatforms.push_back({movingFrom[i]->obj, nav.regions.size(), top.regions.size()});
+        BakedExport::MovingPlatform& p = bk.movingPlatforms.emplace_back();
+        p.object = movingFrom[i]->obj;
+        p.firstRegion = nav.regions.size();
+        p.regionCount = top.regions.size();
+        Vec3 lo, hi;
+        worldBox(movingFrom[i]->flat->localToWorld, movingFrom[i]->mesh->bounds(), &lo, &hi);
+        hi.y -= np.maxStepHeight;
+        p.hasSides = hi.y > lo.y;
+        if (p.hasSides) p.sides.setMinMax(lo, hi);
         appendPlatform(nav, std::move(top));
     }
     if (playerObj)
@@ -246,7 +254,12 @@ std::optional<ExportResult> buildNavigation(BakedExport& bk) {
     auto& roomObjs = bk.roomObjs;
     auto& nav = bk.nav;
     ExportStats& st = res.stats;
-    if (const std::vector<Bounds> boxes = roomBoxes(roomObjs); !boxes.empty()) assignRoomsFromBoxes(nav, boxes);
+    if (const std::vector<Bounds> boxes = roomBoxes(roomObjs); !boxes.empty()) {
+        assignRoomsFromBoxes(nav, boxes);
+        // It can go to another room: on it, the engine asks where the camera is.
+        for (const BakedExport::MovingPlatform& p : bk.movingPlatforms)
+            for (size_t i = 0; i < p.regionCount; i++) nav.regions[p.firstRegion + i].roomIndex = 0xFF;
+    }
     if (nav.regions.size() > 65535 || nav.portals.size() > 65535) {
         res.errors.push_back("too many nav regions or portals");
         return res;

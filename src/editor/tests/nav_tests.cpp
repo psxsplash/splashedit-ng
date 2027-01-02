@@ -782,6 +782,17 @@ void testMovingPlatform() {
     CHECK(table % 4 == 0 && u16(b, table) == 1);
     CHECK(u16(b, table + 6) == regionsBefore && u16(b, table + 8) == 1);
 
+    CHECK(r.stats.colliders == still.stats.colliders);  // no higher than a step
+
+    // A tall one has sides, and a second object of its name is part of the floor's bake.
+    scene.objects.back().transform.scale = {3, 2, 3};
+    scene.objects.push_back(scene.objects.back());
+    scene.objects.back().transform.position = {3, 0.1f, 3};
+    b = packOf(scene, r);
+    CHECK(r.ok() && r.stats.colliders == still.stats.colliders + 1);
+    CHECK(u16(b, size_t(u16(b, 192) | u16(b, 194) << 16)) == 1);
+    scene.objects.pop_back();
+
     // Too small to stand on.
     scene.objects.back().transform.scale = {0.5f, 0.2f, 0.5f};
     b = packOf(scene, r);
