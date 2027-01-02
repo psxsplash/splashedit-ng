@@ -449,6 +449,7 @@ void checkMemCard(const MemCardSettings& mc, std::vector<std::string>& errors, s
 
 // psxsplash's sprite pools (SPRITE_MAX_SHEETS, SPRITE_MAX_ANIMS).
 constexpr int kMaxSpriteSheets = 16, kMaxSpriteAnims = 64;
+constexpr size_t kMaxLoadingAnims = 4;  // images that move on a loading screen
 // A sprite sheet texture's size in texels, or nullopt with `error` set when
 // it cannot be read (no texture, missing file).
 struct SpriteTextureSize {
@@ -593,7 +594,7 @@ std::vector<ExportResult> exportBuild(const std::vector<const Scene*>& scenes, c
                                       const std::function<std::filesystem::path(size_t)>& out,
                                       const ExportOptions& options = {});
 
-// The loader pack (psxsplash LoadingScreen, "LP" version 2): the canvas named
+// The loader pack (psxsplash LoadingScreen, "LP" version 2 to 4): the canvas named
 // by scene.settings.loadingCanvas with its image atlases, CLUTs and font
 // sheets, drawn by psxsplash while the scene loads. `out` is the .loading
 // path. With no loadingCanvas nothing is written and an old `out` is removed;
