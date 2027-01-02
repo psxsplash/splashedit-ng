@@ -15,6 +15,9 @@ static std::filesystem::path engineWithNotes(const editor::PlayTools& eff, splas
     if (r.ok()) {
         const std::string versionNote = editor::engineVersionNote(engine, dir());
         if (!versionNote.empty()) r.warnings.push_back(versionNote);
+        const std::string decimals =
+            splash::luaDecimalsNote(r.stats.engine, utf8(engine.filename()), r.stats.luaDecimals);
+        if (!decimals.empty()) r.warnings.push_back(decimals);
     }
     return engine;
 }

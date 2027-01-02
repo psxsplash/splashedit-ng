@@ -46,8 +46,17 @@ static int sink_write(lua_State *L, const void *p, size_t size, void *ud) {
     return sink->writer(p, size, sink->ud);
 }
 
+static int has_fixed(const Proto *p) {
+    int i;
+    for (i = 0; i < p->sizek; i++)
+        if (ttisfixed(&p->k[i])) return 1;
+    for (i = 0; i < p->sizep; i++)
+        if (has_fixed(p->p[i])) return 1;
+    return 0;
+}
+
 int psxlua_compile(const char *source, size_t len, const char *chunkname, int strip, psxlua_writer writer, void *ud,
-                   char *err, size_t errsize) {
+                   int *fixed, char *err, size_t errsize) {
     Source src;
     Sink sink;
     lua_State *L = lua_newstate(alloc, NULL);
@@ -68,6 +77,7 @@ int psxlua_compile(const char *source, size_t len, const char *chunkname, int st
         lua_close(L);
         return 1;
     }
+    *fixed = has_fixed(getproto(L->top - 1));
     sink.writer = writer;
     sink.ud = ud;
     status = luaU_dump(L, getproto(L->top - 1), sink_write, &sink, strip);

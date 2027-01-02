@@ -326,6 +326,8 @@ DiscResult buildDisc(const std::vector<const Scene*>& scenes, const fs::path& pr
             ExportResult& one = all[i];
             checkPreloads(scenes[i]->settings.preloadBanks, banks, one.stats.spuEnd + one.stats.reverbBytes,
                           one.warnings);
+            if (std::string n = luaDecimalsNote(info, utf8(engine.filename()), one.stats.luaDecimals); !n.empty())
+                one.warnings.push_back(std::move(n));
             for (const std::string& m : one.errors) r.exported.errors.push_back(tag + m);
             for (const std::string& m : one.warnings) r.exported.warnings.push_back(tag + m);
             if (i == 0) {

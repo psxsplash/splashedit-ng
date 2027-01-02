@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace splash {
@@ -42,6 +43,9 @@ struct EngineInfo {
     EngineKind kind = EngineKind::NotExe;
     // "probe:net": the build can reach a server over PCDRV tcp:// (psxsplash#121).
     bool pcdrvNet = false;
+    // It loads Lua bytecode with a number with a point in it: bit 25 of the
+    // tag's features. Without it such a script stops with a load error.
+    bool luaDecimals = true;
     // The newest splashpack version it reads, from its "Scene is newer than
     // this engine (splashpack vN" message; none when it predates that check.
     std::optional<int> newestSplashpack;
@@ -67,5 +71,10 @@ struct EngineInfo {
 EngineInfo engineInfo(const std::vector<uint8_t>& exe);
 // From a file; one that cannot be read gives the defaults (NotExe, nothing found).
 EngineInfo engineInfo(const std::filesystem::path& exe);
+
+// What is wrong on this engine, the file called `exe`, with a script that has a
+// number with a point in it (`script`, ExportStats::luaDecimals); empty when
+// nothing is.
+std::string luaDecimalsNote(const EngineInfo& info, const std::string& exe, const std::string& script);
 
 }  // namespace splash

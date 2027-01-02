@@ -112,7 +112,10 @@ splash::ExportResult exportForPlay(const std::vector<const splash::Scene*>& scen
                               one.warnings);
         for (const std::string& m : one.errors) r.errors.push_back(tag + m);
         for (const std::string& m : one.warnings) r.warnings.push_back(tag + m);
-        if (i == 0) r.stats = std::move(one.stats);
+        if (i == 0)
+            r.stats = std::move(one.stats);
+        else if (r.stats.luaDecimals.empty())
+            r.stats.luaDecimals = one.stats.luaDecimals;
     }
     if (r.errors.empty()) {
         const std::string error = writeImage(projectRoot, dir, ds, banks, r);
