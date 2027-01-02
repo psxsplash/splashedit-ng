@@ -667,7 +667,7 @@ void writeParticleTable(BakedExport& bk) {
             w.u8(r.flags);
             for (uint8_t c : r.startColor) w.u8(c);
             for (uint8_t c : r.endColor) w.u8(c);
-            w.u16(0);
+            w.u16(r.endSizePlus1);
             w.u32(r.seed);
         }
         for (size_t i = 0; i < emitters.size(); i++) {

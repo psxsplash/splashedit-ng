@@ -83,7 +83,7 @@ def test_reverb(editor, keep, check):
     SAVE_MID = ['--key', 'ctrl+s', '--wait', '10', '--copy-file', '{scene}@{snap}', '--wait', '2']
 
     # 1. Nothing set: no keys, the scene reports off, no work area on the meter.
-    s, out = run(W(15))
+    s, out = run(W(5) + ['--wait-export'] + W(5))
     check('save alone writes no reverb keys', 'reverb' not in json.dumps(s) and 'cdReverb' not in s['settings'], s['settings'])
     check('the scene reports reverb off, CD off', last(out, r'^reverb: scene ') == 'reverb: scene off cd off', out[-20:])
     m = spu(out)
@@ -91,7 +91,7 @@ def test_reverb(editor, keep, check):
     clips = m[2] if m else 0
 
     # 2. The scene's picker and the CD switch.
-    s, out = run(pick('scene.reverb', 'Hall') + ['--scroll-to', '@scene.cdreverb'] + W(3) + ['--click', '@scene.cdreverb'] + W(15))
+    s, out = run(pick('scene.reverb', 'Hall') + ['--scroll-to', '@scene.cdreverb'] + W(3) + ['--click', '@scene.cdreverb'] + W(5) + ['--wait-export'] + W(5))
     check('picking Hall saves "reverb": "hall"', s['settings'].get('reverb') == 'hall', s['settings'])
     check('the CD switch saves "cdReverb": true', s['settings'].get('cdReverb') is True, s['settings'])
     check('the scene reports hall, CD on', last(out, r'^reverb: scene ') == 'reverb: scene hall cd on', out[-20:])
@@ -100,7 +100,7 @@ def test_reverb(editor, keep, check):
           m[3] == clips + WORK['hall'], m)
 
     # 3. A Room's picker, with the Room selected.
-    s, out = run(pick('obj.rreverb', 'Space echo') + W(15), select='East')
+    s, out = run(pick('obj.rreverb', 'Space echo') + W(5) + ['--wait-export'] + W(5), select='East')
     check('the Room is selected', 'selected: East' in out, [l for l in out if l.startswith('selected')])
     check('picking Space echo saves the room\'s "reverb": "spaceEcho"', (comp(s, 'East', 'room') or {}).get('reverb') == 'spaceEcho',
           comp(s, 'East', 'room'))
@@ -117,7 +117,7 @@ def test_reverb(editor, keep, check):
     check('one Ctrl+Z takes it off', 'start' not in comp(s, 'East', 'room'), comp(s, 'East', 'room'))
 
     # 4. A trigger zone's picker; the largest preset (Delay) sets the reservation.
-    s, out = run(pick('obj.treverb', 'Delay') + W(15), select='Zone')
+    s, out = run(pick('obj.treverb', 'Delay') + W(5) + ['--wait-export'] + W(5), select='Zone')
     check('picking Delay saves the trigger\'s "reverb": "delay"', (comp(s, 'Zone', 'trigger') or {}).get('reverb') == 'delay',
           comp(s, 'Zone', 'trigger'))
     check('the trigger reports it', last(out, r'^reverb: trigger Zone ') == 'reverb: trigger Zone delay', out[-20:])

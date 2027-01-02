@@ -37,9 +37,13 @@ class LiveExport {
     const splash::EngineInfo& engine() const { return m_engine; }
     // The project's songs, stamped on every result's stats.songs the same way.
     void setSongs(const std::vector<splash::SongSize>& songs);
+    // What the game's other scenes need of the engine (BuildFeatures). The RAM
+    // meter's capacity is the game's, as the engine gives away what none needs.
+    void setOtherFeatures(uint32_t features);
 
   private:
     void collect();
+    void stampUnused(splash::ExportResult& r) const;
     double m_settle;
     std::future<splash::ExportResult> m_job;
     unsigned m_jobRev = 0, m_resultRev = 0;
@@ -50,6 +54,7 @@ class LiveExport {
     std::optional<splash::ExportResult> m_result;
     std::optional<splash::ExportResult> m_lastGood;
     splash::EngineInfo m_engine;
+    uint32_t m_otherFeatures = 0;
     std::vector<splash::SongSize> m_songs;
 };
 

@@ -1,4 +1,5 @@
 #include "main_screen/main_screen_internal.h"
+#include "ui/sound_preview.hh"
 
 namespace mainscreen {
 
@@ -299,6 +300,7 @@ void togglePlay(State& st, const editor::Document& doc) {
     p.networkId = !doc.scene().settings.networkId.empty();
     const std::filesystem::path reporter = p.players >= 2 ? linkReporterFile() : std::filesystem::path();
     const std::filesystem::path engine = editor::engineFor(editor::withDefaults(p.tools, p.bundleDir));
+    ui::sound::stop();
     p.build = std::async(std::launch::async, [files = std::move(files), open = openSceneFile(doc), scene = doc.scene(),
                                               root = doc.projectRoot(), reporter, engine] {
         splash::ExportResult r = exportBuild(files, open, scene, root, playDir(), reporter);

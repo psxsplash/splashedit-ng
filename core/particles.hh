@@ -30,6 +30,8 @@ constexpr uint32_t kBumpBytes = 40;      // one TexturedQuad fragment per drawn 
 constexpr uint16_t kNoObject = 0xFFFF;
 constexpr uint8_t kNoAnim = 0xFF;
 constexpr uint8_t kFlagLoop = 1, kFlagAutoplay = 2;
+constexpr uint8_t kFlagBlend = 4;  // semi-transparent, in the GPU blend mode of the next two bits
+constexpr int kBlendModeShift = 3;
 constexpr uint16_t kSplashpackVersion = 32;
 
 // What the console's heap gives the pool when the scene loads: one block.
@@ -51,6 +53,7 @@ struct Record {
     uint16_t duration = 0;
     uint16_t gameObject = kNoObject;
     uint16_t size = 1;
+    uint16_t endSizePlus1 = 0;  // 0 = size throughout
     uint8_t sheet = 0, anim = kNoAnim, cell = 0, flags = 0;
     std::array<uint8_t, 3> startColor{128, 128, 128}, endColor{128, 128, 128};
     uint32_t seed = 1;
@@ -97,6 +100,7 @@ void spawn(const Record& r, State& e);
 void play(const Record& r, State& e);
 void tick(const Record& r, State& e);
 uint8_t colorAt(uint8_t start, uint8_t end, uint16_t age, uint16_t lifetime);
+int sizeAt(const Record& r, uint16_t age);  // 20.12 world
 uint8_t animCell(uint8_t firstFrame, uint8_t frameCount, uint8_t frameDuration, bool loop, uint16_t age);
 
 // A fresh state for the record (its pool allocated, origin = its pos), played

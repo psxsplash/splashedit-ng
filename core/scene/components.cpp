@@ -260,6 +260,8 @@ json writeParticles(const ParticleEmitterComponent& p) {
               {"loop", p.loop},
               {"autoplay", p.autoplay},
               {"duration", p.duration}};
+    if (p.endSize) j["endSize"] = *p.endSize;
+    if (p.blend != Blend::Opaque) j["blend"] = enumTo(p.blend, kBlends);
     putExtras(j, p.extra);
     return j;
 }

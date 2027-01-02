@@ -70,6 +70,18 @@ TEST(EngineInfo, stampedFeaturesAndHeap) {
     CHECK(!splash::engineInfo(stamped(1, ~kPcdrvNetBit, "probe:net")).pcdrvNet);
     const EngineInfo info = splash::engineInfo(stamped(0));
     CHECK(info.heapStart == kHeapStart && info.heapTop == kHeapEnd);
+    // An engine whose boot logo goes to the heap says how much that is.
+    CHECK(info.givenBack == 0 && info.ramCapacity() == kHeapEnd - kHeapStart);
+    std::vector<uint8_t> exe = stamped(0);
+    put(exe, kBlock + 0x3c, 48744, 4);
+    CHECK(splash::engineInfo(exe).ramCapacity() == kHeapEnd - kHeapStart + 48744);
+    // And what a game gets for a feature it doesn't use: its bit number << 24 | bytes.
+    put(exe, kBlock + 0x40, 26 << 24 | 14632, 4);
+    put(exe, kBlock + 0x44, 1 << 24 | 39856, 4);
+    const EngineInfo gives = splash::engineInfo(exe);
+    CHECK(gives.ramCapacity() == kHeapEnd - kHeapStart + 48744 && gives.optional.size() == 2);
+    CHECK(gives.ramCapacity(splash::kFeatureMusic) == kHeapEnd - kHeapStart + 48744 + 14632);
+    CHECK(gives.ramCapacity(splash::kOptionalFeatures) == kHeapEnd - kHeapStart + 48744 + 14632 + 39856);
 }
 
 // A script with a number with a point needs an engine that says it loads them.

@@ -43,7 +43,7 @@ void prepareCanvases(BakedExport& bk) {
             if (const bool tri = e.type == UIElementType::Triangle;
                 e.type == UIElementType::Image || (tri && !(e.texture.empty() && e.sheet.empty())))
                 res.stats.uiImages.push_back({canvases[ci].name, e.name, e.sheet, e.cell, tri});
-    // A sheet that a blended image shows a cell of gets STP on its texels, as
+    // A sheet that a blended image or particle shows a cell of gets STP on its texels, as
     // its own Semi-transparent option would: the image shares the sheet's
     // texture, and opaque sprites, tiles and images of it ignore STP.
     blendedSheet.assign(scene.spriteSheets.size(), false);
@@ -52,6 +52,12 @@ void prepareCanvases(BakedExport& bk) {
             if (const int si = uiSheets[ci][ei];
                 si >= 0 && size_t(si) < blendedSheet.size() && canvases[ci].elements[ei].blend != UIBlend::Opaque)
                 blendedSheet[size_t(si)] = true;
+    for (const FlatObject& fo : bk.flat) {
+        if (!fo.activeInHierarchy || !fo.object->active || !fo.object->particles) continue;
+        if (fo.object->particles->blend == Blend::Opaque) continue;
+        for (size_t i = 0; i < scene.spriteSheets.size(); i++)
+            if (scene.spriteSheets[i].name == fo.object->particles->sheet) blendedSheet[i] = true;
+    }
 }
 
 std::optional<ExportResult> convertSpriteSheets(BakedExport& bk) {

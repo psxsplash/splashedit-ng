@@ -293,7 +293,8 @@ std::string buildFailure(const std::string& what, const splash::ExportResult& bu
 // exports `scene` as scene `index` into dir/next, moves its files over
 // dir/scene_<index>.*, rewrites dir/psxsplash.bin (splash::writePcdrvImage; the
 // archive loader rereads its index on the flag), then bumps the flag; the
-// other scenes' files are left as they are. A failed export leaves the
+// other scenes' files are left as they are. A scene that needs a feature the
+// running game gave to the heap is an error. A failed export leaves the
 // running scene's files alone.
 bool writeReloadFlag(const std::filesystem::path& dir, unsigned generation);
 splash::ExportResult reloadForPlay(const splash::Scene& scene, const std::filesystem::path& projectRoot,

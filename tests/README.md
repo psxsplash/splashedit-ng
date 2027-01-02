@@ -372,6 +372,7 @@ inspector's Source row for Ogg and MP3 clips.
 
     python3 -m pytest cli/test_audioformat.py --cli <splashpack-cli>
     xvfb-run -a python3 -m pytest tests/gui/test_audiofile.py --editor <splashedit> [--keep ogg.png]
+    xvfb-run -a python3 -m pytest tests/gui/test_audiolisten.py --editor <splashedit> [--keep listen.png]
 
 ## Cutscenes
 

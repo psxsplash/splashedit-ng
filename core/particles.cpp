@@ -63,10 +63,13 @@ Record particleRecord(const std::string& name, const ParticleEmitterComponent& p
     r.duration = clampU16(pe.duration * kTicksPerSecond, 0);
     r.gameObject = gameObject;
     r.size = clampU16(pe.size * unit, 1);
+    if (pe.endSize) r.endSizePlus1 = clampU16(*pe.endSize * unit + 1, 1);
     r.sheet = sheet;
     r.anim = anim;
     r.cell = uint8_t(std::clamp(pe.cell, 0, 255));
     r.flags = uint8_t((pe.loop ? kFlagLoop : 0) | (pe.autoplay ? kFlagAutoplay : 0));
+    // Blend counts opaque too, the GPU's four modes come after it in the same order.
+    if (pe.blend != Blend::Opaque) r.flags |= uint8_t(kFlagBlend | (int(pe.blend) - 1) << kBlendModeShift);
     for (size_t i = 0; i < 3; i++) {
         r.startColor[i] = tintByte(pe.startColor[i]);
         r.endColor[i] = tintByte(pe.endColor[i]);
@@ -123,6 +126,11 @@ void tick(const Record& r, State& e) {
         e.accum -= 65536;
         spawn(r, e);
     }
+}
+
+int sizeAt(const Record& r, uint16_t age) {
+    if (r.endSizePlus1 == 0 || r.lifetime == 0) return r.size;
+    return int(r.size) + (int(r.endSizePlus1) - 1 - int(r.size)) * int(age) / int(r.lifetime);
 }
 
 uint8_t colorAt(uint8_t start, uint8_t end, uint16_t age, uint16_t lifetime) {

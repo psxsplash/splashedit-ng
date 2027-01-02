@@ -30,7 +30,7 @@ HEADER = [  # (name, fmt) in order, 196 bytes (v40); 192 in v39; 188 in v38; 184
     ("fogRGB", "3B"), ("fogDensity", "B"), ("renderFlags", "B"), ("roomCount", "H"), ("portalCount", "H"),
     ("roomTriRefCount", "H"), ("cutsceneCount", "H"), ("roomCellCount", "H"), ("cutsceneTableOffset", "I"),
     ("uiCanvasCount", "H"), ("uiFontCount", "B"), ("videoMode", "B"), ("uiTableOffset", "I"),
-    ("pixelDataOffset", "I"), ("animationCount", "H"), ("roomPortalRefCount", "H"),
+    ("unusedFeatures", "I"), ("animationCount", "H"), ("roomPortalRefCount", "H"),
     ("animationTableOffset", "I"), ("skinnedMeshCount", "H"), ("agentCount", "H"), ("skinTableOffset", "I"),
     ("memcardTableOffset", "I"), ("streamTableOffset", "I"), ("spriteTableOffset", "I"),
     ("spriteSheetCount", "H"), ("spriteAnimCount", "H"), ("sceneHash", "I"), ("tilemapTableOffset", "I"),

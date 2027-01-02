@@ -150,7 +150,8 @@ MonoAudio loadAudioMono(const std::filesystem::path& file) {
     return a;
 }
 
-std::vector<int16_t> loadCdAudio(const std::filesystem::path& file) {
+// At `rate`, or with 0 at the file's, which goes there.
+static std::vector<int16_t> loadStereoAt(const std::filesystem::path& file, int& rate) {
     Interleaved d = decodeInterleaved(file);
     const size_t frames = size_t(d.frames);
     MonoAudio ch[2];
@@ -159,7 +160,7 @@ std::vector<int16_t> loadCdAudio(const std::filesystem::path& file) {
         ch[c].rate = int(d.rate);
         ch[c].samples.resize(frames);
         for (size_t i = 0; i < frames; i++) ch[c].samples[i] = d.samples[i * d.channels + src];
-        if (ch[c].rate != kCdRate) ch[c] = resample(ch[c], kCdRate);
+        if (rate > 0 && ch[c].rate != rate) ch[c] = resample(ch[c], rate);
     }
     std::vector<int16_t> l = toPcm16(ch[0].samples), r = toPcm16(ch[1].samples);
     std::vector<int16_t> out(l.size() * 2);
@@ -167,7 +168,18 @@ std::vector<int16_t> loadCdAudio(const std::filesystem::path& file) {
         out[2 * i] = l[i];
         out[2 * i + 1] = r[i];
     }
+    if (rate <= 0) rate = int(d.rate);
     return out;
+}
+
+std::vector<int16_t> loadCdAudio(const std::filesystem::path& file) {
+    int rate = kCdRate;
+    return loadStereoAt(file, rate);
+}
+
+std::vector<int16_t> loadStereo(const std::filesystem::path& file, int& rate) {
+    rate = 0;
+    return loadStereoAt(file, rate);
 }
 
 AudioFileInfo audioFileInfo(const std::filesystem::path& file) {
@@ -310,6 +322,15 @@ std::vector<int16_t> decodeSpuAdpcm(const std::vector<uint8_t>& adpcm) {
             old = s;
         }
     }
+    return out;
+}
+
+std::vector<int16_t> consoleSound(MonoAudio a, int rate, bool trim, bool loop) {
+    if (trim) trimLeadingSilence(a);
+    const std::vector<int16_t> pcm = toPcm16(resample(a, rate).samples);
+    std::vector<int16_t> out = decodeSpuAdpcm(encodeSpuAdpcm(pcm, loop));
+    out.erase(out.begin(), out.begin() + std::ptrdiff_t(kSamplesPerBlock));
+    out.resize((pcm.size() + kSamplesPerBlock - 1) / kSamplesPerBlock * kSamplesPerBlock);
     return out;
 }
 

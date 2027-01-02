@@ -41,7 +41,7 @@ def last(lines, prefix):
 
 
 names = ('s_particles', 'obj.ptsheet', 'obj.ptanim', 'obj.ptcell', 'obj.ptrate', 'obj.ptburst', 'obj.ptlife', 'obj.ptvel.y',
-         'obj.ptspread.x', 'obj.ptgrav', 'obj.ptstart', 'obj.ptend', 'obj.ptsize', 'obj.ptmax', 'obj.ptloop', 'obj.ptauto',
+         'obj.ptspread.x', 'obj.ptgrav', 'obj.ptstart', 'obj.ptend', 'obj.ptsize', 'obj.ptendsize', 'obj.ptblend', 'obj.ptmax', 'obj.ptloop', 'obj.ptauto',
          'obj.ptcost', 'obj.ptlua')
 
 
@@ -89,7 +89,7 @@ def test_particles(editor, check):
     check('the section and its controls are drawn', all(n in rects for n in names), [n for n in names if n not in rects])
     check('the particles line reports the saved emitter',
           last(lines, 'particles: Fountain') == 'particles: Fountain sheet spark anim - cell 1 rate 24 burst 0 life 1.5 vel 0,2.6,0 '
-          'spread 0.7,0.4,0.4 gravity 3.5 start #ffcc80 end #590d00 size 0.3 max 40 loop on autoplay on pool 1156',
+          'spread 0.7,0.4,0.4 gravity 3.5 start #ffcc80 end #590d00 size 0.3 blend 0 max 40 loop on autoplay on pool 1156',
           last(lines, 'particles: Fountain'))
     # 24 a second for 1.5 s: at tick 120 the pool holds the last 90 ticks' 36 (core/particles.hh, as the console).
     pv = last(lines, 'particle preview: Fountain')
@@ -143,6 +143,15 @@ def test_particles(editor, check):
               ' max 50 loop off autoplay off pool 1436'), last(lines, 'particles: Fountain'))
     check('the meter takes the bigger pool', last(lines, 'statusbar: particles').startswith(
           'statusbar: particles emitters 2 max 98 pool 2816 bump 3920 '), last(lines, 'statusbar: particles'))
+    objs, lines, rects, shot, project = run('blend', 'Fountain', typed('obj.ptendsize', '0') + click('obj.ptblend') +
+                                            click('obj.ptblend/Add'))
+    pe = comp(objs, 'Fountain') or {}
+    check('End size and Blend are saved', pe.get('endSize') == 0 and pe.get('blend') == 'add' and
+          ' size 0.3 to 0 blend 2 max ' in last(lines, 'particles: Fountain'), (pe, last(lines, 'particles: Fountain')))
+    objs, lines, rects, shot, project = run('same', 'Fountain', typed('obj.ptendsize', '0.3'),
+                                            edit=lambda s: [c.update(endSize=0.1) for o in s['objects'] if o['name'] == 'Fountain'
+                                                            for c in o['components'] if c['type'] == 'particles'])
+    check('an End size the same as Size is no key', 'endSize' not in (comp(objs, 'Fountain') or {'endSize': 0}), comp(objs, 'Fountain'))
     objs, lines, rects, shot, project = run('undo', 'Fountain', typed('obj.ptrate', '5') + ['--key', 'ctrl+z'] + W(4))
     check('Ctrl+Z puts the rate back', (comp(objs, 'Fountain') or {}).get('rate') == 24, comp(objs, 'Fountain'))
 

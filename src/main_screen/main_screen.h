@@ -18,6 +18,7 @@
 #include "disc.hh"
 #include "editor/about_view.hh"
 #include "editor/asset_browser_view.hh"
+#include "editor/build_features.hh"
 #include "editor/debugger_view.hh"
 #include "editor/frame_view.hh"
 #include "editor/hardware.hh"
@@ -211,6 +212,7 @@ struct State {
     // The build Play boots, for the meters (LiveExport::setEngine); looked at once a second.
     editor::EngineInfoCache engineInfo;
     editor::SongSizes songSizes;
+    editor::BuildFeatures buildFeatures;
     double engineCheckedAt = -1e9;
 
     // Play (F5): export, then pcsx-redux.

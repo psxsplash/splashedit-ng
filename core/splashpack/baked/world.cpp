@@ -40,6 +40,7 @@ std::optional<ExportResult> loadScriptsAndAudio(BakedExport& bk) {
         if (fo.object->interactable) interactables.push_back(&fo);
         if (fo.object->agent) {
             agents.push_back(&fo);
+            res.stats.features |= kFeatureAgents;
             // The skin's clips as baked above, for the plays-once warning.
             std::vector<AgentClipLoop> loaded;
             for (const SkinOut& so : skins)
@@ -150,6 +151,7 @@ std::optional<ExportResult> loadScriptsAndAudio(BakedExport& bk) {
                 for (std::string& w :
                      timelineEventRefWarnings(p, tableRefs(src, "TimelineEvents"), scene.timelineEvents))
                     res.warnings.push_back(std::move(w));
+            res.stats.features |= luaFeatures(src);
             luaSources.push_back(src);
             if (options.luaBytecode) {
                 // A path's host runs its own script first, on the same lines,

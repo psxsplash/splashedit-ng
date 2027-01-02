@@ -209,7 +209,8 @@ inline std::vector<RamPart> ramParts(const ExportStats& s) {
 inline Budget ramBudget(const ExportStats& s) {
     size_t used = 0;
     for (const RamPart& p : ramParts(s)) used += p.bytes;
-    return {used, std::max<size_t>(1, s.engine.ramCapacity())};  // 1: Budget's least, as fraction() divides
+    return {used,
+            std::max<size_t>(1, s.engine.ramCapacity(s.unusedFeatures))};  // 1: Budget's least, as fraction() divides
 }
 
 // True when the scene does not fit and would without its per-object cost:

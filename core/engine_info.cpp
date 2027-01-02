@@ -28,10 +28,13 @@ typedef PCSX::BinStruct::Field<PCSX::BinStruct::UInt16, TYPESTRING("OldestSplash
 typedef PCSX::BinStruct::Field<PCSX::BinStruct::UInt16, TYPESTRING("NewestSplashpackVersion")> NewestSplashpackVersion;
 typedef PCSX::BinStruct::Field<PCSX::BinStruct::UInt32, TYPESTRING("OT_SIZE")> OT_SIZE;
 typedef PCSX::BinStruct::Field<PCSX::BinStruct::UInt32, TYPESTRING("BUMP_SIZE")> BUMP_SIZE;
+typedef PCSX::BinStruct::Field<PCSX::BinStruct::UInt32, TYPESTRING("GivenBack")> GivenBack;
+typedef PCSX::BinStruct::RepeatedField<PCSX::BinStruct::UInt32, TYPESTRING("Optional"), 16> Optional;
 
 typedef PCSX::BinStruct::Struct<TYPESTRING("InfoBlock"), Signature, Version, BlockLength, HeapStart, HeapEnd,
                                 StackReserve, Reserved, Id, TagVersion, LoaderKind, Reserved2, FeatureBits,
-                                OldestSplashpackVersion, NewestSplashpackVersion, OT_SIZE, BUMP_SIZE>
+                                OldestSplashpackVersion, NewestSplashpackVersion, OT_SIZE, BUMP_SIZE, GivenBack,
+                                Optional>
     InfoBlock;
 
 EngineInfo engineInfoLegacy(const std::vector<uint8_t>& exe) {
@@ -94,6 +97,10 @@ EngineInfo engineInfo(const std::vector<uint8_t>& exe) {
     info.heapStart = infoBlock.get<HeapStart>().value;
     info.heapTop = infoBlock.get<HeapEnd>().value;  // the stack reserve is already out
     info.newestSplashpack = infoBlock.get<NewestSplashpackVersion>().value;
+    info.givenBack = infoBlock.get<GivenBack>().value;  // 0 in an older engine's
+    // Bit number << 24 | bytes; an older engine has zeros there too.
+    for (const auto& o : infoBlock.get<Optional>().value)
+        if (const uint32_t v = o.value; v) info.optional.push_back({1u << (v >> 24 & 31), v & 0xffffff});
 
     return info;
 }
@@ -103,6 +110,24 @@ EngineInfo engineInfo(const std::filesystem::path& exe) {
     if (!in) return {};
     const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     return engineInfo(bytes);
+}
+
+std::string featureNames(uint32_t features) {
+    static constexpr std::pair<uint32_t, const char*> kNames[] = {{kFeatureAgents, "agents"},
+                                                                  {kFeatureCutscene, "cutscenes and animations"},
+                                                                  {kFeatureMemCard, "the memory card"},
+                                                                  {kFeatureMovie, "movies"},
+                                                                  {kFeatureMusic, "songs"},
+                                                                  {kFeatureNet, "networking"},
+                                                                  {kFeatureParticles, "particles"},
+                                                                  {kFeatureShadows, "shadows"},
+                                                                  {kFeatureSkin, "skinned meshes"},
+                                                                  {kFeatureSprites, "sprites and tilemaps"},
+                                                                  {kFeatureTerrain, "terrain"}};
+    std::string out;
+    for (const auto& [bit, name] : kNames)
+        if (features & bit) out += (out.empty() ? "" : ", ") + std::string(name);
+    return out;
 }
 
 std::string luaDecimalsNote(const EngineInfo& info, const std::string& exe, const std::string& script) {

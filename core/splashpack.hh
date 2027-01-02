@@ -7,6 +7,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -28,6 +29,9 @@ struct ExportOptions {
     // its project path (Play, for the engine's Lua breakpoints). Costs pack
     // bytes; disc builds leave it off.
     bool luaDebugInfo = false;
+    // A scene of a game that runs already (Play's live edit): what that game gave
+    // away, ExportStats::unusedFeatures. A scene that needs some of it is an error.
+    std::optional<uint32_t> unusedFeatures;
     // Build everything but write no files; ExportResult::stats still fills in.
     bool dryRun = false;
 };
@@ -58,6 +62,9 @@ constexpr int kMaxSpawnPools = 64;
 constexpr int kMaxSpawnPoolCopies = 255;
 // Objects one pack holds: the header counts them in a u16.
 constexpr int kMaxObjects = 65535;
+// Where the splashpack header has the word of unused features. 0 in a pack
+// written alone: the engine keeps everything.
+constexpr size_t kHeaderUnusedFeatures = 100;
 // Splashpack header byte after the fog density (psxsplash renderFlags).
 constexpr uint8_t kRenderFlagEdgeFade = 1;
 // Bits 1-4: the scene's reverb preset (core/reverb.hh), bit 7: CD music feeds
@@ -192,6 +199,10 @@ struct ExportStats {
     // The first script with a number with a point in it (compileLua), which the
     // engine has to know (EngineInfo::luaDecimals); empty when there is none.
     std::string luaDecimals;
+    // Of kOptionalFeatures, what this scene needs, and what the whole game
+    // doesn't. exportBuild sets the second and writes it into every pack: the
+    // engine gives those features' memory to the heap.
+    uint32_t features = 0, unusedFeatures = 0;
     // The project's songs. The export leaves this empty; who shows the meters fills it in.
     std::vector<SongSize> songs;
 
@@ -577,6 +588,7 @@ ExportResult exportSplashpack(const Scene& scene, const std::filesystem::path& p
 // than one scene, scene 0 is written with the per-field largest of the build
 // (its stats' own* fields then say what it had alone); a single scene is
 // written as exportSplashpack writes it.
+// Each pack's word of unused features is set last, as it is the same in all.
 std::vector<ExportResult> exportBuild(const std::vector<const Scene*>& scenes, const std::filesystem::path& projectRoot,
                                       const std::function<std::filesystem::path(size_t)>& out,
                                       const ExportOptions& options = {});

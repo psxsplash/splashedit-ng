@@ -13,6 +13,12 @@ from support.discimage import engine, edc
 # Stand-in engines: a PS-X EXE header and the file-name format each loader
 # carries (psxsplash src/storage/fileloader.cpp).
 # EDC: CRC-32 polynomial 0xD8018001, reflected, bit at a time.
+def with_unused(alone, built):
+    """A scene's own export with the header's word of features the game doesn't use (bytes 100..103), which a
+    build writes and an export alone leaves 0."""
+    return alone[:100] + built[100:104] + alone[104:]
+
+
 def bcd(v):
     return (v // 10) * 16 + v % 10
 
@@ -156,6 +162,8 @@ def test_disc(cli, tmp_path, check, courtyard_copy):
             e = sub.get(name)
             want = open(ref[:-len('.splashpack')] + ext, 'rb').read()
             got = e and user[e[0] * 2048:e[0] * 2048 + e[1]]
+            if got and ext == '.splashpack':
+                want = with_unused(want, got)
             check(name.decode() + ' = export with Lua bytecode', got == want, e)
             if e:
                 last = e[0] + max(1, (e[1] + 2047) // 2048) - 1
@@ -234,7 +242,8 @@ def test_disc(cli, tmp_path, check, courtyard_copy):
         check('the two scenes are different packs', packs.get(0) and packs.get(1) and packs[0] != packs[1])
         # Scene 0 is its own export but for the header's ordering table and bump
         # allocator (bytes 148..155), which are the larger of the two scenes' own.
-        lone = [open(f, 'rb').read() for f in (ref, ref1)]
+        lone = [with_unused(open(f, 'rb').read(), packs.get(0) or bytes(104)) for f in (ref, ref1)]
+        check('a word of unused features', lone[0][100:104] != bytes(4), lone[0][100:104])
         sizes = [struct.unpack_from('<II', p, 148) for p in lone]
         most = tuple(max(a, b) for a, b in zip(*sizes))
         p0 = packs.get(0) or b''

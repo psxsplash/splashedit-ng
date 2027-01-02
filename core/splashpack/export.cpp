@@ -156,6 +156,27 @@ std::vector<ExportResult> exportBuild(const std::vector<const Scene*>& scenes, c
         res[0].stats.ownOrderingTableSize = ownOt;
         res[0].stats.ownBumpAllocatorSize = ownBump;
     }
+    uint32_t used = 0;
+    for (const ExportResult& r : res) {
+        if (!r.ok()) return res;
+        used |= r.stats.features;
+    }
+    const uint32_t unused = options.unusedFeatures.value_or(kOptionalFeatures & ~used);
+    if (used & unused) {
+        res[0].errors.push_back("the game that runs started without " + featureNames(used & unused) +
+                                ", which it needs now: stop it and press Play again");
+        return res;
+    }
+    for (size_t i = 0; i < scenes.size(); ++i) {
+        res[i].stats.unusedFeatures = unused;
+        if (options.dryRun) continue;
+        std::fstream f(out(i), std::ios::binary | std::ios::in | std::ios::out);
+        const char word[4] = {char(unused), char(unused >> 8), char(unused >> 16), char(unused >> 24)};
+        f.seekp(kHeaderUnusedFeatures);
+        f.write(word, sizeof word);
+        f.close();
+        if (!f) res[i].errors.push_back("cannot write " + out(i).string());
+    }
     return res;
 }
 

@@ -462,7 +462,9 @@ struct ParticleEmitterComponent {
     float gravity = 2.0f;
     std::array<float, 3> startColor{0.5f, 0.5f, 0.5f};
     std::array<float, 3> endColor{0.5f, 0.5f, 0.5f};
-    float size = 0.25f;     // metres, the billboard's width (its height follows the cell)
+    float size = 0.25f;            // metres, the billboard's width (its height follows the cell)
+    std::optional<float> endSize;  // at the end of the life; unset = size throughout
+    Blend blend = Blend::Opaque;
     int maxParticles = 32;  // the pool, allocated when the scene loads
     bool loop = true;
     bool autoplay = true;

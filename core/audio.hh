@@ -31,6 +31,8 @@ inline constexpr int kCdRate = 44100;
 // kept. Each channel is resampled (resample()) when the clip's rate is not
 // 44100. Throws like loadAudioMono.
 std::vector<int16_t> loadCdAudio(const std::filesystem::path& file);
+// The same at the file's own rate, which goes to `rate`.
+std::vector<int16_t> loadStereo(const std::filesystem::path& file, int& rate);
 
 // A clip's rate, channels and length. An MP3 is decoded to count its frames.
 struct AudioFileInfo {
@@ -61,5 +63,10 @@ size_t spuAdpcmBytes(size_t samples, bool loop);
 
 // Decode SPU-ADPCM back to PCM (for measuring the encoder).
 std::vector<int16_t> decodeSpuAdpcm(const std::vector<uint8_t>& adpcm);
+
+// What a voice of the SPU plays of the clip, at `rate`: trimmed, resampled and
+// put through ADPCM as export does, without the silent leading block. A
+// multiple of 28 samples.
+std::vector<int16_t> consoleSound(MonoAudio a, int rate, bool trim, bool loop);
 
 }  // namespace splash

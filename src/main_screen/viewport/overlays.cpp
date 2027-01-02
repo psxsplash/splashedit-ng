@@ -278,6 +278,14 @@ const SheetTex* sheetTexture(const editor::Document& doc, const splash::SpriteSh
 }
 }  // namespace
 
+// The GPU's blend modes that add, for particles; 50% is the vertex alpha's work.
+static void particleBlend(const ImDrawList*, const ImDrawCmd* cmd) {
+    const auto blend = splash::Blend(reinterpret_cast<uintptr_t>(cmd->UserCallbackData));
+    gl::glBlendEquationSeparate_(blend == splash::Blend::Subtract ? GL_FUNC_REVERSE_SUBTRACT : GL_FUNC_ADD,
+                                 GL_FUNC_ADD);
+    gl::glBlendFuncSeparate_(GL_SRC_ALPHA, GL_ONE, GL_ZERO, GL_ONE);
+}
+
 void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 mn, ImVec2 sz,
                      const editor::Document& doc, const std::vector<splash::FlatObject>& shown) {
     namespace P = splash::particles;
@@ -295,6 +303,7 @@ void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 
         ImVec2 uv0, uv1;
         ImU32 col;
         unsigned tex;
+        splash::Blend blend;
     };
     std::vector<Quad> quads;
     std::set<std::string> seen;
@@ -381,15 +390,17 @@ void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 
         }
         const SheetTex* st = sheetTexture(doc, *sit);
         const int cols = st && st->width >= sit->cellW ? st->width / sit->cellW : 1;
-        const float wM = float(r.size) * gte / 4096.f, hM = wM * float(sit->cellH) / float(sit->cellW);
-        const viewport::Vec3 rx{right.x * wM * 0.5f, right.y * wM * 0.5f, right.z * wM * 0.5f};
-        const viewport::Vec3 uy{up.x * hM * 0.5f, up.y * hM * 0.5f, up.z * hM * 0.5f};
         ImRect box(ImVec2(FLT_MAX, FLT_MAX), ImVec2(-FLT_MAX, -FLT_MAX));
         int drawn = 0;
         const P::State& state = driven ? pv.posed : pv.state;
         uint32_t slot = state.head;
         for (uint16_t k = 0; k < state.count; k++, slot = slot + 1 >= r.maxParticles ? 0 : slot + 1) {
             const P::Particle& p = state.particles[slot];
+            const int width = P::sizeAt(r, p.age);
+            if (width == 0) continue;
+            const float wM = float(width) * gte / 4096.f, hM = wM * float(sit->cellH) / float(sit->cellW);
+            const viewport::Vec3 rx{right.x * wM * 0.5f, right.y * wM * 0.5f, right.z * wM * 0.5f};
+            const viewport::Vec3 uy{up.x * hM * 0.5f, up.y * hM * 0.5f, up.z * hM * 0.5f};
             const float s = gte / 16777216.f;
             const splash::Vec3 wpos{float(p.pos[0]) * s, -float(p.pos[1]) * s, float(p.pos[2]) * s};
             const viewport::Vec3 c = toGl(wpos);
@@ -415,7 +426,11 @@ void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 
             }
             auto ch = [&](uint8_t a, uint8_t b) { return std::min(255, 2 * int(P::colorAt(a, b, p.age, r.lifetime))); };
             q.col = IM_COL32(ch(r.startColor[0], r.endColor[0]), ch(r.startColor[1], r.endColor[1]),
-                             ch(r.startColor[2], r.endColor[2]), 255);
+                             ch(r.startColor[2], r.endColor[2]),
+                             pe.blend == splash::Blend::Half         ? 128
+                             : pe.blend == splash::Blend::AddQuarter ? 64
+                                                                     : 255);
+            q.blend = pe.blend;
             for (const ImVec2& pt : q.p) box.Add(pt);
             quads.push_back(q);
             drawn++;
@@ -433,7 +448,9 @@ void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 
     // Runs of one texture go under one filter switch (one draw call).
     for (size_t i = 0; i < quads.size();) {
         size_t j = i;
-        while (j < quads.size() && quads[j].tex == quads[i].tex) j++;
+        while (j < quads.size() && quads[j].tex == quads[i].tex && quads[j].blend == quads[i].blend) j++;
+        const bool adds = quads[i].blend != splash::Blend::Opaque && quads[i].blend != splash::Blend::Half;
+        if (adds) dl->AddCallback(particleBlend, reinterpret_cast<void*>(uintptr_t(quads[i].blend)));
         if (quads[i].tex) {
             ui::addTextureImages(dl, [&] {
                 for (size_t k = i; k < j; k++) {
@@ -446,6 +463,7 @@ void particleOverlay(State& st, ImDrawList* dl, viewport::Ps1View& view, ImVec2 
             for (size_t k = i; k < j; k++)
                 dl->AddQuadFilled(quads[k].p[0], quads[k].p[1], quads[k].p[2], quads[k].p[3], quads[k].col);
         }
+        if (adds) dl->AddCallback(ImDrawCallback_ResetRenderState, nullptr);
         i = j;
     }
 }
