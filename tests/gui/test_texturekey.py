@@ -7,14 +7,15 @@
 import json, os, shutil, subprocess, tempfile
 from support import TESTS as here
 from support.editor import run_editor
-from support.png import read_png_rgb, write_png_rgb_px
+from support.png import read_png_rows, write_png_rgb_px
 
 W = ['--wait', '5']
 
 
 def magentas(shot):
     """Magenta pixels, at any brightness, in the Scene view (left of the inspector)."""
-    w, h, rows = read_png_rgb(shot)
+    rows = read_png_rows(shot)
+    h, w = len(rows), len(rows[0])
     return sum(1 for y in range(80, h - 260) for x in range(300, w - 420)
                for r, g, b in [rows[y][x]] if g < 12 and r > 60 and abs(r - b) < 12)
 
