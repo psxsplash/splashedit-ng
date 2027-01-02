@@ -326,6 +326,25 @@ void particlesSection(ObjectInspector& cx) {
                   pe.endColor, false);
         number("ptsize", "Size", "The billboard's width in metres; its height follows the cell's shape.", pe.size, "m",
                "ptsize", 0.01f, 20, [](splash::Object& ob, float v) { ob.particles->size = v; });
+        number("ptendsize", "End size",
+               "The width at the end of its life; it changes evenly from Size. The same as Size: it keeps its size.",
+               pe.endSize.value_or(pe.size), "m", "ptendsize", 0, 20, [](splash::Object& ob, float v) {
+                   ob.particles->endSize = v == ob.particles->size ? std::nullopt : std::optional<float>(v);
+               });
+        {
+            const ImRect bRow =
+                row("lptblend", "Blend",
+                    "How a particle mixes with what is behind it. 50% (half) averages the two. Add brightens what is "
+                    "behind it, Subtract darkens it, Add 25% adds a quarter of the colour. With these three, a "
+                    "particle fades out when its end colour is black.");
+            nameRect("obj.ptblend", bRow);
+            const char* const labels[5] = {"Opaque", "50% (half)", "Add", "Subtract", "Add 25%"};
+            const int cur = int(pe.blend);
+            const int pick = dropdownMenu("obj.ptblend", bRow, nullptr, labels[cur],
+                                          {labels[0], labels[1], labels[2], labels[3], labels[4]}, cur);
+            if (pick >= 0 && pick != cur)
+                doc.edit(path, [pick](splash::Object& ob) { ob.particles->blend = splash::Blend(pick); });
+        }
         number(
             "ptmax", "Max particles",
             "The pool the console sets aside when the scene loads; spawns past it are dropped.", float(pe.maxParticles),
@@ -379,8 +398,10 @@ void particlesSection(ObjectInspector& cx) {
                    " vel " + fmtShort(pe.velocity.x) + "," + fmtShort(pe.velocity.y) + "," + fmtShort(pe.velocity.z) +
                    " spread " + fmtShort(pe.spread.x) + "," + fmtShort(pe.spread.y) + "," + fmtShort(pe.spread.z) +
                    " gravity " + fmtShort(pe.gravity) + " start " + hs + " end " + he + " size " + fmtShort(pe.size) +
-                   " max " + std::to_string(pe.maxParticles) + " loop " + (pe.loop ? "on" : "off") + " autoplay " +
-                   (pe.autoplay ? "on" : "off") + " pool " + std::to_string(pool));
+                   (pe.endSize ? " to " + fmtShort(*pe.endSize) : std::string()) + " blend " +
+                   std::to_string(int(pe.blend)) + " max " + std::to_string(pe.maxParticles) + " loop " +
+                   (pe.loop ? "on" : "off") + " autoplay " + (pe.autoplay ? "on" : "off") + " pool " +
+                   std::to_string(pool));
         sectionEnd(top);
     } else {
         report("particles", std::string());

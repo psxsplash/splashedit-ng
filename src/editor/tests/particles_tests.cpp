@@ -53,6 +53,22 @@ static void testParticles() {
         const std::optional<std::vector<splash::Object>> rt = splash::readObjectsText(splash::writeObjectsText({o}));
         CHECK(rt && rt->size() == 1 && (*rt)[0].particles && (*rt)[0].particles->maxParticles == 32 &&
               (*rt)[0].particles->rate == 10 && ((*rt)[0].particles->velocity == splash::Vec3{0, 2, 0}));
+        // The end size and the blend: in the file only when set, in the record as the console reads them.
+        const splash::Mat34 at = splash::Mat34::trs({0, 0, 0}, {0, 0, 0, 1}, {1, 1, 1});
+        CHECK(splash::writeObjectsText({o}).find("endSize") == std::string::npos &&
+              splash::writeObjectsText({o}).find("blend") == std::string::npos);
+        o.particles->size = 1;
+        P::Record rec = P::particleRecord("New", *o.particles, at, 100, 0, P::kNoAnim, P::kNoObject);
+        CHECK(rec.endSizePlus1 == 0 && P::sizeAt(rec, 30) == 41 && !(rec.flags & P::kFlagBlend));
+        o.particles->endSize = 0;
+        o.particles->blend = splash::Blend::Subtract;
+        const auto opt = splash::readObjectsText(splash::writeObjectsText({o}));
+        CHECK(opt && (*opt)[0].particles->endSize == 0.f && (*opt)[0].particles->blend == splash::Blend::Subtract &&
+              (*opt)[0].particles->extra.empty());
+        rec = P::particleRecord("New", *o.particles, at, 100, 0, P::kNoAnim, P::kNoObject);
+        CHECK(rec.endSizePlus1 == 1 && P::sizeAt(rec, 0) == 41 && P::sizeAt(rec, 90) == 0);
+        CHECK((rec.flags & P::kFlagBlend) && (rec.flags >> P::kBlendModeShift & 3) == 2);
+        CHECK(!splash::readObjectsText(R"([{"name":"X","components":[{"type":"particles","endSize":-1}]}])"));
         // Out of range values are refused when the file is read.
         CHECK(!splash::readObjectsText(R"([{"name":"X","components":[{"type":"particles","lifetime":0}]}])"));
         CHECK(!splash::readObjectsText(R"([{"name":"X","components":[{"type":"particles","maxParticles":0}]}])"));

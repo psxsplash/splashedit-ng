@@ -330,6 +330,8 @@ Object readObject(const json& j) {
                     for (int i = 0; i < 3; i++)
                         (key[0] == 's' ? pe.startColor : pe.endColor)[size_t(i)] = f(c[key].at(size_t(i)));
             pe.size = c.value("size", pe.size);
+            if (c.contains("endSize")) pe.endSize = f(c["endSize"]);
+            if (c.contains("blend")) pe.blend = enumFrom(c["blend"], kBlends);
             pe.maxParticles = c.value("maxParticles", pe.maxParticles);
             pe.loop = c.value("loop", pe.loop);
             pe.autoplay = c.value("autoplay", pe.autoplay);
@@ -339,6 +341,7 @@ Object readObject(const json& j) {
             if (pe.burst < 0) fail(at + "burst must be 0 or more");
             if (!(pe.lifetime > 0)) fail(at + "lifetime must be more than 0");
             if (!(pe.size > 0)) fail(at + "size must be more than 0");
+            if (pe.endSize && !(*pe.endSize >= 0)) fail(at + "endSize must be 0 or more");
             if (pe.maxParticles < 1) fail(at + "maxParticles must be 1 or more");
             if (pe.cell < 0) fail(at + "cell must be 0 or more");
             if (!(pe.duration >= 0)) fail(at + "duration must be 0 or more");
