@@ -386,7 +386,9 @@ Sprite.Count(): integer
 Particles.Find(name: string): EmitterId?
 Particles.Play(emitter: string|EmitterId)
 Particles.Stop(emitter: string|EmitterId)
+Particles.StopAll()
 Particles.Clear(emitter: string|EmitterId)
+Particles.ClearAll()
 Particles.Burst(emitter: string|EmitterId, count: number)
 Particles.IsPlaying(emitter: string|EmitterId): boolean
 Particles.Count(emitter: string|EmitterId): integer
