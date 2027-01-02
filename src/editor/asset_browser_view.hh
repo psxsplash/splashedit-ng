@@ -149,6 +149,7 @@ class AssetBrowser {
     std::map<std::string, Thumb> m_thumbs;
     int m_thumbLoads = 0;  // this frame's, capped
 
+    std::string m_soundError;  // the last one in the status bar
     std::vector<Request> m_requests;
 };
 

@@ -38,6 +38,7 @@
 #include "main_screen/main_screen.h"
 #include "ui/brand.h"
 #include "ui/file_dialog.h"
+#include "ui/sound_preview.hh"
 #include "ui/splash.h"
 #include "ui/theme.h"
 #include "ui/ui_scale.hh"
@@ -731,6 +732,7 @@ int main(int argc, char** argv) {
         ui::textEditNewFrame();
         ui::interactiveRects().clear();
         ui::namedRects().clear();
+        ui::sound::update();
         // The splash hides the editor until it starts fading out.
         state.maximized =
             args.assumeMaximized || (SDL_GetWindowFlags(SDL_GL_GetCurrentWindow()) & SDL_WINDOW_MAXIMIZED) != 0;
@@ -777,6 +779,7 @@ int main(int argc, char** argv) {
             std::printf("popups open: %s\n", ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId) ? "yes" : "no");
             std::printf("game attached: %s\n", state.play.cons[0].game.attached() ? "yes" : "no");
             std::printf("status: %s\n", state.notice.c_str());
+            std::printf("sound: %s\n", ui::sound::state().c_str());
             std::printf("unsaved changes: %s\n", doc.dirty() ? "yes" : "no");
             {
                 const splash::Object* sel = doc.selection() ? doc.object(*doc.selection()) : nullptr;
@@ -840,6 +843,7 @@ int main(int argc, char** argv) {
 
     for (auto& c : state.play.cons) c.emu.stop();
     if (state.play.relay) state.play.relay->stop();
+    ui::sound::stop();
     splash::shutdown();
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplSDL3_Shutdown();

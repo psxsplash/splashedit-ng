@@ -1,4 +1,5 @@
 #include "main_screen/inspector/sections/sections.h"
+#include "ui/sound_preview.hh"
 
 namespace mainscreen {
 
@@ -230,6 +231,34 @@ void audioSection(ObjectInspector& cx) {
             text(dl, ImVec2(ir.Min.x, ty + lineH), f.regular, type::body, color::textDim, out.c_str());
             audioLine = "audio: source " + std::to_string(ai->rate) + " " + sec + " " + std::to_string(ai->channels) +
                         " adpcm " + bound + std::to_string(bytes);
+            const ui::sound::Settings how{a.sampleRate, a.trimLeadingSilence, a.loop,
+                                          a.playOnStart ? float(a.defaultVolume) / 128 : 1.0f};
+            std::string key = "object";
+            for (int i : path) key += "/" + std::to_string(i);
+            const std::filesystem::path file = doc.resolve(a.clip);
+            ui::sound::keep(key, file, how);
+            const ImRect pr = row("lalisten", "Listen",
+                                  "Plays the clip as export makes it, with the sample rate, the sound chip's "
+                                  "compression and the settings below. Near, Far and the reverb are not in it.");
+            const ImVec2 at(pr.Min.x, pr.GetCenter().y - (size::field + 6) * 0.5f);
+            const bool on = ui::sound::playing(key);
+            const std::string why = ui::sound::error(key);
+            float bw = 0;
+            if (button("aplay", at, on ? icon::square : icon::play, on ? "Stop" : "Play", ButtonKind::Secondary, &bw,
+                       on             ? "Stop the clip."
+                       : !why.empty() ? why.c_str()
+                                      : "Play the clip from its start.")) {
+                if (on)
+                    ui::sound::stop();
+                else
+                    ui::sound::play(key, file, how);
+            }
+            nameRect("obj.aplay", ImRect(at, at + ImVec2(bw, size::field + 6)));
+            if (!why.empty()) {
+                const float wx = at.x + bw + space::sm;
+                text(dl, ImVec2(wx, centerY(f.regular, type::body, pr.Min.y, pr.Max.y)), f.regular, type::body,
+                     color::warn, fit(f.regular, type::body, why, pr.Max.x - wx).c_str());
+            }
         }
         std::string typed;
         const ImRect nr = row("laname", "Name", "What scripts play it by, as in Audio.Play(\"name\").");

@@ -27,6 +27,27 @@ void testAudioSizes() {
     }
 }
 
+// The inspector's Play button: a clip as a voice of the console plays it.
+void testConsoleSound() {
+    splash::MonoAudio a;
+    a.rate = 44100;
+    a.samples.assign(4410, 0.f);  // 0.1 s of silence, then 0.1 s of a 441 Hz tone
+    for (int i = 0; i < 4410; i++) a.samples.push_back(0.5f * float(std::sin(i * 2 * 3.14159265358979 * 441 / 44100)));
+    for (bool loop : {false, true}) {
+        const std::vector<int16_t> s = splash::consoleSound(a, 22050, false, loop);
+        CHECK(s.size() == (4410 + 27) / 28 * 28);
+        int64_t worst = 0;
+        for (size_t i = 2205 + 100; i < 4410 - 100; i++) {
+            const double want = 16383 * std::sin(double(i - 2205) * 2 * 3.14159265358979 * 441 / 22050);
+            worst = std::max<int64_t>(worst, std::llabs(int64_t(s[i]) - int64_t(want)));
+        }
+        CHECK(worst < 400);
+    }
+    // Trimmed, it starts 4 ms before the tone.
+    CHECK(splash::consoleSound(a, 22050, true, false).size() == (2205 + 88 + 27) / 28 * 28);
+    CHECK(splash::consoleSound({{}, 44100}, 22050, true, true).empty());
+}
+
 // A 16-bit PCM WAV with `frames` frames of `channels` channels at `rate`.
 static void writeWav16(const fs::path& p, int rate, int channels, uint32_t frames) {
     std::ofstream out(p, std::ios::binary);
@@ -185,5 +206,6 @@ void testAudioFormats() {
 }
 
 TEST(Audio, testAudioSizes) { testAudioSizes(); }
+TEST(Audio, testConsoleSound) { testConsoleSound(); }
 TEST(Audio, testWavInfo) { testWavInfo(); }
 TEST(Audio, testAudioFormats) { testAudioFormats(); }

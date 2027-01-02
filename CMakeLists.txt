@@ -414,6 +414,7 @@ add_executable(splashedit
     src/ui/brand.cpp
     src/ui/theme.cpp
     src/ui/splash.cpp
+    src/ui/sound_preview.cpp
     src/ui/widgets/basic.cpp
     src/ui/widgets/edit.cpp
     src/ui/widgets/number.cpp

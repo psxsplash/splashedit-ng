@@ -13,6 +13,7 @@
 #include "editor/project.hh"
 #include "gl.h"
 #include "ui/icons.h"
+#include "ui/sound_preview.hh"
 #include "ui/texture_image.h"
 #include "ui/theme.h"
 #include "ui/widgets.h"
@@ -251,7 +252,10 @@ void AssetBrowser::files(ImDrawList* dl, ImRect r, editor::Document& doc) {
     editor::AssetFilter filter{m_folder, m_query, m_types};
     const std::vector<const AssetEntry*> items = editor::filterAssets(m_index, filter);
     m_shown.clear();
-    for (const AssetEntry* e : items) m_shown.push_back(e->path);
+    for (const AssetEntry* e : items) {
+        m_shown.push_back(e->path);
+        ui::sound::keep("file/" + e->path);
+    }
     // A rename whose file has gone or scrolled out of the list ends.
     if (!m_renaming.empty() && std::find(m_shown.begin(), m_shown.end(), m_renaming) == m_shown.end())
         m_renaming.clear();
@@ -312,10 +316,38 @@ void AssetBrowser::files(ImDrawList* dl, ImRect r, editor::Document& doc) {
                 ImVec2(inner.Min.x + col * (kTileW + kGap) + kTileW, inner.Min.y + row * itemH - m_scroll + kTileH));
         if (ir.Max.y < r.Min.y || ir.Min.y > r.Max.y) continue;
         ImGui::PushID(e.path.c_str());
+        // An audio file's Play button. It comes before the tile, which then leaves the mouse to it.
+        const bool audio = e.type == AssetType::Audio;
+        const std::string soundKey = "file/" + e.path;
+        const ImVec2 playAt = m_list ? ImVec2(ir.Max.x - 300 - space::sm - 10, ir.GetCenter().y)
+                                     : ImVec2(ir.GetCenter().x + kThumb * 0.5f - 10, ir.Min.y + 8 + kThumb - 10);
+        const bool sounding = audio && ui::sound::playing(soundKey);
+        Hit play;
+        bool overPlay = false;
+        if (audio) {
+            const ImRect full(playAt - ImVec2(10, 10), playAt + ImVec2(10, 10));
+            ImRect pr = full;
+            pr.ClipWith(r);
+            play = interact("play", pr);
+            nameRect("assets.play/" + e.path, full);
+            overPlay = pr.Contains(io.MousePos);
+            if (play.clicked) {
+                m_soundError.clear();
+                if (sounding)
+                    ui::sound::stop();
+                else
+                    ui::sound::play(soundKey, absPath(doc.projectRoot(), e.path));
+            }
+            if (play.hovered) tooltip(sounding ? "Stop" : "Play the file");
+            if (const std::string why = ui::sound::error(soundKey); !why.empty() && why != m_soundError) {
+                m_soundError = why;
+                notice(e.name + ": " + why, true);
+            }
+        }
         ImRect hitR = ir;
         hitR.ClipWith(r);
         Hit h = interact("item", hitR);
-        const bool hovered = ImGui::IsItemHovered() && hoverArea;
+        const bool hovered = ImGui::IsItemHovered() && hoverArea && !overPlay;
         overItem = overItem || hovered;
         itemInput(e, ir, hovered);
         const bool selected = e.path == m_selected;
@@ -343,10 +375,11 @@ void AssetBrowser::files(ImDrawList* dl, ImRect r, editor::Document& doc) {
                      typeColor(e.type), typeIcon(e.type));
             }
             nameX = x + 26;
-            nameField = ImRect(ImVec2(nameX - 4, ir.Min.y + 1), ImVec2(cType - space::sm, ir.Max.y - 1));
+            const float nameEnd = audio ? playAt.x - 10 : cType;
+            nameField = ImRect(ImVec2(nameX - 4, ir.Min.y + 1), ImVec2(nameEnd - space::sm, ir.Max.y - 1));
             if (!renaming)
                 text(dl, ImVec2(nameX, centerY(f.regular, type::body, ir.Min.y, ir.Max.y)), f.regular, type::body,
-                     color::text, fit(f.regular, type::body, e.name, cType - nameX - space::md).c_str());
+                     color::text, fit(f.regular, type::body, e.name, nameEnd - nameX - space::md).c_str());
             text(dl, ImVec2(cType, centerY(f.regular, type::label, ir.Min.y, ir.Max.y)), f.regular, type::label,
                  color::textDim, editor::assetTypeName(e.type));
             if (e.type != AssetType::Folder) {
@@ -395,6 +428,13 @@ void AssetBrowser::files(ImDrawList* dl, ImRect r, editor::Document& doc) {
                      meta.c_str());
             }
         }
+        if (audio) {
+            dl->AddCircleFilled(playAt, 10, play.hovered ? color::accent : color::field, 20);
+            dl->AddCircle(playAt, 10, sounding ? color::accent : color::border, 20);
+            const char* glyph = sounding ? icon::square : icon::play;
+            const ImVec2 gs = measure(f.medium, 11, glyph);
+            text(dl, playAt - gs * 0.5f, f.medium, 11, play.hovered ? color::text : typeColor(e.type), glyph);
+        }
         if (renaming) {
             if (m_renameStart) {
                 beginTextEdit("rename", stemOf(e));
@@ -409,7 +449,7 @@ void AssetBrowser::files(ImDrawList* dl, ImRect r, editor::Document& doc) {
                 m_renaming.clear();
             }
         }
-        if (h.hovered && !m_dragging) {
+        if (h.hovered && !overPlay && !m_dragging) {
             std::string tip = e.path;
             if (e.type != AssetType::Folder)
                 tip += "\n" + std::string(editor::assetTypeName(e.type)) + ", " + editor::sizeLabel(e.size);
