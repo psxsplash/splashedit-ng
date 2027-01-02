@@ -123,6 +123,7 @@ add_library(splashcore STATIC
     navregion.cpp
     walkin.cpp
     rooms.cpp
+    spu_voice.cpp
     splashpack/agent.cpp
     splashpack/baked.cpp
     splashpack/baked/features.cpp

@@ -9,7 +9,7 @@ from support.script import W, click, click_inview, typed_inview
 
 
 def test_audiolisten(editor, keep, check):
-    def run(args, select='Sound', driver='dummy', seconds=20, **fields):
+    def run(args, select='Sound', driver='dummy', seconds=20, reverb=None, **fields):
         project, scene, s = courtyard_with_sound()
         with wave.open(os.path.join(project, 'audio', 'noise.wav'), 'wb') as w:
             w.setnchannels(1)
@@ -20,6 +20,7 @@ def test_audiolisten(editor, keep, check):
                                                         'sampleRate': 11025, 'loop': False, 'defaultVolume': 100,
                                                         'trimLeadingSilence': False, **fields}]))
         s['objects'].append(obj('Other', (1, 0.5, 1), []))
+        if reverb: s['settings']['reverb'] = reverb
         json.dump(s, open(scene, 'w', encoding='utf-8'), indent=2)
         shot = os.path.join(project, 'shot.png')
         r = launch([editor, '--size', '1600x960', '--project', project, '--select', select] + W(10) + args + ['--screenshot', shot],
@@ -56,6 +57,12 @@ def test_audiolisten(editor, keep, check):
     check('one sound at a time', sound.startswith('playing object/'), sound)
     sound, _, _, _ = run(TILE + W(30) + ['--click', '@assets.tree/textures'] + W(5))
     check('leaving the folder stops it', sound == 'silent', sound)
+
+    # The scene's reverb, for a clip that is sent to it.
+    sound, _, _, _ = run(PLAY + W(90), reverb='hall')
+    check('it plays with the scene\'s reverb', sound.endswith(' at 11025 reverb 5'), sound)
+    sound, _, _, _ = run(PLAY + W(90), reverb='hall', reverbSend=False)
+    check('not when Reverb send is off', sound.endswith(' at 11025'), sound)
 
     # Two seconds of sound end by themselves, a loop doesn't.
     sound, _, _, _ = run(PLAY + W(400), seconds=2)

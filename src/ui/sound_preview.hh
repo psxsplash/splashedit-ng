@@ -9,7 +9,8 @@ namespace ui::sound {
 
 // How an Audio clip component plays its file. With rate 0 the file plays as it is.
 struct Settings {
-    int rate = 0;  // Hz; resampled to it and through the SPU's ADPCM, as export does
+    int rate = 0;    // Hz; resampled to it and through the SPU's ADPCM, as export does, then played by a voice of it
+    int reverb = 0;  // a preset of core/reverb.hh
     bool trim = false;
     bool loop = false;
     float gain = 1;

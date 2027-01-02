@@ -9,9 +9,11 @@
 #include <memory>
 #include <optional>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "audio.hh"
+#include "spu_voice.hh"
 
 namespace ui::sound {
 namespace {
@@ -24,10 +26,13 @@ constexpr auto kTail = std::chrono::milliseconds(150);
 
 // Filled by the decoding thread, which may outlive the sound.
 struct Job {
-    std::vector<int16_t> samples;
-    int rate = 0, channels = 1;
+    std::vector<int16_t> samples;  // stereo, when there is no voice
+    std::unique_ptr<splash::SpuVoice> voice;
+    size_t frames = 0;
+    int rate = 0;
     std::string error;
     std::atomic<bool> done{false};
+    std::atomic<bool> over{false};  // the voice has played it all
 };
 
 struct Sound {
@@ -53,23 +58,28 @@ void decode(Job& j, const std::filesystem::path& file, const Settings& s) {
     try {
         if (s.rate > 0) {
             j.rate = s.rate;
-            j.samples = splash::consoleSound(splash::loadAudioMono(file), s.rate, s.trim, s.loop);
+            std::vector<int16_t> samples = splash::consoleSound(splash::loadAudioMono(file), s.rate, s.trim, s.loop);
+            j.frames = samples.size();
+            j.voice = std::make_unique<splash::SpuVoice>(std::move(samples), s.rate, s.loop, s.reverb);
         } else {
-            j.channels = 2;
             j.samples = splash::loadStereo(file, j.rate);
+            j.frames = j.samples.size() / 2;
         }
-        if (j.samples.empty()) j.error = "The file has no sound in it.";
+        if (!j.frames) j.error = "The file has no sound in it.";
     } catch (const std::exception& e) {
         j.error = e.what();
     }
 }
 
 // SDL's audio thread, with the stream locked.
-void SDLCALL repeat(void* job, SDL_AudioStream* stream, int additional, int) {
-    const std::vector<int16_t>& s = static_cast<const Job*>(job)->samples;
-    const int bytes = int(s.size() * sizeof(int16_t));
-    for (int put = 0; put < additional; put += bytes)
-        if (!SDL_PutAudioStreamData(stream, s.data(), bytes)) return;
+void SDLCALL render(void* job, SDL_AudioStream* stream, int additional, int) {
+    Job& j = *static_cast<Job*>(job);
+    int16_t stereo[2 * 256];
+    for (int put = 0; put < additional && !j.voice->done(); put += int(sizeof stereo)) {
+        j.voice->render(stereo, 256);
+        if (!SDL_PutAudioStreamData(stream, stereo, int(sizeof stereo))) return;
+    }
+    if (j.voice->done()) j.over = true;
 }
 
 void fail(const std::string& why) {
@@ -81,12 +91,12 @@ void fail(const std::string& why) {
 void start(Sound& p) {
     Job& j = *p.job;
     static const bool ready = SDL_InitSubSystem(SDL_INIT_AUDIO);
-    const SDL_AudioSpec spec{SDL_AUDIO_S16, j.channels, j.rate};
+    const SDL_AudioSpec spec{SDL_AUDIO_S16, 2, j.voice ? 44100 : j.rate};
     if (ready) p.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr);
     if (!p.stream) return fail(std::string("No sound device: ") + SDL_GetError());
     SDL_SetAudioStreamGain(p.stream, p.settings.gain);
-    if (p.settings.loop) {
-        SDL_SetAudioStreamGetCallback(p.stream, repeat, &j);
+    if (j.voice) {
+        SDL_SetAudioStreamGetCallback(p.stream, render, &j);
     } else {
         SDL_PutAudioStreamData(p.stream, j.samples.data(), int(j.samples.size() * sizeof(int16_t)));
         SDL_FlushAudioStream(p.stream);
@@ -153,7 +163,7 @@ void update() {
         if (!p.job->error.empty()) return fail(p.job->error);
         return start(p);
     }
-    if (p.settings.loop || SDL_GetAudioStreamAvailable(p.stream) > 0) return;
+    if ((p.job->voice && !p.job->over) || SDL_GetAudioStreamAvailable(p.stream) > 0) return;
     if (!p.emptySince) p.emptySince = Clock::now();
     if (Clock::now() - *p.emptySince > kTail) stop();
 }
@@ -162,8 +172,8 @@ std::string state() {
     if (!g_sound) return g_error.empty() ? "silent" : "failed " + g_failedKey + ": " + g_error;
     if (!g_sound->stream) return "loading " + g_sound->key;
     const Job& j = *g_sound->job;
-    return "playing " + g_sound->key + " " + std::to_string(j.samples.size() / size_t(j.channels)) + " at " +
-           std::to_string(j.rate);
+    return "playing " + g_sound->key + " " + std::to_string(j.frames) + " at " + std::to_string(j.rate) +
+           (g_sound->settings.reverb ? " reverb " + std::to_string(g_sound->settings.reverb) : std::string());
 }
 
 }  // namespace ui::sound
