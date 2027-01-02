@@ -555,8 +555,8 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
                     rows.y += texturePreview(m_texPreview, dl, x0 + space::sm, x1 - space::sm, rows.y, doc, e.texture,
                                              e.bitDepth, e.cutout) +
                               space::sm;
-                    rows.y += textureKeyRow(dl, x0 + space::sm, x1 - space::sm, rows.y, doc, e.texture,
-                                            "ui.texkey", &m_texPreview);
+                    rows.y += textureKeyRow(dl, x0 + space::sm, x1 - space::sm, rows.y, doc, e.texture, "ui.texkey",
+                                            &m_texPreview);
                     if (!e.cutout && editor::textureSettings(doc, e.texture).settings.transparent) {
                         text(dl, ImVec2(x0 + space::sm, rows.y), f.regular, type::caption, color::warn,
                              "Needs Cutout: without it these texels are drawn.");

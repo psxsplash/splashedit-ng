@@ -109,8 +109,7 @@ bool AssetIndex::scan(const fs::path& project) {
         // reports for a folder can move by a few milliseconds between two
         // scans of an unchanged tree. What a folder holds is compared
         // through its own entries.
-        const bool timeMoved =
-            a.type != AssetType::Folder && (a.mtime != b.mtime || a.settingsTime != b.settingsTime);
+        const bool timeMoved = a.type != AssetType::Folder && (a.mtime != b.mtime || a.settingsTime != b.settingsTime);
         changed = a.path != b.path || a.size != b.size || timeMoved || a.type != b.type || a.madeBy != b.madeBy;
     }
     if (!changed) return false;

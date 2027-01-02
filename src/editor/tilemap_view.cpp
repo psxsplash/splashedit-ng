@@ -86,7 +86,7 @@ const TilesetImage& tilesetImage(const editor::Document& doc) {
     if (si < 0) return img;
     const splash::SpriteSheet& sheet = doc.scene().spriteSheets[size_t(si)];
     if (sheet.texture.empty() || sheet.cellW < 1 || sheet.cellH < 1) return img;
-    const editor::TexturePreviewKey key{doc.projectRoot() / fromUtf8(sheet.texture), sheet.bitDepth, true, {}, {},
+    const editor::TexturePreviewKey key{doc.projectRoot() / fromUtf8(sheet.texture),     sheet.bitDepth, true, {}, {},
                                         editor::textureSettings(doc, sheet.texture).text};
     previewer.request(key);
     std::shared_ptr<const editor::TexturePreview> pv = previewer.latest();

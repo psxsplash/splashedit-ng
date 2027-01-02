@@ -553,8 +553,9 @@ static void spriteSheetsSection(State& st, ImDrawList* dl, editor::Document& doc
             static unsigned tex = 0, texGen = ~0u;
             static std::string timingKey;
             static double startAt = 0;
-            const editor::TexturePreviewKey key{doc.projectRoot() / fromUtf8(cur.texture), cur.bitDepth, true, {}, {},
-                                                editor::textureSettings(doc, cur.texture).text};
+            const editor::TexturePreviewKey key{
+                doc.projectRoot() / fromUtf8(cur.texture),     cur.bitDepth, true, {}, {},
+                editor::textureSettings(doc, cur.texture).text};
             std::shared_ptr<const editor::TexturePreview> pv;
             if (!cur.texture.empty() && sz.error.empty()) {
                 previewer.request(key);

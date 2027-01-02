@@ -223,11 +223,10 @@ static void testMoveOutputsOut() {
     const editor::AssetOp op = editor::moveOutputsOut(doc, index, "game.scene", {"models/crate.obj"});
     CHECK(op.error.empty() && op.references == 2 && op.scenes == std::vector<std::string>{"other.scene"});
     const auto after = files();
-    CHECK(names(after) ==
-          (std::vector<std::string>{"game.scene", "meshes/crate/Crate_2.mesh", "meshes/crate/crate.mesh",
-                                    "models/crate.obj", "models/crate.obj.import.json", "models/crate_old.png",
-                                    "other.scene", "textures/crate/crate_0.png",
-                                    "textures/crate/crate_0.png.texture.json"}));
+    CHECK(names(after) == (std::vector<std::string>{
+                              "game.scene", "meshes/crate/Crate_2.mesh", "meshes/crate/crate.mesh", "models/crate.obj",
+                              "models/crate.obj.import.json", "models/crate_old.png", "other.scene",
+                              "textures/crate/crate_0.png", "textures/crate/crate_0.png.texture.json"}));
     CHECK(!fs::exists(proj / "models/crate"));
     CHECK(doc.object({0})->mesh->mesh == "meshes/crate/Crate_2.mesh");
     CHECK(splash::loadScene(proj / "other.scene").objects[0].mesh->mesh == "meshes/crate/crate.mesh");

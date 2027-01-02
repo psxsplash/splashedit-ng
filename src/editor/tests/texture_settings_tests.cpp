@@ -74,7 +74,7 @@ void testTextureKeyConversion() {
                 wrong += frame != (wordAt(t, x, y) == 0);
             }
         CHECK(holes == 60 && wrong == 0);
-        CHECK(wordAt(t, 2, 1) == 0x8000);                         // real black
+        CHECK(wordAt(t, 2, 1) == 0x8000);                              // real black
         CHECK(wordAt(t, 1, 1) == splash::packVram(31, 0, 31, false));  // one step off the key
     }
 

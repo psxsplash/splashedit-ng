@@ -462,10 +462,10 @@ struct Gen {
                 const BlockSpec* vs = v ? findBlockSpec(v->op) : nullptr;
                 std::string k = key(b, at);
                 Expr e = input(b, 0, at);
-                const bool notWhole = v && vs &&
-                                      (vs->kind == K::Boolean || v->op == "text" || v->op == "join" || v->op == "my_name" ||
-                                       v->op.rfind("position_", 0) == 0 ||
-                                       (v->op == "number" && e.s.find('.') != std::string::npos));
+                const bool notWhole =
+                    v && vs &&
+                    (vs->kind == K::Boolean || v->op == "text" || v->op == "join" || v->op == "my_name" ||
+                     v->op.rfind("position_", 0) == 0 || (v->op == "number" && e.s.find('.') != std::string::npos));
                 if (notWhole) error(at, "only whole numbers can be remembered");
                 line(out, depth, "Persist.Set(" + k + ", " + e.s + ")");
             } else if (op == "move_by" || op == "go_to") {

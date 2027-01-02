@@ -119,9 +119,9 @@ float textureKeyRow(ImDrawList* dl, float x0, float x1, float y, editor::Documen
             g_draft.name = name;
         }
         ImGui::SetNextItemWidth(220);
-        if (ImGui::ColorPicker3("##texkeywheel", g_draft.c,
-                                ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_DisplayHex |
-                                    ImGuiColorEditFlags_NoAlpha))
+        if (ImGui::ColorPicker3(
+                "##texkeywheel", g_draft.c,
+                ImGuiColorEditFlags_NoSidePreview | ImGuiColorEditFlags_DisplayHex | ImGuiColorEditFlags_NoAlpha))
             g_draft.edited = true;
         nameRect(name + ".wheel", ImRect(ImGui::GetItemRectMin(), ImGui::GetItemRectMax()));
         done = ImGui::IsItemDeactivated();

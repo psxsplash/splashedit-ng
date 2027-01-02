@@ -72,8 +72,8 @@ float texturePreview(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
                      const std::vector<uint16_t>& sharedPalette, bool sidecar) {
     Fonts& f = fonts();
     const float top = y;
-    editor::TexturePreviewKey key{doc.resolve(texPath), depth, cutout, sharedPalette, {},
-                                  editor::textureSettings(doc, texPath).text};
+    editor::TexturePreviewKey key{doc.resolve(texPath), depth, cutout,
+                                  sharedPalette,        {},    editor::textureSettings(doc, texPath).text};
     // A sidecar does not apply to a texture on a palette group's shared CLUT.
     const bool paletted = sidecar && sharedPalette.empty() && depth != splash::BitDepth::Bpp16;
     if (paletted) {

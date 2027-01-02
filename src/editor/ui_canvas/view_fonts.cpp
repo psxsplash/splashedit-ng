@@ -260,8 +260,7 @@ void CanvasView::fontsSection(ImDrawList* dl, float x0, float x1, float* yp, edi
             ImGui::EndPopup();
         }
         popMenuStyle();
-        if (bitmap)
-            rows.y += textureKeyRow(dl, x0 + space::sm, x1 - space::sm, rows.y, doc, uf.bitmap, id + ".texkey");
+        if (bitmap) rows.y += textureKeyRow(dl, x0 + space::sm, x1 - space::sm, rows.y, doc, uf.bitmap, id + ".texkey");
 
         if (!bitmap) {
             ImRect zf = rows.row("lfsize", "Size", "Pixels per em the TTF/OTF is rasterised at, 4 to 64.");

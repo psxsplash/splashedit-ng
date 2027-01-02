@@ -253,7 +253,7 @@ struct SheetTex {
 const SheetTex* sheetTexture(const editor::Document& doc, const splash::SpriteSheet& sheet) {
     static std::map<std::string, SheetTex> cache;
     if (sheet.texture.empty()) return nullptr;
-    const editor::TexturePreviewKey key{doc.projectRoot() / fromUtf8(sheet.texture), sheet.bitDepth, true, {}, {},
+    const editor::TexturePreviewKey key{doc.projectRoot() / fromUtf8(sheet.texture),     sheet.bitDepth, true, {}, {},
                                         editor::textureSettings(doc, sheet.texture).text};
     SheetTex& t = cache[sheet.texture + "/" + std::to_string(int(sheet.bitDepth))];
     if (!t.previewer) t.previewer = new editor::TexturePreviewer;
