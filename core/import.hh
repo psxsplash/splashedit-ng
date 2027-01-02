@@ -179,6 +179,8 @@ std::filesystem::path importSettingsPath(const std::filesystem::path& model);
 // The settings in `model`'s sidecar, the defaults when it has none. Throws
 // std::runtime_error when the sidecar cannot be read.
 ImportSettings loadImportSettings(const std::filesystem::path& model);
+// What its file holds.
+std::string importSettingsText(const ImportSettings& settings);
 // Writes `model`'s sidecar. Throws std::runtime_error on failure.
 void saveImportSettings(const std::filesystem::path& model, const ImportSettings& settings);
 

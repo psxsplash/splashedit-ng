@@ -111,8 +111,17 @@ void testFontGreyLevels() {
             binary = binary && at(b1, x, y) == int(stored.pixels[size_t(47 - y) * 256 + size_t(x)].a > 0.5f);
     CHECK(binary && b1.advances == g.advances && b1.clut == pal && !b1.grey && b1.vramRows() == 48 && g.grey &&
           g.vramRows() == 49);
-    // The top-row ink still warns for a binary font (psxsplash#56), not a grey one.
-    CHECK(b1.warnings.size() == 1 && b1.warnings[0].find("psxsplash#56") != std::string::npos);
+    // psxsplash writes the white CLUT over the first 8 texels. In cells of 8 that
+    // is the space, in narrower ones '!' too, so those fonts bring the palette
+    // along, below the sheet (psxsplash#56).
+    CHECK(b1.warnings.empty() && !b1.ownClut());
+    bf.glyphWidth = 4;
+    const splash::FontSheet narrow = splash::buildFont(bf, project);
+    bf.glyphWidth = 8;
+    const std::vector<uint8_t> nb = narrow.vramBytes(), np = narrow.packed4bpp();
+    CHECK(!narrow.grey && narrow.ownClut() && narrow.vramRows() == narrow.height + 1 && nb.size() == np.size() + 32 &&
+          std::equal(np.begin(), np.end(), nb.begin()) && nb[np.size()] == 0 && nb[np.size() + 2] == 0xFF &&
+          nb[np.size() + 3] == 0x7F);
     std::vector<uint8_t> oldPacked(b1.texels.size() / 2);
     for (size_t i = 0; i < oldPacked.size(); i++) oldPacked[i] = uint8_t(b1.texels[2 * i] | b1.texels[2 * i + 1] << 4);
     CHECK(b1.packed4bpp() == oldPacked && b1.vramBytes() == oldPacked);
@@ -237,7 +246,7 @@ void testFontGreyLevels() {
           secondY("tallg.splashpack") == 257);
     scene.fonts = {bf, tl};  // the small font first: rows 0-48 and 256-..., no room left for the tall one
     r = splash::exportSplashpack(scene, project, project / "tall2.splashpack");
-    CHECK(!r.ok() && hasError(r, "'tall' (256 rows and one more for its grey palette) does not fit"));
+    CHECK(!r.ok() && hasError(r, "'tall' (256 rows and one more for its palette) does not fit"));
 
     // Saved only when on; a round trip keeps it; the toggle is one undo step.
     splash::Scene sv;

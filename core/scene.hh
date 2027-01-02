@@ -679,7 +679,7 @@ struct UIFont {
 enum class UIElementType : uint8_t { Image = 0, Box = 1, Text = 2, Progress = 3, Line = 4, Triangle = 5 };
 
 // A UI element's Blend. The splashpack stores its value in bits 1-3 of the
-// element flags byte (psxsplash src/uiblend.hh). The export sets STP on the
+// element flags byte (psxsplash src/ui/uiblend.hh). The export sets STP on the
 // drawn texels or CLUT entries of a blended image and on the palette of a
 // grey font a blended text uses; psxsplash sets it on a binary font's white.
 // Text in the system font always draws opaque (psyqo's chainprintf).
@@ -740,6 +740,11 @@ struct UIElement {
     // UI.SetFrame steps through its cells.
     std::string sheet;
     int cell = 0;
+    // Image with a sheet: one of the sheet's animations (empty = none), which
+    // plays while the image is shown, from the start or once Lua's UI.PlayAnim
+    // says so; until then the image shows `cell`.
+    std::string anim;
+    bool animAtStart = true;
     // An element of a type this build does not know, as JSON text: kept on
     // save, skipped on export.
     std::string unknown;
@@ -823,7 +828,7 @@ const std::string& effectiveFont(const UICanvas& canvas, const UIElement& e);
 // Whether `e` is of a type that takes a texture or a sheet's cell (Image, Triangle).
 bool takesTexture(const UIElement& e);
 
-// ---- Triangle elements, with the arithmetic of psxsplash's src/uitriangle.hh.
+// ---- Triangle elements, with the arithmetic of psxsplash's src/ui/uitriangle.hh.
 // A fraction 0..1 as the 4.12 the export writes.
 int uiFraction12(float f);
 // Where the points of `e` land when its rect is x, y, w, h.

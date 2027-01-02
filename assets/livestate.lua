@@ -14,7 +14,7 @@
 --              there, a "-" leaving that axis alone, and sets the flags under
 --              <mask>. Read once, then removed.
 --
--- The engine's half is g_inspect (psxsplash src/inspectblock.hh), found once by
+-- The engine's half is g_inspect (psxsplash src/scene/inspectblock.hh), found once by
 -- its magic. This only reads and writes main RAM, from a libuv timer, which
 -- runs while the emulation is paused too.
 

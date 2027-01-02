@@ -314,7 +314,7 @@ void testTerrain() {
     }
 }
 
-// The terrain table (psxsplash src/terrain.hh): the grid as the console draws it.
+// The terrain table (psxsplash src/mesh/terrain.hh): the grid as the console draws it.
 void testTerrainGrid() {
     using roomtest::rd16;
     using roomtest::rd32;

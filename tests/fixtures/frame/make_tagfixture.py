@@ -1,6 +1,6 @@
 # Writes tagged.gpd beside this script, the fixture of test_primname.py: one
 # frame of examples/courtyard captured through the editor's Play + Capture
-# frame with psxsplash's capture tags on (psxsplash src/capturetag.hh; 571
+# frame with psxsplash's capture tags on (psxsplash src/render/capturetag.hh; 571
 # primitives, 249 of them tagged: the engine leaves the rest untagged when its
 # bump allocator runs low), trimmed to about 23 KB. The capture's full VRAM
 # restore (a 1 MB GP0(A0h) upload) is replaced by fills of the CLUT lines the

@@ -424,6 +424,33 @@ static void testSilhouettes(const splash::Scene& base, const std::filesystem::pa
         CHECK(ro.ok() && uint8_t(bo[uint32_t(rd32(bo, 156)) + 6]) == shadow::kModeSilhouette);
     }
 
+    // With holes in its texture it is not closed either, and the console draws the
+    // shadow through the fog mask CLUTs (header words at 58 and 66), with fog and the
+    // edge fade off too. Without the shadow there are none then.
+    {
+        const std::filesystem::path holes = dir / "holes";
+        std::filesystem::create_directories(holes);
+        std::filesystem::copy(
+            project, holes,
+            std::filesystem::copy_options::recursive | std::filesystem::copy_options::overwrite_existing);
+        const splash::Object& crate = *findNamed(sc, "Crate");
+        const std::filesystem::path png = holes / crate.mesh->materials.at(0).texture;
+        splash::Image img = splash::loadImage(png);
+        for (size_t i = 0; i < img.pixels.size() / 2; i++) img.pixels[i].a = 0;
+        splash::savePng(img, png);
+        splash::Scene cut = sc;
+        cut.settings.fog.enabled = cut.settings.edgeFade = false;
+        const splash::ExportResult rh = splash::exportSplashpack(cut, holes, dir / "holes.splashpack");
+        const std::string bh = fileBytes(dir / "holes.splashpack");
+        CHECK(rh.ok() && uint8_t(bh[uint32_t(rd32(bh, 156)) + 6]) == shadow::kModeSilhouette);
+        CHECK(rd16(bh, 58) != 0 || rd16(bh, 66) != 0);
+        findNamed(cut, "Crate")->mesh->shadow = splash::ShadowMode::Blob;
+        CHECK(splash::exportSplashpack(cut, holes, dir / "holes.splashpack").ok());
+        const std::string bb = fileBytes(dir / "holes.splashpack");
+        CHECK(rd16(bb, 58) == 0 && rd16(bb, 66) == 0);
+        CHECK(shadow::silhouetteBumpBytes(10, true) == shadow::silhouetteBumpBytes(10) + 120);
+    }
+
     // The words: straight down without a sun, clamped at the ends.
     CHECK(shadow::sunWord({}) == 0 && shadow::sunWord({0.5f, -2.f}) == uint16_t(32 | (uint8_t(-127) << 8)));
     CHECK(shadow::slopesAlong({1, 0, 0}).x == 0 && shadow::slopesAlong({4, -1, 2}).x == 2 &&

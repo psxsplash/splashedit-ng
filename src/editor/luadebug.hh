@@ -1,5 +1,5 @@
 // Lua breakpoints while playing: the editor's half of psxsplash's Lua
-// debugger (psxsplash src/luadebug.hh).
+// debugger (psxsplash src/debug/luadebug.hh).
 //
 // The transport is the one Play already has. Editor to game: files in the
 // PCdrv directory, as reload.flag is. "luabp.txt" lists the breakpoints

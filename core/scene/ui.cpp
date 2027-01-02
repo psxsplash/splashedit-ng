@@ -226,6 +226,10 @@ void writeTexture(json& j, const UIElement& e) {
     if (!e.sheet.empty()) {
         j["sheet"] = e.sheet;
         j["cell"] = e.cell;
+        if (e.type == UIElementType::Image && !e.anim.empty()) {
+            j["anim"] = e.anim;
+            if (!e.animAtStart) j["animAtStart"] = false;
+        }
     }
 }
 
@@ -317,6 +321,10 @@ UIElement readElement(const json& j, const std::string& canvas) {
         e.sheet = j["sheet"].get<std::string>();
         e.cell = j.value("cell", 0);
         if (e.cell < 0 || e.cell > 255) fail("canvas '" + canvas + "', element '" + e.name + "': cell must be 0..255");
+        if (e.type == UIElementType::Image && j.contains("anim") && !j["anim"].is_null()) {
+            e.anim = j["anim"].get<std::string>();
+            e.animAtStart = j.value("animAtStart", true);
+        }
     }
     if (e.type == UIElementType::Triangle) {
         const std::string where = "canvas '" + canvas + "', element '" + e.name + "'";
@@ -330,6 +338,7 @@ UIElement readElement(const json& j, const std::string& canvas) {
     // These are the element's own even when they say what is not written back
     // ("opaque", neutral colours, uv equal to the points).
     written["blend"] = nullptr;
+    if (e.type == UIElementType::Image && !e.sheet.empty()) written["anim"] = nullptr, written["animAtStart"] = nullptr;
     if (e.type == UIElementType::Triangle) written["vertexColors"] = nullptr, written["uv"] = nullptr;
     e.extra = extrasOf(j, written);
     return e;

@@ -1,6 +1,6 @@
 # The type of every argument and result of psxsplash's Lua API, for
 # src/editor/psxsplash.d.lua (gen_lua_api.py). Read them out of the function's
-# body in psxsplash's src/luaapi.cpp or src/luaapi/, the comments there leave things out.
+# body in psxsplash's src/luaapi/, the comments there leave things out.
 #
 #   Table.Function(name: type, optional?: type): type, name: type
 #     | (another: type)          another accepted call form of the function above
@@ -294,6 +294,8 @@ Animation.IsPlaying(name: string): boolean
 Animation.Pause(name?: string)
 Animation.Resume(name?: string)
 Animation.IsPaused(name: string): boolean
+Animation.GetFrame(name: string): integer
+Animation.SetFrame(name: string, frame: number)
 
 SkinnedAnim.Play(object: string|EntityObject, clipName: string, options?: SkinnedAnimOptions)
 SkinnedAnim.Stop(object: string|EntityObject)
@@ -348,6 +350,9 @@ UI.GetSize(handle: ElementId): w: integer, h: integer
 UI.SetProgressColors(handle: ElementId, bgR: num, bgG: num, bgB: num, fillR: num, fillG: num, fillB: num)
 UI.SetFrame(handle: ElementId, cell: number)
 UI.GetFrame(handle: ElementId): integer
+UI.PlayAnim(handle: ElementId, name?: string, restart?: boolean): boolean
+UI.StopAnim(handle: ElementId)
+UI.IsAnimPlaying(handle: ElementId): boolean
 UI.GetElementType(handle: ElementId): integer
 UI.GetElementCount(canvasIndex: CanvasId): integer
 UI.GetElementByIndex(canvasIndex: CanvasId, i: number): ElementId

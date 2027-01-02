@@ -1,5 +1,5 @@
 // Build > Performance Map: the editor's half of psxsplash's performance map
-// walk (psxsplash src/perfmap.hh, under PROFILER=1 with PCdrv).
+// walk (psxsplash src/debug/perfmap.hh, under PROFILER=1 with PCdrv).
 //
 // Editor to game: "perfmap.pos" in the PCdrv directory, poses sampled from the
 // export's nav regions (perfMapPoints, perfMapFile). The engine reads it at
@@ -54,7 +54,7 @@ struct PerfMapLayout {
 // units (ExportStats::gteScaling, playerHeightPsx). `spacing` gets the grid
 // step used, in metres (0 when every region got its centroid only).
 std::vector<PerfMapPoint> perfMapPoints(const splash::ExportStats& s, int maxPoints, float* spacing = nullptr);
-// The perfmap.pos image for `points` (psxsplash src/perfmap.hh, version 1).
+// The perfmap.pos image for `points` (psxsplash src/debug/perfmap.hh, version 1).
 std::vector<uint8_t> perfMapFile(const std::vector<PerfMapPoint>& points, const PerfMapLayout& layout);
 // Writes it into the PCdrv directory `dir`; false with `error` on failure.
 bool writePerfMapFile(const std::filesystem::path& dir, const std::vector<uint8_t>& image, std::string* error);

@@ -1,4 +1,4 @@
-// Sound banks: the .SPB file psxsplash reads (its src/soundbank.hh).
+// Sound banks: the .SPB file psxsplash reads (its src/audio/soundbank.hh).
 //   'S' 'B' version(1) 0 clipCount(u16) 0(u16)
 //   clipCount x { nameLen(u8) name }, align 4
 //   clipCount x { sizeBytes(u32) sampleRate(u16) loop(u8) flags(u8) ADPCM, align 4 }

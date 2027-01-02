@@ -79,16 +79,28 @@ void writeUi(BinWriter& w, size_t tableOffsetPos, const std::vector<UICanvas>& c
             if (uiTextures[ci][ei]) return uiTextures[ci][ei];
             return si >= 0 && size_t(si) < spriteTextures.size() ? spriteTextures[size_t(si)] : nullptr;
         };
+        // An Image's animation: its index in the sprite table + 1, and bit 7 when it
+        // plays from the start. A loader pack has no sprite table.
+        auto animByte = [&](const UIElement& e, int sheet) -> uint8_t {
+            if (e.type != UIElementType::Image || e.anim.empty() || sheet < 0 || fontDataOffsets) return 0;
+            size_t index = 1;
+            for (int i = 0; i < sheet; i++) index += spriteSheets[size_t(i)].anims.size();
+            for (const SpriteAnim& a : spriteSheets[size_t(sheet)].anims) {
+                if (a.name == e.anim) return uint8_t(index | (e.animAtStart ? 0x80 : 0));
+                index++;
+            }
+            return 0;
+        };
         for (size_t ei = 0; ei < cv.elements.size(); ei++) {
             const UIElement& e = cv.elements[ei];
             std::string name = truncateUtf16(e.name, 24);
             w.u8(uint8_t(e.type));
             // Flags: bit 0 visible, bits 1-3 the blend code (psxsplash
-            // src/uiblend.hh). System-font text cannot blend and carries 0.
+            // src/ui/uiblend.hh). System-font text cannot blend and carries 0.
             const uint8_t blend = blendable(cv, e) ? uint8_t(e.blend) : 0;
             w.u8(uint8_t((e.visible ? 1 : 0) | (blend << 1)));
             w.u8(uint8_t(name.size()));
-            w.u8(0);
+            w.u8(animByte(e, uiSheets[ci][ei]));
             strings.push_back({w.pos(), name});
             w.u32(0);
             BakedAxis bx{}, by{};
@@ -181,7 +193,7 @@ void writeUi(BinWriter& w, size_t tableOffsetPos, const std::vector<UICanvas>& c
             w.u32(0);
             w.u32(0);
         }
-        // Triangle records (36 bytes, psxsplash src/uitriangle.hh UITriangleData).
+        // Triangle records (36 bytes, psxsplash src/ui/uitriangle.hh UITriangleData).
         for (const auto& [at, ei] : triangles) {
             const UIElement& e = cv.elements[ei];
             const PsxTexture* t = textureOf(ei);

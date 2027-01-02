@@ -19,13 +19,8 @@ namespace editor {
 namespace fs = std::filesystem;
 using namespace assets::detail;
 
-namespace {
+namespace assets::detail {
 
-// Why `asset` may not be renamed, moved or deleted, or empty. A delete is
-// refused while anything uses the asset (nothing could stand in for it); a
-// rename or move only when a reference to it could not be updated: it is
-// (or holds) the open scene, whose file the document keeps, or a scene that
-// could not be read names it.
 std::string refusal(const AssetIndex& index, const AssetReferences& refs, const AssetEntry& e,
                     const std::string& openScene, bool deleting) {
     const std::string os = normal(openScene);
@@ -64,6 +59,10 @@ std::string refusal(const AssetIndex& index, const AssetReferences& refs, const 
     return std::string("it is used by ") + where + "; deleting it would break " +
            (used.size() == 1 ? "that reference" : "those references") + ". Point them at another file first";
 }
+
+}  // namespace assets::detail
+
+namespace {
 
 // Checks a name typed for `e`: trimmed, no separators, not hidden; a file
 // keeps its extension (added when left out). Empty with `*error` set when bad.

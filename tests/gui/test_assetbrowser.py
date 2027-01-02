@@ -391,3 +391,23 @@ def test_assetbrowser(editor, check):
                                    '--click', '@assets.menu/New folder', '--wait', '3', '--key', 'enter', '--wait', '5'])
         check("the root's menu makes a new folder in the root (shown there to rename)",
               os.path.isdir(os.path.join(project, 'New Folder')) and 'New Folder' in (shown or []), (os.listdir(project), shown))
+
+    # --- a model from before imports wrote to meshes/: its files moved there from the menu of models/ ---
+    crate = open(os.path.join(example, 'meshes', 'crate.mesh'), 'rb').read()
+    project = project_copy({'models/quad.obj': QUAD_OBJ.encode(), 'models/quad.obj.import.json': b'{}', 'models/quad.mesh': crate})
+    data = scene(project)
+    comp(find(data['objects'], 'Crate'), 'mesh')['mesh'] = 'models/quad.mesh'
+    json.dump(data, open(os.path.join(project, 'courtyard.scene'), 'w', encoding='utf-8'))
+    out, shown = run(project, ['--wait', '3'])
+    row = re.search(r'control assets\.tree/models at (\d+),(\d+) (\d+),(\d+)', out)
+    check('the tree names its models row', row is not None, out[-300:])
+    if row:
+        x0, y0, x1, y1 = map(int, row.groups())
+        out, shown = run(project, ['--click', '%d,%d,1' % ((x0 + x1) // 2, (y0 + y1) // 2), '--wait', '3',
+                                   '--click', '@assets.menu/Move imported files to meshes/ and textures/', '--wait', '5',
+                                   '--key', 'ctrl+s', '--wait', '5'])
+        side = json.load(open(os.path.join(project, 'models', 'quad.obj.import.json'), encoding='utf-8'))
+        check("the old model's mesh is in meshes/, the scene and the import settings along",
+              os.path.exists(os.path.join(project, 'meshes', 'quad', 'quad.mesh')) and
+              not os.path.exists(os.path.join(project, 'models', 'quad.mesh')) and side.get('outputs') == 'quad' and
+              comp(find(scene(project)['objects'], 'Crate'), 'mesh')['mesh'] == 'meshes/quad/quad.mesh', (side, out[-300:]))

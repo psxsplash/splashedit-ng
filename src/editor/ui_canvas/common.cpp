@@ -57,7 +57,8 @@ bool sameElement(const UIElement& a, const UIElement& b) {
            a.text == b.text && a.font == b.font && a.align == b.align && a.textKey == b.textKey && a.from == b.from &&
            a.to == b.to && a.background == b.background && a.value == b.value && a.texture == b.texture &&
            a.bitDepth == b.bitDepth && a.cutout == b.cutout && a.sheet == b.sheet && a.cell == b.cell &&
-           a.points == b.points && a.vertexColors == b.vertexColors && a.uv == b.uv && a.unknown == b.unknown;
+           a.anim == b.anim && a.animAtStart == b.animAtStart && a.points == b.points &&
+           a.vertexColors == b.vertexColors && a.uv == b.uv && a.unknown == b.unknown;
 }
 
 bool sameCanvas(const UICanvas& a, const UICanvas& b) {

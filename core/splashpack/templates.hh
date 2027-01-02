@@ -122,7 +122,7 @@ void prepareUi(const Scene& scene, const std::vector<UICanvas>& canvases, const 
     // psxsplash's own: the screen effects' dither masks (960..1007, rows
     // 456-463) and the system font (960, 464, 48 rows). A sheet must not cross
     // a texture page, so the column is two bins: rows 0-255 and 256-455. A
-    // greyLevels font's 16-entry palette takes the row below its sheet; a sheet
+    // font's own palette (FontSheet::ownClut) takes the row below its sheet; a sheet
     // that ends on row 255 puts it on row 256 while the second bin is still
     // empty.
     struct Bin {
@@ -155,9 +155,9 @@ void prepareUi(const Scene& scene, const std::vector<UICanvas>& canvases, const 
         bool placed = false;
         const int rows = sh.vramRows();
         for (Bin& b : bins) {
-            const int end = sh.grey && &b == &bins[0] && bins[1].y == bins[0].end ? b.end + 1 : b.end;
+            const int end = sh.ownClut() && &b == &bins[0] && bins[1].y == bins[0].end ? b.end + 1 : b.end;
             if (b.y + rows <= end && !clash(960, b.y, 64, sh.height) &&
-                !(sh.grey && clash(960, b.y + sh.height, 16, 1))) {
+                !(sh.ownClut() && clash(960, b.y + sh.height, 16, 1))) {
                 fontVram.push_back({960, b.y});
                 b.y += rows;
                 if (b.y > bins[1].y) bins[1].y = b.y;
@@ -167,7 +167,7 @@ void prepareUi(const Scene& scene, const std::vector<UICanvas>& canvases, const 
         }
         if (!placed) {
             res.errors.push_back("font '" + f.name + "' (" + std::to_string(sh.height) +
-                                 (sh.grey ? " rows and one more for its grey palette" : " rows") +
+                                 (sh.ownClut() ? " rows and one more for its palette" : " rows") +
                                  ") does not fit in the font column of VRAM");
             sheets.pop_back();
             continue;
@@ -193,14 +193,14 @@ void prepareUi(const Scene& scene, const std::vector<UICanvas>& canvases, const 
             if (e.type == UIElementType::Text) {
                 if (!e.font.empty() && !fontIndex.count(e.font))
                     res.errors.push_back(where + ": no UI font named '" + e.font + "'");
-                // A blended text in a grey font: STP on the font's palette
-                // (entry 0, transparent, stays 0). A binary font's white CLUT
+                // A blended text in a font with its own palette: STP on that
+                // (entry 0, transparent, stays 0). The other fonts' white CLUT
                 // is psxsplash's, which sets STP there itself. Opaque text in
                 // the same font ignores STP.
                 if (e.blend != UIBlend::Opaque)
                     if (const auto fi = fontIndex.find(effectiveFont(cv, e)); fi != fontIndex.end() && fi->second > 0) {
                         FontSheet& fs = sheets[size_t(fi->second - 1)];
-                        if (fs.grey)
+                        if (fs.ownClut())
                             for (uint16_t& w : fs.clut)
                                 if (w != 0) w |= 0x8000;
                     }
@@ -241,6 +241,13 @@ void prepareUi(const Scene& scene, const std::vector<UICanvas>& canvases, const 
                                              std::to_string(cols * rows - 1) + ")");
                         continue;
                     }
+                }
+                if (e.type == UIElementType::Image && !e.anim.empty() &&
+                    std::none_of(sh.anims.begin(), sh.anims.end(),
+                                 [&](const SpriteAnim& a) { return a.name == e.anim; })) {
+                    res.errors.push_back(where + ": sprite sheet '" + sh.name + "' has no animation named '" + e.anim +
+                                         "'");
+                    continue;
                 }
                 uiSheets[ci][ei] = int(it - ss.begin());
                 if (!shareSheets) {

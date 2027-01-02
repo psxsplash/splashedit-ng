@@ -112,13 +112,20 @@ void main() {
 
 // A blob shadow, drawn with reverse-subtract blending: the amount taken off
 // the scene under it, its Gouraud darkness fading into the fog as the scene
-// does (psxsplash fades the blob's colour with the same depth).
+// does (psxsplash fades the blob's colour with the same depth). A silhouette
+// has the holes of the texture its triangle is drawn with.
 const char* kBlobFrag = R"(#version 330 core
+noperspective in vec2 vUvAffine;
+in vec2 vUvPersp;
 in vec3 vCol;
 in float vDepth;
+uniform sampler2D uTex;
+uniform int uClean;
+uniform int uHoles;
 float fogFade(float depth);
 out vec4 oColor;
 void main() {
+    if (uHoles == 1 && texture(uTex, fract(uClean == 0 ? vUvAffine : vUvPersp)).a < 0.5) discard;
     oColor = vec4(vCol * (1.0 - fogFade(vDepth)), 0.0);
 }
 )";

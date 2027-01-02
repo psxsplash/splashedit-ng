@@ -250,7 +250,7 @@ pack has.
 
 Untextured: UVs all zero, `tpage = 0xFFFF`, clut = 0. Reader: `Tri`, `static_assert(sizeof(Tri) == 52`, `UNTEXTURED_TPAGE = 0xFFFF`, `ANIM_FLAG = 0x1`, `CUTOUT_FLAG = 0x2`. Same record is used in `.geo`.
 
-**Compact meshes (v37).** When the Tri records of a scene take more than 128 KB (`kCompactAboveBytes`), each object that is not skinned, streamed or shiny, and has no normals for the second and third corners, has a compact mesh instead, if that is smaller (`core/compactmesh.cpp`; reader: `src/compactmesh.hh`), and object flag 0x100000. Triangle i is the one Tri i would have been, so BVH and room references do not change. A 12-byte header, then the arrays with nothing between them. A reference from one to another is a u16 counting 4-byte words from the start of the header, so a mesh over 256 KB keeps its Tri records:
+**Compact meshes (v37).** When the Tri records of a scene take more than 128 KB (`kCompactAboveBytes`), each object that is not skinned, streamed or shiny, and has no normals for the second and third corners, has a compact mesh instead, if that is smaller (`core/compactmesh.cpp`; reader: `src/mesh/compactmesh.hh`), and object flag 0x100000. Triangle i is the one Tri i would have been, so BVH and room references do not change. A 12-byte header, then the arrays with nothing between them. A reference from one to another is a u16 counting 4-byte words from the start of the header, so a mesh over 256 KB keeps its Tri records:
 
 | size | content |
 |---|---|
@@ -377,7 +377,7 @@ Order: font descriptors, canvas descriptors, then for each canvas with elements 
 | 0 | 1 | type (Image 0, Box 1, Text 2, Progress 3, Line 4, Triangle 5) |
 | 1 | 1 | flags (bit0 startVisible) |
 | 2 | 1 | nameLen |
-| 3 | 1 | pad |
+| 3 | 1 | Image: bits 0-6 the sprite table index of its animation + 1, 0 none; bit 7 it plays from the start. 0 on other types, in a loader pack and in packs from before it was used (an older engine shows the cell) |
 | 4 | 4 | nameOffset |
 | 8 | 8 | x,y,w,h i16 |
 | 16 | 4 | anchorMinX, anchorMinY, anchorMaxX, anchorMaxY (u8, 255 = 1.0) |
@@ -396,11 +396,11 @@ This exporter (`core/splashpack.cpp`, `writeUi`) writes the same records with th
   at most 2. Glyph cells can be any width, not only 4/8/16/32 (the reader only needs
   `256 / glyphW` per row). Sheets come from `core/font.cpp`: TrueType glyphs are rendered at the
   subpixel offset that leaves the fewest half-covered pixels, then thresholded at 96/255.
-- A `greyLevels` font (docs/scene-format.md) has `dataSize` `128 * textureH + 32`: the sheet is
+- A `greyLevels` font (docs/scene-format.md), and one with cells under 8 texels wide, has `dataSize` `128 * textureH + 32`: the sheet is
   followed by a 16-entry BGR555 palette (0 transparent, 1 white, 2..15 greys of level `16 - i` out
   of 15). psxsplash (font palettes, `UIFontDesc::clutY`) uploads it as a 16x1 CLUT at
   `(vramX, vramY + textureH)` and draws the font with it; a record of exactly `128 * textureH`, as
-  every binary font still is, gets the white CLUT over row 0. So the row below a grey sheet is the
+  the other fonts are, gets the white CLUT over row 0. So the row below a grey sheet is the
   font's: the placement keeps it free, inside its bin or, for a sheet ending on row 255, on row 256
   while the second bin is empty. An older psxsplash ignores the palette and draws index 1 white.
 - Anchors are still bytes read as `byte * res >> 8`, so 1.0 lands 2 px short at 320 wide. The
@@ -409,7 +409,7 @@ This exporter (`core/splashpack.cpp`, `writeUi`) writes the same records with th
   2.4.0's bake gives 318 (tests/cli/test_ui.py, which fails with the correction removed).
 - A Triangle (type 5) has a u32 at the start of its type data, the offset of its record; the other 12
   bytes are 0. The records of a canvas follow its element array, before its strings, each 4-byte aligned
-  and 36 bytes (psxsplash `src/uitriangle.hh`, `UITriangleData`), read in place and never written:
+  and 36 bytes (psxsplash `src/ui/uitriangle.hh`, `UITriangleData`), read in place and never written:
   `{i16 points[3][2] (4.12 fractions of the element's rect, 0..4096); u8 colors[3][3] (128 = neutral);
   u8 flags (bit 0 textured; bits 1 to 6 far edge, below); u8 texpageX, texpageY; u16 clutX, clutY; u8 bitDepthIndex; u8 uv[3][2]
   (texels from the page's corner, never past the texture's last); u8 0}`. A point lands at `rectX + ((fx * w + 2048) >> 12)`; its colour
@@ -448,7 +448,7 @@ This exporter (`core/splashpack.cpp`, `writeUi`) writes the same records with th
 `{u16 count, u16 0}`, then a 24-byte record per object with them (psxsplash `lodmath.hh`, `LodRecord`): `u16 objects[4]` (GameObject indices, the object first, then its versions, nearest first; unused ones 0), `u8 count` (1 to 4 used), `u8 hideLast` (1: nothing is drawn past the last distance), `u8 0, 0`, `u16 distances[4]` (version i ends at distances[i], in world units (4.12, so metres / gteScaling * 4096), from the camera to the object's bounds, at most 0x7fff; the last used is 0 without hideLast), `u32 0`. A decal without a mesh of its own has a record of count 1 when everything it lies on has `lodHideFrom`, with the largest of them. Each version is a GameObject of its own after the object, named after it ("Wall (level 1)"; scripts do not find it), no script and no collider, the object's transform, and flags as any other's: the engine sets the one that says it is not the version drawn. The BVH has no triangles of an object with a record or of its versions: psxsplash draws or skips each of them whole, as it does moved objects (room references keep them).
 
 ### 2.22d Sounds the scene starts with (v39; header startSoundTableOffset at byte 188; only if an active object's audio clip has `playOnStart` and data) - `AlignToFourBytes` first, right after the levels of detail
-`u16 count; u16 0`, then `count` x 20 B (psxsplash `src/startsound.hh`, `StartSound`):
+`u16 count; u16 0`, then `count` x 20 B (psxsplash `src/audio/startsound.hh`, `StartSound`):
 `+0 u16 clip` (index into the audio clip table); `+2 u16 object` (game object the sound follows, 0xFFFF for an object that is not one: it stays at the position); `+4 i32 x, y, z` (20.12, Y negated); `+16 u8 volume` (`defaultVolume`, 0..128); `+17 u8 0[3]`.
 psxsplash starts them on the scene's first frame, once the camera is in place, with the clip's near and far distances, as `Audio.PlayAt` does. A clip that does not loop is not played when it starts out of earshot.
 
@@ -590,7 +590,7 @@ public static int ConvertWorldToFixed12(float value)
 ### 4.4 `.vram` file
 `{ 'V','R'; u16 atlasCount; u16 clutCount; u8 fontCount; u8 0 }` (8 B), then per atlas `{u16 x, u16 y, u16 width, u16 256}` + `width*256` u16 pixels (row-major, `vramPixels[x,y]` iterated y outer) + pad to 4; per CLUT `{u16 clutPackingX, u16 clutPackingY, u16 length, u16 0}` + `length` u16 + pad to 4 (the texture CLUTs, then the fog mask CLUTs, so `clutCount` here can be up to 2 more than the header's); per font `{u8 glyphW, u8 glyphH, u16 vramX, u16 vramY, u16 textureH, u32 dataSize}` + 4bpp bitmap (`256/2 * textureH` bytes, two texels per byte, low nibble = left, row 0 = top, 1 = alpha>0.5) [+ 32-byte palette when `dataSize >= 128 * textureH + 32`, ng `greyLevels` fonts] + pad to 4. Reader (R:scenemanager.cpp `uploadVramData`) uploads atlas `width x height` at `(x,y)`, CLUT at `(clutPackingX*16, clutPackingY)`, `length x 1`, font `64 x textureH` at `(vramX,vramY)`, then overwrites 2x1 words at the same `(vramX,vramY)` with a white CLUT `{0x0000,0x7FFF}`; with the palette, it uploads that as 16x1 at `(vramX, vramY + textureH)` instead and writes no white CLUT.
 
-Fog mask CLUTs: when fog is on and a mesh uses a 4bpp (or 8bpp) cutout texture, one 16 (or 256) entry CLUT `{0x0000, 0xFFFF, ...}` is placed after the texture CLUTs and its position written to the header. psxsplash draws the fog pass over such a triangle as the same textured triangle through that CLUT, additive: entry 0 is the transparent texel, so the holes get no fog. 16bpp textures, and packs without the CLUTs, keep the untextured fog pass.
+Fog mask CLUTs: when fog is on and a mesh uses a 4bpp (or 8bpp) cutout texture, or one that casts a silhouette does, one 16 (or 256) entry CLUT `{0x0000, 0xFFFF, ...}` is placed after the texture CLUTs and its position written to the header. psxsplash draws the fog pass over such a triangle as the same textured triangle through that CLUT, additive: entry 0 is the transparent texel, so the holes get no fog. A silhouette shadow draws it the same way, subtractive. 16bpp textures, and packs without the CLUTs, keep the untextured fog pass.
 
 ### 4.5 `.spu` file
 `{ 'S','A'; u16 clipCount }`, then per clip `{u32 sizeBytes, u16 sampleRate, u8 loop, u8 reverb}` + ADPCM + pad to 4. `reverb` (was 0): bit 0 = the clip's voices feed the reverb (`reverbSend`), bits 4-7 = the scene's preset with the largest work area (scene, rooms, trigger zones), which psxsplash keeps free at the top of SPU RAM before it uploads the clips. Clip bytes come from `AudioConvertDelegate(AudioClip, sampleRate, loop, trimLeadingSilence)` (registered by an editor-only `PSXAudioConverter`, source not part of the files read).
@@ -671,7 +671,7 @@ says what has to change; WRITER items are fixed in this exporter as each feature
 | M2 | WRITER | patrol waypoint Y has the opposite sign to every other position; this exporter negates it |
 | M3 | WRITER | a `CameraH` track on an animation (not reachable from the editor UI) writes 2-byte keyframes the reader steps as 8 |
 | M4 | none | extra CLUT words; this exporter pads to a multiple of 4 instead |
-| M5 | READER | the font CLUT is read from the bitmap origin, so the white CLUT replaces 8 texels of row 0: the space glyph, plus `!` when glyphs are 4 wide. Engine side is psxsplash#56; this exporter keeps row 0 of a TrueType sheet blank and warns when a bitmap font has ink there |
+| M5 | READER | the font CLUT is read from the bitmap origin, so the white CLUT replaces 8 texels of row 0: part of the space, which is never drawn, plus `!` when cells are under 8 wide (psxsplash#56). This exporter writes such a font with its own palette, as a grey one |
 | M6 | none | unused fields |
 | M7, M8, M10 | none | comments and names |
 | M9, M16 | WRITER (guard) | cannot happen with the current eligibility rules |

@@ -57,7 +57,7 @@ def test_ui(cli, tmp_path, check):
             amin, amax = list(d[q + 16:q + 18]), list(d[q + 18:q + 20])
             td = d[q + 24:q + 40]
             text = cstr(d, struct.unpack_from('<I', d, q + 40)[0])
-            # Flags: bit 0 visible, bits 1-3 the blend (psxsplash src/uiblend.hh).
+            # Flags: bit 0 visible, bits 1-3 the blend (psxsplash src/ui/uiblend.hh).
             elements[cstr(d, enof)] = dict(type=typ, x=x, y=y, w=w, h=h, amin=amin, amax=amax, td=td, text=text,
                                            color=tuple(d[q + 20:q + 23]), visible=eflags & 1, blend=(eflags >> 1) & 7)
     check('elements visible and opaque', all(e['visible'] == 1 and e['blend'] == 0 for e in elements.values()),
@@ -101,9 +101,10 @@ def test_ui(cli, tmp_path, check):
             check(tag + 'vram font %d matches descriptor' % i, (gw, gh, vx, vy, th, size) ==
                   (fonts[i]['gw'], fonts[i]['gh'], fonts[i]['vx'], fonts[i]['vy'], fonts[i]['th'], fonts[i]['size']))
             # psxsplash writes the font CLUT over the first 8 texels of row 0
-            # (psxsplash#56): the row must carry no ink. A grey font's palette
-            # (0 transparent, 1 white, then greys) goes below the sheet instead.
-            check(tag + 'vram font %d row 0 blank' % i, size == 128 * th + (32 if grey[i] else 0) and not any(px[:128]))
+            # (psxsplash#56), part of the space. A grey font's palette (0
+            # transparent, 1 white, then greys) goes below the sheet instead, and
+            # so does that of a font with cells under 8 texels.
+            check(tag + 'vram font %d row 0 blank' % i, size == 128 * th + (32 if grey[i] or gw < 8 else 0) and not any(px[:128]))
             check(tag + 'vram font %d has ink' % i, any(px[:128 * th]))
             if grey[i]:
                 pal = struct.unpack_from('<16H', px, 128 * th)

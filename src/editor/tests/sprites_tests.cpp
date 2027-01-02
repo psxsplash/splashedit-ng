@@ -128,6 +128,49 @@ void testUiSprite() {
         CHECK(rd16(b, 132) == 2);
     }
 
+    // An animation: byte 3 of the element's record, only on an image that has
+    // one; its keys; a name the sheet does not have; not on a loading screen.
+    {
+        auto animByte = [&](const splash::Scene& s, bool loader = false) {
+            const fs::path to = project / "a.pack";
+            r = loader ? splash::exportLoaderPack(s, project, to) : splash::exportSplashpack(s, project, to);
+            if (!r.ok()) return -1;
+            const std::string p = readAll(to);
+            return int(uint8_t(p[rd32(p, rd32(p, loader ? 12 : 96)) + 3]));
+        };
+        CHECK(animByte(scene) == 0);
+        splash::Scene s = scene;
+        splash::UIElement& e = s.canvases[0].elements[0];
+        const auto& sheets = s.spriteSheets;
+        CHECK(sheets.size() == 2 && !sheets[0].anims.empty() && !sheets[1].anims.empty());
+        e.anim = sheets[0].anims.back().name;
+        CHECK(animByte(s) == int(0x80 | sheets[0].anims.size()));
+        e.animAtStart = false;
+        CHECK(animByte(s) == int(sheets[0].anims.size()));
+        splash::saveScene(s, project / "anim.scene");
+        const splash::UIElement back = splash::loadScene(project / "anim.scene").canvases[0].elements[0];
+        CHECK(back.anim == e.anim && !back.animAtStart && back.extra.empty());
+        CHECK(readAll(project / "rt1.scene").find("anim\"") == std::string::npos);
+        e.sheet = sheets[1].name, e.cell = 0;
+        CHECK(animByte(s) == -1 && r.errors.size() == 1 &&
+              r.errors[0].find("element 'icon': sprite sheet '" + e.sheet + "' has no animation named '" + e.anim) !=
+                  std::string::npos);
+        e.anim = sheets[1].anims[0].name;
+        CHECK(animByte(s) == int(sheets[0].anims.size()) + 1);
+        s.settings.loadingCanvas = "hud";
+        s.canvases[0].elements.pop_back();
+        CHECK(animByte(s, true) == 0);
+
+        // Renaming the animation takes the image along, in one step; another sheet drops it.
+        editor::Document d;
+        d.reset(s);
+        auto el = [&]() -> const splash::UIElement& { return d.scene().canvases[0].elements[0]; };
+        const std::string was = el().anim;
+        CHECK(d.editSpriteSheets([](std::vector<splash::SpriteSheet>& v) { v[1].anims[0].name = "blaze"; }));
+        CHECK(el().anim == "blaze" && d.historySize() == 1 && d.undo() && el().anim == was);
+        CHECK(editor::uic::setImageSheet(d, 0, 0, "hero") && el().anim.empty() && el().animAtStart);
+    }
+
     // The errors: no such sheet, a cell past the sheet's 8; the last cell exports.
     auto errorsWith = [&](const std::string& sheet, int cell) {
         splash::Scene s = scene;

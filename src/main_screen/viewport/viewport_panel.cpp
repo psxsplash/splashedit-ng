@@ -114,10 +114,13 @@ void viewportPanel(State& st, ImDrawList* dl, ImRect r, editor::Document& doc, v
             if (!ss.shadow.visible) continue;
             viewport::Ps1View::Silhouette vs;
             vs.darkness = ss.shadow.darkness;
-            for (const editor::TriangleRange& r : tris.ranges)
-                if (r.object == int(ss.index))
-                    for (size_t k = r.first * 3; k < (r.first + r.count) * 3; k++)
-                        vs.corners.push_back(toGl(ss.shadow.flatten(tris.positions[k])));
+            for (size_t i = 0; i < tris.ranges.size(); i++) {
+                const editor::TriangleRange& r = tris.ranges[i];
+                if (r.object != int(ss.index)) continue;
+                for (size_t k = r.first * 3; k < (r.first + r.count) * 3; k++)
+                    vs.corners.push_back({toGl(ss.shadow.flatten(tris.positions[k])), view.drawnUvs()[k]});
+                vs.parts.push_back({view.drawnShadowTextures()[i], r.count * 3});
+            }
             drawnSilhouettes.push_back(std::move(vs));
         }
         view.setSilhouettes(std::move(drawnSilhouettes));
