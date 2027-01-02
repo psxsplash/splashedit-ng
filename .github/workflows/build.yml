@@ -26,6 +26,8 @@ jobs:
   # Performance Map boots: it walks the poses in perfmap.pos and prints their
   # render times.
   engine:
+    # Not every day in a fork, which fails as soon as it is behind.
+    if: github.event_name != 'schedule' || github.repository == 'psxsplash/splashedit-ng'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
