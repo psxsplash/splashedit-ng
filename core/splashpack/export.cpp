@@ -222,6 +222,35 @@ ExportResult exportLoaderPack(const Scene& scene, const fs::path& root, const fs
             translated.emplace_back(uint32_t(i), std::move(others));
     }
 
+    // The images that move: psxsplash keeps each frame as it is on screen, in RAM.
+    struct Moving {
+        uint16_t element;
+        const SpriteAnim* anim;
+    };
+    std::vector<Moving> moving;
+    size_t pictures = 0;
+    for (size_t i = 0; i < canvases[0].elements.size(); i++) {
+        const UIElement& e = canvases[0].elements[i];
+        if (e.type != UIElementType::Image || e.anim.empty() || !e.animAtStart || !e.visible) continue;
+        for (const SpriteSheet& s : scene.spriteSheets)
+            for (const SpriteAnim& a : s.anims)
+                if (s.name == e.sheet && a.name == e.anim && a.frameCount > 1) {
+                    moving.push_back({uint16_t(i), &a});
+                    pictures +=
+                        size_t(std::max(0, e.rect[2])) * size_t(std::max(0, e.rect[3])) * 2 * size_t(a.frameCount);
+                }
+    }
+    if (moving.size() > kMaxLoadingAnims) {
+        res.warnings.push_back("loading screen '" + lc + "': " + std::to_string(moving.size()) +
+                               " images have an animation, only the first " + std::to_string(kMaxLoadingAnims) +
+                               " move");
+        moving.resize(kMaxLoadingAnims);
+    }
+    if (pictures > 64 * 1024)
+        res.warnings.push_back("loading screen '" + lc + "': its animations take " + std::to_string(pictures / 1024) +
+                               " KB of RAM while the scene loads. Without room for that they stand still: use a "
+                               "smaller image or fewer frames");
+
     // Only the fonts this canvas uses, in scene order.
     Scene fontScene;
     fontScene.spriteSheets = scene.spriteSheets;  // for sheet-backed images
@@ -268,13 +297,13 @@ ExportResult exportLoaderPack(const Scene& scene, const fs::path& root, const fs
         return res;
     }
 
-    // Header (LoaderPackHeader, 16 bytes, and the language table's offset when
-    // there is one), atlas and CLUT records, then the 4-aligned pixel, CLUT and
+    // Header (LoaderPackHeader, 16 bytes, and the offsets of the language table
+    // and the animations when there are such), atlas and CLUT records, then the 4-aligned pixel, CLUT and
     // font blobs, the splashpack's UI table and the language table.
     BinWriter w;
     w.u8('L');
     w.u8('P');
-    w.u16(translated.empty() ? 2 : 3);
+    w.u16(!moving.empty() ? 4 : translated.empty() ? 2 : 3);
     w.u8(uint8_t(sheets.size()));
     w.u8(1);
     w.u16(uint16_t(options.vram.resolutionX));
@@ -284,7 +313,9 @@ ExportResult exportLoaderPack(const Scene& scene, const fs::path& root, const fs
     const size_t tableOffsetPos = w.pos();
     w.u32(0);
     const size_t languagesPos = w.pos();
-    if (!translated.empty()) w.u32(0);
+    if (!translated.empty() || !moving.empty()) w.u32(0);
+    const size_t movingPos = w.pos();
+    if (!moving.empty()) w.u32(0);
     std::vector<size_t> atlasPos, clutPos;
     for (const Atlas& a : vram.atlases) {
         atlasPos.push_back(w.pos());
@@ -340,6 +371,19 @@ ExportResult exportLoaderPack(const Scene& scene, const fs::path& root, const fs
                 w.patchU32(textPos[at++], uint32_t(w.pos()));
                 w.bytes(t.c_str(), t.size() + 1);
             }
+    }
+    if (!moving.empty()) {
+        w.align4();
+        w.patchU32(movingPos, uint32_t(w.pos()));
+        w.u32(uint32_t(moving.size()));
+        for (const Moving& m : moving) {
+            w.u16(m.element);
+            w.u8(uint8_t(m.anim->firstFrame));
+            w.u8(uint8_t(m.anim->frameCount));
+            w.u8(uint8_t(m.anim->frameDuration));
+            w.u8(m.anim->loop ? 1 : 0);
+            w.u16(0);
+        }
     }
     // The pack sits in RAM next to the old scene until it is drawn.
     if (w.pos() > 128 * 1024)

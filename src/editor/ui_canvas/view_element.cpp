@@ -438,8 +438,8 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
                     ImRect af = rows.row("lanim", "Animation",
                                          "None, or one of the sheet's animations. It plays while the image is shown. "
                                          "Whether it loops is set in the sheet. Lua starts and stops it with "
-                                         "UI.PlayAnim and UI.StopAnim. The canvas here keeps showing the cell, and so "
-                                         "does a loading screen.");
+                                         "UI.PlayAnim and UI.StopAnim. The canvas here keeps showing the cell. On a "
+                                         "loading screen it moves while the disc is read, if it plays at start.");
                     nameRect("ui.anim", af);
                     std::vector<const char*> items{"None"};
                     int cur = e.anim.empty() ? 0 : -1;

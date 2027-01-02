@@ -224,6 +224,22 @@ void testUiSprite() {
             const int lx = rd16(lb, 16 + 8), ly = rd16(lb, 16 + 10);  // the one atlas: the sheet's copy
             CHECK(at(0) == lx / 64 && at(1) == ly / 256 && at(14) == (lx % 64) * 4 && at(15) == ly % 256);
         }
+        // An animation that plays at start is a record of its own, in version 4.
+        CHECK(rd16(lb, 2) == 2);
+        const splash::SpriteSheet& sheet = *std::find_if(ls.spriteSheets.begin(), ls.spriteSheets.end(), [&](auto& s) {
+            return s.name == ls.canvases[0].elements[0].sheet;
+        });
+        const_cast<splash::SpriteSheet&>(sheet).anims = {{"turn", 1, 3, 5, false, {}}};
+        ls.canvases[0].elements[0].anim = "turn";
+        CHECK(splash::exportLoaderPack(ls, project, project / "u3.loading").ok());
+        const std::string mb = readAll(project / "u3.loading");
+        const size_t records = rd32(mb, 20);
+        CHECK(rd16(mb, 2) == 4 && rd32(mb, 16) == 0 && mb.size() == records + 12);
+        CHECK(mb.substr(records) == std::string("\1\0\0\0\0\0\1\3\5\0\0\0", 12));
+        ls.canvases[0].elements[0].animAtStart = false;
+        CHECK(splash::exportLoaderPack(ls, project, project / "u3.loading").ok() &&
+              rd16(readAll(project / "u3.loading"), 2) == 2);
+        ls.canvases[0].elements[0].anim.clear();
         ls.canvases[0].elements[0].sheet = "nope";
         CHECK(
             has(splash::exportLoaderPack(ls, project, project / "u2.loading").errors, "no sprite sheet named 'nope'"));
