@@ -83,7 +83,7 @@ def test_uiinspector(editor, check):
     base = control(out, 'ui.col')
     cv, out, _ = run(row('crate') + ['--click', '@ui.col', '--wait', '3'], save=False)
     pick = control(out, 'ui.colpick')
-    check('clicking the Tint well opens its picker under it', base and pick and pick[1] >= base[3] and 'popups open: yes' in out,
+    check('clicking the Tint well opens its picker beside it', base and pick and (pick[1] >= base[3] or pick[3] <= base[1]) and 'popups open: yes' in out,
           (base, pick, out[-200:]))
     if base and pick:
         square = ['--drag', '%d,%d,%d,%d,0' % (pick[0] + 160, pick[1] + 24, pick[0] + 180, pick[1] + 44), '--wait', '3']

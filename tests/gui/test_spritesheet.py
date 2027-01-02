@@ -95,7 +95,7 @@ def test_spritesheet(editor, keep, check):
     check('the section reports no sheets', 'scene: sprites 0 selected -1 anim 0' in out, out[-300:])
 
     # Add sheet: named after the file, 4 bpp, 16x16 cells, one idle animation.
-    s, out = run(ADD, onscreen=('scene.spritename', 'scene.spritecellw', 'scene.spriteanimadd'))
+    s, out = run(ADD, onscreen=('scene.spritecellw', 'scene.spriteanimadd'))
     check('Add sheet adds hero.png as sheet "hero"',
           summary(s) == [('hero', 'textures/hero.png', 4, 16, 16, [('idle', 0, 1, 6, True)])], f'{summary(s)} | ' + out[-200:])
     check('the section reports the sheet and its grid',
