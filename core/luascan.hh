@@ -5,6 +5,7 @@
 // dofile and loadfile do not exist in psxlua at all.
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -58,6 +59,12 @@ struct TableRef {
     int line = 0;  // from 1
 };
 std::vector<TableRef> tableRefs(const std::string& source, const char* table);
+
+// What of psxsplash the script needs that a game can do without, as bits of
+// kOptionalFeatures (engine_info.hh): the features whose Lua table it names,
+// as a name or in a quoted string (_G["Music"]). A field or a local of that
+// name counts too: too much is only memory the game doesn't get.
+uint32_t luaFeatures(const std::string& source);
 
 // The export warning for `script` (project-relative path), naming each
 // function once at its first line, or "" when `uses` is empty.

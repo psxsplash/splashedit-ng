@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace splash {
@@ -35,6 +36,19 @@ constexpr uint32_t kEngineHeapTop = 0x801ffff8 - kEngineStackReserve;
 // What the RAM meter offers a scene.
 constexpr size_t kEngineRamCapacity = kEngineHeapTop - kEngineHeapStart;
 
+// Features of psxsplash whose memory goes to the heap in a game that doesn't
+// use them: their bits in the engine tag's features, and in the splashpack
+// header's word for them (ExportStats::unusedFeatures).
+constexpr uint32_t kFeatureNet = 1u << 1, kFeatureSprites = 1u << 3, kFeatureSkin = 1u << 4, kFeatureCutscene = 1u << 5,
+                   kFeatureMemCard = 1u << 8, kFeatureAgents = 1u << 10, kFeatureShadows = 1u << 12,
+                   kFeatureParticles = 1u << 15, kFeatureMovie = 1u << 16, kFeatureMusic = 1u << 26,
+                   kFeatureTerrain = 1u << 27;
+constexpr uint32_t kOptionalFeatures = kFeatureNet | kFeatureSprites | kFeatureSkin | kFeatureCutscene |
+                                       kFeatureMemCard | kFeatureAgents | kFeatureShadows | kFeatureParticles |
+                                       kFeatureMovie | kFeatureMusic | kFeatureTerrain;
+// "music, networking" for the bits set.
+std::string featureNames(uint32_t features);
+
 // Which loader the build has: a CD-ROM build, a PCdrv build, an archive build
 // (it prints "FileLoader: archive of"), or not a PS-X EXE at all.
 enum class EngineKind { NotExe, Cdrom, Pcdrv, Archive };
@@ -56,8 +70,23 @@ struct EngineInfo {
     // bundled engine's. heapTop has the stack reserve already out.
     uint32_t heapStart = kEngineHeapStart;
     uint32_t heapTop = kEngineHeapTop;
+    // What the heap gets of the engine's image before the first scene loads: the
+    // boot logo's 48 KB, from the tag. Lua's objects fill it, so it counts in full.
+    uint32_t givenBack = 0;
 
-    size_t ramCapacity() const { return heapTop > heapStart ? heapTop - heapStart : 0; }
+    // What the heap gets for each feature a game doesn't use, from the tag: its
+    // bit and the bytes. Empty for an engine that keeps everything.
+    std::vector<std::pair<uint32_t, uint32_t>> optional;
+
+    size_t optionalBytes(uint32_t unused) const {
+        size_t n = 0;
+        for (const auto& [bit, bytes] : optional) n += unused & bit ? bytes : 0;
+        return n;
+    }
+    // For a game that doesn't use `unused`.
+    size_t ramCapacity(uint32_t unused = 0) const {
+        return heapTop > heapStart ? heapTop - heapStart + givenBack + optionalBytes(unused) : 0;
+    }
 };
 
 // From the engine's bytes. A file under 2048 bytes or without the "PS-X EXE"

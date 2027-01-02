@@ -2,7 +2,10 @@
 
 #include <algorithm>
 #include <cctype>
+#include <map>
 #include <set>
+
+#include "engine_info.hh"
 
 namespace splash {
 
@@ -214,6 +217,25 @@ std::vector<MemCardUse> memCardUses(const std::string& source) {
         }
     }
     return uses;
+}
+
+uint32_t luaFeatures(const std::string& source) {
+    static const std::map<std::string, uint32_t> kTables = {{"Net", kFeatureNet},
+                                                            {"MemCard", kFeatureMemCard},
+                                                            {"Agent", kFeatureAgents},
+                                                            {"Movie", kFeatureMovie},
+                                                            {"Music", kFeatureMusic},
+                                                            {"Sprite", kFeatureSprites},
+                                                            {"Tile", kFeatureSprites},
+                                                            {"SkinnedAnim", kFeatureSkin},
+                                                            {"Cutscene", kFeatureCutscene},
+                                                            {"Animation", kFeatureCutscene},
+                                                            {"Particles", kFeatureParticles | kFeatureSprites}};
+    uint32_t features = 0;
+    for (const Tok& t : tokens(source))
+        if (const auto it = kTables.find(t.kind == Tok::Name ? t.text : t.value); it != kTables.end())
+            features |= it->second;
+    return features;
 }
 
 std::vector<TableRef> tableRefs(const std::string& source, const char* table) {

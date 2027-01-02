@@ -1,3 +1,5 @@
+#include "editor/build_features.hh"
+#include "luascan.hh"
 #include "test_helpers.hh"
 #include "triggernames.hh"
 
@@ -715,6 +717,56 @@ void testBuildScenes() {
     CHECK(bytes("reload.flag") == "7");
 }
 
+// The word of unused features: the same in every pack of a build, without what any of its scenes needs.
+// A live edit keeps the running game's, and one that needs more is not sent.
+void testUnusedFeatures() {
+    using namespace splash;
+    namespace fs = std::filesystem;
+    CHECK(luaFeatures("-- Music.Play\nlocal a = Audio") == 0);
+    CHECK(luaFeatures("Music.Play('x')\n_G['Net'].Host()") == (kFeatureMusic | kFeatureNet));
+    CHECK(luaFeatures("MovieList = {}; x = 'Music box'") == 0);
+
+    const fs::path dir = g_outDir / "unused", play = dir / "play";
+    fs::remove_all(dir);
+    fs::create_directories(dir / "scripts");
+    std::ofstream(dir / "scripts" / "song.lua") << "function onSceneCreationEnd() Music.Play('TUNE') end\n";
+    std::ofstream(dir / "scripts" / "card.lua") << "local card = MemCard\n";
+    Scene plain, song;
+    plain.objects.push_back(named("box"));
+    song = plain;
+    song.settings.script = "scripts/song.lua";
+    auto word = [&](const char* name) {
+        const std::string b = fileBytes(play / name);
+        uint32_t v = 0;
+        if (b.size() > kHeaderUnusedFeatures + 4) std::memcpy(&v, b.data() + kHeaderUnusedFeatures, 4);
+        return v;
+    };
+    CHECK(editor::exportForPlay(plain, dir, play).ok() && word("scene_0.splashpack") == kOptionalFeatures);
+    const uint32_t want = kOptionalFeatures & ~kFeatureMusic;
+    Scene shown = plain;
+    shown.cutscenes.emplace_back().name = "intro";
+    CHECK(editor::exportForPlay(shown, dir, play).stats.unusedFeatures == (kOptionalFeatures & ~kFeatureCutscene));
+    const ExportResult both = editor::exportForPlay({&plain, &song}, dir, play);
+    CHECK(both.ok() && both.stats.unusedFeatures == want);
+    CHECK(word("scene_0.splashpack") == want && word("scene_1.splashpack") == want);
+
+    CHECK(editor::reloadForPlay(song, dir, play, 1, 0).ok() && word("scene_0.splashpack") == want);
+    Scene card = plain;
+    card.settings.script = "scripts/card.lua";
+    const ExportResult refused = editor::reloadForPlay(card, dir, play, 2, 0);
+    CHECK(!refused.ok() && refused.errors.front().find("memory card") != std::string::npos);
+    CHECK(word("scene_0.splashpack") == want && fileBytes(play / "reload.flag") == "1");
+
+    // The meter reads the other scenes' files: an agent in a prefab, a script by its name.
+    saveScene(song, dir / "song.scene");
+    std::vector<fs::path> read;
+    CHECK(editor::fileFeatures(dir, "song.scene", read) == kFeatureMusic && read.size() == 2);
+    std::ofstream(dir / "guard.prefab") << R"({"root": {"components": [{"type": "agent"}]}})";
+    std::ofstream(dir / "guards.scene") << R"({"objects": [{"prefab": "guard.prefab"}]})";
+    read.clear();
+    CHECK(editor::fileFeatures(dir, "guards.scene", read) == kFeatureAgents && read.size() == 2);
+}
+
 // A clip's near and far in its 16-byte record: metres / GTE scaling * 4096, or
 // 0, 0 where that is what the engine takes by itself.
 void testAudioDistances() {
@@ -827,6 +879,7 @@ void testStartSounds() {
 TEST(Export, testCatalog) { testCatalog(); }
 TEST(Export, testExportStats) { testExportStats(); }
 TEST(Export, testAudioDistances) { testAudioDistances(); }
+TEST(Export, testUnusedFeatures) { testUnusedFeatures(); }
 TEST(Export, testStartSounds) { testStartSounds(); }
 TEST(Export, testOrderingTableReach) { testOrderingTableReach(); }
 TEST(Export, testObjectRamBudget) { testObjectRamBudget(); }

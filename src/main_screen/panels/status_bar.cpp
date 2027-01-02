@@ -397,6 +397,10 @@ void statusBar(ImDrawList* dl, ImVec2 size, const editor::Document& doc, State& 
                           : "\nSong: the project's largest as it starts, for " + s.musicPlay +
                                 ": its patterns, and its samples on their way to sound RAM.";
         if (!s.memCardUse.empty()) ramTip += "\nMemory card: the save buffer, for " + s.memCardUse + ".";
+        if (const size_t more = s.engine.optionalBytes(s.unusedFeatures))
+            ramTip += "\nThe heap has " + std::to_string(more / 1024) +
+                      " KB more because no scene of the build list uses these parts of the engine: " +
+                      splash::featureNames(s.unusedFeatures) + ".";
         x += fixable(editor::FixMeter::Ram, r.fraction(), ramTip, "m_ram", icon::hardDrive, "RAM", rs) + space::xl;
         scriptLine("statusbar.ramparts", "statusbar: ram parts " + ramParts);
         x +=

@@ -18,6 +18,7 @@ void LiveExport::collect() {
     m_result = m_job.get();
     m_result->stats.engine = m_engine;
     m_result->stats.songs = m_songs;
+    stampUnused(*m_result);
     if (m_result->ok()) m_lastGood = m_result;
     m_resultRev = m_jobRev;
 }
@@ -32,6 +33,16 @@ void LiveExport::setSongs(const std::vector<splash::SongSize>& songs) {
     m_songs = songs;
     if (m_result) m_result->stats.songs = songs;
     if (m_lastGood) m_lastGood->stats.songs = songs;
+}
+
+void LiveExport::stampUnused(splash::ExportResult& r) const {
+    r.stats.unusedFeatures = splash::kOptionalFeatures & ~(r.stats.features | m_otherFeatures);
+}
+
+void LiveExport::setOtherFeatures(uint32_t features) {
+    m_otherFeatures = features;
+    if (m_result) stampUnused(*m_result);
+    if (m_lastGood) stampUnused(*m_lastGood);
 }
 
 void LiveExport::wait() {

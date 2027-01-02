@@ -94,6 +94,13 @@ void writeHeader(BakedExport& bk) {
     const bool v35 = v36 || !bk.pools.empty();
     const bool v33 = v35 || v34 || turnRaw != 80 || sprintByte != 0 || threshRaw != 64;
     const bool v30Header = hasShine || manySkinClips || hasParticles || v33;
+    // What the pack's tables need of the engine; the scripts are in there already.
+    if (!scene.cutscenes.empty() || !scene.animations.empty()) st.features |= kFeatureCutscene;
+    if (!skins.empty()) st.features |= kFeatureSkin;
+    if (!scene.spriteSheets.empty() || scene.tilemap) st.features |= kFeatureSprites;
+    if (hasParticles) st.features |= kFeatureParticles | kFeatureSprites;
+    if (hasShadows) st.features |= kFeatureShadows;
+    if (bk.hasHeightmaps) st.features |= kFeatureTerrain;
     w.u8('S');
     w.u8('P');
     w.u16(v40                    ? 40
@@ -177,7 +184,7 @@ void writeHeader(BakedExport& bk) {
     w.u8(uint8_t(scene.settings.videoMode));  // was padding: 0 = 320x240
     uiTableOffsetPos = w.pos();
     w.u32(0);
-    w.u32(0);  // pixel data offset
+    w.u32(0);  // unused features (kHeaderUnusedFeatures): exportBuild knows them once all scenes are written
     w.u16(uint16_t(scene.animations.size()));
     w.u16(uint16_t(rooms.portalRefs.size()));
     animationTableOffsetPos = w.pos();

@@ -7,6 +7,7 @@
 #include <initializer_list>
 #include <iterator>
 #include <map>
+#include <optional>
 #include <string>
 #include <system_error>
 
@@ -44,14 +45,24 @@ static void removeSceneFiles(const fs::path& dir, size_t i) {
     for (const char* ext : kSceneExts) fs::remove(dir / (sceneStem(i) + ext), ec);
 }
 
+// What the running game gave away, from the pack it has; nothing when there is none.
+static uint32_t unusedFeaturesOf(const fs::path& splashpack) {
+    std::ifstream f(splashpack, std::ios::binary);
+    unsigned char b[4] = {};
+    f.seekg(splash::kHeaderUnusedFeatures);
+    f.read(reinterpret_cast<char*>(b), sizeof b);
+    return f ? b[0] | b[1] << 8 | b[2] << 16 | uint32_t(b[3]) << 24 : 0;
+}
+
 // Exports `scene` alone as dir/scene_<i>.*, removing that scene's old files
 // first so a failed export leaves none of them to boot.
 static splash::ExportResult exportScene(const splash::Scene& scene, const fs::path& projectRoot, const fs::path& dir,
-                                        size_t i) {
+                                        size_t i, std::optional<uint32_t> unused) {
     removeSceneFiles(dir, i);
+    splash::ExportOptions opt = playOptions(projectRoot);
+    opt.unusedFeatures = unused;
     return splash::exportBuild(
-               {&scene}, projectRoot, [&](size_t) { return dir / (sceneStem(i) + ".splashpack"); },
-               playOptions(projectRoot))
+               {&scene}, projectRoot, [&](size_t) { return dir / (sceneStem(i) + ".splashpack"); }, opt)
         .front();
 }
 
@@ -262,7 +273,8 @@ splash::ExportResult reloadForPlay(const splash::Scene& scene, const fs::path& p
         r.errors.push_back("Cannot create " + utf8(next) + ": " + ec.message());
         return r;
     }
-    splash::ExportResult r = exportScene(scene, projectRoot, next, index);
+    splash::ExportResult r =
+        exportScene(scene, projectRoot, next, index, unusedFeaturesOf(dir / (sceneStem(index) + ".splashpack")));
     if (!r.ok()) return r;
     const splash::DiscSettings ds = loadDiscSettings(projectRoot);
     const std::map<std::string, std::vector<uint8_t>> banks = banksForPlay(projectRoot, ds, r);

@@ -160,6 +160,7 @@ add_library(splasheditdoc STATIC
     src/editor/pick.cpp
     src/editor/gizmo.cpp
     src/editor/live_export.cpp
+    src/editor/build_features.cpp
     src/editor/song_sizes.cpp
     src/editor/meter_fixes.cpp
     src/editor/lod_edit.cpp
