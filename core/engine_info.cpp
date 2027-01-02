@@ -42,6 +42,7 @@ EngineInfo engineInfoLegacy(const std::vector<uint8_t>& exe) {
     };
     auto has = [&](const char* s) { return find(s) != exe.end(); };
     info.pcdrvNet = has("probe:net");
+    info.luaDecimals = false;
     static const char kNewer[] = "Scene is newer than this engine (splashpack v";
     if (auto at = find(kNewer); at != exe.end()) {
         const std::string rest(at + (sizeof(kNewer) - 1), std::min(exe.end(), at + (sizeof(kNewer) - 1) + 16));
@@ -77,6 +78,7 @@ EngineInfo engineInfo(const std::vector<uint8_t>& exe) {
     // The block has no field for the read speed tag, so that still comes from the strings.
     EngineInfo info = engineInfoLegacy(exe);
     info.pcdrvNet = (infoBlock.get<FeatureBits>().value & 0x00000002) != 0;
+    info.luaDecimals = (infoBlock.get<FeatureBits>().value & 0x02000000) != 0;
     switch (infoBlock.get<LoaderKind>().value) {
         case 0:
             info.kind = EngineKind::Pcdrv;
@@ -101,6 +103,13 @@ EngineInfo engineInfo(const std::filesystem::path& exe) {
     if (!in) return {};
     const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     return engineInfo(bytes);
+}
+
+std::string luaDecimalsNote(const EngineInfo& info, const std::string& exe, const std::string& script) {
+    if (info.luaDecimals || script.empty()) return {};
+    return exe + " can't load " + script +
+           ": the script has a number with a point in it, such as 0.5, and this psxsplash is from before those. "
+           "Update psxsplash.";
 }
 
 }  // namespace splash

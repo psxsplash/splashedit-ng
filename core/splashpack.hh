@@ -189,6 +189,9 @@ struct ExportStats {
     // Where a script of the scene starts a song (Music.Play): "file line N". Empty when none does.
     // One asked for in the frame that also loads another scene starts there, and is counted here.
     std::string musicPlay;
+    // The first script with a number with a point in it (compileLua), which the
+    // engine has to know (EngineInfo::luaDecimals); empty when there is none.
+    std::string luaDecimals;
     // The project's songs. The export leaves this empty; who shows the meters fills it in.
     std::vector<SongSize> songs;
 

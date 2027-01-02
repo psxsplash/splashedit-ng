@@ -72,6 +72,23 @@ TEST(EngineInfo, stampedFeaturesAndHeap) {
     CHECK(info.heapStart == kHeapStart && info.heapTop == kHeapEnd);
 }
 
+// A script with a number with a point needs an engine that says it loads them.
+TEST(EngineInfo, luaDecimals) {
+    const EngineInfo now = splash::engineInfo(stamped(2, 1u << 25));
+    const EngineInfo before = splash::engineInfo(stamped(2, ~(1u << 25)));
+    CHECK(now.luaDecimals && !before.luaDecimals && !splash::engineInfo(unstamped()).luaDecimals);
+    CHECK(splash::luaDecimalsNote(now, "a.ps-exe", "scripts/door.lua").empty());
+    CHECK(splash::luaDecimalsNote(before, "a.ps-exe", "").empty());
+    const std::string note = splash::luaDecimalsNote(before, "a.ps-exe", "scripts/door.lua");
+    CHECK(note.rfind("a.ps-exe can't load scripts/door.lua: ", 0) == 0);
+
+    bool decimals = true;
+    splash::compileLua("local x = 1 / 2", "a.lua", false, &decimals);
+    CHECK(!decimals);
+    splash::compileLua("return function() return function(v) return v + 0.5 end end", "a.lua", false, &decimals);
+    CHECK(decimals);
+}
+
 // The block's heap end has the stack reserve already out, so it is not taken off again.
 TEST(EngineInfo, stampedStackReserve) {
     const EngineInfo info = splash::engineInfo(stamped(0));

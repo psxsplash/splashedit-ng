@@ -617,6 +617,23 @@ void writeStartSounds(BakedExport& bk) {
     }
 }
 
+void writeMovingPlatforms(BakedExport& bk) {
+    if (bk.movingPlatforms.empty()) return;
+    // ---- platforms that move (v40): {u16 count, u16 0}, then {u16 object,
+    // u16 first region, u16 regions, u16 0} (psxsplash movingplatform.hh).
+    auto& w = bk.w;
+    w.align4();
+    w.patchU32(bk.movingPlatformTableOffsetPos, uint32_t(w.pos()));
+    w.u16(uint16_t(bk.movingPlatforms.size()));
+    w.u16(0);
+    for (const BakedExport::MovingPlatform& p : bk.movingPlatforms) {
+        w.u16(bk.exporterOf(p.object));
+        w.u16(uint16_t(p.firstRegion));
+        w.u16(uint16_t(p.regionCount));
+        w.u16(0);
+    }
+}
+
 void writeParticleTable(BakedExport& bk) {
     auto& emitters = bk.emitters;
     const auto& hasParticles = bk.hasParticles;

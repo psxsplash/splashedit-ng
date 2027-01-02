@@ -16,6 +16,7 @@
 #include "editor/document.hh"
 #include "editor/project.hh"
 #include "editor/strings_edit.hh"
+#include "editor/texture_settings.hh"
 #include "editor/ui_canvas/view_internal.hh"
 #include "editor/ui_canvas_view.hh"
 #include "font.hh"
@@ -555,6 +556,13 @@ void CanvasView::elementInspector(ImDrawList* dl, ImRect r, float y, editor::Doc
                     rows.y += texturePreview(m_texPreview, dl, x0 + space::sm, x1 - space::sm, rows.y, doc, e.texture,
                                              e.bitDepth, e.cutout) +
                               space::sm;
+                    rows.y += textureKeyRow(dl, x0 + space::sm, x1 - space::sm, rows.y, doc, e.texture, "ui.texkey",
+                                            &m_texPreview);
+                    if (!e.cutout && editor::textureSettings(doc, e.texture).settings.transparent) {
+                        text(dl, ImVec2(x0 + space::sm, rows.y), f.regular, type::caption, color::warn,
+                             "Needs Cutout: without it these texels are drawn.");
+                        rows.y += 20;
+                    }
                     if (reportLayout && m_texPreview.shown != m_texPreviewReported) {
                         // Scripted tests: what the preview shows when that changes.
                         m_texPreviewReported = m_texPreview.shown;

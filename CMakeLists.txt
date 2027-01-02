@@ -37,7 +37,7 @@ FetchContent_Declare(recastnavigation
 # Pin to the commit psxsplash's nugget uses.
 FetchContent_Declare(psxlua
     GIT_REPOSITORY https://github.com/rixnobis/psxlua.git
-    GIT_TAG 44015dc41944d651dd0dd927f74ea3bc6eb18609
+    GIT_TAG d5b6cedab129db2e3b3fe40fec479531f3726b08
     SOURCE_SUBDIR src)
 # dr_wav and friends read WAV, MP3 and FLAC.
 FetchContent_Declare(dr_libs
@@ -211,6 +211,7 @@ add_library(splasheditdoc STATIC
     src/editor/frame_rate.cpp
     src/editor/licences.cpp
     src/editor/palette_edit.cpp
+    src/editor/texture_settings.cpp
     src/editor/unirom.cpp
     src/editor/ui_canvas/common.cpp
     src/editor/ui_canvas/edit.cpp
@@ -328,6 +329,7 @@ add_executable(editor_tests
     src/editor/tests/ui_triangle_tests.cpp
     src/editor/tests/unity_import_tests.cpp
     src/editor/tests/compactmesh_tests.cpp
+    src/editor/tests/texture_settings_tests.cpp
     src/editor/tests/uv_tile_tests.cpp
     src/editor/tests/vertex_paint_tests.cpp
     src/editor/tests/widgets_tests.cpp
@@ -507,6 +509,7 @@ add_executable(splashedit
     src/editor/ui_canvas/view_element.cpp
     src/editor/ui_canvas/view_fonts.cpp
     src/editor/ui_canvas/view_multi.cpp
+    src/editor/texture_preview/key_row.cpp
     src/editor/texture_preview/palette.cpp
     src/editor/texture_preview/preview.cpp
     src/editor/tilemap_view.cpp)

@@ -489,4 +489,15 @@ clip stores the frames at `i / fps` up to and including the end pose.
 ## Images
 
 PNG, 8-bit RGBA. A channel value `c` is read as `c / 255` in 32-bit float. Sizes above 256 are
-downscaled at import (the PS1 texture page limit).
+downscaled at import (the PS1 texture page limit). Texels with alpha below 0.5 are see-through where the
+image is drawn with cutout.
+
+Two files beside an image hold what the project sets on it, both with `"version": 1`:
+
+- `<image>.texture.json`: `transparent` is a `"#rrggbb"` colour, for images without an alpha channel.
+  Texels of exactly that 8-bit colour are read with alpha 0, at every bit depth and wherever the image
+  is used (meshes, sprite sheets, UI images, bitmap fonts, decals). Without the key or the file no colour
+  is see-through. A file that does not parse fails the export. The inspector's Transparent colour row
+  writes it, and the Project panel moves it with the image.
+- `<image>.palette.json`: the palette of a 4 or 8 bpp mesh texture outside a palette group (`source`,
+  `file`, `entries`, `cycles`; `core/texture.hh`).

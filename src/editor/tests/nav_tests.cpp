@@ -726,6 +726,83 @@ void testPlatformWalls() {
     CHECK(wayOff(0.4f, 0.9f));  // low enough to step onto
 }
 
+// A platform that a track moves is no part of the floor's bake: its top comes
+// after the floor's regions, and v40 names them.
+void testMovingPlatform() {
+    namespace fs = std::filesystem;
+    const fs::path project = fs::path(SPLASHEDIT_SOURCE_DIR) / "examples" / "courtyard";
+    const fs::path dir = g_outDir / "moving-platform";
+    fs::remove_all(dir);
+    fs::create_directories(dir);
+    auto packOf = [&](const splash::Scene& scene, splash::ExportResult& r) {
+        r = splash::exportSplashpack(scene, project, dir / "scene.splashpack");
+        std::ifstream in(dir / "scene.splashpack", std::ios::binary);
+        return std::vector<uint8_t>((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    };
+    auto u16 = [](const std::vector<uint8_t>& b, size_t at) { return at + 1 < b.size() ? b[at] | b[at + 1] << 8 : -1; };
+    splash::Scene scene = splash::loadScene(project / "courtyard.scene");
+    splash::ExportResult r;
+    std::vector<uint8_t> b = packOf(scene, r);
+    CHECK(r.ok() && u16(b, 2) < 40);
+    const int regionsBefore = r.stats.navRegions;
+
+    splash::Object* crate = nullptr;
+    for (splash::Object& o : scene.objects)
+        for (splash::Object& c : o.children)
+            if (c.name == "Crate") crate = &c;
+    CHECK(crate);
+    if (!crate) return;
+    splash::Object lift = *crate;
+    lift.name = "Lift";
+    lift.transform.position = {3, 0.1f, -3};
+    lift.transform.scale = {3, 0.2f, 3};
+    lift.collider->kind = splash::ColliderKind::Static;
+    lift.collider->platform = true;
+    scene.objects.push_back(lift);
+    splash::ExportResult still;
+    b = packOf(scene, still);
+    CHECK(still.ok() && u16(b, 2) < 40);
+
+    splash::CutsceneTrack t;
+    t.type = splash::TrackType::ObjectPosition;
+    t.target = "Lift";
+    splash::Keyframe k;
+    t.keyframes = {k, k};
+    t.keyframes[1].frame = 30;
+    splash::Animation a;
+    a.name = "up";
+    a.durationFrames = 30;
+    a.tracks = {t};
+    scene.animations.push_back(a);
+    b = packOf(scene, r);
+    CHECK(r.ok() && u16(b, 2) == 40);
+    // The floor is as it was without the Lift, and its one region is the last.
+    CHECK(r.stats.navRegions == regionsBefore + 1);
+    const size_t table = size_t(u16(b, 192) | u16(b, 194) << 16);
+    CHECK(table % 4 == 0 && u16(b, table) == 1);
+    CHECK(u16(b, table + 6) == regionsBefore && u16(b, table + 8) == 1);
+
+    CHECK(r.stats.colliders == still.stats.colliders);  // no higher than a step
+
+    // A tall one has sides, and a second object of its name is part of the floor's bake.
+    scene.objects.back().transform.scale = {3, 2, 3};
+    scene.objects.push_back(scene.objects.back());
+    scene.objects.back().transform.position = {3, 0.1f, 3};
+    b = packOf(scene, r);
+    CHECK(r.ok() && r.stats.colliders == still.stats.colliders + 1);
+    CHECK(u16(b, size_t(u16(b, 192) | u16(b, 194) << 16)) == 1);
+    scene.objects.pop_back();
+
+    // Too small to stand on.
+    scene.objects.back().transform.scale = {0.5f, 0.2f, 0.5f};
+    b = packOf(scene, r);
+    CHECK(r.ok() && u16(b, 2) < 40);
+    CHECK(std::any_of(r.warnings.begin(), r.warnings.end(), [](const std::string& w) {
+        return w.find("'Lift' is a platform that moves") != std::string::npos;
+    }));
+}
+
+TEST(Nav, testMovingPlatform) { testMovingPlatform(); }
 TEST(Nav, testStandableRegions) { testStandableRegions(); }
 TEST(Nav, testWalkInFurniture) { testWalkInFurniture(); }
 TEST(Nav, testNavInfo) { testNavInfo(); }

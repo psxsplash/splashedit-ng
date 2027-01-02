@@ -380,6 +380,7 @@ AssetOp moveOutputsOut(Document& doc, const AssetIndex& index, const std::string
         swaps.push_back(std::move(swap));
     }
     if (swaps.empty()) return r;
+    addTextureSettings(root, plan.moves);
     return applyPlan(doc, index, openScene, plan, std::move(swaps), true);
 }
 

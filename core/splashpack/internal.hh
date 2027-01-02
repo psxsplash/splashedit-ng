@@ -260,6 +260,8 @@ bool lightReaches(const RuntimeLight& rl, const Mat34& m, const Bounds& local);
 
 // A world box as 6 fp12 words, min then max, Y down.
 void writeWorldBox(BinWriter& w, const Vec3& mn, const Vec3& mx, float gte);
+// The box round `local` as `m` puts it in the world.
+void worldBox(const Mat34& m, const Bounds& local, Vec3* lo, Vec3* hi);
 void writeWorldAabb(BinWriter& w, const Mat34& m, const Bounds& local, float gte);
 
 // Where an object's triangles can be, for everything that culls or lights by

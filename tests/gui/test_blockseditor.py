@@ -342,7 +342,7 @@ def test_blockseditor(editor, cli, check):
           [{'op': 'wait', 'args': [{'op': 'number', 'field': '0.5'}]}], json.dumps(saved))
     rc, lout, err = lua(project)
     check('... and runs as a task resumed every frame', rc == 0 and
-          '    startTask("onInteract", function()\n        wait(FixedPoint.new(1) / 2)\n    end)\n' in lout and
+          '    startTask("onInteract", function()\n        wait(0.5)\n    end)\n' in lout and
           '    if tasks.onInteract then\n        resumeTask("onInteract", dt)\n    end\n' in lout, (rc, lout, err))
     luaLines = [l for l in out.splitlines() if l.startswith('blocks: lua ')]
     want = 'blocks: lua %d lines, 0 errors' % lout.count('\n')

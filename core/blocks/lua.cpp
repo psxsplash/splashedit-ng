@@ -1,7 +1,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
-#include <numeric>
 #include <set>
 #include <stdexcept>
 
@@ -81,34 +80,28 @@ bool numberLiteral(const std::string& text, Expr& out, std::string& err) {
         return true;
     }
     int64_t whole = ip.empty() ? 0 : std::stoll(std::string(ip));
-    int64_t num = whole, den = 1;
-    if (!fp.empty()) {
-        if (fp.size() > 9) {
-            err = "number " + text + " has more than 9 decimal places";
-            return true;
-        }
-        if (whole > 524288) {
-            err = "number " + text + " is out of range (decimals go from -524288 to 524287)";
-            return true;
-        }
-        for (char c : fp) num = num * 10 + (c - '0'), den *= 10;
-        int64_t g = std::gcd(num, den);
-        if (g > 1) num /= g, den /= g;
+    if (fp.size() > 9) {
+        err = "number " + text + " has more than 9 decimal places";
+        return true;
     }
-    if (neg) num = -num;
-    if (den == 1) {
-        if (num < -2147483647 || num > 2147483647) {
+    fp = fp.substr(0, fp.find_last_not_of('0') + 1);
+    if (fp.empty()) {
+        int64_t num = neg ? -whole : whole;
+        if (whole > 2147483647) {
             err = "number " + text + " is out of range";
             return true;
         }
         out = {std::to_string(num), num < 0 ? int(Unary) : int(Atom)};
         return true;
     }
-    if (num < -524288 || num > 524287) {
-        err = "number " + text + " is out of range (decimals go from -524288 to 524287)";
+    // A FixedPoint, rounded to the nearest 4096th: the last one is under 524288.
+    int64_t num = 0, den = 1;
+    for (char c : fp) num = num * 10 + (c - '0'), den *= 10;
+    if (whole > 524287 || whole * 4096 + (num * 8192 / den + 1) / 2 > INT32_MAX) {
+        err = "number " + text + " is out of range (decimals go from -524287.9998 to 524287.9998)";
         return true;
     }
-    out = {"FixedPoint.new(" + std::to_string(num) + ") / " + std::to_string(den), Mul};
+    out = {(neg ? "-" : "") + std::to_string(whole) + "." + std::string(fp), neg ? int(Unary) : int(Atom)};
     return true;
 }
 
@@ -469,10 +462,10 @@ struct Gen {
                 const BlockSpec* vs = v ? findBlockSpec(v->op) : nullptr;
                 std::string k = key(b, at);
                 Expr e = input(b, 0, at);
-                const bool notWhole = v && vs &&
-                                      (vs->kind == K::Boolean || v->op == "text" || v->op == "join" ||
-                                       v->op == "my_name" || v->op.rfind("position_", 0) == 0 ||
-                                       (v->op == "number" && e.s.find("FixedPoint") != std::string::npos));
+                const bool notWhole =
+                    v && vs &&
+                    (vs->kind == K::Boolean || v->op == "text" || v->op == "join" || v->op == "my_name" ||
+                     v->op.rfind("position_", 0) == 0 || (v->op == "number" && e.s.find('.') != std::string::npos));
                 if (notWhole) error(at, "only whole numbers can be remembered");
                 line(out, depth, "Persist.Set(" + k + ", " + e.s + ")");
             } else if (op == "move_by" || op == "go_to") {

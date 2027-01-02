@@ -32,9 +32,11 @@ struct TexturePreviewKey {
     // part of the key: the view puts them on basePalette itself (editor/palette_edit.hh). Unused
     // with a shared palette, which a sidecar does not change.
     std::filesystem::path paletteFile = {};
+    // The image's texture settings (editor::textureSettings' text), so a change converts again.
+    std::string settings = {};
     bool operator==(const TexturePreviewKey& o) const {
         return file == o.file && depth == o.depth && cutout == o.cutout && palette == o.palette &&
-               paletteFile == o.paletteFile;
+               paletteFile == o.paletteFile && settings == o.settings;
     }
     bool operator!=(const TexturePreviewKey& o) const { return !(*this == o); }
 };

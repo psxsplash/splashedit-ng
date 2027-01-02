@@ -60,6 +60,9 @@ struct NavRegion {
     float maxPlaneDeviation = 0;
 };
 
+// How many platforms that move a scene can have (psxsplash movingplatform.hh).
+constexpr size_t kMaxMovingPlatforms = 16;
+
 struct NavPortal {
     Vec2 a, b;
     int neighborRegion = 0;
@@ -101,6 +104,10 @@ constexpr float kNavMinTile = 2.0f;
 NavMesh buildNavRegions(const std::vector<NavInputObject>& objects, const NavBuildParams& params, Vec3 spawn,
                         std::vector<std::string>& errors, const std::vector<Bounds>& roomBoxes = {},
                         const std::vector<Bounds>& walkoffBoxes = {});
+
+// Adds the regions of a platform that moves, baked on its own, behind `nav`'s.
+// Every outer edge is a walk-off, and no portal leads from or to it.
+void appendPlatform(NavMesh& nav, NavMesh&& top);
 
 // PSXNavRegionBuilder.AssignRoomsFromPSXRooms: sets each region's roomIndex
 // from the room boxes (see buildNavRegions), 0xFF outside them all.

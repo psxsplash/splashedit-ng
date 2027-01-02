@@ -237,7 +237,7 @@ void writeWorldBox(BinWriter& w, const Vec3& mn, const Vec3& mx, float gte) {
     w.i32(toWorldFixed12(mx.z / gte));
 }
 
-void writeWorldAabb(BinWriter& w, const Mat34& m, const Bounds& local, float gte) {
+void worldBox(const Mat34& m, const Bounds& local, Vec3* lo, Vec3* hi) {
     Vec3 ext = local.extents, center = local.center;
     Vec3 mn{std::numeric_limits<float>::max(), std::numeric_limits<float>::max(), std::numeric_limits<float>::max()};
     Vec3 mx{std::numeric_limits<float>::lowest(), std::numeric_limits<float>::lowest(),
@@ -248,6 +248,13 @@ void writeWorldAabb(BinWriter& w, const Mat34& m, const Bounds& local, float gte
         mn = vmin(mn, world);
         mx = vmax(mx, world);
     }
+    *lo = mn;
+    *hi = mx;
+}
+
+void writeWorldAabb(BinWriter& w, const Mat34& m, const Bounds& local, float gte) {
+    Vec3 mn, mx;
+    worldBox(m, local, &mn, &mx);
     writeWorldBox(w, mn, mx, gte);
 }
 

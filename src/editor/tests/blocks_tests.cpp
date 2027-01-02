@@ -54,7 +54,7 @@ void testBlocks() {
           "    n = n + 2\n    n = n - 1\n    t = \"a\\\"b\\\\c\\nd\\te\"\n    Entity.SetActive(self, true)\n"
           "    Entity.SetActive(Entity.Find(\"Lamp\"), false)\n"
           "    Entity.SetPosition(self, Vec3.add(Entity.GetPosition(self), Vec3.new(1, 0, -2)))\n"
-          "    Entity.SetPosition(Entity.Find(\"Crate\"), Vec3.new(0, FixedPoint.new(1) / 2, 3))\n"
+          "    Entity.SetPosition(Entity.Find(\"Crate\"), Vec3.new(0, 0.5, 3))\n"
           "    Cutscene.Play(\"intro\")\n    Scene.Load(2)\n    Debug.Log(t)\n    return\nend\n");
     CHECK(lua(blockScript({{"n", "0"}, {"t", "hi"}},
                           {{blk("on_create"), blk("change_var", "n", {blk("sub", "", {bvar("n"), bnum("1")})})}})) ==
@@ -116,37 +116,38 @@ void testBlocks() {
     CHECK(expr(blk("and", "", {blk("or", "", {a, b}), c})) == "(a or b) and c");
     CHECK(expr(blk("lt", "", {blk("add", "", {a, b}), blk("join", "", {b, c})})) == "a + b < b .. c");
     CHECK(expr(blk("eq", "", {blk("eq", "", {a, b}), c})) == "a == b == c");
-    CHECK(expr(blk("mul", "", {bnum("0.5"), a})) == "FixedPoint.new(1) / 2 * a");
-    CHECK(expr(blk("div", "", {a, bnum("0.5")})) == "a / (FixedPoint.new(1) / 2)");
-    CHECK(expr(blk("add", "", {a, bnum("-0.5")})) == "a + FixedPoint.new(-1) / 2");
+    CHECK(expr(blk("mul", "", {bnum("0.5"), a})) == "0.5 * a");
+    CHECK(expr(blk("div", "", {a, bnum("0.5")})) == "a / 0.5");
+    CHECK(expr(blk("add", "", {a, bnum("-0.5")})) == "a + -0.5");
     CHECK(expr(blk("sub", "", {a, bnum("-3")})) == "a - -3");
     CHECK(expr(blk("mul", "", {bnum("-3"), a})) == "-3 * a");
 
-    // Decimals: integer-only psxlua takes them as fixed-point fractions.
-    CHECK(expr(bnum("0.5")) == "FixedPoint.new(1) / 2");
-    CHECK(expr(bnum("1.25")) == "FixedPoint.new(5) / 4");
-    CHECK(expr(bnum("0.1")) == "FixedPoint.new(1) / 10");
-    CHECK(expr(bnum("-0.5")) == "FixedPoint.new(-1) / 2");
-    CHECK(expr(bnum("2.50")) == "FixedPoint.new(5) / 2");
+    // Decimals: a numeral with a point is a FixedPoint in psxlua.
+    CHECK(expr(bnum("0.5")) == "0.5");
+    CHECK(expr(bnum("1.25")) == "1.25");
+    CHECK(expr(bnum("0.1")) == "0.1");
+    CHECK(expr(bnum("-0.5")) == "-0.5");
+    CHECK(expr(bnum("2.50")) == "2.5");
     CHECK(expr(bnum("3")) == "3");
     CHECK(expr(bnum("-3")) == "-3");
     CHECK(expr(bnum("3.0")) == "3");
     CHECK(expr(bnum("007")) == "7");
-    CHECK(expr(bnum("52428.7")) == "FixedPoint.new(524287) / 10");
-    CHECK(expr(bnum("-104857.6")) == "FixedPoint.new(-524288) / 5");
-    CHECK(expr(bnum("104857.4")) == "FixedPoint.new(524287) / 5");
+    CHECK(expr(bnum("-0.0")) == "0");
+    CHECK(expr(bnum("007.250")) == "7.25");
+    CHECK(expr(bnum("0.05")) == "0.05");
+    CHECK(expr(bnum("52428.7")) == "52428.7");
+    CHECK(expr(bnum("-104857.6")) == "-104857.6");
+    CHECK(expr(bnum("524287.9998")) == "524287.9998");
+    CHECK(expr(bnum("-524287.999877929")) == "-524287.999877929");
     auto oneExpr = [&](Block e) {
         return error(blockScript({{"x", "0"}}, {{blk("on_create"), blk("set_var", "x", {std::move(e)})}}));
     };
-    CHECK(oneExpr(bnum("52428.9")) ==
-          "stack 1, block 2 (set_var), input 1 (number): number 52428.9 is out of range (decimals go from -524288 to "
-          "524287)");
-    CHECK(oneExpr(bnum("104857.8")) ==
-          "stack 1, block 2 (set_var), input 1 (number): number 104857.8 is out of range (decimals go from -524288 to "
-          "524287)");
-    CHECK(oneExpr(bnum("524287.5")) ==
-          "stack 1, block 2 (set_var), input 1 (number): number 524287.5 is out of range (decimals go from -524288 to "
-          "524287)");
+    CHECK(oneExpr(bnum("524287.9999")) ==
+          "stack 1, block 2 (set_var), input 1 (number): number 524287.9999 is out of "
+          "range (decimals go from -524287.9998 to 524287.9998)");
+    CHECK(oneExpr(bnum("-524288.5")) ==
+          "stack 1, block 2 (set_var), input 1 (number): number -524288.5 is out of "
+          "range (decimals go from -524287.9998 to 524287.9998)");
     CHECK(oneExpr(bnum("2147483648")) ==
           "stack 1, block 2 (set_var), input 1 (number): number 2147483648 is out of range");
     CHECK(oneExpr(bnum("0.1234567891")) ==
@@ -157,9 +158,9 @@ void testBlocks() {
     CHECK(oneExpr(blk("bool", "yes")) == "stack 1, block 2 (set_var), input 1 (bool): \"yes\" is not true or false");
     // Variable values: integer, decimal, bool, else text.
     CHECK(lua(blockScript({{"p", "-4"}, {"q", "0.75"}, {"r", "true"}, {"s", "1.2.3"}, {"u", ""}}, {})) ==
-          "local p = -4\nlocal q = FixedPoint.new(3) / 4\nlocal r = true\nlocal s = \"1.2.3\"\nlocal u = \"\"\n");
+          "local p = -4\nlocal q = 0.75\nlocal r = true\nlocal s = \"1.2.3\"\nlocal u = \"\"\n");
     CHECK(error(blockScript({{"p", "999999.5"}}, {})) ==
-          "variable 1 (p): number 999999.5 is out of range (decimals go from -524288 to 524287)");
+          "variable 1 (p): number 999999.5 is out of range (decimals go from -524287.9998 to 524287.9998)");
 
     // Hats: one function per event in catalogue order, stacks merged in
     // stack order; button hats become one if/elseif chain.

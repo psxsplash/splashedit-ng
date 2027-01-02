@@ -11,10 +11,10 @@
 -- of 100. Y points down while the game runs, so up is -y. For angles, 1 is
 -- 180 degrees.
 
-local DISTANCE = FixedPoint.new(3) / 100   -- 3 m behind the player
-local HEIGHT = FixedPoint.new(1) / 100     -- 1 m above the player's eyes
-local EYES = FixedPoint.new(18) / 1000     -- the Player's height, 1.8 m: eyes to feet
-local TURN = FixedPoint.new(2) / 100       -- 3.6 degrees a frame at full stick
+local DISTANCE = 0.03   -- 3 m behind the player
+local HEIGHT = 0.01     -- 1 m above the player's eyes
+local EYES = 0.018      -- the Player's height, 1.8 m: eyes to feet
+local TURN = 0.02       -- 3.6 degrees a frame at full stick
 
 local yaw       -- the way the camera looks
 local facing    -- the way the body faces
@@ -39,8 +39,8 @@ function onUpdate(self, dt)
     if way then
         -- A quarter of what is left each frame, the short way round.
         local left = way - facing
-        if left > FixedPoint.new(1) then left = left - 2 end
-        if left < FixedPoint.new(-1) then left = left + 2 end
+        if left > 1 then left = left - 2 end
+        if left < -1 then left = left + 2 end
         facing = way - left + left / 4
     end
 

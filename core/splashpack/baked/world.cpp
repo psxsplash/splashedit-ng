@@ -155,7 +155,9 @@ std::optional<ExportResult> loadScriptsAndAudio(BakedExport& bk) {
                 // A path's host runs its own script first, on the same lines,
                 // so its breakpoints are set on that file's name.
                 const std::string chunk = gen && p == gen->host && !gen->hostUser.empty() ? gen->hostUser : p;
-                std::vector<uint8_t> bc = compileLua(src, chunk, options.luaDebugInfo);
+                bool decimals = false;
+                std::vector<uint8_t> bc = compileLua(src, chunk, options.luaDebugInfo, &decimals);
+                if (decimals && res.stats.luaDecimals.empty()) res.stats.luaDecimals = p;
                 src.assign(bc.begin(), bc.end());
             }
             luaData.push_back(std::move(src));
@@ -366,6 +368,7 @@ void prepareTableCounts(BakedExport& bk) {
         if (e.obj->collider && e.obj->collider->kind == ColliderKind::Dynamic) colliderCount++;
         if (e.obj->hitBox) hitBoxes++;
     }
+    for (const BakedExport::MovingPlatform& p : bk.movingPlatforms) colliderCount += p.hasSides;
     // What psxsplash sizes the scene's UI and collision blocks by (budget.hh).
     ExportStats& st = bk.res.stats;
     st.colliders = colliderCount;

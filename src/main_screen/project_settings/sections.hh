@@ -55,7 +55,8 @@ static void spriteSheetsSection(State& st, ImDrawList* dl, editor::Document& doc
                 sz.width = img.width;
                 sz.height = img.height;
             } catch (const std::exception&) {
-                sz.error = "cannot load " + s.texture + ": pick an image that exists";
+                sz.error = editor::textureSettings(doc, s.texture).error;
+                if (sz.error.empty()) sz.error = "cannot load " + s.texture + ": pick an image that exists";
             }
             it = sizes.emplace(s.texture, sz).first;
         }
@@ -186,6 +187,8 @@ static void spriteSheetsSection(State& st, ImDrawList* dl, editor::Document& doc
             const std::string picked = images[size_t(tp)];
             edit([&](splash::SpriteSheet& e) { e.texture = picked; });
         }
+        if (!s.texture.empty())
+            y += textureKeyRow(dl, x0 + space::sm, x1 - space::sm, y, doc, s.texture, "scene.spritetexkey");
 
         static const char* const depthNames[3] = {"4 bpp, 16 colours", "8 bpp, 256 colours", "16 bpp, direct colour"};
         const int curDepth = s.bitDepth == splash::BitDepth::Bpp4 ? 0 : s.bitDepth == splash::BitDepth::Bpp8 ? 1 : 2;
@@ -550,7 +553,9 @@ static void spriteSheetsSection(State& st, ImDrawList* dl, editor::Document& doc
             static unsigned tex = 0, texGen = ~0u;
             static std::string timingKey;
             static double startAt = 0;
-            const editor::TexturePreviewKey key{doc.projectRoot() / fromUtf8(cur.texture), cur.bitDepth, true};
+            const editor::TexturePreviewKey key{
+                doc.projectRoot() / fromUtf8(cur.texture),     cur.bitDepth, true, {}, {},
+                editor::textureSettings(doc, cur.texture).text};
             std::shared_ptr<const editor::TexturePreview> pv;
             if (!cur.texture.empty() && sz.error.empty()) {
                 previewer.request(key);

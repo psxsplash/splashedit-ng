@@ -279,6 +279,8 @@ void meshSection(ObjectInspector& cx) {
                                 dPick == 0 ? std::nullopt : std::optional<splash::BitDepth>(depths[dPick - 1]);
                         });
                     palGroup(i);
+                    if (mSt != editor::AssetStatus::Missing)
+                        y += textureKeyRow(dl, x0 + space::sm, x1 - space::sm, y, doc, tp, "obj.texkey." + is);
                 }
                 blendRow(i);
             }
@@ -348,6 +350,9 @@ void meshSection(ObjectInspector& cx) {
                 y += space::sm;
             }
         }
+        if (nMat <= 1 && !folded && !texPath.empty() &&
+            (texSt == editor::AssetStatus::Ok || !editor::textureSettings(doc, texPath).error.empty()))
+            y += textureKeyRow(dl, x0 + space::sm, x1 - space::sm, y, doc, texPath, "obj.texkey", &st.texPreview);
         // Whether each texture of this mesh has see-through texels.
         for (const splash::Material& mat : m.materials) {
             const editor::TextureInfo* t = mat.texture.empty() ? nullptr : doc.texture(mat.texture);

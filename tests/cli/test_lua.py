@@ -34,6 +34,6 @@ def test_lua(cli, tmp_path, check):
         want = open(os.path.join(here, 'lua', 'expected', os.path.splitext(os.path.basename(sources[0]))[0] + '.luac'), 'rb').read()
         check('a changed source does not match', got is not None and got != want, err)
     bad = os.path.join(tmp, 'bad.lua')
-    open(bad, 'w').write('local x = 1.5\n')
+    open(bad, 'w').write('local x = 1.5e3\n')
     got, err = compile_lua(bad)
     check('syntax error is reported', got is None and 'malformed number' in err, err)
