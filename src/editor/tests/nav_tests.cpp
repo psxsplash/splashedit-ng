@@ -771,7 +771,7 @@ void testMovingPlatform() {
     t.keyframes[1].frame = 30;
     splash::Animation a;
     a.name = "up";
-    a.totalFrames = 30;
+    a.durationFrames = 30;
     a.tracks = {t};
     scene.animations.push_back(a);
     b = packOf(scene, r);
