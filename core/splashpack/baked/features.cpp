@@ -544,7 +544,11 @@ void sizeBumpAllocator(BakedExport& bk) {
     auto& streamed = bk.streamed;
     auto& shadows = bk.shadows;
     ExportStats& st = res.stats;
-    const BumpNeed drawn = bumpAllocatorNeed(scene, exporters, streamed, st.streamDrawTris, canvases, vram);
+    const auto font = [&](const std::string& name) -> const FontSheet* {
+        const auto it = bk.fontIndex.find(name);
+        return it == bk.fontIndex.end() ? nullptr : &bk.fontSheets[size_t(it->second - 1)];
+    };
+    const BumpNeed drawn = bumpAllocatorNeed(scene, exporters, streamed, st.streamDrawTris, canvases, vram, font);
     // What is drawn after the world, see bumpAllocatorAuto. Particles and the
     // palette uploads check for room, but only for their own: what they take
     // is gone for the sprites, text and effects after them.

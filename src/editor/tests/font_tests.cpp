@@ -13,7 +13,7 @@ void testFontGreyLevels() {
     const fs::path src = SPLASHEDIT_SOURCE_DIR;
     const fs::path project = g_outDir / "greyfont";
     fs::remove_all(project);
-    fs::create_directories(project);
+    std::filesystem::create_directories(project);
     fs::copy(src / "examples" / "courtyard", project, fs::copy_options::recursive);
     fs::copy_file(src / "assets" / "fonts" / "Inter-Regular.ttf", project / "inter.ttf");
 
@@ -277,7 +277,7 @@ void testExportCanvasDefaultFont() {
     const fs::path src = SPLASHEDIT_SOURCE_DIR;
     const fs::path project = g_outDir / "cvfontexport";
     fs::remove_all(project);
-    fs::create_directories(project);
+    std::filesystem::create_directories(project);
     fs::copy(src / "examples" / "courtyard", project, fs::copy_options::recursive);
     fs::copy_file(src / "assets" / "fonts" / "Inter-Regular.ttf", project / "inter.ttf");
 
@@ -362,5 +362,58 @@ void testExportCanvasDefaultFont() {
     CHECK(hasError(splash::exportLoaderPack(ldMissing, project, project / "missing.loading"), "canvas 'plain'"));
 }
 
+// A text glyph from an odd texel needs two sprites on the console, so cells get an even width where no row is added.
+void testFontEvenCells() {
+    const std::filesystem::path project = g_outDir / "evencells";
+    std::filesystem::create_directories(project);
+    splash::Image img;
+    img.width = 256, img.height = 64;
+    for (int i = 0; i < 256 * 64; i++) img.pixels.push_back({1, 1, 1, float((i * 7 + i / 256 * 3) % 5 < 2)});
+    splash::savePng(img, project / "cells.png");
+    splash::UIFont f;
+    f.name = "odd";
+    f.bitmap = "cells.png";
+    f.glyphWidth = 9, f.glyphHeight = 16;
+    const splash::FontSheet s = splash::buildFont(f, project);
+    CHECK(s.glyphWidth == 10 && s.height == 64 && !s.cutsGlyphs());  // 28 and 25 a row are four rows both
+    bool same = true;
+    for (int i = 0; i < 95; i++)
+        for (int y = 0; y < 16; y++)
+            for (int x = 0; x < 10; x++) {
+                const int row = i / 28 * 16 + y;
+                const bool ink = x < 9 && img.pixels[size_t(63 - row) * 256 + size_t(i % 28 * 9 + x)].a > 0.5f;
+                same = same && s.texels[size_t(i / 25 * 16 + y) * 256 + size_t(i % 25 * 10 + x)] == uint8_t(ink);
+            }
+    CHECK(same);
+    // 51 cells of 5 a row, 42 of 6: a row more, so they stay.
+    f.glyphWidth = 5, f.glyphHeight = 8;
+    const splash::FontSheet narrow = splash::buildFont(f, project);
+    CHECK(narrow.glyphWidth == 5 && narrow.height == 16 && narrow.cutsGlyphs());
+    f.glyphWidth = 8;
+    CHECK(!splash::buildFont(f, project).cutsGlyphs());
+}
+
+// A width that fills no whole VRAM word keeps its last columns.
+void testTextureOddWidth() {
+    splash::Image img;
+    img.width = 7, img.height = 2;
+    for (int i = 0; i < 14; i++) img.pixels.push_back({float(i % 7) / 7.f, float(i / 7), 0.5f, 1});
+    for (splash::BitDepth depth : {splash::BitDepth::Bpp4, splash::BitDepth::Bpp8, splash::BitDepth::Bpp16}) {
+        const splash::PsxTexture t = splash::convertTexture(img, depth, false);
+        const int per = depth == splash::BitDepth::Bpp4 ? 4 : depth == splash::BitDepth::Bpp8 ? 2 : 1;
+        CHECK(t.width == 7 && t.quantizedWidth == (7 + per - 1) / per);
+        const splash::PsxTexture direct = splash::convertTexture(img, splash::BitDepth::Bpp16, false);
+        bool right = true;
+        for (int y = 0; y < 2; y++)
+            for (int x = 0; x < t.quantizedWidth * per; x++) {
+                const int i = t.word(x / per, y) >> (x % per * (16 / per)) & (per == 4 ? 15 : per == 2 ? 255 : 0xffff);
+                right = right && (per == 1 ? uint16_t(i) : t.palette[size_t(i)]) == direct.word(std::min(x, 6), y);
+            }
+        CHECK(right);
+    }
+}
+
 TEST(Font, testExportCanvasDefaultFont) { testExportCanvasDefaultFont(); }
+TEST(Font, testFontEvenCells) { testFontEvenCells(); }
+TEST(Font, testTextureOddWidth) { testTextureOddWidth(); }
 TEST(Font, testFontGreyLevels) { testFontGreyLevels(); }

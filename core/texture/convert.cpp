@@ -63,12 +63,21 @@ bool hasCutoutTexels(const Image& img) {
 
 // Packs per-texel palette indices (bottom-up, -1 = transparent word 0) into
 // t's 4 or 8 bpp image words, each index offset by `base`.
+// VRAM words of a row. The last one may be part full.
+static int wordsWide(int width, BitDepth depth) {
+    return depth == BitDepth::Bpp4 ? (width + 3) / 4 : depth == BitDepth::Bpp8 ? (width + 1) / 2 : width;
+}
+
 static void packIndices(PsxTexture& t, const std::vector<int>& indices, int base) {
     t.imageData.assign(size_t(t.quantizedWidth) * t.height, 0);
     for (int y = 0; y < t.height; y++) {
         int row = t.height - y - 1;
         const int* idx = &indices[size_t(y) * t.width];
-        auto at = [&](int x) { return idx[x] < 0 ? 0 : idx[x] + base; };
+        // The texels past the edge, which fill the last word, repeat the last column.
+        auto at = [&](int x) {
+            x = std::min(x, t.width - 1);
+            return idx[x] < 0 ? 0 : idx[x] + base;
+        };
         for (int g = 0; g < t.quantizedWidth; g++) {
             uint16_t packed;
             if (t.bitDepth == BitDepth::Bpp8) {
@@ -90,7 +99,7 @@ PsxTexture convertTexture(const Image& img, BitDepth depth, bool cutout, const s
     t.cutout = cutout;
     t.width = img.width;
     t.height = img.height;
-    t.quantizedWidth = depth == BitDepth::Bpp4 ? img.width / 4 : depth == BitDepth::Bpp8 ? img.width / 2 : img.width;
+    t.quantizedWidth = wordsWide(img.width, depth);
     auto opaque = [&](const Image::Px& p) { return !(cutout && p.a < kCutoutAlpha); };
 
     if (depth == BitDepth::Bpp16) {
@@ -163,7 +172,7 @@ PsxTexture convertTexture(const Image& img, BitDepth depth, bool cutout, const s
     t.cutout = cutout;
     t.width = img.width;
     t.height = img.height;
-    t.quantizedWidth = depth == BitDepth::Bpp4 ? img.width / 4 : img.width / 2;
+    t.quantizedWidth = wordsWide(img.width, depth);
     int base = cutout ? 1 : 0;
     t.hasPalette = true;
     t.palette = palette;

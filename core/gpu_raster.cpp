@@ -236,9 +236,14 @@ void rect(Gpu& gpu, const Command& c, int32_t id) {
     const gpudump::Vertex& v = c.vertices[0];
     const int x0 = v.x + c.state.offsetX, y0 = v.y + c.state.offsetY;
     const bool flipX = c.state.texpage >> 12 & 1, flipY = c.state.texpage >> 13 & 1;
+    const int cacheLine = (16 >> std::min(c.state.depth(), 2)) - 1;
     for (int j = 0; j < c.height; ++j) {
         for (int i = 0; i < c.width; ++i) {
-            const int u = flipX ? v.u - i : v.u + i, tv = flipY ? v.v - j : v.v + j;
+            // Drawn in pairs of pixels: from an odd texel the second of a pair shows the first once more where the next
+            // is in another line of the texture cache. The X flip starts at the odd texel of its pair.
+            int u = flipX ? (v.u | 1) - i : v.u + i;
+            if (!flipX && v.u & i & 1 && !(u & cacheLine)) u--;
+            const int tv = flipY ? v.v - j : v.v + j;
             p.plot(x0 + i, y0 + j, v.r, v.g, v.b, u, tv);
         }
     }
@@ -251,27 +256,15 @@ void segment(Painter& p, Point a, Point b, bool gouraud) {
     if (edgeTooLong(a, b)) return;
     a.x += p.st.offsetX, a.y += p.st.offsetY;
     b.x += p.st.offsetX, b.y += p.st.offsetY;
-    const int dx = b.x - a.x, dy = b.y - a.y;
-    const int n = std::max(std::abs(dx), std::abs(dy));
-    if (n == 0) {
-        p.plot(a.x, a.y, a.r, a.g, a.b, 0, 0);
-        return;
-    }
-    // Rounded to nearest, halves away from the start.
-    auto step = [n](int d, int i) {
-        const long long num = (long long)d * i * 2;
-        return int(num >= 0 ? (num + n) / (2LL * n) : -((-num + n) / (2LL * n)));
-    };
-    for (int i = 0; i <= n; ++i) {
-        const int x = a.x + step(dx, i), y = a.y + step(dy, i);
+    gpuraster::line(a.x, a.y, b.x, b.y, [&](int x, int y, int i, int n) {
         int r = a.r, g = a.g, bl = a.b;
-        if (gouraud) {
+        if (gouraud && n > 0) {
             r = a.r + (b.r - a.r) * i / n;
             g = a.g + (b.g - a.g) * i / n;
             bl = a.b + (b.b - a.b) * i / n;
         }
         p.plot(x, y, r, g, bl, 0, 0);
-    }
+    });
 }
 
 void line(Gpu& gpu, const Command& c, int32_t id) {
@@ -325,6 +318,23 @@ void copyVram(Gpu& gpu, const Command& c, int32_t id) {
 void triangle(const Point& a, const Point& b, const Point& c, bool gouraud, bool textured, int width, int height,
               const std::function<void(int, int, int, int, int, int, int)>& plot) {
     walkTriangle(a, b, c, gouraud, textured, false, 0, 0, width - 1, height - 1, plot);
+}
+
+void line(int x0, int y0, int x1, int y1, const std::function<void(int, int, int, int)>& plot) {
+    const bool swapped = x1 < x0;
+    if (swapped) std::swap(x0, x1), std::swap(y0, y1);
+    const int dx = x1 - x0, dy = std::abs(y1 - y0), down = y1 < y0 ? -1 : 1;
+    const bool steep = dy > dx;
+    const int steps = std::max(dx, dy), minor = std::min(dx, dy);
+    // The flat ones start half a pixel further on, as measured on consoles (pcsx-redux, src/gpu/soft/walker.h).
+    int d = steep ? 2 * minor - steps : 3 * minor - steps;
+    for (int i = 0, x = x0, y = y0; i <= steps; i++) {
+        plot(x, y, swapped ? steps - i : i, steps);
+        const bool diagonal = d > 0;
+        d += 2 * (diagonal ? minor - steps : minor);
+        if (steep || diagonal) y += down;
+        if (!steep || diagonal) x++;
+    }
 }
 
 void Gpu::clear() {

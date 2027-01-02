@@ -253,7 +253,7 @@ splash::UIElement uiBox(const char* name, int x, int y, int w, int h);
 // box over both and a diagonal line; and a second canvas "menu".
 splash::Scene uiScene();
 // tests/ui/ui.scene as psxsplash draws it: tests/ui/ui-runtime.png is frame
-// 300 of tests/boot/boot.sh (pcsx-redux, psxsplash 669fb6b). The preview must
+// 300 of tests/boot/boot.sh (pcsx-redux). The preview must
 // match it pixel for pixel in 15-bit colour: both Inter fonts (the body text
 // lighter than its colour, the GPU's tint doubling), the system font, the
 // progress bar, the image, the line and the anchored boxes.
