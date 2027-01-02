@@ -195,6 +195,7 @@ static void testMoveOutputsOut() {
     const splash::ImportedModel was = splash::importModel(model, proj, settings);
     CHECK(was.mesh == "models/crate.mesh" && was.nodes.size() == 1 && was.nodes[0].mesh == "models/crate/Crate.mesh");
     std::ofstream(proj / "models/crate_0.png") << "p";
+    std::ofstream(proj / "models/crate_0.png.texture.json") << R"({"version": 1, "transparent": "#ff00ff"})";
     std::ofstream(proj / "models/crate_old.png") << "mine";  // not one of its names
     splash::Scene open, other;
     open.objects.emplace_back().mesh.emplace().mesh = "models/crate/Crate.mesh";
@@ -225,7 +226,8 @@ static void testMoveOutputsOut() {
     CHECK(names(after) ==
           (std::vector<std::string>{"game.scene", "meshes/crate/Crate_2.mesh", "meshes/crate/crate.mesh",
                                     "models/crate.obj", "models/crate.obj.import.json", "models/crate_old.png",
-                                    "other.scene", "textures/crate/crate_0.png"}));
+                                    "other.scene", "textures/crate/crate_0.png",
+                                    "textures/crate/crate_0.png.texture.json"}));
     CHECK(!fs::exists(proj / "models/crate"));
     CHECK(doc.object({0})->mesh->mesh == "meshes/crate/Crate_2.mesh");
     CHECK(splash::loadScene(proj / "other.scene").objects[0].mesh->mesh == "meshes/crate/crate.mesh");

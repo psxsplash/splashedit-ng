@@ -211,6 +211,7 @@ add_library(splasheditdoc STATIC
     src/editor/frame_rate.cpp
     src/editor/licences.cpp
     src/editor/palette_edit.cpp
+    src/editor/texture_settings.cpp
     src/editor/unirom.cpp
     src/editor/ui_canvas/common.cpp
     src/editor/ui_canvas/edit.cpp
@@ -328,6 +329,7 @@ add_executable(editor_tests
     src/editor/tests/ui_triangle_tests.cpp
     src/editor/tests/unity_import_tests.cpp
     src/editor/tests/compactmesh_tests.cpp
+    src/editor/tests/texture_settings_tests.cpp
     src/editor/tests/uv_tile_tests.cpp
     src/editor/tests/vertex_paint_tests.cpp
     src/editor/tests/widgets_tests.cpp
@@ -507,6 +509,7 @@ add_executable(splashedit
     src/editor/ui_canvas/view_element.cpp
     src/editor/ui_canvas/view_fonts.cpp
     src/editor/ui_canvas/view_multi.cpp
+    src/editor/texture_preview/key_row.cpp
     src/editor/texture_preview/palette.cpp
     src/editor/texture_preview/preview.cpp
     src/editor/tilemap_view.cpp)

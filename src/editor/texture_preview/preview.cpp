@@ -15,6 +15,7 @@
 #include "editor/document.hh"
 #include "editor/texture_preview/internal.hh"
 #include "editor/texture_preview_view.hh"
+#include "editor/texture_settings.hh"
 #include "gl.h"
 #include "ui/file_dialog.h"
 #include "ui/icons.h"
@@ -71,7 +72,8 @@ float texturePreview(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
                      const std::vector<uint16_t>& sharedPalette, bool sidecar) {
     Fonts& f = fonts();
     const float top = y;
-    editor::TexturePreviewKey key{doc.resolve(texPath), depth, cutout, sharedPalette};
+    editor::TexturePreviewKey key{doc.resolve(texPath), depth, cutout, sharedPalette, {},
+                                  editor::textureSettings(doc, texPath).text};
     // A sidecar does not apply to a texture on a palette group's shared CLUT.
     const bool paletted = sidecar && sharedPalette.empty() && depth != splash::BitDepth::Bpp16;
     if (paletted) {
@@ -107,6 +109,8 @@ float texturePreview(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
         }
     }
     const bool haveShown = p && p->error.empty() && p->key == key && tp.srcTex && tp.ps1Tex;
+
+    if (tp.pickFrom != key.file) tp.picking = false;
 
     const float gap = space::sm;
     const float stripY = y + 18;
@@ -145,8 +149,29 @@ float texturePreview(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1,
         return box;
     };
 
+    // While a colour is being picked, a click on the source takes the texel under the pointer.
+    auto pick = [&](const ImRect& box) {
+        const Hit h = interact("texpick", box);
+        dl->AddRect(box.Min - ImVec2(1, 1), box.Max + ImVec2(1, 1), color::accent, 0.0f, ImDrawFlags_None, 2.0f);
+        nameRect("tex.pick", box);
+        const ImVec2 m = ImGui::GetIO().MousePos;
+        const int px = std::clamp(int((m.x - box.Min.x) / zoom), 0, p->width - 1);
+        const int py = std::clamp(int((m.y - box.Min.y) / zoom), 0, p->height - 1);
+        const uint8_t* t = &p->source[(size_t(py) * p->width + px) * 4];
+        const splash::TextureKey c{t[0], t[1], t[2]};
+        tooltip(("Click to take " + splash::textureKeyHex(c)).c_str());
+        if (!h.clicked) return;
+        tp.picked = c;
+        tp.picking = false;
+    };
+
     float panesBottom;
-    if (tp.compare) {
+    if (tp.picking) {
+        const ImRect a = pane(x0, tp.srcTex, tp.compare ? "SOURCE" : nullptr, color::textFaint);
+        if (!tp.compare) pane(x0 + paneW + gap, tp.ps1Tex, nullptr, 0);
+        pick(a);
+        panesBottom = a.Max.y;
+    } else if (tp.compare) {
         // One pane: PS1 by default, Source while the mouse is held on it.
         ImRect box(ImVec2(x0, stripY), ImVec2(x0 + drawW, stripY + drawH));
         Hit h = interact("texcompare", box);

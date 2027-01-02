@@ -34,6 +34,7 @@ struct AssetEntry {
     AssetType type = AssetType::Other;
     uintmax_t size = 0;
     std::filesystem::file_time_type mtime{};
+    std::filesystem::file_time_type settingsTime{};  // an image's <image>.texture.json
     // For a mesh, texture or clip an imported model wrote (splash::importOutputs),
     // or a folder in meshes/, textures/ or models/ with nothing but those: that
     // model's path. Empty otherwise.

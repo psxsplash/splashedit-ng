@@ -2,6 +2,7 @@
 // a CLUT. Mirrors SplashEdit 2.4's PSXTexture2D + TextureQuantizer.
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -24,6 +25,25 @@ struct Image {
     std::vector<Px> pixels;
 };
 
+// What the project keeps about an image beside it, in <image>.texture.json:
+//   {"version": 1, "transparent": "#rrggbb"}
+// Every texel of exactly the transparent colour is see-through, whatever the bit depth or use.
+constexpr const char* kTextureSettingsSuffix = ".texture.json";
+using TextureKey = std::array<uint8_t, 3>;  // 8-bit r, g, b
+struct TextureSettings {
+    std::optional<TextureKey> transparent;
+};
+std::filesystem::path textureSettingsPath(const std::filesystem::path& image);
+// These throw std::runtime_error naming the settings file and the problem. An image without one has
+// the defaults.
+TextureSettings parseTextureSettings(const std::string& json, const std::filesystem::path& file);
+TextureSettings loadTextureSettings(const std::filesystem::path& image);
+std::string textureSettingsJson(const TextureSettings& s);
+std::string textureKeyHex(const TextureKey& key);
+// Alpha 0 on the transparent texels of an image as decoded (RGBA8, any row order).
+void applyTextureSettings(const TextureSettings& s, uint8_t* rgba, size_t texels);
+
+// The image with its texture settings applied.
 Image loadImage(const std::filesystem::path& file);
 void savePng(const Image& img, const std::filesystem::path& file);
 

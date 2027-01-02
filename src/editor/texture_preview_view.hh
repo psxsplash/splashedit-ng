@@ -7,6 +7,7 @@
 #include <imgui.h>
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -36,6 +37,11 @@ struct TexturePreviewView {
     // show, else "<w>x<h> <bpp> cutout <0|1> ps1 <colours> dE <mean> source
     // <x>,<y> ps1 <x> size <w>x<h>" (the panes' screen rectangles).
     std::string shown;
+
+    // The eyedropper of textureKeyRow: a click on the source takes its colour for that image.
+    bool picking = false;
+    std::filesystem::path pickFrom;
+    std::optional<splash::TextureKey> picked;  // taken, for the row to set
 
     // The Palette section (texturePalette): the image's sidecar as last read (again after every
     // document revision, so undo shows), the swatch selection and drag, and a refusal to show.
@@ -72,6 +78,12 @@ struct PaletteUsers {
 float texturePreview(TexturePreviewView& tp, ImDrawList* dl, float x0, float x1, float y, editor::Document& doc,
                      const std::string& texPath, splash::BitDepth depth, bool cutout,
                      const std::vector<uint16_t>& sharedPalette = {}, bool sidecar = false);
+
+// The image's "Transparent colour" row (editor/texture_settings.hh): None or the colour, its picker,
+// and with a preview `tp` of the same image, drawn before it, an eyedropper on that. `name` is the
+// field's for scripted checks. Returns the height used.
+float textureKeyRow(ImDrawList* dl, float x0, float x1, float y, editor::Document& doc, const std::string& texPath,
+                    const std::string& name, TexturePreviewView* tp = nullptr);
 
 // The texture's palette under its preview: the swatches of the final CLUT (hover for the index,
 // click to edit an entry, drag across to make a cycle), the palette source (quantized or a file in

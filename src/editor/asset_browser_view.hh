@@ -143,7 +143,7 @@ class AssetBrowser {
     struct Thumb {
         unsigned tex = 0;
         int w = 0, h = 0;
-        std::filesystem::file_time_type mtime{};
+        std::filesystem::file_time_type mtime{}, settingsTime{};
         bool failed = false;
     };
     std::map<std::string, Thumb> m_thumbs;

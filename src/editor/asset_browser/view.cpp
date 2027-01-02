@@ -12,6 +12,7 @@
 #include "editor/document.hh"
 #include "editor/project.hh"
 #include "gl.h"
+#include "texture.hh"
 #include "ui/icons.h"
 #include "ui/texture_image.h"
 #include "ui/theme.h"
@@ -302,19 +303,27 @@ void AssetBrowser::commitRename(editor::Document& doc, const std::string& typed)
 
 unsigned AssetBrowser::thumbnail(const AssetEntry& e, int* w, int* h) {
     Thumb& t = m_thumbs[e.path];
-    if ((t.tex || t.failed) && t.mtime != e.mtime) {
+    if ((t.tex || t.failed) && (t.mtime != e.mtime || t.settingsTime != e.settingsTime)) {
         if (t.tex) glDeleteTextures(1, &t.tex);
         t = Thumb{};
     }
     if (!t.tex && !t.failed && m_thumbLoads < 4) {
         ++m_thumbLoads;
         t.mtime = e.mtime;
+        t.settingsTime = e.settingsTime;
         int n = 0;
         const fs::path file = absPath(m_index.project(), e.path);
         std::u8string u = file.u8string();
         // Top row first, the way the file stores it: ImGui draws with v down.
         stbi_set_flip_vertically_on_load_thread(0);
         unsigned char* px = stbi_load(std::string(u.begin(), u.end()).c_str(), &t.w, &t.h, &n, 4);
+        if (px) {
+            try {
+                splash::applyTextureSettings(splash::loadTextureSettings(file), px, size_t(t.w) * t.h);
+            } catch (const std::exception&) {
+                // The image as it is: the inspector and the export say what is wrong with the file.
+            }
+        }
         if (!px) {
             t.failed = true;
         } else {

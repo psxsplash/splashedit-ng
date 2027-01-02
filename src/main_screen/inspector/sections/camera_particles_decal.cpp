@@ -423,6 +423,7 @@ void decalSection(ObjectInspector& cx) {
                       icon::image, found ? color::textDim : color::warn,
                       dc.texture.empty() ? "None" : fileName(dc.texture).c_str(), nullptr))
             pickAsset(AssetSlot::DecalTexture, path);
+        if (found) y += textureKeyRow(dl, x0 + space::sm, x1 - space::sm, y, doc, dc.texture, "obj.dtexkey");
         number("dwidth", "Width", "Width of the box along the object's X: how wide the texture lands.", dc.width, "m",
                "dwidth", 0.01f, 1000, [](splash::Object& ob, float v) { ob.decal->width = v; });
         number("dheight", "Height", "Height of the box along the object's Y: how tall the texture lands.", dc.height,

@@ -14,9 +14,11 @@ namespace splash {
 using namespace texture_detail;
 
 Image loadImage(const std::filesystem::path& file) {
+    const TextureSettings settings = loadTextureSettings(file);
     int w, h, n;
     unsigned char* data = stbi_load(file.string().c_str(), &w, &h, &n, 4);
     if (!data) throw std::runtime_error("cannot load image " + file.string() + ": " + stbi_failure_reason());
+    applyTextureSettings(settings, data, size_t(w) * h);
     Image img;
     img.width = w;
     img.height = h;

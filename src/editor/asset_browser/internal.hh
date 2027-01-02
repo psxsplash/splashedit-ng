@@ -35,6 +35,7 @@ bool refersToAssets(AssetType t);
 splash::Scene loadReferrer(const std::filesystem::path& file, AssetType t, splash::ExtraKeys* prefabExtra = nullptr);
 void saveReferrer(const splash::Scene& s, const std::filesystem::path& file, AssetType t,
                   const splash::ExtraKeys& prefabExtra);
+void addTextureSettings(const std::filesystem::path& root, std::vector<std::pair<std::string, std::string>>& moves);
 AssetPlan planTo(const AssetIndex& index, const AssetReferences& refs, const AssetEntry& e, const std::string& to,
                  const std::string& openScene);
 

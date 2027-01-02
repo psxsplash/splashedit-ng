@@ -13,6 +13,7 @@
 #include "editor/document.hh"
 #include "editor/project.hh"
 #include "import.hh"
+#include "texture.hh"
 
 namespace editor {
 
@@ -99,6 +100,16 @@ std::string checkName(const AssetEntry& e, const std::string& rawName, std::stri
 
 namespace assets::detail {
 
+// The texture settings of each image in `moves` go with it.
+void addTextureSettings(const fs::path& root, std::vector<std::pair<std::string, std::string>>& moves) {
+    std::error_code ec;
+    for (size_t i = 0, n = moves.size(); i < n; ++i) {
+        const auto [from, to] = moves[i];
+        if (fs::is_regular_file(root / fromUtf8(from + splash::kTextureSettingsSuffix), ec))
+            moves.push_back({from + splash::kTextureSettingsSuffix, to + splash::kTextureSettingsSuffix});
+    }
+}
+
 // The plan for `e` to become `to` (a path in the project): the moves and the checks they share.
 AssetPlan planTo(const AssetIndex& index, const AssetReferences& refs, const AssetEntry& e, const std::string& to,
                  const std::string& openScene) {
@@ -161,6 +172,7 @@ AssetPlan planTo(const AssetIndex& index, const AssetReferences& refs, const Ass
                 r.moves.push_back({o, moved});
             }
     }
+    addTextureSettings(root, r.moves);
     return r;
 }
 
@@ -212,6 +224,9 @@ std::vector<std::string> deletionSet(const AssetIndex& index, const std::string&
     if (e->type == AssetType::Folder)
         for (const AssetEntry& c : index.entries())
             if (inside(c.path, asset)) out.push_back(c.path);
+    for (size_t i = 0, n = out.size(); i < n; ++i)
+        if (fs::is_regular_file(index.project() / fromUtf8(out[i] + splash::kTextureSettingsSuffix), ec))
+            out.push_back(out[i] + splash::kTextureSettingsSuffix);
     return out;
 }
 

@@ -262,8 +262,9 @@ void meterFixPanel(State& st, editor::Document& doc) {
             const editor::MeterFix& fx = *fixes[size_t(mf.selected)];
             const editor::TextureInfo* ti = doc.texture(fx.textures[0]);
             const bool holes = ti && ti->holes;
-            const editor::TexturePreviewKey kb{doc.resolve(fx.textures[0]), fx.from, holes},
-                ka{doc.resolve(fx.textures[0]), fx.to, holes};
+            const std::string& settings = editor::textureSettings(doc, fx.textures[0]).text;
+            const editor::TexturePreviewKey kb{doc.resolve(fx.textures[0]), fx.from, holes, {}, {}, settings},
+                ka{doc.resolve(fx.textures[0]), fx.to, holes, {}, {}, settings};
             mf.before.request(kb);
             mf.after.request(ka);
             std::shared_ptr<const editor::TexturePreview> pb = mf.before.latest(), pa = mf.after.latest();
