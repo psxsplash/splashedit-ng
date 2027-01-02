@@ -1,5 +1,3 @@
-#include <stb_image_write.h>
-
 #include "editor/texture_settings.hh"
 #include "test_helpers.hh"
 
@@ -13,20 +11,20 @@ constexpr splash::TextureKey kMagenta{255, 0, 255};
 
 void put(const fs::path& f, const std::string& text) { std::ofstream(f, std::ios::binary) << text; }
 
-// 16 x 16 without alpha: a magenta frame, in it black, one near magenta (#fe00ff) and eight greens.
+// 16 x 16, opaque: a magenta frame, in it black, one near magenta (#fe00ff) and eight greens.
 void putKeyed(const fs::path& f) {
-    std::vector<uint8_t> px(16 * 16 * 3);
+    splash::Image img{16, 16, std::vector<splash::Image::Px>(16 * 16, {0, 0, 0, 1})};
     for (int y = 0; y < 16; y++)
         for (int x = 0; x < 16; x++) {
-            uint8_t* p = &px[size_t(y * 16 + x) * 3];
+            splash::Image::Px& p = img.pixels[size_t(15 - y) * 16 + x];
             if (x == 0 || y == 0 || x == 15 || y == 15)
-                p[0] = 255, p[2] = 255;
+                p.r = p.b = 1;
             else if (x == 1 && y == 1)
-                p[0] = 254, p[2] = 255;
+                p.r = 254 / 255.f, p.b = 1;
             else if (y > 1)
-                p[1] = uint8_t(80 + (x % 8) * 20);
+                p.g = float(80 + (x % 8) * 20) / 255.f;
         }
-    CHECK(stbi_write_png(f.string().c_str(), 16, 16, 3, px.data(), 16 * 3) != 0);
+    splash::savePng(img, f);
 }
 
 // The VRAM word of a texel, (0, 0) at the top left.

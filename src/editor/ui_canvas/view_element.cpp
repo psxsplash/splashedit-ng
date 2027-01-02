@@ -16,6 +16,7 @@
 #include "editor/document.hh"
 #include "editor/project.hh"
 #include "editor/strings_edit.hh"
+#include "editor/texture_settings.hh"
 #include "editor/ui_canvas/view_internal.hh"
 #include "editor/ui_canvas_view.hh"
 #include "font.hh"
