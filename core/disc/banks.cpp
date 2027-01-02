@@ -6,10 +6,10 @@
 
 #include <stdexcept>
 
-#include "../audio.hh"
-#include "../budget.hh"
-#include "../splashpack.hh"
+#include "audio.hh"
+#include "budget.hh"
 #include "disc_internal.h"
+#include "splashpack.hh"
 
 namespace fs = std::filesystem;
 

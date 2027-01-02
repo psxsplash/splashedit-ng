@@ -20,4 +20,4 @@ add_executable(splashpack-cli
     commands/resave.cpp
     commands/texstats.cpp)
 target_link_libraries(splashpack-cli PRIVATE splashcore)
-target_include_directories(splashpack-cli PRIVATE ${args_SOURCE_DIR})
+target_include_directories(splashpack-cli PRIVATE ${PROJECT_SOURCE_DIR} ${args_SOURCE_DIR})

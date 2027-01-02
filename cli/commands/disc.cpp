@@ -15,11 +15,11 @@
 #include <string>
 #include <vector>
 
-#include "../common.h"
-#include "../parser.h"
 #include "audio.hh"
 #include "blocks.hh"
 #include "budget.hh"
+#include "cli/common.h"
+#include "cli/parser.h"
 #include "commands.h"
 #include "font.hh"
 #include "gpu_raster.hh"

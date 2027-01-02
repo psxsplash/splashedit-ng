@@ -4,8 +4,8 @@
 #include <filesystem>
 #include <string>
 
-#include "../common.h"
-#include "../parser.h"
+#include "cli/common.h"
+#include "cli/parser.h"
 #include "commands.h"
 
 namespace fs = std::filesystem;
