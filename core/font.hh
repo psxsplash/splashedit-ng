@@ -22,7 +22,7 @@ namespace splash {
 // cells are so narrow that '!' has some of those texels (psxsplash#56).
 // psxsplash puts that one in the VRAM row below the sheet.
 struct FontSheet {
-    int glyphWidth = 0, glyphHeight = 0;
+    int glyphWidth = 0, glyphHeight = 0;         // the grid; a glyph itself can be narrower
     int height = 0;                              // rows of glyphs * glyphHeight
     std::vector<uint8_t> texels;                 // 256 x height, palette index 0..15, top row first
     std::array<uint8_t, 96> advances{};          // 0x20..0x7F
@@ -37,6 +37,9 @@ struct FontSheet {
     // A font record's pixel data: packed4bpp(), then with its own palette the 16
     // entries, little-endian.
     std::vector<uint8_t> vramBytes() const;
+    // Whether a text needs two sprites for some glyphs: a rectangle from an odd texel shows a wrong one at
+    // each multiple of 16, so psxsplash cuts it there (src/render/texrect.hh).
+    bool cutsGlyphs() const;
     // VRAM rows the font takes: the sheet, and the row of its own palette.
     int vramRows() const { return height + (ownClut() ? 1 : 0); }
 

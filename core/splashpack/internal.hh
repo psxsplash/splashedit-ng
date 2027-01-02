@@ -319,7 +319,8 @@ struct BumpNeed {
     uint64_t world, ui;
 };
 BumpNeed bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& objs, const std::vector<bool>& streamed,
-                           uint64_t streamTris, const std::vector<UICanvas>& canvases, const VramLayout& vram);
+                           uint64_t streamTris, const std::vector<UICanvas>& canvases, const VramLayout& vram,
+                           const std::function<const FontSheet*(const std::string&)>& font);
 
 uint32_t screenLayersBumpBytes(const Scene& scene, bool lua, bool screenTracks);
 

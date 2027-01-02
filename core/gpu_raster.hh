@@ -75,6 +75,10 @@ struct Point {
 void triangle(const Point& a, const Point& b, const Point& c, bool gouraud, bool textured, int width, int height,
               const std::function<void(int x, int y, int r, int g, int b, int u, int v)>& plot);
 
+// The pixels of the line from x0,y0 to x1,y1, both included, as the GPU draws it: one from right to left is drawn from
+// its other end. plot gets the place and the step counted from x0,y0, of `steps` (0 for a single pixel).
+void line(int x0, int y0, int x1, int y1, const std::function<void(int x, int y, int step, int steps)>& plot);
+
 // Where a drawing command's vertices land in VRAM (drawing offset applied),
 // for outlining it: polygon corners in drawing order (a quad as 1,2,4,3),
 // a rectangle's or fill's or copy's four corners, a line's points.

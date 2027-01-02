@@ -42,6 +42,29 @@ void testGpuRaster() {
         for (int u = 0; u < 8; ++u) ok = ok && px(g, u, 10) == 0x0100 + u;
         CHECK(ok);
     }
+    // From an odd texel a rectangle repeats the texel left of each multiple of 16, as on a console.
+    {
+        std::vector<uint32_t> f = {0xa0000000, gpdXY(0, 500), gpdXY(16, 1)};
+        for (uint32_t i = 0; i < 16; i += 2) f.push_back((0x0101 + i) << 16 | (0x0100 + i));
+        f.insert(f.end(), {0xa0000000, gpdXY(64, 0), gpdXY(8, 1), 0x76543210, 0xfedcba98, 0x76543210, 0xfedcba98});
+        f.insert(f.end(), {0xe1000001, 0x65000000, gpdXY(0, 10), (500u << 6) << 16 | 13, gpdXY(8, 1)});
+        f.insert(f.end(), {0x65000000, gpdXY(0, 11), (500u << 6) << 16 | 12, gpdXY(8, 1)});
+        const Gpu g = gpdRender(f);
+        const int odd[8] = {13, 14, 15, 15, 1, 2, 3, 4};
+        bool ok = true;
+        for (int i = 0; i < 8; ++i)
+            ok = ok && px(g, i, 10) == 0x0100 + odd[i] && px(g, i, 11) == 0x0100 + (12 + i) % 16;
+        CHECK(ok);
+    }
+    // A line: 303 to the right, 100 down. The flat ones start half a pixel further on. The other way round it is the
+    // same one, with the steps counted back.
+    {
+        std::vector<std::array<int, 3>> there, back;
+        gpuraster::line(8, 100, 311, 200, [&](int x, int y, int i, int) { there.push_back({x, y, i}); });
+        gpuraster::line(311, 200, 8, 100, [&](int x, int y, int i, int n) { back.push_back({x, y, n - i}); });
+        CHECK(there.size() == 304 && there == back);
+        CHECK(there[1] == (std::array<int, 3>{9, 100, 1}) && there[2][1] == 101 && there.back()[1] == 200);
+    }
     // 8-bit: texel u takes byte u & 1.
     {
         std::vector<uint32_t> f = clutAndTex;

@@ -71,7 +71,8 @@ uint32_t clutCycleBumpBytes(const VramLayout& vram) {
 // distance of one camera position (`streamTris`, whole regions, all around the
 // camera), each at the costliest fragment size.
 BumpNeed bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& objs, const std::vector<bool>& streamed,
-                           uint64_t streamTris, const std::vector<UICanvas>& canvases, const VramLayout& vram) {
+                           uint64_t streamTris, const std::vector<UICanvas>& canvases, const VramLayout& vram,
+                           const std::function<const FontSheet*(const std::string&)>& font) {
     // The edge fade draws the same second fragment as fog, fog on or off.
     const bool fog = scene.settings.fog.enabled || scene.settings.edgeFade;
     // The fog pass over a paletted cutout triangle with a fog mask CLUT (tri
@@ -142,7 +143,10 @@ BumpNeed bumpAllocatorNeed(const Scene& scene, const std::vector<ExpObject>& obj
                     n += (el.texture.empty() && el.sheet.empty() ? kFragGouraudTri : kFragTexturedTri) + kFragTPage;
                     break;
                 case UIElementType::Text:
-                    if (!effectiveFont(cv, el).empty()) n += kFragTPage + uint64_t(kUiTextMax) * kFragSprite;
+                    if (const std::string& name = effectiveFont(cv, el); !name.empty()) {
+                        const FontSheet* sheet = font(name);
+                        n += kFragTPage + uint64_t(kUiTextMax) * (sheet && sheet->cutsGlyphs() ? 2 : 1) * kFragSprite;
+                    }
                     break;
             }
     return {world, n};
@@ -177,7 +181,8 @@ uint32_t screenLayersBumpBytes(const Scene& scene, bool lua, bool screenTracks) 
             uint64_t filled = 0;
             for (size_t c = 0; c < ft.cells.size(); c += 2) filled += ft.cells[c] != 0xFF;
             const uint64_t cells = std::min(cols * rows, filled);
-            if (cells > 0) n += cells * kFragSprite + kFragTPage;
+            // From an odd texel a tile takes two sprites (psxsplash src/render/texrect.hh).
+            if (cells > 0) n += cells * (tw & 1 ? 2 : 1) * kFragSprite + kFragTPage;
         }
     }
     if (lua || screenTracks) {

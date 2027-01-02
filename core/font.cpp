@@ -176,7 +176,30 @@ FontSheet fromBitmap(const UIFont& f, const std::filesystem::path& file) {
     return s;
 }
 
+// Cells of an even width, one wider, where that takes no more rows: every glyph then starts at an even texel.
+void evenCells(FontSheet& s) {
+    if (!(s.glyphWidth & 1)) return;
+    FontSheet wide = s;
+    wide.glyphWidth++;
+    const int perRow = kSheetW / wide.glyphWidth;
+    if ((kGlyphs + perRow - 1) / perRow * wide.glyphHeight > s.height) return;
+    std::fill(wide.texels.begin(), wide.texels.end(), uint8_t(0));
+    for (int i = 0; i < kGlyphs; i++)
+        for (int y = 0; y < s.glyphHeight; y++)
+            std::copy_n(s.texels.begin() + (cellY(s, i) + y) * kSheetW + cellX(s, i), s.glyphWidth,
+                        wide.texels.begin() + (cellY(wide, i) + y) * kSheetW + cellX(wide, i));
+    s = std::move(wide);
+}
+
 }  // namespace
+
+bool FontSheet::cutsGlyphs() const {
+    for (int i = 1; i < kGlyphs; i++) {
+        const int u = cellX(*this, i), w = std::min<int>(advances[size_t(i)], glyphWidth);
+        if ((u & 1) && u / 16 != (u + w - 1) / 16) return true;
+    }
+    return false;
+}
 
 std::vector<uint8_t> FontSheet::packed4bpp() const {
     std::vector<uint8_t> out(texels.size() / 2);
@@ -207,6 +230,7 @@ std::array<uint16_t, 16> FontSheet::greyClut() {
 FontSheet buildFont(const UIFont& font, const std::filesystem::path& root) {
     FontSheet s = font.bitmap.empty() ? fromTrueType(font, root / font.source) : fromBitmap(font, root / font.bitmap);
     s.grey = font.greyLevels;
+    evenCells(s);
     return s;
 }
 

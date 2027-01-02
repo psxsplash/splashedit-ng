@@ -215,16 +215,9 @@ uint16_t tint(uint16_t texel, const std::array<float, 3>& c) {
 }
 
 void drawLine(Frame& f, int x0, int y0, int x1, int y1, uint16_t c) {
-    const int dx = std::abs(x1 - x0), dy = -std::abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
-    int err = dx + dy;
-    // Long lines off screen: stop once both coordinates are hopelessly outside.
-    for (int guard = 0; guard < 70000; guard++) {
-        f.put(x0, y0, c);
-        if (x0 == x1 && y0 == y1) break;
-        const int e2 = 2 * err;
-        if (e2 >= dy) err += dy, x0 += sx;
-        if (e2 <= dx) err += dx, y0 += sy;
-    }
+    // The GPU leaves out a longer one.
+    if (std::abs(x1 - x0) > 1023 || std::abs(y1 - y0) > 511) return;
+    gpuraster::line(x0, y0, x1, y1, [&](int x, int y, int, int) { f.put(x, y, c); });
 }
 
 void drawSystemText(Frame& f, int x, int y, const std::string& text, uint16_t col) {
