@@ -42,6 +42,7 @@
 #include "editor/sprites.hh"
 #include "editor/strings_edit.hh"
 #include "editor/texture_preview.hh"
+#include "editor/texture_settings.hh"
 #include "editor/tilemap.hh"
 #include "facing.hh"
 #include "gl.h"

@@ -13,6 +13,7 @@
 #include "editor/document.hh"
 #include "editor/project.hh"
 #include "import.hh"
+#include "texture.hh"
 
 namespace editor {
 
@@ -20,7 +21,7 @@ namespace fs = std::filesystem;
 using namespace assets::detail;
 
 bool AssetIndex::scan(const fs::path& project) {
-    std::vector<AssetEntry> found;
+    std::vector<AssetEntry> found, settings;
     std::set<std::string> files;  // every file seen, sidecars included
     std::error_code ec;
     if (!project.empty() && fs::is_directory(project, ec)) {
@@ -44,8 +45,22 @@ bool AssetIndex::scan(const fs::path& project) {
             e.type = classifyAsset(d.path(), dir);
             if (!dir) e.size = d.file_size(sec);
             e.mtime = d.last_write_time(sec);
-            found.push_back(std::move(e));
+            if (!dir && endsWith(lower(name), splash::kTextureSettingsSuffix))
+                settings.push_back(std::move(e));
+            else
+                found.push_back(std::move(e));
         }
+    }
+    // An image's texture settings are not listed: they go where it goes. Without their image they are.
+    for (AssetEntry& s : settings) {
+        const std::string image = s.path.substr(0, s.path.size() - std::string(splash::kTextureSettingsSuffix).size());
+        const auto it = std::find_if(found.begin(), found.end(), [&](const AssetEntry& e) {
+            return e.path == image && e.type == AssetType::Texture;
+        });
+        if (it != found.end())
+            it->settingsTime = s.mtime;
+        else
+            found.push_back(std::move(s));
     }
     // What each imported model (one in models/ with a sidecar) wrote.
     struct Imported {
@@ -94,7 +109,7 @@ bool AssetIndex::scan(const fs::path& project) {
         // reports for a folder can move by a few milliseconds between two
         // scans of an unchanged tree. What a folder holds is compared
         // through its own entries.
-        const bool timeMoved = a.type != AssetType::Folder && a.mtime != b.mtime;
+        const bool timeMoved = a.type != AssetType::Folder && (a.mtime != b.mtime || a.settingsTime != b.settingsTime);
         changed = a.path != b.path || a.size != b.size || timeMoved || a.type != b.type || a.madeBy != b.madeBy;
     }
     if (!changed) return false;

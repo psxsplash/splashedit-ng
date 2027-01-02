@@ -42,6 +42,13 @@ unsigned Ps1View::textureFor(const std::string& projectPath) {
     unsigned char* data = stbi_load(file.c_str(), &w, &h, &n, 4);
     stbi_set_flip_vertically_on_load_thread(0);
     if (data) {
+        try {
+            splash::applyTextureSettings(splash::loadTextureSettings(m_doc->resolve(projectPath)), data, size_t(w) * h);
+        } catch (const std::exception& e) {
+            std::fprintf(stderr, "viewport: %s\n", e.what());
+            stbi_image_free(data);
+            return m_texCache[projectPath] = id;
+        }
         glGenTextures(1, &id);
         glBindTexture(GL_TEXTURE_2D, id);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, data);

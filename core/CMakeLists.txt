@@ -115,6 +115,7 @@ add_library(splashcore STATIC
     texture/quantize.cpp
     texture/convert.cpp
     texture/palette.cpp
+    texture/settings.cpp
     vrampacker.cpp
     background.cpp
     bvh.cpp

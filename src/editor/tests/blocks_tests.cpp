@@ -142,11 +142,14 @@ void testBlocks() {
     auto oneExpr = [&](Block e) {
         return error(blockScript({{"x", "0"}}, {{blk("on_create"), blk("set_var", "x", {std::move(e)})}}));
     };
-    CHECK(oneExpr(bnum("524287.9999")) == "stack 1, block 2 (set_var), input 1 (number): number 524287.9999 is out of "
-                                          "range (decimals go from -524287.9998 to 524287.9998)");
-    CHECK(oneExpr(bnum("-524288.5")) == "stack 1, block 2 (set_var), input 1 (number): number -524288.5 is out of "
-                                        "range (decimals go from -524287.9998 to 524287.9998)");
-    CHECK(oneExpr(bnum("2147483648")) == "stack 1, block 2 (set_var), input 1 (number): number 2147483648 is out of range");
+    CHECK(oneExpr(bnum("524287.9999")) ==
+          "stack 1, block 2 (set_var), input 1 (number): number 524287.9999 is out of "
+          "range (decimals go from -524287.9998 to 524287.9998)");
+    CHECK(oneExpr(bnum("-524288.5")) ==
+          "stack 1, block 2 (set_var), input 1 (number): number -524288.5 is out of "
+          "range (decimals go from -524287.9998 to 524287.9998)");
+    CHECK(oneExpr(bnum("2147483648")) ==
+          "stack 1, block 2 (set_var), input 1 (number): number 2147483648 is out of range");
     CHECK(oneExpr(bnum("0.1234567891")) ==
           "stack 1, block 2 (set_var), input 1 (number): number 0.1234567891 has more than 9 decimal places");
     CHECK(oneExpr(bnum("1e3")) == "stack 1, block 2 (set_var), input 1 (number): \"1e3\" is not a number");
